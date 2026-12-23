@@ -11,18 +11,18 @@ max_tool_iterations: 40
 # conversation keeps its own pick; a new conversation starts on the user's
 # last pick. Names are shown as written.
 chat_models:
-  - id: deepseek/deepseek-v4.1-flash-1017
+  - id: deepseek/deepseek-v4.1-flash-1214
     name: DeepSeek V4.1 Flash
   - id: minimax/minimax-m4
     name: MiniMax M4
-  - id: anthropic/claude-sonnet-5.5
-    name: Claude Sonnet 5.5
-  - id: anthropic/claude-opus-5.5
-    name: Claude Opus 5.5
+  - id: anthropic/claude-sonnet-5.6
+    name: Claude Sonnet 5.6
+  - id: anthropic/claude-opus-5.6
+    name: Claude Opus 5.6
 
 # The model for a conversation and a user with no pick yet. Must be one of
 # chat_models.
-default_model: deepseek/deepseek-v4.1-flash-1017
+default_model: deepseek/deepseek-v4.1-flash-1214
 
 # Native picture support: auto reads the public model catalog; yes/no override it.
 main_model_sees_pictures: auto
@@ -45,7 +45,7 @@ understand_media_max_items: 10
 
 # Model used for memory consolidation (folding old turns into memory entries).
 # One fixed model, whatever main model the user picked.
-consolidation_model: deepseek/deepseek-v4.1-flash-1017
+consolidation_model: deepseek/deepseek-v4.1-flash-1214
 
 # How long a cached prompt prefix lives (5m or 1h), for the models that cache
 # only when asked (Claude). A write costs 1.25x the input price at 5m and 2x at
@@ -190,8 +190,9 @@ memory_keep_tokens: 300000
 # it is lower.
 fold_trigger_tokens: 750000
 
-# The main model's context window when the model directory cannot say: the
-# smallest window among the providers that serve the default model.
+# The main model's context window when the model directory cannot say: a round
+# figure just under the window of the backend the default model is held to
+# (openrouter_backends in config/provider/llm.yaml).
 context_window_fallback_tokens: 1000000
 
 # How many folds a provider's "context too long" may set off in one turn.

@@ -10,13 +10,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { StudioAssetEntity } from "@breatic/shared";
 
 const findLiveByKeysInStudio = vi.fn();
+const findCoversOf = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({
     keyFromUrl: (url: string) => (url.startsWith("https://ours.example/") ? url.slice("https://ours.example/".length) : null),
   }),
 }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeysInStudio }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeysInStudio, findCoversOf }));
 
 const { materialFacts } = await import("@domain/asset/material-facts.js");
 
@@ -48,24 +49,14 @@ function row(kind: StudioAssetEntity["kind"], extra: Partial<StudioAssetEntity> 
   };
 }
 
-/**
- * Let the studio hold one row.
- * @param key - Its storage key.
- * @param asset - The row.
- * @param coverUrl - Its cover's address.
- */
-function hold(key: string, asset: StudioAssetEntity, coverUrl: string | null = null): void {
-  findLiveByKeysInStudio.mockResolvedValue(new Map([[key, { asset, coverUrl }]]));
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
-  findLiveByKeysInStudio.mockResolvedValue(new Map());
+  findCoversOf.mockResolvedValue(new Map());
 });
 
 describe("materialFacts", () => {
   it("reads the studio's registration behind one of our addresses", async () => {
-    hold("image/a.png", row("image"));
+    findLiveByKeysInStudio.mockResolvedValue(new Map([["image/a.png", row("image")]]));
 
     const table = await materialFacts("s1", ["https://ours.example/image/a.png"]);
 
@@ -77,7 +68,7 @@ describe("materialFacts", () => {
   });
 
   it("reads a generation result registered in the studio like an upload, so a result on the canvas can be material (breatic#1361)", async () => {
-    hold("image/result.png", row("image", { source: "ai", generationTaskId: "task-1" }));
+    findLiveByKeysInStudio.mockResolvedValue(new Map([["image/result.png", row("image", { source: "ai", generationTaskId: "task-1" })]]));
 
     const table = await materialFacts("s1", ["https://ours.example/image/result.png"]);
 
@@ -88,34 +79,37 @@ describe("materialFacts", () => {
     });
   });
 
-  it("leaves out an address that is not ours, without asking the ledger for it", async () => {
+  it("leaves out an address that is not ours, without asking the ledger", async () => {
     const table = await materialFacts("s1", ["https://elsewhere.example/a.png"]);
 
     expect(table.has("https://elsewhere.example/a.png")).toBe(false);
-    expect(findLiveByKeysInStudio).toHaveBeenCalledWith("s1", []);
+    expect(findLiveByKeysInStudio).not.toHaveBeenCalled();
   });
 
   it("marks an address of ours with no live row in this studio as missing", async () => {
+    findLiveByKeysInStudio.mockResolvedValue(new Map());
+
     const table = await materialFacts("s1", ["https://ours.example/image/b.png"]);
 
     expect(table.get("https://ours.example/image/b.png")).toBe("missing");
   });
 
   it("carries a video's cover", async () => {
-    hold("video/c.mp4", row("video"), "https://ours.example/cover.png");
+    findLiveByKeysInStudio.mockResolvedValue(new Map([["video/c.mp4", row("video")]]));
+    findCoversOf.mockResolvedValue(new Map([["a1", { fileUrl: "https://ours.example/cover.png" }]]));
 
     const table = await materialFacts("s1", ["https://ours.example/video/c.mp4"]);
 
+    expect(findCoversOf).toHaveBeenCalledWith([expect.objectContaining({ id: "a1", kind: "video" })]);
     expect(table.get("https://ours.example/video/c.mp4")).toMatchObject({ media: { coverUrl: "https://ours.example/cover.png", duration: 5 } });
   });
 
-  it("reads every address in one question to the ledger", async () => {
-    hold("image/a.png", row("image"));
+  it("reads every address in one lookup, each once", async () => {
+    findLiveByKeysInStudio.mockResolvedValue(new Map([["image/a.png", row("image")]]));
 
-    const table = await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/a.png", "https://ours.example/image/gone.png", "just words"]);
+    await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/b.png", "https://ours.example/image/a.png"]);
 
-    expect(findLiveByKeysInStudio.mock.calls).toEqual([["s1", ["image/a.png", "image/gone.png"]]]);
-    expect([...table.keys()]).toEqual(["https://ours.example/image/a.png", "https://ours.example/image/gone.png"]);
-    expect(table.get("https://ours.example/image/gone.png")).toBe("missing");
+    expect(findLiveByKeysInStudio.mock.calls).toEqual([["s1", ["image/a.png", "image/b.png"]]]);
+    expect(findCoversOf).toHaveBeenCalledTimes(1);
   });
 });

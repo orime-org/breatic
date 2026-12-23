@@ -16,8 +16,9 @@ const listeners = new Set<() => void>();
  * Both halves are needed. The server marks only refusals of a request's own
  * shape, which a page built before a release produces; a live build that
  * differs from this bundle says such a page is what sent it. A shape refusal
- * on the live build is a bug of ours, and a newer live build alone is the
- * ordinary case of a long-open tab, so neither one decides by itself.
+ * on the live build is a bug of ours or a chat model taken off the list
+ * without a release, and a newer live build alone is the ordinary case of a
+ * long-open tab, so neither one decides by itself.
  *
  * Callers await this before handing the refusal on, so by the time anyone
  * would show its sentence the toasts are already silent.

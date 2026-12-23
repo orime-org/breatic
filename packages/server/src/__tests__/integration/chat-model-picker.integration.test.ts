@@ -8,8 +8,10 @@
  * starts on the model the member last picked, and so does a conversation from
  * before the picker until its next message writes one. A pick is checked like
  * a rename: this member's conversation, in this Project, not deleted. A model
- * the deployment no longer lists is refused when sent (422, the code every
- * refused value gets here), and skipped when read.
+ * the deployment no longer lists is skipped when read; picked or sent, it is
+ * refused as a request's shape is, since only a page opened before the model
+ * was taken off holds one; such a page asks its user to reload when a newer
+ * build is live (inner#2461).
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
@@ -31,6 +33,7 @@ vi.mock("ai", async (importOriginal) => {
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { initCore, getRedis, setSession, sessionCookieName, loadLocales, getAgentConfig } from "@breatic/core";
+import { REQUEST_SHAPE_REASON } from "@breatic/shared";
 import type { Hono } from "hono";
 import { sendAndRead } from "./chat-run-harness.js";
 
@@ -58,10 +61,10 @@ afterAll(async () => {
   await sql?.end({ timeout: 1 });
 });
 
-const DEEPSEEK = { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" };
+const DEEPSEEK = { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" };
 const MINIMAX = { id: "minimax/minimax-m4", name: "MiniMax M4" };
-const SONNET = { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" };
-const OPUS = { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" };
+const SONNET = { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" };
+const OPUS = { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" };
 
 let seq = 0;
 
@@ -241,13 +244,14 @@ describe("each conversation keeps its own model", () => {
 });
 
 describe("PUT /chat/conversations/:id/model", () => {
-  it("refuses a model the deployment does not list, and writes nothing", async () => {
+  it("refuses a model the deployment does not list, telling the page to reload, and writes nothing", async () => {
     const member = await seedMember();
     const first = await open(member);
 
     const res = await pick(member, first.id, "retired/model");
 
     expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: { reason?: string } }).error.reason).toBe(REQUEST_SHAPE_REASON);
     expect(await stored(member, first.id)).toEqual({ conversation: DEEPSEEK.id, user: null });
   });
 
@@ -271,7 +275,7 @@ describe("PUT /chat/conversations/:id/model", () => {
 });
 
 describe("POST /chat/message with a model", () => {
-  it("refuses a model the deployment does not list, with the member's sentence, and stores no message", async () => {
+  it("refuses a model the deployment does not list, telling the page to reload, with the member's sentence, and stores no message", async () => {
     const member = await seedMember();
     const first = await open(member);
 
@@ -281,13 +285,13 @@ describe("POST /chat/message with a model", () => {
       message: "hello",
       model: "retired/model",
     }, { "Idempotency-Key": crypto.randomUUID() });
-    const body = res.json as { error: { message: string } };
+    const body = res.json as { error: { message: string; reason?: string } };
     const [count] = await sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM conversation_messages WHERE conversation_id = ${first.id}
     `;
 
     expect(res.status).toBe(422);
-    expect(body.error.message).toBe("The selected model is no longer available.");
+    expect(body.error).toMatchObject({ message: "The selected model is no longer available.", reason: REQUEST_SHAPE_REASON });
     expect(count!.n).toBe(0);
   });
 

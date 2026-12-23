@@ -29,7 +29,7 @@ export const anthropic: Vendor = {
     return typeof type === "string" && Object.hasOwn(ANTHROPIC_STATUS, type) ? ANTHROPIC_STATUS[type] : undefined;
   },
   build: (decl, apiKey) => createAnthropic({ baseURL: decl.base_url, apiKey, fetch: aiSdkFetch }),
-  // Ids are written the way OpenRouter names Claude (`claude-opus-5.5`); Anthropic serves `claude-opus-5-5`.
+  // Ids are written the way OpenRouter names Claude (`claude-opus-5.6`); Anthropic serves `claude-opus-5-6`.
   vendorId: (modelId) => modelId.replace(/(\d)\.(\d)/g, "$1-$2"),
   gateway: false,
   reasoning: { on: () => ({ thinking: { type: "adaptive", display: "summarized" }, effort: "high" }), off: {} },

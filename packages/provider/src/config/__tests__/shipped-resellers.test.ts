@@ -53,6 +53,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "bria-extract-object": {},
   "clarity-flux-upscaler": {},
   "bria-increase-resolution": {},
+  "seedream-v5.5-layer-decomposition": {},
+  "seedream-v5.0-lite-edit-sequential": {},
   "seedream-v4.5-edit": { openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": {},
   "tripo-h3.1-i23d": {},
@@ -413,6 +415,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["clarity-flux-upscaler", { params: { image: URL_A, creativity: 11 } }, { params: { image: URL_A, creativity: 10 } }, "-10 to 10"],
     ["clarity-flux-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "-10 to 10"],
     ["clarity-flux-upscaler", { params: { image: URL_A, target_megapixels: 65 } }, { params: { image: URL_A, target_megapixels: 64 } }, "1 to 64"],
+    // inner#2467: the source and the references count with the pictures asked for.
+    ["seedream-v5.0-lite-edit-sequential", { prompt: "p", params: { images: [URL_A], max_images: 15 } }, { prompt: "p", params: { images: [URL_A], max_images: 14 } }, "≤ 15"],
+    ["seedream-v5.0-lite-edit-sequential", { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 6 } }, { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 5 } }, "≤ 15"],
     ["flashvsr", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
     ["video-restorer", { params: { video: URL_A }, durations: { video: [121] } }, { params: { video: URL_A }, durations: { video: [120] } }, "up to 2 minutes"],
     ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [21] } }, { params: { video: URL_A }, durations: { video: [20] } }, "20 seconds"],

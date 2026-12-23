@@ -8,6 +8,8 @@ export { StorageKeyRetiredError, type MediaReadState, type RegisterAssetInput } 
 
 /** The shared repository implementation of findByStudioAndHash. */
 export const findByStudioAndHash: typeof assetRepo.findByStudioAndHash = assetRepo.findByStudioAndHash;
+/** The shared repository implementation of findByStudioAndHashes. */
+export const findByStudioAndHashes: typeof assetRepo.findByStudioAndHashes = assetRepo.findByStudioAndHashes;
 /** The shared repository implementation of findLiveInStudio. */
 export const findLiveInStudio: typeof assetRepo.findLiveInStudio = assetRepo.findLiveInStudio;
 /** The shared repository implementation of findLiveByKeyInStudio. */
@@ -30,12 +32,16 @@ export const settleMediaRead: typeof assetRepo.settleMediaRead = assetRepo.settl
 export const findLiveByStorageKey: typeof assetRepo.findLiveByStorageKey = assetRepo.findLiveByStorageKey;
 /** The shared repository implementation of registerWithDedup. */
 export const registerWithDedup: typeof assetRepo.registerWithDedup = assetRepo.registerWithDedup;
+/** The shared repository implementation of registerManyWithDedup. */
+export const registerManyWithDedup: typeof assetRepo.registerManyWithDedup = assetRepo.registerManyWithDedup;
 /** The shared repository implementation of setCoverAsset. */
 export const setCoverAsset: typeof assetRepo.setCoverAsset = assetRepo.setCoverAsset;
 /** The shared repository implementation of findCoverOf. */
 export const findCoverOf: typeof assetRepo.findCoverOf = assetRepo.findCoverOf;
 /** The shared repository implementation of findCoverUrlOf. */
 export const findCoverUrlOf: typeof assetRepo.findCoverUrlOf = assetRepo.findCoverUrlOf;
+/** The shared repository implementation of findCoversOf. */
+export const findCoversOf: typeof assetRepo.findCoversOf = assetRepo.findCoversOf;
 /** The shared repository implementation of findByStorageKeys. */
 export const findByStorageKeys: typeof assetRepo.findByStorageKeys = assetRepo.findByStorageKeys;
 /** The shared repository implementation of usageByStudio. */

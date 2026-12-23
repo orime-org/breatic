@@ -1160,8 +1160,15 @@
     {
       "idx": 165,
       "version": "7",
-      "when": 1797922806956,
-      "tag": "0165_media_read_due",
+      "when": 1797939621033,
+      "tag": "0165_chat_models_claude_5_6_deepseek_1214",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798014689764,
+      "tag": "0166_media_read_due",
       "breakpoints": true
     }
   ]

@@ -5,9 +5,9 @@
  * Split a node's results into nodes of their own (inner#2037 design 2.4).
  *
  * The results that succeeded land right of the node, one node each holding its result, wired from the node and
- * grouped the way a grid tool groups its tiles (`groupResults` in `mini-tool/start-mini-tool-run.ts`): two in one
- * column, four pictures or videos in two rows of two filled row by row, sounds always in one column, a failed cell's
- * place left empty. The nodes, the group and the
+ * grouped the way a grid tool groups its tiles (`groupResults` in `mini-tool/start-mini-tool-run.ts`): two or
+ * three in one column, four or more pictures or videos near a square filled row by row, sounds always in one column, a
+ * failed cell's place left empty. The nodes, the group and the
  * edges are one undo step. Every press splits again, into a new group right of everything already wired from the node,
  * so a user who deleted a split's group, or wants another copy, splits once more. The media already belong to this Project, so nothing is ingested;
  * each new node's content is then recorded in its history the way a duplicate's is (`pastePayload`).
@@ -32,8 +32,8 @@ import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
-/** The prefix of the group's name and of each new node's, named in the interface language as a grid tool's prefix is (inner#2384). */
-const SPLIT_PREFIX = 'SPLIT';
+/** The prefix of the group's name and of each new node's, named in the interface language as a grid tool's prefix is (inner#2384); apart from cutting a video in two, which some languages word differently. */
+const SPLIT_PREFIX = 'SPLIT-RESULTS';
 
 /**
  * Put each result that succeeded in a node of its own, right of the node and of what it already feeds, in one new group
@@ -59,8 +59,8 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   // Clear of an earlier split's group, or anything else the node feeds, by the gap between two nodes.
   const fed = rightOfFed(doc, nodes, nodeId);
   const base = { x: Math.max(at.x + NODE_STEP.x, fed + NODE_STEP.x - EMPTY_NODE_SIZE.width + GROUP_PADDING), y: at.y };
-  // A sound node is a wide bar, so its tracks stack in one column.
-  const cols = cells.length === 4 && type !== 'audio' ? 2 : 1;
+  // A sound node is a wide bar, so its tracks always stack.
+  const cols = cells.length >= 4 && type !== 'audio' ? Math.ceil(Math.sqrt(cells.length)) : 1;
   // The rows and columns before the first result that succeeded are closed up, and every row is as tall as its
   // tallest tile, as a grid tool's are (`outputPlacementOf`).
   const doneAt = cells.flatMap((cell, index) => (cell.status === 'done' ? [index] : []));

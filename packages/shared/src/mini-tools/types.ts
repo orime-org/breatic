@@ -108,7 +108,9 @@ export type MiniToolIcon =
   | "Music2"
   | "Sparkles"
   | "Languages"
-  | "UserRound";
+  | "UserRound"
+  | "Layers"
+  | "Images";
 
 /**
  * One choice of an enum param, named by its catalog key when it has a `label`
@@ -243,15 +245,23 @@ export interface MiniToolModelParam {
    * generation panel keeps for the same model. One of the catalog's values.
    */
   readonly default?: string | number;
+  /** The message key of its name in this tool's panel, when it is not the name the generation panel gives the param. */
+  readonly labelKey?: string;
+  /**
+   * On a count that shares its catalog maximum with the media picked in a slot, that slot: each pick takes one off the
+   * most it can be, and a value past that is sent as the most it can be (inner#2467).
+   */
+  readonly sharesCap?: string;
   /**
    * How the panel draws the param, when not by its declaration: `swatches` a
    * row of colours; `swatchCustom` the colour picked by hand, drawn as the
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
    * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
-   * length; `stack` a choice listed one to a row, for long value names; `times` a range read as a factor (2x).
+   * length; `stack` a choice listed one to a row, for long value names; `thirds` a choice in three equal columns, where filling
+   * rows would leave the last value alone and widest; `times` a range read as a factor (2x).
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack" | "times";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack" | "thirds" | "times";
 }
 
 /**
@@ -335,6 +345,11 @@ export interface MiniToolOutput {
    * result nodes by it, and a node whose label the answer lacks fails on its own (inner#2082).
    */
   readonly track?: string;
+  /**
+   * Present on a model tool's only result when the node takes every one of this medium the upstream answers, however
+   * many: they land on it as one set, the first shown (inner#2467).
+   */
+  readonly every?: true;
 }
 
 /**
@@ -385,7 +400,8 @@ interface MiniToolBase {
   readonly noteKey?: string;
   /**
    * A catalog param the server fills with the aspect ratio nearest the
-   * source's size, read off the request; the user never sets it.
+   * source's size, read off the request. A tool that also lists it among its
+   * params lets the user pick a ratio, filled only while it holds `auto`.
    */
   readonly sourceAspectParam?: string;
   /**

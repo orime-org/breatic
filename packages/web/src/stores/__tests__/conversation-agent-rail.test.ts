@@ -55,7 +55,7 @@ import { stubRunWire } from '@web/test-utils/chat-run-wire';
 
 const PROJECT = 'p-1';
 const ISO = '2026-11-29T08:00:00.000Z';
-const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' };
+const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' };
 
 /** A list row as `GET /chat/conversations` answers it after inner#2250 (design 7). */
 type Row = Record<string, unknown> & { id: string };

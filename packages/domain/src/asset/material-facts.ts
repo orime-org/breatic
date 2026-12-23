@@ -12,7 +12,7 @@
 
 import { getStorageAdapter } from "@breatic/core";
 import type { NodeMediaFields, StudioAssetEntity } from "@breatic/shared";
-import { findLiveByKeysInStudio } from "@domain/asset/asset.repo.js";
+import { findCoversOf, findLiveByKeysInStudio } from "@domain/asset/asset.repo.js";
 
 /** What the registration behind one material address says. */
 export interface MaterialFacts {
@@ -45,16 +45,32 @@ export type MaterialTable = ReadonlyMap<string, MaterialFacts | "missing">;
  */
 export async function materialFacts(studioId: string, urls: readonly string[]): Promise<MaterialTable> {
   const storage = await getStorageAdapter();
-  const keys = new Map(urls.flatMap((url) => {
+  const table = new Map<string, MaterialFacts | "missing">();
+  const keys = new Map([...new Set(urls)].flatMap((url) => {
     const key = storage.keyFromUrl(url);
     return key === null ? [] : [[url, key] as const];
   }));
-  const rows = await findLiveByKeysInStudio(studioId, [...keys.values()]);
-  return new Map<string, MaterialFacts | "missing">([...keys].map(([url, key]) => {
+  if (keys.size === 0) return table;
+  const rows = await findLiveByKeysInStudio(studioId, [...new Set(keys.values())]);
+  const covers = await findCoversOf([...rows.values()]);
+  for (const [url, key] of keys) {
     const row = rows.get(key);
-    if (row === undefined) return [url, "missing"] as const;
-    const { asset, coverUrl } = row;
-    const media = { coverUrl, width: asset.width, height: asset.height, duration: asset.durationSeconds, mimeType: asset.mimeType, size: asset.sizeBytes };
-    return [url, { kind: asset.kind, media }] as const;
-  }));
+    if (row === undefined) {
+      table.set(url, "missing");
+      continue;
+    }
+    const coverUrl = covers.get(row.id)?.fileUrl ?? null;
+    table.set(url, {
+      kind: row.kind,
+      media: {
+        coverUrl,
+        width: row.width,
+        height: row.height,
+        duration: row.durationSeconds,
+        mimeType: row.mimeType,
+        size: row.sizeBytes,
+      },
+    });
+  }
+  return table;
 }

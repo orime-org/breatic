@@ -71,7 +71,7 @@ const DIRECT_PRICES: NonNullable<MessagesCandidate["prices"]> = [{ input_cache_h
  */
 const candidates = (): Record<"openrouter" | "anthropic" | "deepseek", MessagesCandidate> => ({
   openrouter: { upstream: "openrouter", kind: "openrouter", baseUrl: `${fakes.openrouter.url}/api/v1`, vendorModel: "deepseek/deepseek-v4-pro", keyEnv: "OPENROUTER_API_KEY" },
-  anthropic: { upstream: "anthropic", kind: "anthropic", baseUrl: fakes.anthropic.url, vendorModel: "claude-opus-5-5", keyEnv: "ANTHROPIC_API_KEY", prices: DIRECT_PRICES },
+  anthropic: { upstream: "anthropic", kind: "anthropic", baseUrl: fakes.anthropic.url, vendorModel: "claude-opus-5-6", keyEnv: "ANTHROPIC_API_KEY", prices: DIRECT_PRICES },
   deepseek: { upstream: "deepseek", kind: "deepseek", baseUrl: fakes.deepseek.url, vendorModel: "deepseek-v4-pro", keyEnv: "DEEPSEEK_API_KEY", prices: DIRECT_PRICES },
 });
 
@@ -174,12 +174,12 @@ describe("relayMessages: what reaches each upstream", () => {
 
   it("sends Anthropic its key as x-api-key at its Messages endpoint", async () => {
     fakes.anthropic.answer(() => stream(COMPLETE));
-    await relay({ model: "anthropic/claude-opus-5.5", candidates: [candidates().anthropic] }, BODY, { anthropicVersion: "2023-06-01" });
+    await relay({ model: "anthropic/claude-opus-5.6", candidates: [candidates().anthropic] }, BODY, { anthropicVersion: "2023-06-01" });
     const seen = fakes.anthropic.seen.filter((s) => s.method === "POST");
     expect(seen.map((s) => s.path)).toEqual(["/messages"]);
     expect(seen[0]!.headers["x-api-key"]).toBe("an-key");
     expect(seen[0]!.headers).not.toHaveProperty("authorization");
-    expect(received(fakes.anthropic)["model"]).toBe("claude-opus-5-5");
+    expect(received(fakes.anthropic)["model"]).toBe("claude-opus-5-6");
   });
 
   it("sends DeepSeek its key as x-api-key at its Anthropic-compatible endpoint", async () => {
@@ -207,7 +207,7 @@ describe("relayMessages: what reaches each upstream", () => {
   it("sends the candidate's routing as the provider object, never the harness's (inner#2217)", async () => {
     fakes.openrouter.answer(() => stream(COMPLETE));
     const candidate = { ...candidates().openrouter, provider: { ignore: ["open-inference"] } };
-    await relay({ model: "deepseek/deepseek-v4.1-flash-1017", candidates: [candidate] }, { ...BODY, provider: { only: ["elsewhere"] } });
+    await relay({ model: "deepseek/deepseek-v4.1-flash-1214", candidates: [candidate] }, { ...BODY, provider: { only: ["elsewhere"] } });
     expect(received(fakes.openrouter)["provider"]).toEqual({ ignore: ["open-inference"] });
   });
 

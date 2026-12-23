@@ -374,7 +374,7 @@ export interface CanvasNodeFields {
     /** How many results the panel's next run asks for (inner#2037); one when absent. Image, video, music and sound effects only. */
     outputCount?: OutputCount;
     /**
-     * Every result of the node's last run that asked for several (inner#2037), in cell order; written by collab.
+     * Every result of the node's last run that made several (inner#2037), in cell order; written by collab.
      * Absent after a run of one, or once another result is restored onto the node.
      */
     results?: NodeResultCell[];
@@ -692,7 +692,7 @@ export interface DraftInfo {
 }
 
 /**
- * One result of a run that asked for several: what it delivered, or why it
+ * One result of a run that made several: what it delivered, or why it
  * failed. Each succeeds or fails on its own (inner#2037).
  */
 export type NodeResultCell =

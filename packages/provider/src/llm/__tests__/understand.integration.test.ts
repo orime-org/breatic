@@ -367,9 +367,9 @@ describe("understand video types", () => {
 describe("understand routes", () => {
   it("rejects a model no understand route matches, sending nothing", async () => {
     const provider = llmProvider(fakes, { ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "or" });
-    const error = await provider.llm.understand({ ...question(), model: "anthropic/claude-opus-5.5" }).catch((e: unknown) => e);
+    const error = await provider.llm.understand({ ...question(), model: "anthropic/claude-opus-5.6" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(UpstreamRequestRejected);
-    expect(() => provider.llm.availability("anthropic/claude-opus-5.5", "understand")).toThrow(UpstreamRequestRejected);
+    expect(() => provider.llm.availability("anthropic/claude-opus-5.6", "understand")).toThrow(UpstreamRequestRejected);
     expect(posted(fakes.anthropic)).toHaveLength(0);
     expect(posted(fakes.openrouter)).toHaveLength(0);
   });

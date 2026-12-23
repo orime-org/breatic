@@ -144,7 +144,7 @@ function openChatAnswers(
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: [{ id: conversationId }],
     current: {
-      conversation: { id: conversationId, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: conversationId, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages: stored,
       hasMore: false,
     },
@@ -222,7 +222,7 @@ beforeEach(() => {
   wire = stubRunWire();
   openChatAnswers([]);
   vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => ({
-    conversation: { id, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+    conversation: { id, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
     messages: stored,
     hasMore: false,
   }) as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
@@ -473,7 +473,7 @@ describe('a turn that failed', () => {
     vi.mocked(chatApi.openChat).mockResolvedValue({
       conversations: [{ id: 'c-1' }],
       current: {
-        conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+        conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
         messages: stored,
         hasMore: false,
       },
@@ -890,7 +890,7 @@ describe('the wait for the limits before a send (inner#1413)', () => {
 
   it('sends nothing into the conversation the user switched to during the wait', async () => {
     vi.mocked(chatApi.readConversation).mockResolvedValue({
-      conversation: { id: 'c-2', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: 'c-2', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages: [],
       hasMore: false,
     } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);

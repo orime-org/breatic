@@ -10,6 +10,8 @@ interface ZoomCounterScaledProps {
   testId?: string;
   /** Positioning + transform-origin classes for the anchor. */
   className?: string;
+  /** Whether it spans its container's width on screen at every zoom, for a line with something at both ends. */
+  spans?: boolean;
   /** The overlay content to keep at constant screen size. */
   children: React.ReactNode;
 }
@@ -31,12 +33,14 @@ interface ZoomCounterScaledProps {
  * @param root0 - Zoom-counter-scale props.
  * @param root0.testId - Stable test id for the scaled anchor div.
  * @param root0.className - Positioning + transform-origin classes for the anchor.
+ * @param root0.spans - Whether it spans its container's width on screen at every zoom.
  * @param root0.children - The overlay content to keep at constant screen size.
  * @returns The counter-scaled overlay anchor element.
  */
 export function ZoomCounterScaled({
   testId,
   className,
+  spans = false,
   children,
 }: ZoomCounterScaledProps): React.JSX.Element {
   const scale = React.useContext(NodeScaleContext);
@@ -44,7 +48,7 @@ export function ZoomCounterScaled({
     <div
       data-testid={testId}
       className={className}
-      style={{ transform: `scale(${scale})` }}
+      style={{ transform: `scale(${scale})`, width: spans ? `${100 / scale}%` : undefined }}
     >
       {children}
     </div>

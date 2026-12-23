@@ -1288,6 +1288,102 @@ models:
         accepts: "image"
         fill: "tool"
 
+  - name: "seedream-v5.5-layer-decomposition"
+    display_name: "Seedream 5.5"
+    variant: "Layer Decomposition"
+    mode: "layers"
+    takes_prompt: true
+    tier: "internal"
+    description: "Takes a picture apart into layers"
+    guide: "Takes a flat picture apart into its base and up to 99 transparent layers; a prompt can say how to divide it."
+    usage:
+      strengths: "ByteDance's Seedream 5.5 separates a flat design into the base picture and layers with a transparent background, up to 100 pictures in all, so each part can be moved or replaced on its own."
+      limits: "Each layer comes back cropped to its own content, with nothing saying where it sat. The number set is the most it makes; a picture with fewer parts gives fewer. Input up to 30 MB and 36 million pixels, between 1:16 and 16:1."
+      inputs: {}
+      prompt: "Says how to divide the picture, such as people, text and background apart; empty lets the model decide."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seedream-v5.5/layer-decomposition/llms.txt"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+    generation_time: 180
+    icon: "seedream"
+    params:
+      image:
+        description: "Picture to take apart"
+        default: null
+        accepts: "image"
+        fill: "tool"
+      max_images:
+        description: "The most pictures to make, the base counted with the layers"
+        default: 17
+        min: 2
+        max: 100
+        step: 1
+        fill: "tool"
+      resolution:
+        description: "Output resolution"
+        default: "1k"
+        values: ["1k", "1.5k", "2k"]
+        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K"}
+        fill: "tool"
+
+  - name: "seedream-v5.0-lite-edit-sequential"
+    display_name: "Seedream 5.0 Lite"
+    variant: "Edit Sequential"
+    mode: "series"
+    takes_prompt: true
+    tier: "internal"
+    description: "Makes a set of matching pictures"
+    guide: "Makes up to 14 related pictures from one picture and a prompt, with up to 9 more pictures as references."
+    usage:
+      strengths: "ByteDance's Seedream 5.0 Lite answers one prompt with a set of pictures that keep the same characters, products and style, for storyboards, variations and campaign sets."
+      limits: "The pictures given and the pictures made add up to 15 at most. The number set is the most it makes; the model may make fewer. Up to 10 input pictures, each up to 30 MB and 36 million pixels, between 1:16 and 16:1."
+      inputs: {}
+      prompt: "Says what each picture of the set shows and what stays the same between them."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seedream-v5.0-lite/edit-sequential/llms.txt"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+    generation_time: 120
+    icon: "seedream"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9"]
+        value_labels: {"auto": "Same as source"}
+        fill: "tool"
+      images:
+        description: "Picture the set starts from"
+        default: null
+        type: "list"
+        max_items: 1
+        accepts: "image"
+        fill: "tool"
+        mention: "image {n}"
+      max_images:
+        description: "The most pictures to make"
+        default: 4
+        min: 1
+        max: 14
+        step: 1
+        fill: "tool"
+      reference_images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        max_items: 9
+        accepts: "image"
+        fill: "tool"
+        optional: true
+        joins: "images"
+        prompt_note: "Reference images: {list}."
+      resolution:
+        description: "Output resolution"
+        default: "2k"
+        values: ["2k", "3k", "4k"]
+        value_labels: {"2k": "2K", "3k": "3K", "4k": "4K"}
+        fill: "tool"
+
   - name: "clarity-flux-upscaler"
     display_name: "Clarity Flux Upscaler"
     mode: "upscale"

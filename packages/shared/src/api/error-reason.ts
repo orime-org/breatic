@@ -6,7 +6,8 @@
  * its structure failed the route's schema (a field missing or of another
  * type, an unknown key or enum value, or a refine marked
  * `REQUEST_SHAPE_PARAMS`; a value outside its limits does not count), its
- * body could not be read, or it lacked a header the route requires.
+ * body could not be read, or it lacked a header the route requires. A chat
+ * model the deployment no longer lists counts as an unknown enum value.
  *
  * A page built before a release sends requests in the shape it was built
  * with, so this refusal from a page whose build differs from the live one

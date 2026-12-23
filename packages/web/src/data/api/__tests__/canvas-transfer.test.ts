@@ -68,3 +68,18 @@ describe('paste and snapshot go through bodyOrTransfer', () => {
     expect(snapshotCall?.[1]).toBe(SNAPSHOT);
   });
 });
+
+// inner#2467: the server checks the Studio's storage once per request, so a paste cut in two could be refused half way.
+describe('a paste naming thousands of addresses', () => {
+  it('goes in one request the page waits for', async () => {
+    vi.clearAllMocks();
+    transfer.bodyOrTransfer.mockImplementation(async (_project: string, body: unknown) => body);
+    const answer = { map: { a: 'b' }, media: {} };
+    vi.mocked(apiPost).mockResolvedValue(answer);
+    const body: CanvasPasteInput = { ...PASTE, urls: Array.from({ length: 3000 }, (_, n) => `https://cdn.test/${String(n)}.png`) };
+
+    expect(await canvasApi.paste(body)).toEqual(answer);
+
+    expect(vi.mocked(apiPost).mock.calls).toEqual([['/canvas/paste', body, { timeout: 0 }]]);
+  });
+});

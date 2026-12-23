@@ -9,10 +9,10 @@
  * ordered by created_at desc.
  */
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { db } from "@breatic/core";
+import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { db, inList } from "@breatic/core";
 import { nodeHistory, projects, studios } from "@breatic/core";
-import { redactText, type AssetMediaFacts, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
+import { redactText, type AssetMediaFacts, type DraftInfo, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -26,6 +26,17 @@ export async function scanSuccessfulMediaHistory(cursor: string | null, limit: n
     eq(nodeHistory.status, "success"), isNull(nodeHistory.deletedAt), cursor === null ? undefined : gt(nodeHistory.id, cursor),
   )).orderBy(nodeHistory.id).limit(limit);
   return rows.map((row) => toEntity(row));
+}
+
+/** What one copied node holds, for its history. */
+export interface NodeCopy {
+  nodeId: string;
+  /** A medium's address, or a text node's words. */
+  content: string;
+  thumbnailUrl?: string;
+  metadata?: { draft?: DraftInfo };
+  /** The media numbers it landed with; none for words. */
+  media?: NodeMediaNumbers;
 }
 
 /**
@@ -84,9 +95,10 @@ function mediaColumns(media: NodeMediaNumbers): {
 
 /**
  * Record a failed generation. A failed row holds no content, so the
- * one-row-per-content index never applies to it; every success row goes
+ * one-row-per-content index never applies to it; a success row goes
  * through one of the `*IfAbsent` writers, which resolve onto the row already
- * holding that content.
+ * holding that content, or, on a node with no history yet, through
+ * {@link createFirstRows}.
  * @param data - Entry fields.
  * @param data.projectId - ID of the project owning the node.
  * @param data.nodeId - ID of the canvas node this entry records a change for.
@@ -152,6 +164,90 @@ async function findLiveSuccessByContent(
     )
     .limit(1);
   return rows[0] ?? null;
+}
+
+/**
+ * The live row holding a content among the results of its run, when no row of the node holds it by itself: a run whose
+ * one node takes every result keeps one row for the whole set (inner#2467).
+ * @param projectId - The project owning the node.
+ * @param nodeId - The node.
+ * @param content - The content looked for.
+ * @returns The set's row, or null.
+ */
+async function findLiveSetHolding(
+  projectId: string,
+  nodeId: string,
+  content: string,
+): Promise<typeof nodeHistory.$inferSelect | null> {
+  const cell = JSON.stringify([{ status: "done", result: { content } }]);
+  const rows = await db
+    .select()
+    .from(nodeHistory)
+    .where(
+      and(
+        eq(nodeHistory.projectId, projectId),
+        eq(nodeHistory.nodeId, nodeId),
+        eq(nodeHistory.status, "success"),
+        isNull(nodeHistory.deletedAt),
+        sql`${nodeHistory.metadata} -> 'results' @> ${cell}::text::jsonb`,
+      ),
+    )
+    .limit(1);
+  if (rows[0] === undefined || (await findLiveSuccessByContent(projectId, nodeId, content)) !== null) return null;
+  return rows[0];
+}
+
+/**
+ * Which of these nodes have a live successful row.
+ * @param projectId - The project owning the nodes.
+ * @param nodeIds - The nodes.
+ * @returns Those with one.
+ * @throws {Error} When the database read fails.
+ */
+export async function findNodesWithSuccess(projectId: string, nodeIds: readonly string[]): Promise<Set<string>> {
+  const rows = await db
+    .selectDistinct({ nodeId: nodeHistory.nodeId })
+    .from(nodeHistory)
+    .where(
+      and(
+        eq(nodeHistory.projectId, projectId),
+        inList(nodeHistory.nodeId, nodeIds),
+        eq(nodeHistory.status, "success"),
+        isNull(nodeHistory.deletedAt),
+      ),
+    );
+  return new Set(rows.map((row) => row.nodeId));
+}
+
+/** Rows of one insert: each binds a dozen parameters, and a statement takes at most 65,535. */
+const COPIES_PER_INSERT = 1000;
+
+/**
+ * Write the first rows of nodes that have none, in the order given. A content named twice for one node is kept once.
+ * @param projectId - The project owning the nodes.
+ * @param userId - Who made the copies.
+ * @param copies - What each node holds: an upload with its media numbers, or a text node's words with none.
+ * @throws {Error} When the database write fails.
+ */
+export async function createFirstRows(projectId: string, userId: string, copies: readonly NodeCopy[]): Promise<void> {
+  for (let at = 0; at < copies.length; at += COPIES_PER_INSERT) {
+    await db
+      .insert(nodeHistory)
+      .values(copies.slice(at, at + COPIES_PER_INSERT).map((copy, index) => ({
+        projectId,
+        nodeId: copy.nodeId,
+        userId,
+        entryType: copy.media === undefined ? "snapshot" : "upload",
+        status: "success",
+        content: copy.content,
+        thumbnailUrl: copy.thumbnailUrl ?? null,
+        metadata: copy.metadata ?? {},
+        // The list pages by this instant, and `now()` is one instant for the whole statement.
+        createdAt: sql`now() + ${at + index} * interval '1 microsecond'`,
+        ...(copy.media !== undefined && mediaColumns(copy.media)),
+      })))
+      .onConflictDoNothing();
+  }
 }
 
 /**
@@ -307,6 +403,8 @@ export async function createUploadSuccessIfAbsent(data: {
   metadata?: Record<string, unknown>;
   media: NodeMediaNumbers;
 }): Promise<{ entry: NodeHistoryEntity; inserted: boolean }> {
+  const set = await findLiveSetHolding(data.projectId, data.nodeId, data.content);
+  if (set !== null) return { entry: toEntity(set), inserted: false };
   const rows = await db
     .insert(nodeHistory)
     .values({
@@ -493,8 +591,8 @@ export async function listProjectsHoldingContent(content: string): Promise<Array
 
 /**
  * Fill what a late media read found into a Project's history rows holding the
- * file's address, and into the file's cell in every row its nodes keep of a
- * run of several results, each number only where there is none, so restoring
+ * file's address, and into the file's cell in every row that keeps the results
+ * of a run of several, each number only where there is none, so restoring
  * one puts it back on the node.
  * @param projectId - The Project.
  * @param content - The address.
@@ -526,10 +624,8 @@ export async function fillEmptyMedia(
       FROM jsonb_array_elements(${nodeHistory.metadata}->'results') WITH ORDINALITY AS cells(cell, place)
     ))`,
   }).where(and(
+    // Not found by the content of a node's rows: a set one node takes whole has one row, whose content is its first result (inner#2467).
     eq(nodeHistory.projectId, projectId),
-    // A done cell's address is on a row of its node, so the address finds the nodes.
-    inArray(nodeHistory.nodeId, db.select({ nodeId: nodeHistory.nodeId }).from(nodeHistory)
-      .where(and(eq(nodeHistory.projectId, projectId), eq(nodeHistory.content, content)))),
     sql`${nodeHistory.metadata} @> jsonb_build_object('results', jsonb_build_array(jsonb_build_object('result', jsonb_build_object('content', ${content}::text))))`,
   ));
 }

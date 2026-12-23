@@ -15,7 +15,7 @@
  *   - a later read's message filling the rows, the node history and telling
  *     every Project that shows the file
  *   - a paste into another studio
- *   - the rows that stood before the columns did (migration 0165)
+ *   - the rows that stood before the columns did (migration 0166)
  */
 
 import { readFileSync } from "node:fs";
@@ -40,7 +40,7 @@ loadLocales();
 
 const DELAYS = getWorkerConfig().media_read_sweep.retry_delays_ms;
 const FIRST_DELAY = DELAYS[0]!;
-const MIGRATION = resolve(import.meta.dirname, "../../../../core/src/db/migrations/0165_media_read_due.sql");
+const MIGRATION = resolve(import.meta.dirname, "../../../../core/src/db/migrations/0166_media_read_due.sql");
 
 let sql: ReturnType<typeof postgres>;
 
@@ -49,6 +49,8 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
+  // Every suite shares one database, and others read the reclaim queue a page at a time.
+  await sql`DELETE FROM storage_reclaim_queue WHERE studio_id IN (SELECT id FROM studios WHERE slug LIKE 'mrs-%')`;
   await sql?.end({ timeout: 1 });
 });
 
@@ -505,6 +507,22 @@ describe("a later read's message", () => {
     expect(rows.map((row) => row.metadata as unknown)).toEqual([0, 2].map((resultIndex) => ({ model: "m", results: filled, resultIndex })));
   });
 
+  it("fills the file's cell in the one row a node keeps of a whole set, whose content is another result (inner#2467)", async () => {
+    const owner = await scope();
+    const held = await given(owner, { due: later(), attempts: 1 });
+    const cell = (content: string, over: object = {}): object => ({ status: "done", result: { content, coverUrl: null, width: null, height: null, duration: null, ...over } });
+    const [first, node] = ["https://cdn.example/first.mp4", crypto.randomUUID()];
+    await sql`
+      INSERT INTO node_history (project_id, node_id, user_id, entry_type, status, content, metadata)
+      VALUES (${owner.projectId}, ${node}, ${owner.userId}, 'generation', 'success', ${first}, ${sql.json({ results: [cell(first), cell(held.file_url)], resultIndex: 0 })})`;
+    await sql`INSERT INTO project_asset_refs (project_id, asset_id) VALUES (${owner.projectId}, ${held.id}) ON CONFLICT DO NOTHING`;
+
+    await applyMediaRead({ storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover: null });
+
+    const [row] = await sql`SELECT metadata FROM node_history WHERE node_id = ${node}`;
+    expect(row!.metadata).toEqual({ results: [cell(first), cell(held.file_url, { width: FILM.width, height: FILM.height, duration: FILM.durationSeconds })], resultIndex: 0 });
+  });
+
   it("settles a file read to hold nothing", async () => {
     const held = await given(await scope(), { due: later(), attempts: 1 });
 
@@ -624,7 +642,7 @@ describe("a paste into another studio", () => {
   });
 });
 
-describe("migration 0165", () => {
+describe("migration 0166", () => {
   it("builds the index over the whole node history before it locks the ledger", async () => {
     const [first] = readFileSync(MIGRATION, "utf-8").split("--> statement-breakpoint");
     expect(first).toContain("node_history_content_idx");

@@ -57,6 +57,7 @@ import {
   miniToolRefusal,
   pointParamKeys,
   resolvedParams,
+  sharedCapOf,
   sizeTierChoices,
   slotLengthCap,
   sourceLimitOf,
@@ -381,7 +382,13 @@ function OpenMiniToolPanel({
     const display = Object.fromEntries(
       isModelTool(spec) ? paramsOf(spec, params).flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
     );
+    // A count that shares its cap with a slot's picks goes up to what they leave it.
+    const own = new Map(isModelTool(spec) ? paramsOf(spec, params).map((param) => [param.key, param]) : []);
     const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
+      if (control.kind === 'range') {
+        const param = own.get(control.name);
+        return { ...control, max: (param === undefined ? undefined : sharedCapOf(param, control.max, slots)) ?? control.max };
+      }
       const held = control.kind === 'choice' ? blocked[control.name] : undefined;
       return held === undefined || control.kind !== 'choice'
         ? control
@@ -393,7 +400,7 @@ function OpenMiniToolPanel({
       ? controls
       : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, option.value)) })), stack: true }, ...controls];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
-  }, [entry, spec, params, blocked, locale, t]);
+  }, [entry, spec, params, slots, blocked, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
   // has no catalog entry to read `max_items` from (inner#1825 §6.3).

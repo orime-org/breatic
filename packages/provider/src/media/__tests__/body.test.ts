@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MediaBinding } from "../../config/schema.js";
+import { shipped } from "../../config/__tests__/shipped.js";
 import { buildBody } from "../body.js";
 
 describe("buildBody — one binding at a time", () => {
@@ -54,6 +55,35 @@ describe("buildBody — one binding at a time", () => {
   });
 });
 
+
+describe("buildBody — a value spelled by another param", () => {
+  const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
+  const binding = {
+    upstream: "wavespeed",
+    weight: 1,
+    model_id: "m",
+    params: {
+      ratio: { field: "size", absent_value: "auto", values_by: { param: "resolution", values: { "2k": { "1:1": "2048*2048", "16:9": "2848*1600" }, "4k": { "1:1": "4096*4096" } } } },
+    },
+    pricing,
+  } as MediaBinding;
+
+  it("writes the value from the table the other param picks", () => {
+    expect(buildBody(binding, { prompt: "", params: { ratio: "1:1", resolution: "2k" } })).toEqual({ size: "2048*2048" });
+    expect(buildBody(binding, { prompt: "", params: { ratio: "1:1", resolution: "4k" } })).toEqual({ size: "4096*4096" });
+    expect(buildBody(binding, { prompt: "", params: { ratio: "16:9", resolution: "2k" } })).toEqual({ size: "2848*1600" });
+  });
+
+  it("sends nothing for the absent value, whatever the other param holds", () => {
+    expect(buildBody(binding, { prompt: "", params: { ratio: "auto", resolution: "4k" } })).toEqual({});
+  });
+
+  it("asks for the group edit's resolution when no ratio is known", () => {
+    const series = shipped().media.models["seedream-v5.0-lite-edit-sequential"]!.upstreams[0] as MediaBinding;
+    expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "auto", resolution: "4k" } })).toMatchObject({ size: "4096*4096" });
+    expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "16:9", resolution: "3k" } })).toMatchObject({ size: "4096*2304" });
+  });
+});
 
 describe("buildBody — reseller binding vocabulary", () => {
   const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };

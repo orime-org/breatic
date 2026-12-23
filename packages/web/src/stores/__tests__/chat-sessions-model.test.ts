@@ -52,9 +52,9 @@ function lastBody(): Record<string, unknown> {
 
 describe('the model on a message', () => {
   it('sends the model the send was handed', async () => {
-    await send('anthropic/claude-sonnet-5.5');
+    await send('anthropic/claude-sonnet-5.6');
 
-    expect(lastBody()).toMatchObject({ model: 'anthropic/claude-sonnet-5.5' });
+    expect(lastBody()).toMatchObject({ model: 'anthropic/claude-sonnet-5.6' });
   });
 
   it('names no model when the conversation has none yet', async () => {
@@ -69,7 +69,7 @@ describe('the model on a message', () => {
     );
     const before = useConversationRuntime.getState().modelListAsks;
 
-    await send('anthropic/claude-opus-5.5');
+    await send('anthropic/claude-opus-5.6');
 
     expect(useConversationRuntime.getState().modelListAsks).toBe(before + 1);
   });

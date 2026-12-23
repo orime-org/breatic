@@ -21,7 +21,7 @@ const PREFIX: RequestPrefix = {
   tools: {
     web_search: tool({ description: "Search the web.", inputSchema: z.object({ query: z.string() }) }),
   },
-  modelId: "anthropic/claude-opus-5.5",
+  modelId: "anthropic/claude-opus-5.6",
 };
 
 /**

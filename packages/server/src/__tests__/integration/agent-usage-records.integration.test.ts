@@ -243,7 +243,7 @@ async function send(seeded: Awaited<ReturnType<typeof seed>>, model?: string): P
 
 describe("a chat turn's model calls are recorded and charged at their cost", () => {
   it("prices a direct call to the chat model from the table and charges exactly the row", async () => {
-    // The chat model is DeepSeek V4.1 Flash 1017 (config/agent.yaml), reached directly.
+    // The chat model is DeepSeek V4.1 Flash 1214 (config/agent.yaml), reached directly.
     provider = "deepseek";
     finishMetadata = undefined;
     const seeded = await seed(100_000);
@@ -298,12 +298,12 @@ describe("a chat turn's model calls are recorded and charged at their cost", () 
     provider = "openrouter";
     finishMetadata = { openrouter: { usage: { cost: 0.0123 } } };
     const seeded = await seed(100_000);
-    expect(await send(seeded, "anthropic/claude-sonnet-5.5")).toBe(200);
+    expect(await send(seeded, "anthropic/claude-sonnet-5.6")).toBe(200);
 
     const rows = await sql<{ model: string }[]>`
       SELECT model FROM agent_usage_records WHERE actor_user_id = ${seeded.userId}
     `;
-    expect(rows).toEqual([{ model: "anthropic/claude-sonnet-5.5" }]);
+    expect(rows).toEqual([{ model: "anthropic/claude-sonnet-5.6" }]);
   }, 60_000);
 });
 
