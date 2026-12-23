@@ -258,9 +258,10 @@ export interface MiniToolModelParam {
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
    * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
-   * length; `stack` a choice listed one to a row, for long value names; `times` a range read as a factor (2x).
+   * length; `stack` a choice listed one to a row, for long value names; `thirds` a choice in three equal columns, where filling
+   * rows would leave the last value alone and widest; `times` a range read as a factor (2x).
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack" | "times";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack" | "thirds" | "times";
 }
 
 /**

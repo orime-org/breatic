@@ -1121,7 +1121,7 @@
         "save_audio": "원본 소리 유지",
         "method": "방식",
         "aspect_ratio": "비율",
-        "max_images": "장수"
+        "max_images": "최대 장수"
       },
       "paramField": {
         "speaker": "이름",
@@ -1428,7 +1428,7 @@
         },
         "layers": {
           "label": "레이어 분리",
-          "prompt": "나누는 방법(예: 인물, 글자, 배경을 따로). 비워 두어도 됩니다",
+          "prompt": "예: 인물, 글자, 배경 분리(생략 가능)",
           "count": "최대 장수(바탕과 레이어 합계)"
         },
         "upscale": {
@@ -3962,6 +3962,7 @@
       "SPEECH": "음성",
       "SPEED": "속도",
       "SPLIT": "분할",
+      "SPLIT-RESULTS": "분할",
       "STABLE": "흔들림보정",
       "STRINGS": "현악",
       "SYNTH": "신스",

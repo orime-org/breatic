@@ -1142,7 +1142,7 @@
         "save_audio": "Keep original sound",
         "method": "Way",
         "aspect_ratio": "Ratio",
-        "max_images": "Count"
+        "max_images": "Most to make"
       },
       "paramField": {
         "speaker": "Name",
@@ -3956,12 +3956,13 @@
       "RETAKE": "RETAKE",
       "REVERB": "REVERB",
       "ROTATE": "ROTATE",
-      "SERIES": "SERIES",
+      "SERIES": "SET",
       "SKETCH": "SKETCH",
       "SMOOTH": "SMOOTH",
       "SPEECH": "SPEECH",
       "SPEED": "SPEED",
       "SPLIT": "SPLIT",
+      "SPLIT-RESULTS": "SPLIT",
       "STABLE": "STABLE",
       "STRINGS": "STRINGS",
       "SYNTH": "SYNTH",

@@ -361,6 +361,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           testIdPrefix={`${prefix}-option`}
           even={even}
           stack={control.stack === true}
+          columns={control.columns}
           onLocked={lockNotice(lockedReason)}
           note={lockedNote}
         />

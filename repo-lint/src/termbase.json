@@ -3500,6 +3500,14 @@
     "id": "split",
     "sense": "split: cut a clip into two (Split tool, timeline)",
     "en": "(?<!grid )\\bsplit\\b(?! (cells?|merged|into))",
+    "exceptIn": {
+      "zh-CN": [
+        "canvas.nodeNamePrefix.SPLIT-RESULTS"
+      ],
+      "zh-TW": [
+        "canvas.nodeNamePrefix.SPLIT-RESULTS"
+      ]
+    },
     "approved": {
       "zh-CN": "分割",
       "zh-TW": "分割",

@@ -14,7 +14,10 @@
  * step. Every press splits again, into a new group right of the ones before.
  */
 
-import type { CanvasNodeFields, NodeResultCell, NodeTaskResult } from '@breatic/shared';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { setLocale, setLocaleMessages, type CanvasNodeFields, type NodeResultCell, type NodeTaskResult } from '@breatic/shared';
 import type * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -283,6 +286,19 @@ describe('splitNodeResults — group and edges', () => {
     expect(split.get('https://assets.example.test/r0.png')!.data.name).toBe('SPLIT-1-IMG');
     expect(split.get('https://assets.example.test/r2.png')!.data.name).toBe('SPLIT-3-IMG');
     expect(split.get('https://assets.example.test/r3.png')!.data.name).toBe('SPLIT-4-IMG');
+  });
+
+  it('names them after the split button in the interface language, not after cutting a video in two', () => {
+    setLocaleMessages('zh-CN', JSON.parse(readFileSync(resolve(process.cwd(), '../../locales/zh-CN.json'), 'utf8')) as Record<string, unknown>);
+    setLocale('zh-CN');
+    try {
+      const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+      splitNodeResults(PID, SID, 'orig', 'u2');
+      expect(splitByContent(doc).get('https://assets.example.test/r0.png')!.data.name).toBe('拆分-1-IMG');
+      expect(readNodes(doc).filter((node) => node.type === 'group').map((group) => group.data.name)).toEqual(['拆分-IMG']);
+    } finally {
+      setLocale('en');
+    }
   });
 
   it('writes nothing on the original, leaving its own content and results alone', () => {

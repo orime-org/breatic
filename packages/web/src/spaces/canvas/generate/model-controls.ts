@@ -46,8 +46,8 @@ export type ItemFieldControl =
 export type ModelControl =
   /** `hint` says under a switch that runs another model what turning it on does. */
   | { kind: 'toggle'; name: string; hint?: string }
-  /** `stack` lists the options one to a row, for long names that tell apart by their end. */
-  | { kind: 'choice'; name: string; options: ParamOption[]; stack?: boolean }
+  /** `stack` lists the options one to a row, for long names that tell apart by their end; `columns` lays them in that many equal columns. */
+  | { kind: 'choice'; name: string; options: ParamOption[]; stack?: boolean; columns?: 3 }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' | 'times' }
   | { kind: 'text'; name: string }
   | { kind: 'integer'; name: string }
@@ -70,7 +70,7 @@ export interface LanguageOption extends ParamOption {
 }
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point' | 'stack' | 'times';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point' | 'stack' | 'thirds' | 'times';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -256,6 +256,8 @@ export function controlsForKeys(
       controls.push({ ...control, display: 'times' });
     } else if (control?.kind === 'choice' && display[name] === 'stack') {
       controls.push({ ...control, stack: true });
+    } else if (control?.kind === 'choice' && display[name] === 'thirds') {
+      controls.push({ ...control, columns: 3 });
     } else if (control?.kind === 'choice' && display[name] === 'swatches') {
       controls.push({ kind: 'swatches', name, options: control.options, ...(custom !== undefined && { custom }) });
     } else if (control?.kind === 'range' && display[name] === 'percent') {

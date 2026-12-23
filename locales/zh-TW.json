@@ -1121,7 +1121,7 @@
         "save_audio": "保留原始聲音",
         "method": "方式",
         "aspect_ratio": "比例",
-        "max_images": "張數"
+        "max_images": "最多張數"
       },
       "paramField": {
         "speaker": "名字",
@@ -1428,7 +1428,7 @@
         },
         "layers": {
           "label": "圖層拆分",
-          "prompt": "想怎麼拆，例如：人物、文字、背景分開；可以不寫",
+          "prompt": "例如：人物、文字、背景分開；可以不寫",
           "count": "最多張數（底圖加圖層）"
         },
         "upscale": {
@@ -3962,6 +3962,7 @@
       "SPEECH": "語音",
       "SPEED": "變速",
       "SPLIT": "分割",
+      "SPLIT-RESULTS": "拆分",
       "STABLE": "穩定",
       "STRINGS": "弦樂",
       "SYNTH": "合成器",

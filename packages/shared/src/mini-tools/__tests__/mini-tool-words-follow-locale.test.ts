@@ -52,10 +52,13 @@ describe("mini-tool words in every interface language", () => {
     ...("output" in tool && tool.output !== undefined ? [tool.output] : []),
       ...("variant" in tool && tool.variant !== undefined ? tool.variant.options.flatMap((o) => o.outputs) : []),
     ].map((o) => o.namePrefix));
-    for (const prefix of [...fromTools, "COPY", "UNDERSTAND", "TRANSCRIBE", "FRAME", "SPLIT"]) expect(NODE_NAME_PREFIXES).toContain(prefix);
+    for (const prefix of [...fromTools, "COPY", "UNDERSTAND", "TRANSCRIBE", "FRAME", "SPLIT", "SPLIT-RESULTS"]) expect(NODE_NAME_PREFIXES).toContain(prefix);
     for (const lang of LOCALES) {
       expect(NODE_NAME_PREFIXES.filter((prefix) => !(leaf(lang, nodeNamePrefixKey(prefix)) ?? "").trim()), lang).toEqual([]);
     }
+    // Splitting a node's results is worded as its button is, apart from cutting a video in two (inner#2467).
+    expect([leaf("zh-CN", nodeNamePrefixKey("SPLIT-RESULTS")), leaf("zh-CN", nodeNamePrefixKey("SPLIT"))]).toEqual(["拆分", "分割"]);
+    expect([leaf("zh-TW", nodeNamePrefixKey("SPLIT-RESULTS")), leaf("zh-TW", nodeNamePrefixKey("SPLIT"))]).toEqual(["拆分", "分割"]);
     // HDR reads the same in every language, as the tool itself is named.
     expect(NODE_NAME_PREFIXES.filter((prefix) => /[A-Za-z]/.test((leaf("zh-CN", nodeNamePrefixKey(prefix)) ?? "A").replace(/HDR/g, "")))).toEqual([]);
   });

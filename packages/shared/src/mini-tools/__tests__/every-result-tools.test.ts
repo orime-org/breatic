@@ -65,6 +65,10 @@ describe("tools whose one node takes every result", () => {
     expect(count?.sharesCap).toBe("references");
   });
 
+  it("lays the group edit's nine ratios in three columns", () => {
+    expect(modelTool("image.series").params.find((param) => param.key === "aspect_ratio")?.display).toBe("thirds");
+  });
+
   it("takes the ratio from the source unless the user picks one, so the request may carry it", () => {
     const series = modelTool("image.series");
     expect(series.sourceAspectParam).toBe("aspect_ratio");

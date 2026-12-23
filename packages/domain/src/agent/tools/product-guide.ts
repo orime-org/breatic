@@ -1272,7 +1272,7 @@ export function renderProductGuide(): string {
       "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
       "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
       `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
-      `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT")}- and ` +
+      `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}- and ` +
       "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
       "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +

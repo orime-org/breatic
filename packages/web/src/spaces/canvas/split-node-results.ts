@@ -32,8 +32,8 @@ import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
-/** The prefix of the group's name and of each new node's, named in the interface language as a grid tool's prefix is (inner#2384). */
-const SPLIT_PREFIX = 'SPLIT';
+/** The prefix of the group's name and of each new node's, named in the interface language as a grid tool's prefix is (inner#2384); apart from cutting a video in two, which some languages word differently. */
+const SPLIT_PREFIX = 'SPLIT-RESULTS';
 
 /**
  * Put each result that succeeded in a node of its own, right of the node and of what it already feeds, in one new group
