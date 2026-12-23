@@ -10,7 +10,7 @@
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type RequestListener, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,8 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MEDIA_CONTAINER_ROUTES } from "@ingest/container/media-routes.js";
 import { routeListener } from "@ingest/container/route-listener.js";
-import { PROBE_PATH, readProbeAnswer } from "@ingest/probe-answer.js";
+import { mediaNumbersFor } from "@ingest/media-metadata.js";
+import { PROBE_PATH, readProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 
 let dir: string;
 let film: Buffer;
@@ -73,16 +74,31 @@ async function objectUrl(bytes: Buffer, breaksFrom = Infinity): Promise<string> 
 }
 
 /**
- * Ask the container's `/probe` for one object, wanting its cover.
+ * Ask the container's `/probe` for one object.
  * @param url - The object.
+ * @param asked - What else is asked; a film's cover when left out.
  * @returns The answer.
  */
-async function probe(url: string): Promise<Response> {
+async function probe(url: string, asked: Partial<ProbeRequest> = { wantCover: true }): Promise<Response> {
   const base = await listen(routeListener(MEDIA_CONTAINER_ROUTES));
   return fetch(`${base}${PROBE_PATH}`, {
     method: "POST",
-    body: JSON.stringify({ objectUrl: url, wantCover: true, deadlineAt: Date.now() + 60_000 }),
+    body: JSON.stringify({ objectUrl: url, ...asked, deadlineAt: Date.now() + 60_000 }),
   });
+}
+
+/**
+ * A 64x32 JPEG, carrying an EXIF orientation when one is given.
+ * @param orientation - The orientation.
+ * @returns The bytes.
+ */
+function picture(orientation?: number): Buffer {
+  const path = join(dir, "picture.jpg");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=64x32", "-frames:v", "1", path]);
+  const bytes = readFileSync(path);
+  if (orientation === undefined) return bytes;
+  const exif = Buffer.from([...Buffer.from("Exif\0\0MM"), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
+  return Buffer.concat([bytes.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif, bytes.subarray(2)]);
 }
 
 describe("/probe", () => {
@@ -109,32 +125,73 @@ describe("/probe", () => {
   });
 
   /**
-   * Probe the film with one tool killed as soon as it starts, as the kernel
-   * does when memory runs out: the container itself stays up.
+   * Have one tool killed as soon as it starts, as the kernel does when memory
+   * runs out: the container itself stays up.
    * @param program - The tool.
-   * @returns The answer.
    */
-  async function probeWhileKilling(program: string): Promise<Response> {
+  function kill(program: string): void {
     const killed = join(dir, `killed-${program}`);
-    mkdirSync(killed);
+    mkdirSync(killed, { recursive: true });
     writeFileSync(join(killed, program), "#!/bin/sh\nkill -9 $$\n", { mode: 0o755 });
     vi.stubEnv("PATH", `${killed}:${process.env.PATH}`);
-    return probe(await objectUrl(film));
   }
 
   it("answers 500 when the system kills ffprobe", async () => {
-    const answer = await probeWhileKilling("ffprobe");
+    const url = await objectUrl(film);
+    kill("ffprobe");
+
+    const answer = await probe(url);
 
     expect(answer.status).toBe(500);
     expect(await answer.text()).toContain("ffprobe");
   });
 
   it("answers the numbers, saying the cover was missed, when the system kills ffmpeg", async () => {
-    const answer = await readProbeAnswer(await probeWhileKilling("ffmpeg"));
+    const url = await objectUrl(film);
+    kill("ffmpeg");
+
+    const answer = await readProbeAnswer(await probe(url));
 
     expect(answer).toMatchObject({ answered: true, coverMissed: true, cover: null });
     expect(answer.report.streams[0]).toMatchObject({ width: 320, height: 180 });
     expect(answer.report.durationSeconds).toBe(1);
+  });
+
+  it.each([
+    ["stored upright", undefined, { width: 64, height: 32 }],
+    ["shown on its side", 6, { width: 32, height: 64 }],
+  ])("sizes a picture %s off its header, and previews it, when the system kills ffprobe", async (_what, orientation, size) => {
+    const url = await objectUrl(picture(orientation));
+    kill("ffprobe");
+
+    const answer = await readProbeAnswer(await probe(url, { wantPreview: true }));
+
+    expect(mediaNumbersFor("image/jpeg", answer.report)).toEqual({ ...size, durationSeconds: null });
+    expect(answer.preview?.byteLength).toBeGreaterThan(0);
+  });
+
+  it("answers 500 for a sound when the system kills ffprobe", async () => {
+    const url = await objectUrl(film);
+    kill("ffprobe");
+
+    expect((await probe(url, {})).status).toBe(500);
+  });
+
+  it("writes a picture turned upright with its size when the system kills ffprobe", async () => {
+    let written: IncomingHttpHeaders = {};
+    const store = await listen((request, response) => {
+      written = request.headers;
+      request.resume().on("end", () => response.end());
+    });
+    const url = await objectUrl(picture(6));
+    kill("ffprobe");
+
+    const answer = await readProbeAnswer(await probe(url, {
+      upright: { writeUrl: `${store}/upright.jpg`, contentType: "image/jpeg", lossless: false, quality: 90, maxBytes: 1 << 20 },
+    }));
+
+    expect(answer.upright).toEqual({ state: "written" });
+    expect(written).toMatchObject({ "x-upright-width": "32", "x-upright-height": "64" });
   });
 
   it("answers 200 with an empty report for a file nothing can read", async () => {

@@ -64,6 +64,7 @@ import { runJob, type RunBody } from "./mini-tool-run.js";
 import { runPlanJob, type PlanRunBody } from "@ingest/container/plan-run.js";
 import { probeServedObject, readServedObject } from "@ingest/container/served-object-read.js";
 import { uploadProbeReport } from "@ingest/container/decoded-display.js";
+import { probePictureHeader } from "@ingest/container/picture-header.js";
 import { presentationRoute, PRESENTATION_RUN_PATH } from "@ingest/container/presentation-run.js";
 import type { ContainerRoute } from "@ingest/container/route-listener.js";
 import { runLongMediaProbe, type LongMediaProbeRunRequest } from "./long-media-probe.js";
@@ -97,18 +98,25 @@ interface Found {
  * @param wantCover - Whether the caller wants a frame.
  * @param signal - The run's deadline.
  * @returns What ffprobe found and the frame, when there is one.
- * @throws {Error} When the source could not be read to its end or the deadline cut the read off (inner#2379).
+ * @throws {Error} When the source could not be read to its end, the deadline cut the read off, or the system killed
+ * ffprobe over anything but a picture (inner#2379).
  */
 async function probe(
   objectUrl: string,
   wantCover: boolean,
   signal: AbortSignal,
 ): Promise<Found> {
-  const probed = await probeServedObject(objectUrl, signal);
-  const read =
-    probed === null
-      ? NOTHING_FOUND
-      : readProbeOutput(probed.toString("utf8"));
+  let read: ProbeReport;
+  try {
+    const probed = await probeServedObject(objectUrl, signal);
+    read = probed === null ? NOTHING_FOUND : readProbeOutput(probed.toString("utf8"));
+  } catch (err) {
+    // A picture too large for ffprobe to decode here still has a header.
+    const input = wantCover || (err as { signal?: unknown }).signal !== "SIGKILL" ? null : await openObject(objectUrl, signal);
+    const sized = input === null ? null : await probePictureHeader(runTool, input, signal);
+    if (sized === null) throw err;
+    read = sized;
+  }
   if (!wantCover) return { report: read, cover: null, coverMissed: false };
   // Both reads of the frame go through the loopback server too, so a source
   // that breaks off is told from a film whose frame does not decode.

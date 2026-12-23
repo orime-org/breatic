@@ -339,6 +339,18 @@ describe("a picture with an EXIF orientation", () => {
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(preview);
   });
 
+  it.each([
+    ["read when the copy has its size", { width: "3000", height: "4000" }, "read"],
+    ["still to be read when nothing could size the copy", undefined, "failed"],
+  ])("answers its media as %s", async (_what, customMetadata, mediaRead) => {
+    const held = await uploaded(jpeg(6));
+    const uprightKey = uprightKeyFor(held.storageKey);
+    await env.BUCKET.put(uprightKey, jpeg(1), { httpMetadata: { contentType: "image/jpeg" }, customMetadata });
+    await env.BUCKET.put(previewKeyFor(uprightKey), new Uint8Array([1]));
+
+    expect(measured(await finish(held, { media: uprightContainer(jpeg(1)).media }))).toMatchObject({ mediaRead });
+  });
+
   it("answers a re-delivery from the upright copy already standing, without a run", async () => {
     const held = await uploaded(jpeg(6));
     await env.BUCKET.put(uprightKeyFor(held.storageKey), jpeg(1), {

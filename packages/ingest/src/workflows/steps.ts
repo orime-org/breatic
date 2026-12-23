@@ -269,8 +269,8 @@ export async function measureStep(
 ): Promise<MeasuredReport> {
   const { report, coverKey, deadlineAt } = about;
   if (!isMedia(report.contentType)) return report;
-  // Turned upright, so already read by the run that turned it.
-  if (report.upright != null) return { ...report, mediaRead: "read" };
+  // The run that turned it upright sized the copy, unless its tools could not.
+  if (report.upright != null) return { ...report, mediaRead: report.upright.width === null ? "failed" : "read" };
   const { storageKey, contentType } = report;
   const read = await measured(step, env, { storageKey, contentType, deadlineAt, ...(coverKey !== undefined && { coverKey }) });
   if (read === null) return { ...report, mediaRead: "failed" };

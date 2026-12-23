@@ -28,6 +28,7 @@
     "./edit-command.ts",
     "./stream-window.ts",
     "./served-object-read.ts",
+    "./picture-header.ts",
     "./run-tool.ts",
     "./run-steps.ts",
     "./presentation-recipes.ts",
