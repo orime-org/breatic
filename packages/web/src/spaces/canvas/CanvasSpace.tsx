@@ -4672,8 +4672,8 @@ function CanvasSpaceInner({
 
   // The version of the menu's video its first and last frame are read from (inner#1697 §8), asked for while the menu is open.
   const menuVideoURL = nodeMenu.type === 'video' ? menuDownloadUrl : null;
-  const menuVideo = useQuery(videoPresentationQuery({ projectId, canonicalURL: menuVideoURL ?? '', active: nodeMenu.open && menuVideoURL !== null })).data;
-  const menuPresentation = menuVideoURL === null ? null : menuVideo?.presentation ?? null;
+  const menuVideo = useQuery(videoPresentationQuery({ projectId, canonicalURL: menuVideoURL ?? '', active: nodeMenu.open })).data;
+  const menuPresentation = menuVideo?.presentation ?? null;
   /**
    * Take the first or the last frame of the menu's video into an image node connected to it, with no panel.
    * @param frame - Which frame.
