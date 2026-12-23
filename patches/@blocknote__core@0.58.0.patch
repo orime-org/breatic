@@ -1,15 +1,16 @@
 diff --git a/dist/blocknote.js b/dist/blocknote.js
-index 890eaa8a066f18a8686e8cded7214c27f466f157..f42b03fcf74f946a7f7dc99f00573af88fee3486 100644
+index 890eaa8a066f18a8686e8cded7214c27f466f157..b295800b6f8bb048bca2bafca1bb2815151c07c7 100644
 --- a/dist/blocknote.js
 +++ b/dist/blocknote.js
-@@ -5,4 +5,5 @@ import { A as Sn, C as Cn, D as wn, E as Tn, M as En, N as Dn, O as On, P as kn,
+@@ -5,4 +5,6 @@ import { A as Sn, C as Cn, D as wn, E as Tn, M as En, N as Dn, O as On, P as kn,
  import { G as nr, H as rr, L as ir, U as ar, W as or, b as sr, y as cr, z as lr } from "./extensions-iHXD90Xc.js";
  import { i as ur, n as dr, t as fr } from "./BlockNoteExtension-U58cXw1g.js";
  import { n as pr, t as mr } from "./UserStore-BFv6NXA-.js";
 +export { isMarkdown } from "./src-DSFx1Cz4.js";
++export { asPlainText } from "./extensions-iHXD90Xc.js";
  export { Ze as BLOCK_LEVEL_SUGGESTION_GROUP, Kn as BlockNoteEditor, on as BlockNoteSchema, qt as COLORS_DARK_MODE_DEFAULT, Lt as COLORS_DEFAULT, Ft as CustomBlockNoteSchema, It as EMPTY_CELL_HEIGHT, Pt as EMPTY_CELL_WIDTH, Rn as EventEmitter, Nn as Exporter, Yt as FILE_AUDIO_ICON_SVG, nt as FILE_IMAGE_ICON_SVG, Wt as FILE_VIDEO_ICON_SVG, r as FRAME_SLOT_ATTRIBUTE, In as HTMLToBlocks, xn as NON_FORMATTING_MARK_GROUP, ur as Store, ue as UnreachableCaseError, Ot as addDefaultPropsExternalHTML, ht as addInlineContentAttributes, Ge as addInlineContentKeyboardShortcuts, Re as addNodeAndExtensionsToSpec, Et as addStyleAttributes, ce as applyDOMAttributes, fe as applyDataAttributes, B as applyLayoutBlockAttributes, Vt as applyNonSelectableBlockFix, f as ascendToInsertablePos, n as assertEmpty, nn as audioParse, zt as audioRender, wt as audioToExternalHTML, P as blockEdgePos, L as blockEdgeSelection, F as blockFrameView, de as blockHasType, ae as blockToNode, cr as blocksToMarkdown, Jn as bytesToBase64, ie as camelToDataKebab, $n as captureCellAnchor, rn as checkPageBreakBlocksInSchema, sr as cleanHTMLToMarkdown, Mn as colorsForUserIds, Xn as combineByGroup, R as contentNodeToInlineContent, H as contentNodeToTableContent, Zt as createAudioBlockConfig, an as createAudioBlockSpec, rt as createBlockConfig, at as createBlockSpec, x as createBlockSpecFromTiptapNode, Le as createBulletListItemBlockConfig, Bt as createBulletListItemBlockSpec, ot as createCheckListItemBlockSpec, Ht as createCheckListItemConfig, yt as createCodeBlock, Qe as createCodeBlockConfig, bt as createCodeBlockSpec, G as createDefaultBlockDOMOutputSpec, $e as createDividerBlockConfig, en as createDividerBlockSpec, fr as createExtension, rr as createExternalHTMLExporter, gt as createFileBlockConfig, vt as createFileBlockSpec, dt as createHeadingBlockConfig, vn as createHeadingBlockSpec, it as createImageBlockConfig, ct as createImageBlockSpec, En as createInlineContentSpec, Ue as createInlineContentSpecFromTipTapNode, Cn as createInternalHTMLSerializer, st as createInternalInlineContentSpec, hn as createInternalStyleSpec, xt as createLanguageSelect, We as createNumberedListItemBlockConfig, He as createNumberedListItemBlockSpec, mn as createPageBreakBlockConfig, ft as createPageBreakBlockSpec, gn as createParagraphBlockConfig, Tt as createParagraphBlockSpec, ut as createPreCode, St as createQuoteBlockConfig, un as createQuoteBlockSpec, dr as createStore, dn as createStyleSpec, pt as createStyleSpecFromTipTapMark, Qt as createTableBlockSpec, ze as createToggleFrame, fn as createToggleListItemBlockConfig, mt as createToggleListItemBlockSpec, mr as createUserStore, cn as createVideoBlockConfig, kt as createVideoBlockSpec, Qn as cssVarUserId, Jt as defaultBlockSpecs, je as defaultBlockToHTML, tn as defaultInlineContentSchema, Rt as defaultInlineContentSpecs, Gt as defaultProps, Ct as defaultStyleSchema, Xt as defaultStyleSpecs, _t as defaultToggledState, O as docToBlocks, Oe as editorHasBlockWithType, Yn as expandPMRangeToWords, Bn as exportImageToDataURL, tr as fallbackColorForUserId, Je as fileParse, ve as filenameFromURL, Te as filterSuggestionItems, d as findFrameSlot, Hn as fixLayoutBlock, Y as formatKeyboardShortcut, ir as fragmentToBlocks, N as frameNodeViewHooks, u as getAncestorLayoutBlocks, ln as getBackgroundColorAttribute, Ln as getBlock, ge as getBlockCache, ar as getBlockElementForNode, C as getBlockFromNodeView, E as getBlockFromPos, v as getBlockInfoAt, be as getBlockInfoFromNode, g as getBlockInfoFromSelection, V as getBlockInfoNearPos, Ce as getBlockNoteSchema, se as getBlockSchema, lr as getBlocksChangedByTransaction, le as getColspan, X as getDefaultBlockTypeItems, me as getDefaultSlashMenuItems, z as getFirstLeafBlock, Dn as getInlineContentParseRules, J as getInlineContentSchema, Ut as getInlineContentSchemaFromSpecs, U as getInsertionPos, k as getLastDescendantBlockInfo, t as getNearestBlockPos, qn as getNextBlock, te as getNextBlockInfo, or as getNodeById, Ee as getNodeId, Dt as getPageBreakSlashMenuItems, Wn as getParentBlock, he as getParentBlockInfo, lt as getParseRules, _e as getPmSchema, zn as getPrevBlock, Se as getPrevBlockInfo, S as getRowspan, _n as getStyleParseRules, we as getStyleSchema, Ve as getStyleSchemaFromSpecs, At as getTextAlignmentAttribute, Nt as getTextColorAttribute, Ke as imageParse, Xe as imageRender, et as imageToExternalHTML, W as inlineContentToNodes, Vn as insertBlocks, xe as insertOrUpdateBlockForSlashMenu, Ne as isAndroid, j as isAppleOS, i as isDOMElement, Me as isDOMHTMLElement, M as isDOMNode, s as isDocumentFragment, Sn as isEmptyLayoutChild, I as isFrameChromeEvent, l as isFrameRenderingMutation, $ as isLayoutNode, m as isLinkInlineContent, nr as isNodeBlock, b as isPartialLinkInlineContent, w as isPartialTableCell, Z as isPlainContentNodeType, o as isSafari, A as isStyledTextInlineContent, oe as isSuggestedDeletionNode, D as isTableCell, Q as isTableCellNode, re as isTableCellSelection, Ye as isToggleOpen, a as isTouchDevice, pe as isVideoUrl, c as mapTableCell, Gn as mappingFactory, _ as markFrameSlot, Un as markdownToBlocks, Zn as markdownToHTML, yn as marksExcludingNonFormattingMarks, T as mergeCSSClasses, Fe as mergeParagraphs, e as nodeToBlock, ne as nodeToCustomInlineContent, bn as nonFormattingMarks, pr as normalizeToUserStore, sn as parseAudioElement, $t as parseDefaultProps, Ie as parsePreCode, jt as parsePreCodeContent, kn as plainContentToString, p as propsToAttributes, ke as propsToDataAttributes, De as prosemirrorSliceToSlicedBlocks, On as removeAndInsertBlocks, ye as renderFrameDOM, Fn as selectedFragmentToHTML, ee as setDataAttributes, h as stampLayoutFrame, pn as stylePropsToAttributes, Ae as stylesToMarks, tt as suggestionMarks, q as tableContentCaretPos, Pe as tableContentToNodes, Kt as tablePropSchema, K as trackPosition, jn as updateBlock, Tn as updateBlockCommand, wn as updateBlockTr, Pn as userColorPalette, er as userColorVarNames, An as userMarkColors, qe as validateRenderHooks, Mt as videoParse, Be as withPageBreak, y as wrapInBlockStructure };
 diff --git a/dist/extensions-iHXD90Xc.js b/dist/extensions-iHXD90Xc.js
-index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e723bb80e6d 100644
+index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..0b78ce6c54b34af5a3ab0af30ce862fa4d7637ae 100644
 --- a/dist/extensions-iHXD90Xc.js
 +++ b/dist/extensions-iHXD90Xc.js
 @@ -369,9 +369,9 @@ function st(e, t, n, r, i) {
@@ -51,7 +52,17 @@ index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e72
  		case "img": return jn(n, t);
  		case "video": return Mn(n, t);
  		case "audio": return Pn(n, t);
-@@ -1342,7 +1342,18 @@ function xn(e, t) {
+@@ -1308,7 +1308,8 @@ function vn(e, t) {
+ 	return t.inListItem ? n : t.indent + n + "\n\n";
+ }
+ function yn(e, t) {
+-	let n = parseInt(e.tagName[1], 10), r = "#".repeat(n) + " ", i = J(e, "html").replace(/(^|[ \t])(?=#+[ \t]*$)/, "$1\\");
++	let n = parseInt(e.tagName[1], 10), r = "#".repeat(n) + " ", i = J(e, "html");
++	plainWords || (i = i.replace(/(^|[ \t])(?=#+[ \t]*$)/, "$1\\"));
+ 	return t.indent + r + i + "\n\n";
+ }
+ function bn(e, t) {
+@@ -1342,7 +1343,18 @@ function xn(e, t) {
  	].map((e) => e && t.indent + e).join("\n") + "\n\n" : t.indent + l + "\n" + t.indent + c + "\n\n";
  }
  function Sn(e) {
@@ -67,11 +78,11 @@ index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e72
 +	return n === "" || n.startsWith("$") || n.endsWith("$") ? " " + n + " " : n;
 +}
 +function apart(e, t) {
-+	return e + (e.endsWith("$") && t.startsWith("$") ? "<!---->" : "") + t;
++	return e + (e.endsWith("$") && t.startsWith("$") ? plainWords ? " " : "<!---->" : "") + t;
  }
  function Cn(e, t) {
  	return [
-@@ -1497,7 +1508,9 @@ function Bn(e, t) {
+@@ -1497,7 +1509,9 @@ function Bn(e, t) {
  function q(e, t = !1) {
  	let n = "";
  	Vn(e);
@@ -82,7 +93,7 @@ index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e72
  		let e = r.textContent || "";
  		n += Wn(e, t);
  	} else if (r.nodeType === 1) {
-@@ -1527,8 +1540,8 @@ function q(e, t = !1) {
+@@ -1527,8 +1541,8 @@ function q(e, t = !1) {
  				n += _n;
  				break;
  			case "math": {
@@ -93,7 +104,7 @@ index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e72
  				break;
  			}
  			case "img": {
-@@ -1545,6 +1558,8 @@ function q(e, t = !1) {
+@@ -1545,6 +1559,8 @@ function q(e, t = !1) {
  			default: n += q(e, t);
  		}
  	}
@@ -102,15 +113,75 @@ index 9645dcacdf6a1c6c2219d55e24d70b60999e966c..14224095a9176dfbce9ab6b2cde74e72
  	return n;
  }
  function Vn(e) {
-@@ -1660,7 +1675,7 @@ function Zn(e, t, n) {
+@@ -1563,13 +1579,28 @@ function Un(e) {
+ 	let r = "`".repeat(n);
+ 	return `${r}${t.startsWith("`") || t.endsWith("`") || t.startsWith(" ") && t.endsWith(" ") && /[^ ]/.test(t) ? ` ${t} ` : t}${r}`;
+ }
++function clipboardHTML(e, t) {
++	return e.getExtension("documentTableCopy")?.clipboardHTML?.(t) ?? t;
++}
++let plainWords = !1;
++function asPlainText(e) {
++	let t = plainWords;
++	plainWords = !0;
++	try {
++		return e();
++	} finally {
++		plainWords = t;
++	}
++}
+ function Wn(e, t) {
++	if (plainWords) return e;
+ 	let n = e.replace(/(?<!\\)(\\*)([`*_~[\]]|<(?=[A-Za-z/!?]))/g, (e, t, n) => `${t}${t}\\${n}`).replace(/\b(https?:(?=\/\/)|www\.)([^\s<>]+)/gi, (e, t, n) => /\\[_~]/.test(n) ? `${t.replace(/[:.]$/, "\\$&")}${n}` : e);
+ 	return t ? n.replace(/\\+(?=\|)/g, "$&$&") : n;
+ }
+ function J(e, t = "native") {
+ 	let n = q(e, t === "table");
+ 	if (!n.includes(_n)) return n;
++	if (plainWords && t !== "table") return n.replaceAll(_n, "\n");
+ 	let r = n.split("\n"), i = r.length - 1, a = i;
+ 	if (/^[ \t]*$/.test(r[i])) {
+ 		for (; a > 0 && r[a - 1].endsWith("\\") && (a--, /^[ \t]*\\+$/.test(r[a])););
+@@ -1586,6 +1617,7 @@ function Gn(e) {
+ 	return /^[ \t]*(?:[#>=|<]|`{3}|~{3})/.test(e) ? !0 : /^[ \t]*(?:(?:[-*+]|\d+[.)])(?:[ \t]|$)|(?:[-*_][ \t]*){3})/.test(e);
+ }
+ function Y(e) {
++	if (plainWords) return e;
+ 	let t = e.replace(/^[ \t]*/, ""), n = e.length - t.length, r = /^\d+[.)](?=[ \t]|$)/.exec(t);
+ 	if (r) {
+ 		let t = n + r[0].length - 1;
+@@ -1660,7 +1692,7 @@ function Zn(e, t, n) {
  	if (a != null) {
  		let t = r.state.selection, o = r.state.doc, { from: s, to: c } = Jn(t, o), l = s <= a && a < c, u = t.$anchor.node() !== t.$head.node() || t instanceof re && t.nodes.length > 1;
  		l && u ? (r.dispatch(r.state.tr.setSelection(re.create(o, s, c))), Yn(r, s, c)) : (r.dispatch(r.state.tr.setSelection(re.create(o, a, a + i.node.nodeSize))), Yn(r, a));
 -		let d = r.state.selection.content(), f = n.pmSchema, p = r.serializeForClipboard(d).dom.innerHTML, m = Ze(f, n), h = dt(d.content), g = m.exportBlocks(h, {}), _ = Kn(g);
-+		let d = r.state.selection.content(), f = n.pmSchema, p = r.serializeForClipboard(d).dom.innerHTML, m = Ze(f, n), h = dt(d.content), g = m.exportBlocks(h, {}), _ = Kn(g).replaceAll("$<!---->$", () => "$ $");
++		let d = r.state.selection.content(), f = n.pmSchema, p = r.serializeForClipboard(d).dom.innerHTML, m = Ze(f, n), h = dt(d.content), g = clipboardHTML(n, m.exportBlocks(h, {})), _ = asPlainText(() => Kn(g));
  		e.dataTransfer.clearData(), e.dataTransfer.setData("blocknote/html", p), e.dataTransfer.setData("blocknote/parent", r.state.selection.$from.parent.type.name), e.dataTransfer.setData("text/html", g), e.dataTransfer.setData("text/plain", _), e.dataTransfer.effectAllowed = "move";
  		let v = X, y = getComputedStyle(r.dom).direction === "rtl" ? v.getBoundingClientRect().width : 0;
  		e.dataTransfer.setDragImage(v, y, 0);
+@@ -2397,11 +2429,15 @@ var br = O(({ editor: e }) => {
+ 			props: {
+ 				decorations: (e) => _r.getState(e),
+ 				handleKeyDown: (t, n) => {
+-					if (n.key !== "ArrowRight" && n.key !== "ArrowDown") return !1;
++					if (n.key !== "ArrowRight" && n.key !== "ArrowLeft" && n.key !== "ArrowDown") return !1;
+ 					let { selection: r } = t.state;
+ 					if (!r.empty) return !1;
+ 					let i = j.atEnd(t.state.doc);
+ 					if (r.$head.pos !== i.$head.pos) return !1;
++					if (n.key !== "ArrowDown") {
++						let e = t.domAtPos(r.head).node, i = getComputedStyle(e.nodeType === 1 ? e : e.parentElement).direction === "rtl";
++						if (n.shiftKey || n.key !== (i ? "ArrowLeft" : "ArrowRight")) return !1;
++					}
+ 					let a = t.state.doc.lastChild;
+ 					return !e.isEditable || !a || !vr(a) ? !1 : (n.preventDefault(), !0);
+ 				}
+@@ -3107,4 +3143,5 @@ function Rr(e, t) {
+ 		minute: "2-digit"
+ 	}), Lr.set(t, n)), n.format(e);
+ }
++export { asPlainText, clipboardHTML };
+ export { St as A, $e as B, un as C, Et as D, Ot as E, pt as F, I as G, Ze as H, mt as I, dt as L, bt as M, yt as N, wt as O, ht as P, at as R, ln as S, kt as T, Ve as U, Qe as V, F as W, tr as _, Dr as a, Kn as b, wr as c, hr as d, $ as f, nr as g, rr as h, Nr as i, xt as j, Ct as k, br as l, lr as m, Fr as n, jr as o, ur as p, Ir as r, Mr as s, Rr as t, gr as u, er as v, Mt as w, pn as x, qn as y, it as z };
 diff --git a/dist/getDefaultSlashMenuItems-t8yEKfLJ.js b/dist/getDefaultSlashMenuItems-t8yEKfLJ.js
 index 932ef9a3a13c489c4290c289ca3043c30cab0210..25203ee850096e929943dda8dc0dc5afa2e60ba5 100644
 --- a/dist/getDefaultSlashMenuItems-t8yEKfLJ.js
@@ -182,20 +253,31 @@ index 932ef9a3a13c489c4290c289ca3043c30cab0210..25203ee850096e929943dda8dc0dc5af
  						class: "bn-suggestion-decorator",
  						"data-decoration-id": t.decorationId
 diff --git a/dist/src-DSFx1Cz4.js b/dist/src-DSFx1Cz4.js
-index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..459b50e53a6f8b1fff2e0f963785522d39fb7d30 100644
+index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..9caa7022dff896224fdbebaa7c6c6f54889a8cd8 100644
 --- a/dist/src-DSFx1Cz4.js
 +++ b/dist/src-DSFx1Cz4.js
-@@ -2423,10 +2423,12 @@ function ao(e, t) {
+@@ -1,7 +1,7 @@
+ import { $ as e, $t as t, Bt as n, Ct as r, Gt as i, H as a, Ht as o, I as s, Jt as c, K as l, Kt as u, Ot as d, Q as f, Qt as p, U as m, Ut as h, V as ee, Vt as te, Wt as ne, X as re, Xt as ie, Yt as g, Z as ae, Zt as oe, _, dn as v, en as y, et as se, fn as b, g as x, gt as S, ht as ce, i as le, in as ue, it as de, kt as C, m as fe, mn as pe, mt as me, nn as w, o as he, ot as T, q as ge, qt as E, rn as D, s as _e, sn as ve, tn as O, tt as ye, un as be, v as xe, y as Se, zt as Ce } from "./getDefaultSlashMenuItems-t8yEKfLJ.js";
+ import { Dt as we, Et as Te, Lt as Ee, Tt as De, _t as Oe, ft as ke, lt as Ae, t as je, ut as Me } from "./blocks-Bj3Zt5ca.js";
+ import { r as Ne } from "./markGroups-BszXCkX8.js";
+-import { B as Pe, C as Fe, D as Ie, E as Le, H as Re, I as ze, L as Be, M as Ve, N as He, O as Ue, P as We, R as Ge, S as Ke, T as qe, W as k, _ as Je, b as Ye, g as Xe, h as Ze, k as Qe, l as $e, u as et, w as tt, x as nt, y as rt, z as it } from "./extensions-iHXD90Xc.js";
++import { B as Pe, C as Fe, D as Ie, E as Le, H as Re, I as ze, L as Be, M as Ve, N as He, O as Ue, P as We, R as Ge, S as Ke, T as qe, W as k, _ as Je, b as Ye, g as Xe, h as Ze, k as Qe, l as $e, u as et, w as tt, x as nt, y as rt, z as it, asPlainText, clipboardHTML } from "./extensions-iHXD90Xc.js";
+ import { i as at, r as ot, t as st } from "./BlockNoteExtension-U58cXw1g.js";
+ import { r as ct } from "./UserStore-BFv6NXA-.js";
+ import { t as lt } from "./en-Cz67jGhY.js";
+@@ -2422,11 +2422,13 @@ function ao(e, t) {
+ 			t.push(r.content.size > 0 ? r.copy(n(r.content)) : r);
  		}), A.fromArray(t);
  	}
- 	let r = e.state.selection.content(), i = e.serializeForClipboard(new j(n(r.content), r.openStart, r.openEnd)).dom.innerHTML, a = io(e, r.content, t), { $from: o, $to: s } = e.state.selection, c = o.parent.type.name, l = t.schema.blockSpecs[c];
+-	let r = e.state.selection.content(), i = e.serializeForClipboard(new j(n(r.content), r.openStart, r.openEnd)).dom.innerHTML, a = io(e, r.content, t), { $from: o, $to: s } = e.state.selection, c = o.parent.type.name, l = t.schema.blockSpecs[c];
++	let r = e.state.selection.content(), i = e.serializeForClipboard(new j(n(r.content), r.openStart, r.openEnd)).dom.innerHTML, a = clipboardHTML(t, io(e, r.content, t)), { $from: o, $to: s } = e.state.selection, c = o.parent.type.name, l = t.schema.blockSpecs[c];
 +	let plainCode = o.sameParent(s) && l?.implementation.meta.code === !0, md = plainCode ? e.state.doc.textBetween(o.pos, s.pos) : Ye(a);
  	return {
  		clipboardHTML: i,
  		externalHTML: a,
 -		markdown: o.sameParent(s) && l?.implementation.meta.code === !0 ? e.state.doc.textBetween(o.pos, s.pos) : Ye(a)
 +		markdown: md,
-+		plain: plainCode ? md : md.replaceAll("$<!---->$", () => "$ $")
++		plain: plainCode ? md : asPlainText(() => Ye(a))
  	};
  }
  var oo = (e) => {
@@ -235,6 +317,16 @@ index 3971c9ca3341bc97f4142e85613f412b1f6c1356..28506d8a1915f82b8d679eff69c46a76
  };
  export declare const createCopyToClipboardExtension: <BSchema extends BlockSchema, I extends InlineContentSchema, S extends StyleSchema>(editor: BlockNoteEditor<BSchema, I, S>) => Extension<{
      editor: BlockNoteEditor<BSchema, I, S>;
+diff --git a/types/src/api/exporters/markdown/markdownExporter.d.ts b/types/src/api/exporters/markdown/markdownExporter.d.ts
+index e73391800b99a49fab43a2a2b54485de74d3eb4d..900309158019a559902ba9b2da31da61923713ef 100644
+--- a/types/src/api/exporters/markdown/markdownExporter.d.ts
++++ b/types/src/api/exporters/markdown/markdownExporter.d.ts
+@@ -6,3 +6,5 @@ export declare function cleanHTMLToMarkdown(cleanHTMLString: string): string;
+ export declare function blocksToMarkdown<BSchema extends BlockSchema, I extends InlineContentSchema, S extends StyleSchema>(blocks: PartialBlock<BSchema, I, S>[], schema: Schema, editor: BlockNoteEditor<BSchema, I, S>, options: {
+     document?: Document;
+ }): string;
++/** Runs a Markdown export that writes the words as they are, with no escapes. */
++export declare function asPlainText<T>(run: () => T): T;
 diff --git a/types/src/index.d.ts b/types/src/index.d.ts
 index 7b44e0e14a4579e596733b57c1fd1424f386b588..82539daeaf9cee718ec29427df1f7b82c2ac735b 100644
 --- a/types/src/index.d.ts

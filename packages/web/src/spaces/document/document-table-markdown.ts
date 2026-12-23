@@ -16,7 +16,7 @@
  * Every other block is BlockNote's own export.
  */
 
-import type { BlockNoteEditor } from '@blocknote/core';
+import { asPlainText, type BlockNoteEditor } from '@blocknote/core';
 
 import { MATH_INLINE } from '@web/spaces/document/document-math';
 import { formulasAsSourceElements } from '@web/spaces/document/document-math-markdown';
@@ -146,6 +146,9 @@ function tableMarkdown(editor: MarkdownEditor, table: BlockLike, escape: WordsEs
   return pipeCarries(table) ? pipeTable(editor, table, escape) : htmlTable(editor, table, escape);
 }
 
+/** The block types whose Markdown starts with a marker what is nested under them lines up behind. */
+const LIST_ITEM = /ListItem$/;
+
 /**
  * Whether a block has a table under it, at any depth.
  * @param block - The block.
@@ -170,16 +173,16 @@ function indented(markdown: string, width: number): string {
 }
 
 /**
- * Blocks as the plain text a clipboard carries for people: their Markdown,
- * where two dollar runs meet parted by a space as a person writes them, in
- * place of the empty comment the Markdown writer puts there for programs to
- * read back exactly (BlockNote's copy and block drag do the same in its patch).
+ * Blocks as the plain text a clipboard carries for people: the shape of their
+ * Markdown with the words as they were written, unescaped, and formulas that
+ * meet parted by a space (`asPlainText` in BlockNote's patch, which its own
+ * copy and block drag go through too).
  * @param editor - The editor.
  * @param blocks - The blocks, as the editor's block API hands them.
  * @returns The plain text.
  */
 export function blocksPlainText(editor: MarkdownEditor, blocks: readonly BlockLike[]): string {
-  return blocksMarkdown(editor, blocks).replaceAll('$<!---->$', () => '$ $');
+  return asPlainText(() => blocksMarkdown(editor, blocks));
 }
 
 /**
@@ -209,7 +212,7 @@ export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLik
       // alone, and what is nested under it follows, under a list item's marker.
       flush();
       const own = editor.blocksToMarkdownLossy(escape([{ ...block, children: [] }], 'markdown') as never).trim();
-      const marker = /^(?:[*+-]|\d+\.)\s+/.exec(own)?.[0].length ?? 0;
+      const marker = LIST_ITEM.test(block.type) ? (/^(?:[*+-]|\d+\.)\s+/.exec(own)?.[0].length ?? 0) : 0;
       parts.push(own, indented(blocksMarkdown(editor, block.children ?? [], escape), marker));
     } else {
       run.push(block);

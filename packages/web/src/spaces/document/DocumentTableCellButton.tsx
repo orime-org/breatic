@@ -35,7 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
-import { runsRightToLeft } from '@web/lib/reading-direction';
+import { cellRunsRightToLeft } from '@web/lib/reading-direction';
 import { itemWithin } from '@web/spaces/document/document-block-menu-parts';
 import type { HandleEditor } from '@web/spaces/document/document-handle-commands';
 import {
@@ -73,7 +73,7 @@ const onVisibleCorner: Middleware = {
       top: y + Math.max(0, cut.top),
       right: x + width - Math.max(0, cut.right),
       bottom: y + height - Math.max(0, cut.bottom),
-    }, runsRightToLeft(state.elements.floating));
+    }, cellRunsRightToLeft(state.elements.reference as Element));
     return place === null ? { data: { hidden: true } } : { x: place.left, y: place.top, data: { hidden: false } };
   },
 };

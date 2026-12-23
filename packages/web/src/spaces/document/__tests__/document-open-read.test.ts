@@ -221,6 +221,18 @@ describe('pdfParagraphsOf', () => {
     expect(pdfParagraphsOf([[run('那年的雨季', 700), run('来得很早。', 688)]])).toEqual(['那年的雨季来得很早。']);
   });
 
+  it('joins Thai lines with no space, and parts them from a Latin word as Chinese is parted (inner#2466)', () => {
+    expect(pdfParagraphsOf([[run('วันนี้อากาศดีมากเราจะไปเที่ยว', 700), run('ทะเลกับเพื่อน', 688)]])).toEqual(['วันนี้อากาศดีมากเราจะไปเที่ยวทะเลกับเพื่อน']);
+    // A line that ends or starts with a mark written above or below its letter.
+    expect(pdfParagraphsOf([[run('เรากลับมาที่นี่', 700), run('เมื่อปีที่แล้ว', 688)]])).toEqual(['เรากลับมาที่นี่เมื่อปีที่แล้ว']);
+    expect(pdfParagraphsOf([[run('เราใช้', 700), run('Breatic', 688), run('ทุกวัน', 676)]])).toEqual(['เราใช้ Breatic ทุกวัน']);
+    expect(pdfParagraphsOf([[run('我们用', 700), run('Breatic', 688)]])).toEqual(['我们用 Breatic']);
+  });
+
+  it('keeps the space between Arabic lines, a script that spaces its words (inner#2466)', () => {
+    expect(pdfParagraphsOf([[run('ذهبنا إلى', 700), run('البحر', 688)]])).toEqual(['ذهبنا إلى البحر']);
+  });
+
   it('joins the runs of one line', () => {
     expect(pdfParagraphsOf([[run('Hello ', 700, false), run('world', 700)]])).toEqual(['Hello world']);
   });

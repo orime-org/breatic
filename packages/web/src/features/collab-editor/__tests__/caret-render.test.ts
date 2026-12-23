@@ -117,6 +117,18 @@ describe('renderCollabCaret — caret DOM for a remote collaborator', () => {
 // the raw remote `user.color` into a style attribute, which is why an override
 // exists at all (adversarial round-1 HIGH). With the colour derived from the
 // id there is no remote string in either path.
+describe('a caret’s name in a line of text (inner#2466)', () => {
+  // A browser works out a line's `dir='auto'` from its first letter, passing over an element with a direction of its
+  // own. jsdom counts that element's words too, so the line's own direction cannot be read here.
+  it.each(['Ali Hassan', 'نورة'])('has a direction of its own, so the line does not take it from the name %s, given when the caret is drawn or later', (name) => {
+    const drawn = renderCollabCaret({ id: 'u1' }, undefined, knows('u1', name));
+    const later = renderCollabCaret({ id: 'u1' }, undefined, knowsNobody);
+    applyCaretName(later, name, 'var(--color-palette-1)');
+
+    for (const caret of [drawn, later]) expect(caret.querySelector('.collaboration-carets__label')).toHaveAttribute('dir', 'auto');
+  });
+});
+
 describe('renderCollabSelection — remote selection highlight attrs', () => {
   it('builds the highlight from the id-derived colour, translucent via color-mix', () => {
     const attrs = renderCollabSelection({ id: 'user-42' });

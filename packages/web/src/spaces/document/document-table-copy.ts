@@ -41,6 +41,7 @@ import { AllSelection, NodeSelection, Plugin, PluginKey, type Transaction } from
 import { CellSelection, deleteCellSelection } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { withScreenSides } from '@web/spaces/document/document-line-sides';
 import { blocksPlainText } from '@web/spaces/document/document-table-markdown';
 import { bodyEdgeBetween } from '@web/spaces/document/document-body-edge-selection';
 import { heldRange, replaceHeld, type HeldTables } from '@web/spaces/document/document-table-leave-selection';
@@ -304,7 +305,7 @@ function copiedPlainText(editor: CopyEditor, view: EditorView): string {
 function clippedOf(editor: CopyEditor, view: EditorView, picked: SlicedBlocks): Clipped {
   return {
     internal: internalHTML(view, picked.slice),
-    external: editor.blocksToHTMLLossy(picked.blocks),
+    external: withScreenSides(editor.blocksToHTMLLossy(picked.blocks)),
     plain: blocksPlainText(editor, picked.blocks),
   };
 }
@@ -349,6 +350,9 @@ export const documentTableCopyExtension = createExtension(({ editor }) => {
   const copyEditor = editor as unknown as CopyEditor;
   return {
     key: 'documentTableCopy',
+    // BlockNote's own copy and block drag pass the HTML they write for other
+    // programs through this (its patch, `clipboardHTML`).
+    clipboardHTML: withScreenSides,
     prosemirrorPlugins: [
       new Plugin({
         key: new PluginKey('documentTableCopy'),

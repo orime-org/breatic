@@ -5,8 +5,8 @@
  * inner#2466: the controls round a table on a page laid out right to left. The
  * row handle is centred on the table's right line and the table's own strip
  * stands out in the gutter right of the body; the cell button sits in the
- * cell's other top corner, its left one, and the column handle steps aside
- * from it to the right.
+ * top corner where its cell's own first line ends, clear of the words, and the
+ * column handle steps aside from it.
  *
  * The real controllers are drawn over a table given boxes, and what is read is
  * where each control ends up on the page.
@@ -24,8 +24,8 @@ import { STRIP_SIZE, TABLE_STRIP_OUTSET } from '@web/spaces/document/document-st
 import { COLUMN_HANDLE_WIDTH, HANDLE_THICKNESS } from '@web/spaces/document/document-table-control-place';
 import { DocumentTableCellButton } from '@web/spaces/document/DocumentTableCellButton';
 import { DocumentTableHandlesController } from '@web/spaces/document/DocumentTableHandlesController';
-import { layOutRightToLeft, standAt } from '@web/spaces/document/__tests__/rtl-fixtures';
-import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { ARABIC, layOutRightToLeft, standAt } from '@web/spaces/document/__tests__/rtl-fixtures';
+import { tableBlock, type CellInput } from '@web/spaces/document/__tests__/table-fixtures';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -64,9 +64,10 @@ interface Drawn {
 /**
  * Opens a body from 200 to 800 holding a table, with the table's controls.
  * @param drawn - Where its cells are drawn.
+ * @param second - What its second cell holds.
  * @returns The editor.
  */
-function open(drawn: Drawn): Editor {
+function open(drawn: Drawn, second: CellInput = 'b1'): Editor {
   const editor = buildDocumentEditor({ fragment: documentBodyFragment(new Y.Doc()) });
   const viewport = document.createElement('div');
   const host = document.createElement('div');
@@ -76,7 +77,7 @@ function open(drawn: Drawn): Editor {
   act(() => {
     editor.mount(host);
     mounted.push(editor);
-    editor.replaceBlocks(editor.document, [tableBlock({ rows: [{ cells: ['a1', 'b1'] }] })] as never);
+    editor.replaceBlocks(editor.document, [tableBlock({ rows: [{ cells: ['a1', second] }] })] as never);
   });
   const body = editor.prosemirrorView!.dom;
   const cells = [drawn.a1, drawn.b1];
@@ -177,26 +178,68 @@ describe('the table’s own strip', () => {
 });
 
 describe('the cell button', () => {
-  it('sits in the cell’s left top corner, clear of the line its column is widened by', async () => {
+  /** A cell holding a line for each of these words. */
+  const lines = (...words: string[]): CellInput => ({ blocks: words.map((content) => ({ type: 'paragraph', content })) });
+  const PICTURE: CellInput = { blocks: [{ type: 'image', props: { url: 'https://assets.example.invalid/a.png' } }] };
+
+  it.each([
+    ['Arabic words', ARABIC.b1, ARABIC.b1],
+    ['nothing', '', ''],
+    ['a picture and no line', PICTURE, ''],
+    ['Arabic words over English ones', lines(ARABIC.b1, 'below'), `${ARABIC.b1}below`],
+  ] as const)('sits in the left top corner of a cell holding %s in an Arabic table, clear of the line its column is widened by', async (_what, cell, words) => {
     layOutRightToLeft();
-    await point(open(AT_THE_RIGHT), 'b1');
+    await point(open(AT_THE_RIGHT, cell), words);
 
     expect(leftOf('doc-table-cell-button')).toBe(560 + 6);
   });
 
-  it('sits in its right top corner on a page that runs left to right', async () => {
-    await point(open(AT_THE_LEFT), 'b1');
+  it.each([
+    ['a number', '12', '12'],
+    ['English words', '35mm', '35mm'],
+    ['English words over Arabic ones', lines('4K', ARABIC.b1), `4K${ARABIC.b1}`],
+  ] as const)('sits in the right top corner of a cell holding %s in an Arabic table, clear of the words', async (_what, cell, words) => {
+    layOutRightToLeft();
+    await point(open(AT_THE_RIGHT, cell), words);
+
+    expect(leftOf('doc-table-cell-button') + 20).toBe(680 - 6);
+  });
+
+  it.each([
+    ['English words', 'b1', 'b1'],
+    ['nothing', '', ''],
+  ] as const)('sits in the right top corner of a cell holding %s on a page that runs left to right', async (_what, cell, words) => {
+    await point(open(AT_THE_LEFT, cell), words);
 
     expect(leftOf('doc-table-cell-button') + 20).toBe(440 - 6);
+  });
+
+  it('sits in the left top corner of a cell holding Arabic words there', async () => {
+    await point(open(AT_THE_LEFT, ARABIC.b1), ARABIC.b1);
+
+    expect(leftOf('doc-table-cell-button')).toBe(320 + 6);
   });
 });
 
 describe('the column handle over a cell too narrow for it to stay in the middle', () => {
   it('steps aside from the button to the right', async () => {
     layOutRightToLeft();
-    await point(open({ a1: [680, 800], b1: [620, 680] }), 'b1');
+    await point(open({ a1: [680, 800], b1: [620, 680] }, ARABIC.b1), ARABIC.b1);
 
     expect(leftOf('doc-table-col-handle') + COLUMN_HANDLE_WIDTH / 2).toBe(650 + 9);
+  });
+
+  it('steps aside to the left from the button at the right of a number in an Arabic table', async () => {
+    layOutRightToLeft();
+    await point(open({ a1: [680, 800], b1: [620, 680] }, '12'), '12');
+
+    expect(leftOf('doc-table-col-handle') + COLUMN_HANDLE_WIDTH / 2).toBe(650 - 9);
+  });
+
+  it('steps aside to the right from the button at the left of Arabic words in an English table', async () => {
+    await point(open({ a1: [200, 320], b1: [320, 380] }, ARABIC.b1), ARABIC.b1);
+
+    expect(leftOf('doc-table-col-handle') + COLUMN_HANDLE_WIDTH / 2).toBe(350 + 9);
   });
 
   it('steps aside to the left on a page that runs left to right', async () => {

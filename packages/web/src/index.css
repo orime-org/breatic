@@ -179,16 +179,16 @@ body {
    (App.tsx); this is the single
    source of toast coloring. */
 [data-sonner-toast][data-type='error'] {
-  border-left: 3px solid var(--color-status-error) !important;
+  border-inline-start: 3px solid var(--color-status-error) !important;
 }
 [data-sonner-toast][data-type='warning'] {
-  border-left: 3px solid var(--color-status-warning) !important;
+  border-inline-start: 3px solid var(--color-status-warning) !important;
 }
 [data-sonner-toast][data-type='success'] {
-  border-left: 3px solid var(--color-status-success) !important;
+  border-inline-start: 3px solid var(--color-status-success) !important;
 }
 [data-sonner-toast][data-type='info'] {
-  border-left: 3px solid var(--color-status-info) !important;
+  border-inline-start: 3px solid var(--color-status-info) !important;
 }
 [data-sonner-toast][data-type='error'] [data-icon] {
   color: var(--color-status-error) !important;
@@ -316,6 +316,8 @@ body {
 }
 /* Indeterminate fill of `components/ui/progress.tsx`: a band sliding across the track. */
 .progress-indeterminate {
+  position: absolute;
+  left: 0;
   width: 30%;
   animation: progress-indeterminate 1.1s ease-in-out infinite;
 }
@@ -626,7 +628,8 @@ body {
      left to right on a right-to-left page (inner#2466). */
   [dir='auto']:placeholder-shown,
   p[dir='auto']:has(> br:only-child),
-  .bn-inline-content[dir='auto']:has(> br:only-child) {
+  .bn-inline-content[dir='auto']:has(> br:only-child),
+  [data-line-empty] > .bn-inline-content[dir='auto'] {
     direction: inherit;
   }
   /* Formulas and code read left to right in any language. */
@@ -1121,14 +1124,14 @@ body {
      in), so its bullet, number, to-do box and quote rule stand where its words
      start, and its nested items go in from there (inner#2466). An empty line has
      no words and runs with the page; `:dir()` calls it left to right, so it is
-     named by the line break that fills it. */
+     named by the mark `document-empty-line.ts` puts on it. */
   .doc-body .bn-block-content:dir(rtl),
   .doc-body .bn-block-content:has(> .bn-inline-content:dir(rtl)) {
     direction: rtl;
     --doc-mark-edge: 100%;
     --doc-square-edge: calc(100% - 1px);
   }
-  .doc-body .bn-block-content:has(> .bn-inline-content:dir(ltr)):not(:has(> .bn-inline-content > br:only-child)) {
+  .doc-body .bn-block-content:has(> .bn-inline-content:dir(ltr)):not([data-line-empty]) {
     direction: ltr;
     --doc-mark-edge: 0%;
     --doc-square-edge: 1px;
@@ -1139,7 +1142,7 @@ body {
     margin-left: 0;
     margin-right: var(--doc-indent-step);
   }
-  .doc-body .bn-block:where(:has(> .bn-block-content > .bn-inline-content:dir(ltr)):not(:has(> .bn-block-content > .bn-inline-content > br:only-child))) > .bn-block-group {
+  .doc-body .bn-block:where(:has(> .bn-block-content:not([data-line-empty]) > .bn-inline-content:dir(ltr))) > .bn-block-group {
     margin-left: var(--doc-indent-step);
     margin-right: 0;
   }
@@ -2025,8 +2028,8 @@ body {
      ponytail: one such item among several levels clears the whole depth, so the
      rule then stands an indent in from its run's; counting per side needs the
      decoration to know each line's direction. */
-  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(rtl)) [data-quoted-run]:has(> .bn-inline-content:dir(ltr)):not(:dir(rtl):has(> .bn-inline-content > br:only-child)),
-  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(ltr)):not(:has(> .bn-block-content > .bn-inline-content > br:only-child)) [data-quoted-run]:is(:has(> .bn-inline-content:dir(rtl)), :dir(rtl):has(> .bn-inline-content > br:only-child)) {
+  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(rtl)) [data-quoted-run]:has(> .bn-inline-content:dir(ltr)):not(:dir(rtl)[data-line-empty]),
+  .doc-body .bn-block:has(> .bn-block-content:not([data-line-empty]) > .bn-inline-content:dir(ltr)) [data-quoted-run]:is(:has(> .bn-inline-content:dir(rtl)), :dir(rtl)[data-line-empty]) {
     --quote-depth: 0 !important;
   }
 
@@ -2120,14 +2123,14 @@ body {
      moving the content element alone would leave the rule beside a quoted block
      standing still while its words slid out from under it. */
   .doc-body:dir(rtl) {
-    --doc-tab-nudge: calc(-1 * var(--doc-indent-step));
+    --doc-tab-shift: calc(-1 * var(--doc-indent-step));
   }
   @keyframes doc-tab-blocked {
     0% {
       transform: translateX(0);
     }
     45% {
-      transform: translateX(var(--doc-tab-nudge, var(--doc-indent-step)));
+      transform: translateX(var(--doc-tab-shift, var(--doc-indent-step)));
     }
     100% {
       transform: translateX(0);

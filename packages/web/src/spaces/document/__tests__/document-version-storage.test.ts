@@ -110,6 +110,17 @@ describe('createDocumentVersionStorage', () => {
     expect(api.get).toHaveBeenCalledWith(scope, 'v1', signal);
   });
 
+  it('hands an older snapshot with its Arabic lines on the side they stood on, a newer one as it was saved (inner#2466)', async () => {
+    const line = (textAlignment: string): Record<string, unknown> => ({ type: 'paragraph', attrs: { textAlignment }, content: [{ type: 'text', text: 'مقدمة' }] });
+    const newer = { type: 'doc', content: [line('right')], lineAlignment: true };
+    api.get.mockResolvedValueOnce({ version: row, content: { type: 'doc', content: [line('right')] } });
+    api.get.mockResolvedValueOnce({ version: row, content: newer });
+    const { storage: s } = storage();
+
+    expect(await s.getContent('v0', signal)).toMatchObject({ ok: true, value: { type: 'doc', content: [line('left')] } });
+    expect(await s.getContent('v1', signal)).toEqual({ ok: true, value: newer });
+  });
+
   it('clears a name when the controller passes none', async () => {
     api.rename.mockResolvedValueOnce(undefined);
 

@@ -120,6 +120,7 @@ const collabConfigSchema = z.object({
   // document's stored tables (inner#1619 design 5.8). It is never released,
   // only expires, and has to outlast the store interval by far.
   doc_table_migrate_lock_ms: z.number().int().positive().default(300_000),
+  line_alignment_migrate_lock_ms: z.number().int().positive().default(300_000),
   timeline_transform_migrate_lock_ms: z.number().int().positive().default(300_000),
   retired_model_migrate_lock_ms: z.number().int().positive().default(300_000),
   template_style_upgrade_lock_ms: z.number().int().positive().default(300_000),

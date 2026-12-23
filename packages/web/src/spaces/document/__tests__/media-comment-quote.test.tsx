@@ -39,6 +39,13 @@ describe('MediaCommentQuote', () => {
     expect(line.textContent).toBe('ride');
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts the block\'s name in its own direction (inner#2466)', () => {
+    render(<MediaCommentQuote media={{ blockId: 'b', type: 'video', name: 'holiday-in-lisbon.mp4', caption: '', url: 'https://cdn.test/v.mp4' }} testId='q' />);
+
+    expect(screen.getByText('holiday-in-lisbon.mp4').closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   it.each(['video', 'audio'] as const)('gives a %s icon the thumbnail\'s 24px place, so every card\'s name starts on one line', (type) => {
     render(<MediaCommentQuote media={{ blockId: 'b', type, name: 'clip', caption: '', url: 'https://cdn.test/m' }} testId='q' />);
 

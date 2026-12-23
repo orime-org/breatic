@@ -585,11 +585,11 @@ const RowButton = React.memo(function RowButton({ testId, active, title, by, at,
           active ? 'border-active-border bg-accent' : 'border-transparent hover-enabled:bg-accent',
         )}
       >
-        <span className='w-full truncate pe-6 text-sm'>{title}</span>
+        <span className='flex w-full pe-6 text-sm'><span dir='auto' className='w-full truncate'>{title}</span></span>
         {by || at ? (
           // The name gives way; when stays whole, as on a comment card.
           <span className={cn('flex w-full gap-1 text-xs', active ? 'text-foreground-secondary' : 'text-muted-foreground')}>
-            {by ? <span className='min-w-0 truncate'>{by}</span> : null}
+            {by ? <span dir='auto' className='min-w-0 truncate'>{by}</span> : null}
             {by && at ? <span className='shrink-0'>·</span> : null}
             {at ? <span className='shrink-0 whitespace-nowrap'>{at}</span> : null}
           </span>

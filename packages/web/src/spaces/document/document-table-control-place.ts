@@ -26,8 +26,8 @@ export interface Box {
 
 /**
  * The cell button's side, and its inset from the corner it sits in: from the
- * top line, and from the cell's end line (its right one, the left one where
- * the table runs right to left) clear of that line's column-resize zone,
+ * top line, and from the line the cell's words end at (its right one, the left
+ * one where they read right to left) clear of that line's column-resize zone,
  * since the button comes up on whatever cell the pointer is over.
  */
 const BUTTON = 20;
@@ -47,7 +47,7 @@ const CLEARANCE = 24;
 /**
  * The cell button's box on the part of its cell in view.
  * @param visible - The part of the cell in view.
- * @param rtl - Whether the table runs right to left.
+ * @param rtl - Whether the cell's first line reads right to left.
  * @returns The box, or null when that part has no room for the button.
  */
 export function cellButtonBox(visible: Box, rtl = false): Box | null {

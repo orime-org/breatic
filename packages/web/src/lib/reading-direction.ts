@@ -70,6 +70,16 @@ export function lineRunsRightToLeft(view: EditorView): boolean {
   return drawnRightToLeft(view, $line.parent.isTextblock ? $line.start() : $line.pos);
 }
 
+/**
+ * Whether the first line of text in a cell reads right to left, by its words;
+ * a cell with no line of text goes with its table.
+ * @param cell - The cell.
+ * @returns True right to left.
+ */
+export function cellRunsRightToLeft(cell: Element): boolean {
+  return getComputedStyle(cell.querySelector('.bn-inline-content') ?? cell).direction === 'rtl';
+}
+
 /** The characters a line that reads right to left on a left-to-right page holds (`prosemirror-view` `maybeRTL`). */
 const RIGHT_TO_LEFT_TEXT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 

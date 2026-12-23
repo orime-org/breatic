@@ -83,7 +83,7 @@ import {
   columnHandleCentre,
   type Box,
 } from '@web/spaces/document/document-table-control-place';
-import { runsRightToLeft } from '@web/lib/reading-direction';
+import { cellRunsRightToLeft, runsRightToLeft } from '@web/lib/reading-direction';
 import { tableLineOf } from '@web/spaces/document/document-strip-alignment';
 import { setTableTarget, tableTargetOf } from '@web/spaces/document/document-table-target';
 import { startTableDrag } from '@web/spaces/document/document-table-drag';
@@ -144,7 +144,7 @@ function cellButtonIn(view: EditorView, table: Element, frame: DOMRect, buttonCe
     top: box.top,
     right: Math.min(box.right, frame.right),
     bottom: box.bottom,
-  }, runsRightToLeft(table));
+  }, cellRunsRightToLeft(cell));
 }
 
 /**

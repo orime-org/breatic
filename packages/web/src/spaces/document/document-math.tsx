@@ -750,6 +750,9 @@ function mountFormula(
 ): FormulaView {
   const dom = document.createElement(inline ? 'span' : 'div');
   dom.setAttribute(FORMULA_HOST, '');
+  // A formula runs left to right, and its letters say nothing about the line
+  // around it: `dir='auto'` there skips an element with a direction of its own.
+  dom.dir = 'ltr';
   // A block formula spans its line, which BlockNote lays out as a flex row.
   if (!inline) dom.className = 'w-full min-w-0';
   let node = initial;

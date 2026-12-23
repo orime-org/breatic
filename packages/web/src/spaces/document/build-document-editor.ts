@@ -54,6 +54,7 @@ import { documentMediaRowPressExtension } from '@web/spaces/document/document-me
 import { documentBodyFocusExtension } from '@web/spaces/document/document-body-focus';
 import { documentBlankPressExtension } from '@web/spaces/document/document-body-press';
 import { documentSelectionPaintExtension } from '@web/spaces/document/document-selection-paint';
+import { documentEmptyLineExtension } from '@web/spaces/document/document-empty-line';
 import { documentEnterExtension } from '@web/spaces/document/document-enter';
 import { documentKeyboardMoveExtension } from '@web/spaces/document/document-keyboard-move';
 import { documentTabExtension } from '@web/spaces/document/document-tab';
@@ -203,6 +204,7 @@ export function buildDocumentEditor(
       documentMathEditingExtension(),
       documentSafariImeExtension(),
       documentTabExtension(),
+      documentEmptyLineExtension(),
       documentColumnKeysExtension(),
       documentTableKeysExtension(),
       ...(options.showsSavedBodies === true ? [] : [documentColumnRepairExtension()]),

@@ -27,6 +27,7 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 
+import { declarationsOf, ruleBody } from './index-css-rules';
 import { textblocks } from './textblocks';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
@@ -426,6 +427,40 @@ describe('Tab says so when a block cannot go any further', () => {
     const marked = nudged(editor);
     expect(marked).toHaveLength(1);
     expect(marked[0]!.textContent).toBe('first');
+  });
+});
+
+describe('the nudge Tab answers with', () => {
+  /**
+   * How far the nudge moves a block, as the stylesheet reads it for a block
+   * the editor marked.
+   * @param rules - The rules that set variables on the body around it.
+   * @returns The distance, before `var()` inside it is read.
+   */
+  function distance(rules: string): string {
+    const editor = open({ type: 'paragraph', content: 'second' });
+    selectAcross(editor, 0, 0);
+    pressTab(editor);
+    const own = editor.prosemirrorView!.dom.querySelector('[data-tab-blocked]')!.getAttribute('style') ?? '';
+    // A variable on the block itself wins over one it inherits.
+    const variables = new Map([...`${rules};${own}`.matchAll(/(--[\w-]+)\s*:\s*([^;]+)/g)].map(([, name, value]) => [name, value!.trim()]));
+    const [, name, fallback] = /translateX\(\s*var\((--[\w-]+)\s*(?:,\s*(.+))?\)\s*\)\s*;/.exec(ruleBody('45%'))!;
+    return variables.get(name) ?? fallback!.trim();
+  }
+
+  it('goes in by one indent step on a page that runs left to right', () => {
+    expect(distance('')).toBe('var(--doc-indent-step)');
+  });
+
+  it('goes the other way by as much on a page that runs right to left', () => {
+    expect(distance(ruleBody('.doc-body:dir(rtl)'))).toBe('calc(-1 * var(--doc-indent-step))');
+  });
+
+  it('runs for the time the editor keeps the mark on, which nothing else in the stylesheet sets', () => {
+    expect(declarationsOf('[data-tab-blocked]', 'animation')).toEqual([
+      { selector: '.doc-body [data-tab-blocked]', value: 'doc-tab-blocked var(--doc-tab-nudge) cubic-bezier(0.4, 0, 0.2, 1)' },
+    ]);
+    expect(declarationsOf('', '--doc-tab-nudge')).toEqual([]);
   });
 });
 

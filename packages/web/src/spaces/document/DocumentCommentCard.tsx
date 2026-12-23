@@ -101,6 +101,7 @@ export function CommentQuote({
   return (
     <p
       data-testid={testId}
+      dir='auto'
       className='mb-2 truncate border-s border-note-border ps-1.5 text-2xs text-muted-foreground'
     >
       {words}
@@ -133,7 +134,7 @@ export function MediaCommentQuote({ media, testId }: { media: MediaQuote; testId
             <Icon className='h-3 w-3' aria-hidden='true' />
           </span>
         )}
-      <span className='truncate'>{mediaNameOf(media, t)}</span>
+      <span dir='auto' className='truncate'>{mediaNameOf(media, t)}</span>
     </p>
   );
 }
@@ -294,7 +295,7 @@ function Entry({
       />
       <div className='min-w-0 flex-1'>
         <div className='flex items-center text-2xs'>
-          <span className='min-w-0 truncate font-medium'>{author}</span>
+          <span dir='auto' className='min-w-0 truncate font-medium'>{author}</span>
           {entry.fromAgent ? (
             <span className='ms-1.5 shrink-0 whitespace-nowrap text-muted-foreground' data-testid='doc-comment-from-agent'>
               {t('spaces.document.comment.fromAgent')}

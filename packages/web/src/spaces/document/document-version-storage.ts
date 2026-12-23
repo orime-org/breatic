@@ -14,6 +14,7 @@ import type { DocumentVersion } from '@breatic/shared';
 
 import { documentsApi, type DocumentScope } from '@web/data/api/documents';
 import { ApiException } from '@web/data/api/types';
+import { withLineAlignment } from '@web/spaces/document/document-version-restore';
 
 type Json = Record<string, unknown>;
 
@@ -94,7 +95,7 @@ export function createDocumentVersionStorage(options: {
       const page = await documentsApi.list(scope, cursor, signal);
       return { snapshots: page.versions.map(toSnapshot), ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
     }),
-    getContent: (id, signal) => result(async () => (await documentsApi.get(scope, id, signal)).content),
+    getContent: (id, signal) => result(async () => withLineAlignment((await documentsApi.get(scope, id, signal)).content)),
     rename: (id, name) => result(() => documentsApi.rename(scope, id, name ?? null)),
     remove: (id) => result(() => documentsApi.remove(scope, id)),
     // Applies only what the user is looking at, so what they confirmed is what lands.

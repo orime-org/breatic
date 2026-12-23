@@ -22,6 +22,7 @@ import { MATH_BLOCK_SOURCE_ATTR, MATH_SOURCE_ATTR } from '@web/lib/formula-sourc
 import { formulaMarkdownToHTML } from '@web/spaces/document/document-math-markdown';
 import { routeAddress } from '@web/spaces/document/document-media-address';
 import { HTML_MEDIA_ELEMENTS, HTML_MEDIA_SELECTOR, isMediaBlockType, type MediaBlockType } from '@web/spaces/document/document-media-types';
+import { HAS_ALIGNMENT, swapSides } from '@web/spaces/document/document-line-sides';
 import { readClipboardSlice } from '@web/spaces/document/document-paste-slice';
 import { QUOTED } from '@web/spaces/document/document-list-block';
 import { evenPastedTables, evenTables } from '@web/spaces/document/document-table-paste';
@@ -556,17 +557,20 @@ function wrapLooseWords(element: Element): void {
 const HAS_QUOTE = /<blockquote[\s>]/i;
 
 /**
- * Outside quotes as the quote prop: a quote here is `quoted` on each block
- * rather than a container (the `quote` block is left out of the schema), so
- * every block inside a `<blockquote>` is marked and the container dropped. A
- * quote nested in a quote is one level of quote, the only one there is. The
- * comments around the page come back with it: Notion's `notionvc` one, ahead
- * of `<html>`, is what tells BlockNote to keep its line breaks.
+ * Outside HTML said the way our blocks say it. A quote here is `quoted` on
+ * each block rather than a container (the `quote` block is left out of the
+ * schema), so every block inside a `<blockquote>` is marked and the container
+ * dropped; a quote nested in a quote is one level of quote, the only one there
+ * is. A line's side of the screen becomes the side it is stored as
+ * (`document-line-sides.ts`). The comments around the page come back with it:
+ * Notion's `notionvc` one, ahead of `<html>`, is what tells BlockNote to keep
+ * its line breaks.
  * @param html - The pasted HTML.
- * @returns It, its quotes as the prop.
+ * @returns It, its quotes and alignments as our props.
  */
-function quotesAsProps(html: string): string {
+function asOurProps(html: string): string {
   const page = new DOMParser().parseFromString(html, 'text/html');
+  swapSides(page.body);
   for (const quote of [...page.body.querySelectorAll('blockquote')].reverse()) {
     for (const cell of [quote, ...quote.querySelectorAll('td, th')]) wrapLooseWords(cell);
     for (const block of quote.querySelectorAll(QUOTABLE)) block.setAttribute('data-quoted', 'true');
@@ -582,14 +586,14 @@ function quotesAsProps(html: string): string {
  * read, written as BlockNote's HTML and read again (`pasteHTML`), the second
  * read giving each run of white space as the one space a page shows. The
  * first read keeps every space of the words (`preserveWhitespace`), and
- * Notion's line breaks come out of it as line breaks. Quotes are read as the
- * quote prop first (`quotesAsProps`).
+ * Notion's line breaks come out of it as line breaks. Quotes and
+ * alignments are said our way first (`asOurProps`).
  * @param reader - The editor.
  * @param html - The HTML.
  * @returns The blocks.
  */
 function pastedBlocks(reader: BlockReader, html: string): ReadBlock[] {
-  const read = HAS_QUOTE.test(html) ? quotesAsProps(html) : html;
+  const read = HAS_QUOTE.test(html) || HAS_ALIGNMENT.test(html) ? asOurProps(html) : html;
   return reader.tryParseHTMLToBlocks(reader.blocksToFullHTML(reader.tryParseHTMLToBlocks(read) as never)) as ReadBlock[];
 }
 

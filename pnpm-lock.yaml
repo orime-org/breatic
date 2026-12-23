@@ -256,7 +256,7 @@ overrides:
 
 patchedDependencies:
   '@blocknote/core@0.58.0':
-    hash: ym7t73h6gx7jyndm4kgxnfkpa4
+    hash: bdiw2qaqbbtwdkwwio3nsnhy5a
     path: patches/@blocknote__core@0.58.0.patch
   '@hocuspocus/server@4.6.0':
     hash: hpzr4xvnkve6m5bk6sati2tinm
@@ -389,7 +389,7 @@ importers:
     dependencies:
       '@blocknote/core':
         specifier: 'catalog:'
-        version: 0.58.0(patch_hash=ym7t73h6gx7jyndm4kgxnfkpa4)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 0.58.0(patch_hash=bdiw2qaqbbtwdkwwio3nsnhy5a)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
       '@breatic/core':
         specifier: workspace:*
         version: link:../core
@@ -686,6 +686,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource-variable/noto-sans-arabic':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/noto-sans-jp':
         specifier: 5.3.1
         version: 5.3.1
@@ -696,6 +699,9 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/noto-sans-tc':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/noto-sans-thai':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/noto-serif-sc':
@@ -985,7 +991,7 @@ importers:
         version: 2.47.2
       '@blocknote/core':
         specifier: 'catalog:'
-        version: 0.58.0(patch_hash=ym7t73h6gx7jyndm4kgxnfkpa4)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 0.58.0(patch_hash=bdiw2qaqbbtwdkwwio3nsnhy5a)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
       '@blocknote/react':
         specifier: 'catalog:'
         version: 0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
@@ -2918,6 +2924,9 @@ packages:
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
 
+  '@fontsource-variable/noto-sans-arabic@5.3.1':
+    resolution: {integrity: sha512-fNsU9VEq01HZzVZnRr0KBE2RGEFDgTKorjHloJnssqFPxon1edQ5K0IcRyijbe+eFJ351BnzraW4k/VdQmf8fg==}
+
   '@fontsource-variable/noto-sans-jp@5.3.1':
     resolution: {integrity: sha512-/anGvJFc5y36f8DJ+3TSh2+KAvaRLA9PaLUMvneeY5s4j8m+8X4F3lE/sjTuG9YI5BX4sykvCk4TuJMG7ecMRQ==}
 
@@ -2929,6 +2938,9 @@ packages:
 
   '@fontsource-variable/noto-sans-tc@5.3.1':
     resolution: {integrity: sha512-gueh+AySNkihE+HvizXLHltxt5/xVFSvw6ISnKTlpb/lG5QQm6u/KwuempTJ/jDYMST3xwiERYTTyseoJ/Kxew==}
+
+  '@fontsource-variable/noto-sans-thai@5.3.1':
+    resolution: {integrity: sha512-w3kLdkCq+uaRyNgc1b1htsGcAU4xYEg2VaZ/Y85UVhf1X8zh5Pzekv5K6OOORLFkfJTkcJ6EH1gHa9Cufc7/Og==}
 
   '@fontsource-variable/noto-serif-sc@5.3.1':
     resolution: {integrity: sha512-aIHcBaL13QctVaJFeT6wqfgO9Rq/cNtD5g2ob4ze59fYPYwacGthnIrHBe83kDpMEB/k6VGtGc6fS99RImcoSQ==}
@@ -12381,7 +12393,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@blocknote/core@0.58.0(patch_hash=ym7t73h6gx7jyndm4kgxnfkpa4)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@blocknote/core@0.58.0(patch_hash=bdiw2qaqbbtwdkwwio3nsnhy5a)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
     dependencies:
       '@handlewithcare/prosemirror-inputrules': 0.1.4(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))
       '@shikijs/types': 4.4.3
@@ -12420,7 +12432,7 @@ snapshots:
 
   '@blocknote/react@0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
     dependencies:
-      '@blocknote/core': 0.58.0(patch_hash=ym7t73h6gx7jyndm4kgxnfkpa4)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+      '@blocknote/core': 0.58.0(patch_hash=bdiw2qaqbbtwdkwwio3nsnhy5a)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
       '@floating-ui/react': 0.27.20(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/pm': 3.31.4
@@ -13193,6 +13205,8 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.0': {}
 
+  '@fontsource-variable/noto-sans-arabic@5.3.1': {}
+
   '@fontsource-variable/noto-sans-jp@5.3.1': {}
 
   '@fontsource-variable/noto-sans-kr@5.3.1': {}
@@ -13200,6 +13214,8 @@ snapshots:
   '@fontsource-variable/noto-sans-sc@5.3.1': {}
 
   '@fontsource-variable/noto-sans-tc@5.3.1': {}
+
+  '@fontsource-variable/noto-sans-thai@5.3.1': {}
 
   '@fontsource-variable/noto-serif-sc@5.3.1': {}
 

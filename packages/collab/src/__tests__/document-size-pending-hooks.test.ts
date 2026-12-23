@@ -922,6 +922,48 @@ describe("section 7: lifecycle hooks (design 4.3)", () => {
     expect(rec(CV)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
   });
 
+  it("L-01e afterLoadDocument stores an Arabic line aligned right as left, a converted table's lines too, and marks the document, before recording the exact size (inner#2466)", async () => {
+    await boot();
+    collabRedis.set.mockImplementation(async () => "OK");
+    const doc = stored(DOC, rightAlignedArabicDoc());
+    await runLoadHook(doc);
+    expect(logger.error).not.toHaveBeenCalled();
+    const lines = [...documentBodyFragment(doc).createTreeWalker((node) => node instanceof Y.XmlElement && node.nodeName === "paragraph")] as Y.XmlElement[];
+    // The paragraph, and the line of the table converted in the same load.
+    expect(lines.map((line) => line.getAttribute("textAlignment"))).toEqual(["left", "left"]);
+    expect(doc.getMap("format").get("lineAlignment")).toBe(true);
+    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
+  });
+
+  it("L-01f each document conversion holds its own lock for its own configured time (inner#2466)", async () => {
+    await boot({ doc_table_migrate_lock_ms: 111, line_alignment_migrate_lock_ms: 222 });
+    collabRedis.set.mockClear();
+    collabRedis.set.mockImplementation(async () => "OK");
+    await runLoadHook(stored(DOC, rightAlignedArabicDoc()));
+    const locks = (collabRedis.set.mock.calls as unknown as [string, string, string, number, string][]).filter(([key]) => key.includes(DOC));
+    expect(locks.map(([, , unit, ms, mode]) => [unit, ms, mode])).toEqual([["PX", 111, "NX"], ["PX", 222, "NX"]]);
+    expect(new Set(locks.map(([key]) => key)).size).toBe(2);
+  });
+
+  it("L-01g a failed alignment conversion is logged, and the document still loads unmarked with its size recorded (inner#2466)", async () => {
+    await boot();
+    collabRedis.set.mockImplementation(async () => { throw new Error("redis down"); });
+    const src = new Y.Doc();
+    const doc = stored(DOC, src);
+    await expect(runLoadHook(doc)).resolves.toBe(doc);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(doc.getMap("format").has("lineAlignment")).toBe(false);
+    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
+  });
+
+  it("L-01h takes no alignment lock for a Space that is not a document (inner#2466)", async () => {
+    await boot();
+    for (const name of [CV, TL, TD]) {
+      const doc = await load(name);
+      expect(doc.share.has("format"), name).toBe(false);
+    }
+  });
+
   it("L-02 afterLoadDocument installs both transaction listeners; after afterUnloadDocument a transaction measures nothing and does not throw", async () => {
     await boot();
     const doc = stored(CV);
@@ -1568,6 +1610,31 @@ function storedTableDoc(): Y.Doc {
   const group = new Y.XmlElement("blockGroup");
   group.insert(0, [container]);
   documentBodyFragment(doc).insert(0, [group]);
+  return doc;
+}
+
+/**
+ * A document from before inner#2466: an Arabic paragraph aligned right, and a stored table (pre inner#1619) whose cell is.
+ * @returns The document.
+ */
+function rightAlignedArabicDoc(): Y.Doc {
+  const doc = storedTableDoc();
+  const group = documentBodyFragment(doc).get(0) as Y.XmlElement;
+  const cell = (((group.get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement;
+  cell.setAttribute("textAlignment", "right");
+  (cell.get(0) as Y.XmlElement).delete(0, 1);
+  const inCell = new Y.XmlText();
+  inCell.insert(0, "خلية");
+  (cell.get(0) as Y.XmlElement).insert(0, [inCell]);
+  const container = new Y.XmlElement("blockContainer");
+  container.setAttribute("id", "b0");
+  const paragraph = new Y.XmlElement("paragraph");
+  paragraph.setAttribute("textAlignment", "right");
+  const text = new Y.XmlText();
+  text.insert(0, "مرحبا");
+  paragraph.insert(0, [text]);
+  container.insert(0, [paragraph]);
+  group.insert(0, [container]);
   return doc;
 }
 
