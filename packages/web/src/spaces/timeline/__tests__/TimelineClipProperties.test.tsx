@@ -740,6 +740,39 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameX: 0.01 }));
   });
 
+  // The stored 12.34 reads 12.3 in English and 12,3 in German: the new writing alone must not take the text away.
+  it('keeps a refused text and its error when the language writes the stored value another way (inner#2466)', () => {
+    const onCommit = showPlaced();
+    typeAndBlur('timeline-clip-rotation', '1,920');
+    expect(noteBeside('timeline-clip-rotation')).toBe(true);
+    act(() => { setLocale('de'); });
+    const box = screen.getByTestId('timeline-clip-rotation');
+    for (const visit of ['unvisited', 'left again']) {
+      if (visit === 'left again') { fireEvent.focus(box); fireEvent.blur(box); }
+      expect.soft(fieldText('timeline-clip-rotation'), visit).toBe('1,920');
+      expect.soft(box, visit).toHaveAttribute('aria-invalid', 'true');
+      expect.soft(noteBeside('timeline-clip-rotation'), visit).toBe(true);
+    }
+    // The fields nobody touched read as German writes them.
+    expect.soft([fieldText('timeline-clip-scale-x'), fieldText('timeline-clip-scale-y')]).toEqual(['33,3', '25,7']);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect.soft(fieldText('timeline-clip-rotation')).toBe('12,3');
+    expect.soft(box).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.blur(box);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('gives a refused text up for the value another user stores after the language changed (inner#2466)', () => {
+    const { onCommit, show } = showLive(PLACED);
+    typeAndBlur('timeline-clip-rotation', '1,920');
+    act(() => { setLocale('de'); });
+    expect.soft(fieldText('timeline-clip-rotation')).toBe('1,920');
+    show({ ...PLACED, transform: { ...STORED, rotation: 45.5 } });
+    expect(fieldText('timeline-clip-rotation')).toBe('45,5');
+    expect(screen.getByTestId('timeline-clip-rotation')).toHaveAttribute('aria-invalid', 'false');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
     act(() => { setLocale('de'); });
     const inGerman = showPlaced();
@@ -874,10 +907,11 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
    * Render the panel for one clip on a frame of the given size.
    * @param selected - The clip.
    * @param frame - The frame width and height.
+   * @param readOnly - Whether the user is a Viewer.
    * @returns The commit callback.
    * @throws {Error} When rendering fails.
    */
-  function showKind(selected: TimelineClip, frame = { width: 1920, height: 1080 }): ReturnType<typeof vi.fn<(command: TimelineEditCommand) => void>> {
+  function showKind(selected: TimelineClip, frame = { width: 1920, height: 1080 }, readOnly = false): ReturnType<typeof vi.fn<(command: TimelineEditCommand) => void>> {
     const onCommit = vi.fn<(command: TimelineEditCommand) => void>();
     const document = {
       schemaVersion: 3,
@@ -887,7 +921,7 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
       sources: { [SOURCE.id]: SOURCE, [IMAGE_SOURCE.id]: IMAGE_SOURCE, [AUDIO_SOURCE.id]: AUDIO_SOURCE },
     } as unknown as TimelineDocumentV1;
     renderWithTooltips(<TimelineClipProperties spaceId='space' document={document} clip={selected} name='Clip'
-      labels={LABELS} readOnly={false} placement={OFF} atFrame onCommit={onCommit} />);
+      labels={LABELS} readOnly={readOnly} placement={OFF} atFrame onCommit={onCommit} />);
     return onCommit;
   }
 
@@ -1007,6 +1041,17 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
       expect(screen.queryByTestId('timeline-clip-x')).toBe(null);
       expect(screen.getByTestId('timeline-clip-in')).toBeInTheDocument();
       expect(screen.getByTestId('timeline-clip-source')).toHaveTextContent('音频共 336 帧 · 24 fps');
+    });
+
+    it.each([
+      ['en', '60%'], ['tr', '%60'], ['de', '60 %'],
+    ])('writes the volume as %s writes a percentage, beside the slider and for a Viewer (inner#2466)', (locale, text) => {
+      act(() => { setLocale(locale); });
+      for (const readOnly of [false, true]) {
+        showKind(AUDIO, undefined, readOnly);
+        expect.soft(screen.getByTestId('timeline-clip-gain').textContent!.replace(/[\u00a0\u202f]/u, ' '), `readOnly ${String(readOnly)}`).toBe(text);
+        cleanup();
+      }
     });
 
     it('refuses a duration past the end of the sound file', () => {

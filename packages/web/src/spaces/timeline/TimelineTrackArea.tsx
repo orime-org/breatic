@@ -357,7 +357,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
           <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
             <div className={header} style={HEADER_STYLE} />
             <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-              {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{secondsText(String(second))}</span>)}
+              {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 whitespace-nowrap border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{secondsText(String(second))}</span>)}
               <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
             </div>
           </div>

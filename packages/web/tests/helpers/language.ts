@@ -14,3 +14,19 @@ export async function switchLanguage(p: Page, code: string): Promise<void> {
   await p.getByTestId(`lang-option-${code}`).click();
   await expect(p.getByTestId('lang-popover')).toHaveCount(0);
 }
+
+/**
+ * Show this page in one language without touching the account: the stored
+ * choice covers the first frame and `/auth/me` is told the account reads it,
+ * so nothing switches it back.
+ * @param page - The page, before it loads.
+ * @param code - The language.
+ */
+export async function inLanguage(page: Page, code: string): Promise<void> {
+  await page.addInitScript((locale) => window.localStorage.setItem('breatic.locale', locale), code);
+  await page.route('**/api/v1/auth/me', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
+  });
+}

@@ -5,6 +5,7 @@
 import { expect, type Page } from 'playwright/test';
 
 import { dataOf } from '../helpers/api';
+import { inLanguage } from '../helpers/language';
 import {
   archiveProjects,
   MADE_BY_SMOKE,
@@ -139,5 +140,36 @@ test('a Timeline created from New Space reopens the same initialized Space from 
     await expectEmptyTimeline(page, projectId, spaceId, false);
   } finally {
     if (spaceId !== null) await deleteSpace(page, spaceId);
+  }
+});
+
+test('every label of an empty Timeline\'s ruler is one line, the last one included (inner#2466)', async ({ page }) => {
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'timeline', `Smoke Timeline ruler ${Date.now()}`);
+  try {
+    // Thai has the longest unit.
+    for (const [language, unit] of [['en', 's'], ['th', 'วินาที']] as const) {
+      // A page of its own: the one that made the Space stays in English for the removal.
+      const shown = await page.context().newPage();
+      try {
+        await inLanguage(shown, language);
+        await openSmokeProject(shown);
+        await shown.getByTestId(`space-tab-name-${spaceId}`).click();
+        const labels = visibleSpace(shown).getByTestId('timeline-ruler').locator('span');
+        await expect(labels.first()).toContainText(unit);
+        // A label's box is as tall as the ruler whatever it holds, so its lines are read from its words.
+        const read = await labels.evaluateAll((spans) => spans.map((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return { text: label.textContent, lines: new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size, height: Math.round(range.getBoundingClientRect().height) };
+        }));
+        expect(read.length, `labels in ${language}`).toBeGreaterThan(1);
+        expect.soft(read.filter(({ lines }) => lines !== 1), `labels of more than one line in ${language}, of ${JSON.stringify(read)}`).toEqual([]);
+      } finally {
+        await shown.close();
+      }
+    }
+  } finally {
+    await deleteSpace(page, spaceId);
   }
 });

@@ -86,10 +86,13 @@ describe('SceneField across a language change', () => {
     await visit(box, '1,920');
     act(() => setLocale('de'));
     expect(box).toHaveValue('1,920');
-    await visit(box);
-    expect(new Set(onCommit.mock.calls.map((call) => call.join(' in ')))).toEqual(new Set(['1,920 in en']));
-    expect(box).toHaveValue('1,920');
-    expect(box).toHaveAttribute('aria-invalid', 'true');
+    // Twice: the first visit refuses it again, and what that keeps is what the second one reads.
+    for (const time of ['first', 'second']) {
+      await visit(box);
+      expect.soft(new Set(onCommit.mock.calls.map((call) => call.join(' in '))), time).toEqual(new Set(['1,920 in en']));
+      expect.soft(box, time).toHaveValue('1,920');
+      expect.soft(box, time).toHaveAttribute('aria-invalid', 'true');
+    }
   });
 
   it('reads a text edited after the change in the current language', async () => {

@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import type { AccountMembership, MembershipLimits, SubscriptionSummary } from '@breatic/shared';
 import { expect, type Locator, type Page } from 'playwright/test';
 
+import { inLanguage } from '../helpers/language';
 import { test } from '../helpers/slot';
 
 // A fixed zone, so the zone the writes carry can be compared exactly.
@@ -115,22 +116,6 @@ function term(tier: 'pro' | 'team', days: number): SubscriptionSummary {
     planKind: 'prepaid',
     expiryReminderDays: 5,
   };
-}
-
-/**
- * Show this page in one language without touching the account: the stored
- * choice covers the first frame and `/auth/me` is told the account reads it,
- * so nothing switches it back.
- * @param page - The page, before it loads.
- * @param code - The language.
- */
-async function inLanguage(page: Page, code: string): Promise<void> {
-  await page.addInitScript((locale) => window.localStorage.setItem('breatic.locale', locale), code);
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: Record<string, unknown> };
-    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
-  });
 }
 
 /**

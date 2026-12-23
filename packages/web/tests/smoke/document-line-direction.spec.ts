@@ -17,6 +17,7 @@ import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { pressAndSettle } from '../helpers/editor-keys';
+import { inLanguage } from '../helpers/language';
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR as EDITOR } from '../helpers/space';
 
@@ -81,22 +82,6 @@ test.afterEach(async ({ page, browser }) => {
   await deleteSpace(cleaner, createdSpaceId);
   await cleaner.close();
 });
-
-/**
- * Show this page in one language without touching the account: the stored
- * choice covers the first frame and `/auth/me` is told the account reads it,
- * so nothing switches it back.
- * @param page - The page, before it loads.
- * @param code - The language.
- */
-async function inLanguage(page: Page, code: string): Promise<void> {
-  await page.addInitScript((locale) => window.localStorage.setItem('breatic.locale', locale), code);
-  await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: Record<string, unknown> };
-    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
-  });
-}
 
 /**
  * Type lines, each on a new line after the one before.

@@ -55,8 +55,8 @@ function parsedOf(field: Field, text: string): number | null {
   return value;
 }
 
-/** One field's text, the shown value it started from, and whether it was judged invalid. */
-interface FieldDraft { shown: string; value: string; error: boolean }
+/** One field's stored value as it shows it, the user's text when they typed one, and whether it was judged invalid. */
+interface FieldDraft { stored: number; text: string | null; error: boolean }
 
 /**
  * The drafts for the stored transform: a field keeps the user's text while its stored value is unchanged.
@@ -69,11 +69,11 @@ function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: TimelineTr
   let changed = drafts === null;
   const next = {} as Record<Field, FieldDraft>;
   for (const { field } of FIELDS) {
-    const shown = formatDecimal(shownTransformValue(field, values[field]));
+    const stored = shownTransformValue(field, values[field]);
     const kept = drafts?.[field];
-    if (kept?.shown === shown) next[field] = kept;
+    if (kept?.stored === stored) next[field] = kept;
     else {
-      next[field] = { shown, value: shown, error: false };
+      next[field] = { stored, text: null, error: false };
       changed = true;
     }
   }
@@ -108,12 +108,12 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
   }, []);
   const commit = React.useCallback((field: Field): void => {
     const draft = current[field];
-    if (draft.value === draft.shown) { if (draft.error) update(field, { error: false }); return; }
+    if (draft.text === null || draft.text === formatDecimal(draft.stored)) { if (draft.text !== null) update(field, { text: null, error: false }); return; }
     // Refused and not touched since: another language could read it as another number.
     if (draft.error) return;
-    const value = parsedOf(field, draft.value);
+    const value = parsedOf(field, draft.text);
     if (value === null) { update(field, { error: true }); return; }
-    update(field, { value: draft.shown, error: false });
+    update(field, { text: null, error: false });
     const next: TimelineLayerTransform = { ...transform };
     if (field === 'x') next.frameX = value / frameWidth;
     else if (field === 'y') next.frameY = value / frameHeight;
@@ -124,7 +124,7 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
     const sent = normalizeTimelineLayerTransform(next);
     if (!sameTimelineLayerTransform(sent, transform)) onCommit(sent);
   }, [current, transform, frameWidth, frameHeight, locked, onCommit, update]);
-  const restore = React.useCallback((field: Field): void => update(field, { value: current[field].shown, error: false }), [current, update]);
+  const restore = React.useCallback((field: Field): void => update(field, { text: null, error: false }), [update]);
   /**
    * The error shown under a field: the accepted range for a scale, otherwise a request for a number.
    * @param field - The field.
@@ -142,12 +142,13 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
       {FIELDS.map(({ field, testId, label }) => {
         const id = `${testId}-${spaceId}`;
         const draft = current[field];
+        const shown = formatDecimal(draft.stored);
         return <div key={field} className='flex flex-col gap-1'>
           <Label htmlFor={readOnly ? undefined : id} className={LABEL}>{t(label)}</Label>
           {readOnly
-            ? <span data-testid={testId} className='flex h-8 items-center text-sm tabular-nums'>{draft.shown}</span>
-            : <Input id={id} data-testid={testId} type='text' inputMode='decimal' autoComplete='off' value={draft.value} className='h-8 w-full tabular-nums'
-              aria-invalid={draft.error} onChange={(event) => update(field, { value: event.target.value, error: false })} onBlur={() => commit(field)}
+            ? <span data-testid={testId} className='flex h-8 items-center text-sm tabular-nums'>{shown}</span>
+            : <Input id={id} data-testid={testId} type='text' inputMode='decimal' autoComplete='off' value={draft.text ?? shown} className='h-8 w-full tabular-nums'
+              aria-invalid={draft.error} onChange={(event) => update(field, { text: event.target.value, error: false })} onBlur={() => commit(field)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') { event.preventDefault(); commit(field); }
                 if (event.key === 'Escape') { event.preventDefault(); restore(field); }
