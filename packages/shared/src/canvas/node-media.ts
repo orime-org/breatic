@@ -12,7 +12,7 @@
 
 import type * as Y from 'yjs';
 
-import type { NodeTaskResult } from '@shared/types/canvas-node.js';
+import type { NodeResultCell, NodeTaskResult } from '@shared/types/canvas-node.js';
 
 /** A result's media fields, everything it carries besides the content and the draft it may be. */
 export type NodeMediaFields = Omit<NodeTaskResult, 'content' | 'draft'>;
@@ -83,6 +83,117 @@ export function nodeMediaOf(data: Readonly<Record<string, unknown>>): NodeMediaF
     mimeType: text(data.mimeType),
     size: num(data.size),
   };
+}
+
+/**
+ * A record with each value it lacks taken from another; what it holds is its own and stays.
+ * @param held - The record. An absent field and a null one both count as lacking.
+ * @param values - The values, null where there is none.
+ * @returns The record itself when it takes nothing, otherwise a filled copy.
+ */
+function withMissing<T extends object>(held: T, values: object): T {
+  const missing = Object.entries(values).filter(([key, value]) => (value ?? null) !== null && ((held as Record<string, unknown>)[key] ?? null) === null);
+  return missing.length === 0 ? held : { ...held, ...Object.fromEntries(missing) };
+}
+
+/**
+ * A result with each media field it lacks filled in.
+ * @param result - The result.
+ * @param media - What is known of its file now.
+ * @returns The result itself when it takes nothing, otherwise a filled copy.
+ */
+export function fillResultMedia(result: NodeTaskResult, media: Partial<NodeMediaFields>): NodeTaskResult {
+  return withMissing(result, media);
+}
+
+/** A draft input's media info while it has none. */
+const NO_INFO = {};
+
+/**
+ * Whether a value is a plain record holding an address under `url`.
+ * @param value - Any node-data value.
+ * @returns True for a generate slot or a mini-tool draft's input.
+ */
+function hasUrl(value: unknown): value is { url: string } {
+  return typeof value === 'object' && value !== null && typeof (value as { url?: unknown }).url === 'string';
+}
+
+/**
+ * What a node lacks of the media fields known for the files it names. A
+ * node's data keeps a file's address beside a copy of its cover, size and
+ * length in four places, and this function is the one list of them: the node
+ * itself, each cell of its `results`, each generate slot (`{ url, cover?,
+ * duration? }`) and each input of a `miniToolDraft:*` draft.
+ * @param data - The node's data as plain values.
+ * @param known - What is known of the file at an address, undefined when nothing is.
+ * @returns Each node-data key to write with its value; empty when nothing is missing.
+ */
+export function missingNodeMedia(
+  data: Readonly<Record<string, unknown>>,
+  known: (address: string) => NodeMediaFields | undefined,
+): Array<[string, unknown]> {
+  /**
+   * A result cell, filled.
+   * @param cell - The cell.
+   * @returns The cell itself when it takes nothing.
+   */
+  const cellOf = (cell: NodeResultCell): NodeResultCell => {
+    const media = cell.status === 'done' ? known(cell.result.content) : undefined;
+    if (cell.status !== 'done' || media === undefined) return cell;
+    const result = fillResultMedia(cell.result, media);
+    return result === cell.result ? cell : { ...cell, result };
+  };
+  /**
+   * A slot, filled.
+   * @param slot - The slot.
+   * @param slot.url - Its file's address.
+   * @returns The slot itself when it takes nothing.
+   */
+  const slotOf = (slot: { url: string }): object => {
+    const media = known(slot.url);
+    return media === undefined ? slot : withMissing(slot, { cover: media.coverUrl, duration: media.duration });
+  };
+  /**
+   * A mini-tool draft's input, filled.
+   * @param input - The input.
+   * @returns The input itself when it takes nothing.
+   */
+  const inputOf = (input: unknown): unknown => {
+    const media = hasUrl(input) ? known(input.url) : undefined;
+    if (media === undefined) return input;
+    const { mediaInfo } = input as { mediaInfo?: object };
+    /**
+     * A number the draft's schema takes, which is one above zero.
+     * @param value - The number.
+     * @returns It, or null.
+     */
+    const above = (value: number | null): number | null => (value !== null && value > 0 ? value : null);
+    const info = withMissing(mediaInfo ?? NO_INFO, { width: above(media.width), height: above(media.height), duration: above(media.duration), mimeType: media.mimeType });
+    const covered = withMissing(input as object, { cover: media.coverUrl });
+    return info === (mediaInfo ?? NO_INFO) ? covered : { ...covered, mediaInfo: info };
+  };
+  /**
+   * One value, filled.
+   * @param key - Its node-data key.
+   * @param value - The value.
+   * @returns The value itself when it takes nothing.
+   */
+  const valueOf = (key: string, value: unknown): unknown => {
+    if (hasUrl(value)) return slotOf(value);
+    const list = key === 'results' ? value : key.startsWith('miniToolDraft:') ? (value as { inputs?: unknown } | null)?.inputs : undefined;
+    if (!Array.isArray(list)) return value;
+    const filled = key === 'results' ? (list as NodeResultCell[]).map(cellOf) : list.map(inputOf);
+    if (filled.every((entry, at) => entry === list[at])) return value;
+    return key === 'results' ? filled : { ...(value as object), inputs: filled };
+  };
+  const own = typeof data.content === 'string' ? known(data.content) : undefined;
+  return [
+    ...(own === undefined ? [] : nodeMediaEntries(own).filter(([key, value]) => value !== null && (data[key] ?? null) === null)),
+    ...Object.entries(data).flatMap(([key, value]): Array<[string, unknown]> => {
+      const filled = valueOf(key, value);
+      return filled === value ? [] : [[key, filled]];
+    }),
+  ];
 }
 
 /**

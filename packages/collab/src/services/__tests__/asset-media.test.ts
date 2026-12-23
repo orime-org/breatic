@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import * as Y from "yjs";
 import { CANVAS_NODES_KEY, type AssetMediaFacts } from "@breatic/shared";
-import { fillAssetMedia, isAssetMediaFill } from "@collab/services/asset-media.js";
+import { fillAssetMedia, isAssetMediaFill, markAssetMediaFill } from "@collab/services/asset-media.js";
 
 const FILE = "https://cdn.example/video/1.mp4";
 const FACTS: AssetMediaFacts = { coverUrl: "https://cdn.example/video/1_cover.png", width: 1920, height: 1080, duration: 12.5 };
@@ -78,6 +78,18 @@ describe("filling a late read into a canvas", () => {
     expect(dataOf(doc, "a")).not.toHaveProperty("mediaWidth");
   });
 
+  it("fills the slots and the mini-tool inputs that took the file, on nodes holding something else", () => {
+    const doc = canvas({ a: { sourceVideo: { url: FILE }, refAudio: { url: "https://cdn.example/voice.mp3" }, "miniToolDraft:video.lip-sync": { revision: "r1", inputs: [{ inputId: "i", url: FILE }] } } });
+
+    fillAssetMedia(doc, { content: FILE, media: FACTS });
+
+    expect(dataOf(doc, "a")).toEqual({
+      sourceVideo: { url: FILE, cover: FACTS.coverUrl, duration: 12.5 },
+      refAudio: { url: "https://cdn.example/voice.mp3" },
+      "miniToolDraft:video.lip-sync": { revision: "r1", inputs: [{ inputId: "i", url: FILE, cover: FACTS.coverUrl, mediaInfo: { width: 1920, height: 1080, duration: 12.5 } }] },
+    });
+  });
+
   it("writes nothing the second time, nor when the read found nothing", () => {
     const doc = canvas({ a: { content: FILE, results: [cell(FILE)] } });
     fillAssetMedia(doc, { content: FILE, media: { coverUrl: null, width: null, height: null, duration: null } });
@@ -109,20 +121,14 @@ describe("filling a late read into a canvas", () => {
 });
 
 /**
- * Whether each update of a document counts as a fill, here and on an instance the update is relayed to.
+ * Whether each update of a document counts as a fill.
  * @param doc - The document.
  * @param change - What changes it.
- * @returns The verdicts, the local update's and the relayed one's.
+ * @returns The verdicts, one per update.
  */
 function verdicts(doc: Y.Doc, change: () => void): boolean[] {
-  const peer = new Y.Doc();
-  Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
   const seen: boolean[] = [];
-  doc.on("update", (update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => {
-    seen.push(isAssetMediaFill(transaction));
-    Y.applyUpdate(peer, update);
-  });
-  peer.on("update", (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => {
+  doc.on("update", (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => {
     seen.push(isAssetMediaFill(transaction));
   });
   change();
@@ -130,20 +136,21 @@ function verdicts(doc: Y.Doc, change: () => void): boolean[] {
 }
 
 describe("telling such a write from an edit", () => {
-  it("knows it on the instance that made it and on one it was relayed to", () => {
-    const doc = canvas({ a: { content: FILE, mediaWidth: null, results: [cell(FILE)] }, b: { content: FILE } });
-    expect(verdicts(doc, () => doc.transact(() => fillAssetMedia(doc, { content: FILE, media: FACTS })))).toEqual([true, true]);
+  it("knows the transaction marked as one, from inside the transaction it is part of", () => {
+    const doc = canvas({ a: { content: FILE, sourceVideo: { url: FILE } } });
+    expect(verdicts(doc, () => doc.transact(() => {
+      markAssetMediaFill(doc);
+      fillAssetMedia(doc, { content: FILE, media: FACTS });
+    }))).toEqual([true]);
   });
 
-  it.each<[string, (doc: Y.Doc, data: Y.Map<unknown>) => void]>([
-    ["a node's content set along with its media", (_doc, data) => { data.set("content", "x"); data.set("mediaWidth", 1); }],
-    ["a node added", (doc) => { doc.getMap(CANVAS_NODES_KEY).set("n", new Y.Map()); }],
-    ["the length of a storyboard shot", (_doc, data) => { (data.get("shot") as Y.Map<unknown>).set("duration", 3); }],
-    ["text in another type of document", (doc) => { doc.getText("body").insert(0, "x"); }],
-  ])("takes %s for an edit", (_name, change) => {
+  it("takes everything else for an edit, a user's pick into a slot included", () => {
     const doc = canvas({ a: { content: FILE } });
     const data = (doc.getMap(CANVAS_NODES_KEY).get("a") as Y.Map<unknown>).get("data") as Y.Map<unknown>;
-    data.set("shot", new Y.Map());
-    expect(verdicts(doc, () => doc.transact(() => change(doc, data)))).toEqual([false, false]);
+    expect(verdicts(doc, () => {
+      doc.transact(() => { markAssetMediaFill(doc); fillAssetMedia(doc, { content: FILE, media: FACTS }); });
+      data.set("sourceVideo", { url: FILE, duration: 12.5 });
+      data.set("duration", 3);
+    })).toEqual([true, false, false]);
   });
 });

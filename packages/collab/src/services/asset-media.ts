@@ -13,47 +13,40 @@
  */
 
 import * as Y from "yjs";
-import { CANVAS_NODES_KEY, NODE_MEDIA_KEYS, nodeMediaEntries, type AssetMediaEvent, type AssetMediaFacts, type NodeResultCell } from "@breatic/shared";
+import { CANVAS_NODES_KEY, missingNodeMedia, type AssetMediaEvent } from "@breatic/shared";
 
-/** Every node field such a write can change. */
-const FILLED_KEYS: ReadonlySet<string | null> = new Set([...NODE_MEDIA_KEYS, "results"]);
+/** The key a transaction carries in its `meta` when all it writes is a late read. */
+const FILL_MARK = Symbol("asset-media-fill");
 
 /**
- * Fill what a read found into every node, and every result cell, that holds the file and lacks it.
+ * Fill what a read found into every node that names the file, wherever in its data it keeps the file's media fields.
  * @param doc - The canvas document, inside the writer's transaction.
  * @param event - The file's address and what the read found.
  * @param event.content - The address.
  * @param event.media - What the read found.
  */
 export function fillAssetMedia(doc: Y.Doc, { content, media }: Pick<AssetMediaEvent, "content" | "media">): void {
-  const fields = nodeMediaEntries({ ...media, mimeType: null, size: null }).filter(([, value]) => value !== null);
-  const facts = Object.entries(media).filter(([, value]) => value !== null) as Array<[keyof AssetMediaFacts, string | number]>;
+  const read = { ...media, mimeType: null, size: null };
   doc.getMap(CANVAS_NODES_KEY).forEach((node) => {
     const data = node instanceof Y.Map ? node.get("data") : undefined;
     if (!(data instanceof Y.Map)) return;
-    if (data.get("content") === content) {
-      for (const [key, value] of fields) if ((data.get(key) ?? null) === null) data.set(key, value);
-    }
-    const cells = data.get("results") as NodeResultCell[] | undefined;
-    const filled = cells?.map((cell) => {
-      if (cell.status !== "done" || cell.result.content !== content) return cell;
-      const missing = facts.filter(([fact]) => (cell.result[fact] ?? null) === null);
-      return missing.length === 0 ? cell : { ...cell, result: { ...cell.result, ...Object.fromEntries(missing) } };
-    });
-    if (filled?.some((cell, at) => cell !== cells?.[at])) data.set("results", filled);
+    for (const [key, value] of missingNodeMedia(Object.fromEntries(data.entries()), (address) => (address === content ? read : undefined))) data.set(key, value);
   });
 }
 
 /**
- * Whether a transaction did only what {@link fillAssetMedia} does, told by
- * what it changed: whatever else writes one of these fields on a node also
- * writes the content they describe.
+ * Mark the open transaction as writing late reads and nothing else, so that it does not count as an edit.
+ * @param doc - The document, inside the writer's transaction.
+ */
+export function markAssetMediaFill(doc: Y.Doc): void {
+  doc.transact((transaction) => transaction.meta.set(FILL_MARK, true));
+}
+
+/**
+ * Whether a transaction wrote late reads and nothing else.
  * @param transaction - The transaction, once applied.
- * @returns True when it changed only these fields of canvas nodes.
+ * @returns True when {@link markAssetMediaFill} marked it.
  */
 export function isAssetMediaFill(transaction: Y.Transaction): boolean {
-  const nodes = transaction.doc.share.get(CANVAS_NODES_KEY);
-  if (nodes === undefined || transaction.changed.size === 0) return false;
-  return [...transaction.changed].every(([type, keys]) =>
-    type.parent?.parent === nodes && [...keys].every((key) => FILLED_KEYS.has(key)));
+  return transaction.meta.has(FILL_MARK);
 }

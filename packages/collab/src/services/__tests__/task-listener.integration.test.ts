@@ -37,6 +37,7 @@ import {
   storeDocumentNow,
 } from "@collab/services/persistence.js";
 import { createUnloadGate } from "@collab/hooks/unload-gate.js";
+import { isAssetMediaFill } from "@collab/services/asset-media.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
 import { startTaskListener, type TaskListenerSettings } from "@collab/services/task-listener.js";
@@ -1396,6 +1397,32 @@ describe("a file's media read after its upload ended (inner#2379)", () => {
 
     await until(() => handled(c.streamKey, [id]));
     for (const name of canvases) await until(async () => JSON.stringify(await nodeMedia(name)).includes("1080"));
+  });
+
+  it("is no edit when a batch holds nothing else, and part of one when a task's change comes with it", async () => {
+    const [docName] = (await newProject()).canvases;
+    const canvas = bareCase(docName!);
+    const fill = { type: "asset-media", docName, content: FILE, media: { ...FACTS, duration: null } };
+    const later = { ...fill, media: { ...FACTS, coverUrl: null, width: null, height: null } };
+    const conn = await instanceA.openDirectConnection(docName!, { context: { user: { id: "test" } } });
+    const fills: boolean[] = [];
+    conn.document!.on("update", (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => { fills.push(isAssetMediaFill(transaction)); });
+    try {
+      const alone = await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify(fill));
+      const listener = listen(canvas, instanceA, "a");
+      await until(() => handled(canvas.streamKey, [alone!]));
+      await listener.stop();
+      const together = [
+        await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify(later)),
+        await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify({ type: "node-task-counts", docName, nodeId: "n", counts: RUNNING })),
+      ];
+      listen(canvas, instanceA, "a");
+      await until(() => handled(canvas.streamKey, together as string[]));
+    } finally {
+      await conn.disconnect();
+    }
+    expect(fills).toEqual([true, false]);
+    expect(await nodeMedia(docName!)).toMatchObject(FILLED);
   });
 
   it("does nothing for a Project whose Space list is gone, and creates none", async () => {

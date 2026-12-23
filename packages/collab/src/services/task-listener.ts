@@ -60,7 +60,7 @@ import type {
 import { applyDocumentUpload, documentBodyFragment, parseDocName, SPACE_TASKS_TYPES } from "@breatic/shared";
 import { applyTimelineUpload, type TimelineUploadEvent } from "@breatic/shared/space-content";
 import { createLogger, listedContentDocNames, type Redis } from "@breatic/core";
-import { fillAssetMedia } from "@collab/services/asset-media.js";
+import { fillAssetMedia, markAssetMediaFill } from "@collab/services/asset-media.js";
 import { applyNodeTaskCounts } from "@collab/services/node-task-counts.js";
 import { applySpaceTasksVersion } from "@collab/services/space-tasks-version.js";
 import { applySceneLookPicture } from "@collab/services/scene-look-picture.js";
@@ -355,6 +355,7 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
       const moved = new Map<string, string>();
       const pictures: { event: SceneLookPictureEvent; outcome: SceneLookPictureSettlement }[] = [];
       await connection.transact((d) => {
+        if (batch.items.every(({ event }) => event.type === "asset-media")) markAssetMediaFill(d);
         for (const { entry, event } of batch.items) {
           try {
             if (event.type === "scene-look-picture") {

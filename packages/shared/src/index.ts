@@ -1135,6 +1135,8 @@ export {
 // The media fields a result puts on a node, written the same way by collab
 // when a task settles and by the canvas when a user restores one.
 export {
+  fillResultMedia,
+  missingNodeMedia,
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
   nodeMediaOf,
