@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
-  t, type ProjectRegisteredAsset, type TimelineDocumentV1, type TimelineTrack,
+  setLocale, t, type ProjectRegisteredAsset, type TimelineDocumentV1, type TimelineTrack,
   type TimelineVideoClip, type TimelineVideoSource, TIMELINE_PREVIEW_DEFAULTS,
 } from '@breatic/shared';
 import type { TimelineEditCommand } from '@web/data/yjs/timeline-edit';
@@ -529,6 +529,15 @@ describe('TimelineSpace registered-video placement', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     const clip = Object.values(layout().clips)[0];
     expect(await screen.findByTestId('timeline-clip-' + clip?.id)).toHaveTextContent('registered-launch.mp4');
+  });
+  // inner#2466: 12.345 reads as twelve thousand in German.
+  it.each([['de', '12,345'], ['en', '12.345']])('writes a medium\'s length as %s writes numbers', async (locale, shown) => {
+    act(() => { setLocale(locale); });
+    vi.mocked(timelineApi.listVideos).mockResolvedValue({ items: [{ ...ASSET, durationSeconds: 12.345 }], nextCursor: null });
+    seedContent();
+    showTimeline();
+    const choice = await within(await openMaterial()).findByTestId('timeline-project-video-' + ASSET.assetId);
+    expect(choice.textContent!.match(/12[.,]\d+/g)).toEqual([shown]);
   });
   it('uses the selected explicit integer start frame on a sub track', async () => {
     seedLayout([]);

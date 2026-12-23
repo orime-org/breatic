@@ -347,13 +347,15 @@ describe('a limit in the interface language', () => {
    * Show the section in a language, with u3 holding a limit of their own.
    * @param locale - The interface language.
    * @param own - The Studio's total and u3's own limit.
+   * @param memberDefault - The per-person default.
    * @returns The Studio total's box.
    */
-  async function showIn(locale: string, own = '2000.000000'): Promise<HTMLElement> {
+  async function showIn(locale: string, own = '2000.000000', memberDefault: string | null = LIMITS.memberDefault): Promise<HTMLElement> {
     setLocale(locale);
     put.mockResolvedValue({});
     spendLimits.mockResolvedValue({
       ...LIMITS,
+      memberDefault,
       studioMonthly: own,
       members: LIMITS.members.map((m) => (m.userId === 'u3' ? { ...m, override: { monthlyCredits: own }, effective: own } : m)),
     });
@@ -449,5 +451,106 @@ describe('a limit in the interface language', () => {
     await userEvent.click(save);
     expect(put).not.toHaveBeenCalled();
     expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when the language changes while it is open', () => {
+    const saveButton = (root: HTMLElement = document.body): HTMLElement => within(root).getByRole('button', { name: t(`${CAP}.save`) });
+    const box = (name: string): HTMLElement => screen.getByRole('textbox', { name: t(`${CAP}.${name}`) });
+
+    /**
+     * Pick another interface language on the open page.
+     * @param locale - The language.
+     */
+    function changeTo(locale: string): void {
+      act(() => { setLocale(locale); });
+    }
+
+    it.each([['de', 'en', '2000.5', '12.34'], ['en', 'de', '2000,5', '12,34']])('from %s to %s writes both stored limits the new way, with nothing to save', async (from, to, studio, member) => {
+      await showIn(from, '2000.500000', '12.340000');
+
+      changeTo(to);
+
+      expect(box('studioMonthly')).toHaveValue(studio);
+      expect(box('memberDefault')).toHaveValue(member);
+      expect(saveButton()).toBeDisabled();
+      expect(saveButton()).not.toHaveAttribute('aria-disabled');
+      expect(screen.getByRole('button', { name: t('common.cancel') })).toBeDisabled();
+    });
+
+    // 25.000 is twenty-five thousand in German and twenty-five in English.
+    it.each([['25.000', '25000', 25000], ['1.234,5', '1234.5', 1234.5], ['12,5', '12.5', 12.5]])('keeps an unsaved %s typed in German as %s in English', async (typed, shown, credits) => {
+      await retype(await showIn('de'), typed);
+
+      changeTo('en');
+
+      expect(box('studioMonthly')).toHaveValue(shown);
+      expect(box('memberDefault')).toHaveValue('300');
+      expect(saveButton()).toBeEnabled();
+      expect(saveButton()).not.toHaveAttribute('aria-disabled');
+      await userEvent.click(saveButton());
+      await waitFor(() => expect(put).toHaveBeenCalledExactlyOnceWith('/studio/acme/spend-limits', { studioMonthly: credits, memberDefault: 300 }));
+    });
+
+    it('keeps an unsaved per-person default the same way', async () => {
+      await showIn('de');
+      await retype(box('memberDefault'), '1.234,5');
+
+      changeTo('en');
+
+      expect(box('memberDefault')).toHaveValue('1234.5');
+      expect(box('studioMonthly')).toHaveValue('2000');
+      await userEvent.click(saveButton());
+      await waitFor(() => expect(put).toHaveBeenCalledExactlyOnceWith('/studio/acme/spend-limits', { studioMonthly: 2000, memberDefault: 1234.5 }));
+    });
+
+    it('keeps an unsaved choice of no limit', async () => {
+      await showIn('de');
+      await userEvent.click(screen.getAllByRole('radio', { name: t(`${CAP}.notSet`) })[0]!);
+
+      changeTo('en');
+
+      expect(screen.getAllByRole('radio', { name: t(`${CAP}.notSet`) })[0]).toBeChecked();
+      expect(saveButton()).toBeEnabled();
+    });
+
+    it.each(['-1', '1e3', 'abc'])('leaves a refused %j as it was typed, for the Studio and for a person', async (typed) => {
+      await retype(await showIn('de'), typed);
+      changeTo('en');
+      expect(box('studioMonthly')).toHaveValue(typed);
+      expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
+
+      const dialog = await openOwn();
+      await retype(within(dialog).getByRole('textbox'), typed);
+      changeTo('de');
+      expect(within(dialog).getByRole('textbox')).toHaveValue(typed);
+      expect(saveButton(dialog)).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('writes a person\'s stored limit the new way, and saves it as it was', async () => {
+      await showIn('de', '1234.500000');
+      const dialog = await openOwn();
+      expect(within(dialog).getByRole('textbox')).toHaveValue('1234,5');
+
+      changeTo('en');
+
+      expect(within(dialog).getByRole('textbox')).toHaveValue('1234.5');
+      expect(saveButton(dialog)).not.toHaveAttribute('aria-disabled');
+      await userEvent.click(saveButton(dialog));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+      expect(Object.values(put.mock.lastCall?.[1] as object)).toEqual([1234.5]);
+    });
+
+    it('keeps an unsaved limit of a person', async () => {
+      await showIn('de');
+      const dialog = await openOwn();
+      await retype(within(dialog).getByRole('textbox'), '25.000');
+
+      changeTo('en');
+
+      expect(within(dialog).getByRole('textbox')).toHaveValue('25000');
+      await userEvent.click(saveButton(dialog));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+      expect(Object.values(put.mock.lastCall?.[1] as object)).toEqual([25000]);
+    });
   });
 });

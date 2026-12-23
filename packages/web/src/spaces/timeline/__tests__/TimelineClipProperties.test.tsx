@@ -4,7 +4,7 @@
 /** The selected clip's start, in-point and duration fields (inner#1708 P4). */
 
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { TIMELINE_LAYER_TRANSFORM_LIMITS, setLocale, t, type TimelineClip, type TimelineDocumentV1, type TimelineVideoClip } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, TIMELINE_LAYER_TRANSFORM_LIMITS, setLocale, t, type TimelineClip, type TimelineDocumentV1, type TimelineVideoClip } from '@breatic/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 
@@ -437,6 +437,26 @@ describe('TimelineClipProperties names the source length and rate (inner#1708 vi
     renderWithTooltips(<TimelineClipProperties spaceId='space' document={document} clip={SELECTED} name='Clip'
       labels={LABELS} readOnly={false} placement={OFF} atFrame onCommit={vi.fn()} />);
     expect(screen.getByTestId('timeline-clip-source')).toHaveTextContent(t('timeline.sourceExtent', { kind: 'video', frames: SOURCE.extentFrames, fps: 29.97 }));
+  });
+
+  // inner#2466: a rate handed over as text read NaN wherever the decimal mark is a comma.
+  it.each(INTERFACE_LOCALE_CODES)('writes a fractional rate as %s writes numbers', (locale) => {
+    act(() => { setLocale(locale); });
+    const ntsc = { num: 30000, den: 1001 };
+    const base = timeline([SELECTED]);
+    const document: TimelineDocumentV1 = { ...base, settings: { ...base.settings, fps: ntsc }, sources: { [SOURCE.id]: { ...SOURCE, timebase: ntsc } } };
+    renderWithTooltips(<TimelineClipProperties spaceId='space' document={document} clip={SELECTED} name='Clip'
+      labels={LABELS} readOnly={false} placement={OFF} atFrame onCommit={vi.fn()} />);
+
+    const shown = screen.getByTestId('timeline-clip-source').textContent!;
+    expect(shown).toMatch(['de', 'es', 'pt-BR', 'fr', 'ru', 'uk', 'tr'].includes(locale) ? /(?<!\d)29,97(?!\d)/ : /(?<!\d)29\.97(?!\d)/);
+    expect(shown).not.toContain('NaN');
+  });
+
+  it.each(['de', 'en'])('writes a whole rate without decimals in %s', (locale) => {
+    act(() => { setLocale(locale); });
+    showLive();
+    expect(screen.getByTestId('timeline-clip-source').textContent).toMatch(/· 24 fps$/);
   });
 
   it('shows no source line when the source is missing', () => {

@@ -18,6 +18,7 @@ import { setLocale, t } from '@breatic/shared';
 import { planVideoSplit, type MiniToolAnalysisRecord, type VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolControls, type VideoToolControlsProps } from '../video/VideoToolControls';
 import { VideoNumericInput } from '../video/VideoNumericInput';
+import { useTranslation } from '@web/i18n/use-translation';
 import { frameIndexOfMediaTime } from '../../video-presentation/frame-grid-time';
 
 // The real plan, spied on, so a test can count the whole plans the panel makes.
@@ -388,6 +389,69 @@ describe('a numeric field reports what it shows', () => {
     expect(screen.getByTestId('start')).toHaveValue('1234,125');
     expect([...invalid]).toEqual([]);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('when the interface language changes while it is open (inner#2466)', () => {
+    /**
+     * A tool that holds the value, and draws again in the new language as every tool does.
+     * @param props - The value it opens with and who hears of a change and of a refused text.
+     * @returns The box.
+     */
+    function Tool({ value, onChange, onInvalidChange }: { value: number; onChange: (value: number) => void; onInvalidChange: (key: string, bad: boolean) => void }): React.JSX.Element {
+      useTranslation();
+      const [held, setHeld] = React.useState(value);
+      return <VideoNumericInput value={held} label='Start' testId='start' min={0} max={3} disabled={false} onInvalidChange={onInvalidChange}
+        onChange={(next) => { onChange(next); setHeld(next); }} />;
+    }
+
+    /**
+     * Opens the box on 1.5 in a language.
+     * @param locale - The language.
+     * @returns The box, the refused fields and who hears of a change.
+     */
+    function openIn(locale: string): { box: () => HTMLElement; invalid: Set<string>; onChange: ReturnType<typeof vi.fn<(value: number) => void>> } {
+      setLocale(locale);
+      const invalid = new Set<string>();
+      const onChange = vi.fn<(value: number) => void>();
+      render(<Tool value={1.5} onChange={onChange} onInvalidChange={(key, bad) => { if (bad) invalid.add(key); else invalid.delete(key); }} />);
+      return { box: () => screen.getByTestId('start'), invalid, onChange };
+    }
+
+    it.each([['de', '1,5', 'en', '1.5'], ['en', '1.5', 'de', '1,5'], ['de', '1,5', 'fr', '1,5'], ['ru', '1,5', 'ar', '1.5']])(
+      'writes the value it opened with in %s as %s, in %s as %s', (from, opened, to, shown) => {
+        const { box, invalid, onChange } = openIn(from);
+        expect(box()).toHaveValue(opened);
+
+        act(() => { setLocale(to); });
+
+        expect(box()).toHaveValue(shown);
+        expect(box()).toHaveAttribute('aria-invalid', 'false');
+        expect([...invalid]).toEqual([]);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+    it('writes a value typed in the old one the new way', () => {
+      const { box, invalid, onChange } = openIn('de');
+      fireEvent.change(box(), { target: { value: '2,25' } });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(2.25);
+
+      act(() => { setLocale('en'); });
+
+      expect(box()).toHaveValue('2.25');
+      expect([...invalid]).toEqual([]);
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['', '-', '1e3', 'abc'])('leaves %j, which is not a number, as it was typed', (typed) => {
+      const { box, invalid, onChange } = openIn('de');
+      fireEvent.change(box(), { target: { value: typed } });
+
+      act(() => { setLocale('en'); });
+
+      expect(box()).toHaveValue(typed);
+      expect([...invalid]).toEqual(['start']);
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 
   it('takes no comma in English, where it groups (inner#2466)', () => {

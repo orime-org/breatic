@@ -52,6 +52,8 @@ function InputOTPGroup({
   return (
     <div
       data-slot='input-otp-group'
+      // A code runs left to right in every language, as the input under it does.
+      dir='ltr'
       className={cn('flex items-center gap-2', className)}
       {...props}
     />

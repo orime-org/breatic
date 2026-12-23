@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import { getLocale } from '@breatic/shared';
 
-import { europeanDigits } from '@web/lib/european-digits';
 import { Button } from '@web/components/ui/button';
+import { Input } from '@web/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import {
   Popover,
@@ -424,14 +424,14 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
         </div>
         <div className='my-1 h-px bg-border' />
         <div className='flex items-center gap-1 px-1 py-1'>
-          <input
+          <Input
             autoComplete='off'
             // eslint-disable-next-line jsx-a11y/no-autofocus -- popover custom-zoom input; users open the popover expecting to type a value immediately
             autoFocus
             type='text'
             inputMode='numeric'
             value={draft}
-            onChange={(e) => setDraft(europeanDigits(e.target.value))}
+            onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -444,7 +444,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
             aria-label={t('viewportToolbar.zoomCustomAria')}
             placeholder='100'
             data-testid='zoom-custom-input'
-            className='h-7 w-full rounded-chrome border border-border bg-transparent px-2 text-xs tabular-nums text-foreground outline-none transition-colors focus:border-active-border'
+            className='h-7 px-2 text-xs tabular-nums text-foreground md:text-xs'
           />
           <span className='text-xs text-muted-foreground'>%</span>
         </div>

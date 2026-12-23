@@ -4,8 +4,8 @@
 import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 
-import { europeanDigits } from '@web/lib/european-digits';
 import { Button } from '@web/components/ui/button';
+import { Input } from '@web/components/ui/input';
 import { useTranslation } from '@web/i18n/use-translation';
 import { EmptyImageColorPicker } from '@web/spaces/canvas/empty-image/EmptyImageColorPicker';
 import { CROP_RATIOS } from '@web/lib/crop-math';
@@ -60,9 +60,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
 
   // Focus border matches the shadcn Input standard (`border-active-border`), so
   // the W/H fields highlight the same as every other input in the app.
-  const inputClass =
-    'w-16 rounded-content-sm border border-border bg-transparent px-2 py-1 text-sm ' +
-    'tabular-nums text-popover-foreground transition-colors focus:border-active-border focus:outline-none';
+  const inputClass = 'h-auto w-16 rounded-content-sm px-2 text-sm tabular-nums text-popover-foreground';
 
   return (
     <div className='flex w-[min(340px,92vw)] flex-col gap-3 rounded-overlay border border-border bg-popover p-3 text-popover-foreground shadow-md'>
@@ -122,7 +120,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>
           <label className='flex items-center gap-1'>
             {t('canvas.emptyImage.width')}
-            <input
+            <Input
               autoComplete='off'
               type='text'
               inputMode='numeric'
@@ -130,7 +128,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
               value={width}
               onChange={(e) => {
               // Plain field, digits only — no native spinner (type='number').
-                setWidth(europeanDigits(e.target.value).replace(/[^0-9]/g, ''));
+                setWidth(e.target.value.replace(/[^0-9]/g, ''));
                 setActiveRatio(null);
               }}
               onBlur={() =>
@@ -144,7 +142,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
           <span aria-hidden='true'>×</span>
           <label className='flex items-center gap-1'>
             {t('canvas.emptyImage.height')}
-            <input
+            <Input
               autoComplete='off'
               type='text'
               inputMode='numeric'
@@ -152,7 +150,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
               value={height}
               onChange={(e) => {
               // Plain field, digits only — no native spinner (type='number').
-                setHeight(europeanDigits(e.target.value).replace(/[^0-9]/g, ''));
+                setHeight(e.target.value.replace(/[^0-9]/g, ''));
                 setActiveRatio(null);
               }}
               onBlur={() =>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setLocale } from '@breatic/shared';
 
@@ -127,6 +127,21 @@ describe('ViewportToolbar', () => {
     expect(input).toHaveValue('150');
     await user.type(input, '{Enter}');
     expect(handlers.onZoomChange).toHaveBeenCalledExactlyOnceWith(1.5);
+  });
+
+  it('custom input keeps the caret behind an Arabic digit typed in the middle (inner#2466)', async () => {
+    const user = userEvent.setup();
+    const handlers = setup();
+    await user.click(screen.getByTestId('zoom-readout-trigger'));
+    const input = await screen.findByTestId<HTMLInputElement>('zoom-custom-input');
+    // What the browser leaves when ٢, then ٥, is typed after the 1 of 100.
+    fireEvent.input(input, { target: { value: '1٢00', selectionStart: 2, selectionEnd: 2 } });
+    expect(input).toHaveValue('1200');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    fireEvent.input(input, { target: { value: '12٥00', selectionStart: 3, selectionEnd: 3 } });
+    expect(input).toHaveValue('12500');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    expect(handlers.onZoomChange).not.toHaveBeenCalled();
   });
 
   it('custom input reads a decimal as the interface language writes it (inner#2466)', async () => {

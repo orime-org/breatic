@@ -5,7 +5,6 @@ import * as React from 'react';
 import {
   newId, TIMELINE_MAIN_TRACK_ID, TIMELINE_MAX_GAIN, type TimelineClip, type TimelineDocumentV1, type TimelineWebResolution,
 } from '@breatic/shared';
-import { formatDecimal } from '@web/lib/format-decimal';
 import { EMPTY_TIMELINE_WEB_RESOLUTION, resolveTimelineClipExtent } from '@web/data/yjs/timeline-arrangement';
 import type { TimelineEditCommand, TimelineEditPlacement } from '@web/data/yjs/timeline-edit';
 import { parseTimelineFrame, timelineClipIntervalValid, timelineSourceOverflow } from '@web/data/yjs/timeline-time';
@@ -384,6 +383,6 @@ export function TimelineClipProperties({ spaceId, document, web = EMPTY_TIMELINE
     {unbounded(clip)
       ? <span data-testid='timeline-clip-source' className='text-xs text-muted-foreground'>{t('timeline.sourceExtent', { kind, frames: 0, fps: 0 })}</span>
       : source !== undefined && (clip.kind === 'video' || clip.kind === 'audio') && <span data-testid='timeline-clip-source' className='text-xs text-muted-foreground'>
-        {t('timeline.sourceExtent', { kind, frames: source.extentFrames, fps: formatDecimal(fps.num / fps.den, 2) })}</span>}
+        {t('timeline.sourceExtent', { kind, frames: source.extentFrames, fps: fps.num / fps.den })}</span>}
   </div>;
 }

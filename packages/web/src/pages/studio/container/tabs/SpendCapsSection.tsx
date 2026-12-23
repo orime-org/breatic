@@ -26,6 +26,7 @@ import { usersApi } from '@web/data/api/users';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
 import { parseAmount } from '@web/lib/parse-decimal';
+import { shownNumber, typedNumber, type TypedNumber } from '@web/lib/typed-number';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -34,7 +35,7 @@ import { StudioAvatar } from '@web/ui/StudioAvatar';
 const KEY = 'studio.container.credits.spendCap';
 
 /** A limit as the admin edits it: none, or an amount still being typed. */
-type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
+type Draft = { kind: 'none' } | { kind: 'amount' } & TypedNumber;
 
 /**
  * The draft a stored limit opens as.
@@ -42,7 +43,7 @@ type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
  * @returns The draft.
  */
 function draftOf(value: string | null): Draft {
-  return value === null ? { kind: 'none' } : { kind: 'amount', text: formatDecimal(Number(value), 2) };
+  return value === null ? { kind: 'none' } : { kind: 'amount', ...typedNumber(formatDecimal(Number(value), 2)) };
 }
 
 /**
@@ -54,7 +55,7 @@ function valueOf(draft: Draft): number | null | undefined {
   if (draft.kind === 'none') return null;
   // At most two decimals, the cents a limit is kept in, so what is saved is
   // what the box shows.
-  const credits = parseAmount(draft.text, getLocale());
+  const credits = parseAmount(draft.text, draft.locale);
   return credits !== null && credits <= SPEND_LIMIT_MAX_CREDITS ? credits : undefined;
 }
 
@@ -70,14 +71,14 @@ function valueOf(draft: Draft): number | null | undefined {
 function CapInput({ label, hint, draft, onChange }: { label: string; hint: string; draft: Draft; onChange: (next: Draft) => void }): React.JSX.Element {
   const t = useTranslation();
   const id = React.useId();
-  const amount = draft.kind === 'amount' ? draft.text : '';
+  const amount = draft.kind === 'amount' ? shownNumber(draft, parseAmount) : '';
   return (
     <div className='flex flex-col gap-2'>
       <div className='text-sm font-medium'>{label}</div>
       <div className='text-xs text-muted-foreground'>{hint}</div>
       <RadioGroup
         value={draft.kind}
-        onValueChange={(kind) => onChange(kind === 'none' ? { kind: 'none' } : { kind: 'amount', text: amount === '' ? '0' : amount })}
+        onValueChange={(kind) => onChange(kind === 'none' ? { kind: 'none' } : { kind: 'amount', ...typedNumber(amount === '' ? '0' : amount) })}
         className='gap-2'
         aria-label={label}
       >
@@ -94,7 +95,7 @@ function CapInput({ label, hint, draft, onChange }: { label: string; hint: strin
             autoComplete='off'
             disabled={draft.kind !== 'amount'}
             aria-label={label}
-            onChange={(event) => onChange({ kind: 'amount', text: event.target.value })}
+            onChange={(event) => onChange({ kind: 'amount', ...typedNumber(event.target.value) })}
             className='h-7 w-24 text-sm tabular-nums'
           />
           {t('studio.container.credits.unit')}
@@ -312,9 +313,9 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
   const start = member.effective;
   const own = member.override === null ? null : member.override.monthlyCredits;
   const [mode, setMode] = React.useState<OverrideMode>(member.override === null ? 'default' : own === null ? 'none' : Number(own) === 0 ? 'zero' : 'amount');
-  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? formatDecimal(Number(start), 2) : '');
+  const [typed, setTyped] = React.useState(() => typedNumber(start !== null && Number(start) > 0 ? formatDecimal(Number(start), 2) : ''));
   const [saving, setSaving] = React.useState(false);
-  const amount = valueOf({ kind: 'amount', text });
+  const amount = valueOf({ kind: 'amount', ...typed });
   const credits = mode === 'default' ? null : mode === 'none' ? null : mode === 'zero' ? 0 : amount;
   const saveFailed = t(`${KEY}.saveFailed`);
   const invalidLine = t(`${KEY}.invalidAmount`, { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
@@ -357,12 +358,12 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
               <RadioGroupItem id={`${id}-amount`} value='amount' />
               {t(`${KEY}.perMonth`)}
               <Input
-                value={text}
+                value={shownNumber(typed, parseAmount)}
                 inputMode='decimal'
                 autoComplete='off'
                 disabled={mode !== 'amount'}
                 aria-label={t(`${KEY}.perMonth`)}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => setTyped(typedNumber(event.target.value))}
                 className='h-7 w-24 text-sm tabular-nums'
               />
               {t('studio.container.credits.unit')}
