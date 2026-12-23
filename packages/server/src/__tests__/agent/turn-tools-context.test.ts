@@ -120,6 +120,16 @@ describe("readDocumentsOf (inner#2258)", () => {
     expect(readDocumentsOf([reply({ r1: [whole, other] }), reply({ r2: [part] })])).toEqual([part, other]);
   });
 
+  it("forgets what a turn the content filter ended read, whichever of its replies read it (inner#2472)", () => {
+    const older = { spaceId: "d1", spaceName: "Storyboard", blocks: [block("a")] };
+    const newer = { spaceId: "d1", spaceName: "Storyboard", blocks: [block("a"), block("b")] };
+    const at = (turnIndex: number, row: ReplayRow, parts: unknown[] = []): ReplayRow => ({ ...row, turnIndex, parts }) as unknown as ReplayRow;
+    const refused = [{ type: "failed", reason: "content_blocked" }];
+
+    expect(readDocumentsOf([at(1, reply({ r1: [older] })), at(2, reply({ r2: [newer] })), at(2, reply({}), refused)])).toEqual([older]);
+    expect(readDocumentsOf([at(1, reply({ r1: [older] })), at(2, reply({ r2: [newer] }), [{ type: "failed" }])])).toEqual([newer]);
+  });
+
   it("is nothing for a conversation that read no document", () => {
     const user = { role: "user", content: "hi", parts: [], forModel: { messages: [] } } as unknown as ReplayRow;
     expect(readDocumentsOf([user, reply({})])).toEqual([]);
@@ -206,6 +216,17 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     const row = (parts: unknown[]): ReplayRow => ({ ...reply({ r1: [cast] }), parts }) as unknown as ReplayRow;
     expect(readCanvasesOf([row([...readParts({ r1: [cast] }), taken])])).toEqual([now]);
     expect(readCanvasesOf([row([taken, ...readParts({ r1: [cast] })])])).toEqual([cast]);
+  });
+
+  it("forgets what a turn the content filter ended read or had attached, and still drops the nodes it proposed to change (inner#2472)", () => {
+    const older: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "old"), node("b", "kept")], edges: [] };
+    const newer: Canvas = { ...older, nodes: [node("a", "new"), node("b", "new")] };
+    const at = (turnIndex: number, row: ReplayRow, more: unknown[] = []): ReplayRow => ({ ...row, turnIndex, parts: [...row.parts, ...more] }) as unknown as ReplayRow;
+    const proposal = { type: "tool", toolCallId: "p1", toolName: "propose_canvas_action", input: {}, status: "success", output: { spaceId: "c1", nodes: [{ existing: "a", before: {} }] } };
+    const refused = { type: "failed", reason: "content_blocked" };
+
+    expect(readCanvasesOf([at(1, reply({ r1: [older] })), at(2, attached(newer)), at(2, reply({ r2: [newer] }), [refused])])).toEqual([older]);
+    expect(readCanvasesOf([at(1, reply({ r1: [older] })), at(2, reply({ r2: [newer] }), [proposal, refused])])).toEqual([{ ...older, nodes: [node("b", "kept")] }]);
   });
 
   it("keeps each node as its newest read showed it, whichever way it was read, and the nodes older reads alone showed", () => {

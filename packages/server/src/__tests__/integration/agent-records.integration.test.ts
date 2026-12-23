@@ -1064,3 +1064,34 @@ describe("messages the user sent while a turn ran (inner#1717)", () => {
     expect(new Set(keys).size).toBe(rows * 3);
   });
 });
+
+describe("a turn the content filter ended (inner#2472)", () => {
+  it("is found by no search and read by no read, in this conversation and in others, while the turns around it are", async () => {
+    const turn = await newTurn();
+    const other = await seedConversation(turn.userId, turn.projectId, { title: "Old" });
+    for (const id of [turn.conversationId, other]) {
+      await seedMessage(id, turn.userId, { role: "user", turn: 1, parts: [said("lantern one")] });
+      await seedMessage(id, turn.userId, { role: "assistant", turn: 1, parts: [said("lantern reply"), { type: "failed" }] });
+      await seedMessage(id, turn.userId, { role: "user", turn: 2, parts: [said("lantern refused")] });
+      await seedMessage(id, turn.userId, {
+        role: "assistant",
+        turn: 2,
+        parts: [{ type: "user-message", id: crypto.randomUUID(), sentAt: new Date().toISOString(), parts: [said("lantern sent meanwhile")] }, { type: "failed", reason: "content_blocked" }],
+      });
+      await seedMessage(id, turn.userId, { role: "user", turn: 3, parts: [said("lantern three")] });
+    }
+
+    const found = await recordsFor(turn).searchMessages(["lantern"], {});
+    expect(found.hits.map((hit) => [hit.conversationId === other, hit.turnIndex, hit.role]).sort()).toEqual([
+      [false, 1, "assistant"], [false, 1, "user"], [false, 3, "user"],
+      [true, 1, "assistant"], [true, 1, "user"], [true, 3, "user"],
+    ]);
+    expect(found.total).toBe(6);
+
+    for (const id of [undefined, other]) {
+      const read = await recordsFor(turn).readConversation(id, {});
+      expect(read.messages.map((m) => [m.turnIndex, m.role])).toEqual([[1, "user"], [1, "assistant"], [3, "user"]]);
+      expect(read.totalTurns).toBe(3);
+    }
+  });
+});

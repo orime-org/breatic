@@ -23,6 +23,20 @@ import { COPY_ANSWER_MS } from '@web/pages/project/chat/copy-answer';
 
 afterEach(cleanup);
 
+describe('the line of a turn whose content was refused (inner#2472)', () => {
+  it('says so under the words it had shown, with what the model said when it said anything', () => {
+    const refused = (callFailure: ChatMessage['callFailure']): ChatMessage => ({ id: 'm', role: 'assistant', content: 'Half a sen', failed: true, callFailure });
+    render(<TurnEnding message={refused({ reason: 'content_blocked' })} />);
+    expect(screen.getByTestId('message-bubble-error')).toHaveTextContent(
+      'This content did not pass the model\'s review, so this turn stopped and the Agent will not read it again. Rephrase it or switch to another model and try again.',
+    );
+    cleanup();
+
+    render(<TurnEnding message={refused({ reason: 'content_blocked', said: 'Flagged' })} />);
+    expect(screen.getByTestId('message-bubble-error')).toHaveTextContent('The model said: “Flagged”');
+  });
+});
+
 describe('the line that says nothing came back', () => {
   it('stays away from a turn that found things but said nothing', () => {
     render(

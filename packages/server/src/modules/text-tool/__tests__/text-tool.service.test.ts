@@ -26,6 +26,8 @@ const modelRun = vi.hoisted(() => ({
    */
   streamError: null as Error | null,
   textBefore: "",
+  /** Why the call says it ended. */
+  finishReason: "stop",
 }));
 
 const handOffLookups = vi.hoisted(() => vi.fn(async () => undefined));
@@ -60,6 +62,7 @@ const recorders = vi.hoisted(() => ({
 vi.mock("../../../../../domain/src/credit/generation-lookup.js", () => ({ handOffLookups }));
 vi.mock("@breatic/domain", async () => ({
   handOffLookups,
+  ModelStopped: (await import("../../../../../domain/src/provider/grade-failure.js")).ModelStopped,
   watchModelCalls: (await import("../../../../../domain/src/credit/model-call-watch.js")).watchModelCalls,
   // The run goes out on the deployment's keys (inner#1953).
   resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null, payerUserId: null }),
@@ -90,6 +93,7 @@ vi.mock("@breatic/domain", async () => ({
   }) => {
     if (modelRun.failsWith) throw modelRun.failsWith;
     return {
+      finishReason: Promise.resolve(modelRun.finishReason),
       fullStream: (async function* () {
         if (modelRun.streamError !== null) {
           if (modelRun.textBefore !== "") yield { type: "text-delta", text: modelRun.textBefore };
@@ -201,6 +205,7 @@ beforeEach(() => {
   modelRun.cutOffAfter = null;
   modelRun.streamError = null;
   modelRun.textBefore = "";
+  modelRun.finishReason = "stop";
 });
 
 describe("扣费失败", () => {
@@ -301,6 +306,20 @@ describe("a model call the provider refuses or breaks off", () => {
     const events = await run();
 
     expect(events.map((event) => event.type)).toEqual(["text_delta", "error"]);
+  });
+});
+
+describe("a model call that ended before it gave a whole answer (inner#2472)", () => {
+  it.each([["content-filter", "content_blocked"], ["length", undefined]])("ends with an error event on %s, and is charged for what it spent", async (finishReason, cause) => {
+    const { causeOfFailure } = await import("../../../../../domain/src/provider/grade-failure.js");
+    modelRun.finishReason = finishReason;
+    modelRun.tokens = 500;
+
+    const events = await run();
+
+    expect(events.map((event) => event.type)).toEqual(["text_delta", "error"]);
+    expect(causeOfFailure((events.at(-1) as { err: unknown }).err)).toBe(cause);
+    expect(charge.calls).toHaveLength(1);
   });
 });
 
