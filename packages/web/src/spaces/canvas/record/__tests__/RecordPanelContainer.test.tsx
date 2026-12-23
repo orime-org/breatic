@@ -108,6 +108,21 @@ describe('setting up', () => {
   });
 });
 
+describe('the list of microphones', () => {
+  it('takes a click on the one in use as the choice, and not the press that opened the list', () => {
+    open({ phase: 'ready' });
+    const at = (y: number): object => ({ pointerType: 'mouse', button: 0, ctrlKey: false, pageX: 5, pageY: y });
+    fireEvent.pointerDown(screen.getByTestId('record-microphone'), at(5));
+    const inUse = screen.getByRole('option', { name: 'Desk mic' });
+    fireEvent.pointerMove(inUse, at(5));
+    fireEvent.pointerUp(inUse, at(5));
+    expect(press.setMicrophone).not.toHaveBeenCalled();
+    fireEvent.pointerMove(inUse, at(60));
+    fireEvent.pointerUp(inUse, at(60));
+    expect(press.setMicrophone).toHaveBeenCalledExactlyOnceWith('mic-a');
+  });
+});
+
 describe('a microphone that cannot be opened', () => {
   it.each([
     [undefined, words.deniedWeb],

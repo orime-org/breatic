@@ -122,7 +122,17 @@ const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, val
         </span>
       </SelectTrigger>
       <SelectContent avoidCollisions={false}>
-        {microphones.map((microphone, at) => <SelectItem key={microphone.id} value={microphone.id} className='text-xs'>{nameOf(at)}</SelectItem>)}
+        {microphones.map((microphone, at) => (
+          <SelectItem
+            key={microphone.id}
+            value={microphone.id}
+            className='text-xs'
+            // The list reports only a change, yet a click on the one in use, which may stand in for the user's choice, chooses it. Radix cancels the release of the press that opened the list.
+            onPointerUp={(event) => { if (microphone.id === value && !event.defaultPrevented) onPick(microphone.id); }}
+          >
+            {nameOf(at)}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
