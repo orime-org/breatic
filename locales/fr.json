@@ -5389,7 +5389,7 @@
           "resetsAt": "Réinitialisation",
           "saved": "Limites de dépenses enregistrées.",
           "saveFailed": "Impossible d’enregistrer les limites de dépenses. Réessayez.",
-          "invalidAmount": "Saisissez de 0 à {max} crédits, avec deux décimales au maximum après le point.",
+          "invalidAmount": "Saisissez de 0 à {max} crédits, avec deux décimales au maximum.",
           "loadError": "Impossible de lire les limites de dépenses.",
           "retry": "Réessayer",
           "save": "Enregistrer",

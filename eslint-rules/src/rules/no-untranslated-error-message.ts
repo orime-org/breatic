@@ -61,7 +61,7 @@ export const noUntranslatedErrorMessage = createRule<[], "untranslatedMessage">(
       schema: [],
       messages: {
         untranslatedMessage:
-          "This message goes to the client exactly as written, so an English literal is what a user reads whatever language they picked. Build it with `t(\"server.…\")` and add the key to all five catalogs in locales/.",
+          "This message goes to the client exactly as written, so an English literal is what a user reads whatever language they picked. Build it with `t(\"server.…\")` and add the key to every catalog in locales/.",
       },
     },
     defaultOptions: [],

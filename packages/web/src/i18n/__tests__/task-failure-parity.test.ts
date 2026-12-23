@@ -38,7 +38,7 @@ describe('every failure cause has a sentence in every locale', () => {
       expect((sentence as string).trim()).not.toBe('');
     });
 
-    it('is actually translated in the four non-English catalogs', () => {
+    it('is actually translated in every non-English catalog', () => {
       const english = readPath(LOCALE_CATALOGS[0][1], key);
       for (const [tag, catalog] of LOCALE_CATALOGS.slice(1)) {
         expect(readPath(catalog, key), tag).not.toBe(english);

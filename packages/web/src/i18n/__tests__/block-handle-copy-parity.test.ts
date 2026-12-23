@@ -33,7 +33,7 @@ describe.each(KEYS)('%s', (key) => {
     expect((message as string).trim()).not.toBe('');
   });
 
-  it('is translated in the four non-English catalogs', () => {
+  it('is translated in every non-English catalog', () => {
     // Copying the English across also passes the case above, and the user
     // gets a foreign sentence.
     const english = readPath(LOCALE_CATALOGS[0][1], key);

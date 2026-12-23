@@ -54,12 +54,13 @@ assert.ok(versions.length > 0);
 assert.deepEqual(versions, versions.map((_, index) => index + 1));
 const fontRoot = join(fontsDir, `v${String(versions.at(-1))}`);
 const faces = JSON.parse(await readFile(join(fontRoot, 'faces.json'), 'utf8'));
-assert.deepEqual([...new Set(faces.map((face) => face.family))].sort(), ['Inter', 'Noto Sans Arabic', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans Thai', 'Noto Serif SC']);
+const families = [...new Set(faces.map((face) => face.family))].sort();
+assert.deepEqual(families, ['Inter', 'Noto Sans Arabic', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans Thai', 'Noto Serif SC']);
 for (const face of faces) {
   const bytes = await readFile(join(fontRoot, `${face.file}.woff2`));
   assert.equal(bytes.subarray(0, 4).toString(), 'wOF2', face.file);
 }
-assert.equal((await readdir(fontRoot)).filter((name) => name.endsWith('-OFL.txt')).length, 6);
+assert.equal((await readdir(fontRoot)).filter((name) => name.endsWith('-OFL.txt')).length, families.length, 'a licence for each family');
 const latin = faces.find((face) => face.family === 'Inter' && face.file.includes('-latin-'));
 assert.ok(latin, 'the fixed ASCII composition needs the shipped Inter latin face');
 const font = (await readFile(join(fontRoot, `${latin.file}.woff2`))).toString('base64');
@@ -106,7 +107,7 @@ face.load().then(() => {
   assert.equal(browser.status, 0, browser.stderr);
   assert.match(browser.stdout, /data-image-smoke="runtime-font-ready"/);
   console.log(JSON.stringify({ check: 'ingest-web-animation-image', status: 'passed', service: 'malformed-request-rejected',
-    chromiumRuntimeAndFont: true, shippedFontFamilies: 6, profile: profileName, modelCalls: 0, network: 'none' }));
+    chromiumRuntimeAndFont: true, shippedFontFamilies: families.length, profile: profileName, modelCalls: 0, network: 'none' }));
 } finally {
   if (server && server.exitCode === null) {
     server.kill('SIGKILL');

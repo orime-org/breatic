@@ -7,7 +7,7 @@ import type { TimelineFontFace } from "@shared/timeline/font-face.js";
 
 /**
  * The families every Timeline text clip is drawn with, in fallback order; the same files as the export container's
- * font set. The order matches the page's own `--font-sans` and decides which family each character takes.
+ * font set. The order decides which family each character takes.
  */
 export const TIMELINE_TEXT_FONT_FAMILIES = ["Inter", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", "Noto Sans Arabic"] as const;
 
