@@ -219,7 +219,8 @@ export interface ChatMessage {
   /**
    * The turn ran on the payer's own key and that key failed (inner#1953): refused by its upstream, replaced or
    * deleted, or its upstream could not be reached; the ending says which upstream and whose key, not a bare failure. Or
-   * the model's review refused the content (inner#2417), and the ending says to change it.
+   * the model's review refused the content (inner#2417), and the ending says the Agent will not read the turn again and
+   * to rephrase it or switch to another model (inner#2472).
    */
   callFailure?: CallFailure;
   /**

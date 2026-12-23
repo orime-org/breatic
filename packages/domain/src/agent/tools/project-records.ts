@@ -81,7 +81,10 @@ export interface ConversationTurns {
   totalTurns: number;
   /** Whether it is the conversation this turn is running in. */
   current: boolean;
-  /** The messages of the turns asked for, in turn and position order. */
+  /**
+   * The messages of the turns asked for, in turn and position order, without
+   * the turns the model's content review refused (inner#2472).
+   */
   messages: StoredMessage[];
 }
 
@@ -114,7 +117,7 @@ export interface ProjectRecords {
   listConversations(cursor?: string): Promise<ConversationListPage>;
   /**
    * Messages whose readable text holds every term, leaving out the turn now
-   * running.
+   * running and the turns the model's content review refused (inner#2472).
    * @param terms - The search words, each matched as a substring, ignoring case.
    * @param opts - Where to search.
    * @param opts.conversationId - One conversation to keep to.

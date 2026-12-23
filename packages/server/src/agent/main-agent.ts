@@ -435,8 +435,10 @@ export class MainAgent {
     // both a provider that failed and our own code throwing.
     let failure: unknown;
     /**
-     * The error behind a model stream's error chunk -- the provider's, or our
-     * own step code's -- which the wire carries only as the user's line.
+     * The error behind a model stream's failure, which the wire carries only
+     * as the user's line: the one behind its error chunk -- the provider's, or
+     * our own step code's -- or the one made for a reply the content filter
+     * ended, which has no error chunk.
      */
     let streamFailure: unknown;
 
@@ -1041,9 +1043,11 @@ export class MainAgent {
       // under the step ceiling, so what the user sent meanwhile is read in
       // one more stream of the same reply instead of waiting for the next run.
       let mayCarryOn = false;
-      // Set from the stream's own error callback, which has run for every
-      // error chunk by the time the user sees the stream end, and before the
-      // stream's end callback.
+      // `failed` and `turnedAway` are set from the stream's own error callback,
+      // which has run for every error chunk by the time the user sees the
+      // stream end, and before the stream's end callback. A reply the content
+      // filter ended has no error chunk: the end callback sets `refused`, and
+      // `failed` with it.
       const seen: { failed?: true; refused?: true; turnedAway?: { error: unknown; overflow: ContextOverflow } } = {};
       /**
        * The tools' context for the Spaces the turn works against now. The
@@ -1752,11 +1756,11 @@ export class MainAgent {
   }
 
   /**
-   * Record a turn that failed, whichever of the two ways it failed.
+   * Record a turn that failed, whichever way it failed.
    *
-   * A turn fails in two places that look nothing alike -- the provider hands
-   * a value to the model stream's `onError`, our own code throws -- and both
-   * owe an on-call reader the same line.
+   * A turn fails in three places that look nothing alike -- the provider hands
+   * a value to the model stream's `onError`, our own code throws, the content
+   * filter ends the reply -- and each owes whoever is on call the same line.
    * @param err - Whatever failed.
    */
   private logFailure(err: unknown): void {
