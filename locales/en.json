@@ -600,6 +600,7 @@
         "type": "“{name}” is now a different kind of node",
         "locked": "“{name}” is locked",
         "running": "“{name}” is generating and cannot be deleted",
+        "recording": "“{name}” has a recording you haven't used yet",
         "model": "“{name}” moved to another mode or model after the proposal",
         "changed": "“{name}” was edited after the proposal"
       },

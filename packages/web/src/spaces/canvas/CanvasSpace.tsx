@@ -134,7 +134,8 @@ import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow'
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
-import { conflictsPressedAgain, editConflicts } from '@web/spaces/canvas/edit-conflicts';
+import type { NodeReaders } from '@web/spaces/canvas/attach-nodes';
+import { conflictsPressedAgain, editConflicts, type CanvasNow } from '@web/spaces/canvas/edit-conflicts';
 import { landingRefusedHere } from '@web/spaces/canvas/proposal-relaxed-region';
 import type { KeyPlan } from '@web/data/api/byok';
 import { keyPlanKey } from '@web/features/byok/byok-query';
@@ -2738,6 +2739,20 @@ function CanvasSpaceInner({
     }
     const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     /**
+     * The canvas as a proposal's press finds it.
+     * @param readers - What reads its nodes.
+     * @returns The canvas now.
+     */
+    const canvasNow = (readers: NodeReaders): CanvasNow => {
+      const { recordingHold, panelHostId } = sessionStore.getState();
+      return {
+        graph: readCanvasGraph(projectId, spaceId),
+        readers,
+        busy: new Set(Object.keys(useSpaceOperationsStore.getState().operations[spaceId] ?? {})),
+        recording: recordingHold === 'none' ? null : panelHostId,
+      };
+    };
+    /**
      * Check and write a proposal whose material already has this Project's addresses, in one tick.
      * @param proposal - The proposal.
      * @param models - The model catalog, which a proposal on nodes already here is checked with.
@@ -2748,7 +2763,7 @@ function CanvasSpaceInner({
       let landed: ReturnType<typeof nodesLandedBy> = new Map();
       if (proposal.spaceId !== undefined && models !== undefined) {
         const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-        const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, cachedFirstVoiceOf(queryClient)) });
+        const conflicts = editConflicts(proposal, canvasNow(pickReaders(models, doc, cachedFirstVoiceOf(queryClient))));
         landed = nodesLandedBy(projectId, spaceId, card);
         const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
         if (stopped.length > 0) {
@@ -2833,7 +2848,7 @@ function CanvasSpaceInner({
       }
       const doc = getDoc(name);
       void withFirstVoices(queryClient, (firstVoiceOf) =>
-        editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, firstVoiceOf) }),
+        editConflicts(proposal, canvasNow(pickReaders(models, doc, firstVoiceOf))),
       ).then(() => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }

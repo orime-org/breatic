@@ -18,8 +18,8 @@ import { nodeFieldsOf, type NodeFields } from '@web/spaces/canvas/canvas-node-fi
 import { handlingNodeIds, lockedNodeIds } from '@web/spaces/canvas/group-membership';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 
-/** Why a node stops the press: gone, another type, locked, deleting a running node, on another mode or model, or changed since it was read. */
-export type EditConflictReason = 'gone' | 'type' | 'locked' | 'running' | 'model' | 'changed';
+/** Why a node stops the press: gone, another type, locked, deleting a running node or one with a recording not used yet, on another mode or model, or changed since it was read. */
+export type EditConflictReason = 'gone' | 'type' | 'locked' | 'running' | 'recording' | 'model' | 'changed';
 
 /** A node that stops the press, and why. */
 export interface EditConflict {
@@ -33,6 +33,10 @@ export interface EditConflict {
 export interface CanvasNow {
   graph: { nodes: readonly CanvasNodeView[]; edges: readonly CanvasEdge[] };
   readers: NodeReaders;
+  /** The nodes this browser is working on, which their document may not show yet: a file on its way, a recording. */
+  busy: ReadonlySet<string>;
+  /** The node a recording not used yet is for; null when there is none. */
+  recording: string | null;
 }
 
 /**
@@ -107,7 +111,8 @@ export function editConflicts(proposal: CanvasProposal, canvas: CanvasNow): Edit
     // A removal is held by a locked group too; a change follows the node's own lock (Group lock scope).
     const locked = node.remove === true ? frozen.has(id) : evaluateNodeGate({ locked: (view.data as { locked?: unknown }).locked === true }) !== null;
     if (locked) return stops('locked');
-    if (node.remove === true && running.has(id)) return stops('running');
+    if (node.remove === true && canvas.recording === id) return stops('recording');
+    if (node.remove === true && (running.has(id) || canvas.busy.has(id))) return stops('running');
     // Its words are read by the names the Agent read them by: another node's rename is not its change.
     const entry = snapshotOfPick(canvas.graph, [id], canvas.readers, node.before.mentions)?.nodes.find((one) => one.id === id);
     if (entry === undefined) return stops('gone');

@@ -600,6 +600,7 @@
         "type": "「{name}」已變成另一種節點",
         "locked": "「{name}」已鎖定",
         "running": "「{name}」正在生成，不能刪除",
+        "recording": "「{name}」有一段還沒使用的錄音",
         "model": "「{name}」在提議之後換了模式或模型",
         "changed": "「{name}」在提議之後被編輯過"
       },

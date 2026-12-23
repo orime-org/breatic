@@ -65,6 +65,7 @@ import { useSocket } from '@web/data/yjs/use-socket';
 import { useCanvasStore } from '@web/stores';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { voicesApi } from '@web/data/api/voices';
 
@@ -168,6 +169,48 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
 
     await waitFor(() => expect(canvasSpace.readCanvasGraph(PID, SID).nodes).toHaveLength(2));
     expect(session()).toMatchObject({ panelKind: 'record', panelHostId: recorded, recordingAsk: null });
+    act(() => session().forceClosePanel());
+  });
+
+  it.each([
+    ['is recorded into', 'has a recording you haven\'t used yet', 'unsaved'],
+    ['has a file on its way', 'is generating and cannot be deleted', 'none'],
+  ] as const)('writes nothing when a node it deletes %s, and says so (inner#1697)', async (_name, said, hold) => {
+    const voice = seed('audio', { name: 'Voice' });
+    const hero = seed('image', { name: 'Hero', content: PHOTO_URL });
+    mount(proposalOf([
+      { existing: hero, role: 'source', type: 'image', name: 'Hero night', before: { name: 'Hero', content: PHOTO_URL } } as Node,
+      { existing: voice, role: 'source', type: 'audio', name: 'Voice', remove: true, before: { name: 'Voice' } } as Node,
+    ]));
+    const session = canvasSessions.of(SID).getState;
+    const operations = useSpaceOperationsStore.getState();
+    act(() => {
+      operations.register(SID, voice);
+      if (hold === 'none') return;
+      session().openRecordPanel(voice);
+      session().setRecordingHold(hold);
+    });
+
+    await pressApply();
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`“Voice” ${said}`)));
+    expect(canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => [n.id, (n.data as { name?: string }).name])).toEqual([[voice, 'Voice'], [hero, 'Hero']]);
+    act(() => {
+      operations.unregister(SID, voice);
+      session().forceClosePanel();
+    });
+  });
+
+  it('deletes a node whose record panel is open with nothing recorded (inner#1697)', async () => {
+    const voice = seed('audio', { name: 'Voice' });
+    mount(proposalOf([{ existing: voice, role: 'source', type: 'audio', name: 'Voice', remove: true, before: { name: 'Voice' } } as Node]));
+    const session = canvasSessions.of(SID).getState;
+    act(() => session().openRecordPanel(voice));
+
+    await pressApply();
+
+    await waitFor(() => expect(canvasSpace.readCanvasGraph(PID, SID).nodes).toEqual([]));
+    expect(toast.warning).not.toHaveBeenCalled();
     act(() => session().forceClosePanel());
   });
 

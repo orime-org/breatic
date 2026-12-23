@@ -1195,7 +1195,9 @@ export function renderProductGuide(): string {
     `- Before recording: a list picks the microphone, the wave moves with the sound coming in, and the switch ` +
       `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
       `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
-      `for next time in this browser. The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
+      "for next time in this browser. When the open microphone is unplugged another one is opened if there is one, and when the " +
+      "system's default changes the new one is opened; once the countdown starts, a new default changes nothing. " +
+      `The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
       `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
     `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
       `${quoted(t("canvas.record.resume"))}, and ${quoted(t("canvas.record.stop"))}. At the longest length it stops by itself and keeps what was recorded, ` +
@@ -2188,10 +2190,11 @@ export function renderProductGuide(): string {
       "the nodes whose generation settings change and the nodes listed to generate again, each in place: the new " +
       "result is added to the node's results, and the earlier ones stay to switch back to. A node only renamed, or only " +
       "used by the new nodes, is not generated. When a node it changes was deleted, locked, edited or moved to another " +
-      "mode or model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
+      "mode or model since the Agent read it, or a node it deletes is generating, taking in a file or being recorded into, nothing is written and a short message such as " +
       `${quoted(t("chat.proposal.conflicted", { list: sampleConflict }))} says which; the other ` +
       `reasons read ${quoted(t("chat.proposal.conflict.gone", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.type", { name: sampleNode }))}, ` +
-      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))} and ` +
+      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))}, ` +
+      `${quoted(t("chat.proposal.conflict.recording", { name: sampleNode }))} and ` +
       `${quoted(t("chat.proposal.conflict.model", { name: sampleNode }))}. A node the proposal only uses is not held up by its lock. A card ` +
       "already applied can be pressed again: nothing is written a second time, and " +
       `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +
