@@ -87,7 +87,7 @@ describe("a parameter declaration", () => {
     // a spelling nothing reads.
     expect(() =>
       assertParamDeclarations("video", modelWith({ image: { fill: "canvas", accepts: "image", mention: "image {n}" } })),
-    ).toThrow(/a-model\.image: only a pool param writes its chips with a mention/);
+    ).toThrow(/a-model\.image: only a pool param, or a mini-tool's own list, writes its entries with a mention/);
   });
 
   it.each([

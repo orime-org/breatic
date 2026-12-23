@@ -458,7 +458,7 @@ function faultsOn(
     // Only a chip the pool fills, or a file joining a mini-tool's list, is
     // numbered in a sent list; anywhere else the spelling is read by nothing.
     if (!pools.has(name)) {
-      faults.push("only a pool param writes its chips with a mention");
+      faults.push("only a pool param, or a mini-tool's own list, writes its entries with a mention");
     }
     // One position per chip: none leaves every chip the same word, two make
     // the number ambiguous.

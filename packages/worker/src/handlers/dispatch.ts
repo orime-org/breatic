@@ -199,7 +199,7 @@ function modalityOf(output: MediaOutput): string | undefined {
  * and audio, inner#2082), and all of them when none says it is. A run whose one node takes every result
  * (inner#2467) keeps them all.
  * @param outputs - What provider answered, every one of them.
- * @param outputCount - How many outputs the task writes.
+ * @param outputCount - How many outputs the task writes, unless its one node takes every result.
  * @param tool - The mini-tool's results, in node order; undefined for a run that is no mini-tool's.
  * @returns The outputs in node order and the nodes left without one.
  */
@@ -281,7 +281,7 @@ function modelRunIn(data: { taskType: string; model?: string; source?: string; t
  * @param rows.keyId - The media's row.
  * @param rows.llmKeyId - The language-model step's row.
  * @param feature - What its usage rows say spent the account's key: a canvas generation or a mini-tool.
- * @param outputCount - How many outputs the task writes; the rest are not stored.
+ * @param outputCount - How many outputs the task writes; the rest are not stored, unless its one node takes every result.
  * @param tool - A mini-tool's results, in node order, which pick the outputs each node takes (inner#2082).
  * @returns The run's outputs, costs and fact.
  */

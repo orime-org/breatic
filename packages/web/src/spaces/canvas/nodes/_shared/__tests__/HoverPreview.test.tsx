@@ -88,7 +88,7 @@ describe('a preview opened above something taller than its trigger (inner#2467)'
   /**
    * Open a preview from a trigger 100px below the top of the block it sits in.
    * @param above - Whether the preview is told to open above that block.
-   * @returns The side offset the card was handed, read off where it is drawn: its bottom edge from the top of the window.
+   * @returns Where the card's bottom edge is drawn, from the top of the window.
    */
   async function bottomOf(above: boolean): Promise<number> {
     vi.useFakeTimers();

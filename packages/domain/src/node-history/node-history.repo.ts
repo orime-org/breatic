@@ -95,9 +95,10 @@ function mediaColumns(media: NodeMediaNumbers): {
 
 /**
  * Record a failed generation. A failed row holds no content, so the
- * one-row-per-content index never applies to it; every success row goes
+ * one-row-per-content index never applies to it; a success row goes
  * through one of the `*IfAbsent` writers, which resolve onto the row already
- * holding that content.
+ * holding that content, or, on a node with no history yet, through
+ * {@link createFirstRows}.
  * @param data - Entry fields.
  * @param data.projectId - ID of the project owning the node.
  * @param data.nodeId - ID of the canvas node this entry records a change for.

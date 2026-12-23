@@ -1611,6 +1611,7 @@
       "canvas.generatePanel.storyboard.shotPlaceholder",
       "canvas.generatePanel.styleTip",
       "canvas.generatePanel.videoPromptPlaceholder",
+      "canvas.miniTool.image.series.slot.references",
       "canvas.miniTool.image.series.slotTitle",
       "canvas.miniTool.relight.fromReference",
       "canvas.miniTool.relight.referenceTitle",

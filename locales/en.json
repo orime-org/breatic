@@ -1506,7 +1506,7 @@
           "prompt": "What each picture of the set shows, e.g. the same lake at dawn, at noon, at night and in snow",
           "slotTitle": "Reference pictures (up to {max})",
           "slot": {
-            "references": "Pick up to nine pictures to draw on, such as a character, a product or a place"
+            "references": "Pick up to nine reference pictures, such as a character, a product or a place"
           }
         },
         "quickEdit": {
