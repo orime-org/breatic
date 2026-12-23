@@ -276,6 +276,33 @@ describe('the marks after an edit', () => {
     rightlyMarked(editor);
   });
 
+  it('are right after words are dragged to another place', () => {
+    const at = fc.nat({ max: 999 });
+    fc.assert(
+      fc.property(at, at, at, (one, other, target) => {
+        const { editor } = openBody([tableBlock({ rows: [{ cells: ['aaaa', 'b'] }] }), words('c'), { type: 'heading' }, EMPTY, words('d')]);
+        const places = linesOf(editor).flatMap((line) => {
+          const { parent } = editor.prosemirrorState.doc.resolve(line.start);
+          return Array.from({ length: parent.content.size + 1 }, (_, offset) => line.start + offset);
+        });
+        const [from, to] = [places[one % places.length]!, places[other % places.length]!].sort((a, b) => a - b) as [number, number];
+        const point = places[target % places.length]!;
+        if (from < to && (point < from || point > to)) {
+          select(editor, from, to);
+          const view = editor.prosemirrorView;
+          // As ProseMirror's drop handler moves a selection: taken out and put in by one transaction.
+          const tr = view.state.tr;
+          const slice = view.state.selection.content();
+          tr.deleteSelection();
+          view.dispatch(tr.replaceRange(tr.mapping.map(point), tr.mapping.map(point), slice));
+          rightlyMarked(editor);
+        }
+        unmountAll();
+      }),
+      { numRuns: 200 },
+    );
+  });
+
   it('are right after any run of edits', () => {
     const at = fc.nat({ max: 999 });
     const edit = fc.oneof(
