@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "#rules/create-rule";
 import { allowMarkerLines } from "#rules/source-visitors";
 
@@ -23,8 +23,22 @@ const FAMILIES: readonly RegExp[] = [
 /** The logical word for each side. */
 const LOGICAL: Readonly<Record<string, string>> = { l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee", left: "start", right: "end" };
 
+/** What the rule reports. */
+type MessageId = "physicalSide" | "oneWayStep";
+
 /** Half a step along the row, which centres an element placed at half its container. */
 const HALF_STEP = /translate-x-(?:1\/2|\[-?50%\])/;
+
+/** A step along the row, save half of one and none. */
+const STEP = new RegExp(String.raw`^!?-?translate-x-(?!(?:0|1\/2|\[-?50%\])!?$)${LENGTH}!?$`);
+
+/** The inline style keys that name a side, with what to write instead. */
+const STYLE_KEYS: Readonly<Record<string, string>> = {
+  marginLeft: "marginInlineStart",
+  marginRight: "marginInlineEnd",
+  paddingLeft: "paddingInlineStart",
+  paddingRight: "paddingInlineEnd",
+};
 
 /** An element placed at half its container. */
 const HALF_WAY = /^(?:left|right)-(?:1\/2|\[50%\])$/;
@@ -33,21 +47,47 @@ const HALF_WAY = /^(?:left|right)-(?:1\/2|\[50%\])$/;
 const SCREEN_SIDE = /(?:^|:)data-\[side=/;
 
 /**
- * Where a class's own name starts, after its variants. A colon inside
- * brackets belongs to an arbitrary value or variant.
+ * A class's variants and its own name. A colon inside brackets belongs to an
+ * arbitrary value or variant.
  * @param token - The class with its variants.
- * @returns The index after the last variant.
+ * @returns The variants without their colons, and the index the name starts at.
  */
-function nameStart(token: string): number {
+function variantsOf(token: string): { variants: string[]; start: number } {
+  const variants: string[] = [];
   let depth = 0;
   let start = 0;
   for (let i = 0; i < token.length; i += 1) {
     const char = token[i];
     if (char === "[" || char === "(") depth += 1;
     else if (char === "]" || char === ")") depth -= 1;
-    else if (char === ":" && depth === 0) start = i + 1;
+    else if (char === ":" && depth === 0) {
+      variants.push(token.slice(start, i));
+      start = i + 1;
+    }
   }
-  return start;
+  return { variants, start };
+}
+
+/**
+ * The state a class stands for, whichever direction and order it is written in.
+ * @param variants - Its variants.
+ * @returns The other variants, in one order.
+ */
+function stateOf(variants: readonly string[]): string {
+  return variants.filter((variant) => variant !== "rtl").sort().join(":");
+}
+
+/**
+ * Whether a class steps along the row with no step for right to left beside it.
+ * @param token - The class with its variants.
+ * @param mirrored - The states the string gives a right-to-left step for.
+ * @returns True when the step goes the wrong way there.
+ */
+function stepsOneWay(token: string, mirrored: ReadonlySet<string>): boolean {
+  const { variants, start } = variantsOf(token);
+  return STEP.test(token.slice(start))
+    && !variants.some((variant) => variant === "rtl" || variant === "ltr" || variant.startsWith("data-[side="))
+    && !mirrored.has(stateOf(variants));
 }
 
 /**
@@ -57,7 +97,7 @@ function nameStart(token: string): number {
  * @returns The class to write instead, or null when it names no side.
  */
 function logicalForm(token: string, centred: boolean): string | null {
-  const start = nameStart(token);
+  const { start } = variantsOf(token);
   const variants = token.slice(0, start);
   if (/(?:^|:)(?:rtl|ltr):/.test(variants)) return null;
   const [, before = "", name = "", after = ""] = /^(!?-?)(.*?)(!?)$/.exec(token.slice(start)) ?? [];
@@ -83,8 +123,10 @@ function logicalForm(token: string, centred: boolean): string | null {
  * over by themselves. A place that is a side of the screen whatever the
  * language (a picture's coordinates) carries `direction:allow` and the reason
  * on its line; a class under `rtl:` or `ltr:` states its direction itself.
+ * A step along the row (`translate-x-4`) has no logical class, so it stands
+ * beside its own `rtl:` step; an inline style's `marginLeft` has one.
  */
-export const logicalDirection: TSESLint.RuleModule<"physicalSide", []> = createRule<[], "physicalSide">({
+export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[], MessageId>({
   name: "logical-direction",
   meta: {
     type: "problem",
@@ -94,6 +136,8 @@ export const logicalDirection: TSESLint.RuleModule<"physicalSide", []> = createR
     messages: {
       physicalSide:
         "{{name}} names a side of the screen, which is wrong in a right-to-left language. Write {{logical}}, or put `direction:allow` and the reason on the line when it must stay on that side.",
+      oneWayStep:
+        "{{name}} moves the wrong way in a right-to-left language. Put the opposite step beside it under `rtl:`, or put `direction:allow` and the reason on the line when it must move that way.",
     },
   },
   defaultOptions: [],
@@ -107,13 +151,22 @@ export const logicalDirection: TSESLint.RuleModule<"physicalSide", []> = createR
     function check(node: TSESTree.Literal | TSESTree.TemplateElement): void {
       const source = context.sourceCode.getText(node);
       const centred = HALF_STEP.test(source);
-      for (const found of source.matchAll(/[^\s"'`]+/g)) {
+      const tokens = [...source.matchAll(/[^\s"'`]+/g)];
+      const mirrored = new Set(tokens.flatMap(([token]) => {
+        const { variants, start } = variantsOf(token);
+        return variants.includes("rtl") && /^!?-?translate-x-/.test(token.slice(start)) ? [stateOf(variants)] : [];
+      }));
+      for (const found of tokens) {
         const name = found[0];
         const logical = logicalForm(name, centred);
-        if (logical === null) continue;
+        if (logical === null && !stepsOneWay(name, mirrored)) continue;
         const from = node.range[0] + found.index;
         const loc = { start: context.sourceCode.getLocFromIndex(from), end: context.sourceCode.getLocFromIndex(from + name.length) };
         if (allowed.has(loc.start.line)) continue;
+        if (logical === null) {
+          context.report({ node, loc, messageId: "oneWayStep", data: { name } });
+          continue;
+        }
         context.report({
           node,
           loc,
@@ -129,6 +182,12 @@ export const logicalDirection: TSESLint.RuleModule<"physicalSide", []> = createR
         if (typeof node.value === "string") check(node);
       },
       TemplateElement: check,
+      "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression > Property": (node: TSESTree.Property): void => {
+        const name = node.key.type === AST_NODE_TYPES.Identifier && !node.computed ? node.key.name : node.key.type === AST_NODE_TYPES.Literal ? String(node.key.value) : "";
+        const logical = STYLE_KEYS[name];
+        if (logical === undefined || allowed.has(node.loc.start.line)) return;
+        context.report({ node: node.key, messageId: "physicalSide", data: { name, logical } });
+      },
     };
   },
 });

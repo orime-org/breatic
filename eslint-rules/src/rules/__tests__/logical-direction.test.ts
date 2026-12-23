@@ -236,6 +236,115 @@ describe("breatic/logical-direction and its direction:allow marker", () => {
   });
 });
 
+/** What ESLint's own fixer makes of a file under this rule. */
+const fixed = (code: string): string => new Linter().verifyAndFix(code, {
+  plugins: { breatic: breaticPlugin as never },
+  languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+  rules: { [RULE]: "error" },
+}).output;
+
+describe("breatic/logical-direction reports a sideways step with no right-to-left one", () => {
+  it.each([
+    "translate-x-4", "-translate-x-24", "translate-x-0.5", "translate-x-[3px]", "-translate-x-[3px]", "translate-x-[-3px]", "translate-x-[calc(100%+2px)]",
+    "!translate-x-4", "hover:translate-x-1", "data-[state=checked]:translate-x-4", "md:hover:-translate-x-2",
+  ])("%s", (name) => {
+    const messages = reportsOnString(`flex ${name} gap-2`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(name);
+    expect(messages[0]).toContain("rtl:");
+  });
+
+  it.each([
+    ["the right-to-left step of another state", "data-[state=checked]:translate-x-4 rtl:-translate-x-4", "data-[state=checked]:translate-x-4"],
+    ["the right-to-left step of the plain class alone", "translate-x-2 hover:translate-x-4 rtl:-translate-x-2", "hover:translate-x-4"],
+    ["a right-to-left step on the other axis", "translate-x-4 rtl:translate-y-4", "translate-x-4"],
+    ["another right-to-left class", "translate-x-4 rtl:rotate-180", "translate-x-4"],
+  ])("beside %s", (_what, classes, named) => {
+    const messages = reportsOnString(classes);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(named);
+  });
+
+  it("each one of a string, and once each", () => {
+    expect(reportsOnString("translate-x-4 hover:-translate-x-2")).toHaveLength(2);
+  });
+
+  it("without rewriting it: which way it goes right to left is the developer's to say", () => {
+    const code = 'export const c = "translate-x-4 -translate-x-[3px]";';
+    expect(fixed(code)).toBe(code);
+  });
+});
+
+describe("breatic/logical-direction leaves a sideways step alone", () => {
+  it.each([
+    // Its right-to-left step is beside it, in either order and either order of variants.
+    "translate-x-4 rtl:-translate-x-4", "rtl:translate-x-24 -translate-x-24",
+    "data-[state=checked]:translate-x-4 rtl:data-[state=checked]:-translate-x-4",
+    "data-[state=checked]:translate-x-4 data-[state=checked]:rtl:-translate-x-4",
+    "translate-x-2 hover:translate-x-4 rtl:-translate-x-2 rtl:hover:-translate-x-4",
+    // Half a step, which centres, and no step.
+    "-translate-x-1/2", "translate-x-1/2", "translate-x-[-50%]", "translate-x-[50%]", "-translate-x-[50%]", "hover:-translate-x-1/2",
+    "translate-x-0", "data-[state=unchecked]:translate-x-0", "-translate-x-0",
+    // An overlay's own side of the screen.
+    "data-[side=left]:-translate-x-1", "data-[side=right]:translate-x-1",
+    // One direction, stated.
+    "rtl:translate-x-4", "ltr:-translate-x-4", "hover:rtl:translate-x-4",
+    // The other axis, and words.
+    "translate-y-4", "-translate-y-[3px]", "translate-x", "translate-xy-4",
+  ])("in '%s'", (classes) => {
+    expect(reportsOnString(classes)).toEqual([]);
+  });
+
+  it("on a direction:allow line, and only there", () => {
+    expect(reportsOn('export const c = "translate-x-4"; // direction:allow — picture coordinates')).toEqual([]);
+    expect(reportsOn('// direction:allow — picture coordinates\nexport const c = "translate-x-4";')).toHaveLength(1);
+  });
+});
+
+describe("breatic/logical-direction reports a side in an inline style", () => {
+  const PAIRS = [
+    ["marginLeft", "marginInlineStart"], ["marginRight", "marginInlineEnd"],
+    ["paddingLeft", "paddingInlineStart"], ["paddingRight", "paddingInlineEnd"],
+  ] as const;
+
+  it.each(PAIRS)("names %s and what to write instead, %s", (name, logical) => {
+    const messages = reportsOn(`export const A = () => <div style={{ width: 4, ${name}: 4 }} />;`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(name);
+    expect(messages[0]).toContain(logical);
+  });
+
+  it.each([
+    ["in quotes", 'export const A = () => <div style={{ "marginLeft": 4 }} />;'],
+    ["by its name alone", "export const A = ({ marginLeft }) => <div style={{ marginLeft }} />;"],
+    ["on a component", "export const A = () => <Row style={{ marginLeft: 4 }} />;"],
+    ["computed", "export const A = ({ x }) => <div style={{ marginLeft: `${x}px` }} />;"],
+    ["on a line of its own", "export const A = () => (<div\n  style={{\n    width: 4,\n    marginLeft: 4,\n  }}\n/>);"],
+  ])("written %s", (_how, code) => {
+    expect(reportsOn(code)).toHaveLength(1);
+  });
+
+  it("both sides, one message each", () => {
+    expect(reportsOn("export const A = () => <div style={{ marginLeft: 4, paddingRight: 2 }} />;")).toHaveLength(2);
+  });
+
+  it("without rewriting it", () => {
+    const code = "export const A = () => <div style={{ marginLeft: 4 }} />;";
+    expect(fixed(code)).toBe(code);
+  });
+
+  it.each([
+    ["a side of the line", "export const A = () => <div style={{ marginInlineStart: 4, paddingInlineEnd: 2 }} />;"],
+    ["both sides at once", "export const A = () => <div style={{ marginInline: 4, padding: 2, marginTop: 1 }} />;"],
+    ["an object that is no style", "export const box = { marginLeft: 4, paddingRight: 2 };"],
+    ["another attribute's object", "export const A = () => <Chart margin={{ marginLeft: 4 }} />;"],
+    ["a value that reads one", "export const A = ({ box }) => <div style={{ width: box.marginLeft }} />;"],
+    ["a direction:allow line", "export const A = () => (<div\n  style={{\n    marginLeft: 4, // direction:allow — picture coordinates\n  }}\n/>);"],
+  ])("but not %s", (_what, code) => {
+    expect(reportsOn(code)).toEqual([]);
+  });
+});
+
 it("logicalDirection is the export the plugin registers", async () => {
   const module: Record<string, unknown> = await import("#rules/rules/logical-direction");
   expect(module["logicalDirection"]).toBe((breaticPlugin.rules as Record<string, unknown>)["logical-direction"]);
