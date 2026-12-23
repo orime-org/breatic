@@ -72,6 +72,7 @@ vi.mock("@server/modules", async (importOriginal) => {
 vi.mock("../../config/limits.js", () => ({
   getCanvasReferencePoolCap: vi.fn(() => 42),
   getNodeHistoryPageSize: vi.fn(() => 15),
+  getAudioRecordingMaxSeconds: vi.fn(() => 321),
   getUnderstandConfig: vi.fn(() => ({ max_media_bytes: 20_971_520 })),
 }));
 
@@ -103,6 +104,7 @@ describe("GET /canvas/limits", () => {
       data: {
         referencePoolCap: number;
         nodeHistoryPageSize: number;
+        audioRecordingMaxSeconds: number;
         understandMaxBytes: number;
         understandLongMediaMaxBytes: number;
         waveformMaxSeconds: number;
@@ -113,6 +115,8 @@ describe("GET /canvas/limits", () => {
     };
     expect(body.data.referencePoolCap).toBe(42);
     expect(body.data.nodeHistoryPageSize).toBe(15);
+    // inner#1697: the record panel stops by itself at this length.
+    expect(body.data.audioRecordingMaxSeconds).toBe(321);
     // The browser refuses a file over this before it builds anything, and its
     // toast says the number — so the number has to reach it, and it comes
     // from the same file the run itself reads.

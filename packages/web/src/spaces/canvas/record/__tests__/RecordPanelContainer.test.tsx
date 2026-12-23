@@ -1,0 +1,198 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The record panel (inner#1697 design §3): what each state shows, which keys
+ * work in it, and the question before a recording is thrown away.
+ */
+
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ReactFlow } from '@xyflow/react';
+import * as React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStore, type StoreApi } from 'zustand';
+
+import en from '@locales/en.json';
+import { setLocale } from '@breatic/shared';
+
+const fake = vi.hoisted(() => ({ controller: null as unknown }));
+vi.mock('@web/spaces/canvas/record/recording-controller', () => ({ recordingControllerOf: () => fake.controller }));
+vi.mock('@web/spaces/canvas/record/LiveWaveform', () => ({ LiveWaveform: ({ dimmed }: { dimmed: boolean }) => <div data-testid='live-wave' data-dimmed={dimmed} /> }));
+vi.mock('@web/spaces/canvas/mini-tool/AudioWaveform', () => ({ AudioWaveform: () => <div data-testid='review-wave' /> }));
+
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { CanvasContext } from '@web/spaces/canvas/canvas-context';
+import { RecordPanelContainer } from '@web/spaces/canvas/record/RecordPanelContainer';
+import type { RecordingView } from '@web/spaces/canvas/record/recording-controller';
+import { initialRecording, recordingHoldOf, type RecordingState } from '@web/spaces/canvas/record/recording-machine';
+import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
+
+const words = en.canvas.record;
+const press = { start: vi.fn(), retry: vi.fn(), setMicrophone: vi.fn(), setDenoise: vi.fn(), record: vi.fn(), cancel: vi.fn(), pause: vi.fn(), resume: vi.fn(), stop: vi.fn(), redo: vi.fn(), use: vi.fn() };
+const session = (): CanvasSessionState => canvasSessions.of('s').getState();
+let store: StoreApi<RecordingView>;
+
+/**
+ * Open the panel in a state.
+ * @param recording - What differs from a panel just opened.
+ * @param view - What else the controller holds.
+ * @param content - What the node holds.
+ */
+function open(recording: Partial<RecordingState>, view: Partial<RecordingView> = {}, content = ''): void {
+  store = createStore<RecordingView>(() => ({
+    recording: { ...initialRecording({ micId: 'mic-a', denoise: true }), ...recording },
+    stream: {} as MediaStream, microphones: [{ id: 'mic-a', label: 'Desk mic' }, { id: 'mic-b', label: 'Headset' }], maxSeconds: 600, take: null, url: null, ...view,
+  }));
+  fake.controller = { store, ...press };
+  session().openRecordPanel('n1');
+  session().setRecordingHold(recordingHoldOf(store.getState().recording.phase));
+  const node = { id: 'n1', type: 'audio', position: { x: 0, y: 0 }, data: { content } } as unknown as CanvasNodeView;
+  render(
+    <TooltipProvider>
+      <div data-region='space'>
+        <CanvasContext.Provider value={{ projectId: 'p', spaceId: 's', readOnly: false, myRole: 'owner', caretProvider: null }}>
+          <ReactFlow nodes={[{ id: 'n1', position: { x: 0, y: 0 }, data: {} }]} edges={[]}>
+            <RecordPanelContainer nodes={[node]} />
+          </ReactFlow>
+        </CanvasContext.Provider>
+      </div>
+    </TooltipProvider>,
+  );
+}
+
+const button = (name: string): HTMLElement => within(screen.getByTestId('record-panel')).getByRole('button', { name });
+const TAKEN: Partial<RecordingView> = { take: { file: new File(['x'], 'a.wav'), duration: 65, peaks: [1, 2] }, url: 'blob:take', stream: null };
+
+beforeEach(() => { setLocale('en'); vi.clearAllMocks(); });
+afterEach(() => { act(() => session().forceClosePanel()); canvasSessions.clear(); delete (window as { breaticDesktop?: unknown }).breaticDesktop; });
+
+describe('setting up', () => {
+  it('waits for the microphone with nothing to press but Close', () => {
+    open({ phase: 'requesting' }, { stream: null });
+    expect(press.start).toHaveBeenCalled();
+    expect(screen.getByText(words.opening)).toBeInTheDocument();
+    expect(button(words.start)).toBeDisabled();
+    expect(screen.getByTestId('record-microphone')).toBeDisabled();
+  });
+
+  it('shows the microphone, its level, noise reduction and the longest length, and starts', () => {
+    open({ phase: 'ready' });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
+    expect(screen.getByTestId('live-wave')).toHaveAttribute('data-dimmed', 'false');
+    expect(screen.getByText('Up to 10 min')).toBeInTheDocument();
+    fireEvent.click(button(words.start));
+    expect(press.record).toHaveBeenCalledOnce();
+  });
+
+  it('says what noise reduction suits and passes the switch on', () => {
+    open({ phase: 'ready' });
+    expect(screen.getByText(words.denoiseOn)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('record-denoise'));
+    expect(press.setDenoise).toHaveBeenCalledExactlyOnceWith(false);
+    act(() => store.setState((s) => ({ recording: { ...s.recording, denoise: false } })));
+    expect(screen.getByText(words.denoiseOff)).toBeInTheDocument();
+  });
+
+  it('counts down in the place of the level, and can be cancelled', () => {
+    open({ phase: 'countdown', count: 2 });
+    expect(screen.getByTestId('record-count')).toHaveTextContent('2');
+    fireEvent.click(button(words.cancel));
+    expect(press.cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a microphone that cannot be opened', () => {
+  it.each([
+    [undefined, words.deniedWeb],
+    [{ platform: 'darwin', productName: 'Acme' }, words.deniedMac.replaceAll('{product}', 'Acme')],
+    [{ platform: 'darwin' }, words.deniedMac.replaceAll('{product}', 'Breatic')],
+    [{ platform: 'win32', productName: 'Acme' }, words.deniedWindows],
+    [{ platform: 'linux', productName: 'Acme' }, words.deniedLinux.replaceAll('{product}', 'Acme')],
+  ])('says how to allow it where the user is (%j)', (bridge, text) => {
+    if (bridge !== undefined) (window as { breaticDesktop?: unknown }).breaticDesktop = bridge;
+    open({ phase: 'blocked', reason: 'denied' }, { stream: null });
+    expect(screen.getByText(words.deniedTitle)).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([['missing', words.missingTitle, words.missingBody], ['unavailable', words.unavailableTitle, words.unavailableBody]] as const)('tells %s apart and tries again', (reason, title, body) => {
+    open({ phase: 'blocked', reason }, { stream: null });
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(body)).toBeInTheDocument();
+    fireEvent.click(button(words.retry));
+    expect(press.retry).toHaveBeenCalledOnce();
+  });
+});
+
+describe('recording', () => {
+  it('shows the time gone by and pauses, resumes and stops', () => {
+    open({ phase: 'recording', elapsed: 65.4 });
+    expect(screen.getByTestId('record-time')).toHaveTextContent('1:05');
+    expect(screen.getByTestId('record-panel')).toHaveTextContent('/ 10:00');
+    fireEvent.click(button(words.pause));
+    act(() => store.setState((s) => ({ recording: { ...s.recording, phase: 'paused' } })));
+    expect(screen.getByTestId('live-wave')).toHaveAttribute('data-dimmed', 'true');
+    fireEvent.click(button(words.resume));
+    fireEvent.click(button(words.stop));
+    expect([press.pause, press.resume, press.stop].map((fn) => fn.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+});
+
+describe('listening', () => {
+  it('plays the take, and records again or uses it', () => {
+    open({ phase: 'review', elapsed: 65 }, TAKEN);
+    expect(screen.getByTestId('media-element')).toHaveAttribute('src', 'blob:take');
+    expect(screen.getByTestId('review-wave')).toBeInTheDocument();
+    expect(screen.queryByText(words.replaces)).toBeNull();
+    fireEvent.click(button(words.redo));
+    fireEvent.click(button(words.use));
+    expect([press.redo.mock.calls.length, press.use.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('says what the node holds now is replaced', () => {
+    open({ phase: 'review' }, TAKEN, 'https://cdn.example/a.mp3');
+    expect(screen.getByText(words.replaces)).toBeInTheDocument();
+  });
+
+  it.each([['limit', 'Recording stopped at the 10-minute limit.'], ['unplugged', words.unplugged]] as const)('says why it stopped by itself (%s)', (note, text) => {
+    open({ phase: 'review', note }, TAKEN);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('cannot be used before the file is ready', () => {
+    open({ phase: 'review' }, { take: null, url: null, stream: null });
+    expect(button(words.use)).toBeDisabled();
+  });
+
+  it('holds every key while it goes into the node', () => {
+    open({ phase: 'using' }, TAKEN);
+    expect(button(words.use)).toHaveAttribute('aria-busy', 'true');
+    expect(button(words.redo)).toBeDisabled();
+    expect(button(en.canvas.miniTool.panel.close)).toBeDisabled();
+  });
+});
+
+describe('closing', () => {
+  it('closes at once while nothing has been recorded', () => {
+    open({ phase: 'ready' });
+    fireEvent.click(button(en.canvas.miniTool.panel.close));
+    expect(session().panelKind).toBeNull();
+  });
+
+  it.each([
+    ['Close', (): void => { fireEvent.click(button(en.canvas.miniTool.panel.close)); }],
+    ['Escape', (): void => { fireEvent.keyDown(screen.getByTestId('record-panel'), { key: 'Escape' }); }],
+  ])('asks before a recording is thrown away by %s', async (_name, leave) => {
+    open({ phase: 'recording' });
+    leave();
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(words.discardTitle)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: words.keep }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(session().panelKind).toBe('record');
+    leave();
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: words.discard }));
+    expect(session().panelKind).toBeNull();
+  });
+});

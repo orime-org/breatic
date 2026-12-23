@@ -1,0 +1,327 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * What a recording does outside React (inner#1697 design §5, §7): it follows
+ * the panel slot, so hiding the Space keeps it going, and closing the panel by
+ * any route lets go of the microphone.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  openMicrophone: vi.fn(),
+  startRecording: vi.fn(),
+  listMicrophones: vi.fn(),
+  wavTake: vi.fn(),
+  upload: vi.fn(),
+  fetchLimits: vi.fn(),
+}));
+vi.mock('@web/spaces/canvas/record/recorder', async (original) => ({
+  ...await original<typeof import('@web/spaces/canvas/record/recorder')>(),
+  openMicrophone: h.openMicrophone, startRecording: h.startRecording, listMicrophones: h.listMicrophones,
+}));
+vi.mock('@web/spaces/canvas/record/wav-take', () => ({ wavTake: h.wavTake }));
+vi.mock('@web/spaces/canvas/upload-into-node', () => ({ startUploadIntoNode: h.upload }));
+vi.mock('@web/data/api', async (original) => {
+  const actual = await original<typeof import('@web/data/api')>();
+  return { ...actual, canvasApi: { ...actual.canvasApi, fetchLimits: h.fetchLimits } };
+});
+
+import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
+import { recordingControllerOf, type RecordingController } from '@web/spaces/canvas/record/recording-controller';
+import { createCanvasSessionStore, type CanvasSessionStore } from '@web/stores/canvas-session';
+import { useSpaceOperationsStore } from '@web/stores/space-operations';
+
+const TAKE = { file: new File(['x'], 'take.wav', { type: 'audio/wav' }), duration: 5, peaks: [1] };
+
+/** One microphone stream; stopping its track is letting go of the microphone. */
+function micStream(id = 'mic-a'): { stream: MediaStream; track: EventTarget & { stop: ReturnType<typeof vi.fn> } } {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn(), getSettings: () => ({ deviceId: id }) });
+  return { stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream, track };
+}
+
+let session: CanvasSessionStore;
+let controller: RecordingController;
+let mic: ReturnType<typeof micStream>;
+let sinks: { onElapsed: (seconds: number) => void; onBroken: () => void };
+const recording = { pause: vi.fn(), resume: vi.fn(), stop: vi.fn() };
+
+const phase = (): string => controller.store.getState().recording.phase;
+const busy = (): boolean => useSpaceOperationsStore.getState().hasOperations('s1');
+
+/** Open the record panel on n1 and start its controller. */
+function open(): void {
+  session.getState().openRecordPanel('n1');
+  controller = recordingControllerOf(session, { projectId: 'p1', spaceId: 's1', nodeId: 'n1', userId: 'u1' });
+  controller.start();
+}
+
+/** Let every answer already given be taken in. */
+const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
+
+/** Open, count down and be recording with five seconds taken. */
+async function record(): Promise<void> {
+  open();
+  await settle();
+  controller.record();
+  await vi.advanceTimersByTimeAsync(3000);
+  sinks.onElapsed(5);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  useSpaceOperationsStore.setState({ operations: {} });
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:take'), revokeObjectURL: vi.fn() }));
+  session = createCanvasSessionStore();
+  mic = micStream();
+  h.openMicrophone.mockResolvedValue(mic.stream);
+  h.listMicrophones.mockResolvedValue([{ id: 'mic-a', label: 'Desk' }]);
+  h.startRecording.mockImplementation(async (_stream, given) => { sinks = given; return recording; });
+  recording.stop.mockResolvedValue([new Blob(['x'])]);
+  h.wavTake.mockResolvedValue(TAKE);
+  h.fetchLimits.mockResolvedValue({ audioRecordingMaxSeconds: 600 });
+});
+afterEach(() => { session.getState().forceClosePanel(); vi.useRealTimers(); });
+
+describe('opening', () => {
+  it('opens the microphone and the noise setting last used, once however often it is started', async () => {
+    writeUserPreference('u1', { recordingMicId: 'mic-b', recordingDenoise: false });
+    open();
+    controller.start();
+    await settle();
+    expect(h.openMicrophone).toHaveBeenCalledExactlyOnceWith({ micId: 'mic-b', denoise: false });
+    expect(phase()).toBe('ready');
+    expect(controller.store.getState()).toMatchObject({ stream: mic.stream, microphones: [{ id: 'mic-a', label: 'Desk' }], maxSeconds: 600 });
+  });
+
+  it('is the same controller for one opening of the panel and a new one for the next', () => {
+    open();
+    const at = { projectId: 'p1', spaceId: 's1', nodeId: 'n1', userId: 'u1' };
+    expect(recordingControllerOf(session, at)).toBe(controller);
+    session.getState().closeActivePanel();
+    session.getState().openRecordPanel('n1');
+    expect(recordingControllerOf(session, at)).not.toBe(controller);
+  });
+
+  it('says why the microphone could not be opened, and tries again', async () => {
+    h.openMicrophone.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+    open();
+    await settle();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'denied' });
+    controller.retry();
+    await settle();
+    expect(phase()).toBe('ready');
+  });
+
+  it('remembers a microphone and a noise setting the user picks, and opens it again', async () => {
+    open();
+    await settle();
+    const next = micStream('mic-c');
+    h.openMicrophone.mockResolvedValue(next.stream);
+    controller.setMicrophone('mic-c');
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    await settle();
+    controller.setDenoise(false);
+    await settle();
+    expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'mic-c', denoise: false });
+    expect(readUserPreferences('u1')).toMatchObject({ recordingMicId: 'mic-c', recordingDenoise: false });
+  });
+});
+
+describe('a microphone that answers late', () => {
+  it('is let go at once when the panel has closed', async () => {
+    let answer!: (stream: MediaStream) => void;
+    h.openMicrophone.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    open();
+    session.getState().closeActivePanel();
+    answer(mic.stream);
+    await settle();
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    expect(phase()).toBe('closed');
+  });
+
+  it('is let go when another one was picked while recording again', async () => {
+    const answers: ((stream: MediaStream) => void)[] = [];
+    open();
+    await settle();
+    h.openMicrophone.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    controller.setDenoise(false);
+    session.getState().closeActivePanel();
+    session.getState().openRecordPanel('n1');
+    open();
+    const late = micStream();
+    const current = micStream('mic-d');
+    answers[0]!(late.stream);
+    answers[1]!(current.stream);
+    await settle();
+    expect(late.track.stop).toHaveBeenCalledOnce();
+    expect(current.track.stop).not.toHaveBeenCalled();
+    expect(controller.store.getState().stream).toBe(current.stream);
+  });
+});
+
+describe('recording', () => {
+  it('counts three seconds down, holding the panel and the node from the first one', async () => {
+    open();
+    await settle();
+    expect(session.getState().recordingHold).toBe('none');
+    controller.record();
+    expect(session.getState().recordingHold).toBe('starting');
+    expect(useSpaceOperationsStore.getState().operations).toEqual({ s1: { n1: 1 } });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'countdown', count: 1 });
+    expect(h.startRecording).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(phase()).toBe('recording');
+    expect(h.startRecording).toHaveBeenCalledOnce();
+    expect(session.getState().recordingHold).toBe('unsaved');
+  });
+
+  it('cancels a countdown without recording anything', async () => {
+    open();
+    await settle();
+    controller.record();
+    controller.cancel();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(phase()).toBe('ready');
+    expect(h.startRecording).not.toHaveBeenCalled();
+    expect(busy()).toBe(false);
+    expect(mic.track.stop).not.toHaveBeenCalled();
+  });
+
+  it('pauses, resumes and stops the recorder, then lets go of the microphone', async () => {
+    await record();
+    controller.pause();
+    controller.resume();
+    expect(recording.pause).toHaveBeenCalledOnce();
+    expect(recording.resume).toHaveBeenCalledOnce();
+    controller.stop();
+    await settle();
+    expect(recording.stop).toHaveBeenCalledOnce();
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    expect(controller.store.getState()).toMatchObject({ stream: null, take: TAKE, url: 'blob:take', recording: { phase: 'review' } });
+  });
+
+  it.each([
+    ['the longest recording is reached', 'limit', (): void => sinks.onElapsed(600)],
+    ['the microphone is unplugged', 'unplugged', (): void => { mic.track.dispatchEvent(new Event('ended')); }],
+  ])('stops by itself when %s and keeps what was recorded', async (_name, note, happen) => {
+    await record();
+    happen();
+    await settle();
+    expect(controller.store.getState()).toMatchObject({ take: TAKE, recording: { phase: 'review', note } });
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['cannot start', (): void => { h.startRecording.mockRejectedValue(new Error('no worklet')); }, undefined],
+    ['starts and gives nothing', (): void => undefined, (): void => sinks.onBroken()],
+  ])('says the microphone cannot be opened when the recorder %s', async (_name, before, after) => {
+    before();
+    open();
+    await settle();
+    controller.record();
+    await vi.advanceTimersByTimeAsync(3000);
+    after?.();
+    await settle();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'unavailable' });
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    expect(busy()).toBe(false);
+  });
+
+  it('says so too when what was recorded turns out empty', async () => {
+    h.wavTake.mockResolvedValue({ ...TAKE, duration: 0 });
+    open();
+    await settle();
+    controller.record();
+    await vi.advanceTimersByTimeAsync(3000);
+    controller.stop();
+    await settle();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'unavailable' });
+  });
+
+  it('keeps a recording whose recorder fails part way', async () => {
+    await record();
+    sinks.onBroken();
+    await settle();
+    expect(controller.store.getState()).toMatchObject({ take: TAKE, recording: { phase: 'review' } });
+  });
+
+  it('opens the microphone again to record again, and drops the last take', async () => {
+    await record();
+    controller.stop();
+    await settle();
+    controller.redo();
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(controller.store.getState()).toMatchObject({ take: null, url: null });
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:take');
+    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['discards it', (): void => { session.getState().closeActivePanel(); session.getState().discardRecording(); }],
+    ['loses the node or the right to edit', (): void => session.getState().forceClosePanel()],
+  ])('lets go of everything when the user %s', async (_name, leave) => {
+    await record();
+    leave();
+    await settle();
+    expect(phase()).toBe('closed');
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    expect(recording.stop).toHaveBeenCalledOnce();
+    expect(controller.store.getState().take).toBeNull();
+    expect(busy()).toBe(false);
+    expect(session.getState().recordingHold).toBe('none');
+  });
+});
+
+describe('using the recording', () => {
+  /** Record, stop and press Use. */
+  async function use(): Promise<void> {
+    await record();
+    controller.stop();
+    await settle();
+    controller.use();
+  }
+
+  it('uploads it into the node and closes the panel once it is on its way', async () => {
+    let sent!: () => void;
+    h.upload.mockReturnValue(new Promise<void>((resolve) => { sent = resolve; }));
+    await use();
+    expect(h.upload).toHaveBeenCalledExactlyOnceWith({ projectId: 'p1', spaceId: 's1', nodeId: 'n1' }, TAKE.file, { modality: 'audio', onUnkept: expect.any(Function) });
+    expect(session.getState().recordingHold).toBe('using');
+    sent();
+    await settle();
+    expect(session.getState().panelKind).toBeNull();
+    expect(busy()).toBe(false);
+  });
+
+  it('returns to listening, the recording kept, when the upload was refused for good', async () => {
+    h.upload.mockImplementation(async (_target, _file, options: { onUnkept: () => void }) => { options.onUnkept(); });
+    await use();
+    await settle();
+    expect(controller.store.getState()).toMatchObject({ take: TAKE, url: 'blob:take', recording: { phase: 'review' } });
+    expect(session.getState().panelKind).toBe('record');
+  });
+
+  it('returns to listening when the node is locked by then', async () => {
+    h.upload.mockReturnValue(undefined);
+    await use();
+    expect(phase()).toBe('review');
+    expect(session.getState().recordingHold).toBe('unsaved');
+  });
+
+  it('leaves another panel alone when the node went while it was uploading', async () => {
+    let sent!: () => void;
+    h.upload.mockReturnValue(new Promise<void>((resolve) => { sent = resolve; }));
+    await use();
+    session.getState().forceClosePanel();
+    session.getState().openHistoryPanel('n2');
+    sent();
+    await settle();
+    expect(session.getState().panelKind).toBe('history');
+  });
+});
