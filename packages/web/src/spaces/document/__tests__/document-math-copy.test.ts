@@ -19,7 +19,7 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { markdownBlocks } from '@web/spaces/document/document-markdown';
-import { written, type Editor } from '@web/spaces/document/__tests__/paste-harness';
+import { pasteFormats, written, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 const mounted: Editor[] = [];
@@ -230,5 +230,81 @@ describe('pasting a copy that holds a formula block into a code block', () => {
     editor.prosemirrorView.dom.dispatchEvent(event);
 
     expect(editor.prosemirrorState.doc.nodeAt(before(editor, 'codeBlock'))!.textContent).toContain('$$\nx^2\n$$');
+  });
+});
+
+// inner#2466: another browser or a clipboard manager keeps the HTML and the plain text and drops our own format.
+describe('pasting a copy whose own format did not survive', () => {
+  /** What of a block these cases read: its kind, its formula, and the pieces of its line. */
+  interface Read {
+    readonly type: string;
+    readonly source?: string;
+    readonly pieces?: readonly string[];
+  }
+
+  /**
+   * Copies a selection, drops our own format from the clipboard and pastes the rest into an empty body.
+   * @param editor - The body copied from, with its selection.
+   * @returns The blocks pasted.
+   */
+  function pastedBack(editor: Editor): Read[] {
+    const { 'text/html': html, 'text/plain': plain } = written(editor.prosemirrorView.dom, 'copy');
+    const other = open([{ type: 'paragraph' }]);
+    select(other, 3, 3);
+
+    pasteFormats(other, { 'text/html': html!, 'text/plain': plain! });
+
+    type Piece = { type: string; text?: string; props?: { source?: string } };
+    return (other.document as unknown as { type: string; props: { source?: string }; content?: unknown }[]).map(({ type, props, content }) => ({
+      type,
+      ...(type === 'mathBlock' && { source: props.source }),
+      ...(Array.isArray(content) && { pieces: (content as Piece[]).map((piece) => piece.text ?? `${piece.type}:${String(piece.props?.source)}`) }),
+    }));
+  }
+
+  /**
+   * Selects from the first line's start to the last one's end.
+   * @param editor - The editor.
+   */
+  function selectAll(editor: Editor): void {
+    select(editor, TextSelection.atStart(editor.prosemirrorState.doc).from, editor.prosemirrorState.doc.content.size - 3);
+  }
+
+  const FRACTION = { type: 'mathBlock', props: { source: '\\frac{a}{b}' } };
+
+  it.each([
+    ['between two lines', { type: 'paragraph', content: 'a' }, { type: 'paragraph', pieces: ['a'] }],
+    ['after a heading', { type: 'heading', content: 'a' }, { type: 'heading', pieces: ['a'] }],
+    ['after a list', { type: 'bulletListItem', content: 'a' }, { type: 'bulletListItem', pieces: ['a'] }],
+  ])('keeps a block formula on its own line, %s', (_where, above, read) => {
+    const editor = open([above, FRACTION, { type: 'paragraph', content: 'end' }]);
+    selectAll(editor);
+
+    expect(pastedBack(editor)).toEqual([read, { type: 'mathBlock', source: '\\frac{a}{b}' }, { type: 'paragraph', pieces: ['end'] }]);
+  });
+
+  it('keeps one copied alone', () => {
+    const editor = open([{ type: 'paragraph', content: 'a' }, FRACTION]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, before(editor, 'mathBlock'))));
+
+    expect(pastedBack(editor).filter(({ type }) => type === 'mathBlock')).toEqual([{ type: 'mathBlock', source: '\\frac{a}{b}' }]);
+  });
+
+  it('keeps one KaTeX cannot draw', () => {
+    const editor = open([{ type: 'paragraph', content: 'a' }, { type: 'mathBlock', props: { source: '\\frac{' } }, { type: 'paragraph', content: 'end' }]);
+    selectAll(editor);
+
+    expect(pastedBack(editor)[1]).toEqual({ type: 'mathBlock', source: '\\frac{' });
+  });
+
+  it.each([
+    ['in a sentence', ['x ', { type: 'math', props: { source: 'a^2' } }, ' y'], ['x ', 'math:a^2', ' y']],
+    ['alone in its line', [{ type: 'math', props: { source: 'a^2' } }], ['math:a^2']],
+  ])('keeps an inline formula in its line, %s', (_where, content, pieces) => {
+    const editor = open([{ type: 'paragraph', content: 'a' }, { type: 'paragraph', content }, FRACTION, { type: 'paragraph', content: 'end' }]);
+    selectAll(editor);
+
+    expect(pastedBack(editor)[1]).toEqual({ type: 'paragraph', pieces });
   });
 });

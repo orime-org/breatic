@@ -183,6 +183,8 @@ function annotatedMath(source: string, display: boolean): HTMLElement {
  */
 function externalFormula(source: string, display: boolean): HTMLElement {
   const host = document.createElement(display ? 'div' : 'span');
+  // How our own parser tells a formula of its own line from one in a sentence, and how KaTeX marks it.
+  if (display) host.className = 'katex-display';
   const rendered = source === '' ? null : renderFormula(source, display, 'mathml').html;
   if (rendered === null) host.appendChild(annotatedMath(source, display));
   else host.innerHTML = rendered;

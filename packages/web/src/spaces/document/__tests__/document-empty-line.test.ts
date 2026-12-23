@@ -250,6 +250,32 @@ describe('the marks after an edit', () => {
     expect(rightlyMarked(editor)).toEqual([false, false, true, true]);
   });
 
+  // Tab moves the lines a level deeper, and what is put in one of them next has to count there too.
+  it.each([
+    ['pasted into', (editor: Editor) => { paste(editor, '', 'Hello, world.'); }],
+    ['typed into', (editor: Editor) => { typeWords(editor, 'Hello, world.'); }],
+  ])('leave an empty line that several lines were indented with, once it is %s', async (_how, write) => {
+    const { editor } = openBody([words('one'), EMPTY, EMPTY, words('end')]);
+    const lines = linesOf(editor);
+    select(editor, lines[1]!.start, lines[3]!.start + 3);
+
+    editor.nestBlock();
+    expect(rightlyMarked(editor)).toEqual([false, true, true, false]);
+
+    caretAt(editor, 2);
+    write(editor);
+    await settled();
+    expect(rightlyMarked(editor)).toEqual([false, true, false, false]);
+
+    // An edit elsewhere neither brings it back nor takes another line's.
+    caretAt(editor, 0);
+    typeWords(editor, 'a');
+    expect(rightlyMarked(editor)).toEqual([false, true, false, false]);
+
+    editor.undo();
+    rightlyMarked(editor);
+  });
+
   it('are right after any run of edits', () => {
     const at = fc.nat({ max: 999 });
     const edit = fc.oneof(
@@ -259,9 +285,10 @@ describe('the marks after an edit', () => {
       fc.record({ kind: fc.constant('remove' as const), at }),
       fc.record({ kind: fc.constant('enter' as const), at }),
       fc.record({ kind: fc.constant('undo' as const) }),
+      fc.record({ kind: fc.constantFrom('tab' as const, 'untab' as const), at, to: at }),
     );
     fc.assert(
-      fc.property(fc.array(edit, { minLength: 1, maxLength: 10 }), (edits) => {
+      fc.property(fc.array(edit, { minLength: 4, maxLength: 14 }), (edits) => {
         const { editor } = openBody([words('one'), EMPTY, { ...words('three'), children: [EMPTY, words('c')] }, EMPTY]);
         /** A place in the words, or in an empty line. */
         const place = (n: number): number => {
@@ -285,11 +312,21 @@ describe('the marks after an edit', () => {
             press(editor, 'Enter');
           }
           if (one.kind === 'undo') editor.undo();
+          if (one.kind === 'tab' || one.kind === 'untab') {
+            const [from, to] = [place(one.at), place(one.to)].sort((a, b) => a - b);
+            select(editor, from!, to);
+            if (one.kind === 'tab') editor.nestBlock();
+            else editor.unnestBlock();
+          }
           rightlyMarked(editor);
         }
         unmountAll();
       }),
-      { numRuns: 40 },
+      {
+        numRuns: 40,
+        // One the random runs reach only now and then: the word comes after an empty line was indented among others.
+        examples: [[[{ kind: 'tab', at: 784, to: 359 }, { kind: 'erase', at: 0, to: 0 }, { kind: 'type', at: 5, text: 'a' }, { kind: 'insert', at: 0, text: '' }]]],
+      },
     );
   });
 });

@@ -13,6 +13,7 @@ import { createExtension } from '@blocknote/core';
 import { SuggestionMenu } from '@blocknote/core/extensions';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
+import { ReplaceAroundStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { CONTENT_DECORATION } from '@web/spaces/document/document-view-state';
@@ -52,13 +53,19 @@ function emptyLines(doc: PMNode, from = 0, to = doc.content.size): { marks: Deco
 }
 
 /**
- * The marks after a transaction, reading again only the lines it changed.
+ * The marks after a transaction, reading again only the lines it changed. A
+ * step that wraps or lifts lines (Tab, Shift+Tab) leaves the mapped set's tree
+ * without some of its marks, so it is built again, keeping the marks it has.
  * @param tr - The transaction.
  * @param marks - The marks before it.
  * @returns The marks.
  */
 function afterChange(tr: Transaction, marks: DecorationSet): DecorationSet {
   const mapped = marks.map(tr.mapping, tr.doc);
+  if (tr.steps.some((step) => step instanceof ReplaceAroundStep)) {
+    const kept = new Map(mapped.find().map((mark) => [`${mark.from}:${mark.to}`, mark]));
+    return DecorationSet.create(tr.doc, emptyLines(tr.doc).marks.map((mark) => kept.get(`${mark.from}:${mark.to}`) ?? mark));
+  }
   const changed = tr.changedRange();
   if (changed === null) return mapped;
   // Joining or splitting can leave the range between two lines: both are read.
