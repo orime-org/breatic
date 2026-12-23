@@ -740,3 +740,112 @@ describe("punctuation of the new languages (inner#2466)", () => {
     ]);
   });
 });
+
+describe("a sentence that ends in a date, in Russian and Ukrainian (inner#2466)", () => {
+  // Every argument a caller fills with a moment written out: a long date there ends in its own full stop.
+  it.each(["date", "expiresAt", "when", "time", "asOf"])("reports {%s} right before a full stop", (argument) => {
+    expect(
+      texts({
+        ru: { last: `Начнется сейчас и закончится {${argument}}.`, inside: `Лимит сбросится {${argument}}. Обратитесь к администратору.` },
+        uk: { last: `Починається зараз і закінчується {${argument}}.`, inside: `Ліміт буде скинуто {${argument}}. Зверніться до адміністратора.` },
+      }),
+    ).toEqual(["ru last", "ru inside", "uk last", "uk inside"]);
+  });
+
+  it("reads through a closing tag, and in a branch and a tag", () => {
+    expect(
+      texts({
+        ru: {
+          closing: "Подписка закончится <b>{date}</b>.",
+          closings: "Подписка закончится <b><i>{date}</i></b>. Продлите ее.",
+          tagged: "<b>Подписка закончится {date}.</b>",
+          branch: "{kind, select, trial {Пробный период до {date}.} other {Подписка до {date}}}",
+          second: "Подписка {name}, до {date}. Спасибо.",
+        },
+      }),
+    ).toEqual(["ru closing", "ru closings", "ru tagged", "ru branch", "ru second"]);
+  });
+
+  it("says once, by its key, what is wrong with a message", () => {
+    expect(run({ ru: { credits: { limit: "Лимит сбросится {date}. Новый срок: {date}." } } })).toEqual([
+      { file: "locales/ru.json", message: expect.stringMatching(/^credits\.limit .*\{date\}/) as string },
+    ]);
+  });
+
+  it("leaves a date anywhere else alone, and a full stop after anything else", () => {
+    const fine = {
+      moved: "{date} — {name}",
+      end: "До {date}",
+      comma: "До {date}, {name}.",
+      colon: "{date}: {name}",
+      paren: "({date}).",
+      word: "{date} {name}.",
+      name: "{name}.",
+      count: "{count}.",
+      file: "{name}. {date}",
+    };
+    expect(texts({ ru: fine, uk: fine })).toEqual([]);
+  });
+
+  it("asks it of no other language", () => {
+    const text = { one: "{date}.", two: "<b>{expiresAt}</b>." };
+    expect(texts({ de: text, fr: text, es: text, "pt-BR": text, tr: text, ar: text, th: text, ja: text, ko: text, "zh-CN": text, "zh-TW": text })).toEqual([]);
+  });
+});
+
+describe("an address of ours in Arabic (inner#2466)", () => {
+  it("reports a path whose slash has no left-to-right mark before it", () => {
+    expect(
+      texts({
+        ar: {
+          sentence: "العنوان الجديد /studio/{slug}",
+          start: "/studio/{slug} هو العنوان",
+          paren: "العنوان (/studio/…) جديد",
+          tag: "العنوان <b>/studio/{slug}</b>",
+          branch: "{kind, select, studio {العنوان /studio/{slug}} other {العنوان}}",
+          second: "من \u200e/studio/{from} إلى /studio/{to}",
+          misplaced: "العنوان \u200e /studio/{slug}",
+        },
+      }),
+    ).toEqual(["ar sentence", "ar start", "ar paren", "ar tag", "ar branch", "ar second", "ar misplaced"]);
+  });
+
+  it("tells what to write", () => {
+    const messages = run({ ar: { address: "العنوان /studio/{slug}" } }).map(({ message }) => message);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/^address .*(?:u200e|U\+200E|left-to-right mark)/i);
+  });
+
+  it("leaves a path behind the mark alone, and reads no English in it", () => {
+    expect(
+      texts({
+        ar: {
+          sentence: "من \u200e/studio/{from} إلى \u200e/studio/{to}",
+          start: "\u200e/studio/{slug} هو العنوان",
+          paren: "العنوان (\u200e/studio/…) جديد",
+          tag: "العنوان <b>\u200e/studio/{slug}</b>",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("leaves a slash that starts no path alone", () => {
+    expect(
+      texts({
+        ar: {
+          web: "العنوان https://breatic.ai/studio/{slug}",
+          bare: "العنوان breatic.ai/studio/{slug}",
+          either: "الصور/الفيديو",
+          amounts: "{used}/{limit}",
+          ratio: "النسبة 9:16/16:9",
+          spaced: "PNG / JPEG",
+          closing: "<b>{name}</b> جديد",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("asks it of no other language", () => {
+    expect(texts({ de: { a: "Adresse: /studio/{slug}" }, ru: { a: "Адрес: /studio/{slug}" }, th: { a: "ที่อยู่ /studio/{slug}" }, "zh-CN": { a: "地址 /studio/{slug}" } })).toEqual([]);
+  });
+});

@@ -242,8 +242,8 @@ describe("CHROMIUM_ARGS", () => {
 });
 
 describe("the fonts a new composition is written with", () => {
-  // Without a family of their own, Thai, Arabic and Ukrainian letters fall to a system font and the package check refuses the page (inner#2466).
-  it("starts from a stage that lists every sans family, and says which one Thai, Arabic and Ukrainian text needs", { timeout: REPORT_WITHIN_MS + 5_000 }, async () => {
+  // Without a family of their own, Thai, Arabic, Turkish and Ukrainian letters fall to a system font and the package check refuses the page (inner#2466).
+  it("starts from a stage that lists every sans family, and says which one Thai, Arabic, Turkish and Ukrainian text needs", { timeout: REPORT_WITHIN_MS + 5_000 }, async () => {
     const keep = `#!/bin/sh\ncp index.html "${join(dir, "seen-index.html")}"\ncp AGENTS.md "${join(dir, "seen-agents.md")}"\nexit 0\n`;
     await runAndReport(await image(await serveFakeCdp("socket_closes"), keep));
 
@@ -262,6 +262,8 @@ describe("the fonts a new composition is written with", () => {
     expect(agents).toMatch(/\bThai text\b[^.]*"Noto Sans Thai"/);
     expect(agents).toMatch(/\bArabic text\b[^.]*"Noto Sans Arabic"/);
     expect(agents).toMatch(/\bUkrainian text\b[^.;,]*"Inter"/);
+    // No other family stands between the word and its own.
+    expect(agents).toMatch(/\bTurkish\b[^.;,"]*"Inter"/);
   });
 });
 

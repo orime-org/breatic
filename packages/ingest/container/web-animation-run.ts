@@ -158,7 +158,7 @@ function instructions(job: WebAnimationRunBody): string {
     `- Text uses only the font families ${families}, weights 100 to 900. Do not use any other font or a generic family alone.`,
     "  Japanese text puts \"Noto Sans JP\" first in its `font-family` list, Traditional Chinese text puts \"Noto Sans TC\"",
     "  first, Korean text needs \"Noto Sans KR\", Thai text needs \"Noto Sans Thai\", Arabic text needs",
-    "  \"Noto Sans Arabic\" and Ukrainian text needs \"Inter\"; each carries characters the other families lack.",
+    "  \"Noto Sans Arabic\", and Turkish and Ukrainian text needs \"Inter\"; each carries characters the other families lack.",
     "- Load nothing: no external scripts, stylesheets, fonts, images, `fetch` or network access of any kind. Draw images",
     "  with inline SVG, CSS or `data:` URIs. No audio or video.",
     "- Write visible text in the language of the request.",

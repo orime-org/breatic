@@ -15,9 +15,15 @@ import type { MessageFormatElement, PluralElement } from "@formatjs/icu-messagef
 /** Stands for an argument, whose text the message does not say. */
 const ARGUMENT = "\uFFFC";
 
+/** Stands for an argument that is a date or a time. */
+const DATE = "\uFFFB";
+
+/** The arguments that carry one. */
+const DATES: ReadonlySet<string> = new Set(["asOf", "date", "expiresAt", "time", "when"]);
+
 /**
- * A message as running text: arguments and branches as {@link ARGUMENT},
- * numbers as a digit, and each branch as a text of its own.
+ * A message as running text: arguments and branches as {@link ARGUMENT} or
+ * {@link DATE}, numbers as a digit, and each branch as a text of its own.
  * @param elements - The parsed message.
  * @returns The texts, the message's own first.
  */
@@ -32,7 +38,7 @@ function runningTexts(elements: readonly MessageFormatElement[]): string[] {
       text += inside;
       branches.push(...nested);
     } else {
-      text += ARGUMENT;
+      text += DATES.has(element.value) ? DATE : ARGUMENT;
       if (element.type === TYPE.select || element.type === TYPE.plural) {
         branches.push(...Object.values(element.options).flatMap((option) => runningTexts(option.value)));
       }
@@ -62,10 +68,13 @@ interface Mark {
 }
 
 /** Words or an argument between straight double quotes. */
-const STRAIGHT_QUOTES = new RegExp(`"[^"]*[\\p{L}${ARGUMENT}][^"]*"`, "u");
+const STRAIGHT_QUOTES = new RegExp(`"[^"]*[\\p{L}${ARGUMENT}${DATE}][^"]*"`, "u");
 
 /** Quoted words in the languages that quote with guillemets. */
 const GUILLEMETS: Mark = { found: STRAIGHT_QUOTES, write: "guillemets" };
+
+/** A date that ends its sentence: written in full it already ends in a full stop (\u0433., \u0440.). */
+const DATE_LAST: Mark = { found: new RegExp(`${DATE}\\.`, "u"), write: "the date earlier in the sentence, since a long date ends in a full stop of its own" };
 
 /** The marks each language writes its own way. */
 const MARKS: Readonly<Record<string, readonly Mark[]>> = {
@@ -74,10 +83,14 @@ const MARKS: Readonly<Record<string, readonly Mark[]>> = {
     { found: /«(?![\u00A0\u202F])|(?<![\u00A0\u202F])»/u, write: "a no-break space inside the guillemets" },
     GUILLEMETS,
   ],
-  ru: [GUILLEMETS],
-  uk: [GUILLEMETS],
+  ru: [GUILLEMETS, DATE_LAST],
+  uk: [GUILLEMETS, DATE_LAST],
   de: [{ found: STRAIGHT_QUOTES, write: "\u201E and \u201C" }, { found: /\u201D/u, write: "\u201E and \u201C" }],
-  ar: [{ found: /\p{Script=Arabic}\s*[,;?]|[,;?]\s*\p{Script=Arabic}/u, write: "the Arabic mark" }],
+  ar: [
+    { found: /\p{Script=Arabic}\s*[,;?]|[,;?]\s*\p{Script=Arabic}/u, write: "the Arabic mark" },
+    // Between Arabic words the slash a path starts with moves to the path's other end.
+    { found: /(?<![^\s(])\/[a-z]/u, write: "\\u200e before the slash" },
+  ],
   th: [{ found: /[\u0E00-\u0E7F]\s*,/u, write: "a space" }],
 };
 
@@ -95,7 +108,7 @@ export function punctuationOf(language: string, message: string): string[] {
   const read = texts.map((text) => text.replace(/https?:\/\/\S+/g, ARGUMENT));
   return marks.flatMap(({ found, write }) => {
     const mark = read.map((text) => found.exec(text)?.[0]).find((one) => one !== undefined);
-    return mark === undefined ? [] : [`reads "${mark.replaceAll(ARGUMENT, "{}")}": write ${write}`];
+    return mark === undefined ? [] : [`reads "${mark.replaceAll(ARGUMENT, "{}").replaceAll(DATE, "{}")}": write ${write}`];
   });
 }
 
