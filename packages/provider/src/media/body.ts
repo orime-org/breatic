@@ -81,9 +81,10 @@ function readAt(body: Record<string, unknown>, path: string): unknown {
  * One param's value as the upstream takes it.
  * @param bound - The param's binding.
  * @param value - Our value.
+ * @param params - The run's params, one of which may decide the spelling (`values_by`).
  * @returns The value to send, or undefined to send nothing.
  */
-function written(bound: ParamBinding, value: unknown): unknown {
+function written(bound: ParamBinding, value: unknown, params: MediaInput["params"]): unknown {
   if (bound.transform === "pronunciation_pairs") {
     const pairs = (Array.isArray(value) ? value : []).map(pronunciationPair).filter((p): p is string => p !== undefined);
     return pairs.length > 0 ? pairs : undefined;
@@ -91,7 +92,8 @@ function written(bound: ParamBinding, value: unknown): unknown {
   if (!isPresent(value) || value === bound.absent_value) return undefined;
   if (bound.item_fields !== undefined && Array.isArray(value)) return value.map((item: unknown) => itemWritten(item, bound.item_fields!));
   const isChoice = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
-  const spelled = converted(isChoice ? (bound.values?.[String(value)] ?? value) : value, bound.as);
+  const spellings = bound.values_by === undefined ? bound.values : bound.values_by.values[String(params[bound.values_by.param])];
+  const spelled = converted(isChoice ? (spellings?.[String(value)] ?? value) : value, bound.as);
   return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown, i: number) => entryOf(bound, item, i + 1)) : spelled;
 }
 
@@ -150,7 +152,7 @@ export function buildBody(binding: MediaBinding, input: MediaInput): Record<stri
       continue;
     }
     const voices = binding.voice_map?.[param];
-    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value);
+    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value, input.params);
     const before = bound.append === true ? readAt(body, bound.field) : undefined;
     if (out !== undefined) writeAt(body, bound.field, Array.isArray(before) && Array.isArray(out) ? [...before, ...out] : out);
   }

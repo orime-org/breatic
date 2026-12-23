@@ -501,25 +501,19 @@ describe("spaceRequestAnswerSchema — the page reads without asking the user (i
   });
 });
 
-describe("canvasPasteSchema — history per result (inner#2329)", () => {
-  const item = (i: number): { node_id: string; kind: "media"; content: string } => ({
-    node_id: "5e2f8c1a-3b4d-4e6f-8a9b-0c1d2e3f4a5b",
-    kind: "media",
-    content: `https://resource-dev.breatic.cc/image/2026-12-01/${i}_18f58aed-b802-4243-a8ea-02d377de9679.png`,
-  });
-  const body = (count: number): unknown => ({
-    project_id: "0b8f9a0e-7c1d-4f7e-9a51-6f0a5c7e1a01",
-    urls: [],
-    pairs: [],
-    history: Array.from({ length: count }, (_, i) => item(i)),
-  });
+// One paste is one request (inner#2467): the body's own byte limits bound it, never a count of what it names.
+describe("canvasPasteSchema — a paste of any number of addresses and copies", () => {
+  const url = (i: number): string => `https://resource-dev.breatic.cc/image/2026-12-01/${i}_18f58aed-b802-4243-a8ea-02d377de9679.png`;
 
-  it("takes one item for each of the four results of a thousand copies", () => {
-    expect(canvasPasteSchema.safeParse(body(4000)).success).toBe(true);
-  });
-
-  it("refuses more than that", () => {
-    expect(canvasPasteSchema.safeParse(body(4001)).success).toBe(false);
+  it("takes every address, pair and history item the copies name", () => {
+    const some = Array.from({ length: 5000 }, (_, i) => url(i));
+    const parsed = canvasPasteSchema.safeParse({
+      project_id: "0b8f9a0e-7c1d-4f7e-9a51-6f0a5c7e1a01",
+      urls: some,
+      pairs: some.map((cover) => ({ url: `${cover}.mp4`, cover })),
+      history: some.map((content) => ({ node_id: "5e2f8c1a-3b4d-4e6f-8a9b-0c1d2e3f4a5b", kind: "media", content })),
+    });
+    expect(parsed.success).toBe(true);
   });
 });
 

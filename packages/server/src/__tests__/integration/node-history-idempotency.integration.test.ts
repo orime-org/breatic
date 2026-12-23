@@ -551,6 +551,33 @@ describe("one history row per content per node (#2186)", () => {
     expect(rows[0]!.created_at.getTime()).toBe(first.entry.createdAt.getTime());
   });
 
+  // inner#2467: a run whose one node takes every result keeps one row for the whole set.
+  it("an upload of any result of a set one row holds adds no row, and another node's does", async () => {
+    const userId = await insertUser("Held In A Set");
+    const projectId = await insertProject(userId);
+    const nodeId = crypto.randomUUID();
+    const url = (n: number): string => `https://cdn.example.com/set-${nodeId}-${String(n)}.png`;
+    const result = (n: number) => ({ content: url(n), coverUrl: null, ...UPLOAD_MEDIA });
+    const run = await nodeHistoryService.recordGenerationSuccess({ media: UPLOAD_MEDIA,
+      projectId,
+      nodeId,
+      userId,
+      content: url(0),
+      taskId: await createTask(userId, projectId),
+      metadata: { results: [0, 1, 2].map((n) => ({ status: "done" as const, result: result(n) })), resultIndex: 0 },
+    });
+
+    for (const n of [0, 1, 2]) {
+      const again = await nodeHistoryService.recordUpload({ projectId, nodeId, userId, content: url(n), media: UPLOAD_MEDIA });
+      expect(again).toMatchObject({ inserted: false, entry: { id: run.id } });
+    }
+    expect((await liveSuccessRows(nodeId)).map((row) => row.content)).toEqual([url(0)]);
+
+    const elsewhere = crypto.randomUUID();
+    expect((await nodeHistoryService.recordUpload({ projectId, nodeId: elsewhere, userId, content: url(2), media: UPLOAD_MEDIA })).inserted).toBe(true);
+    expect((await nodeHistoryService.recordUpload({ projectId, nodeId, userId, content: url(3), media: UPLOAD_MEDIA })).inserted).toBe(true);
+  });
+
   it("a snapshot of words already in the history adds no row", async () => {
     const userId = await insertUser("Same Snapshot");
     const projectId = await insertProject(userId);

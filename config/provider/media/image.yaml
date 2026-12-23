@@ -9,6 +9,7 @@
 # `max` or `min`, `per` line or item). Each binding names the upstream's
 # model id, the field the prompt goes in, and how each of our params is written there: `field` (dots
 # write under nested objects), `values` (our value to the upstream's spelling),
+# `values_by` (that spelling where another param decides it, a table for each of its values),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
 # `item_key` (each list entry wrapped under it, dots nesting it), `item_fixed`
@@ -1149,6 +1150,64 @@ models:
           kind: formula
           base_price: 20000
           formula: ""
+          discount_rate: 100
+  seedream-v5.5-layer-decomposition:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedream-v5.5/layer-decomposition
+        prompt_field: prompt
+        params:
+          image:
+            field: image
+          max_images:
+            field: max_images
+          resolution:
+            field: resolution
+        fixed:
+          output_format: png
+        # Charged on the number asked for, not the number answered.
+        pricing:
+          kind: formula
+          base_price: 600000
+          formula: '{"total_price": 8000 + (resolution = "2k" ? 35000 : 20000) * max_images}'
+          discount_rate: 95
+  seedream-v5.0-lite-edit-sequential:
+    rejects:
+      # `images` holds the source and the references joined to it.
+      - when: $count(images) + max_images > 15
+        reason: 'Seedream 5.0 Lite: "Number of input reference images + number of generated images ≤ 15"'
+        source: https://docs.byteplus.com/docs/en/modelark/image-generation-api.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedream-v5.0-lite/edit-sequential
+        prompt_field: prompt
+        params:
+          # The sizes ByteDance lists for each ratio at each resolution; given no size it makes a square, so auto is
+          # the square of the resolution.
+          aspect_ratio:
+            field: size
+            values_by:
+              param: resolution
+              values:
+                2k: { auto: 2048*2048, "1:1": 2048*2048, "4:3": 2304*1728, "3:4": 1728*2304, "16:9": 2848*1600, "9:16": 1600*2848, "3:2": 2496*1664, "2:3": 1664*2496, "21:9": 3136*1344 }
+                3k: { auto: 3072*3072, "1:1": 3072*3072, "4:3": 3456*2592, "3:4": 2592*3456, "16:9": 4096*2304, "9:16": 2304*4096, "3:2": 3744*2496, "2:3": 2496*3744, "21:9": 4704*2016 }
+                4k: { auto: 4096*4096, "1:1": 4096*4096, "4:3": 4704*3520, "3:4": 3520*4704, "16:9": 5504*3040, "9:16": 3040*5504, "3:2": 4992*3328, "2:3": 3328*4992, "21:9": 6240*2656 }
+          images:
+            field: images
+          max_images:
+            field: max_images
+        drops:
+          reference_images: "*"
+        mentions:
+          images: image {n}
+        fixed:
+          output_format: png
+        pricing:
+          kind: formula
+          base_price: 35000
+          formula: '{"total_price": 35000 * max_images}'
           discount_rate: 100
   clarity-flux-upscaler:
     rejects:

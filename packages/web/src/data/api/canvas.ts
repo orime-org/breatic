@@ -4,6 +4,7 @@
 import type { RetakeLimits } from '@breatic/shared/mini-tools';
 import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
 
+import { NO_CLIENT_TIMEOUT } from '@web/data/api/assets';
 import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
 import { bodyOrTransfer } from '@web/data/upload/transfer-body';
 
@@ -124,7 +125,10 @@ export interface NodeHistoryEntry {
     /** What the run was charged. A generation has one; an upload does not. */
     credits?: number;
     filename?: string;
-    /** A run of several results' cells, on each of its generation rows; a restore brings them back (inner#2037). */
+    /**
+     * Every cell of a run that made several results, on each of its generation rows, or on its one row when one node
+     * of a mini-tool takes them all (inner#2467); a restore brings them back (inner#2037).
+     */
     results?: NodeResultCell[];
     /** This row's cell in `results`. */
     resultIndex?: number;
@@ -369,7 +373,8 @@ export const canvasApi = {
   },
   /**
    * Register what a paste or duplicate brings into this project's Studio and
-   * write each copy's history (inner#1349).
+   * write each copy's history (inner#1349). One paste is one request, whatever it names: the server checks the
+   * Studio's storage once, before it files anything (inner#2467).
    * @param body - The project, the addresses the copies name, and their history.
    * @returns Old address → address in this Studio (null for a cover that could not be filed), and what
    *   this Studio's ledger holds for each address it maps to.
@@ -378,10 +383,7 @@ export const canvasApi = {
    */
   async paste(body: CanvasPasteInput): Promise<CanvasPasteAnswer> {
     // Long text history goes through storage when it is over the request limit (inner#1006).
-    return apiPost<CanvasPasteAnswer>(
-      '/canvas/paste',
-      await bodyOrTransfer(body.project_id, body),
-    );
+    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), NO_CLIENT_TIMEOUT);
   },
 
   listTasks(projectId: string, params: { page?: number; limit?: number } = {}) {

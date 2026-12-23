@@ -719,6 +719,90 @@ describe("a separation whose results are matched by track (inner#2082)", () => {
   });
 });
 
+describe("a mini-tool whose one node takes every result (inner#2467)", () => {
+  const layers = { source: "mini_tool", toolId: "image.layers", model: undefined, params: { image: "https://cdn/in.png", max_images: 17 } };
+  const answer = (count: number): Record<string, unknown> => ({ ...DONE, outputs: Array.from({ length: count }, (_, n) => ({ kind: "url", url: `https://vendor.example/tmp/layer-${n}.png` })) });
+  /** What the last settle handed the node. */
+  const settled = (): Record<string, unknown> => (h.settleTaskForNode.mock.calls.at(-1) as unknown as [unknown, unknown, Record<string, unknown>])[2];
+
+  /** Run the task until every output is registered, then the pickup that completes it. */
+  async function runThrough(): Promise<void> {
+    await pickup(jobOf(layers));
+    for (const key of grantKeys()) await messageFor(key);
+    await pickup(jobOf(layers));
+  }
+
+  it("stores each picture, puts them all on the one node, and charges once", async () => {
+    h.runModelTask.mockResolvedValue(answer(5));
+
+    await runThrough();
+
+    expect(h.issueUploadGrant).toHaveBeenCalledTimes(5);
+    const urls = grantKeys().map((key) => `${OURS}${key}`);
+    expect(settled()).toMatchObject({ outcome: "done", nodeId: "node-1", result: { content: urls[0] } });
+    expect((settled().results as { status: string; result: { content: string } }[]).map((cell) => cell.result.content)).toEqual(urls);
+    expect(h.recordGenerationSuccess).toHaveBeenCalledTimes(1);
+    expect(h.world.requests).toEqual([{ id: "req-1", amount: 2, settled: true }]);
+  });
+
+  it("delivers the same set again when the billed run is delivered again", async () => {
+    h.runModelTask.mockResolvedValue(answer(5));
+    await runThrough();
+    const [first, row] = [structuredClone(settled()), structuredClone(h.recordGenerationSuccess.mock.calls[0])];
+    h.settleTaskForNode.mockClear();
+    h.recordGenerationSuccess.mockClear();
+
+    await pickup(jobOf(layers, 1));
+
+    expect(settled()).toEqual(first);
+    expect(h.recordGenerationSuccess.mock.calls).toEqual([row]);
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.world.requests).toHaveLength(1);
+  });
+
+  it("gives a run that answered one picture that picture alone, with no set", async () => {
+    h.runModelTask.mockResolvedValue(answer(1));
+
+    await runThrough();
+
+    expect(settled()).toMatchObject({ outcome: "done", result: { content: `${OURS}${grantKeys()[0]}` } });
+    expect(settled()).not.toHaveProperty("results");
+  });
+
+  it("fails a run that answered no picture, with no charge", async () => {
+    h.runModelTask.mockResolvedValue(answer(0));
+
+    const result = await pickup(jobOf(layers));
+
+    expect(result).toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
+    expect(h.world.row.errorMessage).toBe("no_result");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+  });
+
+  it("whatever number of pictures comes back, keeps them all and one history row carrying the whole charge", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 2, max: 40 }), async (count) => {
+        h.world.row = { ...h.world.row, status: "running", billedAt: null, billedCredits: null, providerResultUrl: null, errorMessage: null, result: null };
+        h.world.grants.clear();
+        h.world.assets.clear();
+        h.world.requests.length = 0;
+        ingest.created.clear();
+        h.recordGenerationSuccess.mockClear();
+        h.runModelTask.mockResolvedValue(answer(count));
+
+        await runThrough();
+
+        expect(settled().results).toHaveLength(count);
+        expect(h.recordGenerationSuccess).toHaveBeenCalledTimes(1);
+        const [written] = h.recordGenerationSuccess.mock.calls[0] as unknown as [{ metadata: { credits: number } }];
+        expect(written.metadata.credits).toBe(h.world.row.billedCredits);
+        expect(h.world.requests.map((request) => request.amount)).toEqual([h.world.row.billedCredits]);
+      }),
+      { numRuns: 20 },
+    );
+  });
+});
+
 describe("opening the output grants", () => {
   it("opens one grant per output the task writes, lasting until the task's deadline, and records them in order", async () => {
     // A canvas generation writes one output; whatever else the vendor answered is not stored.

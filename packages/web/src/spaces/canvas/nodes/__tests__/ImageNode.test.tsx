@@ -56,6 +56,11 @@ describe('ImageNode', () => {
     ).toBe('https://e.com/x.jpg');
   });
 
+  it('lays the picture on the transparency checkerboard, so a transparent one reads as such', () => {
+    renderWithTooltips(<ImageNode data={{ content: 'https://e.com/layer.png', handling: false }} />);
+    expect(screen.getByTestId('image-node-img').style.backgroundImage).toContain('repeating-conic-gradient');
+  });
+
   // The media must not touch the shell's 1px border: with no inset the image
   // edge and the border line merge into one, and the node's boundary stops
   // reading as a boundary (user 2026-07-29). The hover preview card already

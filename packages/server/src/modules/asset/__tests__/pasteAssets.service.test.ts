@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const repo = vi.hoisted(() => ({
   findByStorageKeys: vi.fn(),
   findLiveByStorageKey: vi.fn(),
-  findByStudioAndHash: vi.fn(),
-  findCoverUrlOf: vi.fn(),
-  registerWithDedup: vi.fn(),
+  findByStudioAndHashes: vi.fn(),
+  findCoversOf: vi.fn(),
+  registerManyWithDedup: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -25,12 +25,15 @@ vi.mock("@breatic/domain", () => ({
   assetService: { resolveOwnerStudioId: async () => "studio-target" },
   ingestReportService: { settleDedupedCover: vi.fn() },
   materialFacts: async () => new Map(),
-  nodeHistoryService: { recordSnapshot: vi.fn(), recordUpload: vi.fn() },
+  nodeHistoryService: { recordCopies: vi.fn() },
 }));
 vi.mock("@server/modules/asset/storageQuota.service.js", () => ({ assertStudioStorageAllowance: vi.fn() }));
 
 import { nodeHistoryService } from "@breatic/domain";
+import { logger } from "@breatic/core";
+
 import { pasteAssets } from "@server/modules/asset/pasteAssets.service.js";
+import { assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 
 /**
  * An asset row as the repository returns it.
@@ -57,11 +60,11 @@ function row(key: string, kind: "image" | "video"): Record<string, unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   repo.findLiveByStorageKey.mockResolvedValue(null);
-  repo.findByStudioAndHash.mockResolvedValue(null);
-  repo.findCoverUrlOf.mockResolvedValue(null);
-  repo.registerWithDedup.mockImplementation(async (input: { storageKey: string; fileUrl: string }) => ({
+  repo.findByStudioAndHashes.mockResolvedValue(new Map());
+  repo.findCoversOf.mockResolvedValue(new Map());
+  repo.registerManyWithDedup.mockImplementation(async (_studio: string, inputs: { storageKey: string; fileUrl: string }[]) => inputs.map((input) => ({
     asset: { ...row(input.storageKey, "image"), id: `new-${input.storageKey}`, fileUrl: input.fileUrl },
-  }));
+  })));
   repo.findByStorageKeys.mockResolvedValue(
     new Map([
       ["a.png", { asset: row("a.png", "image"), cover: null }],
@@ -72,7 +75,7 @@ beforeEach(() => {
 });
 
 describe("pasteAssets", () => {
-  it("reads every address of a paste from the ledger in one lookup", async () => {
+  it("reads every address of a paste from the ledger in one lookup, checks the storage once and files them in batches", async () => {
     const answer = await pasteAssets({
       projectId: "project-1",
       userId: "user-1",
@@ -86,6 +89,14 @@ describe("pasteAssets", () => {
       new Set(["a.png", "b.png", "v.mp4"]),
     );
     expect(repo.findLiveByStorageKey).not.toHaveBeenCalled();
+    expect(repo.findByStudioAndHashes.mock.calls).toEqual([["studio-target", ["hash-a.png", "hash-b.png", "hash-v.mp4", "hash-v.mp4.cover.jpg"]]]);
+    expect(assertStudioStorageAllowance).toHaveBeenCalledTimes(1);
+    // The covers, then the videos pointing at them, then everything else.
+    expect(repo.registerManyWithDedup.mock.calls.map(([, inputs]) => (inputs as { storageKey: string; coverAssetId?: string }[]).map((each) => [each.storageKey, each.coverAssetId]))).toEqual([
+      [["v.mp4.cover.jpg", undefined]],
+      [["v.mp4", "new-v.mp4.cover.jpg"]],
+      [["a.png", undefined], ["b.png", undefined]],
+    ]);
     expect(answer.map).toEqual({
       "https://cdn.test/a.png": "https://cdn.test/a.png",
       "https://cdn.test/b.png": "https://cdn.test/b.png",
@@ -96,8 +107,8 @@ describe("pasteAssets", () => {
 
   it("answers a video's cover with the live cover its copy in the target Studio already has", async () => {
     const hit = { ...row("v.mp4", "video"), id: "hit-video", studioId: "studio-target" };
-    repo.findByStudioAndHash.mockImplementation(async (_studio: string, hash: string) => (hash === "hash-v.mp4" ? hit : null));
-    repo.findCoverUrlOf.mockResolvedValue("https://cdn.test/standing-cover.jpg");
+    repo.findByStudioAndHashes.mockResolvedValue(new Map([["hash-v.mp4", hit]]));
+    repo.findCoversOf.mockResolvedValue(new Map([["hit-video", { ...row("standing-cover.jpg", "image"), id: "standing-cover" }]]));
 
     const answer = await pasteAssets({
       projectId: "project-1",
@@ -107,8 +118,18 @@ describe("pasteAssets", () => {
       history: [],
     });
 
-    expect(repo.findCoverUrlOf).toHaveBeenCalledWith(hit);
+    expect(repo.findCoversOf).toHaveBeenCalledWith([hit]);
     expect(answer.map["https://cdn.test/v.mp4.cover.jpg"]).toBe("https://cdn.test/standing-cover.jpg");
+  });
+
+  it("logs the failure of the covers' batch and still files each cover on its own", async () => {
+    const failure = new Error("deadlock detected");
+    repo.registerManyWithDedup.mockRejectedValueOnce(failure);
+
+    const answer = await pasteAssets({ projectId: "project-1", userId: "user-1", urls: ["https://cdn.test/v.mp4"], pairs: [], history: [] });
+
+    expect(vi.mocked(logger.error).mock.calls).toEqual([[{ err: failure, studioId: "studio-target", covers: 1 }, "paste_cover_batch_failed"]]);
+    expect(answer.map["https://cdn.test/v.mp4.cover.jpg"]).toBe("https://cdn.test/v.mp4.cover.jpg");
   });
 
   // inner#2410 design 5.4: a pasted draft's history row says it is a draft, as the row the worker wrote did.
@@ -125,7 +146,8 @@ describe("pasteAssets", () => {
       ] as never,
     });
 
-    const calls = vi.mocked(nodeHistoryService.recordUpload).mock.calls.map(([entry]) => entry as { content: string; metadata?: Record<string, unknown> });
+    expect(nodeHistoryService.recordCopies).toHaveBeenCalledTimes(1);
+    const calls = vi.mocked(nodeHistoryService.recordCopies).mock.calls[0]![0].copies;
     expect(calls.map((entry) => entry.content)).toEqual(["https://cdn.test/v.mp4", "https://cdn.test/a.png"]);
     expect(calls[0]?.metadata?.draft).toEqual(draft);
     expect(calls[1]?.metadata?.draft).toBeUndefined();

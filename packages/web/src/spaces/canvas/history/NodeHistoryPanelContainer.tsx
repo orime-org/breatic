@@ -171,6 +171,8 @@ function OpenNodeHistoryPanel({
         ? (hostNode.data.content ?? null)
         : null;
 
+  const holdsSet = hostNode !== undefined && 'results' in hostNode.data && hostNode.data.results !== undefined;
+
   // How many runs on this node have reached an end. A run that finishes
   // while the panel is open may have written a row the list knows nothing
   // about (a failure, or a result the history did not hold yet), and
@@ -188,8 +190,8 @@ function OpenNodeHistoryPanel({
 
   const history = useNodeHistory(nodeId, projectId, settledRuns);
   const currentId = React.useMemo(
-    () => currentEntryId(history.entries, currentContent),
-    [history.entries, currentContent],
+    () => currentEntryId(history.entries, currentContent, holdsSet),
+    [history.entries, currentContent, holdsSet],
   );
   // A task row's View names an entry that may sit on a page not loaded yet
   // (inner#888 §7.7): pages are fetched until it shows up or none are left.

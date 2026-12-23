@@ -49,7 +49,7 @@ interface ParamOptionGroupProps {
 }
 
 /** Tailwind needs each grid class written out whole to generate it. */
-const GRID_COLUMNS = { 4: 'grid-cols-4' } as const;
+const GRID_COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
 
 /**
  * How one option button looks, in every params popover and in the camera
@@ -153,7 +153,7 @@ export function ParamOptionGroup({
             aria-disabled={onLocked === undefined ? undefined : true}
             disabled={option.disabled}
             onClick={() => (onLocked === undefined ? onSelect(option.value) : onLocked())}
-            className={cn(PARAM_OPTION_CLASS, stack && 'justify-start text-left', even && !stack && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
+            className={cn(PARAM_OPTION_CLASS, stack && 'justify-start text-left', even && !stack && columns === undefined && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
           >
             {option.label}
           </Button>

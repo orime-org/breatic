@@ -45,9 +45,10 @@ const NODES = [
 /**
  * Mount the container in a REAL ReactFlow (NodeToolbar renders its children only
  * when the host node exists in the flow) + a QueryClientProvider.
+ * @param nodes - The canvas's nodes as the container reads them.
  * @returns The render result.
  */
-function mount(): ReturnType<typeof render> {
+function mount(nodes = NODES): ReturnType<typeof render> {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -59,7 +60,7 @@ function mount(): ReturnType<typeof render> {
           edges={[]}
         >
           <NodeHistoryPanelContainer
-            nodes={NODES}
+            nodes={nodes}
             projectId='p'
             spaceId='s'
             onRestore={vi.fn()}
@@ -93,6 +94,30 @@ function entry(id: string): NodeHistoryEntry {
     createdAt: '2026-07-21T00:00:00.000Z',
   };
 }
+
+// inner#2467: a node left with one picture of a set needs the way back to the others.
+describe('NodeHistoryPanelContainer — the row of a set', () => {
+  it.each([
+    { holds: 'holds the set', results: true, restores: 0 },
+    { holds: 'holds one of its pictures alone', results: false, restores: 1 },
+  ])('offers $restores restore(s) while the node $holds', async ({ results, restores }) => {
+    const cells = ['a.png', 'b.png'].map((content) => ({
+      status: 'done', result: { content, width: 1, height: 1, mimeType: 'image/png', size: 1 },
+    }));
+    vi.mocked(canvasApi.fetchLimits).mockResolvedValue({ nodeHistoryPageSize: 20 } as never);
+    vi.mocked(canvasApi.listNodeHistory).mockResolvedValue({
+      entries: [{ ...entry('a'), metadata: { results: cells } }], total: 1,
+    } as never);
+    canvasSessions.of('').setState({ panelHostId: null, panelKind: null, pickSession: null });
+    mount([{ id: 'target', type: 'image', data: { content: 'a.png', ...(results && { results: cells }) } }] as never);
+    act(() => {
+      canvasSessions.of('').getState().openHistoryPanel('target');
+    });
+
+    expect(await screen.findAllByTestId('node-history-row')).toHaveLength(1);
+    expect(screen.queryAllByTestId('node-history-restore')).toHaveLength(restores);
+  });
+});
 
 describe('NodeHistoryPanelContainer loading UX — C hybrid (#1812, user 2026-07-22)', () => {
   beforeEach(() => {

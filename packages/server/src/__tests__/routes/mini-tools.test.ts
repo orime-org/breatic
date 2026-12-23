@@ -94,6 +94,18 @@ const RESTYLE = {
     style_images: { fill: "canvas", accepts: "image", type: "list", max_items: 3, optional: true },
   },
 };
+// inner#2467: the group edit, whose ratio the user may pick and whose references are optional.
+const SERIES = {
+  name: "seedream-v5.0-lite-edit-sequential",
+  takes_prompt: true,
+  params: {
+    images: LIST_IMAGES,
+    reference_images: { fill: "canvas", accepts: "image", type: "list", max_items: 9, optional: true, joins: "images" },
+    max_images: { fill: "tool", default: 4, min: 1, max: 14, step: 1 },
+    aspect_ratio: { fill: "tool", values: ["auto", "1:1", "2:3", "3:2", "16:9"], default: "auto", absent_value: "auto" },
+    resolution: { fill: "tool", values: ["2k", "3k", "4k"], default: "2k" },
+  },
+};
 const QUICK_EDIT = { name: "nano-banana-2-quick-edit", takes_prompt: true, params: { images: LIST_IMAGES } };
 const VOCALS = {
   name: "vocal-remover",
@@ -163,7 +175,7 @@ describe("POST /mini-tools", () => {
       keyFromUrl: (url: string) => (url.startsWith("https://assets.example.com/") ? url.slice(27) : null),
     });
     vi.mocked(modelCatalog.getModelCatalog).mockReturnValue({
-      image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, QUICK_EDIT, NATURAL, LOSSLESS],
+      image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, SERIES, QUICK_EDIT, NATURAL, LOSSLESS],
       video: [CREATIVE],
       audio: [VOCALS, STEMS],
       tts: [],
@@ -361,6 +373,37 @@ describe("POST /mini-tools", () => {
     await post({ tool: "image.relight", node_ids: [NODE_A], source: { url: "https://assets.example.com/i/a.png" } });
     expect(mocks.taskService.create.mock.calls[0]?.[5]).toMatchObject({ aspect_ratio: "2:3" });
     expect(mocks.taskService.create.mock.calls[1]?.[5]).toMatchObject({ aspect_ratio: "auto" });
+  });
+
+  describe("a group edit (inner#2467)", () => {
+    const SOURCE = "https://assets.example.com/i/a.png";
+    const sized = { url: SOURCE, width: 768, height: 1152 };
+    const run = (over: Record<string, unknown>): Promise<Response> => post({ tool: "image.series", node_ids: [NODE_A], source: sized, prompt: "four seasons", ...over });
+    const recorded = (): unknown => mocks.taskService.create.mock.calls.at(-1)?.[5];
+
+    it("keeps the ratio the user picked, and takes the source's nearest when none was", async () => {
+      await run({ params: { aspect_ratio: "16:9" } });
+      expect(recorded()).toMatchObject({ aspect_ratio: "16:9" });
+      await run({ params: { aspect_ratio: "auto" } });
+      expect(recorded()).toMatchObject({ aspect_ratio: "2:3" });
+      await run({ params: {} });
+      expect(recorded()).toMatchObject({ aspect_ratio: "2:3" });
+      await run({ params: { aspect_ratio: "auto" }, source: { url: SOURCE } });
+      expect(recorded()).toMatchObject({ aspect_ratio: "auto" });
+    });
+
+    it("keeps the source apart from the references, and runs with none", async () => {
+      const references = ["https://assets.example.com/i/r1.png", "https://assets.example.com/i/r2.png"];
+      expect((await run({ slots: { references: references.map((url) => ({ url })) } })).status).toBe(201);
+      expect(recorded()).toMatchObject({ images: [SOURCE], reference_images: references });
+      expect((await run({})).status).toBe(201);
+      expect(recorded()).toMatchObject({ images: [SOURCE] });
+    });
+
+    it("refuses a ratio the model does not offer", async () => {
+      expect((await run({ params: { aspect_ratio: "5:1" } })).status).toBe(400);
+      expect(mocks.taskService.create).not.toHaveBeenCalled();
+    });
   });
 
   it("records no ratio on a tool that does not declare one", async () => {

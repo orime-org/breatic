@@ -61,6 +61,11 @@ const paramSchema = z.strictObject({
   field: z.string().min(1),
   /** Our value to the upstream's spelling. */
   values: z.record(z.string(), choice).optional(),
+  /**
+   * Our value to the upstream's spelling where another param decides it: for each value of `param`, the spelling of each
+   * of ours (a ratio and a resolution sent as one size). The param that decides is sent by this and needs no binding.
+   */
+  values_by: z.strictObject({ param: z.string().min(1), values: z.record(z.string(), z.record(z.string(), choice)) }).optional(),
   as: conversion.optional(),
   /** The only values of ours this upstream takes; any other keeps it out of the candidates. */
   supported: z.array(choice).optional(),
@@ -768,6 +773,32 @@ export function droppedValues(drop: NonNullable<MediaBinding["drops"]>[string] |
 }
 
 /**
+ * The problems with a param whose spelling another param decides (`values_by`): the deciding param exists, and the table
+ * holds every pair of offered values, none missing and none of a value neither param offers.
+ * @param at - The model and upstream, to name the binding by.
+ * @param param - The param.
+ * @param bound - Its binding.
+ * @param params - The model's catalog params.
+ * @returns The problem lines.
+ */
+function valuesByProblems(at: string, param: string, bound: ParamBinding, params: CatalogShape["models"][number]["params"]): string[] {
+  if (bound.values_by === undefined) return [];
+  const { param: decider, values: table } = bound.values_by;
+  if (params[decider] === undefined) return [`${at} spells "${param}" by param "${decider}", which the model does not have`];
+  const deciding = (params[decider].values ?? []).map(String);
+  const spelled = (params[param]?.values ?? []).map(String).filter((value) => value !== String(bound.absent_value));
+  const problems = Object.keys(table).filter((by) => !deciding.includes(by)).map((by) => `${at} spells "${param}" for value "${by}" of "${decider}", which the param does not offer`);
+  for (const by of deciding) {
+    const row = table[by] ?? {};
+    problems.push(
+      ...spelled.filter((value) => row[value] === undefined).map((value) => `${at} has no spelling of value "${value}" of "${param}" for value "${by}" of "${decider}"`),
+      ...Object.keys(row).filter((value) => !spelled.includes(value)).map((value) => `${at} spells value "${value}" of "${param}", which the param does not offer`),
+    );
+  }
+  return problems;
+}
+
+/**
  * The problems with how one binding covers a model's params: each param bound or dropped exactly once, offered values only,
  * item sub-fields the catalog item has, and a voice map wherever a reseller takes our voices.
  * @param model - The model.
@@ -787,10 +818,13 @@ function coverageProblems(model: string, binding: MediaBinding, params: CatalogS
   for (const step of binding.extra_steps ?? []) {
     if (step.for_param !== undefined && params[step.for_param] === undefined) problems.push(`${at} has a ${step.kind} step for param "${step.for_param}", which the model does not have`);
   }
+  // A param that decides another's spelling is sent by it.
+  const deciders = new Set(Object.values(binding.params ?? {}).flatMap((p) => (p.values_by === undefined ? [] : [p.values_by.param])));
+  for (const [param, bound] of Object.entries(binding.params ?? {})) problems.push(...valuesByProblems(at, param, bound, params));
   for (const [param, declared] of Object.entries(params)) {
     const bound = binding.params?.[param];
     const dropped = binding.drops?.[param];
-    if (bound === undefined && dropped === undefined && param !== chooser) problems.push(`${at} neither binds nor drops param "${param}"`);
+    if (bound === undefined && dropped === undefined && param !== chooser && !deciders.has(param)) problems.push(`${at} neither binds nor drops param "${param}"`);
     if (bound !== undefined && dropped !== undefined) problems.push(`${at} both binds and drops param "${param}"`);
     const offered = declared.values === undefined ? undefined : new Set(declared.values.map(String));
     for (const value of [...(bound?.supported ?? []), ...(droppedValues(dropped) ?? [])]) {

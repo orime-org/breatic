@@ -34,10 +34,9 @@ interface NodeHeaderProps {
  *
  * `full` is for a header with that line to itself: a long name runs on to
  * 256px and truncates there, 32px short of the 288px node. `shared` stops
- * further short,
- * because the resolution badge hangs at the same line's right end and the two
- * are separately anchored — neither reserves space from the other, so without
- * a stop the name's tail is drawn over the digits.
+ * further short, because the resolution badge sits at the same line's right
+ * end and leaves the line when the name takes its room: with the stop, both
+ * show at 100% however long the name is.
  *
  * Where it stops comes off the widest badge rather than a guess. Measured in
  * the app's own Inter 12px: `7680×4320` is 75.03px, and a four-digit-square

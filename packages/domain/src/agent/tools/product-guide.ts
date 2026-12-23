@@ -1000,7 +1000,7 @@ export function renderProductGuide(): string {
     "Apart from that placeholder, a running, failed or expired task changes nothing on the node, which keeps " +
       "showing what it holds, or its empty look; what its tasks did is in the column of task icons described under Generating. A picture or " +
       "video node shows its width × " +
-      "height just outside its top-right corner. Video and sound nodes have their own play, time and volume " +
+      "height just outside its top-right corner, on the line its name is on; zoomed out until the two do not fit side by side, it is left out. Video and sound nodes have their own play, time and volume " +
       "controls. Hovering a picture or video node shows a full-screen button (two arrows pointing out to " +
       "opposite corners) over the top-right corner of the picture; it opens the picture or video large over a " +
       "dark backdrop, a video going on from where it was, and an X at the top right of the screen, Escape or " +
@@ -1047,7 +1047,11 @@ export function renderProductGuide(): string {
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
       "with a blank one of that size and colour, and the X closes the panel without a change.",
-    `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once, ` +
+    `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
+      `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
+      "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
+      "as the node has the row of small pictures under it. While the node holds just one of those pictures, " +
+      "that entry is not marked as the current one, and restoring it brings back all of them), " +
       `whether it came from a generation, an upload or a snapshot, each marked ${quoted(t("canvas.history.typeGeneration"))}, ` +
       `${quoted(t("canvas.history.typeUpload"))} or ${quoted(t("canvas.history.typeSnapshot"))}, and a result a ` +
       `mini-tool made marked with the tool's name instead; the one it ` +
@@ -1266,11 +1270,11 @@ export function renderProductGuide(): string {
       "price per request the count needs; a failed result is not charged. After a run of more than one, the node shows the " +
       "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
       "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
-      "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
-      "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
+      "clicking one puts it on the node, which connected nodes then use. The row is hidden when zoomed out too far " +
+      "to click and while a panel is open on the node. When two or more succeeded, the square right of the first row, whose " +
       `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
-      `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT")}- and ` +
-      "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
+      `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}- and ` +
+      "the node's name, a line from the node to each. Each press makes another such group further right; one " +
       "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
@@ -1517,8 +1521,9 @@ export function renderProductGuide(): string {
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
       "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
       "estimate is the 480p one. A node showing a draft has " +
-      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
-      `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
+      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} above its top-right corner, on the line its name is on, ` +
+      `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished ` +
+      "(left out while the node is zoomed out too narrow for it); " +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
       `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
       `the title (${finalResolutions}), shows the estimate and ` +
@@ -1769,6 +1774,12 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.image.extract.label"))} cuts one thing out of a picture onto a transparent background: its box ` +
       "takes what to cut out, and left empty it cuts out the main subject; " +
       `${quoted(t("canvas.generatePanel.param.force_background_removal"))} and ${quoted(t("canvas.generatePanel.param.autocrop"))} are switches. ` +
+      `${quoted(t("canvas.miniTool.image.layers.label"))} takes a flat picture apart into its base and its layers, each layer cropped to ` +
+      "what it holds on a transparent background: its box says how to divide the picture and can be left empty, " +
+      `${quoted(t("canvas.miniTool.image.layers.count"))} is the most it makes, from 2 to 100, which is what the price goes by, and ` +
+      `${quoted(t("canvas.generatePanel.param.resolution"))} sets the size. All of them land on one new node ` +
+      "with the row of small pictures a run of more than one result has (see the Generating section), here eight to a row " +
+      "and scrolling past three rows; nothing records where a layer sat in the picture. " +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
       "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
       "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
@@ -1797,7 +1808,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.param.quality"))}. ${quoted(t("canvas.miniTool.image.quickEdit.label"))} has ` +
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
-      `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
+      `can be left empty. ${quoted(t("canvas.miniTool.image.series.label"))} makes several pictures that belong together from this one: its box, ` +
+      "which must be filled, says what each shows; reference pictures, up to nine, can be picked from the canvas; " +
+      `${quoted(t("canvas.generatePanel.param.max_images"))} goes up to 14, one fewer for each reference picked; then ` +
+      `${quoted(t("canvas.generatePanel.param.aspect_ratio"))}, where ${modelValueName("Same as source")} keeps the nearest shape to this picture's, and ` +
+      `${quoted(t("canvas.generatePanel.param.resolution"))}. They land on one new node together, as the layers of ` +
+      `${quoted(t("canvas.miniTool.image.layers.label"))} do. ` +
+      `${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.vocals"))} makes two new nodes, ${quoted(t("canvas.miniTool.audio.separate.variant.stems"))} three, ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.suno_vocals"))} two and ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.suno_instruments"))} twelve, one for each instrument group, a group the song does not use arriving as a near-silent ` +

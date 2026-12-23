@@ -57,6 +57,8 @@ interface ModelParamControlsProps {
    * passes the params its tool lists (inner#888 §5).
    */
   controls?: readonly ModelControl[];
+  /** The message keys of names a mini-tool gives its params in place of the panel's own, by param (inner#2467). */
+  labelKeys?: Readonly<Record<string, string>>;
   /** Said after an Auto value's name, when something else decides it (a light reference). */
   autoNote?: string;
   /** Whether option groups share their width evenly, as a mini-tool panel lays them (inner#1304). */
@@ -110,6 +112,7 @@ function asTimes(value: number): string {
  * @param root0.include - Which controls to draw.
  * @param root0.subjectUrl - The first image the model is sent.
  * @param root0.controls - The controls to draw in place of the model's own.
+ * @param root0.labelKeys - The message keys of names given in place of the panel's own.
  * @param root0.autoNote - Said after an Auto value's name.
  * @param root0.evenOptions - Whether option groups share their width evenly.
  * @param root0.inline - Whether choices and whole numbers sit on one row with their names.
@@ -127,6 +130,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   include,
   subjectUrl,
   controls: given,
+  labelKeys,
   autoNote,
   evenOptions = false,
   locked,
@@ -169,7 +173,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
           <div key={control.name} data-testid='generate-relaxed-moderation-section' className={index > 0 ? 'border-t border-border pt-3' : undefined}>
             <ModelControlRow
               control={control}
-              label={t(`canvas.generatePanel.param.${control.name}`)}
+              label={t(labelKeys?.[control.name] ?? `canvas.generatePanel.param.${control.name}`)}
               shown={value[control.name]}
               customShown={undefined}
               onChange={onChange}
@@ -185,7 +189,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
           <ModelControlRow
             key={control.name}
             control={control}
-            label={t(`canvas.generatePanel.param.${control.name}`)}
+            label={t(labelKeys?.[control.name] ?? `canvas.generatePanel.param.${control.name}`)}
             shown={value[control.name]}
             customShown={control.kind === 'swatches' && control.custom !== undefined ? value[control.custom] : undefined}
             onChange={onChange}
@@ -357,6 +361,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           testIdPrefix={`${prefix}-option`}
           even={even}
           stack={control.stack === true}
+          columns={control.columns}
           onLocked={lockNotice(lockedReason)}
           note={lockedNote}
         />

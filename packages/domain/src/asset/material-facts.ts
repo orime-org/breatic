@@ -12,7 +12,7 @@
 
 import { getStorageAdapter } from "@breatic/core";
 import type { NodeMediaFields, StudioAssetEntity } from "@breatic/shared";
-import { findCoverUrlOf, findLiveByKeyInStudio } from "@domain/asset/asset.repo.js";
+import { findCoversOf, findLiveByKeysInStudio } from "@domain/asset/asset.repo.js";
 
 /** What the registration behind one material address says. */
 export interface MaterialFacts {
@@ -44,15 +44,20 @@ export type MaterialTable = ReadonlyMap<string, MaterialFacts | "missing">;
 export async function materialFacts(studioId: string, urls: readonly string[]): Promise<MaterialTable> {
   const storage = await getStorageAdapter();
   const table = new Map<string, MaterialFacts | "missing">();
-  for (const url of new Set(urls)) {
+  const keys = new Map([...new Set(urls)].flatMap((url) => {
     const key = storage.keyFromUrl(url);
-    if (key === null) continue;
-    const row = await findLiveByKeyInStudio(studioId, key);
-    if (row === null) {
+    return key === null ? [] : [[url, key] as const];
+  }));
+  if (keys.size === 0) return table;
+  const rows = await findLiveByKeysInStudio(studioId, [...new Set(keys.values())]);
+  const covers = await findCoversOf([...rows.values()]);
+  for (const [url, key] of keys) {
+    const row = rows.get(key);
+    if (row === undefined) {
       table.set(url, "missing");
       continue;
     }
-    const coverUrl = await findCoverUrlOf(row);
+    const coverUrl = covers.get(row.id)?.fileUrl ?? null;
     table.set(url, {
       kind: row.kind,
       media: {

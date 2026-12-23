@@ -470,6 +470,16 @@ describe('controlsForKeys with a stack display', () => {
   });
 });
 
+// inner#2467: a choice of nine keeps its last option as wide as the others.
+describe('controlsForKeys with a thirds display', () => {
+  it('lays the choice in three columns', () => {
+    const series = model({ aspect_ratio: { description: '', values: ['1:1', '21:9'], default: '1:1', fill: 'tool' } });
+    expect(controlsForKeys(series, ['aspect_ratio'], { aspect_ratio: 'thirds' })).toEqual([
+      { kind: 'choice', name: 'aspect_ratio', options: [{ value: '1:1', label: '1:1' }, { value: '21:9', label: '21:9' }], columns: 3 },
+    ]);
+  });
+});
+
 // inner#2441: an upscale factor reads as times.
 describe('controlsForKeys with a times display', () => {
   it('carries the display onto the range', () => {
