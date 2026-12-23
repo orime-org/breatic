@@ -908,6 +908,7 @@
       "limitReached": "Recording stopped at the {minutes, number}-minute limit.",
       "unplugged": "The microphone disconnected. Everything before that was kept.",
       "held": "Use or discard the recording first.",
+      "using": "The recording is being put into the node.",
       "discardTitle": "Discard this recording?",
       "discardBody": "It is not in the node yet and cannot be recovered.",
       "keep": "Keep",

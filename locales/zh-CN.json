@@ -886,6 +886,7 @@
       "limitReached": "到了 {minutes, number} 分钟上限，录音已停止。",
       "unplugged": "麦克风断开了，断开前录的都在。",
       "held": "先使用或放弃这段录音。",
+      "using": "正在把录音放进节点。",
       "discardTitle": "放弃这段录音？",
       "discardBody": "录音还没有放进节点，放弃后找不回来。",
       "keep": "保留",

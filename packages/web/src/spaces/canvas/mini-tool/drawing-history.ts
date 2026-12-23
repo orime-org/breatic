@@ -18,11 +18,11 @@ import type { DrawingDraft } from '@web/stores/drawing-draft';
  * canvas's to act on.
  * @param session - The canvas session, read when the command arrives.
  * @param action - Undo or redo.
- * @returns `drawing` when it was taken here, `recording` when an unused recording stops it, `canvas` when the canvas acts on it.
+ * @returns `drawing` when it was taken here, `recording` when an unused recording stops it and `using` when one on its way into its node does, `canvas` when the canvas acts on it.
  */
-export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'recording' | 'canvas' {
+export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'recording' | 'using' | 'canvas' {
   // Undoing past the node would take the recording with it.
-  if (session.recordingHold !== 'none') return 'recording';
+  if (session.recordingHold !== 'none') return session.recordingHold === 'using' ? 'using' : 'recording';
   const draft = session.miniTool;
   if (draft?.drawing == null) return 'canvas';
   if (draft.exporting) return 'drawing';

@@ -476,6 +476,15 @@ export interface CanvasSessionState {
  */
 export type RecordingHold = 'none' | 'starting' | 'unsaved' | 'using';
 
+/**
+ * The node with a recording the user has neither used nor discarded.
+ * @param session - The canvas's session.
+ * @returns The node's id, or null; null too once the recording is on its way into the node.
+ */
+export function unusedRecordingNode(session: CanvasSessionState): string | null {
+  return session.recordingHold === 'starting' || session.recordingHold === 'unsaved' ? session.panelHostId : null;
+}
+
 /** One canvas's session store. */
 export type CanvasSessionStore = StoreApi<CanvasSessionState>;
 

@@ -389,7 +389,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { readSpaceViewport, writeSpaceViewport } from '@web/lib/project-tabs-storage';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
-import { miniToolOpenOn } from '@web/stores/canvas-session';
+import { miniToolOpenOn, unusedRecordingNode } from '@web/stores/canvas-session';
 
 /**
  * File-picker `accept` per modality for the empty-node double-click /
@@ -661,9 +661,9 @@ function CanvasSpaceInner({
   const sessionStore = useCanvasSessionStore();
   // Says why a deletion was refused: the recording a node is being held for, or the gate that stopped it.
   const warnBlockedDeletion = React.useCallback((reason: NodeGateReason, asked: readonly { id: string }[]): void => {
-    const { recordingHold, panelHostId: host } = sessionStore.getState();
+    const unused = unusedRecordingNode(sessionStore.getState());
     // Deleting a Group names its members too.
-    const recording = reason === 'handling' && recordingHold !== 'none' && asked.some((node) => node.id === host);
+    const recording = reason === 'handling' && asked.some((node) => node.id === unused);
     warnNodeGate(t(recording ? 'canvas.record.held' : NODE_GATE_TOAST_KEY[reason]));
   }, [sessionStore, t]);
   const flowNodes = useStoreOf(graphStore, (s) => s.flowNodes);
@@ -1141,6 +1141,7 @@ function CanvasSpaceInner({
       event.preventDefault();
       const owner = routeHistoryCommand(session, action);
       if (owner === 'recording') warnNodeGate(t('canvas.record.held'));
+      if (owner === 'using') warnNodeGate(t('canvas.record.using'));
       if (owner !== 'canvas') return;
       if (action === 'undo') undo();
       else redo();
@@ -2743,15 +2744,12 @@ function CanvasSpaceInner({
      * @param readers - What reads its nodes.
      * @returns The canvas now.
      */
-    const canvasNow = (readers: NodeReaders): CanvasNow => {
-      const { recordingHold, panelHostId } = sessionStore.getState();
-      return {
-        graph: readCanvasGraph(projectId, spaceId),
-        readers,
-        busy: new Set(Object.keys(useSpaceOperationsStore.getState().operations[spaceId] ?? {})),
-        recording: recordingHold === 'none' ? null : panelHostId,
-      };
-    };
+    const canvasNow = (readers: NodeReaders): CanvasNow => ({
+      graph: readCanvasGraph(projectId, spaceId),
+      readers,
+      busy: new Set(Object.keys(useSpaceOperationsStore.getState().operations[spaceId] ?? {})),
+      recording: unusedRecordingNode(sessionStore.getState()),
+    });
     /**
      * Check and write a proposal whose material already has this Project's addresses, in one tick.
      * @param proposal - The proposal.

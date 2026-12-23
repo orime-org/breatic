@@ -886,6 +886,7 @@
       "limitReached": "到了 {minutes, number} 分鐘上限，錄音已停止。",
       "unplugged": "麥克風中斷連線了，中斷前錄的都在。",
       "held": "先使用或捨棄這段錄音。",
+      "using": "正在把錄音放進節點。",
       "discardTitle": "捨棄這段錄音？",
       "discardBody": "錄音還沒有放進節點，捨棄後找不回來。",
       "keep": "保留",

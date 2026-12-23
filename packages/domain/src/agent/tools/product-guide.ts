@@ -1209,7 +1209,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.record.use"))}.`,
     `Clicking elsewhere on the canvas does not close the panel once recording has begun. Closing it, or opening another panel, asks ` +
       `${quoted(t("canvas.record.discardTitle"))} with ${quoted(t("canvas.record.keep"))} and ${quoted(t("canvas.record.discard"))}. ` +
-      `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))}`,
+      `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))} While the recording is on its way into the node, ` +
+      `undo and redo are stopped with ${quoted(t("canvas.record.using"))}`,
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
       `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +

@@ -174,6 +174,7 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
 
   it.each([
     ['is recorded into', 'has a recording you haven\'t used yet', 'unsaved'],
+    ['has its recording being put in', 'is generating and cannot be deleted', 'using'],
     ['has a file on its way', 'is generating and cannot be deleted', 'none'],
   ] as const)('writes nothing when a node it deletes %s, and says so (inner#1697)', async (_name, said, hold) => {
     const voice = seed('audio', { name: 'Voice' });

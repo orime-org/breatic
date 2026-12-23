@@ -202,6 +202,17 @@ describe('what a held recording stops', () => {
     expect(toast.warning).toHaveBeenCalledWith(en.canvas.record.held, expect.anything());
   });
 
+  it('says the recording is on its way into the node once Use was pressed', async () => {
+    mount();
+    recordOnNode('using');
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    expect(toast.warning).toHaveBeenLastCalledWith(en.canvas.record.using, expect.anything());
+    choose('rec', 'node-menu-delete');
+    await act(async () => { await Promise.resolve(); });
+    expect(readNodes(getDoc(docName.canvasSpace(PID, SID))).map((n) => n.id)).toContain('rec');
+    expect(toast.warning).toHaveBeenLastCalledWith(en.canvas.gate.handling, expect.anything());
+  });
+
   it.each(['node-menu-generate', 'node-menu-history', 'node-menu-reset-image'])('changes nothing on %s of another node until the user answers', (item) => {
     mount();
     recordOnNode('unsaved');

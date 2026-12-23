@@ -60,12 +60,12 @@ describe('routeHistoryCommand', () => {
 
 // inner#1697 design §6: a node behind a recording must not go while it is unused.
 describe('while a recording is held', () => {
-  it.each(['starting', 'unsaved', 'using'] as const)('runs neither undo nor redo (%s)', (hold) => {
+  it.each([['starting', 'recording'], ['unsaved', 'recording'], ['using', 'using']] as const)('runs neither undo nor redo (%s)', (hold, stop) => {
     const store = createCanvasSessionStore();
     store.getState().openRecordPanel('n1');
     store.getState().setRecordingHold(hold);
-    expect(routeHistoryCommand(store.getState(), 'undo')).toBe('recording');
-    expect(routeHistoryCommand(store.getState(), 'redo')).toBe('recording');
+    expect(routeHistoryCommand(store.getState(), 'undo')).toBe(stop);
+    expect(routeHistoryCommand(store.getState(), 'redo')).toBe(stop);
   });
 
   it('leaves both to the canvas while the microphone is only open', () => {
