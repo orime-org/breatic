@@ -22,6 +22,7 @@ import { MotionPanel, rowSeconds } from '@web/spaces/web-animation/motion-parts'
 import { revealWithin } from '@web/lib/reveal-within';
 import { rowsOf, type MotionLists } from '@web/spaces/web-animation/use-motion-lists';
 import { webAnimationTitle } from '@web/spaces/web-animation/web-animation-title';
+import { valuesLine } from '@web/lib/values-line';
 
 /** The tabs in the order the list shows them, with the catalog key of each name and of its empty state. */
 const TABS: ReadonlyArray<{ tab: MotionTab; name: string; empty: string }> = [
@@ -72,7 +73,7 @@ function rowFrame(row: WebAnimationRowView): string {
  */
 function rowSummary(row: WebAnimationRowView, t: (key: string, params?: Record<string, string | number>) => string): string {
   const made = new Date(row.createdAt).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return `${rowFrame(row)} · ${t('timeline.webAnimation.durationShort', { seconds: rowSeconds(row) })} · ${made}`;
+  return valuesLine([rowFrame(row), t('timeline.webAnimation.durationShort', { seconds: rowSeconds(row) }), made]);
 }
 
 /**
@@ -108,7 +109,7 @@ function RowText({ row, active }: RowTextProps): React.JSX.Element {
   const t = useTranslation();
   return <>
     <span dir='auto' className='truncate text-xs font-medium'>{webAnimationTitle(row, t)}</span>
-    <span className={cn('truncate text-2xs', active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>{rowSummary(row, t)}</span>
+    <span className={cn('truncate text-2xs', active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>{rowSummary(row, t)}</span>{/* direction:allow -- the interface's own words */}
   </>;
 }
 
@@ -172,10 +173,10 @@ const ProgressRow = React.memo(function ProgressRow({ row, marked, readOnly, onC
   const waiting = row.status === 'queued' && row.slotWaitSince !== null;
   const detail = waiting
     ? <>
-      <span className='flex min-w-0 items-center gap-1 text-2xs'><Hourglass data-testid='task-waiting-mark' aria-hidden className='size-3.5 shrink-0' /><span className='truncate'>{rowStep(row, t)}</span></span>
+      <span className='flex min-w-0 items-center gap-1 text-2xs'><Hourglass data-testid='task-waiting-mark' aria-hidden className='size-3.5 shrink-0' /><span className='truncate'>{rowStep(row, t)}</span>{/* direction:allow -- the interface's own words */}</span>
       <span className='text-pretty text-2xs text-muted-foreground'>{waitReason(t, row.slotWaitLimit, row.actorUserId === selfId ? 'own' : 'other')}</span>
     </>
-    : <span className='flex min-w-0 items-center gap-1 text-2xs'><LoaderCircle data-testid='motion-running-mark' aria-hidden className='size-3.5 shrink-0 animate-spin text-muted-foreground' /><span className='truncate'>{rowStep(row, t)}</span></span>;
+    : <span className='flex min-w-0 items-center gap-1 text-2xs'><LoaderCircle data-testid='motion-running-mark' aria-hidden className='size-3.5 shrink-0 animate-spin text-muted-foreground' /><span className='truncate'>{rowStep(row, t)}</span>{/* direction:allow -- the interface's own words */}</span>;
   return <RowFrame row={row} marked={marked} detail={detail}
     action={!readOnly && row.ownProject && row.status !== 'cancelling'
       ? <Button type='button' data-testid='motion-cancel' variant='outline' size='sm' className='gap-1.5' loading={cancelling} onClick={cancel} icon={<X className='size-4' />}>{t('timeline.webAnimation.cancel')}</Button>
@@ -202,7 +203,7 @@ const FailedRow = React.memo(function FailedRow({ row, marked, spaceId, readOnly
   const waiting = row.kind === 'web_animation_export' ? exporting : waitingLimits;
   const retry = React.useCallback((): void => onRetry(row), [onRetry, row]);
   return <RowFrame row={row} marked={marked}
-    detail={<span className={cn('truncate text-2xs', row.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground')}>{endedSentence(row, t, keys)}</span>}
+    detail={<span className={cn('truncate text-2xs', row.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground')}>{endedSentence(row, t, keys)}</span>} // direction:allow -- the interface's own words
     action={readOnly ? null : <Button type='button' data-testid='motion-retry' variant='outline' size='sm' className='gap-1.5' loading={waiting} onClick={retry} icon={<RotateCcw className='size-4' />}>
       {t(row.kind === 'web_animation_export' ? 'spaces.webAnimation.reexport' : 'timeline.webAnimation.retry')}</Button>} />;
 });

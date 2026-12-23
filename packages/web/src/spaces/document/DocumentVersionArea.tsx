@@ -55,6 +55,7 @@ import { createDocumentVersionStorage, type ShownRef, type SnapshotMetadata } fr
 import { buildVersionPreview, versioningOf, type VersioningController } from '@web/spaces/document/document-version-view';
 import type { DocumentVersions } from '@web/spaces/document/use-document-versions';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { valuesLine } from '@web/lib/values-line';
 
 type Live = DocumentEditorHandle['editor'];
 type Preview = ReturnType<typeof buildVersionPreview>;
@@ -403,7 +404,7 @@ export default function DocumentVersionArea({
           <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
             <span className='min-w-0 flex-1 truncate'>
               {withNames(t, 'spaces.document.versions.viewing', { name: nameOf(displayed) })}
-              {shownDetail.length > 0 && <span className='text-muted-foreground'>{` · ${shownDetail.join(' · ')}`}</span>}
+              {shownDetail.length > 0 && <span className='text-muted-foreground'>{` · ${valuesLine(shownDetail)}`}</span>}
             </span>
             <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
               {t('spaces.document.versions.compareWithCurrent')}

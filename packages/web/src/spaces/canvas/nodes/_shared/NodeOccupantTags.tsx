@@ -74,7 +74,8 @@ export function NodeOccupantTags({
       {shown.map((person) => (
         <span
           key={person.userId}
-          className='max-w-[112px] shrink-0 overflow-hidden rounded-content-xs px-[0.3rem] py-[0.1rem] text-2xs font-semibold text-ellipsis whitespace-nowrap text-[color:var(--color-on-palette)]'
+          dir='auto'
+          className='max-w-[112px] shrink-0 truncate rounded-content-xs px-[0.3rem] py-[0.1rem] text-2xs font-semibold text-[color:var(--color-on-palette)]'
           style={{ backgroundColor: userPaletteColor(person.userId) }}
         >
           {person.name}

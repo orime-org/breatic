@@ -11,6 +11,7 @@ import type { Member } from '@web/data/api/members';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 import { setLocale, t } from '@breatic/shared';
 
 const toastMock = vi.hoisted(() => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() }));
@@ -241,6 +242,15 @@ describe('MembersStack, following', () => {
     const name = screen.getByText('Editor Person');
     expect(name).toHaveClass('min-w-0', 'truncate');
     expect(name).not.toHaveClass('flex');
+  });
+
+  it('cuts a long e-mail at its end, which in Arabic was its start (inner#2466)', async () => {
+    render(<MembersStack members={MEMBERS} />);
+    await userEvent.click(screen.getByTestId('members-trigger'));
+    for (const { email } of MEMBERS) {
+      expectCutAtItsEnd(screen.getByText(email));
+      expect.soft(screen.getByText(email).closest('.truncate')).toHaveAttribute('dir', 'ltr');
+    }
   });
 
   it('says a member is following this user when View is pressed on them', async () => {

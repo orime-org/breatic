@@ -377,7 +377,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
             return <DropRow key={track.id} id={track.id} testId={`timeline-track-${track.id}`} className={isMain ? 'h-16' : 'h-12'}>
               <div className={header} style={HEADER_STYLE}>
                 <span className='flex min-w-0 flex-col items-start gap-0.5'>
-                  <span className='max-w-full truncate'>{labels.nameOf(track.id) ?? track.id}</span>
+                  <span dir='auto' className='max-w-full truncate'>{labels.nameOf(track.id) ?? track.id}</span>
                   {isMain && <Badge variant='outline' className='border-border bg-card px-1.5 py-0 text-2xs leading-5 text-muted-foreground'>{placement.magnet ? t('timeline.edit.magnetOn') : t('timeline.edit.magnetOff')}</Badge>}
                 </span>
                 {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}

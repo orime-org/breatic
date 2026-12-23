@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLocale } from '@breatic/shared';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -43,6 +44,7 @@ import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { toast } from '@web/lib/toast';
 import { ownDirection, setApart } from '@web/test-utils/own-direction';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 /**
@@ -371,6 +373,32 @@ describe('MembersModal waiting buttons', () => {
       }
     });
   }
+});
+
+describe('the person in the transfer list (inner#2466)', () => {
+  /**
+   * Open the list.
+   * @returns The one person in it.
+   */
+  async function person(): Promise<HTMLElement> {
+    vi.mocked(projectsApi.liveTransfer).mockReset().mockResolvedValue(null);
+    vi.mocked(membersApi.transferCandidates).mockReset().mockResolvedValue([{ userId: 'u-b', role: 'editor' }]);
+    act(() => useUIStore.getState().setActiveOverlayId('members-modal'));
+    const user = userEvent.setup();
+    renderModal(<MembersModal projectId='p1' members={REAL_MEMBERS} currentUserId='u-a' currentUserRole='owner' />);
+    await user.click(await screen.findByTestId('members-modal-transfer-open'));
+    await user.click(await screen.findByTestId('members-modal-transfer-select'));
+    return screen.findByRole('option', { name: /Real Editor/ });
+  }
+
+  it('keeps the name and the e-mail in one piece each in Arabic', async () => {
+    setLocale('ar');
+    expect(pulledApart(await person(), ['Real Editor', 'b@e.com'])).toEqual([]);
+  });
+
+  it('reads as a plain line in English', async () => {
+    expect((await person()).textContent).toBe('Real Editor · b@e.com');
+  });
 });
 
 // #1580: the offer is kept current by the Project page's live updates only while the dialog is open, so each time it

@@ -8,6 +8,6 @@ import { getLocale, isolate } from '@breatic/shared';
  * @param parts - The values; one that is missing or empty is left out.
  * @returns The line, each value in one piece, or an empty string.
  */
-export function valuesLine(parts: readonly (string | undefined)[]): string {
-  return parts.flatMap((part) => (part === undefined || part === '' ? [] : [isolate(part, getLocale())])).join(' · ');
+export function valuesLine(parts: readonly (string | null | undefined)[]): string {
+  return parts.flatMap((part) => (part ? [isolate(part, getLocale())] : [])).join(' · ');
 }

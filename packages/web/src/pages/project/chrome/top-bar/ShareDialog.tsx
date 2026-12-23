@@ -521,9 +521,9 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         {/* An outside address fills the row without widening the popover; a member's text stops at 224px. */}
         <div className={external ? 'w-0 min-w-0 flex-1' : 'min-w-0 max-w-56 flex-1'}>
           {external ? (
-            <div className='truncate text-sm'>
+            <div className='flex whitespace-pre text-sm'>
               {renderSlottedText(t('share.inviteEmailRow', { email: slotMarker('email') }), {
-                email: <span className='font-semibold'>{email}</span>,
+                email: <span dir='ltr' className='min-w-0 truncate font-semibold'>{email}</span>,
               })}
             </div>
           ) : (

@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
 import { ChevronDown, ChevronUp, Music, Play } from 'lucide-react';
-import { ASK_USER_OTHER_MAX_CHARS, getLocale } from '@breatic/shared';
+import { ASK_USER_OTHER_MAX_CHARS, getLocale, isolate } from '@breatic/shared';
 import type { AskUserAnswer, AskUserQuestion } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
@@ -19,6 +19,7 @@ import { ProposalAction, ProposalActions } from '@web/pages/project/chat/Proposa
 import { QuestionnaireAnswerContext } from '@web/pages/project/chat/questionnaire-answer';
 import type { ChatQuestionnaire } from '@web/pages/project/chat/types';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
+import { valuesLine } from '@web/lib/values-line';
 
 /** What the user has given on one question so far. */
 interface Given {
@@ -61,6 +62,7 @@ function QuestionLabel({ n, header, className }: { n: number; header: string; cl
   return (
     <span
       data-testid='questionnaire-question-label'
+      dir='auto'
       className={cn('whitespace-nowrap rounded-chrome-sm bg-accent px-1.5 text-xs text-muted-foreground', className)}
     >
       {`${String(n)}. ${header}`}
@@ -93,6 +95,7 @@ function QuestionHeading({
     <div className='flex items-baseline gap-1.5'>
       <QuestionLabel n={n} header={question.header} className='flex-none' />
       <span
+        dir='auto'
         className={cn(
           'min-w-0 break-words text-sm',
           readOnly ? 'text-muted-foreground' : 'font-medium text-foreground',
@@ -353,8 +356,8 @@ function OptionRow({
     >
       <span className='mt-0.5 flex'>{children}</span>
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='break-words text-sm text-foreground'>{label}</span>
-        {description ? <span className='break-words text-xs text-muted-foreground'>{description}</span> : null}
+        <span dir='auto' className='break-words text-sm text-foreground'>{label}</span>
+        {description ? <span dir='auto' className='break-words text-xs text-muted-foreground'>{description}</span> : null}
       </span>
     </label>
   );
@@ -421,7 +424,7 @@ function MediaTile({
           pictures apart. Tiles in a row stretch to the tallest. */}
       <span className='flex min-w-0 items-start gap-1.5 px-1.5 py-1'>
         {children}
-        <span className='min-w-0 flex-1 break-words text-xs text-foreground'>{option.label}</span>
+        <span dir='auto' className='min-w-0 flex-1 break-words text-xs text-foreground'>{option.label}</span>
       </span>
     </label>
   );
@@ -466,8 +469,8 @@ function AnsweredSummary({
                   {t('chat.questionnaire.skipped')}
                 </span>
               ) : (
-                <span data-testid='questionnaire-answer' className='min-w-0 break-words text-foreground'>
-                  {new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(given)}
+                <span data-testid='questionnaire-answer' dir={given.length === 1 ? 'auto' : undefined} className='min-w-0 break-words text-foreground'>
+                  {new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(given.length === 1 ? given : given.map((one) => isolate(one, getLocale())))}
                 </span>
               )}
             </div>
@@ -512,7 +515,7 @@ function RepliedLine({ questions }: { questions: AskUserQuestion[] }): React.JSX
               <QuestionHeading n={index + 1} question={question} readOnly />
               {question.options.length > 0 ? (
                 <div data-testid='questionnaire-readonly-options' className='break-words text-xs text-muted-foreground'>
-                  {question.options.map((option) => option.label).join(' · ')}
+                  {valuesLine(question.options.map((option) => option.label))}
                 </div>
               ) : null}
             </div>

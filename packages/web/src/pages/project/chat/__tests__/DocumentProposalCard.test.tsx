@@ -356,6 +356,22 @@ describe('an insert card', () => {
   });
 });
 
+// inner#2466: the rule beside a quote belongs to the words, so it stands on the side they start at.
+describe('the rule beside a quoted passage', () => {
+  it.each([
+    ['the passage a comment is on', BASE, 'document-proposal-quote'],
+    ['the passage an insert goes after', { ...BASE, kind: 'insert' as const, quote: undefined, body: 'She waits.' } as DocumentProposal, 'document-proposal-anchor'],
+  ])('follows the direction of %s', (_, proposal, id) => {
+    draw(proposal);
+    const words = screen.getByTestId(id);
+    const own = words.closest('[dir]')!;
+    expect(own.textContent).toBe(words.textContent);
+    expect(own).toHaveAttribute('dir', 'auto');
+    expect(own).toHaveClass('border-s', 'ps-2', 'line-clamp-2');
+    expect(own.parentElement!.closest('.border-s')).toBeNull();
+  });
+});
+
 describe('after a press', () => {
   it('waits on the pressed button with the other one held', async () => {
     const { quote: _quote, ...rewrite } = { ...BASE, kind: 'rewrite' as const };

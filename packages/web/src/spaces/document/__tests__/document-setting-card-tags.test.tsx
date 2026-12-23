@@ -18,6 +18,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
 import { newSettingCards } from '@web/spaces/document/document-setting-model';
 import { DocumentSettingCards } from '@web/spaces/document/DocumentSettingCards';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -110,6 +111,12 @@ describe('a shot card (inner#2142 design 17.2)', () => {
     editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'lead' }, settingCardBlock(card!)] as never);
     return editor;
   }
+
+  it('reads its prompt in the direction of the prompt\'s own words (inner#2466)', () => {
+    render(<DocumentSettingCards editor={shotCard() as never} readOnly={false} />);
+    const prompt = screen.getByTestId('doc-card-prompt');
+    expect(ownDirection(prompt, 'wide')).toEqual({ dir: 'auto', from: prompt.textContent });
+  });
 
   it('is tagged as a shot', () => {
     render(<DocumentSettingCards editor={shotCard() as never} readOnly={false} />);

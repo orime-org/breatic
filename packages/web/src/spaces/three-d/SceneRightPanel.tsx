@@ -80,7 +80,7 @@ export const SceneRightPanel = React.memo(function SceneRightPanel({ open, onOpe
         keepOnSpaceTab(event);
         if (!event.defaultPrevented) interactedOutside.current = true;
       }}>
-      <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border p-3' data-testid='scene-panel-header'><h2 className='min-w-0 truncate text-sm font-medium'>{title}</h2>
+      <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border p-3' data-testid='scene-panel-header'><h2 className='min-w-0 truncate text-sm font-medium'>{title}</h2>{/* direction:allow -- the interface's own words */}
         <div className='flex shrink-0 items-center gap-1'>{actions}<SceneIconButton label={t('spaces.threeD.closePanel')} onClick={close}>{closeIcon}</SceneIconButton></div>
       </div>
       <ScrollArea className='min-h-0 flex-1'>{children}</ScrollArea>

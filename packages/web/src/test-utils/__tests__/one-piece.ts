@@ -1,0 +1,49 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Whether the parts of a line keep to themselves on a right-to-left page
+ * (inner#2466), however the line says so: a direction mark pair around the
+ * part, a `<bdi>` or an element with a direction of its own.
+ */
+
+import { expect } from 'vitest';
+
+/** A mark that opens an isolated run, whichever direction it sets. */
+const OPENS = /[\u2066-\u2068]/g;
+
+/**
+ * The text of a node, with a mark pair around what each element below it isolates.
+ * @param node - The node.
+ * @returns The text, every isolated run opened by the same mark.
+ */
+function marked(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').replace(OPENS, '\u2068');
+  return [...node.childNodes]
+    .map((child) => (child instanceof Element && child.matches('bdi, [dir]') ? `\u2068${marked(child)}\u2069` : marked(child)))
+    .join('');
+}
+
+/**
+ * The parts of a line that what stands beside them can pull apart in Arabic.
+ * @param line - The element holding the line, or the line itself.
+ * @param parts - Each part whole, as the line shows it.
+ * @returns Those not isolated whole.
+ */
+export function pulledApart(line: Element | string, parts: readonly string[]): string[] {
+  const text = typeof line === 'string' ? line.replace(OPENS, '\u2068') : marked(line);
+  return parts.filter((part) => !text.includes(`\u2068${part}\u2069`));
+}
+
+/**
+ * A line of a label and a value that is cut short in the value alone: the
+ * label stands whole beside it, and the value is cut in its own direction.
+ * @param row - The element holding both.
+ * @param value - The value.
+ * @param dir - The direction the value is cut in.
+ */
+export function expectOnlyValueCut(row: Element, value: string, dir: 'auto' | 'ltr'): void {
+  const cut = [row, ...row.querySelectorAll('*')].filter((one) => one.matches('.truncate'));
+  expect.soft(cut.map((one) => one.textContent), 'what is cut short').toEqual([value]);
+  expect.soft(cut[0]?.getAttribute('dir'), 'the direction it is cut in').toBe(dir);
+}

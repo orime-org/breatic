@@ -297,6 +297,7 @@ function MemberRow({ member, isMe, online, followed, follows, onFollowChanged }:
           ) : null}
         </span>
         <span
+          dir='ltr'
           className={cn(
             'truncate text-xs',
             member.role === 'owner'

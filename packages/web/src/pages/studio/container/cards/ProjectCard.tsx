@@ -50,7 +50,7 @@ export function ProjectCard({ project, timeKind }: ProjectCardProps): React.JSX.
       name={project.name}
       role={project.myRole === null ? null : t(ROLE_KEY[project.myRole])}
       meta={
-        <span className='truncate'>{projectTimeLine(project, timeKind, t)}</span>
+        <span className='truncate'>{projectTimeLine(project, timeKind, t)}</span> // direction:allow -- the interface's own words
       }
     />
   );

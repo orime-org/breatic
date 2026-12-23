@@ -529,7 +529,7 @@ function LanguageChoice({ name, label, options, shown, onChange, lockedReason }:
             aria-disabled={lockedReason === undefined ? undefined : true}
             className={cn('flex h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-overlay border border-border bg-transparent px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               lockedReason !== undefined && 'opacity-50')}>
-            <span className='truncate'>{heldLabel}</span>
+            <span dir='auto' className='truncate'>{heldLabel}</span>
             <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
           </Button>
         </PopoverTrigger>
@@ -642,7 +642,7 @@ function SwatchRow({ name, label, options, shown, custom, customShown, onChange,
     <div>
       <div className='mb-1.5 flex items-center justify-between gap-2 text-xs font-medium'>
         <span className='text-muted-foreground'>{label}</span>
-        <span data-testid={`generate-param-${name}-value`} className='truncate text-foreground'>
+        <span data-testid={`generate-param-${name}-value`} dir='auto' className='truncate text-foreground'>
           {named}
         </span>
       </div>

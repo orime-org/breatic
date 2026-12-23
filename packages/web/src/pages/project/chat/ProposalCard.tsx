@@ -52,6 +52,7 @@ import { VIDEO_MODE_OPTIONS } from '@web/spaces/canvas/generate/video-mode-optio
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
+import { valuesLine } from '@web/lib/values-line';
 
 interface ProposalCardProps {
   /** The group the agent proposed, as the tool answered with it, with each generation's estimate (inner#2193). */
@@ -426,7 +427,7 @@ export const ProposalCard = React.memo(function ProposalCard({
                   proposal of one node has nothing to tell it apart from. */}
               {proposal.nodes.length > 1 ? (
                 <div className='font-medium text-foreground'>
-                  {group.nodes.join(' · ')}
+                  {valuesLine(group.nodes)}
                 </div>
               ) : null}
               <ul className='list-disc ps-4'>

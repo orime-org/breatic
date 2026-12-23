@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { CreditLotView, t } from '@breatic/shared';
+import { valuesLine } from '@web/lib/values-line';
 
 type CreditSource = Pick<CreditLotView, 'sourceKind' | 'giftOrigin' | 'contractNumber'>;
 
@@ -42,5 +43,5 @@ export function creditSourceText(source: CreditSource, translate: typeof t): str
   const detailKey = creditSourceDetailKey(source);
   if (detailKey !== null) parts.push(translate(detailKey));
   if (source.sourceKind === 'enterprise' && source.contractNumber) parts.push(translate('credits.contractReference', { contract: source.contractNumber }));
-  return parts.join(' · ');
+  return valuesLine(parts);
 }

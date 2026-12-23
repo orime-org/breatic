@@ -40,6 +40,7 @@ import { expiresInLabel } from '@web/lib/expires-in';
 import { membersApi } from '@web/data/api/members';
 import type { Member, MemberRole } from '@web/data/api/members';
 import { projectsApi } from '@web/data/api/projects';
+import { valuesLine } from '@web/lib/values-line';
 
 interface MembersModalProps {
   projectId?: string;
@@ -428,7 +429,7 @@ function TransferOwnershipSection({
               <SelectContent>
                 {candidates.map((c) => (
                   <SelectItem key={c.userId} value={c.userId}>
-                    {c.email ? `${c.name} · ${c.email}` : c.name}
+                    {valuesLine([c.name, c.email])}
                   </SelectItem>
                 ))}
               </SelectContent>

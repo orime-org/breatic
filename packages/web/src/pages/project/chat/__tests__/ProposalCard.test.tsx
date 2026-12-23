@@ -17,7 +17,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CanvasProposal, GenerationTemplate, ModelCatalog, ProposalNode } from '@breatic/shared';
-import { setLocaleMessages, t, templateGuideNode } from '@breatic/shared';
+import { setLocale, setLocaleMessages, t, templateGuideNode } from '@breatic/shared';
 import en from '@locales/en.json';
 
 import { formatCredits } from '@breatic/shared';
@@ -31,6 +31,7 @@ import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { PANEL_EDITOR_PARAM } from '@breatic/shared';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 
 const listModels = vi.fn();
@@ -356,6 +357,20 @@ describe('a flow that is more than one thing', () => {
 
     const group = screen.getAllByTestId('proposal-todo-group')[0];
     expect(group?.textContent).toContain('On white');
+  });
+
+  it.each(['en', 'ar'])('heads a to-do two nodes share with both names, each in one piece in Arabic (%s, inner#2466)', (locale) => {
+    setLocale(locale);
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...PAIR,
+      nodes: [...PAIR.nodes, { ...PAIR.nodes[1]!, name: '45 degrees' }],
+      edges: [...PAIR.edges, { fromIndex: 0, toIndex: 2 }],
+    });
+
+    const heading = screen.getAllByTestId('proposal-todo-group')[0]!.firstElementChild!;
+    if (locale === 'en') expect(heading.textContent).toBe('On white · 45 degrees');
+    else expect(pulledApart(heading, ['On white', '45 degrees'])).toEqual([]);
   });
 
   it('stacks the chips of one layer, the way the demo draws them', () => {

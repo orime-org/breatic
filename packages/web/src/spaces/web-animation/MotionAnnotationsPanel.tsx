@@ -16,6 +16,7 @@ import { threadSummary } from '@web/lib/comment-body-text';
 import type { AnnotationFilter } from '@web/spaces/web-animation/use-motion-annotations';
 import { MotionPanel, formatMotionTime } from '@web/spaces/web-animation/motion-parts';
 import { webAnimationTitle } from '@web/spaces/web-animation/web-animation-title';
+import { valuesLine } from '@web/lib/values-line';
 
 /** One listed thread. */
 interface AnnotationItemProps {
@@ -39,11 +40,11 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
   const t = useTranslation();
   const open = React.useCallback((): void => onOpen(item.id), [onOpen, item.id]);
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
-  const details = [
+  const details = valuesLine([
     author,
-    comments.length > 1 ? t('spaces.webAnimation.replies', { count: comments.length - 1 }) : null,
-    item.anchor.point !== null ? t('spaces.webAnimation.hasPoint') : null,
-  ].filter((part): part is string => part !== null).join(' · ');
+    comments.length > 1 ? t('spaces.webAnimation.replies', { count: comments.length - 1 }) : undefined,
+    item.anchor.point !== null ? t('spaces.webAnimation.hasPoint') : undefined,
+  ]);
   // Recessive text one step stronger on the hovered or chosen fill, where muted-foreground falls under 4.5:1.
   const secondary = active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted';
   return <Button type='button' variant={null} size={null} data-testid={`motion-annotation-${item.id}`} data-thread-id={item.id} aria-current={active ? 'true' : undefined} onClick={open}
@@ -51,7 +52,7 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
     <span className={cn('mt-0.5 w-10 shrink-0 text-2xs tabular-nums', secondary)}>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
       <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
-      {details !== '' && <span className={cn('truncate text-2xs', secondary)}>{details}</span>}
+      {details !== '' && <span className={cn('truncate text-2xs', secondary)}>{details}</span>}{/* direction:allow -- each value in one piece */}
     </span>
   </Button>;
 });

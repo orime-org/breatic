@@ -292,7 +292,7 @@ function NotificationItem({
             {headline}
           </span>
           {subtitle ? (
-            <span className='truncate text-xs text-muted-foreground'>
+            <span dir='auto' className='truncate text-xs text-muted-foreground'>
               {subtitle}
             </span>
           ) : null}

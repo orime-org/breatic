@@ -28,6 +28,7 @@ import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -72,12 +73,12 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
   const t = useTranslation();
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
   const when = timeLabel(item.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null);
-  const details = [
-    active ? null : author,
-    !active && comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : null,
-    item.anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
-    item.anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
-  ].filter((part): part is string => part !== null).join(' · ');
+  const details = valuesLine([
+    active ? undefined : author,
+    !active && comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : undefined,
+    item.anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : undefined,
+    item.anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : undefined,
+  ]);
   // Recessive text one step stronger on the hovered or chosen fill, where muted-foreground falls under 4.5:1.
   const secondary = active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted';
   return (
@@ -98,7 +99,7 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
             {threadSummary(item.thread)}
           </span>
         )}
-        {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
+        {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}{/* direction:allow -- each value in one piece */}
       </span>
     </Button>
   );

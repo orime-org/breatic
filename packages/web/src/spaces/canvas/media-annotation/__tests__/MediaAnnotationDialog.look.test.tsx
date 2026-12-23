@@ -9,11 +9,14 @@ import * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { setLocale, t } from '@breatic/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { usersApi } from '@web/data/api/users';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
@@ -157,5 +160,29 @@ describe('MediaAnnotationDialog on a right-to-left page', () => {
       pin: directionAt(screen.getByTestId('media-annotation-pin-t1')),
       list: directionAt(screen.getByTestId('media-annotation-item-t1')),
     }).toEqual({ pin: 'ltr', list: 'rtl' });
+  });
+});
+
+// In Arabic a Latin name beside a count tore the count from its word: the 3 on the far right, the name in the middle.
+describe('the line under a note of who wrote it, its replies and its pin (inner#2466)', () => {
+  /**
+   * Show a note by Anna Lee with three replies and a pin.
+   * @returns The line under it.
+   */
+  async function facts(): Promise<HTMLElement> {
+    vi.spyOn(usersApi, 'getByIds').mockResolvedValue([{ id: 'u1', name: 'Anna Lee', email: 'anna@example.com' }]);
+    const one = thread('t1', VIDEO, 'logo is late', { start: 2, end: 2 }, { x: 0.5, y: 0.5 }) as { comments: object[] };
+    held.threads = [{ ...one, comments: ['a', 'b', 'c', 'd'].map((id) => ({ ...one.comments[0], id })) }];
+    open(video);
+    return (await within(screen.getByTestId('media-annotation-item-t1')).findByText(/Anna Lee/)).closest<HTMLElement>('.truncate')!;
+  }
+
+  it('keeps each in one piece in Arabic', async () => {
+    setLocale('ar');
+    expect(pulledApart(await facts(), ['Anna Lee', t('canvas.mediaAnnotation.replies', { count: 3 }), t('canvas.mediaAnnotation.hasPin')])).toEqual([]);
+  });
+
+  it('is a plain line in English', async () => {
+    expect((await facts()).textContent).toBe('Anna Lee · 3 replies · Pinned');
   });
 });

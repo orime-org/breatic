@@ -96,6 +96,8 @@ import { mediaUrlsOf, ourMediaPrefix, ourMediaPrefixReady, withMediaUrls } from 
 import { inPlaceOf } from '@web/spaces/document/document-preview-styles';
 import { frameStaticTable } from '@web/spaces/document/document-table-nodes';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import { valuesLine } from '@web/lib/values-line';
 
 /** How often, at most, the preview parses the result while it streams. */
 const PREVIEW_THROTTLE_MS = 80;
@@ -172,7 +174,7 @@ function titleOf(command: AiCommand, t: (key: string) => string): string {
     case 'custom':
       return t('spaces.document.ai.customTitle');
     case 'translate': {
-      return `${t('spaces.document.commands.ai_translate')} · ${langFor(command.language).nativeName}`;
+      return valuesLine([t('spaces.document.commands.ai_translate'), langFor(command.language).nativeName]);
     }
     case 'tone':
       return `${t('spaces.document.commands.ai_tone')} · ${t(TONE_LABEL_KEYS[command.style])}`;
@@ -889,12 +891,12 @@ function Composer({
  */
 function InstructionLine({ text }: { text: string }): React.JSX.Element {
   const t = useTranslation();
-  const line = t('spaces.document.ai.instruction', { text });
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div data-testid='doc-ai-instruction' dir='auto' className='shrink-0 truncate border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
-          {line}
+        {/* The label keeps its spaces and its width; the instruction gives way. */}
+        <div data-testid='doc-ai-instruction' className='flex shrink-0 whitespace-pre border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
+          {renderSlottedText(t('spaces.document.ai.instruction', { text: slotMarker('text') }), { text: <span dir='auto' className='min-w-0 truncate'>{text}</span> })}
         </div>
       </TooltipTrigger>
       <TooltipContent portal className='max-w-sm whitespace-pre-wrap'>{text}</TooltipContent>

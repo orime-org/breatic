@@ -15,6 +15,7 @@ import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { formatMoney } from '@web/features/credits/section-chrome';
 import { formatLocalDay } from '@web/lib/format-day';
 import { creditSourceLabelKey, creditSourceText } from '@web/features/credits/credit-source-label';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const history = vi.fn();
@@ -112,6 +113,16 @@ describe('enterprise and gift provenance in the actual product surfaces', () => 
     expect(creditSourceLabelKey({ sourceKind: 'gift', giftOrigin: 'operator' })).toBe('credits.source.gift');
     expect(creditSourceLabelKey({ sourceKind: 'gift', giftOrigin: null })).toBe('credits.source.gift');
     expect(creditSourceLabelKey({ sourceKind: 'compensation' })).toBe('credits.source.gift');
+  });
+
+  it('keeps the category, the subtype and the contract in one piece each in Arabic (inner#2466)', () => {
+    setLocale('ar');
+    const parts = [t('credits.source.enterprise'), t('credits.sourceDetail.enterprise'), t('credits.contractReference', { contract: 'CONTRACT-174' })];
+    expect(pulledApart(creditSourceText(enterpriseLot(), t), parts)).toEqual([]);
+  });
+
+  it('writes the source as a plain line in English', () => {
+    expect(creditSourceText(enterpriseLot(), t)).toBe(['credits.source.enterprise', 'credits.sourceDetail.enterprise'].map((key) => t(key)).join(' · ') + ' · Contract CONTRACT-174');
   });
 
   it.each(languages)('shows compensation detail and the original enterprise contract in $locale', async ({ locale, gift, compensation, enterprise }) => {

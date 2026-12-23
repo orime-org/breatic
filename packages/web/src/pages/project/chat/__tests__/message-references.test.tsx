@@ -39,6 +39,13 @@ describe('a sent message with references', () => {
     expect(screen.getByTestId('message-bubble-content')).not.toHaveTextContent(attachmentMarker('a1'));
   });
 
+  it('cuts the name at the end of its own words, whatever language the message is in (inner#2466)', () => {
+    renderWithTooltips(<MessageBubble message={said} />);
+    const block = screen.getByTestId('message-reference');
+    expect(block).toHaveClass('text-ellipsis', 'overflow-hidden');
+    expect(block).toHaveAttribute('dir', 'auto');
+  });
+
   it('marks the block with its kind as an icon, and previews the attachment on hover', () => {
     vi.useFakeTimers();
     try {

@@ -138,7 +138,7 @@ export function ParamOptionGroup({
           <p className='text-xs font-medium text-muted-foreground'>{label}</p>
           <span data-testid={`${testIdPrefix}-note`} className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
             <Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
-            <span className='truncate'>{note}</span>
+            <span className='truncate'>{note}</span>{/* direction:allow -- the interface's own words */}
           </span>
         </div>
       )}

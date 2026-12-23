@@ -216,3 +216,16 @@ describe('a mention keeps the name it was written with (inner#2342)', () => {
     expect(el.textContent).toContain('see');
   });
 });
+
+describe('the direction of what was written (inner#2466)', () => {
+  it.each([
+    ['a paragraph', 'Hello there.\n\nاستخدم نموذج Kling في اللقطة 3.', 'استخدم نموذج Kling في اللقطة 3.'],
+    ['an English paragraph under an Arabic one', 'مرحبا\n\nMake it brighter, please!', 'Make it brighter, please!'],
+    ['a list item', '- first shot\n- اللقطة الثانية', 'اللقطة الثانية'],
+    ['a numbered item', '1. first shot\n2. اللقطة الثانية', 'اللقطة الثانية'],
+    ['a heading kept as typed', 'Hello there.\n\n## المشهد الأول', '## المشهد الأول'],
+  ])('%s follows its own words', (_, source, words) => {
+    const block = [...body(source).querySelectorAll('p, li')].find((one) => one.textContent === words);
+    expect(block).toHaveAttribute('dir', 'auto');
+  });
+});

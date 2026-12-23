@@ -16,12 +16,13 @@ import type {
   StudioCreditSummary,
 } from '@breatic/shared';
 
-import { setLocale } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
 import { CreditsOverlay } from '@web/features/credits/CreditsOverlay';
 import type { CreditsSectionId } from '@web/features/credits/credits-sections';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const fetchCreditOverview = vi.fn();
 const fetchCreditLots = vi.fn();
@@ -562,6 +563,18 @@ describe('the credits overlay, section by section', () => {
           expect.objectContaining({ studioId: 's1' }),
         );
       });
+    });
+
+    it.each(['en', 'ar'])('names a deleted Studio in the filter, its name and the mark in one piece each in Arabic (%s, inner#2466)', async (locale) => {
+      setLocale(locale);
+      fetchCreditOverview.mockResolvedValue(overview({ studios: [studio(), studio({ studioId: 's2', studioName: 'Studio 54', deleted: true })] }));
+      const user = await openOn('ledger');
+      await panel();
+      await user.click(screen.getByRole('combobox'));
+      const option = await screen.findByRole('option', { name: /Studio 54/ });
+
+      if (locale === 'en') expect(option.textContent).toBe('Studio 54 · Deleted');
+      else expect(pulledApart(option, ['Studio 54', t('credits.deletedBadge')])).toEqual([]);
     });
 
     it('lists usage even where nothing is charged', async () => {

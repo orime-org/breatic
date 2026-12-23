@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
-import { deriveId, getLocale, type DocumentVersion } from '@breatic/shared';
+import { deriveId, getLocale, setLocale, type DocumentVersion } from '@breatic/shared';
 
 import { documentsApi } from '@web/data/api/documents';
 import { ApiException } from '@web/data/api/types';
@@ -21,6 +21,7 @@ import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName } from '@web/data/yjs/manager';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { selectThreads } from '@web/spaces/document/document-comment-selection';
@@ -232,6 +233,18 @@ describe('the snapshot panel', () => {
 
     await user.click(named);
     await waitFor(() => expect(screen.getByTestId('doc-version-banner')).toHaveTextContent(`First draft · Mia · ${when}`));
+  });
+
+  // An Arabic line put the day of the date on one side of a Latin name and its month and year on the other.
+  it('keeps who saved a snapshot and when in one piece each in its Arabic banner (inner#2466)', async () => {
+    setLocale('ar');
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    const banner = await screen.findByTestId('doc-version-banner');
+    const when = new Date(Date.UTC(2026, 10, 10, 8, 0)).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
+    expect(pulledApart(banner, ['First draft', 'Mia', when])).toEqual([]);
   });
 
   it('gives a viewer no way to restore, rename or delete', async () => {

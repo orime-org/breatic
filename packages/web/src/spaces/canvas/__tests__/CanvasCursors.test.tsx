@@ -12,6 +12,7 @@ import type { CollaboratorNames } from '@web/features/collab-editor/use-collabor
 import { CanvasCursorLayer, CanvasCursors } from '@web/spaces/canvas/CanvasCursors';
 import type { RemotePointer } from '@web/spaces/canvas/canvas-pointers';
 import { VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
+import { sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 // The portal renders into the canvas viewport, which no unit test has; stand in
 // a marked element so the cursors can be inspected AND the portal itself stays
@@ -64,6 +65,16 @@ describe('CanvasCursors', () => {
     const cursor = screen.getByTestId('canvas-cursor-2');
     expect(cursor.style.transform).toContain('translate(120px, 60px)');
     expect(screen.getByText('Alice')).toBeInTheDocument();
+  });
+
+  it('cuts a long name at its own end, the label staying on the arrow\'s right (inner#2466)', () => {
+    renderCursors([ALICE], { u1: 'سارة أحمد' });
+
+    const label = screen.getByText('سارة أحمد');
+    expect.soft(label).toHaveAttribute('dir', 'auto');
+    expect.soft(label.className).toMatch(/(?:^|\s)(?:truncate|text-ellipsis)(?:\s|$)/);
+    // A side named on the label itself would follow the name: an Arabic one would jump to the arrow's left.
+    expect(sidesTurnedByWords(screen.getByTestId('canvas-cursor-2'))).toEqual([]);
   });
 
   it('draws one cursor per connection', () => {

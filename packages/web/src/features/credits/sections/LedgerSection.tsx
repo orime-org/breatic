@@ -28,6 +28,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { creditLedgerKey } from '@web/features/credits/account-reads';
+import { valuesLine } from '@web/lib/values-line';
 
 /** Whose spending, and which studios there are to narrow to. */
 interface LedgerSectionProps {
@@ -139,12 +140,10 @@ export function LedgerSection({
                     </SelectItem>
                     {overview.studios.map((studio) => (
                       <SelectItem key={studio.studioId} value={studio.studioId}>
-                        {studio.studioName === ''
-                          ? t('credits.deletedStudio')
-                          : studio.studioName}
-                        {studio.deleted
-                          ? ` · ${t('credits.deletedBadge')}`
-                          : ''}
+                        {valuesLine([
+                          studio.studioName === '' ? t('credits.deletedStudio') : studio.studioName,
+                          studio.deleted ? t('credits.deletedBadge') : undefined,
+                        ])}
                       </SelectItem>
                     ))}
                   </SelectContent>

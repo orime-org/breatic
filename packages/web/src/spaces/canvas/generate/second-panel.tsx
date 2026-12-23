@@ -111,11 +111,12 @@ export function SecondPanelRow({
           open ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
         )}
       >
-        {label}
+        {label}{/* direction:allow -- the interface's own words */}
       </span>
       <span
+        dir='auto'
         className={cn(
-          'truncate text-end text-xs',
+          'max-w-full justify-self-end truncate text-xs',
           valueMuted && !open && 'text-muted-foreground group-hover:text-foreground',
         )}
       >

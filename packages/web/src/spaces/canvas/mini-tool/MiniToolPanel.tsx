@@ -332,7 +332,7 @@ function ReferencePreview({
     <div className='flex flex-1 flex-col gap-1.5'>
       <div className='flex items-center justify-between gap-2 text-xs font-medium'>
         <span className='shrink-0 whitespace-nowrap text-muted-foreground'>{title}</span>
-        <span className='truncate text-foreground'>{source}</span>
+        <span dir='auto' className='truncate text-foreground'>{source}</span>
       </div>
       <div className='relative aspect-[4/3] flex-1 overflow-hidden rounded-chrome border border-border bg-muted'>
         <img

@@ -48,6 +48,7 @@ import {
 import { fakeStreams, type FakeStream } from './ai-stream-fake';
 import { setTableFullscreen, tableFullscreenIn } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { expectOnlyValueCut } from '@web/test-utils/__tests__/one-piece';
 import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 let calls: FakeStream[] = [];
@@ -813,7 +814,9 @@ describe('the custom instruction', () => {
       fireEvent.click(screen.getByTestId('doc-ai-start'));
     });
 
-    expectCutAtItsEnd(await screen.findByTestId('doc-ai-instruction'));
+    expect(await screen.findByTestId('doc-ai-instruction')).toHaveTextContent(/^Instruction:\s*Make it rhyme$/);
+    // The label stands apart from the words: before them on the same cut line, it would give the line its direction.
+    expectOnlyValueCut(screen.getByTestId('doc-ai-instruction'), 'Make it rhyme', 'auto');
     expectCutAtItsEnd(screen.getByTestId('doc-ai-title').querySelector('.truncate')!);
   });
 

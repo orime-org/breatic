@@ -15,7 +15,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 
-import { INTERFACE_LOCALE_CODES, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 
 const stream = vi.hoisted(() => vi.fn());
 const config = vi.hoisted(() => vi.fn());
@@ -37,6 +37,7 @@ import {
 } from './bubble-bar-harness';
 import { fakeStreams, type FakeStream } from './ai-stream-fake';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 let calls: FakeStream[] = [];
 
@@ -152,6 +153,15 @@ describe('the AI menu over a text selection', () => {
     expect(calls[0]!.body).toEqual({ tool: 'translate', project_id: 'project-1', selection: 'hello', document: 'hello world', language: 'ja' });
     expect(screen.getByTestId('doc-ai-title').textContent).toContain(t('spaces.document.commands.ai_translate'));
     expect(screen.getByTestId('doc-ai-title').textContent).toContain('日本語');
+  });
+
+  it('titles a translation with the language\'s own name in one piece in Arabic (inner#2466)', async () => {
+    setLocale('ar');
+    await selected('<p>hello world</p>', 0, 5);
+
+    await pressInSecondLevel('translate', 'doc-bubble-ai-translate-item-ja');
+
+    expect(pulledApart(await screen.findByTestId('doc-ai-title'), [t('spaces.document.commands.ai_translate'), '日本語'])).toEqual([]);
   });
 
   it('translate offers the interface languages, as the contract does', async () => {

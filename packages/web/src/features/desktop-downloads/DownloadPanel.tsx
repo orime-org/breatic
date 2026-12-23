@@ -18,6 +18,7 @@ import { formatBytes } from '@web/lib/format-bytes';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { cn } from '@web/lib/utils';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
 
 /** The panel's width (`w-[320px]`), which keeps it inside the window. */
 const PANEL_WIDTH = 320;
@@ -48,9 +49,10 @@ function insideWindow(position: PanelPosition, height: number): PanelPosition {
  * @param props - The text and its classes.
  * @param props.text - The whole text.
  * @param props.className - Classes of the span, including `truncate`.
+ * @param props.dir - Its direction: its own words', or `ltr` for a path.
  * @returns The span.
  */
-function CutText({ text, className }: { text: string; className: string }): React.JSX.Element {
+function CutText({ text, className, dir = 'auto' }: { text: string; className: string; dir?: 'auto' | 'ltr' }): React.JSX.Element {
   const ref = React.useRef<HTMLSpanElement>(null);
   const [tip, setTip] = React.useState(false);
   const openTip = React.useCallback((open: boolean) => {
@@ -60,7 +62,7 @@ function CutText({ text, className }: { text: string; className: string }): Reac
   return (
     <Tooltip open={tip} onOpenChange={openTip}>
       <TooltipTrigger asChild>
-        <span ref={ref} dir='auto' className={className}>
+        <span ref={ref} dir={dir} className={className}>
           {text}
         </span>
       </TooltipTrigger>
@@ -116,7 +118,10 @@ const DownloadRow = React.memo(function DownloadRow({
         )}
         {item.state === 'completed' && (
           <div className='mt-1 flex items-center gap-2'>
-            <CutText text={t('desktopDownloads.savedIn', { folder: item.folder })} className='min-w-0 flex-1 truncate text-muted-foreground' />
+            {/* The words around it keep their spaces and their width; the folder gives way. */}
+            <span className='flex min-w-0 flex-1 whitespace-pre text-muted-foreground'>
+              {renderSlottedText(t('desktopDownloads.savedIn', { folder: slotMarker('folder') }), { folder: <CutText text={item.folder} dir='ltr' className='min-w-0 truncate' /> })}
+            </span>
             <Button size='compact' variant='outline' className='shrink-0' onClick={() => onReveal(item.id)}>
               {revealLabel}
             </Button>

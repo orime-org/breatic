@@ -4,7 +4,7 @@
 import { cleanup as cleanupAll, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { ADJUST_RANGES, defaultAdjustValue, setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
+import { ADJUST_RANGES, defaultAdjustValue, setLocale, t, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import type { CameraAngleSphereProps } from '@web/spaces/canvas/generate/camera-angle-sphere-props';
 
@@ -520,6 +520,13 @@ describe('the batch-four panels', () => {
     const left = screen.getByTestId('mini-tool-column-left');
     expect(within(left).queryByTestId('generate-camera-angle')).toBeNull();
     expect(within(left).getByTestId('mini-tool-reference-preview')).toHaveAttribute('src', expect.stringContaining('ref.png'));
+  });
+
+  it('cuts the source over the reference at the end of its own words (inner#2466)', () => {
+    mountRelight({ light_reference: { url: REFERENCE } });
+    const source = within(screen.getByTestId('mini-tool-column-left')).getByText(t('canvas.miniTool.relight.sourceFromReference'));
+    expect(source).toHaveClass('truncate');
+    expect(source).toHaveAttribute('dir', 'auto');
   });
 
   it('marks the style slot required where the model lets it stay empty', () => {

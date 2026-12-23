@@ -20,6 +20,7 @@ import { DownloadPanelAnchor } from '@web/features/desktop-downloads/DownloadPan
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 import * as preferences from '@web/lib/user-preferences-storage';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
+import { expectOnlyValueCut } from '@web/test-utils/__tests__/one-piece';
 import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 
 const MiB = 1024 * 1024;
@@ -68,6 +69,14 @@ function inClient(first: DesktopDownloadList, platform = 'darwin') {
 const running = { id: '3', name: 'clip.mp4', state: 'progressing', received: 10 * MiB, total: 86 * MiB } as const;
 const done = { id: '2', name: 'still.png', state: 'completed', folder: 'Downloads' } as const;
 const failed = { id: '1', name: 'voice.mp3', state: 'failed' } as const;
+
+/**
+ * The part of a row that is cut short when it does not fit and ends in some words.
+ * @param words - The words.
+ * @returns The element.
+ */
+const cutPart = (words: string): HTMLElement =>
+  [...document.querySelectorAll<HTMLElement>('li .truncate')].find((one) => one.textContent?.endsWith(words))!;
 
 afterEach(() => {
   delete (window as { breaticDesktop?: unknown }).breaticDesktop;
@@ -143,7 +152,7 @@ describe('DownloadPanel', () => {
   it('names the folder of a finished download and reveals it in Finder on macOS', async () => {
     const { bridge } = inClient({ open: true, items: [done] });
     renderWithTooltips(<DownloadPanel />);
-    expect(await screen.findByText('Saved in Downloads')).toBeInTheDocument();
+    expect((await screen.findByText('still.png')).closest('li')).toHaveTextContent(/Saved in\s*Downloads/);
     fireEvent.click(screen.getByRole('button', { name: 'Show in Finder' }));
     expect(bridge.revealDownload).toHaveBeenCalledWith('2');
   });
@@ -198,13 +207,33 @@ describe('DownloadPanel', () => {
     renderWithTooltips(<DownloadPanel />);
     fireEvent.click(await screen.findByRole('button', { name: 'All 2' }));
     const user = userEvent.setup();
-    await user.hover(screen.getByText('Saved in Downloads'));
+    await user.hover(cutPart('Downloads'));
     // Past the provider's 700ms open delay.
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(screen.queryByRole('tooltip')).toBeNull();
-    await user.hover(screen.getByText('Saved in a-very-long-project-folder'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Saved in a-very-long-project-folder');
+    await user.hover(cutPart('a-very-long-project-folder'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('a-very-long-project-folder');
     vi.restoreAllMocks();
+  });
+
+  it('shows a cut-off file name in full on hover', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
+    inClient({ open: true, items: [done] });
+    renderWithTooltips(<DownloadPanel />);
+    await userEvent.setup().hover(await screen.findByText('still.png'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('still.png');
+    vi.restoreAllMocks();
+  });
+
+  it.each(['en', 'ar'])('cuts a finished download\'s name in its own direction, and of the line under it only the folder (%s, inner#2466)', async (locale) => {
+    await changeLocale(locale);
+    inClient({ open: true, items: [{ ...done, folder: '/Users/anna/Downloads' }] });
+    renderWithTooltips(<DownloadPanel />);
+    const name = await screen.findByText('still.png');
+    expect.soft(name).toHaveAttribute('dir', 'auto');
+    expect.soft(name).toHaveClass('truncate');
+    expectOnlyValueCut(name.closest('li')!.lastElementChild!, '/Users/anna/Downloads', 'ltr');
   });
 
   it('stops a list of five or more halfway through its fourth row', async () => {

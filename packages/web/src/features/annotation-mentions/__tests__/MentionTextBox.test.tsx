@@ -17,6 +17,7 @@ import type { MentionMember } from '@web/features/annotation-mentions/MentionTex
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { ownDirection } from '@web/test-utils/own-direction';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { expectCutAtItsEnd, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 const LI = '11111111-1111-4111-8111-111111111111';
 const LX = '22222222-2222-4222-8222-222222222222';
@@ -313,6 +314,18 @@ describe('MentionTextBox — the @ of a member (inner#2466)', () => {
     type(editor, '@');
     await waitFor(() => expect(listed()).toHaveLength(3));
     expect([...document.querySelectorAll('[data-mention-handle]')].map(leftToRight)).toEqual([['@liyiming'], ['@lixh'], ['@chenmo']]);
+  });
+
+  it('cuts a long handle at its end, the space before it staying on the row\'s side', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    for (const { handle } of MEMBERS) {
+      const words = [...document.querySelectorAll('[data-mention-handle]')].find((one) => one.textContent === `@${handle!}`)!;
+      expectCutAtItsEnd(words);
+      expect.soft(words.closest('.truncate')).toHaveAttribute('dir', 'ltr');
+      expect.soft(sidesTurnedByWords(words)).toEqual([]);
+    }
   });
 
   it('stands before the name on a mention, in the box and in the words shown', async () => {

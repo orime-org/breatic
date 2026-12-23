@@ -81,7 +81,7 @@ export function ReplyBox({
       >
         <DialogHeader>
           <div className='flex min-w-0 items-center justify-between gap-2'>
-            <DialogTitle className='min-w-0 truncate text-sm font-medium'>{title}</DialogTitle>
+            <DialogTitle className='min-w-0 truncate text-sm font-medium'>{title}</DialogTitle>{/* direction:allow -- a name inside it brings its own */}
             {actions}
           </div>
         </DialogHeader>

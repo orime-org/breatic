@@ -12,7 +12,10 @@
 import { describe, it, expect, vi, afterEach, type Mock } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getLocale, type AskUserQuestion } from '@breatic/shared';
+import { getLocale, setLocale, type AskUserQuestion } from '@breatic/shared';
+
+import { ownDirection } from '@web/test-utils/own-direction';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const warning = vi.fn();
 vi.mock('@web/lib/toast', () => ({ toast: { warning: (...args: unknown[]) => warning(...args), error: vi.fn() } }));
@@ -333,5 +336,54 @@ describe('a card the user replied to in the chat', () => {
     expect(screen.queryByTestId('questionnaire-submit')).toBeNull();
     await user.click(toggle);
     expect(screen.queryByTestId('questionnaire-readonly')).toBeNull();
+  });
+});
+
+// The Agent answers in the language of the user's message, whatever the interface speaks, so a card's words may run the other way.
+describe('the direction of a card\'s words (inner#2466)', () => {
+  const ARABIC: AskUserQuestion[] = [
+    { header: 'النسبة', question: 'ما النسبة المطلوبة؟', multiSelect: true, options: [{ label: 'عريضة', description: 'للشاشات الكبيرة' }, { label: 'What is Sora 2?', description: 'A model.' }] },
+    { header: 'النمط', question: 'أي نمط؟', multiSelect: false, options: [{ label: 'بحر.', media: { kind: 'audio', url: 'https://cdn.test/sea.mp3' } }] },
+  ];
+  /**
+   * Draw a card of these questions.
+   * @param state - Where it stands.
+   * @param answers - What was given, once answered.
+   */
+  const draw = (state: 'awaiting' | 'answered' | 'replied', answers?: { index: number; selected: string[]; other?: string }[]): void => {
+    render(<QuestionnaireCard questionnaire={{ toolCallId: 'ask-1', questions: ARABIC, state, ...(answers ? { answers } : {}) }} />);
+  };
+
+  it.each([
+    ['a question\'s label', '1. النسبة'],
+    ['a question', 'ما النسبة المطلوبة؟'],
+    ['an option', 'عريضة'],
+    ['an option\'s description', 'للشاشات الكبيرة'],
+    ['an option in the other direction', 'What is Sora 2?'],
+    ['a media tile\'s name', 'بحر.'],
+  ])('%s follows its own words', (_, words) => {
+    draw('awaiting');
+    expect(ownDirection(screen.getByTestId('questionnaire-card'), words)).toEqual({ dir: 'auto', from: words });
+  });
+
+  it.each(['en', 'ar'])('an answer follows its own words (%s)', (locale) => {
+    setLocale(locale);
+    draw('answered', [{ index: 0, selected: ['What is Sora 2?'] }, { index: 1, selected: ['بحر.'] }]);
+    for (const words of ['What is Sora 2?', 'بحر.']) {
+      expect.soft(ownDirection(screen.getByTestId('questionnaire-card'), words)).toEqual({ dir: 'auto', from: words });
+    }
+  });
+
+  it('several answers stay one line in Arabic, each in one piece', () => {
+    setLocale('ar');
+    draw('answered', [{ index: 0, selected: ['عريضة', 'What is Sora 2?'], other: '4:3' }]);
+    expect(pulledApart(screen.getByTestId('questionnaire-answer'), ['عريضة', 'What is Sora 2?', '4:3'])).toEqual([]);
+  });
+
+  it('the options of a question replied to in the chat are one line in Arabic, each in one piece', async () => {
+    setLocale('ar');
+    draw('replied');
+    await userEvent.click(screen.getByTestId('questionnaire-replied-toggle'));
+    expect(pulledApart(screen.getAllByTestId('questionnaire-readonly-options')[0]!, ['عريضة', 'What is Sora 2?'])).toEqual([]);
   });
 });

@@ -50,7 +50,7 @@ export function MotionPanel({ testId, title, onClose, children }: MotionPanelPro
   const t = useTranslation();
   return <section data-testid={testId} className='absolute bottom-[4.5rem] inset-e-3 top-3 z-10 flex w-80 flex-col overflow-hidden rounded-chrome border border-border bg-popover shadow'>
     <header className='flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3'>
-      <h3 className='truncate text-sm font-semibold'>{title}</h3>
+      <h3 className='truncate text-sm font-semibold'>{title}</h3>{/* direction:allow -- the interface's own words */}
       <Button type='button' variant='ghost' size='compact' className='px-1' aria-label={t('spaces.webAnimation.closePanel')} onClick={onClose} icon={<X className='size-4' />} />
     </header>
     <div className='flex min-h-0 flex-1 flex-col'>{children}</div>

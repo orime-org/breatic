@@ -70,6 +70,7 @@ import { postThreadWrite } from '@web/spaces/document/document-comment-thread-st
 import { annotationSendGroup, useAnnotationLanded, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * The frame rate a video is treated at until its presentation says its own: the steps and the
@@ -317,11 +318,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } }),
       text,
       // What its row will say once written (MediaAnnotationList Item): where it points, and that it has a pin or a drawing.
-      label: [
-        timeLabel(anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null),
-        anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
-        anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
-      ].filter((part): part is string => part !== null).join(' · '),
+      label: valuesLine([
+        timeLabel(anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : undefined),
+        anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : undefined,
+        anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : undefined,
+      ]),
       failedMessage: t('canvas.mediaAnnotation.failed'),
       onLanded: (result) => {
         const threadId = (result as { threadId: string }).threadId;

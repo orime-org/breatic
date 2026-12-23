@@ -154,7 +154,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
         <StudioAvatar name={member.name} type='personal' avatarUrl={member.avatarUrl ?? null} size='xs' data-testid='mention-member-avatar' />
         <span dir='auto' data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
         {/* The name keeps the room: when both do not fit, the handle gives way first. */}
-        {member.handle ? <span data-mention-handle='' className='ms-auto min-w-0 shrink-[4] truncate ps-2 text-xs text-muted-foreground'><span dir='ltr'>@{member.handle}</span></span> : null}
+        {member.handle ? <span className='ms-auto flex min-w-0 shrink-[4] ps-2 text-xs text-muted-foreground'><span dir='ltr' data-mention-handle='' className='min-w-0 truncate'>@{member.handle}</span></span> : null}
       </span>
     ),
     // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).

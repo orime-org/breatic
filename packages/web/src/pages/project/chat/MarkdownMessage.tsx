@@ -33,7 +33,7 @@ import {
   DISPLAY_MATH_TAG,
   displayMathPlugin,
 } from '@web/pages/project/chat/display-math-plugin';
-import { blockDirectionPlugin } from '@web/pages/project/chat/block-direction-plugin';
+import { blockDirectionPlugin } from '@web/lib/block-direction-plugin';
 import { citationPlugin } from '@web/pages/project/chat/citation-plugin';
 import { CodeBlock } from '@web/pages/project/chat/CodeBlock';
 import { footnoteScopePlugin } from '@web/pages/project/chat/footnote-scope-plugin';

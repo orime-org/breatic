@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Lets each block of a reply read in the direction of its own words
+ * Lets each block of rendered Markdown read in the direction of its own words
  * (inner#2466): an Arabic paragraph from the right, an English one from the
  * left, whatever the interface language is.
  */

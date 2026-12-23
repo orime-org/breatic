@@ -40,6 +40,14 @@ describe('NodeOccupantTags', () => {
     expect(screen.getByText('陈默')).toBeInTheDocument();
   });
 
+  it('cuts a long name at its own end (inner#2466)', () => {
+    renderTags(['u1'], { u1: 'سارة أحمد' });
+
+    const label = screen.getByText('سارة أحمد');
+    expect.soft(label).toHaveAttribute('dir', 'auto');
+    expect.soft(label.className).toMatch(/(?:^|\s)(?:truncate|text-ellipsis)(?:\s|$)/);
+  });
+
   it('gives each person their own identity colour', () => {
     renderTags(['u1', 'u2'], { u1: 'Alice', u2: 'Bob' });
 

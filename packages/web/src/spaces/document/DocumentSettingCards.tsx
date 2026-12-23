@@ -291,7 +291,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
             {t('spaces.document.settings.copy')}
           </Button>
         </div>
-        <p className='text-sm leading-relaxed text-foreground' data-testid='doc-card-prompt'>
+        <p dir='auto' className='text-sm leading-relaxed text-foreground' data-testid='doc-card-prompt'>
           {prompt.parts.map((part, at) => (
             <React.Fragment key={part.field}>
               {at > 0 ? t('spaces.document.settings.separator') : null}
