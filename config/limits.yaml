@@ -12,6 +12,12 @@ canvas_reference_pool_cap: 50
 #   frontend via GET /canvas/limits alongside canvas_reference_pool_cap.
 node_history_page_size: 20
 
+# ── Recording into an audio node ───────────────────────
+# audio_recording_max_seconds: the longest recording the canvas takes from the
+#   microphone; it stops by itself there (inner#1697). Served to the frontend
+#   via GET /canvas/limits.
+audio_recording_max_seconds: 600
+
 # ── Document snapshots ─────────────────────────────────
 # document_versions_max_per_space: how many live snapshots one document may
 #   hold (inner#1129). A save past it is refused; nothing is deleted for room.

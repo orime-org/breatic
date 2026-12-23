@@ -31,6 +31,7 @@ export const limitsConfigSchema = z.object({
   activity_feed_page_max: z.number().int().positive().default(100),
   canvas_reference_pool_cap: z.number().int().positive().default(50),
   node_history_page_size: z.number().int().positive().default(20),
+  audio_recording_max_seconds: z.number().int().positive().default(600),
   document_versions_max_per_space: z.number().int().positive().default(100),
   document_versions_page_size: z.number().int().positive().default(30),
   studio_project_page_default: z.number().int().positive().default(50),
@@ -151,6 +152,15 @@ export function getServerShutdownDeadlineMs(): number {
  */
 export function getNodeHistoryPageSize(): number {
   return loadConfig().node_history_page_size;
+}
+
+/**
+ * The longest recording the canvas takes from the microphone, in seconds
+ * (inner#1697). Served to the frontend via `GET /canvas/limits`.
+ * @returns The seconds.
+ */
+export function getAudioRecordingMaxSeconds(): number {
+  return loadConfig().audio_recording_max_seconds;
 }
 
 /**
