@@ -34,6 +34,7 @@ import {
 } from '@web/stores/chat-sessions';
 import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatAttachments } from '@web/stores/chat-attachments';
+import { composerHistory } from '@web/stores/composer-history';
 import { forgetAllConsolidating } from '@web/stores/consolidating';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { keepAcrossUpdate } from '@web/stores/reload-for-update';
@@ -1588,6 +1589,7 @@ async function remove(projectId: string, conversationId: string): Promise<void> 
   });
   // What was attached there goes with the draft, for the same reason.
   chatAttachments.forget([conversationId]);
+  composerHistory.forget([conversationId]);
 
   if (!wasOnScreen) return;
 
@@ -1710,6 +1712,7 @@ function leaveProject(projectId: string): void {
   visits.delete(projectId);
   // What was attached in them is half a message too, and goes with the drafts.
   chatAttachments.forget(leaving.map(([id]) => id));
+  composerHistory.forget(leaving.map(([id]) => id));
 
   useStore.setState((s) => {
     const kept: Record<string, ConversationRuntime> = {};

@@ -153,6 +153,8 @@ export interface StreamConfig {
   attachmentMaxChars: number;
   /** How many items one message may carry. */
   attachmentMaxItems: number;
+  /** How many sent messages the arrows in the chat box go back through (inner#1568). */
+  composerHistoryMaxMessages: number;
   /** How long everything one read of Spaces may hold, all its Spaces together, in characters (inner#2258). */
   spaceReadMaxChars: number;
   /** How many of the project's Spaces one message may list. */

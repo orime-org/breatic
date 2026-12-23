@@ -118,6 +118,14 @@ describe("the figures on the path from pressing send to the first frame", () => 
     expect(shippedConfig().message_page_size).toBe(30);
   });
 
+  it("declares how many sent messages the arrows in the chat box go back through", () => {
+    expect(defaults().composer_history_max_messages).toBe(50);
+    expect(shippedConfig().composer_history_max_messages).toBe(50);
+    for (const bad of [0, -1, 1.5]) {
+      expect(agentConfigSchemaForTests.safeParse({ composer_history_max_messages: bad }).success).toBe(false);
+    }
+  });
+
   it("declares how much a model may write about one piece of media", () => {
     // Both halves, because the yaml ships with the image and the schema's
     // default is what a deployment without that key would get: a figure raised

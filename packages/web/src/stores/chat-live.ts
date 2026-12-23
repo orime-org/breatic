@@ -17,9 +17,10 @@ import { newId, t } from '@breatic/shared';
 import type { AskUserAnswer, ChatAttachedChip, ChatPendingItem, ChatSendAnswer, ChatSyncAnswer, ChatSpaceContext } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { chatBody } from '@web/stores/chat-body';
-import { chatAttachments } from '@web/stores/chat-attachments';
+import { chatAttachments, readyItem } from '@web/stores/chat-attachments';
 import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatWaiting } from '@web/stores/chat-waiting';
+import { composerHistory } from '@web/stores/composer-history';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { noteReadAdvanced, noteTurnRunning } from '@web/stores/running-turns';
 import { runOnce } from '@web/stores/task-actions-in-flight';
@@ -307,10 +308,10 @@ async function sendOne(sending: Sending, options: SendOptions): Promise<SendOutc
       onDone: (answer) => {
         // The server holds the message now, so it leaves the box, and the
         // items it carried leave with it (an item attached after the press is
-        // for the next message).
+        // for the next message). A draft left for a message brought back
+        // returns (inner#1568).
         if (options.keepDraft !== true) {
-          conversationRuntime.setDraft(conversationId, '');
-          chatAttachments.removeSent(conversationId, chips);
+          conversationRuntime.setDraft(conversationId, composerHistory.sent(conversationId, chips));
         }
         chatWaiting.fromSend(conversationId, answer.pending);
         spaceReadWatcher.forget(conversationId);
@@ -467,7 +468,7 @@ export const chatLive = {
       if (item.chips.length > 0) {
         chatAttachments.add(
           conversationId,
-          item.chips.map((chip) => ({ id: chip.id, name: chip.name, type: chip.type, status: 'ready' as const, chip })),
+          item.chips.map(readyItem),
           { maxItems: Infinity, maxChars: Infinity },
         );
       }

@@ -123,6 +123,8 @@ const agentConfigSchema = z.object({
    * lands on whole turns.
    */
   message_page_size: z.number().int().positive().default(30),
+  /** How many sent messages the up arrow in the chat box goes back through (inner#1568). */
+  composer_history_max_messages: z.number().int().positive().default(50),
   /**
    * How often the chat stream says it is still alive, in milliseconds.
    *

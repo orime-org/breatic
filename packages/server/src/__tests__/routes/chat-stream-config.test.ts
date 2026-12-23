@@ -37,6 +37,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
       selected_nodes_max_items: 34,
       running_poll_interval_ms: 6543,
       chat_sync_interval_ms: 3456,
+      composer_history_max_messages: 21,
     }),
   };
 });
@@ -82,6 +83,7 @@ describe("GET /chat/stream-config", () => {
     expect(Object.keys(data).sort()).toEqual([
       "attachmentMaxChars",
       "attachmentMaxItems",
+      "composerHistoryMaxMessages",
       "heartbeatIntervalMs",
       "runningPollIntervalMs",
       "selectedNodesMaxItems",
@@ -117,5 +119,11 @@ describe("GET /chat/stream-config", () => {
     const { data } = await askForStreamConfig();
 
     expect(data.syncIntervalMs).toBe(3456);
+  });
+
+  it("answers how many sent messages the arrows in the chat box go back through, from config (inner#1568)", async () => {
+    const { data } = await askForStreamConfig();
+
+    expect(data.composerHistoryMaxMessages).toBe(21);
   });
 });
