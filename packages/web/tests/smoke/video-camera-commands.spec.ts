@@ -261,7 +261,7 @@ test('writes into the open shot, and the shot line carries it', async () => {
   const body = await captureSubmit(page);
   await page.getByTestId('generate-video-execute').click();
   await expect.poll(() => (body()?.params as { prompt?: string } | undefined)?.prompt).toMatch(
-    /Shot 2 \[[^\]]+\]: the pond at dusk \[Tilt up\]$/,
+    /\[Shot 2\] At [\d:.]+, the pond at dusk \[Tilt up\]$/,
   );
 });
 
