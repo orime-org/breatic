@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, ASTUtils, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "#rules/create-rule";
 import { allowMarkerLines } from "#rules/source-visitors";
 
@@ -24,7 +24,7 @@ const FAMILIES: readonly RegExp[] = [
 const LOGICAL: Readonly<Record<string, string>> = { l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee", left: "start", right: "end" };
 
 /** What the rule reports. */
-type MessageId = "physicalSide" | "oneWayStep" | "ownDirection";
+type MessageId = "physicalSide" | "oneWayStep" | "ownDirection" | "cutDirection";
 
 /** Half a step along the row, which centres an element placed at half its container. */
 const HALF_STEP = /translate-x-(?:1\/2|\[-?50%\])/;
@@ -47,6 +47,12 @@ const HALF_WAY = /^(?:left|right)-(?:1\/2|\[50%\])$/;
 const LINE_SIDE = new RegExp(
   String.raw`^!?-?(?:(?:scroll-)?[mp][se]-${LENGTH}|inset-[se]-${LENGTH}|border-[se]${REST}|rounded-(?:[se]|ss|se|es|ee)${REST}|text-(?:start|end))!?$`,
 );
+
+/** A class that cuts its element's words short. */
+const CUTS = /^!?(?:truncate|text-ellipsis|line-clamp-(?!none!?$)[^\s]+)!?$/;
+
+/** The functions whose words are the interface's own, each part a user wrote kept in one piece. */
+const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich", "withNames", "renderSlottedText", "valuesLine"]);
 
 /** An overlay's own side, which Radix gives as a side of the screen. */
 const SCREEN_SIDE = /(?:^|:)data-\[side=/;
@@ -133,6 +139,59 @@ function hasOwnDirection(element: TSESTree.JSXOpeningElement): boolean {
 }
 
 /**
+ * Whether an element is given a direction, whatever it is.
+ * @param element - The element's opening tag.
+ * @returns True when it has a `dir`.
+ */
+function hasDirection(element: TSESTree.JSXOpeningElement): boolean {
+  return element.attributes.some((attribute) => attribute.type === AST_NODE_TYPES.JSXAttribute && attribute.name.name === "dir");
+}
+
+/**
+ * Whether an expression shows only words the interface wrote, or none.
+ * @param node - The expression.
+ * @param scope - The scope it stands in.
+ * @param seen - The constants already being read, so that two naming each other end.
+ * @returns False when it may hold a name, a title or anything else from outside the catalogs.
+ */
+function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set()): boolean {
+  /**
+   * The same question about a part of it.
+   * @param one - The part.
+   * @returns The answer.
+   */
+  const own = (one: TSESTree.Node): boolean => isOwnWords(one, scope, seen);
+  switch (node.type) {
+    case AST_NODE_TYPES.Literal:
+    case AST_NODE_TYPES.JSXElement:
+    case AST_NODE_TYPES.JSXFragment:
+    case AST_NODE_TYPES.JSXEmptyExpression:
+      return true;
+    case AST_NODE_TYPES.TemplateLiteral:
+      return node.expressions.every(own);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return own(node.consequent) && own(node.alternate);
+    case AST_NODE_TYPES.LogicalExpression:
+      return own(node.right) && (node.operator === "&&" || own(node.left));
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+      return own(node.expression);
+    case AST_NODE_TYPES.CallExpression:
+      return node.callee.type === AST_NODE_TYPES.Identifier && OWN_WORDS.has(node.callee.name);
+    case AST_NODE_TYPES.Identifier: {
+      if (node.name === "undefined") return true;
+      const variable = ASTUtils.findVariable(scope, node.name);
+      const definition = variable?.defs[0]?.node;
+      if (!variable || seen.has(variable) || definition?.type !== AST_NODE_TYPES.VariableDeclarator) return false;
+      if (definition.parent.kind !== "const" || definition.id.type !== AST_NODE_TYPES.Identifier || definition.init === null) return false;
+      return isOwnWords(definition.init, variable.scope, new Set([...seen, variable]));
+    }
+    default:
+      return false;
+  }
+}
+
+/**
  * A class names the start or end of a line, never the left or right of the
  * screen (inner#2466).
  *
@@ -145,6 +204,9 @@ function hasOwnDirection(element: TSESTree.JSXOpeningElement): boolean {
  * beside its own `rtl:` step; an inline style's `marginLeft` has one.
  * On an element with a `dir` of its own the start is that element's, not its
  * row's: a gap or a line meant for the row goes on an element around it.
+ * An element that cuts words short cuts them where its own direction ends
+ * them, so one that shows a name or a title takes a `dir`: without it an
+ * English title loses its beginning in Arabic, and an Arabic name in English.
  */
 export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[], MessageId>({
   name: "logical-direction",
@@ -160,6 +222,8 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
         "{{name}} moves the wrong way in a right-to-left language. Put the opposite step beside it under `rtl:`, or put `direction:allow` and the reason on the line when it must move that way.",
       ownDirection:
         "{{name}} follows this element's own `dir`, not the row it stands in. Put it on an element around this one, or put `direction:allow` and the reason on the line when it belongs to the words.",
+      cutDirection:
+        "This element cuts words short that the interface did not write, at the wrong end where they read the other way. Give it `dir='auto'` (`dir='ltr'` for an address), or put `direction:allow` and the reason on the line when the words are always the interface's own.",
     },
   },
   defaultOptions: [],
@@ -217,7 +281,32 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
       }
     }
 
+    /**
+     * Reports an element that cuts short words from outside the catalogs and has no `dir`.
+     * @param node - The element.
+     */
+    function checkCut(node: TSESTree.JSXElement): void {
+      const element = node.openingElement;
+      if (hasDirection(element) || !element.attributes.some(cutsShort)) return;
+      const words = node.children.find((child) => child.type === AST_NODE_TYPES.JSXExpressionContainer
+        && !isOwnWords(child.expression, context.sourceCode.getScope(child)));
+      if (words === undefined) return;
+      for (let line = element.loc.start.line; line <= words.loc.end.line; line += 1) if (allowed.has(line)) return;
+      context.report({ node: words, messageId: "cutDirection" });
+    }
+
+    /**
+     * Whether an attribute is a `className` with a class that cuts words short.
+     * @param attribute - The attribute.
+     * @returns True when it is.
+     */
+    function cutsShort(attribute: TSESTree.JSXAttribute | TSESTree.JSXSpreadAttribute): boolean {
+      if (attribute.type !== AST_NODE_TYPES.JSXAttribute || attribute.name.name !== "className" || attribute.value === null) return false;
+      return [...context.sourceCode.getText(attribute.value).matchAll(/[^\s"'`{}]+/g)].some(([token]) => CUTS.test(token.slice(variantsOf(token).start)));
+    }
+
     return {
+      JSXElement: checkCut,
       Literal: (node: TSESTree.Literal): void => {
         if (typeof node.value !== "string") return;
         check(node);

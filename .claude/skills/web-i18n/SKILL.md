@@ -13,6 +13,10 @@ The rule that everything on screen reads in the interface language, and the guar
 
 **A placeholder in a locale message is `{name}`.** The catalogs are rendered with `intl-messageformat` (ICU); a Handlebars-style `{{name}}` is not a placeholder there and renders literally. Double braces are legitimate only where an ICU `select` or `plural` branch opens around a placeholder (`other {{role}}`), so when porting copy from another engine, read each `{{` rather than replacing them blindly.
 
+### Numbers follow the language
+
+**Pass a number to `t` as a number: a plain `{seconds}` writes it the way the language writes numbers, with at most three decimals and no grouping, and `{seconds, number}` adds the grouping.** A number turned into text first (`toFixed`, a template string) keeps the English point, which a German user reads as a thousands mark. A number box shows `formatDecimal`, reads `parseDecimal` or `parseAmount`, and keeps what is typed with its language (`lib/typed-number.ts`), so a language switch rewrites the same number.
+
 ### Locale edits need a dev restart
 
 **After editing the root `locales/*.json`, restart the Vite dev server before checking the page.** The web package imports the catalogs through the `@locales` alias (`packages/web/src/i18n/locale-bootstrap.ts`) from outside its Vite root, and a running dev server has kept showing the old sentence after such edits while unit tests, which read the files from disk, pass. Check: the page disagrees with the locale file? See whether dev was started before the edit.
@@ -33,7 +37,8 @@ The rule that everything on screen reads in the interface language, and the guar
 | A left or right arrow key | In a menu or a row it means next or previous and swaps; in text it follows the paragraph; on the canvas, a timeline or a picture it moves that way on the screen |
 | An icon that says forward, back, next, undo or leave | `rtl:-scale-x-100`, or a ready one from `components/MirroredIcons.tsx` when it is handed on as a value. Play, clocks, checks, logos and "insert to the left" stay |
 | Something with a left and a right of its own | `DirectionRegion dir='ltr'`, and `dir='interface'` around the panels and menus inside it. It sets the DOM `dir` and Radix's provider together; one without the other leaves sliders or CSS running the other way |
-| What a user wrote | `dir='auto'` on the element that shows it alone; `[unicode-bidi:plaintext]` for text of several lines; `withNames` (`lib/slotted-text.tsx`) for a name inside a translated sentence. An address, code or key chord is `dir='ltr'` |
+| What a user wrote | `dir='auto'` on the element that shows it alone; `[unicode-bidi:plaintext]` for text of several lines; `withNames` (`lib/slotted-text.tsx`) for a name inside a translated sentence. An address, code or key chord is `dir='ltr'`. Several values joined on one line go through `valuesLine` (`lib/values-line.ts`) |
+| Text that is cut short (`truncate`, `line-clamp-*`) | `dir` on the cutting element itself, or it loses its beginning in the other direction; `logical-direction` reports a cut element that shows words from outside the catalogs and has none. A label beside a cut value stays outside the cut element |
 | A reading: a signed number, `W×H`, a number with a Latin unit | `<bdi>` around it in the component; in `ar.json`, `\u200e` (written as the escape, `no-trojan-source` rejects the raw character) before a sign or `×` that starts a number. A range such as `0–4` needs nothing |
 | An editor's text | `dir` on the DOM only, never as a node attribute: y-tiptap writes attributes into the shared document |
 

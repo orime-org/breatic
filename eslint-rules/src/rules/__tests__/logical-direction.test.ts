@@ -424,6 +424,207 @@ describe("breatic/logical-direction leaves alone, beside a direction", () => {
   });
 });
 
+/**
+ * Lint one file for words cut short with no direction of their own.
+ * @param code The file's source.
+ * @returns What each such message says.
+ */
+function cutReports(code: string): string[] {
+  const messages = new Linter().verify(code, {
+    plugins: { breatic: breaticPlugin as never },
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules: { [RULE]: "error" },
+  });
+  if (messages.some((message) => message.fatal)) throw new Error(`cannot be read: ${code}`);
+  return messages.filter((message) => message.messageId === "cutDirection").map((message) => message.message);
+}
+
+/**
+ * Lint one child of an element that cuts its words short.
+ * @param child The braces and what is in them.
+ * @param before Statements of the component before it returns.
+ * @param around Statements around the component.
+ * @returns What each such message says.
+ */
+function cutChild(child: string, before = "", around = ""): string[] {
+  return cutReports(`${around}\nexport function A({ name, member, open, t }) {\n${before}\nreturn <span className='truncate'>${child}</span>;\n}`);
+}
+
+describe("breatic/logical-direction reports words cut short with no direction of their own", () => {
+  it.each([
+    "truncate", "line-clamp-1", "line-clamp-2", "line-clamp-[7]", "line-clamp-(--lines)", "text-ellipsis",
+    "hover:truncate", "md:line-clamp-3", "data-[state=open]:truncate", "group-hover/row:text-ellipsis",
+  ])("with the class %s", (name) => {
+    const messages = cutReports(`export const A = ({ name }) => <span className='block ${name} text-xs'>{name}</span>;`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/\bdir\b/);
+  });
+
+  it.each([
+    ["double quotes", '<span className="truncate">{name}</span>'],
+    ["braces", "<span className={'truncate'}>{name}</span>"],
+    ["a template", "<span className={`${tone} truncate`}>{name}</span>"],
+    ["a cn() call", "<span className={cn('flex', 'min-w-0 truncate', tone)}>{name}</span>"],
+    ["a condition in a cn() call", "<span className={cn('flex', open && 'truncate')}>{name}</span>"],
+    ["a choice", "<span className={open ? 'line-clamp-2' : 'block'}>{name}</span>"],
+    ["a component", "<DialogTitle className='truncate'>{name}</DialogTitle>"],
+    ["a direction around it only", "<p dir='auto'><span className='truncate'>{name}</span></p>"],
+    ["a direction inside it only", "<span className='truncate'>{name}<bdi dir='auto'>x</bdi></span>"],
+    ["words of the interface before it", "<span className='truncate'>{t('a')} · {name}</span>"],
+    ["an element before it", "<span className='truncate'><Icon />{name}</span>"],
+    ["lines of their own", "<span\n  className='truncate'\n>\n  {name}\n</span>"],
+  ])("written with %s", (_how, element) => {
+    expect(cutReports(`export const A = ({ name, tone, open }) => (${element});`)).toHaveLength(1);
+  });
+
+  it("once per element, however many of its words are another's", () => {
+    expect(cutReports("export const A = ({ a, b }) => <span className='truncate line-clamp-1'>{a} · {b}</span>;")).toHaveLength(1);
+    expect(cutReports("export const A = ({ a, b }) => <p><b className='truncate'>{a}</b><i className='truncate'>{b}</i></p>;")).toHaveLength(2);
+    expect(cutReports("export const A = ({ a, b }) => <p className='truncate'>{a}<i className='truncate'>{b}</i></p>;")).toHaveLength(2);
+  });
+
+  it.each([
+    ["a prop", "{name}"],
+    ["a field", "{member.email}"],
+    ["a call that is none of the interface's", "{nameOf(member)}"],
+    ["a list", "{member.tags.map((tag) => tag.name)}"],
+    ["a template", "{`${t('a')} · ${name}`}"],
+    ["one branch of a choice", "{open ? t('a') : name}"],
+    ["the other branch", "{open ? name : t('a')}"],
+    ["a branch of a branch", "{open ? (member ? t('a') : name) : t('b')}"],
+    ["what a condition shows", "{open && name}"],
+    ["what may be missing", "{name ?? t('a')}"],
+    ["what may be empty", "{name || t('a')}"],
+    ["what stands in", "{t('a') || name}"],
+    ["words joined", "{t('a') + name}"],
+  ])("given %s", (_what, child) => {
+    expect(cutChild(child)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a const of a prop", "{label}", "const label = member.email;"],
+    ["a const of a mix", "{label}", "const label = open ? t('a') : name;"],
+    ["a const of such a const", "{label}", "const first = member.name; const label = open ? first : t('a');"],
+    ["a const taken apart", "{label}", "const { label } = member;"],
+    ["a let", "{label}", "let label = t('a');"],
+    ["a let that changes", "{label}", "let label = t('a'); if (open) label = name;"],
+    ["a function's own result", "{label()}", "const label = () => t('a');"],
+    ["what a hook keeps", "{label}", "const label = useMemo(() => t('a'), [t]);"],
+    ["consts that name each other", "{label}", "const label = open ? t('a') : other; const other = open ? t('b') : label;"],
+  ])("given %s", (_what, child, before) => {
+    expect(cutChild(child, before)).toHaveLength(1);
+  });
+
+  it("given a parameter that hides a const of the same name", () => {
+    expect(cutChild("{label}", "", "const name = t('a');\nconst label = name;")).toEqual([]);
+    expect(cutChild("{name}", "", "const name = t('a');")).toHaveLength(1);
+  });
+
+  it("given a name from another file", () => {
+    expect(cutChild("{label}", "", "import { label } from '@web/lib/label';")).toHaveLength(1);
+  });
+
+  it("beside a side of the screen, each said for itself", () => {
+    const code = "export const A = ({ name }) => <span className='truncate ml-2'>{name}</span>;";
+    expect(reportsOn(code)).toHaveLength(2);
+    expect(cutReports(code)).toHaveLength(1);
+  });
+});
+
+describe("breatic/logical-direction leaves alone, where words are cut short", () => {
+  it.each([
+    ["dir='auto'", "<span dir='auto' className='truncate'>{name}</span>"],
+    ["dir='ltr'", "<span className='truncate' dir='ltr'>{name}</span>"],
+    ["a direction the code works out", "<span dir={directionOf(name)} className='truncate'>{name}</span>"],
+  ])("%s on the element", (_what, element) => {
+    expect(cutReports(`export const A = ({ name }) => (${element});`)).toEqual([]);
+  });
+
+  it.each([
+    "line-clamp-none", "md:line-clamp-none", "text-clip", "overflow-hidden", "whitespace-nowrap", "truncated", "untruncate", "text-ellipsis-off",
+  ])("the class %s, which cuts nothing", (name) => {
+    expect(cutReports(`export const A = ({ name }) => <span className='${name}'>{name}</span>;`)).toEqual([]);
+  });
+
+  it.each([
+    ["no className", "<span>{name}</span>"],
+    ["the class of a child", "<p>{name}<i className='truncate'>x</i></p>"],
+    ["the class of the element around it", "<p className='truncate'><b>{name}</b></p>"],
+    ["another attribute's words", "<span title='truncate' data-kind='line-clamp-2' className='flex'>{name}</span>"],
+    ["a class handed over in another attribute", "<Row icon={<i className='truncate' />} className='flex'>{name}</Row>"],
+    ["an element that closes itself", "<Name className='truncate' value={name} />"],
+    ["an element with nothing in it", "<span className='truncate'></span>"],
+    ["written words", "<span className='truncate'>Breatic</span>"],
+    ["a comment", "<span className='truncate'>{/* the name */}Breatic</span>"],
+  ])("%s", (_what, element) => {
+    expect(cutReports(`export const A = ({ name }) => (${element});`)).toEqual([]);
+  });
+
+  it.each([
+    ["t()", "{t('a')}"],
+    ["t() with words filled in", "{t('a', { name })}"],
+    ["tRich()", "{tRich('a', { name }, tags)}"],
+    ["withNames()", "{withNames(t, 'a', { name })}"],
+    ["renderSlottedText()", "{renderSlottedText(t('a'), { name })}"],
+    ["valuesLine()", "{valuesLine([name, member.email])}"],
+    ["a string", "{'Breatic'}"],
+    ["a space", "{' '}"],
+    ["a template with no expression", "{`Breatic`}"],
+    ["a template of them", "{`${t('a')} · ${t('b')}`}"],
+    ["null", "{null}"],
+    ["undefined", "{undefined}"],
+    ["a boolean", "{false}"],
+    ["an element", "{<b>{name}</b>}"],
+    ["a fragment", "{<>{name}</>}"],
+    ["a choice of them", "{open ? t('a') : t('b')}"],
+    ["a choice of one and nothing", "{name ? withNames(t, 'a', { name }) : null}"],
+    ["a choice inside a choice", "{open ? (member ? t('a') : 'b') : <b>{name}</b>}"],
+    ["one on a condition", "{open && t('a')}"],
+    ["one on a condition of words", "{name && t('a')}"],
+    ["one or the other", "{t('a') || t('b')}"],
+    ["one in place of nothing", "{t('a') ?? 'b'}"],
+    ["several", "{t('a')}{' '}{open && <Icon />}"],
+  ])("%s", (_what, child) => {
+    expect(cutChild(child)).toEqual([]);
+  });
+
+  it.each([
+    ["a const of one", "{label}", "const label = t('a');", ""],
+    ["a const of a choice", "{label}", "const label = open ? t('a') : null;", ""],
+    ["a const of a const of one", "{label}", "const first = t('a'); const second = first; const label = open ? second : 'b';", ""],
+    ["a const of the file", "{TITLE}", "", "const TITLE = 'Breatic';"],
+    ["a const of the file, through one of the component", "{label}", "const label = TITLE;", "const TITLE = 'Breatic';"],
+    ["a const in a template", "{`${label} · ${t('b')}`}", "const label = t('a');", ""],
+    ["a const of an element", "{icon}", "const icon = <Icon name={name} />;", ""],
+  ])("%s", (_what, child, before, around) => {
+    expect(cutChild(child, before, around)).toEqual([]);
+  });
+
+  it("a const that hides a parameter of the same name", () => {
+    expect(cutReports("export const A = ({ label, t }) => { if (label) { const label = t('a'); return <b className='truncate'>{label}</b>; } return null; };")).toEqual([]);
+  });
+
+  it.each([
+    ["on the opening tag's line", "<span // direction:allow: a code, always left to right\n  className='truncate'\n>\n  {name}\n</span>"],
+    ["on the class's line", "<span\n  className='truncate' // direction:allow: a code\n>\n  {name}\n</span>"],
+    ["on the words' line", "<span\n  className='truncate'\n>\n  {name}{/* direction:allow: a code */}\n</span>"],
+    ["on a line between them", "<span className='truncate'>\n  {/* direction:allow: a code */}\n  {name}\n</span>"],
+    ["on the only line", "<span className='truncate'>{name}</span> /* direction:allow: a code */"],
+  ])("a direction:allow marker %s", (_where, element) => {
+    expect(cutReports(`export const A = ({ name }) => (\n${element}\n);`)).toEqual([]);
+  });
+});
+
+describe("breatic/logical-direction does not excuse, for words cut short, a direction:allow marker", () => {
+  it.each([
+    ["on the line above the element", "/* direction:allow: a code */\n<span className='truncate'>\n  {name}\n</span>"],
+    ["on the line below the words", "<span className='truncate'>\n  {name}\n  {/* direction:allow: a code */}\n</span>"],
+    ["on the element beside it", "<p>\n<i className='truncate'>{t('a')}</i>{/* direction:allow: a code */}\n<span className='truncate'>{name}</span>\n</p>"],
+  ])("%s", (_where, element) => {
+    expect(cutReports(`export const A = ({ name }) => (\n${element}\n);`)).toHaveLength(1);
+  });
+});
+
 it("logicalDirection is the export the plugin registers", async () => {
   const module: Record<string, unknown> = await import("#rules/rules/logical-direction");
   expect(module["logicalDirection"]).toBe((breaticPlugin.rules as Record<string, unknown>)["logical-direction"]);
