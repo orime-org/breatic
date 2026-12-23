@@ -165,7 +165,7 @@ export * as assetService from "@domain/asset/asset.service.js";
 export type { InstanceRun } from "@domain/asset/asset.service.js";
 export * as assetRepo from "@domain/asset/asset.repo.js";
 export * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
-export { materialFacts, type MaterialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
+export { ledgerMedia, materialFacts, type MaterialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
 export * as uploadGrantService from "@domain/asset/upload-grant.service.js";
 export { createBusinessProjectMediaBackfillSources } from "@domain/asset/project-media-backfill.service.js";
 export * as uploadStatusService from "@domain/asset/upload-status.service.js";

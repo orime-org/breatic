@@ -44,6 +44,7 @@ import {
   createUsageRecorder,
   handOffLookups,
   keysById,
+  ledgerMedia,
   settleTaskForNode,
   readingLimitsUntil,
   understandMediaAt,
@@ -85,7 +86,7 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
-import { OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
@@ -2515,6 +2516,17 @@ export async function recordGenerationForNodes(
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
   const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
+  // A result stored before its media could be read may have been read since: a run of several waits for its slowest one,
+  // and a late read is told once, to the nodes and rows that hold the file by then (inner#2379).
+  let ledger: Awaited<ReturnType<typeof ledgerMedia>> = new Map();
+  try {
+    ledger = await ledgerMedia(outputs
+      .flatMap((o) => [o.content, ...(o.cells ?? []).map((cell) => (cell.status === "done" ? cell.output.url : undefined))])
+      .filter((url) => typeof url === "string"));
+  } catch (err) {
+    logger.error({ err, taskId: ctx.taskId }, "result media ledger read failed");
+    if (opts.rethrowOnRecordFailure) throw err;
+  }
   for (const o of outputs) {
     const content = typeof o.content === "string" ? o.content : null;
     // What the node is handed, and what the history row keeps so a restore
@@ -2535,22 +2547,25 @@ export async function recordGenerationForNodes(
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
     /**
-     * A result with its draft info, when the run was a draft.
+     * A result as it is handed on: with what the ledger holds of its file now, and its draft info when the run was a draft.
      * @param each - The result.
      * @param index - Its place.
      * @returns The result.
      */
-    const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
+    const handedOn = (each: NodeTaskResult, index: number): NodeTaskResult => ({
+      ...fillResultMedia(each, ledger.get(each.content) ?? {}),
+      ...(draftBase !== undefined && { draft: draftInfoOf(draftBase, index) }),
+    });
     const recorded = o.cells === undefined
-      ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])
-      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: drafted(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
+      ? (result === null ? [] : [{ index: 0, result: handedOn(result, 0), credits: undefined }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: handedOn(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
     // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
     const total = ctx.metadata.credits;
     const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
     // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
     const cells = o.cells?.map((cell) => {
       const node = nodeCellOf(cell);
-      return node.status === "done" ? { ...node, result: drafted(node.result, cell.index) } : node;
+      return node.status === "done" ? { ...node, result: handedOn(node.result, cell.index) } : node;
     });
     if (recorded.length > 0) {
       try {
@@ -2605,7 +2620,7 @@ export async function recordGenerationForNodes(
             outcome: "done",
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
             // The node shows the run's first result, so it says which draft that one is.
-            result: drafted(result, recorded[0]?.index ?? 0),
+            result: handedOn(result, recorded[0]?.index ?? 0),
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
             ...(cells !== undefined && { results: cells }),
           };

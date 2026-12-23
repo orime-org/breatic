@@ -67,6 +67,7 @@ vi.mock("@breatic/domain", async () => ({
     "@domain/canvas-node/node-state-events.js",
   )),
   settleTaskForNode: mockSettleTaskForNode,
+  ledgerMedia: async () => new Map(),
   sceneTaskService: {
     generationOutcome: (await import("@domain/node-task/scene-task.service.js")).generationOutcome,
     settleById: mockSettleSceneRowById,

@@ -11,15 +11,16 @@ import type { StudioAssetEntity } from "@breatic/shared";
 
 const findLiveByKeyInStudio = vi.fn();
 const findCoverUrlOf = vi.fn();
+const findByStorageKeys = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({
     keyFromUrl: (url: string) => (url.startsWith("https://ours.example/") ? url.slice("https://ours.example/".length) : null),
   }),
 }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeyInStudio, findCoverUrlOf }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeyInStudio, findCoverUrlOf, findByStorageKeys }));
 
-const { materialFacts } = await import("@domain/asset/material-facts.js");
+const { ledgerMedia, materialFacts } = await import("@domain/asset/material-facts.js");
 
 /**
  * A registration row.
@@ -110,5 +111,16 @@ describe("materialFacts", () => {
     await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/a.png"]);
 
     expect(findLiveByKeyInStudio).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ledgerMedia", () => {
+  it("reads every address of ours at once and leaves out what has no live row or is not ours", async () => {
+    findByStorageKeys.mockResolvedValue(new Map([["video/c.mp4", { asset: row("video"), cover: row("image", { fileUrl: "https://ours.example/cover.png" }) }]]));
+
+    const media = await ledgerMedia(["https://ours.example/video/c.mp4", "https://ours.example/image/gone.png", "https://other.example/a.png", "just words"]);
+
+    expect(findByStorageKeys.mock.calls).toEqual([[["video/c.mp4", "image/gone.png"]]]);
+    expect([...media]).toEqual([["https://ours.example/video/c.mp4", { coverUrl: "https://ours.example/cover.png", width: 640, height: 480, duration: 5, mimeType: "video/mp4", size: 100 }]]);
   });
 });

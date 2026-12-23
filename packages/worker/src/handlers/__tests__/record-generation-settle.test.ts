@@ -25,6 +25,7 @@ const mockRecordSuccess = vi.hoisted(() => vi.fn());
 const mockSettleTaskForNode = vi.hoisted(() => vi.fn());
 const mockError = vi.hoisted(() => vi.fn());
 const mockUpdateCredits = vi.hoisted(() => vi.fn());
+const mockLedgerMedia = vi.hoisted(() => vi.fn());
 
 vi.mock("@breatic/core", () => ({
   getStreamRedis: vi.fn(() => ({})),
@@ -47,6 +48,7 @@ vi.mock("@breatic/domain", async () => ({
   creditLotService: {},
   nodeHistoryService: { recordGenerationSuccess: mockRecordSuccess, updateGenerationCredits: mockUpdateCredits },
   settleTaskForNode: mockSettleTaskForNode,
+  ledgerMedia: mockLedgerMedia,
   extractPromptText: vi.fn(),
 }));
 vi.mock("@breatic/shared", async (importOriginal) => ({
@@ -69,6 +71,7 @@ const OUTPUTS = [{ nodeId: "node-1", content: "https://cdn/image/result.png" }];
 beforeEach(() => {
   vi.clearAllMocks();
   mockRecordSuccess.mockResolvedValue({ id: "history-1" });
+  mockLedgerMedia.mockResolvedValue(new Map());
 });
 
 describe("recordGenerationForNodes, the settle that carries the result", () => {
@@ -200,6 +203,40 @@ describe("recordGenerationForNodes, the settle that carries the result", () => {
       expect.objectContaining({ taskId: "task-1", nodeId: "node-1" }),
       expect.stringContaining("node_task settle"),
     );
+  });
+});
+
+describe("results the edge could not read when they were stored (inner#2379)", () => {
+  const FILM = "https://cdn/video/film.mp4";
+  const SECOND = "https://cdn/video/second.mp4";
+  const READ = { coverUrl: "https://cdn/video/film.jpg", width: 1920, height: 1080, duration: 5.04, mimeType: "video/mp4", size: 9 };
+  /** A run of two results, stored before either could be read. */
+  const RUN = [{
+    nodeId: "node-1", content: FILM, mimeType: "video/mp4", size: 9,
+    cells: [FILM, SECOND].map((url, index) => ({ index, status: "done" as const, output: { url, asset_id: `a-${index}`, width: null, height: null, duration_seconds: null, mime_type: "video/mp4", size_bytes: 9 } })),
+  }];
+
+  beforeEach(() => mockSettleTaskForNode.mockResolvedValue(undefined));
+
+  it("hands the node and its history what the ledger has learnt since, for every result of the run", async () => {
+    mockLedgerMedia.mockResolvedValue(new Map([[FILM, READ], [SECOND, READ]]));
+
+    await recordGenerationForNodes({} as never, "doc", { ...CTX, taskType: "video" }, RUN as never, {});
+
+    const results = [{ status: "done", result: { content: FILM, ...READ } }, { status: "done", result: { content: SECOND, ...READ } }];
+    expect(mockSettleTaskForNode.mock.calls[0]?.[2]).toMatchObject({ result: { content: FILM, ...READ }, results });
+    expect(mockRecordSuccess.mock.calls.map(([row]) => row)).toMatchObject([FILM, SECOND].map((content) => ({ content, media: { content, ...READ }, thumbnailUrl: READ.coverUrl, metadata: { results } })));
+  });
+
+  it("fails a live run whose ledger cannot be read, and lands what was stored on the crash-net pass", async () => {
+    mockLedgerMedia.mockRejectedValue(new Error("ledger is gone"));
+
+    await expect(recordGenerationForNodes({} as never, "doc", CTX, RUN as never, { rethrowOnRecordFailure: true })).rejects.toThrow("ledger is gone");
+    expect(mockRecordSuccess).not.toHaveBeenCalled();
+    await recordGenerationForNodes({} as never, "doc", CTX, RUN as never, {});
+
+    expect(mockError).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1" }), expect.stringContaining("ledger"));
+    expect(mockSettleTaskForNode.mock.calls[0]?.[2]).toMatchObject({ outcome: "done", result: { content: FILM, width: null } });
   });
 });
 

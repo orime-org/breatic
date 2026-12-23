@@ -40,6 +40,7 @@ vi.mock("@breatic/domain", async () => ({
     "@domain/canvas-node/node-state-events.js",
   )),
   settleTaskForNode: mockSettleTaskForNode,
+  ledgerMedia: async () => new Map(),
   taskService: {
     getByIdInternal: vi.fn(),
     markRunning: vi.fn(),

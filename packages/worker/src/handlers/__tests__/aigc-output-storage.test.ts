@@ -364,6 +364,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       updateGenerationCredits: vi.fn(async () => undefined),
     },
     settleTaskForNode: h.settleTaskForNode,
+    ledgerMedia: async () => new Map(),
     upstreamStepRepo: { ...real.upstreamStepRepo, failOpenSteps: vi.fn(async () => undefined) },
     assetService: { ...real.assetService, resolveOwnerStudioId: vi.fn(async () => "studio-1") },
     createUsageRecorder: h.createUsageRecorder,
