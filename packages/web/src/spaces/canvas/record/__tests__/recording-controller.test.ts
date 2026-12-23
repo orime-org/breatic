@@ -244,6 +244,76 @@ describe('a microphone that answers late', () => {
   });
 });
 
+describe('microphones that come and go while the panel is open', () => {
+  /** The browser's device events. */
+  let devices: EventTarget;
+  /**
+   * The browser reports a change of its microphones.
+   * @param microphones - The ones there are now.
+   */
+  async function change(microphones: { id: string; label: string }[]): Promise<void> {
+    h.listMicrophones.mockResolvedValue(microphones);
+    devices.dispatchEvent(new Event('devicechange'));
+    await settle();
+  }
+  beforeEach(() => {
+    devices = new EventTarget();
+    vi.stubGlobal('navigator', Object.create(navigator, { mediaDevices: { value: devices } }));
+    mic = micStream('default');
+    h.openMicrophone.mockResolvedValue(mic.stream);
+    h.listMicrophones.mockResolvedValue([{ id: 'default', label: 'Default - Desk' }]);
+  });
+
+  it('lists one plugged in, and leaves the open one alone', async () => {
+    open();
+    await settle();
+    const now = [{ id: 'default', label: 'Default - Desk' }, { id: 'mic-b', label: 'Headset' }];
+    await change(now);
+    expect(controller.store.getState().microphones).toEqual(now);
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+  });
+
+  it('opens the new default once when the system default moves before recording, and stores no choice', async () => {
+    open();
+    await settle();
+    await change([{ id: 'default', label: 'Default - Headset' }]);
+    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+    expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'default', denoise: true });
+    expect(mic.track.stop).toHaveBeenCalled();
+    expect(phase()).toBe('ready');
+    expect(readUserPreferences('u1').recordingMicId).toBeNull();
+    await change([{ id: 'default', label: 'Default - Headset' }]);
+    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the microphone it records from when the system default moves', async () => {
+    await record();
+    await change([{ id: 'default', label: 'Default - Headset' }]);
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    expect(phase()).toBe('recording');
+  });
+
+  it('opens the new default after a countdown it moved in was cancelled', async () => {
+    open();
+    await settle();
+    controller.record();
+    await change([{ id: 'default', label: 'Default - Headset' }]);
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    controller.cancel();
+    await settle();
+    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the longest length', () => {
+  it('is asked for again when a recording starts without it', async () => {
+    h.fetchLimits.mockRejectedValueOnce(new Error('offline'));
+    await record();
+    await settle();
+    expect(controller.store.getState().maxSeconds).toBe(600);
+  });
+});
+
 describe('a microphone that will not open', () => {
   it('can be changed for another one, which is opened at once and remembered', async () => {
     writeUserPreference('u1', { recordingMicId: 'mic-bad' });

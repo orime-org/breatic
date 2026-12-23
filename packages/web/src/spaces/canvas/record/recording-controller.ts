@@ -101,6 +101,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   }));
   /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
   let asked = 0;
+  /** What the list called the open microphone when it was opened. */
+  let openedAs: string | null = null;
   /** Set once the panel has it, which is before anything can be recorded. */
   let library: RecorderLibrary | null = null;
   let recorder: ActiveRecording | null = null;
@@ -142,9 +144,20 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     return stream;
   };
 
-  /** Read which microphones there are; without an answer the list stays as it was. */
+  /**
+   * Read which microphones there are; without an answer the list stays as it was.
+   * Chrome keeps the entry of the system's default under one id and renames it when the
+   * default moves, while the open microphone stays the old one: until recording starts it is opened again.
+   */
   const readMicrophones = (): void => {
-    void listMicrophones().then((microphones) => store.setState({ microphones }), () => undefined);
+    void listMicrophones().then((microphones) => {
+      store.setState({ microphones });
+      const { micId } = store.getState().recording;
+      const name = microphones.find((microphone) => microphone.id === micId)?.label;
+      if (phase() !== 'ready' || micId === null || !name) return;
+      if (openedAs !== null && openedAs !== name) dispatch({ type: 'device', micId });
+      else openedAs = name;
+    }, () => undefined);
   };
 
   /** Read how long a recording may run; without an answer it is asked again when one starts. */
@@ -155,6 +168,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   /** Open the microphone the state names, and load what records it. */
   const askForMicrophone = async (): Promise<void> => {
     release(detachMicrophone());
+    openedAs = null;
     asked += 1;
     const mine = asked;
     const { micId, denoise } = store.getState().recording;

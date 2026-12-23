@@ -86,6 +86,8 @@ function Blocked({ reason }: { reason: RecordingFailure }): React.JSX.Element {
 interface MicrophonePickerProps {
   microphones: readonly Microphone[];
   value: string | null;
+  /** What the browser calls the open one, whose entry may by now name another; empty when it does not say. */
+  openName: string;
   disabled: boolean;
   onPick: (micId: string) => void;
 }
@@ -95,11 +97,12 @@ interface MicrophonePickerProps {
  * @param root0 - Component props.
  * @param root0.microphones - The microphones there are.
  * @param root0.value - The one in use.
+ * @param root0.openName - The open one's own name.
  * @param root0.disabled - Whether it cannot be changed now.
  * @param root0.onPick - Use another one.
  * @returns The picker.
  */
-const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, value, disabled, onPick }: MicrophonePickerProps): React.JSX.Element {
+const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, value, openName, disabled, onPick }: MicrophonePickerProps): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
   useFollowCanvasViewport(open);
@@ -115,7 +118,7 @@ const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, val
       <SelectTrigger data-testid='record-microphone' aria-label={t('canvas.record.microphone')} className='h-8 gap-2 px-2 text-xs'>
         <Mic className='size-3.5 shrink-0 text-muted-foreground' aria-hidden='true' />
         <span className='min-w-0 flex-1 truncate text-left'>
-          <SelectValue placeholder={t('canvas.record.microphone')}>{current < 0 ? undefined : nameOf(current)}</SelectValue>
+          <SelectValue placeholder={t('canvas.record.microphone')}>{openName || (current < 0 ? undefined : nameOf(current))}</SelectValue>
         </span>
       </SelectTrigger>
       <SelectContent avoidCollisions={false}>
@@ -244,7 +247,7 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
         <div className='flex flex-col gap-2.5 px-3 pb-2.5'>
           {/* Another microphone may open where this one does not. */}
           {setup || live || (reason === 'unavailable' && microphones.length > 0) ? (
-            <MicrophonePicker microphones={microphones} value={recording.micId} disabled={phase !== 'ready' && phase !== 'blocked'} onPick={controller.setMicrophone} />
+            <MicrophonePicker microphones={microphones} value={recording.micId} openName={stream?.getAudioTracks()[0]?.label ?? ''} disabled={phase !== 'ready' && phase !== 'blocked'} onPick={controller.setMicrophone} />
           ) : null}
           {phase === 'blocked' && reason !== null ? <Blocked reason={reason} /> : null}
           {setup || live ? (

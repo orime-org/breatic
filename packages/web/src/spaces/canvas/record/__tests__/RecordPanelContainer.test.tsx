@@ -42,7 +42,7 @@ let store: StoreApi<RecordingView>;
 function open(recording: Partial<RecordingState>, view: Partial<RecordingView> = {}, content = ''): void {
   store = createStore<RecordingView>(() => ({
     recording: { ...initialRecording({ micId: 'mic-a', denoise: true }), ...recording },
-    stream: {} as MediaStream, microphones: [{ id: 'mic-a', label: 'Desk mic' }, { id: 'mic-b', label: 'Headset' }], maxSeconds: 600, take: null, url: null, ...view,
+    stream: streamOf('Desk mic'), microphones: [{ id: 'mic-a', label: 'Desk mic' }, { id: 'mic-b', label: 'Headset' }], maxSeconds: 600, take: null, url: null, ...view,
   }));
   fake.controller = { store, ...press };
   session().openRecordPanel('n1');
@@ -61,6 +61,12 @@ function open(recording: Partial<RecordingState>, view: Partial<RecordingView> =
   );
 }
 
+/**
+ * An open microphone.
+ * @param label - What the browser calls it.
+ * @returns Its stream.
+ */
+const streamOf = (label: string): MediaStream => ({ getAudioTracks: () => [{ label }] }) as unknown as MediaStream;
 const button = (name: string): HTMLElement => within(screen.getByTestId('record-panel')).getByRole('button', { name });
 const TAKEN: Partial<RecordingView> = { take: { file: new File(['x'], 'a.wav'), duration: 65, peaks: [1, 2] }, url: 'blob:take', stream: null };
 
@@ -122,6 +128,16 @@ describe('a microphone that cannot be opened', () => {
     expect(screen.getByText(body)).toBeInTheDocument();
     fireEvent.click(button(words.retry));
     expect(press.retry).toHaveBeenCalledOnce();
+  });
+
+  it.each(['ready', 'recording'] as const)('names the microphone that is open while %s, whatever its entry is called by now', (phase) => {
+    open({ phase, micId: 'default' }, { stream: streamOf('Default - Desk mic'), microphones: [{ id: 'default', label: 'Default - Headset' }] });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent(/^Default - Desk mic$/);
+  });
+
+  it('numbers an open microphone the browser does not name', () => {
+    open({ phase: 'ready' }, { stream: streamOf(''), microphones: [{ id: 'mic-a', label: '' }] });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent(words.microphoneNumber.replace('{number}', '1'));
   });
 
   it('offers the other microphones when this one will not open', () => {

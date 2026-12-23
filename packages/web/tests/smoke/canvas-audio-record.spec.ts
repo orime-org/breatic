@@ -246,6 +246,38 @@ test.describe('the record panel', () => {
     await expect((await openRecord(page, id)).getByRole('button', { name: 'Start recording' })).toBeEnabled({ timeout: 10_000 });
   });
 
+  test('follows the system default before recording, and names the microphone it records from after', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const panel = await openRecord(page, id);
+    const picker = panel.getByTestId('record-microphone');
+    await expect(picker).toContainText('Fake Default Audio Input', { timeout: 10_000 });
+    /**
+     * The system default moves to another microphone: the browser gives its entry another name and reports a change.
+     * @param label - The entry's name from now on.
+     */
+    const moveDefault = (label: string): Promise<void> => page.evaluate((name) => {
+      const devices = navigator.mediaDevices;
+      const real = MediaDevices.prototype;
+      devices.enumerateDevices = async () => (await real.enumerateDevices.call(devices)).map((device) => (
+        device.kind === 'audioinput' && device.deviceId === 'default' ? { kind: device.kind, deviceId: device.deviceId, groupId: device.groupId, label: name } as MediaDeviceInfo : device));
+      devices.getUserMedia = async (constraints) => {
+        const stream = await real.getUserMedia.call(devices, constraints);
+        Object.defineProperty(stream.getAudioTracks()[0]!, 'label', { value: name });
+        return stream;
+      };
+      devices.dispatchEvent(new Event('devicechange'));
+    }, label);
+    await moveDefault('Default - Headset');
+    await expect(picker).toContainText('Default - Headset');
+    await panel.getByRole('button', { name: 'Start recording' }).click();
+    await expect(panel.getByTestId('record-time')).toBeVisible({ timeout: 10_000 });
+    await moveDefault('Default - Desk');
+    await page.waitForTimeout(500);
+    await expect(picker).toContainText('Default - Headset');
+    await shot(page, 'default-moved');
+  });
+
   test('says why the microphone cannot be used, and opens it once it can be', async ({ page }) => {
     const id = randomUUID();
     await seedNode(id, 'audio');
