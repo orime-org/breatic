@@ -28,8 +28,8 @@ export interface PlannedVideoRun extends Pick<MiniToolRun, 'projectId' | 'spaceI
   plan?: Pick<PlannedVideoPress, 'analysisRefs' | 'outputNodeIds'>;
   /** The source's compact presentation table, which frames and split plan their outputs from; null while not read. */
   grid?: VideoPlanGrid | null;
-  /** Tells this press from another of the same tool on the same source, so both can wait at once (inner#1697 §8). */
-  press?: string;
+  /** Tells this press from another of the same tool on the same source, so both can wait at once, and the row its result stands on (inner#1697 §8). */
+  press?: { name: string; row: number };
   /** The selected version's display size, which an expansion's node is sized on as admission sizes it (§10.5). */
   display?: { width: number; height: number };
 }
@@ -116,7 +116,7 @@ export async function preparePlannedVideoRun(run: PlannedVideoRun): Promise<Mini
   const nodes = placements.map((placed, index) => {
     const node = createEmptyNode(placed.output.modality, {
       x: source.position.x + (source.groupOrigin?.x ?? 0) + NODE_STEP.x + placed.x,
-      y: source.position.y + (source.groupOrigin?.y ?? 0) + placed.y,
+      y: source.position.y + (source.groupOrigin?.y ?? 0) + (run.press?.row ?? 0) * NODE_STEP.y + placed.y,
     }, run.userId);
     const id = run.plan?.outputNodeIds[index] ?? node.id;
     return { ...node, id, data: { ...node.data, name: placed.name,
@@ -174,7 +174,7 @@ export function startPlannedVideoRun(run: PlannedVideoRun): Promise<RunOnceOutco
       else marks.fail(run.spaceId, nodeId, op, message);
     }
   }
-  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.press === undefined ? run.toolId : `${run.toolId}:${run.press}`), {
+  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.press === undefined ? run.toolId : `${run.toolId}:${run.press.name}`), {
     scope: 'mini-tool',
     prepare: async () => {
       const body = await preparePlannedVideoRun(run);

@@ -22,6 +22,7 @@ vi.mock('@web/spaces/canvas/nodes/VideoNode', async (original) => ({ ...(await o
 vi.mock('@web/data/api/mini-tools', async (original) => { const actual = await original<typeof ApiModule>(); return { ...actual, miniToolsApi: { ...actual.miniToolsApi, runPlanned: vi.fn() } }; });
 
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
+import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { miniToolsApi } from '@web/data/api/mini-tools';
 import { modelsApi } from '@web/data/api/models';
 import { addNode, readEdges, readNodes, useCanvasSpace } from '@web/data/yjs/canvas-space';
@@ -87,6 +88,9 @@ describe('First frame and Last frame', () => {
     expect(readNodes(doc).filter((node) => node.id !== SOURCE).map((node) => [node.id, node.type])).toEqual(expect.arrayContaining(made.map((id) => [id, 'image'])));
     expect(readEdges(doc).map((edge) => [edge.source, edge.target]).sort()).toEqual(made.map((id) => [SOURCE, id]).sort());
     expect(canvasSessions.of(SPACE).getState().panelKind).toBeNull();
+    // The last frame stands under the first, so neither covers the other.
+    const [first, last] = made.map((id) => readNodes(doc).find((node) => node.id === id)!.position);
+    expect(last).toEqual({ x: first!.x, y: first!.y + NODE_STEP.y });
   });
 
   it('are greyed on an empty video', () => {

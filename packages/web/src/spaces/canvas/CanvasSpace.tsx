@@ -4692,7 +4692,7 @@ function CanvasSpaceInner({
     const draft = createVideoToolDraft('video.extract-frames', source, presentationRef);
     void startPlannedVideoRun({
       ...press, toolId: 'video.extract-frames', draft: { ...draft, params: { ...draft.params, mode: frame } }, analyses: [], presentationRef,
-      grid: { fps: display.fps, frameCount: display.frameCount }, press: frame,
+      grid: { fps: display.fps, frameCount: display.frameCount }, press: { name: frame, row: frame === 'first' ? 0 : 1 },
       source: { ...press.source, width: display.width, height: display.height },
     });
   }, [nodeMenu.nodeId, videoPressOf, menuVideo, menuPresentation, menuVideoURL, t]);
