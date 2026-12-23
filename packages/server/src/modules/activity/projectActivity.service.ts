@@ -23,8 +23,8 @@ import {
   decodeActivityCursor,
   type NewProjectActivity,
 } from "@breatic/core";
-import { appendProjectActivity } from "@breatic/domain";
-import type { ProjectActivityPage } from "@breatic/shared";
+import { appendProjectActivity, ledgerMedia } from "@breatic/domain";
+import type { ProjectActivityEntry, ProjectActivityPage } from "@breatic/shared";
 import { getActivityFeedPageLimits } from "@server/config/limits.js";
 
 const logger = createLogger("project-activity");
@@ -84,7 +84,32 @@ export async function listProjectActivities(
     rows.length > limit && last
       ? encodeActivityCursor(last.cursorAt, last.entry.id)
       : null;
-  return { items: page.map((row) => row.entry), nextCursor };
+  return { items: await withCovers(page.map((row) => row.entry)), nextCursor };
+}
+
+/**
+ * Give each video entry without a cover the one the ledger holds now: an entry
+ * is written once, when its file lands, and the cover may be made after it
+ * (inner#2379).
+ * @param entries - The entries of one page.
+ * @returns The entries, in order.
+ * @throws {unknown} When the ledger cannot be read.
+ */
+async function withCovers(entries: readonly ProjectActivityEntry[]): Promise<ProjectActivityEntry[]> {
+  /**
+   * The video an entry shows without a cover.
+   * @param entry - The entry.
+   * @returns Its address, or undefined when it needs none.
+   */
+  const bareVideo = (entry: ProjectActivityEntry): string | undefined => {
+    const { payload } = entry;
+    return payload.kind === "video" && typeof payload.fileUrl === "string" && payload.thumbnailUrl === undefined ? payload.fileUrl : undefined;
+  };
+  const media = await ledgerMedia(entries.map(bareVideo).filter((url) => url !== undefined));
+  return entries.map((entry) => {
+    const thumbnailUrl = media.get(bareVideo(entry) ?? "")?.coverUrl ?? null;
+    return thumbnailUrl === null ? entry : { ...entry, payload: { ...entry.payload, thumbnailUrl } };
+  });
 }
 
 /**

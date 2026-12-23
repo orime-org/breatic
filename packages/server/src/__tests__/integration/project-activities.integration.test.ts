@@ -38,6 +38,7 @@ import {
   sessionCookieName,
   loadLocales,
   projectActivitiesRepo,
+  getStorageAdapter,
 } from "@breatic/core";
 import { z } from "zod";
 import {
@@ -393,6 +394,33 @@ describe("GET /projects/:id/activities — keyset feed", () => {
 
     expect(seen).toHaveLength(3);
     expect(new Set(seen).size).toBe(3);
+  });
+
+  it("shows the cover a video got after its row was written (inner#2379)", async () => {
+    const { userId, studioId } = await insertUserWithStudio("Late Cover");
+    const projectId = await insertProject(userId);
+    const storage = await getStorageAdapter();
+    const stem = `video/2026-12-23/1_${crypto.randomUUID()}`;
+    const film = storage.publicUrl(`${stem}.mp4`);
+    const cover = storage.publicUrl(`${stem}_cover.png`);
+    const [image] = await sql<{ id: string }[]>`
+      INSERT INTO studio_assets (studio_id, produced_by_user_id, content_hash, storage_key, file_url, size_bytes, mime_type, kind, source)
+      VALUES (${studioId}, ${userId}, ${crypto.randomBytes(32).toString("hex")}, ${`${stem}_cover.png`}, ${cover}, 10, 'image/png', 'image', 'cover') RETURNING id`;
+    await sql`
+      INSERT INTO studio_assets (studio_id, produced_by_user_id, content_hash, storage_key, file_url, size_bytes, mime_type, kind, source, cover_asset_id)
+      VALUES (${studioId}, ${userId}, ${crypto.randomBytes(32).toString("hex")}, ${`${stem}.mp4`}, ${film}, 10, 'video/mp4', 'video', 'upload', ${image!.id})`;
+    const kept = "https://cdn.example/own-cover.png";
+    const row = { projectId, actorUserId: userId };
+    await projectActivitiesRepo.insert({ ...row, type: "asset:uploaded", payload: { kind: "video", fileUrl: film } });
+    await projectActivitiesRepo.upsertGenerationSucceeded({ ...row, type: "generation:succeeded", taskId: crypto.randomUUID(), payload: { source: "task", kind: "video", fileUrl: film } });
+    await projectActivitiesRepo.insert({ ...row, type: "asset:uploaded", payload: { kind: "video", fileUrl: film, thumbnailUrl: kept } });
+    await projectActivitiesRepo.insert({ ...row, type: "asset:uploaded", payload: { kind: "video", fileUrl: "https://elsewhere.example/a.mp4" } });
+    await projectActivitiesRepo.insert({ ...row, type: "space:created", payload: { spaceName: "s" } });
+
+    const res = await app.request(`/api/v1/projects/${projectId}/activities?limit=10`, { headers: { Cookie: await loginCookie(userId) } });
+    const { items } = ((await res.json()) as { data: ProjectActivityPage }).data;
+
+    expect(items.map((item) => item.payload["thumbnailUrl"])).toEqual([undefined, undefined, kept, cover, cover]);
   });
 
   it("sends nothing beyond the fields the page schema declares", async () => {
