@@ -4446,15 +4446,19 @@ function CanvasSpaceInner({
   const openTranscribePanel = useCanvasSession((s) => s.openTranscribePanel);
   const transcribeFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl === null || nodeMenu.nodeId === null) return;
-    openTranscribePanel(nodeMenu.nodeId);
-  }, [menuDownloadUrl, nodeMenu.nodeId, openTranscribePanel]);
+    openOn(nodeMenu.nodeId, () => openTranscribePanel(nodeMenu.nodeId));
+  }, [menuDownloadUrl, nodeMenu.nodeId, openOn, openTranscribePanel]);
   // Record (inner#1697): refused on a locked node as Upload is, on a fresh read of the lock.
   const recordFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
     const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
     if (gateBlock) warnNodeGate(t(gateBlock.toastKey));
-    else openRecordPanel(nodeId);
-  }, [nodeMenu.nodeId, projectId, spaceId, openRecordPanel, t]);
+    else {
+      openRecordPanel(nodeId);
+      // Not `openOn`, which would ask to discard the recording this node already has.
+      if (sessionStore.getState().panelHostId === nodeId) selectOnlyNode(nodeId);
+    }
+  }, [nodeMenu.nodeId, projectId, spaceId, openRecordPanel, sessionStore, selectOnlyNode, t]);
   // The panel's Run reads the asset as the node holds it at the press: the
   // menu that opened the panel may be long closed.
   const runTranscribe = React.useCallback(

@@ -130,6 +130,17 @@ describe('opening', () => {
     expect(screen.queryByTestId('node-menu-record')).toBeNull();
   });
 
+  // The host stays the same, so nothing else takes the others out of the selection.
+  it.each(['node-menu-record', 'node-menu-transcribe'])('leaves only its node selected when %s replaces a panel already open on it', (item) => {
+    mount();
+    const data = nodeDataMap(getDoc(docName.canvasSpace(PID, SID)), 'rec');
+    act(() => { data?.set('content', 'https://cdn.example.test/a.mp3'); });
+    act(() => session().openGeneratePanel('rec', 'audio'));
+    act(() => canvasGraphs.of(SID).getState().setFlowNodes((nodes) => nodes.map((n) => ({ ...n, selected: true }))));
+    choose('rec', item);
+    expect(selected()).toEqual(['rec']);
+  });
+
   it('is refused on a locked node, saying so', () => {
     mount(true);
     choose('rec', 'node-menu-record');
