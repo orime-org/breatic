@@ -111,7 +111,7 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
 
 /** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
 const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
-  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "CROP", "GRID"].includes(prefix))
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "FIRST-FRAME", "LAST-FRAME", "CROP", "GRID"].includes(prefix))
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 

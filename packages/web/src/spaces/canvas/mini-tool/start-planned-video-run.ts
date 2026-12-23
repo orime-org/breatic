@@ -13,6 +13,7 @@ import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { plannedOutputPlacementOf } from '@web/spaces/canvas/mini-tool/planned-output-placement';
 import { miniToolIntent } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import type { MiniToolRun } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { runOnce, type RunOnceOutcome } from '@web/stores/task-actions-in-flight';
 import { useUploadMarksStore, type UploadMarkMessage } from '@web/stores/upload-marks';
 
@@ -28,8 +29,8 @@ export interface PlannedVideoRun extends Pick<MiniToolRun, 'projectId' | 'spaceI
   plan?: Pick<PlannedVideoPress, 'analysisRefs' | 'outputNodeIds'>;
   /** The source's compact presentation table, which frames and split plan their outputs from; null while not read. */
   grid?: VideoPlanGrid | null;
-  /** Tells this press from another of the same tool on the same source, so both can wait at once, and the row its result stands on (inner#1697 §8). */
-  press?: { name: string; row: number };
+  /** Tells this press from another of the same tool on the same source, so both can wait at once, with what its result's name starts with and the row it stands on (inner#1697 §8). */
+  press?: { name: string; label: string; row: number };
   /** The selected version's display size, which an expansion's node is sized on as admission sizes it (§10.5). */
   display?: { width: number; height: number };
 }
@@ -119,7 +120,7 @@ export async function preparePlannedVideoRun(run: PlannedVideoRun): Promise<Mini
       y: source.position.y + (source.groupOrigin?.y ?? 0) + (run.press?.row ?? 0) * NODE_STEP.y + placed.y,
     }, run.userId);
     const id = run.plan?.outputNodeIds[index] ?? node.id;
-    return { ...node, id, data: { ...node.data, name: placed.name,
+    return { ...node, id, data: { ...node.data, name: run.press === undefined ? placed.name : `${run.press.label}-${source.name ?? modalityName(placed.output.modality)}`,
       ...(placed.size === undefined ? {} : { mediaWidth: placed.size.width, mediaHeight: placed.size.height }) } };
   });
   const body = buildPlannedVideoRequest(run.toolId, held, { projectId: run.projectId, spaceId: run.spaceId, presentationRef: run.presentationRef, analysisRefs: run.plan?.analysisRefs ?? [], grid: run.grid },

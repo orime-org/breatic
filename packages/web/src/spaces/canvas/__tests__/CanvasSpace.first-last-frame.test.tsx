@@ -25,7 +25,7 @@ import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { miniToolsApi } from '@web/data/api/mini-tools';
 import { modelsApi } from '@web/data/api/models';
-import { addNode, readEdges, readNodes, useCanvasSpace } from '@web/data/yjs/canvas-space';
+import { addNode, nodeDataMap, readEdges, readNodes, useCanvasSpace } from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -86,6 +86,7 @@ describe('First frame and Last frame', () => {
     const made = bodies().map((body) => body.outputs[0]!.nodeId);
     const doc = getDoc(NAME);
     expect(readNodes(doc).filter((node) => node.id !== SOURCE).map((node) => [node.id, node.type])).toEqual(expect.arrayContaining(made.map((id) => [id, 'image'])));
+    expect(made.map((id) => nodeDataMap(doc, id)?.get('name'))).toEqual(['FIRST-FRAME-ORIGINAL', 'LAST-FRAME-ORIGINAL']);
     expect(readEdges(doc).map((edge) => [edge.source, edge.target]).sort()).toEqual(made.map((id) => [SOURCE, id]).sort());
     expect(canvasSessions.of(SPACE).getState().panelKind).toBeNull();
     // The last frame stands under the first, so neither covers the other.
