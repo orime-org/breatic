@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import * as React from 'react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { screen, act, cleanup, fireEvent } from '@testing-library/react';
 
@@ -83,7 +84,51 @@ describe('a press on an open preview\'s own trigger (inner#2037)', () => {
   });
 });
 
+describe('a preview opened above something taller than its trigger (inner#2467)', () => {
+  /**
+   * Open a preview from a trigger 100px below the top of the block it sits in.
+   * @param above - Whether the preview is told to open above that block.
+   * @returns The side offset the card was handed, read off where it is drawn: its bottom edge from the top of the window.
+   */
+  async function bottomOf(above: boolean): Promise<number> {
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const id = this.getAttribute('data-testid');
+      return id === 'trigger' ? new DOMRect(300, 500, 46, 46) : id === 'block' ? new DOMRect(300, 400, 396, 146) : new DOMRect(0, 0, 0, 0);
+    });
+    const block = React.createRef<HTMLDivElement>();
+    renderWithTooltips(
+      <div ref={block} data-testid='block'>
+        <HoverPreview kind='image' src='/pic.png' followCanvas {...(above ? { above: block } : {})}>
+          <button type='button' data-testid='trigger'>pick</button>
+        </HoverPreview>
+      </div>,
+    );
+    openCard(screen.getByTestId('trigger'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    const placed = screen.getByTestId('hover-preview-content').parentElement!.style.transform;
+    return Number(/translate\([^,]+, (-?[\d.]+)px\)/.exec(placed)?.[1]);
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('sits 4px above that block, where one from its first row would', async () => {
+    expect(await bottomOf(true)).toBe(396);
+  });
+
+  it('sits 4px above its trigger when no block is named', async () => {
+    expect(await bottomOf(false)).toBe(496);
+  });
+});
+
 describe('HoverPreview', () => {
+  it('lays a picture on the transparency checkerboard', () => {
+    vi.useFakeTimers();
+    renderWithTooltips(<HoverPreview kind='image' src='/pic.png' alt='a picture'><span data-testid='trigger'>chip</span></HoverPreview>);
+    openCard(screen.getByTestId('trigger'));
+    expect(screen.getByAltText('a picture').style.backgroundImage).toContain('repeating-conic-gradient');
+  });
+
   it('INV-4: HOVER_OPEN_DELAY_MS is 100 (same source as tooltip delayDuration)', () => {
     expect(HOVER_OPEN_DELAY_MS).toBe(100);
   });

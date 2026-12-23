@@ -26,3 +26,6 @@ export function checkerboardStyle(scale: number, from: { x: number; y: number })
     backgroundPosition: `${from.x}px ${from.y}px`,
   };
 }
+
+/** The checkerboard behind a picture that may have transparent parts, set on the picture's own element: an opaque one covers it. */
+export const TRANSPARENCY_BACKDROP: React.CSSProperties = checkerboardStyle(1, { x: 0, y: 0 });

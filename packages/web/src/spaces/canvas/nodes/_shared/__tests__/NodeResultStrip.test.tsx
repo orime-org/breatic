@@ -6,8 +6,8 @@
  * design 2.3 and 4.2, approved demo).
  *
  * One square per cell of the last run, drawn as the node history row's
- * thumbnail is (46px, `rounded-content-sm`, a 1px border, the picture filling
- * it), the selected one framed with the neutral active border and a done one
+ * thumbnail is (46px, `rounded-content-sm`, a 1px border) with the whole
+ * picture in it, the selected one framed with the neutral active border and a done one
  * opening the history row's hover preview; a failed cell shows the history
  * row's failure icon, tells its reason in a tooltip and cannot be picked; a split button follows when two or more cells are done, and stays
  * pressable after a split, each press splitting again. A run of one result has no strip, and the
@@ -16,7 +16,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type * as React from 'react';
+import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeResultCell, NodeTaskResult } from '@breatic/shared';
 
@@ -39,14 +39,16 @@ vi.mock('@web/spaces/canvas/failure-sentence', async (importOriginal) => {
 
 // Stands in for the hover preview the history row opens, with what it was handed.
 vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
-  HoverPreview: ({ kind, src, poster, followCanvas, children }: { kind: string; src?: string; poster?: string; followCanvas?: boolean; children: React.ReactNode }) => (
-    <span data-testid='hover-preview' data-kind={kind} data-src={src} data-poster={poster} data-follow-canvas={String(followCanvas === true)}>{children}</span>
-  ),
+  HoverPreview: ({ kind, src, poster, followCanvas, above, children }: { kind: string; src?: string; poster?: string; followCanvas?: boolean; above?: React.RefObject<HTMLElement | null>; children: React.ReactNode }) => {
+    const [over, setOver] = React.useState<string | null>(null);
+    React.useEffect(() => setOver(above?.current?.getAttribute('data-testid') ?? null), [above]);
+    return <span data-testid='hover-preview' data-kind={kind} data-src={src} data-poster={poster} data-follow-canvas={String(followCanvas === true)} data-above={over}>{children}</span>;
+  },
 }));
 
 // Marks every picture drawn through the preview image, with the address it was handed.
 vi.mock('@web/components/PreviewImg', () => ({
-  PreviewImg: ({ src }: { src: string }) => <img data-testid='preview-img' data-src={src} alt='' />,
+  PreviewImg: ({ src, className, style }: { src: string; className?: string; style?: React.CSSProperties }) => <img data-testid='preview-img' data-src={src} className={className} style={style} alt='' />,
 }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -207,9 +209,19 @@ describe('NodeResultStrip — drawn as the history row thumbnail', () => {
     expect(screen.getByTestId('node-result-2')).toHaveClass('border-border');
   });
 
-  it('lets the picture fill its square, with no inset', () => {
-    mount();
-    expect(screen.getByTestId('node-result-0')).not.toHaveClass('p-0.5');
+  it('shows the whole picture in its square, uncropped, on the transparency checkerboard', () => {
+    mount({ medium: 'image' });
+    for (const picture of screen.getAllByTestId('preview-img')) {
+      expect(picture).toHaveClass('max-h-full', 'max-w-full');
+      expect(picture).not.toHaveClass('object-cover');
+      expect(picture.style.backgroundImage).toContain('repeating-conic-gradient');
+    }
+  });
+
+  it('darkens the border of a cell under the pointer as a canvas node does, and never the selected one', () => {
+    mount({ selectedResult: 0 });
+    expect(screen.getByTestId('node-result-2')).toHaveClass('hover-enabled:border-foreground-disabled');
+    expect(screen.getByTestId('node-result-0')).not.toHaveClass('hover-enabled:border-foreground-disabled');
   });
 
   it('frames the cell the node shows with the neutral active border', () => {
@@ -458,5 +470,51 @@ describe('NodeResultStrip — many results', () => {
   it('draws twenty-four in three rows without a scroller', () => {
     mount({ results: many(24) });
     expect(screen.queryByTestId('result-scroll')).toBeNull();
+  });
+
+  it('opens every preview above the first row, whichever row is pointed at', () => {
+    mount({ results: many(20) });
+    expect(new Set(screen.getAllByTestId('hover-preview').map((each) => each.getAttribute('data-above')))).toEqual(new Set(['result-rows']));
+    cleanup();
+    mount({ results: many(35) });
+    expect(new Set(screen.getAllByTestId('hover-preview').map((each) => each.getAttribute('data-above')))).toEqual(new Set(['result-scroll']));
+  });
+
+  describe('the selected cell in a scrolled strip', () => {
+    /** Rows of 50px in a scroller 173px tall: the fifth row's cell lies below what shows. */
+    const boxes = (element: Element): DOMRect =>
+      element.getAttribute('aria-pressed') === 'true' ? new DOMRect(0, 200, 46, 46) : new DOMRect(0, 0, 396, 173);
+    let scrolled: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return boxes(this);
+      });
+      scrolled = vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is brought into view when the strip appears, and again when it comes back after a panel', () => {
+      mount({ results: many(35), selectedResult: 32 });
+      expect(scrolled).toHaveBeenCalledExactlyOnceWith({ top: 73, behavior: 'instant' });
+
+      act(() => canvasSessions.of('').getState().openHistoryPanel('n1'));
+      act(() => canvasSessions.of('').getState().closeActivePanel());
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not move the strip when the user picks another cell', () => {
+      const strip = (selectedResult: number): React.JSX.Element => (
+        <TooltipProvider>
+          <NodeResultStrip nodeId='n1' medium='image' results={many(35)} selectedResult={selectedResult} onPick={vi.fn()} onSplit={vi.fn()} />
+        </TooltipProvider>
+      );
+      const { rerender } = render(strip(32));
+      scrolled.mockClear();
+      rerender(strip(3));
+      expect(screen.getByTestId('node-result-3')).toHaveAttribute('aria-pressed', 'true');
+      expect(scrolled).not.toHaveBeenCalled();
+    });
   });
 });
