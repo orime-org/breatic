@@ -300,8 +300,8 @@ for (const { language, direction, pageStarts } of [
 }
 
 test('a line aligned left or right stands at that side of the screen whatever its words, on both pages (inner#2466)', async ({ page, browser }) => {
-  const lines = [EN.bullet, EN.number, AR.bullet, AR.number];
-  const toRight = [EN.number, AR.number];
+  const lines: readonly string[] = [EN.bullet, EN.number, AR.bullet, AR.number];
+  const toRight: readonly string[] = [EN.number, AR.number];
   /**
    * Which side of its line each line's words stand at.
    * @param on - The page.

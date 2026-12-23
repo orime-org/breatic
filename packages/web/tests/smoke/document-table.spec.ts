@@ -1195,9 +1195,11 @@ test('A17: a row and a column added at once leave one placeholder, and typing on
     await expect.poll(() => grids(second.p)).toEqual(shown);
     await expect(first.p.locator(`${EDITOR} [data-doc-table-missing]`)).toHaveCount(1);
 
-    await clickAndSettle(first.p, cell(first.p, 'a1'));
+    // By place: a peer's caret may stand in the cell, and its name tag is part
+    // of the cell's text.
+    await clickAndSettle(first.p, first.p.locator(`${EDITOR} td`).nth(0));
     await first.p.keyboard.press('End');
-    await clickAndSettle(second.p, cell(second.p, 'b2'));
+    await clickAndSettle(second.p, second.p.locator(`${EDITOR} td`).nth(4));
     await second.p.keyboard.press('End');
     for (let round = 0; round < 3; round += 1) {
       first.hold(true);
