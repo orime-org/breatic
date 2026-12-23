@@ -16,7 +16,7 @@ import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 /** A media model bound on WaveSpeed and OpenRouter. */
 const IMAGE = "grok-imagine-image-v2.0-text-to-image";
-const FLASH = "deepseek/deepseek-v4.1-flash-1017";
+const FLASH = "deepseek/deepseek-v4.1-flash-1214";
 const ON_OPENROUTER: Route = { mode: "upstream", upstream: "openrouter" };
 const DEFAULT: Route = { mode: "default" };
 

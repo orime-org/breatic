@@ -382,7 +382,7 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
   /** The direct and OpenRouter prices llm.yaml ships. */
   const SHIPPED = yaml<{ prices: NonNullable<NonNullable<ReturnType<typeof llmConfig>["llm"]>["prices"]>; openrouter_prices: Record<string, { input_cache_miss_per_mtok: number; output_per_mtok: number }> }>("provider/llm.yaml");
   /** Each model's peak price per million tokens: cache miss and output, as DeepSeek's pricing page states them. */
-  const PEAK: Readonly<Record<string, readonly [number, number]>> = { "deepseek/deepseek-v4-pro": [1.32, 3.96], "deepseek/deepseek-v4.1-flash-1017": [0.3, 1.2] };
+  const PEAK: Readonly<Record<string, readonly [number, number]>> = { "deepseek/deepseek-v4-pro": [1.32, 3.96], "deepseek/deepseek-v4.1-flash-1214": [0.3, 1.2] };
   /** Monday 2026-11-09, 00:00 UTC. */
   const MONDAY = Date.parse("2026-11-09T00:00:00Z");
   const MINUTE = 60_000;
@@ -427,7 +427,7 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
   });
 
   /** Each model's cache-hit price at peak, per million tokens, as DeepSeek's pricing page states it. */
-  const PEAK_HIT: Readonly<Record<string, number>> = { "deepseek/deepseek-v4-pro": 0.044, "deepseek/deepseek-v4.1-flash-1017": 0.006 };
+  const PEAK_HIT: Readonly<Record<string, number>> = { "deepseek/deepseek-v4-pro": 0.044, "deepseek/deepseek-v4.1-flash-1214": 0.006 };
   /** Saturday 2026-11-14 02:00 UTC: inside a weekday window's hours, off-peak since it is a weekend. */
   const SATURDAY_TWO = Date.parse("2026-11-14T02:00:00Z");
 
@@ -1092,21 +1092,27 @@ describe("capabilities", () => {
 
 describe("capabilities: the context window", () => {
   const policy: CapabilityPolicy = { override: "auto", timeoutMs: 2_000, ttlMs: 60_000, retryMs: 200 };
-  const PATH = "/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints";
-  const endpoints = { data: { endpoints: [{ context_length: 1_048_576 }, { context_length: 1_000_000 }] } };
+  const PATH = "/api/v1/models/google/gemini-3.8-flash/endpoints";
+  // Every call of this model is held to Google Vertex, so another's smaller window is not the turn's.
+  const endpoints = { data: { endpoints: [{ tag: "google-ai-studio", context_length: 262_144 }, { tag: "google-vertex", context_length: 1_048_576 }, { tag: "google-vertex/global", context_length: 1_000_000 }] } };
   const asked = (): number => fakes.openrouter.seen.filter((s) => s.path === PATH).length;
 
   it("reads the smallest endpoint window once per model and serves it from the cache", async () => {
     fakes.openrouter.answer(({ path }) => (path === PATH ? { status: 200, body: endpoints } : undefined));
     const llm = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm;
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", policy)).contextWindow).toBe(1_000_000);
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", policy)).contextWindow).toBe(1_000_000);
+    expect((await llm.capabilities("google/gemini-3.8-flash", policy)).contextWindow).toBe(1_000_000);
+    expect((await llm.capabilities("google/gemini-3.8-flash", policy)).contextWindow).toBe(1_000_000);
     expect(asked()).toBe(1);
+  });
+
+  it("takes any endpoint's window for a model that is not pinned", async () => {
+    fakes.openrouter.answer(({ path }) => (path === "/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints" ? { status: 200, body: endpoints } : undefined));
+    expect((await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.capabilities("deepseek/deepseek-v4.1-flash-1214", policy)).contextWindow).toBe(262_144);
   });
 
   it("reads the window when the picture capability is fixed by the deployment", async () => {
     fakes.openrouter.answer(({ path }) => (path === PATH ? { status: 200, body: endpoints } : undefined));
-    expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.capabilities("deepseek/deepseek-v4.1-flash-1017", { ...policy, override: "no" }))
+    expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.capabilities("google/gemini-3.8-flash", { ...policy, override: "no" }))
       .toEqual({ pictures: false, contextWindow: 1_000_000 });
   });
 
@@ -1115,20 +1121,20 @@ describe("capabilities: the context window", () => {
     const llm = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm;
     // A cooldown longer than the run, so the second ask always falls inside it.
     const cooling = { ...policy, retryMs: 60_000 };
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", cooling)).contextWindow).toBeUndefined();
+    expect((await llm.capabilities("google/gemini-3.8-flash", cooling)).contextWindow).toBeUndefined();
     const first = asked();
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", cooling)).contextWindow).toBeUndefined();
+    expect((await llm.capabilities("google/gemini-3.8-flash", cooling)).contextWindow).toBeUndefined();
     expect(asked()).toBe(first);
   });
 
-  it("keeps the last window when a later list names none", async () => {
+  it("keeps the last window when a later list names none of the backends it is held to", async () => {
     fakes.openrouter.answer(({ path }) => (path === PATH ? { status: 200, body: endpoints } : undefined));
     const llm = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm;
     const shortLived = { ...policy, ttlMs: 50 };
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", shortLived)).contextWindow).toBe(1_000_000);
-    fakes.openrouter.answer(({ path }) => (path === PATH ? { status: 200, body: { data: { endpoints: [] } } } : undefined));
+    expect((await llm.capabilities("google/gemini-3.8-flash", shortLived)).contextWindow).toBe(1_000_000);
+    fakes.openrouter.answer(({ path }) => (path === PATH ? { status: 200, body: { data: { endpoints: [endpoints.data.endpoints[0]] } } } : undefined));
     await new Promise((done) => setTimeout(done, 80));
-    expect((await llm.capabilities("deepseek/deepseek-v4.1-flash-1017", shortLived)).contextWindow).toBe(1_000_000);
+    expect((await llm.capabilities("google/gemini-3.8-flash", shortLived)).contextWindow).toBe(1_000_000);
     expect(asked()).toBe(2);
   });
 });

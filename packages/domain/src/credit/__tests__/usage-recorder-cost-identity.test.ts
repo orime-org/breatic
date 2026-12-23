@@ -42,7 +42,7 @@ describe("a model call's cost identity", () => {
     const { recorder, rows, missing } = timelineRecorder();
     recorder.recordModelCall({
       source: "model",
-      model: "deepseek/deepseek-v4.1-flash-1017",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       upstream: "openrouter",
       cost: { state: "known", usd: 0.0125, source: "reported", tokens: TIMELINE_TOKENS },
       costIdentity: "timeline:11111111-1111-4111-8111-111111111111:1",
@@ -55,7 +55,7 @@ describe("a model call's cost identity", () => {
         source: "model",
         actorUserId: "u1",
         projectId: "p1",
-        model: "deepseek/deepseek-v4.1-flash-1017",
+        model: "deepseek/deepseek-v4.1-flash-1214",
         provider: "openrouter",
         inputTokens: 1_200,
         cachedInputTokens: 200,
@@ -77,7 +77,7 @@ describe("a model call's cost identity", () => {
     const { recorder, rows } = timelineRecorder();
     recorder.recordModelCall({
       source: "model",
-      model: "deepseek/deepseek-v4.1-flash-1017",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       upstream: "openrouter",
       cost: { state: "known", usd: 0.5, source: "reported", tokens: TIMELINE_TOKENS },
     });
@@ -90,7 +90,7 @@ describe("a model call's cost identity", () => {
     const { recorder, rows, missing } = timelineRecorder();
     recorder.recordModelCall({
       source: "model",
-      model: "deepseek/deepseek-v4.1-flash-1017",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       upstream: "openrouter",
       cost: { state: "missing", reason: "the call reported no cost", tokens: TIMELINE_TOKENS },
       costIdentity: "timeline:11111111-1111-4111-8111-111111111111:3",

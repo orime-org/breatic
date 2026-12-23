@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { MODEL_HOST, relayModelCall, type ModelRelayDeps } from "@ingest/jobs/web-animation-model-relay.js";
 
 const API_KEY = "test-openrouter-key";
-const MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 const MAX_TOKENS = 32_000;
 
 const PLAN: MessagesPlan = {

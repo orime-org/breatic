@@ -20,7 +20,7 @@ import { MADE_BY_SMOKE, archiveProjects } from '../helpers/project';
 import { cleanMembership, inviteMember } from '../helpers/project-members';
 import { stateFile, test } from '../helpers/slot';
 
-const CLAUDE = 'anthropic/claude-sonnet-5.5';
+const CLAUDE = 'anthropic/claude-sonnet-5.6';
 const HAN = /\p{Script=Han}/u;
 
 interface Project {

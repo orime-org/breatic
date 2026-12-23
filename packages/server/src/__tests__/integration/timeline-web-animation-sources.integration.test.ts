@@ -144,7 +144,7 @@ describe("agent_usage_records.cost_identity", () => {
       });
       recorder.recordModelCall({
         source: "model",
-        model: "deepseek/deepseek-v4.1-flash-1017",
+        model: "deepseek/deepseek-v4.1-flash-1214",
         upstream: "openrouter",
         cost: { state: "known", usd: 0.0125, source: "reported", tokens: { input: 1_200, cachedInput: 200, output: 300, reasoning: 100 } },
         costIdentity: `timeline:${executionId}:1`,

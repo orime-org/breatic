@@ -68,7 +68,8 @@ beforeEach(() => {
 });
 afterEach(() => { globalThis.AI_SDK_LOG_WARNINGS = originalWarnings; vi.restoreAllMocks(); });
 
-describe("D19 actual worker composition root", () => {
+// Each case loads the whole worker, which takes longer than the default limit when every package is tested at once.
+describe("D19 actual worker composition root", { timeout: 60_000 }, () => {
   it("registers delivery recovery on the same sole tasks worker before announcing health", async () => {
     await import("../index.js");
     const workers = h.workers.filter((worker) => worker.name === "tasks"); expect(workers).toHaveLength(1);

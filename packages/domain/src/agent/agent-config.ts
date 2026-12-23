@@ -73,7 +73,8 @@ export interface ResolvedAgentConfig {
   /** Fixed request-projection policy, also included in the history prefix seed. */
   picturePolicy?: AgentPicturePolicy;
   /**
-   * The main model's context window in tokens: the smallest endpoint's, or
+   * The main model's context window in tokens: the smallest among the
+   * endpoints it may use (those of the backends it is held to, or all), or
    * `context_window_fallback_tokens` when the directory could not say.
    */
   contextWindow: number;

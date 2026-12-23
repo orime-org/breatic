@@ -30,7 +30,7 @@ const account = (keys: Record<string, string>): KeySet => ({ owner: "account", k
 
 describe("messagesPlan on an account's keys", () => {
   it("lists only the upstreams the account holds a key for, and records the plan as the account's", () => {
-    const plan = llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017", undefined, account({ openrouter: "sk-or-v1-acct" }));
+    const plan = llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1214", undefined, account({ openrouter: "sk-or-v1-acct" }));
     expect(plan.keysOwner).toBe("account");
     expect(plan.candidates.map((c) => c.upstream)).toEqual(["openrouter"]);
     expect(JSON.stringify(plan)).not.toContain("sk-or-v1-acct");
@@ -39,7 +39,7 @@ describe("messagesPlan on an account's keys", () => {
   it("fails as account_key_missing when the account holds a key for no upstream that takes Messages", () => {
     const thrown = (() => {
       try {
-        llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017", undefined, account({ reseller: "reseller-acct" }));
+        llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1214", undefined, account({ reseller: "reseller-acct" }));
       } catch (err) {
         return err;
       }
@@ -51,6 +51,6 @@ describe("messagesPlan on an account's keys", () => {
 
   it("records nothing on the deployment's keys", () => {
     const deployment: KeySet = { owner: "deployment", keyOf: () => undefined };
-    expect(llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017", undefined, deployment)).not.toHaveProperty("keysOwner");
+    expect(llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1214", undefined, deployment)).not.toHaveProperty("keysOwner");
   });
 });

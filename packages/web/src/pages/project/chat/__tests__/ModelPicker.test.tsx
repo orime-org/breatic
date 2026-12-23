@@ -31,9 +31,9 @@ import { toast } from '@web/lib/toast';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { ModelPicker } from '@web/pages/project/chat/ModelPicker';
 
-const DEEPSEEK = { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' };
-const SONNET = { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' };
-const OPUS = { id: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' };
+const DEEPSEEK = { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' };
+const SONNET = { id: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6' };
+const OPUS = { id: 'anthropic/claude-opus-5.6', name: 'Claude Opus 5.6' };
 
 /**
  * Put conversations in the runtime store, each answered by a model.
@@ -91,10 +91,10 @@ describe('the model picker', () => {
 
     const { rerenderFor } = renderPicker('c-1');
     await waitFor(() => expect(trigger()).toBeEnabled());
-    expect(trigger()).toHaveTextContent('Claude Sonnet 5.5');
+    expect(trigger()).toHaveTextContent('Claude Sonnet 5.6');
 
     rerenderFor('c-2');
-    expect(trigger()).toHaveTextContent('Claude Opus 5.5');
+    expect(trigger()).toHaveTextContent('Claude Opus 5.6');
   });
 
   it('lists every model the user can pick, the current one filled the way the language menu fills it', async () => {
@@ -107,7 +107,7 @@ describe('the model picker', () => {
     const menu = await screen.findByTestId('chat-model-menu');
     const items = Array.from(menu.querySelectorAll('button'));
 
-    expect(items.map((item) => item.textContent)).toEqual(['DeepSeek V4.1 Flash', 'Claude Sonnet 5.5', 'Claude Opus 5.5']);
+    expect(items.map((item) => item.textContent)).toEqual(['DeepSeek V4.1 Flash', 'Claude Sonnet 5.6', 'Claude Opus 5.6']);
     expect(items.map((item) => item.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
     expect(items.map((item) => item.className.includes('bg-accent-strong'))).toEqual([false, true, false]);
   });
@@ -133,7 +133,7 @@ describe('the model picker', () => {
     await waitFor(() => expect(trigger()).toBeEnabled());
 
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
 
     expect(chatApi.setModel).toHaveBeenCalledWith('c-1', 'p-1', OPUS.id);
     expect(trigger()).toHaveAttribute('aria-busy', 'true');
@@ -142,10 +142,10 @@ describe('the model picker', () => {
 
     // Named apart from the list's entry, so the store can only hold it by taking
     // the server's answer; the button names it as the list does.
-    const saved = { id: OPUS.id, name: 'Claude Opus 5.5 (saved)' };
+    const saved = { id: OPUS.id, name: 'Claude Opus 5.6 (saved)' };
     save(saved);
 
-    await waitFor(() => expect(trigger()).toHaveTextContent(/^Claude Opus 5\.5$/));
+    await waitFor(() => expect(trigger()).toHaveTextContent(/^Claude Opus 5\.6$/));
     expect(trigger()).not.toHaveAttribute('aria-busy');
     expect(useConversationRuntime.getState().conversations['c-1']?.agentModel).toEqual(saved);
   });
@@ -162,7 +162,7 @@ describe('the model picker', () => {
     expect(Array.from(chevron!.classList)).toEqual(expect.arrayContaining(slot));
 
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
     await waitFor(() => expect(trigger()).toHaveAttribute('aria-busy', 'true'));
 
     const icons = trigger().querySelectorAll('svg');
@@ -178,7 +178,7 @@ describe('the model picker', () => {
     await waitFor(() => expect(trigger()).toBeEnabled());
 
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
     await waitFor(() => expect(screen.queryByTestId('chat-model-menu')).toBeNull());
     await user.click(trigger());
 
@@ -194,7 +194,7 @@ describe('the model picker', () => {
     await waitFor(() => expect(trigger()).toBeEnabled());
 
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not save the model choice'));
     expect(trigger()).toHaveTextContent('DeepSeek V4.1 Flash');
@@ -209,11 +209,11 @@ describe('the model picker', () => {
     const { rerenderFor } = renderPicker('c-1');
     await waitFor(() => expect(trigger()).toBeEnabled());
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
 
     rerenderFor('c-2');
     expect(trigger()).not.toHaveAttribute('aria-busy');
-    expect(trigger()).toHaveTextContent('Claude Sonnet 5.5');
+    expect(trigger()).toHaveTextContent('Claude Sonnet 5.6');
 
     rerenderFor('c-1');
     expect(trigger()).toHaveAttribute('aria-busy', 'true');
@@ -228,7 +228,7 @@ describe('the model picker', () => {
     expect(chatApi.models).toHaveBeenCalledTimes(1);
 
     await user.click(trigger());
-    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.5' }));
+    await user.click(await screen.findByRole('button', { name: 'Claude Opus 5.6' }));
 
     await waitFor(() => expect(chatApi.models).toHaveBeenCalledTimes(2));
   });
@@ -239,7 +239,7 @@ describe('the model picker', () => {
 
     renderPicker('c-1');
 
-    expect(trigger()).toHaveTextContent('Claude Sonnet 5.5');
+    expect(trigger()).toHaveTextContent('Claude Sonnet 5.6');
     expect(trigger()).toBeDisabled();
   });
 
@@ -251,7 +251,7 @@ describe('the model picker', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not load the model list'));
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(trigger()).toHaveTextContent('Claude Sonnet 5.5');
+    expect(trigger()).toHaveTextContent('Claude Sonnet 5.6');
     expect(trigger()).toBeDisabled();
   });
 
@@ -261,7 +261,7 @@ describe('the model picker', () => {
 
     renderPicker('c-1');
 
-    await waitFor(() => expect(trigger()).toHaveTextContent('Claude Sonnet 5.5'));
+    await waitFor(() => expect(trigger()).toHaveTextContent('Claude Sonnet 5.6'));
     expect(chatApi.models).toHaveBeenCalledTimes(2);
     expect(useConversationRuntime.getState().conversations['c-1']?.agentModel).toEqual(SONNET);
     expect(chatApi.setModel).not.toHaveBeenCalled();
@@ -302,6 +302,6 @@ describe('the model picker', () => {
     await waitFor(() => expect(chatApi.models).toHaveBeenCalledTimes(2));
 
     expect(trigger()).toBeEnabled();
-    expect(trigger()).toHaveTextContent('Claude Sonnet 5.5');
+    expect(trigger()).toHaveTextContent('Claude Sonnet 5.6');
   });
 });
