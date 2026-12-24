@@ -486,7 +486,7 @@ The full dependency notices travel with the generated front-end licence file.
 
 | | |
 |---|---|
-| Version | `0.56.0` |
+| Version | `0.58.0` |
 | Packages | `@blocknote/core`, `@blocknote/react` |
 | Reached through | Declared by `packages/web`; the editor a Document Space runs in |
 | Licence | **MPL-2.0** |
@@ -495,10 +495,10 @@ The full dependency notices travel with the generated front-end licence file.
 MPL-2.0's copyleft is per file: the condition attaches to the files the licence
 covers and to modifications of those files, and a larger work that merely
 includes them is licensed on its own terms. `@blocknote/react` reaches the
-bundle as published. `@blocknote/core` reaches it with four of its built
-files modified, `dist/blocknote.js`, `dist/extensions-iHXD90Xc.js`,
-`dist/getDefaultSlashMenuItems-t8yEKfLJ.js` and `dist/src-DSFx1Cz4.js`, and the
-two type files that declare what they export; the modification is `patches/@blocknote__core@0.58.0.patch` in this
+bundle as published. `@blocknote/core` reaches it with five of its built
+files modified, `dist/blocknote.js`, `dist/blocks-Bj3Zt5ca.js`,
+`dist/extensions-iHXD90Xc.js`, `dist/getDefaultSlashMenuItems-t8yEKfLJ.js` and
+`dist/src-DSFx1Cz4.js`, and the three type files that declare what they export; the modification is `patches/@blocknote__core@0.58.0.patch` in this
 repository, offered under MPL-2.0 like the files it changes. What is left is
 to say what is in there, under which licence, and where the source is — which
 this entry does, and this file travels with

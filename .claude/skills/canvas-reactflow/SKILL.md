@@ -49,7 +49,7 @@ Playwright cannot send a hardware wheel and a synthetic `WheelEvent` does not sc
 
 ### Edges attach to the handle's outer edge
 
-**To make an edge touch the node border, move the handle inward by half its width.** `getHandlePosition` attaches the edge at the handle's outer edge (`x + width` for Right, `x` for Left), not its centre, so a handle centred on the border leaves a gap of half its width. `MagneticHandle.tsx` uses `!right-1` / `!left-1` for the 8px handle and shifts its `::before` by the same 4px. Measure with `path.getPointAtLength(0)` mapped through `getScreenCTM()` against the node's `getBoundingClientRect()`.
+**To make an edge touch the node border, move the handle inward by half its width.** `getHandlePosition` attaches the edge at the handle's outer edge (`x + width` for Right, `x` for Left), not its centre, so a handle centred on the border leaves a gap of half its width. `MagneticHandle.tsx` uses `!inset-e-1` / `!inset-s-1` for the 8px handle and shifts its `::before` by the same 4px. Measure with `path.getPointAtLength(0)` mapped through `getScreenCTM()` against the node's `getBoundingClientRect()`.
 
 ### Gate the drag path only
 

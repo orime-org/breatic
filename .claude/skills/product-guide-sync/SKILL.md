@@ -17,13 +17,15 @@ The Agent answers "how do I do this" only from `packages/domain/src/agent/tools/
 
 ## What follows automatically
 
-Only three kinds of change reach the guide without editing it:
+Only these kinds of change reach the guide without editing it:
 
 | Change | Why it follows |
 |---|---|
 | The text of a catalog key the guide quotes | The guide renders that key |
 | `canGenerate` / `canConnect` in `@breatic/shared` | The guide reads them at runtime |
 | `CHAT_MESSAGE_MAX_CHARS` (`packages/shared/src/schemas/api.ts`) and `attachment_max_items` in `config/agent.yaml` | Read at runtime as well |
+| The other limits it reads from `config/*.yaml` through `getAgentConfig()`, `getMiniToolsConfig()`, `getNodeTaskConfig()` and `getSceneConfig()` | Read at runtime as well |
+| `INTERFACE_LOCALES` in `@breatic/shared`: how many languages there are, and which side the guide names in a right-to-left one | Read at runtime as well |
 
 ## What the tests catch
 
