@@ -61,7 +61,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     zoom époque
   `),
   de: words(`
-    action admin agent airbrush also animation anime app arcade arm arrangement art asphalt asset assets audio audit aura auto ava avatar band bass
+    action admin agent airbrush also animation anime app apps arcade arm arrangement art asphalt asset assets audio audit aura auto ava avatar band bass
     beat beats beige belle bin bit block blockbuster board bridge browser bullet bus byok café camcorder cartoon cel cent challenge chaos chat chips
     city cliffhanger clip clips code collage comedy comic comics commerce computer cookies countdown cover creator credit credits cursor cyan
     cyberpunk definition design desktop detail details die diorama dojo donghua download downloads drama drop editor elegant element ellipse emoji
@@ -86,7 +86,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     extensions extraction face fantasy film films final fisheye fjord flash folk format gag gain genre gesso glamour gongbi gouache grain grand guide
     harmonies horizontal house illustration image images impact impacts incorrect indie inspiration instant instruction instructions instrument
     instrumental instruments intense interface intro invitation invitations jade jazz khz kung kyoto lin local logline logos long look lookbook looks
-    macro magazine main manga max menu message messages micro min mini miniature minimal minute minutes mode moment moments montage motivation
+    macro magazine main manga max menu message messages micro microphone min mini miniature minimal minute minutes mode moment moments montage motivation
     mozzarella musical narration navigation nocturne non normal note notes notification notifications nouveau obstacle obstacles opaque options orange
     orientation original outro pack packs page pages palette panorama passage pastel pause perspective photo photos piano pixels place plus podcast
     podcasts point points pop pores portrait pose poses position pro production promo prompt proportions propose prose public question questions ratio

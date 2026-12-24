@@ -894,7 +894,7 @@
       "play": "Oynat",
       "redo": "Yeniden kaydet",
       "use": "Kullan",
-      "replaces": "Düğümün şu anki içeriğinin yerini alır",
+      "replaces": "Düğümün şu anki içeriğini değiştirir",
       "retry": "Yeniden dene",
       "deniedTitle": "Mikrofon erişimi yok",
       "deniedWeb": "Adres çubuğunun solundaki simgeye tıklayın ve mikrofona izin verin. Sistem ayarları da tarayıcının mikrofonu kullanmasına izin vermelidir; bu ayarları değiştirirseniz tarayıcıyı yeniden başlatın. Ardından \"Yeniden dene\" düğmesine basın.",

@@ -8418,10 +8418,12 @@
     "exceptIn": {
       "ru": [
         "canvas.generatePanel.mode.first_last",
-        "canvas.miniTool.videoUI.last"
+        "canvas.miniTool.videoUI.last",
+        "canvas.nodeNamePrefix.LAST-FRAME"
       ],
       "es": [
-        "canvas.miniTool.videoUI.last"
+        "canvas.miniTool.videoUI.last",
+        "canvas.nodeNamePrefix.LAST-FRAME"
       ]
     }
   },
@@ -8974,6 +8976,12 @@
     "compounds": {
       "zh-CN": [
         "网址名"
+      ],
+      "de": [
+        "Adressleiste"
+      ],
+      "th": [
+        "แถบที่อยู่"
       ]
     },
     "family": "address",
@@ -23212,6 +23220,24 @@
       "ar": [
         "الإعداد"
       ]
+    },
+    "compounds": {
+      "es": [
+        "Ajustes del Sistema"
+      ],
+      "pt-BR": [
+        "Ajustes do Sistema"
+      ],
+      "fr": [
+        "Réglages Système"
+      ],
+      "ru": [
+        "Параметрах Windows"
+      ],
+      "uk": [
+        "Системних параметрах",
+        "Параметрах Windows"
+      ]
     }
   },
   {
@@ -30217,7 +30243,8 @@
         "salga",
         "salgas",
         "saliste",
-        "saliendo"
+        "saliendo",
+        "sal"
       ],
       "pt-BR": [
         "sai",

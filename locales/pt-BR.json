@@ -898,7 +898,7 @@
       "retry": "Tentar novamente",
       "deniedTitle": "Sem acesso ao microfone",
       "deniedWeb": "Clique no ícone à esquerda da barra de endereço e permita o microfone. As configurações do sistema também precisam permitir que o navegador use o microfone; se mudar algo nelas, reinicie o navegador. Depois, clique em “Tentar novamente”.",
-      "deniedMac": "Abra “Privacidade e Segurança › Microfone” nos Ajustes do Sistema, permita {product}, encerre {product} e abra de novo.",
+      "deniedMac": "Abra “Privacidade e Segurança › Microfone” nos Ajustes do Sistema, permita {product}, saia de {product} e abra de novo.",
       "deniedWindows": "Abra “Privacidade e segurança › Microfone” nas Configurações do Windows e ative “Permitir que aplicativos da área de trabalho acessem seu microfone”. Depois, clique em “Tentar novamente”.",
       "deniedLinux": "Permita que {product} use o microfone nas configurações do sistema. Depois, clique em “Tentar novamente”.",
       "missingTitle": "Nenhum microfone encontrado",
