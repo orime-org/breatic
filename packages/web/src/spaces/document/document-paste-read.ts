@@ -205,8 +205,8 @@ function largestCandidate(srcset: string): string | null {
  * picture the largest fetchable candidate of its `srcset`, a video or an
  * audio with no `src` of its own its first source that lands — a browser
  * picks a media element's source in that order (HTML's resource selection
- * algorithm), and BlockNote reads only the element's own `src`
- * (`parseVideoElement.ts:2`, `parseAudioElement.ts:2`).
+ * algorithm), and BlockNote takes its first `<source>` whether or not that one
+ * lands (`blocks/File/helpers/parse/parseMediaUrl.ts`).
  * @param root - The HTML's body.
  * @param lands - Whether a medium at an address lands.
  */

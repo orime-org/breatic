@@ -253,10 +253,10 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
         <span dir='auto' className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
           {name}
         </span>
-        {/* `ml-auto` here and nowhere else in this row: it takes all the
+        {/* `ms-auto` here and nowhere else in this row: it takes all the
             leftover width, so the name sits at one edge and the time at the
             other, with whatever follows the time riding along behind it. A
-            second `ml-auto` further along would split the leftover and strand
+            second `ms-auto` further along would split the leftover and strand
             the time in the middle. */}
         <span
           className='ms-auto shrink-0 text-2xs text-note-foreground-muted'

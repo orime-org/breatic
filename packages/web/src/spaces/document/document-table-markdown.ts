@@ -6,12 +6,12 @@
  * design 5.7): what the Agent reads and the Space context carries.
  *
  * BlockNote's Markdown export flattens every cell of a `<table>` to its words
- * (`htmlToMarkdown.ts:79-80` calls `serializeTable`). A table whose every cell
+ * (`htmlToMarkdown.ts` calls `serializeTable`). A table whose every cell
  * holds one paragraph, with no cell spanning and header cells exactly in the
  * first row, is written as a GFM pipe table, which always reads its first row
  * as the header. Any other table is written as its HTML on one line, which
  * keeps header cells and spans: a Markdown HTML block ends at the first empty line
- * (`markdownToHtml.ts:1071-1085`), so every line break in it, a code block's
+ * (`markdownToHtml.ts`), so every line break in it, a code block's
  * included, is written as `&#10;`, which reads back as the same break.
  * Every other block is BlockNote's own export.
  */

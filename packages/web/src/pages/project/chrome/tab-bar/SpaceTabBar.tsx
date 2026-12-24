@@ -444,13 +444,13 @@ export function SpaceTabBar({
    * tabs took 2–3 clicks to fully reveal (PR #140 user report 2026-05-25).
    *
    * Algorithm:
-   *   - **right**: find the first tab whose right edge sits beyond the
-   *     scroller's right edge → snap it flush right.
-   *   - **left**: find the last tab whose left edge sits before the
-   *     scroller's left edge → snap it flush left.
+   *   - **right**: find the first tab whose trailing edge sits beyond the
+   *     scroller's trailing edge → snap it flush with that edge.
+   *   - **left**: find the last tab whose leading edge sits before the
+   *     scroller's leading edge → snap it flush with that edge.
    *
    * A 1-px tolerance absorbs sub-pixel rounding from CSS gap / padding.
-   * @param direction - Which way to scroll: bring the next off-screen tab in from the left or right.
+   * @param direction - Which way to scroll: bring in the next tab hidden past the leading (`left`) or trailing (`right`) edge.
    */
   const scrollOneTab = (direction: 'left' | 'right'): void => {
     const scroller = scrollerRef.current;

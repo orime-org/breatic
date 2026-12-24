@@ -383,7 +383,7 @@ export function CameraAngleControl({
   };
 
   // The camera's sphere sits beside its three sliders; the light's sits above
-  // its two, in the relight panel's left column (inner#1304).
+  // its two, in the relight panel's first column (inner#1304).
   const beside = sphere.marker === 'camera';
   const heading = (
     <div className='mb-1.5 flex items-center justify-between gap-2 text-xs font-medium'>

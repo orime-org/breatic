@@ -111,10 +111,10 @@ describe('NodeHeader', () => {
   });
 
   // Entering edit must NOT shift the name sideways (the reported bug). The
-  // input keeps `px-1` for the fill's breathing room but adds `-ml-1` to cancel
-  // that left padding's horizontal offset, so the text stays at the same x as
+  // input keeps `px-1` for the fill's breathing room but adds `-mx-1` to cancel
+  // that padding's horizontal offset, so the text stays at the same x as
   // the static span — matching the project-title editor's no-shift behaviour.
-  it('rename input compensates its left padding so the name does not shift', () => {
+  it('rename input compensates its side padding so the name does not shift', () => {
     render(<NodeHeader modality='image' name='Old' onRename={() => {}} />);
     fireEvent.doubleClick(screen.getByTestId('node-header-name'));
     const input = screen.getByTestId('node-header-input');

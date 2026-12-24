@@ -299,7 +299,7 @@ describe('buildDragPreview', () => {
     }));
     // Nothing is put beside the editor element; the copy of it inside the
     // preview is on the page until then, where BlockNote looks for an editor
-    // under the pointer (`SideMenu.ts:328`) on the drag's events.
+    // under the pointer (`SideMenu/blockDropHandling.ts`) on the drag's events.
     expect(view.dom.nextSibling).toBe(after);
     view.dom.dispatchEvent(new Event('dragover', { bubbles: true }));
     expect(root.isConnected).toBe(false);

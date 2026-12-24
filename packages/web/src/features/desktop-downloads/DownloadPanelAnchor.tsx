@@ -30,7 +30,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * The left edge the desktop Downloads panel takes by default on this page.
+ * The x of the edge the desktop Downloads panel lines up by on this page: its
+ * left edge, its right one right to left.
  * @returns The anchor's left edge in window coordinates, or null when the page has no anchor.
  */
 export function useDownloadPanelAnchorLeft(): number | null {
@@ -44,7 +45,7 @@ export function useDownloadPanelAnchorLeft(): number | null {
  * window changes size (the Agent column dragged wider or collapsed, the Studio
  * rail hidden) or its offset changes. Its parent must be positioned.
  * @param props - Where it sits in its area.
- * @param props.className - The left offset inside the area.
+ * @param props.className - The offset from the start side of the area.
  * @returns The zero-size anchor.
  */
 export function DownloadPanelAnchor({ className }: { className?: string }): React.JSX.Element {

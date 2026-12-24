@@ -51,7 +51,7 @@ const library = vi.hoisted(() => ({
 }));
 
 vi.mock('vanilla-cookieconsent', () => library);
-// The list has no right-to-left language yet; Japanese stands in for one.
+// The banner is given English, Japanese and Korean; Japanese stands in for a right-to-left language.
 vi.mock('@breatic/shared', async (importOriginal) => {
   const actual = await importOriginal<typeof SharedModule>();
   return {

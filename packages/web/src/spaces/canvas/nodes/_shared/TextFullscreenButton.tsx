@@ -24,7 +24,7 @@ interface TextFullscreenButtonProps {
 
 /**
  * The button that opens text full screen (inner#2115): above a text node's
- * top-right corner, shown while the pointer is on the node, or in the
+ * end corner, shown while the pointer is on the node, or in the
  * generation panel's first row, always shown.
  * @param root0 - Component props.
  * @param root0.label - What it says.

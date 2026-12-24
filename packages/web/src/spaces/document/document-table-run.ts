@@ -191,7 +191,7 @@ function startingCells(table: PMNode): (PMNode | null)[][] {
 
 /**
  * Inserts another table's rows as new rows above or below the cell, or its
- * columns as new columns to the left or right of it (inner#1239 design 4.4).
+ * columns as new columns before or after it (inner#1239 design 4.4).
  * The new cells are made as "insert above / below / left / right" makes them;
  * each takes the blocks and the colour of the cell in the same place in the
  * other table, a merged cell's in the slot it starts in, and slots the other

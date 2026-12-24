@@ -311,7 +311,7 @@ function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
   return DecorationSet.create(
     doc,
     styleParagraphs(doc).flatMap(({ pos, node, record }) => {
-      // The style paragraph is tinted, with a line on its left (the approved demo's second option).
+      // The style paragraph is tinted, with a line on the side it starts at (the approved demo's second option).
       const tint = Decoration.node(pos, pos + node.nodeSize, { class: 'rounded-content-xs border-s border-status-info bg-status-info-bg px-1' });
       if (headed.has(record.template)) return [tint];
       headed.add(record.template);

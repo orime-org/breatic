@@ -120,7 +120,7 @@ export function DropdownMenuItem({
 }
 
 /**
- * Checkbox menu item — left check mark when selected.
+ * Checkbox menu item — check mark at the start when selected.
  * @param props - Radix CheckboxItem props (`checked`, …).
  * @returns A checkable dropdown menu item.
  */
@@ -147,7 +147,7 @@ export function DropdownMenuCheckboxItem({
 }
 
 /**
- * Radio menu item — left dot when selected.
+ * Radio menu item — dot at the start when selected.
  * @param props - Radix RadioItem props (`value`, …).
  * @returns A radio dropdown menu item.
  */
@@ -206,7 +206,7 @@ export function DropdownMenuSeparator({
 }
 
 /**
- * The mark at the right end of a menu row: a shortcut, a tier, a balance.
+ * The mark at the end of a menu row: a shortcut, a tier, a balance.
  *
  * One place says how quiet that mark is, so a row that carries a figure and a
  * row that carries a key combination read as the same kind of aside.
@@ -249,7 +249,7 @@ export function DropdownMenuShortcut({
 }
 
 /**
- * Submenu trigger — chevron on the right.
+ * Submenu trigger — chevron at the end.
  * @param props - Radix SubTrigger props.
  * @returns A submenu trigger item.
  */

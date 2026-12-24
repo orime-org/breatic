@@ -118,7 +118,7 @@ const CUT_ROW = TABLE_MENU_ROWS.find((row) => row.id === 'cut')!;
 
 /** Where a handle is drawn against its table's scroll frame. */
 interface FramePlace {
-  /** How far the handle moves across, onto the part of the table in view or the frame's left line. */
+  /** How far the handle moves across, onto the part of the table in view or the frame's line the table starts at. */
   readonly shift: number;
   /** Whether it is hidden: the part in view has no room for it. */
   readonly hidden: boolean;
@@ -359,7 +359,7 @@ function HandleMenuRows({ editor, row }: { editor: HandleEditor; row: boolean })
 }
 
 /**
- * The handle on a row's left edge or a column's top edge, and its menu.
+ * The handle on the edge a row starts at or a column's top edge, and its menu.
  * @param props - What the controller hands it.
  * @param props.orientation - The row or the column.
  * @param props.hideOtherElements - Hides the controller's other elements.

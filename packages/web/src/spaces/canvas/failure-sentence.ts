@@ -19,8 +19,9 @@ type Medium = 'image' | 'video' | 'audio';
  * belongs. `none` is the word the catalogs' `select` arms are written
  * against; this file spells it twice — here for the name and the format, and
  * in {@link failureSentence} for the size, whose value is a number this does
- * not hold. Changing the word means changing both, and the ten catalog arms
- * that read it.
+ * not hold. Changing the word means changing both, and the two messages
+ * that read it (`understand_over_cap`, `understand_unsupported_type`) in every
+ * catalog.
  * @param about - What the refusal carried, from either gate.
  * @param about.file - What the file is called, when the refusal named it.
  * @param about.type - What format it is in, when the refusal named that.

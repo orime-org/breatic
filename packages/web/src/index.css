@@ -173,7 +173,7 @@ body {
 
 /* Toast type accent (2026-07-15, design B). The toast surface stays the neutral
    compact popover bar (bg set inline in components/ui/sonner.tsx); type is
-   signalled by a 3px colored LEFT border + a colored type icon, keyed on
+   signalled by a 3px colored START border + a colored type icon, keyed on
    sonner's `data-type` (set by toast.error / .warning / .success / .info —
    plain toast() has none and stays neutral). Colors come from the design status
    tokens (the five defined status hues), so error/warning/success/info read
@@ -792,8 +792,8 @@ body {
      line answers the question that drag is asking.
 
      ALL THREE ORIENTATIONS are named, because the colour comes from here alone:
-     `DropCursor.ts:139` writes an inline colour only when it was given one, and
-     `applyOrientationClasses` (`DropCursor/utils.ts:141-170`) marks a text drop
+     `DropCursor.ts` writes an inline colour only when it was given one, and
+     `applyOrientationClasses` (`DropCursor/utils.ts`) marks a text drop
      with `-inline` and a drop beside a column with `-vertical`. The library's
      own stylesheet gives those two transitions and no colour, so a selector
      naming `-block` alone left a text drag with no visible landing line at
@@ -991,11 +991,11 @@ body {
      is more specific than any attribute selector can be; the box below outranks
      the two bare `.bn-block-content:before` rules on specificity alone.
 
-     Every number starts at its box's left edge (user 2026-09-07). Centred, a
+     Every number starts at its box's start edge (user 2026-09-07). Centred, a
      number narrower than the box floated in the room left over: measured on
      three numbered headings, `1` in a 24px box began about 3.5px right of `1.1`
      (26.1px) and `1.1.1` (36.1px), which fill their boxes and so begin at the
-     edge. Numbers read from the left, the same as the text they label.
+     edge. Numbers start on the side the text they label starts on.
 
      The gap between a number and that text is 8px, whichever block carries it
      and however long the number runs (user 2026-09-08). This box used to carry
@@ -1115,11 +1115,11 @@ body {
      circles sat 8.13px in from the gutter's edge while the square, which carries
      a size, sat at 1px: the two rounds were centred and the square was not.
 
-     The circles fill a 7px box at the gutter's left edge, so their ink begins
+     The circles fill a 7px box at the gutter's start edge, so their ink begins
      where every other marker does. The square's 6px box is placed a pixel
-     further in, which puts its RIGHT edge where theirs is — the gap a user
-     sees is the one between a shape's right edge and its words, and left-aligned
-     the 6px square stood a pixel further from them (user 2026-09-08). The left
+     further in, which puts its END edge where theirs is — the gap a user
+     sees is the one between a shape's end edge and its words, and start-aligned
+     the 6px square stood a pixel further from them (user 2026-09-08). The start
      edges then differ by that pixel, inside a 24px gutter. */
   .bn-block-content[data-bullet-level='0']::before {
     background-image: radial-gradient(

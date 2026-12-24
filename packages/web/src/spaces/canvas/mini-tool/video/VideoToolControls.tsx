@@ -399,7 +399,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
         props.onChange({ ...draft, params: { ...draft.params, range: { start, end } } });
       };
       // Demo main.tsx erase branch: the range strip, the tracking status on a line of its own, the two equal selection modes
-      // and clear, the tracking cost and Track selection on the right, then the failure line and the prompt.
+      // and clear, the tracking cost and Track selection at the end of their row, then the failure line and the prompt.
       return <>
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}

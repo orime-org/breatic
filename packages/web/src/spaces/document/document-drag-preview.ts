@@ -397,13 +397,13 @@ function originalOf(view: EditorView, copy: Element, selector: string): Element 
  * 512px the rest would be too small to read. The frame's scrollbar shows only
  * while the pointer is over it or it scrolls, so it is the moment's, not the
  * content's; the edges that say columns run on are drawn at rest, and stay,
- * except the left one when no column is taken out (`dropColumns`).
+ * except the one at the start when no column is taken out (`dropColumns`).
  *
  * The copy is the top of the preview, out of the groups it is nested in in the
  * body. A quoted line pulls its rule back over its own indent
  * (`[data-quoted-run]` in `index.css`), so every line counts its indent from
  * the copy's top: the rule stands beside the copy as beside a block at the top
- * of the body, rather than past the preview's left edge.
+ * of the body, rather than past the edge the preview starts at.
  * @param view - The editor view.
  * @param content - The copied content.
  * @param original - The element in the body the copy's top was copied from.

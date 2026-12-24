@@ -4,7 +4,7 @@
 /**
  * Full screen for a text node (inner#2115): a canvas-level layer with an
  * editor of its own on the node's shared body, opened from a button over the
- * card's top-right corner.
+ * card's end corner.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';

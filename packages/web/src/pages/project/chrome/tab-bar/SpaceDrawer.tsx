@@ -463,8 +463,8 @@ function SpaceDrawerRow({
           </Button>
         )}
         <div
-          // Out of the flow and over the room the row button keeps free on
-          // its right (`pr-8`), so the name truncates before it rather than
+          // Out of the flow and over the room the row button keeps free at
+          // its end (`pe-8`), so the name truncates before it rather than
           // running under it. Shown while the row is hovered, while keyboard
           // focus is inside it, while its menu is open and while its name is
           // being renamed.

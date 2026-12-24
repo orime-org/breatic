@@ -6,7 +6,7 @@
  * dot can spring toward the cursor without moving the wire attachment point:
  *
  *   1. ANCHOR — the 8px `<Handle>` element itself, invisible, shifted 4px inward
- *      (!right-1 / !left-1) so its OUTER edge — the point xyflow attaches the
+ *      (!inset-e-1 / !inset-s-1) so its OUTER edge — the point xyflow attaches the
  *      edge to (Position.Right → x + width) — sits ON the node border, flush,
  *      no gap (user 2026-07-12 P1). The wire always starts/ends here regardless
  *      of where the visible dot has drifted.
@@ -204,13 +204,13 @@ export function MagneticHandle({
   //
   // Border-pinned anchor (user 2026-07-12 P1): xyflow attaches the edge at the
   // handle's OUTER edge (Position.Right → x + width), so an 8px handle CENTERED
-  // on the border put the wire 4px OUTSIDE it — a visible gap. `!right-1` /
-  // `!left-1` shift the anchor 4px inward so its outer edge (the attachment
+  // on the border put the wire 4px OUTSIDE it — a visible gap. `!inset-e-1` /
+  // `!inset-s-1` shift the anchor 4px inward so its outer edge (the attachment
   // point) sits ON the border and the wire is flush against it. The visible dot
-  // is offset back OUT by 4px (source left-1, target -left-1) so its CENTRE sits
+  // is offset back OUT by 4px (source inset-s-1, target -inset-s-1) so its CENTRE sits
   // ON the border, straddling it (user 2026-07-12 A — restores the pre-P1 look
   // where the dot midpoint is on the line, while keeping the wire flush). The
-  // ::before offsets gain +4px (source left-1→left-2, target -left-8→-left-9) so
+  // ::before offsets gain +4px (source inset-s-1→inset-s-2, target -inset-s-8→-inset-s-9) so
   // the 36px zone still spans exactly the border → border+36 outside. Vertically
   // centered (top-1/2 + -translate-y-1/2).
   const sideZoneClass =
@@ -223,7 +223,7 @@ export function MagneticHandle({
     : `${sideZoneClass} before:h-9 before:w-9${type === 'source' ? '' : ' before:-inset-s-9'}`;
 
   // The 8px dot, offset +4px OUTWARD from the anchor so its centre straddles the
-  // border (source left-1, target -left-1) — the anchor's outer edge is the
+  // border (source inset-s-1, target -inset-s-1) — the anchor's outer edge is the
   // border, and half the dot sits each side of it. It springs further out via
   // transform (written by `chase`), back to this base on rest. The emphasized
   // dot keeps the same chase box and draws nothing itself; the plus inside it

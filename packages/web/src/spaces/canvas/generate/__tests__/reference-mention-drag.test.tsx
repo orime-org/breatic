@@ -219,7 +219,7 @@ import { makeReferenceSuggestion } from '@web/spaces/canvas/generate/reference-m
  * Carries every member a real `DragEvent` hands a listener, because the drag
  * reaches more than ProseMirror: BlockNote's side menu listens for `dragstart`
  * on the document and reads `getData` with no guard in front of it
- * (`SideMenu.ts:295`), so a stub short of the real shape throws from a Space
+ * (`SideMenu/blockDropHandling.ts`), so a stub short of the real shape throws from a Space
  * this test never opened.
  * @param event - The synthetic event to equip.
  * @param setDragImage - Passed by the cases that assert the plugin called it.

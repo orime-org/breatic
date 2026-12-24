@@ -25,7 +25,7 @@ export interface NodeOccupantTagsProps {
    */
   userIds: readonly string[];
   /**
-   * Left inset, in px, matching the horizontal padding of the name below —
+   * Inset at the start, in px, matching the horizontal padding of the name below —
    * 4px inside a content node's header, 0 above a group's name. It is a
    * parameter because those two differ; a fixed value is wrong in one of them.
    */
@@ -49,7 +49,7 @@ export interface NodeOccupantTagsProps {
  * today.
  * @param props - The component props.
  * @param props.userIds - The user ids holding this node.
- * @param props.indentPx - Left inset matching the name below.
+ * @param props.indentPx - Inset at the start, matching the name below.
  * @returns The row of tags, or null when there is nobody to name.
  */
 export function NodeOccupantTags({

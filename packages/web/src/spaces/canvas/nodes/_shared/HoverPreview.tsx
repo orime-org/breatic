@@ -60,8 +60,9 @@ export interface HoverPreviewProps {
    * zooms (#1814 node history, which lives inside the canvas). Activity-feed
    * usage omits it — its Sheet is screen-space and never transforms. When set,
    * the card opens to the `top` and does not flip on collision (clip-not-jump,
-   * matching the canvas pickers); otherwise it opens to the `left` (toward
-   * screen centre, since the activity Sheet hugs the right edge) and may flip.
+   * matching the canvas pickers); otherwise it opens to the `left`, the
+   * right in a right-to-left interface (toward screen centre, since the
+   * activity Sheet hugs the end edge), and may flip.
    */
   followCanvas?: boolean;
   /**

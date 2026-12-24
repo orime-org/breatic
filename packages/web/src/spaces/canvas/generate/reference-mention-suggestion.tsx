@@ -112,7 +112,7 @@ export function makeReferenceSuggestion(input: {
     content: referenceMentionContent,
     itemKey: referenceKey,
     renderItem: renderReferenceRow,
-    // Above the `@`, its left edge on the `@`, as the Agent composer's: the prompt is written downwards and a list
+    // Above the `@`, the edge its lines start at on the `@`, as the Agent composer's: the prompt is written downwards and a list
     // below would cover it (user 2026-12-08).
     placement: 'top-start',
     ...(input.refreshRef ? { refreshRef: input.refreshRef } : {}),

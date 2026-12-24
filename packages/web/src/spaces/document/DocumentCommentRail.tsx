@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The panel down the right-hand side of a document (#18, A4 · A9 · A18).
+ * The panel down the end side of a document (#18, A4 · A9 · A18).
  *
  * A column beside the body rather than a layer over it: opening it narrows
  * the body and closing it widens it again, which is what a three-column Space
- * does (design §5, user 2026-09-22). The outline on the left is the same
- * shape and arrives with task #97.
+ * does (design §5, user 2026-09-22). The outline on the other side is
+ * the same shape (`DocumentOutline`).
  *
  * NOTHING HERE DECIDES WHEN IT IS ON SCREEN. The user does — through the
  * rail's comments button, by pressing a highlight in the body, by opening a

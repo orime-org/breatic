@@ -137,14 +137,14 @@ function firePointerLeave(el: HTMLElement): void {
 // the cursor inside the zone) are three decoupled layers. Moving the dot must
 // never move the wire anchor.
 describe('MagneticHandle — anchor / zone / dot decoupling', () => {
-  it('keeps the anchor element 8px, pins its outer edge to the border (!right-1), with a 36px outside-only zone', () => {
+  it('keeps the anchor element 8px, pins its outer edge to the border (!inset-e-1), with a 36px outside-only zone', () => {
     const { handle } = mount();
     expect(handle.className).toContain('!h-2');
     expect(handle.className).toContain('!w-2');
     // Border-pinned anchor (P1): shifted 4px inward so its OUTER edge — where
     // xyflow attaches the wire — sits ON the border (no gap). The element then
     // spans border-8..border, so the fully-outside 36px zone starts at the
-    // border = element left + 8px (before:left-2).
+    // border = element left + 8px (before:inset-s-2).
     expect(handle.className).toContain('!inset-e-1');
     expect(handle.className).toContain('before:h-9');
     expect(handle.className).toContain('before:w-9');
@@ -163,9 +163,9 @@ describe('MagneticHandle — anchor / zone / dot decoupling', () => {
     const handle = container.querySelector(
       '.react-flow__handle',
     ) as HTMLElement;
-    // Shifted 4px inward (!left-1) so the outer (left) edge sits on the border;
+    // Shifted 4px inward (!inset-s-1) so the outer (left) edge sits on the border;
     // element spans border..border+8, so a fully-outside 36px zone ends at the
-    // border = element left - 36px (before:-left-9).
+    // border = element left - 36px (before:-inset-s-9).
     expect(handle.className).toContain('!inset-s-1');
     expect(handle.className).toContain('before:-inset-s-9');
     expect(handle.className).toContain('before:w-9');

@@ -280,9 +280,9 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
     for (const style of rows) expect(style).toContain("line-height:24px");
   });
 
-  // Korean separates words with spaces and keeps each word whole across a
-  // line end; Chinese and Japanese break between any two characters.
-  it.each(KINDS)("%s keeps words whole exactly when the language spaces them", (kind) => {
+  // Korean separates words with spaces, and a browser would break inside one;
+  // Chinese and Japanese are meant to break there, and the rest never do.
+  it.each(KINDS)("%s asks for whole words in Korean alone", (kind) => {
     const styles = [...mails[kind]!.html.matchAll(/<div\s+style="([^"]*)"/g)]
       .map((m) => m[1]!.replace(/\s/g, ""))
       .filter((style) => /font-size:(12|13|15|20)px;/.test(style));

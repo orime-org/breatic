@@ -625,7 +625,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       </div>
     );
   // A model tool's slots, main prompt, sizes and controls: the whole panel, or
-  // its right column; without columns every control is on the right.
+  // its second column; without columns every control is in it.
   const pointBands = pointParamKeys(spec).map((key) => (
     <PointBand key={key} name={key} label={t(paramLabelKey(key))} value={params[key]} source={props.source} onParams={onParams} />
   ));
@@ -1013,7 +1013,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
       return (
         <div className='flex flex-col gap-1.5'>
           {/* The height cuts a row in half, which says the list goes on below.
-              The scroller runs into the panel's right gutter, so the rows end
+              The scroller runs into the panel's end gutter, so the rows end
               where Reset and the other tools' controls do and the bar shows
               in the gutter. */}
           <ScrollArea className='-me-3' viewportClassName='max-h-72 pe-3'>

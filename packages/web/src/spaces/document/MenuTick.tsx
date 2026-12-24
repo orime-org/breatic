@@ -12,7 +12,7 @@
  * Written out per menu it drifts. Only the margin is the caller's: three of
  * the four grow the label to fill the row and want the 4px this one defaults
  * to, while the bubble bar's alignment slot leaves its label at its own width
- * and pushes the column over with `ml-auto`.
+ * and pushes the column over with `ms-auto`.
  *
  * A tick rather than a fill: a fill would sit one step of grey from the hover
  * fill, leaving two similar greys on screen at once — and in the block handle
@@ -28,7 +28,7 @@ import { cn } from '@web/lib/utils';
 interface MenuTickProps {
   /** Whether this row is the one in force. */
   on: boolean;
-  /** The margin, where a menu whose label does not grow needs `ml-auto`. */
+  /** The margin, where a menu whose label does not grow needs `ms-auto`. */
   className?: string;
   /** Test id for the column, which a case reads to prove it is always drawn. */
   testId?: string;

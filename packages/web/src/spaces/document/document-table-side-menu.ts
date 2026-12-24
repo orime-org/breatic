@@ -7,10 +7,10 @@
  *
  * A cell is a small body: with the pointer anywhere in a cell, the menu is the
  * block in that cell at the pointer's height, or the nearest one. In the
- * gutter within `TABLE_STRIP_OUTSET` of the table's left line, where the
+ * gutter within `TABLE_STRIP_OUTSET` of the line the table starts at, where the
  * strips of the first column's blocks stand, it is the first-column block at
  * the pointer's height. Anywhere else at the table's height — further out in
- * the gutter, the room right of the table — the menu names the table and
+ * the gutter, the room after the table — the menu names the table and
  * draws nothing: the table's own strip shows whenever the table is hovered
  * (`DocumentTableHandlesController`, user 2026-10-21). BlockNote goes down from wherever it lands
  * to the deepest block at the pointer's height (`sideMenuHover.ts`
@@ -21,10 +21,10 @@
  * names another.
  *
  * With the pointer on the menu, the menu keeps the block it stands for, as
- * BlockNote keeps it (`SideMenu.ts:169-178`), also through the refresh a
- * document change runs (`SideMenu.ts:381-385`), which reads the point just
- * right of the menu (`SideMenu.ts:251-274`): beside a strip drawn over the
- * cell to its block's left, that point is in the other cell.
+ * BlockNote keeps it (`SideMenu.ts`), also through the refresh a
+ * document change runs (`SideMenu.ts`), which reads the point just
+ * right of the menu (`SideMenu.ts`): beside a strip drawn over the
+ * cell before its block, that point is in the other cell.
  */
 
 import { createExtension, type BlockNoteEditor } from '@blocknote/core';
@@ -193,7 +193,7 @@ export function blockForPointer(body: HTMLElement, blockId: string, pointer: Poi
   if (block === null) return undefined;
   const inColumn = columnBlockAt(block, pointer);
   if (inColumn !== undefined) {
-    // A table in a column reads its cells and the room left of it as a table
+    // A table in a column reads its cells and the room before it as a table
     // in the body does.
     const table = body.querySelector(`[data-id="${CSS.escape(inColumn)}"][data-node-type="${DOC_TABLE}"]`);
     if (table === null) return inColumn === blockId ? undefined : inColumn;
@@ -234,7 +234,7 @@ export const documentTableSideMenuExtension = createExtension(({ editor }) => ({
     let pointer: Point | undefined;
     // The block the menu stood for when the pointer came onto the menu, held
     // while it stays there: a block's handle in a cell is drawn over the cell
-    // to its left (inner#1619 T13), and its drag starts from there.
+    // before it (inner#1619 T13), and its drag starts from there.
     let pinned: string | undefined;
     // The gap of a column group the pointer is over, where BlockNote finds no
     // block and hides the menu.

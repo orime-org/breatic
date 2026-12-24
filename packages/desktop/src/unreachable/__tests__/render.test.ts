@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from "vitest";
 import type * as SharedModule from "@breatic/shared";
 import { unreachableScript } from "@desktop/unreachable/render.js";
 
-// The list has no right-to-left language yet: here it has Arabic, matched and looked up as the list's own are.
+// Arabic is put in whatever the list holds, matched and looked up as the list's own languages are.
 vi.mock("@breatic/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof SharedModule>();
   return {

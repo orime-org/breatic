@@ -77,7 +77,7 @@ interface ViewportToolbarProps {
 }
 
 /**
- * Floating overlay sitting in the canvas viewport's bottom-right.
+ * Floating overlay sitting in the canvas viewport's bottom end corner.
  *
  * Eight buttons in four groups separated by 1px dividers:
  *   1. History:  ↶ undo  ↷ redo

@@ -169,7 +169,7 @@ describe('RailStudioGroup (rail ④⑤ — spec §4.2 / §4.3 / §0.1)', () => {
 
   it('keeps the top level at 8px, the other half of that same step', () => {
     // Both numbers together are the step; pinning one of them pins nothing.
-    // Setting RAIL_INDENT_TOP to pl-3.5 flattens the two levels completely —
+    // Setting RAIL_INDENT_TOP to ps-3.5 flattens the two levels completely —
     // the exact change the comment above warns against — and left every test
     // in this folder green, because the only assertion on the top-level indent
     // compared a rendered row against the constant that produced it.

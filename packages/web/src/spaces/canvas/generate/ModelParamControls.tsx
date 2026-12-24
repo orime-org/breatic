@@ -70,8 +70,8 @@ interface ModelParamControlsProps {
   /** The rule a param's value breaks, said under its control (inner#1691). */
   errors?: Readonly<Record<string, string>>;
   /**
-   * Each choice and whole number on one row, its name left and a menu or box
-   * right, as a dialog lays its settings out in columns (inner#1691); a wider
+   * Each choice and whole number on one row, its name at the start and a menu
+   * or box at the end, as a dialog lays its settings out in columns (inner#1691); a wider
    * control spans every column.
    */
   inline?: boolean;

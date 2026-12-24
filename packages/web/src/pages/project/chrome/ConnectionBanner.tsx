@@ -120,7 +120,7 @@ export function ConnectionBanner({
   const tone: BannerTone = isAuthFailed ? 'error' : 'warning';
   const iconTone = isAuthFailed ? 'text-status-error-foreground' : 'text-status-warning-foreground';
 
-  // `fixed top-0 left-0 right-0 z-50` - banner sits OUTSIDE the
+  // `fixed top-0 inset-e-0 inset-s-0 z-50` - banner sits OUTSIDE the
   // document flow, overlaying the very top of the viewport. TopBar
   // therefore always hugs viewport top (per 2026-05-26 user spec);
   // when banner is visible it overlays the topmost ~40px of TopBar

@@ -5,10 +5,10 @@
  * #1097: which button the strip shows, read off the row as the document holds
  * it now (A1, A9).
  *
- * The side menu's own state is stubbed to point at one row and never refresh,
+ * The side menu's own state is stubbed to point at one row and never change,
  * which is what the library does while the pointer stays on that row
- * (`SideMenu.ts:229-236`) — so the face has to follow the document, not that
- * snapshot.
+ * (`SideMenu.ts`) — and it names the row by its id only, so the face
+ * has to follow the document.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';

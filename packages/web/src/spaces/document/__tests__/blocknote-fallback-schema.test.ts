@@ -104,8 +104,8 @@ describe('the cross-version fallbacks', () => {
 describe('the fallbacks in BlockNote’s own registry', () => {
   // The second half of registration. BlockNote keeps a block schema and an
   // inline content schema beside the ProseMirror one, and every route that
-  // hands out a block object looks a node up in them — `nodeToBlock.ts:427`
-  // and `:358` throw for a type they cannot find. `getTextCursorPosition`
+  // hands out a block object looks a node up in them — `nodeToBlock.ts`
+  // throws for a type it cannot find. `getTextCursorPosition`
   // converts the block at the cursor along with its previous, next and parent,
   // and `SourceBlockWithPreview` calls it on every selection change, so a
   // stand-in absent from those registries raises out of `view.dispatch` when

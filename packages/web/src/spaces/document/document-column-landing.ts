@@ -259,7 +259,7 @@ export function columnDropHook(next: DropPositionHook, flyingRowId: () => string
     if (draggedId === undefined) return next(context);
     const { view, event } = context;
     // A drag beside the body reaches here re-sent and held to the body's box
-    // (BlockNote `SideMenu/blockDropHandling.ts`): held to its left edge, the
+    // (BlockNote `SideMenu/blockDropHandling.ts`): held to the edge its lines start at, the
     // pointer is out in the gutter; held to its top or bottom edge, it is
     // above or below the body, level with no row.
     const fromMargin = isSynthetic(event);

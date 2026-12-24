@@ -12,7 +12,8 @@ import { cn } from '@web/lib/utils';
  * shadcn/ui Sheet — slide-in panel from any screen edge.
  *
  * Built on top of Radix Dialog primitive with a `side` variant that slides
- * in from `top` / `right` (default) / `bottom` / `left`. Useful for drawers
+ * in from `top` / `right` (default) / `bottom` / `left`; `right` and `left`
+ * name the end and the start side, so they change places right to left. Useful for drawers
  * (e.g. SpaceDrawer, mobile menus).
  */
 /**

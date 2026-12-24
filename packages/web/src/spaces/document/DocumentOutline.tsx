@@ -32,7 +32,7 @@ const FOLD_WIDTH = 24;
 /** The column open beside the body, and the outline floating over it. */
 const OPEN_WIDTH: React.CSSProperties = { width: OUTLINE_WIDTH };
 
-/** The column with only the icon: the same width as the body's right gutter. */
+/** The column with only the icon: the same width as the gutter after the body. */
 const SHUT_WIDTH: React.CSSProperties = { width: BODY_GUTTER_END };
 
 interface DocumentOutlineProps {
@@ -211,8 +211,8 @@ const OutlineRow = React.memo(function OutlineRow({
 
 /**
  * The heading outline beside the document body (inner#1149): an icon at the
- * top left that opens and shuts it, mirroring the whole-document entry on the
- * right, and the body's level 1–3 headings as a tree under it. Where the
+ * top start corner that opens and shuts it, mirroring the whole-document entry
+ * at the end, and the body's level 1–3 headings as a tree under it. Where the
  * Space is too narrow to give it a column it floats over the body instead,
  * and tucks itself away after a jump so the heading shows (A17).
  * @param root0 - Outline props.

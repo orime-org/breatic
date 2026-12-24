@@ -63,7 +63,7 @@ function stopDrop(event: React.DragEvent): void {
 
 /**
  * The one full-screen view for images and videos (inner#1844): the media
- * centred on a dark backdrop, a close button at the viewport's top-right, Esc
+ * centred on a dark backdrop, a close button at the viewport's top end corner, Esc
  * and a press on the backdrop closing it.
  *
  * Hosts mount it only while open (`useMediaFullscreen`), so each opening

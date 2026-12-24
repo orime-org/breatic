@@ -16,10 +16,10 @@ import { cn } from '@web/lib/utils';
  *
  * Layout convention (per chrome-baseline `.modal-dialog`):
  *   - container: 520 px max, 6 px radius, card bg, p-0 (sections own padding)
- *   - `<DialogHeader>` is a flex-row with title/desc stack on the left and an
- *     inline close X button on the right (matches mock `.modal-header`)
+ *   - `<DialogHeader>` is a flex-row with title/desc stack at the start and an
+ *     inline close X button at the end (matches mock `.modal-header`)
  *   - inner sections each pad themselves (mock `.modal-section` style)
- *   - `<DialogFooter>` aligns buttons to the right
+ *   - `<DialogFooter>` aligns buttons to the end
  */
 /**
  * Project default (2026-05-25, corrected):
@@ -205,8 +205,8 @@ interface DialogHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Dialog header — row layout with title/desc stack on the left and an
- * inline 32 px chrome close X button on the right (matches mock
+ * Dialog header — row layout with title/desc stack at the start and an
+ * inline 32 px chrome close X button at the end (matches mock
  * `.modal-header`). Auto-pads `px-4 py-3` so the modal can stay `p-0`
  * at the container level and let each section own its padding.
  */
@@ -239,7 +239,7 @@ const DialogHeader = ({
 DialogHeader.displayName = 'DialogHeader';
 
 /**
- * Dialog footer — flex-row with right-aligned action buttons. Auto-pads
+ * Dialog footer — flex-row with end-aligned action buttons. Auto-pads
  * `px-4 py-3` mirroring the header.
  */
 const DialogFooter = ({

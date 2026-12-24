@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The column of entries in the body's right-hand gutter (inner#2142 design
+ * The column of entries in the gutter after the body (inner#2142 design
  * 8.1, 17.4), sticky at the top: opening a document (inner#2351), comments,
  * snapshots, the four extractions (characters, scenes, props, shots) and the
  * style settings, in that order

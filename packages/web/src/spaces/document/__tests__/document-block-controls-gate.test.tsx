@@ -16,7 +16,7 @@
  * question is the gate, so the strip is replaced with something that says
  * "I was mounted", and the gate is what the two cases read.
  *
- * The other gate is the library's own: `SideMenu.ts:220` declines to answer a
+ * The other gate is the library's own: `SideMenu.ts` declines to answer a
  * pointer while the editor is not editable. That one is not ours and is not
  * asserted here.
  */

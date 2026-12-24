@@ -7,9 +7,9 @@
  * BlockNote ships the same plugin, and handing its collaboration extension an
  * awareness would be the shortest way to get it. That path is closed: the
  * extension writes `awareness.setLocalStateField('user', options.user)` in its
- * factory body the moment it finds one (`YCursorPlugin.ts:72-86`), and the
+ * factory body the moment it finds one (`YCursorPlugin.ts`), and the
  * factory body runs before any `disableExtensions` check
- * (`ExtensionManager/index.ts:154-162`). #1886 delivered the opposite of that
+ * (`ExtensionManager/index.ts`). #1886 delivered the opposite of that
  * write — the id is the server's to publish, from a credential it validated —
  * so the awareness stays here and the plugin is registered from here. The
  * write becomes structurally impossible rather than a frame to race.

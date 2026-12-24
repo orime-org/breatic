@@ -62,11 +62,11 @@ export const RAIL_INDENT_NESTED = 'ps-3.5';
  * links did not, and refused to wrap where the links were free to. Naming all
  * of it here is what makes a row a row rather than whichever element it
  * happens to be built on.
- * @param paddingLeft - The left-padding class that places this level.
+ * @param indent - The start-padding class that places this level.
  * @returns The row's class string, indent included.
  */
-function railRow(paddingLeft: string): string {
-  return `flex h-8 w-full items-center justify-start gap-2 whitespace-nowrap rounded-chrome ${paddingLeft} pe-2 text-sm font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
+function railRow(indent: string): string {
+  return `flex h-8 w-full items-center justify-start gap-2 whitespace-nowrap rounded-chrome ${indent} pe-2 text-sm font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
 }
 
 /**

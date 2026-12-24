@@ -192,8 +192,9 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
         </div>
       </div>
 
-      {/* Custom colour picker (left, shows the current colour + opens a
-          react-colorful popover that follows the canvas) + Execute (right). */}
+      {/* Custom colour picker (at the start, shows the current colour +
+          opens a react-colorful popover that follows the canvas) + Execute (at
+          the end). */}
       <div className='flex items-center justify-between'>
         <EmptyImageColorPicker value={color} onChange={setColor} />
         <Button

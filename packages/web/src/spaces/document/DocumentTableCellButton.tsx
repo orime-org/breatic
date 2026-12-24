@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The button on the top-right corner of the cell the pointer is over (inner#1126
+ * The button on the cell the pointer is over, at the top corner its words end at (inner#1126
  * A10, A11; inner#1619 T13), and its menu: the cell's alignment, its fill, and
  * splitting a merged cell.
  *

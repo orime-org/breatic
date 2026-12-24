@@ -5,7 +5,7 @@
  * The BlockNote schema this Space runs on.
  *
  * `BlockNoteSchema.create` REPLACES each of the three spec groups rather than
- * merging (`BlockNoteSchema.ts:52-57` is three `??`), so passing one group
+ * merging (`BlockNoteSchema.ts` is three `??`), so passing one group
  * without spreading its defaults silently drops the rest. Losing
  * `inlineContentSpecs` takes `link` with it, and the whole address ruling
  * from #903 hangs off that node — hence the group that asserts it survives.

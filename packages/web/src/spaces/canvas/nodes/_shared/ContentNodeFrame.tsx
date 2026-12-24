@@ -35,17 +35,17 @@ interface ContentNodeFrameProps {
   testId?: string;
   /**
    * Intrinsic media resolution (image/video only); when set, a pixel-size
-   * badge mirrors the name header at the card's top-right. Omit / undefined
+   * badge mirrors the name header over the card's end corner. Omit / undefined
    * (empty node, or media not yet loaded) → no badge.
    */
   resolution?: NodeResolution;
   /**
-   * A control over the card's top-right corner, where image and video show
+   * A control over the card's end corner, where image and video show
    * their size: the text node's full-screen button (inner#2115). Shown while
    * the pointer is on the node; left out when a size badge holds the corner.
    */
   cornerAction?: React.ReactNode;
-  /** A badge beside the size in the top-right corner: a draft's days left (inner#2410, inner#2425). */
+  /** A badge beside the size over the end corner: a draft's days left (inner#2410, inner#2425). */
   headerBadge?: React.ReactNode;
   /** The modality body rendered inside the shell. */
   children: React.ReactNode;
@@ -53,8 +53,8 @@ interface ContentNodeFrameProps {
 
 /**
  * Shared frame for the 6 content modalities: the always-on name header
- * (icon + editable name, fixed size, left-aligned) above the node body
- * shell. Extracted so every content node composes the header + shell the
+ * (icon + editable name, fixed size, at the start corner) above the node
+ * body shell. Extracted so every content node composes the header + shell the
  * same way and the rename plumbing lives in one place. The annotation
  * sticky (its own header) and the group container do not use this frame.
  *

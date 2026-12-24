@@ -194,7 +194,7 @@ export function buildDocumentSchema(): ReturnType<typeof BlockNoteSchema.create>
     // The library's own `---` rule is dropped: its wrapper always ends by
     // putting the caret at the start of the new block, which for a block with
     // no text is a node selection the user cannot type into
-    // (`ExtensionManager/index.ts:565-583`). `documentDividerInputExtension`
+    // (`editor/inputRules.ts`). `documentDividerInputExtension`
     // places the divider and the caret in one transaction instead.
     divider: { ...withProps(enabled.divider, QUOTED_PROP), extensions: [] },
     // Stored tables from before cells held blocks, kept as stored

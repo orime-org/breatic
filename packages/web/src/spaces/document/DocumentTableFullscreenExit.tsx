@@ -3,7 +3,7 @@
 
 /**
  * The way out of a table open full screen (#1427 §5.1): one button at
- * the top right of the window, named on hover.
+ * the top end corner of the window, named on hover.
  */
 
 import * as React from 'react';

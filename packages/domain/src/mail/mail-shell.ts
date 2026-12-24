@@ -37,8 +37,10 @@ const PAGE = "#f0f0f0";
 /** Links under the card, and addresses in it; `nowrap` wraps a link whole. */
 const LINK_STYLE = `color:${MUTED};text-decoration:underline;white-space:nowrap;`;
 /**
- * Languages that separate words with spaces and keep each word whole at a
- * line end. Chinese and Japanese break between any two characters.
+ * Languages that separate words with spaces but whose words a browser breaks
+ * between any two characters unless `word-break: keep-all` stops it: Korean.
+ * Chinese and Japanese are meant to break there, and the words of the other
+ * languages stay whole by default.
  */
 const WORD_SPACED_LOCALES: ReadonlySet<string> = new Set(["ko"]);
 /** The class every text block carries, so a rule can reach them and nothing else. */

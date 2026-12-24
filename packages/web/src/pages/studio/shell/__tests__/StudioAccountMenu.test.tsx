@@ -712,7 +712,7 @@ describe('StudioAccountMenu', () => {
       // things a person opens this menu to check, and one riding higher or
       // heavier than the other makes it look like the more important of them.
       // The last node in the row, so moving the figure to the other side of
-      // the word is a failure — `.ml-auto` would still be found there.
+      // the word is a failure — `.ms-auto` would still be found there.
       const trailing = (name: RegExp): string => {
         const last = screen.getByRole('menuitem', { name }).lastChild;
         return last instanceof HTMLElement ? last.className : '';

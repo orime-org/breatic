@@ -52,7 +52,7 @@ import { pageSceneUploads } from '@web/spaces/three-d/scene-uploads';
 import { SceneTaskList } from '@web/spaces/three-d/SceneTaskList';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 
-// The gap between the object toolbar and the controls, stacked (mb-2) or in one row (ml-2), and below the failed-model
+// The gap between the object toolbar and the controls, stacked (mb-2) or in one row (ms-2), and below the failed-model
 // notice.
 const STACK_GAP = 8;
 // The minimap's distance above the stage bottom: the bottom controls, 10 + 42, and a 9px gap.

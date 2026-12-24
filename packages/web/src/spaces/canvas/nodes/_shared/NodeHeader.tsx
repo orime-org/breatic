@@ -36,14 +36,14 @@ interface NodeHeaderProps {
  * `full` is for a header with that line to itself: a long name runs on to
  * 256px and truncates there, 32px short of the 288px node. `shared` stops
  * further short,
- * because the resolution badge hangs at the same line's right end and the two
+ * because the resolution badge hangs at the same line's other end and the two
  * are separately anchored — neither reserves space from the other, so without
  * a stop the name's tail is drawn over the digits.
  *
  * Where it stops comes off the widest badge rather than a guess. Measured in
  * the app's own Inter 12px: `7680×4320` is 75.03px, and a four-digit-square
- * panorama — wider than anything sold — is 85.77px. The badge is flush right
- * on a 288px node, so a 192px name row ends 10px clear of even the panorama.
+ * panorama — wider than anything sold — is 85.77px. The badge is flush with
+ * that end of a 288px node, so a 192px name row ends 10px clear of even the panorama.
  */
 const NAME_WIDTH = {
   full: 'max-w-[16rem]',

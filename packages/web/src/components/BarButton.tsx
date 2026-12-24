@@ -23,7 +23,7 @@ interface BarButtonProps {
   shortcut?: string;
   /** Set for a switch: whether it is on. */
   pressed?: boolean;
-  /** A count shown at its top right; zero shows none. */
+  /** A count shown at its top end corner; zero shows none. */
   count?: number;
   disabled?: boolean;
   unavailable?: boolean;
@@ -41,7 +41,7 @@ interface BarButtonProps {
  * @param props.onClick - What it does.
  * @param props.shortcut - Its shortcut, shown after the name on hover.
  * @param props.pressed - Whether it is on, for a switch.
- * @param props.count - A count at its top right.
+ * @param props.count - A count at its top end corner.
  * @param props.disabled - Whether it is unavailable.
  * @param props.unavailable - Whether it exists but a condition is unmet: dimmed, still clickable so its click can say why.
  * @param props.loading - Whether its press is waiting.

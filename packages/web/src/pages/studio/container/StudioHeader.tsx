@@ -15,7 +15,7 @@ interface StudioHeaderProps {
 /**
  * The studio header strip ("shead", spec §2.2) shown below the top bar inside
  * the container: studio avatar + name + a personal/team pill, with the slug
- * and (team studios only) the member count aligned right. Brand tint is
+ * and (team studios only) the member count at the end. Brand tint is
  * allowed here (spec §1.2 studio exemption); personal studios hide the member
  * count (single-member).
  * @param props the studio detail to render.

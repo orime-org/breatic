@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The right side of a media annotation dialog (inner#2222 design §4): Open and All, the threads on
+ * What follows the picture in a media annotation dialog (inner#2222 design §4): Open and All, the threads on
  * the picture shown now in time order, the selected thread's card, and the box the next annotation
  * is written in with where it points.
  */

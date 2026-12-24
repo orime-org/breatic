@@ -40,7 +40,7 @@ import { Slider } from '@web/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@web/components/ui/tooltip';
 
-/** The locales a case has written right to left; the list has none yet. */
+/** The locales a case has written right to left, whichever the list says are. */
 const h = vi.hoisted(() => ({ rightToLeft: new Set<string>() }));
 
 vi.mock('@breatic/shared', async (importOriginal) => ({

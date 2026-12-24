@@ -11,7 +11,7 @@
  * |---|---|
  * | `$$x$$` | the closing `$` lands as text; a `$` that came through `handleTextInput` arms the rule, and the conversion follows in a transaction of its own, its own undo step |
  * | Backspace right after converting | turns it back into the text `$$x$$` |
- * | ArrowLeft or Backspace right after an inline formula, ArrowRight or Delete right before one | opens its box, the caret at the end or the start of its source |
+ * | The arrow that goes back (ArrowLeft, ArrowRight in a right-to-left line) or Backspace right after an inline formula, the other arrow or Delete right before one | opens its box, the caret at the end or the start of its source |
  * | Backspace at the start of the line after a block formula, Delete at the end of the line before one, in reading order, a word or line deletion too | selects the formula whole; the next press deletes it; from an empty line, the line goes first |
  * | Enter on a selected block formula | opens its box |
  *

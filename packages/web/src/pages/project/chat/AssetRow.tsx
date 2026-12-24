@@ -112,7 +112,7 @@ interface AssetSquareProps {
   onOpen: () => void;
   /** Drawn over the picture, for a square that says something as well. */
   children?: React.ReactNode;
-  /** A copy button for the picture, in the square's top-right corner. */
+  /** A copy button for the picture, in the square's top end corner. */
   copy?: React.ReactNode;
 }
 
@@ -182,7 +182,7 @@ interface CopyAssetButtonProps {
 }
 
 /**
- * The copy button in a square's top-right corner.
+ * The copy button in a square's top end corner.
  *
  * Shown while the square is hovered or the button has the keyboard, and kept
  * up while it says copied. Hidden, it takes no clicks; keyboard focus shows it.

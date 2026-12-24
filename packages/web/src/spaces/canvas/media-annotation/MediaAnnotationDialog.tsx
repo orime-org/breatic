@@ -77,7 +77,7 @@ import { valuesLine } from '@web/lib/values-line';
  * frame a pin belongs to are rounded on it meanwhile.
  */
 const FPS_BEFORE_PRESENTATION = 30;
-/** A picture tool's button: a held tool keeps a fill and the active line, as the panel toggles do (`MiniToolPanel.tsx:942`). */
+/** A picture tool's button: a held tool keeps a fill and the active line, as the orient toggles in `MiniToolPanel.tsx` do. */
 const TOOL_CLASS = 'border border-transparent aria-disabled:opacity-50 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong';
 
 export interface MediaAnnotationDialogProps {

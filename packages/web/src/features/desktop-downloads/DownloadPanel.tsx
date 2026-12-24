@@ -138,8 +138,8 @@ const DownloadRow = React.memo(function DownloadRow({
  * The desktop client's Downloads panel (inner#2041, design §7.3.1): the list
  * the client keeps for this run, read again after every notice, newest row
  * only until the user expands it. It sits where the page's
- * `DownloadPanelAnchor` is (12px from the window's bottom-left corner on a page
- * without one) until the user drags it by its title bar; the dragged place is
+ * `DownloadPanelAnchor` is (12px from the window's bottom start corner on a
+ * page without one) until the user drags it by its title bar; the dragged place is
  * kept per account, as the Agent column's width is, and held inside the window.
  * Renders nothing in a browser.
  * @returns The panel, or nothing.

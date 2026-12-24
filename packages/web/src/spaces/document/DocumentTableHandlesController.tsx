@@ -11,8 +11,8 @@
  *
  * The placement is BlockNote's own `TableHandlesController`, its row and
  * column handles alone (the cell button is drawn on its own, rows and columns
- * are added from the handles' menus): the row handle at the table's left line
- * level with the cell, the column handle at its top line over the cell, both
+ * are added from the handles' menus): the row handle at the line the table starts
+ * at, level with the cell, the column handle at its top line over the cell, both
  * hidden on a scroll unless a menu or a drag holds them.
  */
 

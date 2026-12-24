@@ -259,7 +259,7 @@ export function buildDocumentEditor(
       // toolbar that is never drawn still tracks the selection: enabled, it
       // mounts, subscribes to every change and every selection change, and
       // each one walks a copy of the selected slice
-      // (`FormattingToolbar.ts:11-46,52-72`). Nothing in this Space reads that
+      // (`FormattingToolbar.ts`). Nothing in this Space reads that
       // store; inside BlockNote only its own Tab and Shift-Tab bindings do,
       // and they decline the key while the toolbar judges it should be on
       // screen — a selection that is non-empty, holds text, and does not
@@ -289,7 +289,7 @@ export function buildDocumentEditor(
     // The line that says where a dragged block will land. Withholding the
     // colour is what lets `index.css` paint it: given one, the extension
     // writes `#ddeeff` inline onto the element
-    // (`extensions/DropCursor/DropCursor.ts:139-140`), and an inline style
+    // (`extensions/DropCursor/DropCursor.ts`), and an inline style
     // beats any rule of ours — so the affordance would keep a fixed light
     // blue that follows neither theme nor our tokens. `false` is the
     // extension's own way of saying "class only".
@@ -300,7 +300,7 @@ export function buildDocumentEditor(
     // is all this has to say and is how the rest of this product's chrome is
     // drawn.
     dropCursor: { color: false, width: 2, hooks: { computeDropPosition: dropLine } },
-    // The gutter left of the body counts as the row beside it, as far out as
+    // The gutter before the body counts as the row beside it, as far out as
     // a strip stands, a table's own being the furthest: it is reached there,
     // level with the table and past its first column's strips, since over its
     // cells the strip belongs to their blocks (inner#1619 design 5.3).

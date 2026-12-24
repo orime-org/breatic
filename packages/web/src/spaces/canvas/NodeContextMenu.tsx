@@ -399,7 +399,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 missing is something to act on, so the pointer says "not
                 here, not now" rather than reading as an inert label. The
                 primitive turns pointer events off on a disabled item
-                (`dropdown-menu.tsx:43`), which hands the cursor back to the
+                (`data-[disabled]:pointer-events-none`), which hands the cursor back to the
                 menu underneath; turning them on again is what lets the
                 cursor show. Radix still refuses the press: `onSelect` never
                 fires on a disabled item. */}

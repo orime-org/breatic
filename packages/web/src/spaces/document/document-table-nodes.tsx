@@ -7,7 +7,7 @@
  *
  * - Rows and cells draw native frames (`<tr>`, `<td>`, `<th>`): a React
  *   frame's view is wrapped in a `display: contents` element
- *   (`ReactBlockSpec.tsx:477`), and prosemirror-tables' `selectedCell`
+ *   (`ReactBlockSpec.tsx`), and prosemirror-tables' `selectedCell`
  *   decoration would land on the wrapper instead of the cell.
  * - The table frame sits in the horizontal frame of `DocumentTableScroller`
  *   and draws its `<colgroup>` the way prosemirror-tables'

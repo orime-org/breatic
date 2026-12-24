@@ -84,10 +84,10 @@ export function StudioRailDrawer({
         data-testid='studio-rail-drawer'
       >
         <SheetTitle className='sr-only'>{t('studio.rail.navLabel')}</SheetTitle>
-        {/* Drawer header — brand on the left; the vendor Sheet close (X,
-            absolute right-3 top-3) lands in the pr-10 gap on the right, so it
+        {/* Drawer header — brand at the start; the vendor Sheet close (X,
+            absolute inset-e-3 top-3) lands in the pe-10 gap at the end, so it
             gets its own row instead of overlapping the first rail item.
-            Its pl-3.5 places the brand mark and is not the rail's nested
+            Its ps-3.5 places the brand mark and is not the rail's nested
             indent — the two happen to be the same number and are free to
             diverge.
 

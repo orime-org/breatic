@@ -14,7 +14,7 @@ import { CopyAnswerLabel, useCopyAnswer } from '@web/pages/project/chat/copy-ans
  *
  * Code is the one thing in a reply a user wants exactly, and selecting it
  * by hand is where the leading spaces and the wrapping get lost. The button
- * sits over the block's top right corner and comes out on hover, so a block
+ * sits over the block's top end corner and comes out on hover, so a block
  * being read is a block and nothing else.
  *
  * What it copies is read off the rendered element at the moment of the press:

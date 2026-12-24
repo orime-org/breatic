@@ -105,7 +105,7 @@ export const TurnActions = React.memo(function TurnActions({
             className={cn(
               'size-[var(--btn-compact)] text-muted-foreground',
               // Under a reply the glyph, not the button's padding, lines up
-              // with the reply's left edge: half of what the button adds
+              // with the reply's start edge: half of what the button adds
               // around its icon.
               own !== true && '-ms-[calc((var(--btn-compact)-0.875rem)/2)]',
               // Transparent alone is not enough: it would keep taking clicks

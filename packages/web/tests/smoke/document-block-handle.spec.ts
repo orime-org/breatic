@@ -217,7 +217,7 @@ test('the strip stays away while the user has a selection', async () => {
   //
   // The row hovered here is far below the selection on purpose. The library
   // hides the strip by itself whenever the pointer lands on something that is
-  // not the editor (`SideMenu.ts:632-640`), and the bubble bar stands over the
+  // not the editor (`SideMenu.ts`), and the bubble bar stands over the
   // rows it is about — so hovering those would pass whatever this Space does.
   await openFreshDocument(page);
   await typeLines(page, ['first line', 'second line', 'third line', 'fourth']);
@@ -422,7 +422,7 @@ test('the handle keeps its alignment across the selection gate', async () => {
 
   // Collapse the selection with a click on the row the pointer is over: a
   // keystroke would make the library hide the strip outright
-  // (`SideMenu.ts:600-604`), which is a different state from the one A2 is
+  // (`SideMenu.ts`), which is a different state from the one A2 is
   // about.
   await page.mouse.click(heading.x + 40, heading.y + heading.height - 6);
   await expect(page.getByTestId('doc-block-handle')).toBeVisible();
@@ -441,8 +441,8 @@ test('the handle re-aligns when a co-editor reshapes the row under it', async ({
   // tolerance the case above holds the same measurement to.
   //
   // The library refreshes its own state on a document change
-  // (`SideMenu.ts:683-688`) but `updateStateFromMousePos` returns early while
-  // the hovered element still carries the same `data-id` (`:229-236`), so
+  // (`SideMenu.ts`) but keeps the menu as it is while the pointer still
+  // resolves to the same block, so
   // nothing upstream reports this.
   await openFreshDocument(page);
   await typeLines(page, ['the row a co-editor reshapes', 'a second row']);
@@ -651,10 +651,8 @@ test('duplicate puts a copy below, delete takes the row away', async () => {
 test('duplicate copies the row as it stands, not as it was hovered', async ({
   browser,
 }) => {
-  // A8. The block the menu is about is a snapshot taken when the pointer
-  // arrived: the library refreshes its state on a document change
-  // (`SideMenu.ts:683-688`) but `updateStateFromMousePos` returns early while
-  // the hovered element still carries the same `data-id` (`:229-236`).
+  // A8. The block a menu was opened on is as it stood then, and a co-editor
+  // can change the row while the menu stays open.
   // Measured 2026-09-18 before the commands read the row again at press time:
   // the screen said `alpha PLUS` and Duplicate inserted `alpha`.
   await openFreshDocument(page);
@@ -934,7 +932,7 @@ test('a drag that leaves an empty line under the grip still ends cleanly (#1097)
 
 test('dragging the one row a fresh Space has leaves it one row', async () => {
   // A11. Removing the row emptied the only group the document has, and
-  // `BlockGroup.ts:11` is `blockGroupChild+`, so the schema put an empty
+  // `BlockGroup.ts` is `blockGroupChild+`, so the schema put an empty
   // paragraph back before the row was written again: one row in, two rows out.
   // A Space opens on exactly this document, so it is the first row a user
   // can reach for.
@@ -956,7 +954,7 @@ test('a drag keeps what a co-editor typed into the row mid-flight', async ({
 }) => {
   // A11. The drop used to write the row back from the slice BlockNote parses
   // out of `blocknote/html` at dragstart and hands ProseMirror as
-  // `view.dragging` (`SideMenu.ts:295-318`), which is the row as it stood when
+  // `view.dragging` (`SideMenu/blockDropHandling.ts`), which is the row as it stood when
   // the pointer went down. Measured 2026-09-18, ` MID` typed by the other page
   // during the flight was gone on both ends; an edit to any OTHER row
   // survived, and the row itself moved correctly. Design §8 carries all three
@@ -1126,7 +1124,7 @@ test('a drag puts the caret back in the row that travelled', async () => {
 test('a text drag in the body does not become a block drag', async () => {
   // A19's other half, as far as a driven mouse reaches. The handle's drag and
   // a text drag are two gestures on one surface: BlockNote's own drop handler
-  // returns early while ProseMirror is dragging text (`SideMenu.ts:546-552`),
+  // returns early while ProseMirror is dragging text (`SideMenu/blockDropHandling.ts`),
   // which is what keeps the block drag from taking the text drag's place.
   //
   // WHAT THIS DOES NOT ESTABLISH: that the words moved. Measured 2026-09-18,
