@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { expect, type Page } from 'playwright/test';
+import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { registerCanvasStage, seedNode } from '../helpers/audio-panel';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
@@ -92,22 +92,31 @@ test('Run carries the filler choice and builds one connected, selected text node
   expect((await graph(page)).edges).toEqual([]);
 });
 
-test('Escape ends a Replace pick first and closes the transcribe panel next', async ({ page }) => {
-  const id = randomUUID();
-  await seedNode(id, 'audio', `data:audio/mpeg;base64,${readFileSync(resolve(__dirname, '../fixtures/voice.mp3')).toString('base64')}`);
-  await seedNode(randomUUID(), 'audio');
-  await openTranscribe(page, id);
-  await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
-  await page.getByTestId('node-menu-replace').click();
-  await expect(page.getByTestId('reference-pick-banner')).toBeVisible();
-  // The closing menu takes an Escape pressed while it is still on the page.
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('reference-pick-banner')).toHaveCount(0);
-  await expect(page.getByTestId('transcribe-panel')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('transcribe-panel')).toHaveCount(0);
-});
+for (const button of ['left', 'right'] as const) {
+  test(`Escape ends a Replace pick first and closes the transcribe panel next, and a ${button} click on another node selects nothing`, async ({ page }) => {
+    const id = randomUUID();
+    const other = randomUUID();
+    await seedNode(id, 'audio', `data:audio/mpeg;base64,${readFileSync(resolve(__dirname, '../fixtures/voice.mp3')).toString('base64')}`, -300, -250);
+    await seedNode(other, 'video', undefined, 50, -250);
+    await openTranscribe(page, id);
+    const node = (nodeId: string): Locator => visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);
+    await node(id).click({ button: 'right' });
+    await page.getByTestId('node-menu-replace').click();
+    await expect(page.getByTestId('reference-pick-banner')).toBeVisible();
+    // The closing menu takes an Escape pressed while it is still on the page.
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    // A video cannot go into an audio node: the press leaves the pick on and gives the node the keyboard.
+    await node(other).click({ button });
+    await expect(page.getByTestId('reference-pick-banner')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reference-pick-banner')).toHaveCount(0);
+    await expect(page.getByTestId('transcribe-panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('transcribe-panel')).toHaveCount(0);
+    await expect(node(id)).toHaveClass(/selected/);
+    await expect(node(other)).not.toHaveClass(/selected/);
+  });
+}
 
 for (const format of ['m4a', 'webm', 'mp4'] as const) {
   test(`transcribes ${format} through the real worker and collab @needs-model @needs-storage @needs-ingest @needs-ffmpeg`, async ({ page }) => {

@@ -770,8 +770,8 @@ function CanvasSpaceInner({
   // mounted together (a node's panel is one kind), so trying the purpose's
   // candidate ids and taking whichever is on screen resolves it without
   // asking the store a second question. Nothing on screen — a pick that
-  // outlived its panel — leaves focus where it already is; where focus goes
-  // after a pick ends is #125.
+  // outlived its panel — leaves focus where it already is, unless that is a
+  // node nobody selected (below).
   // A tool drawing on a node keeps the arrows pressed in it, while that node
   // is culled too (inner#1303 §6.6).
   useToolLayerArrows(useCanvasSession(toolLayerOpen));
@@ -797,6 +797,15 @@ function CanvasSpaceInner({
   // Unified pick-session Esc (user 2026-07-17 #8): EVERY pick purpose
   // exits on Escape.
   useEscapeInSpace(pickSession !== null, onExitPick);
+  // A node pressed during a pick took the keyboard without being selected, and
+  // xyflow selects such a node on the next Escape, the one meant for the panel.
+  // The canvas takes the keyboard back when the pick ends.
+  React.useEffect(() => {
+    if (pickSession !== null) return;
+    if (containerRef.current?.querySelector('.react-flow__node:not(.selected):focus-within')) {
+      containerRef.current.focus({ preventScroll: true });
+    }
+  }, [pickSession]);
   const placingAnnotation = useCanvasSession((s) => s.placingAnnotation);
   const endAnnotationPlacement = useCanvasSession(
     (s) => s.endAnnotationPlacement,

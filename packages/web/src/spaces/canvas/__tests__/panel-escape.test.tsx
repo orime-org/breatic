@@ -11,7 +11,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as canvasSpace from '@web/data/yjs/canvas-space';
-import { image, mockSpace, renderSpace, type Nodes } from '@web/spaces/canvas/__tests__/canvas-harness';
+import { clickNode, image, mockSpace, renderSpace, type Nodes } from '@web/spaces/canvas/__tests__/canvas-harness';
 import { useUIStore } from '@web/stores';
 import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 
@@ -32,6 +32,8 @@ const NODES: Nodes = [
   image('img', 0), media('aud', 'audio', 300), media('vid', 'video', 600), image('other', 900),
   { ...image('note', 1200), type: 'annotation', data: { content: 'a note', createdBy: 'u-1', createdAt: 1, replies: [] } } as unknown as Nodes[number],
 ];
+const nodeEl = (id: string): HTMLElement => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
+const selected = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>('.react-flow__node.selected')].map((el) => el.dataset.id);
 const panel = (): boolean => session().panelKind !== null;
 
 /** What can be open: how it is opened, and whether it still is. */
@@ -71,5 +73,32 @@ describe('Escape on the canvas', () => {
     expect(isOpen()).toBe(true);
     act(escape);
     expect(isOpen()).toBe(false);
+  });
+
+  // A press on a node gives it the keyboard, and xyflow selects an unselected node that hears Escape.
+  it('leaves the selection alone when the pick ended with the keyboard on a node that was not selected', () => {
+    renderSpace();
+    // The page around the canvas marks the region a key pressed inside it belongs to.
+    document.body.firstElementChild!.setAttribute('data-region', 'space');
+    clickNode('aud');
+    act(() => session().openTranscribePanel('aud'));
+    act(() => session().startReplaceContentPick('other'));
+    act(() => nodeEl('img').focus());
+    const escape = (): void => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); };
+    act(escape);
+    expect(session().pickSession).toBeNull();
+    expect(panel()).toBe(true);
+    act(escape);
+    expect(panel()).toBe(false);
+    expect(selected()).toEqual(['aud']);
+  });
+
+  it('leaves the keyboard on the selected node when a pick ends', () => {
+    renderSpace();
+    clickNode('aud');
+    act(() => nodeEl('aud').focus());
+    act(() => session().startReplaceContentPick('other'));
+    act(() => session().endPick());
+    expect(document.activeElement).toBe(nodeEl('aud'));
   });
 });
