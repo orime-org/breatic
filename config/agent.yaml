@@ -72,6 +72,10 @@ conversation_page_size: 30
 # turn boundary, so what arrives is at most this and lands on whole turns.
 message_page_size: 30
 
+# How many of the messages sent in a conversation the up arrow in the chat box
+# goes back through.
+composer_history_max_messages: 50
+
 # How often the chat stream says it is still alive, in milliseconds. The
 # client treats three missed beats as a stream that has gone; that count is
 # in code and not here, because the server garbage collects and two misses in

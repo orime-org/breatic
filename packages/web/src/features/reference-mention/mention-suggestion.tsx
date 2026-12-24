@@ -105,6 +105,15 @@ export function listAnchor(caret: DOMRect, box: DOMRect): DOMRect {
 const openLists = new WeakMap<Editor, { onScreen:() => boolean; close: () => void }>();
 
 /**
+ * Whether an editor has its `@` list on screen, with rows or saying there are none.
+ * @param editor - The editor.
+ * @returns True while it does.
+ */
+export function mentionListOnScreen(editor: Editor): boolean {
+  return openLists.get(editor)?.onScreen() ?? false;
+}
+
+/**
  * Closes the `@` list an editor has on screen, for a host that takes Escape
  * before the editor does (a modal dialog decides Escape at the document,
  * and a key it claims never reaches the editor).

@@ -23,6 +23,7 @@ import { chatLive, resetChatLiveForTests, useChatLive } from '@web/stores/chat-l
 import { useChatWaiting } from '@web/stores/chat-waiting';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { chatAttachments } from '@web/stores/chat-attachments';
+import { composerHistory } from '@web/stores/composer-history';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
@@ -78,7 +79,7 @@ function bodies(): Array<Record<string, unknown>> {
 beforeEach(() => {
   wire = stubRunWire();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: 1000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
+    heartbeatIntervalMs: 1000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
   });
   vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { id: 'c1' } as never, messages: [], hasMore: false });
@@ -93,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unwatch();
+  composerHistory.forget(['c1']);
   resetChatLiveForTests();
   resetRunOnceForTests();
   evictAllChatSessions();
@@ -101,6 +103,26 @@ afterEach(() => {
 });
 
 describe('a message sent', () => {
+  it('puts the draft back when what went was a message brought back, and leaves both alone when refused (inner#1568)', async () => {
+    conversationRuntime.setDraft('c1', composerHistory.show('c1', 'half a sen', undefined, { id: 'm1', words: 'make it blue', chips: [CHIP] }));
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(402));
+    await send();
+    expect(conversationRuntime.draftOf('c1')).toBe('make it blue');
+    expect(chatAttachments.trayOf('c1').map((i) => i.id)).toEqual(['chip-1']);
+
+    await send();
+    expect(conversationRuntime.draftOf('c1')).toBe('half a sen');
+    expect(chatAttachments.trayOf('c1')).toEqual([]);
+  });
+
+  it('is known to the box under the id it went out with, once the server holds it (inner#1568)', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(402));
+    await send();
+    expect(composerHistory.notIn('c1', new Set())).toEqual([]);
+    await send();
+    expect(composerHistory.notIn('c1', new Set())).toEqual([{ id: bodies().at(-1)!.id, words: 'make it blue', chips: [CHIP] }]);
+  });
+
   it('goes out under an id made at the press, drawn nowhere but the waiting area once the server holds it (WB-03)', async () => {
     const item = { id: 'from-server', sentAt: '2026-11-12T08:00:00.000Z', words: 'make it blue', chips: [CHIP] };
     vi.mocked(chatApi.sendMessage).mockResolvedValueOnce(answer('queued', true, [item]));

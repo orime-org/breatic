@@ -34,7 +34,8 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   return {
     ...actual,
     chatApi: {
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10,
+        composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),
@@ -91,7 +92,7 @@ import { spendCapMessage } from '@web/lib/spend-cap-message';
 const LIMITS = {
   heartbeatIntervalMs: 5000,
   attachmentMaxChars: 200_000,
-  attachmentMaxItems: 10,
+  attachmentMaxItems: 10, composerHistoryMaxMessages: 50,
   spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
   spaceListMaxItems: 200,
   spaceReadTimeoutMs: 20_000,

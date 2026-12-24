@@ -11,6 +11,7 @@ import { EditorContent } from '@tiptap/react';
 import { CHAT_MESSAGE_MAX_CHARS, messageLength } from '@breatic/shared';
 import { useTranslation } from '@web/i18n/use-translation';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
+import type { BrowseDirection } from '@web/pages/project/chat/browse-sent';
 import { ChatAttachmentsContext } from '@web/pages/project/chat/chat-reference';
 import { useAtLimitNotice } from '@web/pages/project/chat/use-at-limit-notice';
 import { useComposerEditor } from '@web/pages/project/chat/use-composer-editor';
@@ -59,6 +60,8 @@ interface ChatComposerProps {
   onAttachFiles?: (files: File[]) => void;
   /** Called with canvas nodes pasted into the box. */
   onPasteCanvas?: (payload: ClipboardPayload) => void;
+  /** An arrow leaving the box asks for a message sent before, as `browseSent` takes it. */
+  onBrowseSent?: (direction: BrowseDirection, shown: () => void) => boolean;
   /** Called with an item's id to take it out. */
   onRemoveAttachment?: (id: string) => void;
 }
@@ -75,6 +78,8 @@ interface ChatComposerProps {
  *
  * Behaviour:
  *   - Enter without Shift submits; Shift+Enter newlines
+ *   - Up on the first line and Down on the last bring back what was sent
+ *     before in this conversation, to be sent again as it is or changed
  *   - `@` lists the attached items; picking one puts a reference to it in
  *     the words
  *   - Send is available only when there is something typed, the turn is idle,
@@ -95,6 +100,7 @@ interface ChatComposerProps {
  * @param root0.onAbort - Called to abort the in-flight streaming response.
  * @param root0.onAttachFiles - Called with the files the user picked.
  * @param root0.onPasteCanvas - Called with the canvas clipboard payload pasted into the box.
+ * @param root0.onBrowseSent - Called when an arrow leaves the box, to bring back what was sent.
  * @param root0.onRemoveAttachment - Called with an item's id to take it out.
  * @returns The composer card with attachments, the box, and action buttons.
  */
@@ -112,6 +118,7 @@ function ChatComposerInner({
   onAbort,
   onAttachFiles,
   onPasteCanvas,
+  onBrowseSent,
   onRemoveAttachment,
 }: ChatComposerProps): React.JSX.Element {
   const t = useTranslation();
@@ -137,6 +144,7 @@ function ChatComposerInner({
     ariaLabel: t('chat.composer.inputAria'),
     onChange,
     onEnter: () => submitRef.current(),
+    onBrowse: (direction, shown) => onBrowseSent?.(direction, shown) ?? false,
     onPasteFiles: (files) => onAttachFiles?.(files),
     onPasteCanvas: (payload) => onPasteCanvas?.(payload),
     onRefusedAtLimit: atLimit.sayAgain,

@@ -42,6 +42,7 @@ function holding(draft: string): Editor {
         placement: 'top-start',
       }),
       onEnter: () => undefined,
+      onBrowse: () => false,
       onRefusedAtLimit: () => undefined,
     }),
     content: draftContent(draft),

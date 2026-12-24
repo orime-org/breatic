@@ -26,7 +26,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
     ...actual,
     chatApi: {
       streamPath: actual.chatApi.streamPath,
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200, spaceReadTimeoutMs: 10_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, composerHistoryMaxMessages: 50, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200, spaceReadTimeoutMs: 10_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),

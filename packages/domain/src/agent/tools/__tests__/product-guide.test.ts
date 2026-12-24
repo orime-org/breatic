@@ -1511,3 +1511,12 @@ describe("the tools whose one node takes every result in the guide (inner#2467)"
     expect(section("Mini-tools")).toMatch(/see the Generating section/);
   });
 });
+
+describe("the arrows in the chat box in the guide (inner#1568)", () => {
+  it("says what the arrows bring back, how far, and that nothing goes until it is sent", () => {
+    const text = section("The chat panel");
+    expect(text).toContain(`up to the last ${String(getAgentConfig().composer_history_max_messages)}`);
+    expect(text).toContain("the up arrow key");
+    expect(text).toContain("the down arrow key");
+  });
+});

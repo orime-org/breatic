@@ -13,7 +13,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import { Suggestion, type SuggestionOptions } from '@tiptap/suggestion';
 import { CHAT_MESSAGE_MAX_CHARS } from '@breatic/shared';
 
+import { mentionListOnScreen } from '@web/features/reference-mention/mention-suggestion';
 import { dispatchMachineEdit, MACHINE_EDIT_META } from '@web/features/reference-mention/reference-mention-local-input';
+import type { BrowseDirection } from '@web/pages/project/chat/browse-sent';
 import { ChatReference } from '@web/pages/project/chat/chat-reference';
 import { draftLength, followAttachments } from '@web/pages/project/chat/composer-draft';
 import type { TrayItem } from '@web/stores/chat-attachments';
@@ -30,6 +32,8 @@ export interface ComposerWiring {
   suggestion: Omit<SuggestionOptions<TrayItem>, 'editor'>;
   /** Enter without Shift, outside an IME composition, with no `@` list taking it. */
   onEnter: () => void;
+  /** An arrow leaving the box's first or last line; false leaves the key to the caret. */
+  onBrowse: (direction: BrowseDirection) => boolean;
   /** The limit turned an edit away. */
   onRefusedAtLimit: () => void;
 }
@@ -118,7 +122,24 @@ function trimToLimit(state: EditorState, to: number, attached: ReadonlyArray<{ r
 }
 
 /**
- * The box's own rules: the `@` list, Enter sends, the limit holds, and every
+ * Which way an arrow leaves the box: up from its first line as drawn, or down
+ * from its last. A modifier, a selection and an input method keep the key.
+ * @param view - The box.
+ * @param event - The key.
+ * @returns Which way, or null while the arrow moves the caret.
+ */
+function leavesTheBox(view: EditorView, event: KeyboardEvent): BrowseDirection | null {
+  const { $from, empty } = view.state.selection;
+  const plain = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+  if (!plain || !empty || event.isComposing || event.keyCode === 229) return null;
+  if (event.key === 'ArrowUp') return $from.index(0) === 0 && view.endOfTextblock('up') ? 'older' : null;
+  if (event.key !== 'ArrowDown') return null;
+  return $from.index(0) === view.state.doc.childCount - 1 && view.endOfTextblock('down') ? 'newer' : null;
+}
+
+/**
+ * The box's own rules: the `@` list, Enter sends, an arrow leaving the box
+ * brings back what was sent, the limit holds, and every
  * block follows what is attached -- whichever way it got into the box. The plugins run in the
  * order listed, so the `@` list sees a key before Enter is settled; the
  * priority puts both ahead of TipTap's default keymap (100), which would
@@ -144,8 +165,9 @@ function composerRules(wiring: ComposerWiring): AnyExtension {
     name: 'composerRules',
     priority: 150,
     addProseMirrorPlugins() {
+      const editor = this.editor;
       return [
-        Suggestion<TrayItem>({ editor: this.editor, ...wiring.suggestion }),
+        Suggestion<TrayItem>({ editor, ...wiring.suggestion }),
         new Plugin<number | null>({
           key: overflowKey,
           state: {
@@ -181,6 +203,8 @@ function composerRules(wiring: ComposerWiring): AnyExtension {
           },
           props: {
             handleKeyDown: (view, event): boolean => {
+              const direction = leavesTheBox(view, event);
+              if (direction !== null) return !mentionListOnScreen(editor) && wiring.onBrowse(direction);
               if (event.key !== 'Enter' || event.isComposing) return false;
               event.preventDefault();
               if (event.shiftKey) splitBlock(view.state, view.dispatch);

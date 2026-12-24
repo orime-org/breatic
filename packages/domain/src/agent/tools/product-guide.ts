@@ -749,7 +749,11 @@ export function renderProductGuide(): string {
       "an Agent whose role came from another template shows instead a line on that template's work and four " +
       "suggestions of its own. " +
       "Clicking a suggestion puts its words in the message box without sending them. The empty box reads " +
-      `${quoted(t("chat.composer.placeholder"))}. Enter sends the message and Shift+Enter starts a new line. The ` +
+      `${quoted(t("chat.composer.placeholder"))}. Enter sends the message and Shift+Enter starts a new line. With the ` +
+      "text cursor on the first line, the up arrow key puts the message sent before in the box, and pressed again " +
+      `older ones, up to the last ${String(getAgentConfig().composer_history_max_messages)} of the conversation; on the last line ` +
+      "the down arrow key goes back towards the newest and then to what was being written. A message comes back with " +
+      "its attachments and can be changed; nothing goes until it is sent. The " +
       `dark square button with an upward arrow at the right of the box (hovering it shows ` +
       `${quoted(t("chat.composer.send"))}) sends too. A message goes only when the box has some words and every ` +
       "attachment has finished uploading; otherwise Enter does nothing and the button is greyed. While a message " +
