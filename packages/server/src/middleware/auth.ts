@@ -210,8 +210,6 @@ export const requireAuth: MiddlewareHandler<{
     }
     if (!consumer.isActive()) {
       await c.res.body?.cancel();
-      // The error answer keeps the headers already set, and this one would tell the page its press has its final answer.
-      c.res.headers.delete("Idempotency-Status");
       logger.warn({ path: c.req.path }, "request_interrupted");
       throw new UnavailableError(t("server.error.unavailable"), "interrupted");
     }
@@ -221,6 +219,10 @@ export const requireAuth: MiddlewareHandler<{
       c.res = protectedBody.response;
       bodyOwned = true;
     }
+  } catch (error) {
+    // The error answer keeps the headers already set, and this one would tell the page its press has its final answer.
+    c.res.headers.delete("Idempotency-Status");
+    throw error;
   } finally {
     if (!bodyOwned) await consumer.release();
   }

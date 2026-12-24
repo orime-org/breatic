@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountConsumerInput } from "@breatic/core";
 
@@ -25,13 +25,18 @@ loadLocales();
 
 type Variables = AuthVariables & { accountIdentity: { userId: string; accessVersion: number } };
 
+/** Marks the answer as the press's final one, as run-once does. */
+const done: MiddlewareHandler = async (c, next) => { await next(); c.res.headers.set("Idempotency-Status", "done"); };
+
 /** The real middleware with only its IO boundaries isolated. */
 function app(): Hono<{ Variables: Variables }> {
   const found = new Hono<{ Variables: Variables }>(); found.onError(errorHandler);
   found.get("/identity", requireAuth, (c) => c.json({ identity: c.get("accountIdentity") }));
   found.get("/changed", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return c.json({ secret: "after-freeze" }); });
   found.get("/interrupted", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); void mocks.input!.stop("interrupted"); return c.json({ secret: "finished" }); });
-  found.post("/interrupted-press", requireAuth, async (c, next) => { await next(); c.res.headers.set("Idempotency-Status", "done"); }, (c) => { mocks.isActive.mockReturnValue(false); return c.json({ task: "created" }, 201); });
+  found.post("/interrupted-press", requireAuth, done, (c) => { mocks.isActive.mockReturnValue(false); return c.json({ task: "created" }, 201); });
+  found.post("/checked-press", requireAuth, done, (c) => { mocks.identity.mockRejectedValue(new Error("redis is away")); return c.json({ task: "created" }, 201); });
+  found.post("/broken-press", requireAuth, done, () => { mocks.isActive.mockReturnValue(false); return new Response(new ReadableStream({ start(controller) { controller.error(new Error("broken off")); } }), { status: 201 }); });
   found.get("/long", requireAuth, () => new Response(new ReadableStream()));
   found.get("/stopped", requireAuth, (c) => { void mocks.input!.stop("access_ended"); return c.json({ secret: "after-freeze" }); });
   found.get("/slow", requireAuth, async (c) => { await mocks.slow; return c.json({ saved: true }); });
@@ -76,6 +81,14 @@ describe("authenticated response identity", () => {
   it("does not call an interrupted answer the press's final one, so the page asks again with the same key", async () => {
     const response = await app().request("/interrupted-press", { method: "POST" });
     expect(response.status).toBe(503);
+    expect(response.headers.has("Idempotency-Status")).toBe(false);
+  });
+  it.each([
+    ["the session cannot be read again", "/checked-press"],
+    ["an inner guard's body was broken off first", "/broken-press"],
+  ])("does not call the answer final when %s", async (_what, path) => {
+    const response = await app().request(path, { method: "POST" });
+    expect(response.status).toBe(500);
     expect(response.headers.has("Idempotency-Status")).toBe(false);
   });
   it("breaks off a body being sent without calling the session ended", async () => {

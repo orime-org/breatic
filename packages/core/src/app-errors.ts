@@ -32,17 +32,17 @@ export class AppError extends Error {
 }
 
 /**
- * A service this one forwards to is out of reach (503). `reason` names which,
- * so the browser can tell it apart from other failures.
+ * This service, or one it forwards to, cannot answer right now (503). `reason`
+ * says which case, so the browser can tell it apart from other failures.
  */
 export class UnavailableError extends AppError {
-  /** Which service is unavailable, sent as `error.reason`. */
+  /** What is unavailable or why, sent as `error.reason`. */
   public readonly reason: string;
 
   /**
    * Construct a 503 error.
    * @param message - What to tell the user, already in their language.
-   * @param reason - Which service is unavailable.
+   * @param reason - What is unavailable or why.
    */
   constructor(message: string, reason: string) {
     super(503, message);
