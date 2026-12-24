@@ -195,7 +195,8 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
 
     await pressApply();
 
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`“Voice” ${said}`)));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expect(plainWords(vi.mocked(toast.warning).mock.calls[0]![0] as React.ReactNode)).toContain(`“Voice” ${said}`);
     expect(canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => [n.id, (n.data as { name?: string }).name])).toEqual([[voice, 'Voice'], [hero, 'Hero']]);
     act(() => {
       operations.unregister(SID, voice);

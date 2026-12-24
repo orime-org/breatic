@@ -48,6 +48,8 @@ const PHYSICAL: ReadonlySet<string> = new Set([
 const AS_DRAWN: Readonly<Record<string, readonly string[]>> = {
   // Points at the side of the screen the second panel was measured to fit on.
   'spaces/canvas/generate/second-panel.tsx': ['ChevronLeft', 'ChevronRight'],
+  // The two ends of a video, which plays left to right in every language.
+  'spaces/canvas/NodeContextMenu.tsx': ['SkipBack', 'SkipForward'],
 };
 
 /** An icon drawn the wrong way: where, which, and what is wrong. */
