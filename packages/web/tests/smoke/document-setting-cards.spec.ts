@@ -11,6 +11,7 @@
  * answered with fixed frames; the editor, the panel, the cards and the
  * collaboration underneath are the real ones.
  */
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Locator, type Page, type Route } from 'playwright/test';
 
 import { openFreshDocument, test } from '../helpers/bubble-bar';
@@ -232,21 +233,92 @@ test('the style dialog scrolls inside itself when the window is short', async ({
   if (size !== null) await page.setViewportSize(size);
 });
 
-for (const language of ['en', 'de', 'ja', 'ar']) {
-  test(`the extract panel's top row keeps a short document name whole and its words clear of the close button in a narrow body, in ${language} (inner#2466)`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 950 });
-    await inLanguage(page, language);
-    await openSmokeProject(page);
-    const name = 'Act 200';
-    const spaceId = await createSpace(page, 'document', name);
-    try {
-      const editor = page.locator(DOCUMENT_EDITOR);
-      await expect(editor).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('new-space-button')).toBeFocused();
-      await editor.click();
-      await expect(editor).toBeFocused();
-      await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+/**
+ * Open a document of its own in one language, with a line of script in it.
+ * @param page - The page.
+ * @param language - The interface language.
+ * @param name - The document's name.
+ * @param check - What to do there; the document is removed after it.
+ */
+async function inDocument(page: Page, language: string, name: string, check: () => Promise<void>): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 950 });
+  await inLanguage(page, language);
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'document', name);
+  try {
+    const editor = page.locator(DOCUMENT_EDITOR);
+    await expect(editor).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('new-space-button')).toBeFocused();
+    await editor.click();
+    await expect(editor).toBeFocused();
+    await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+    await check();
+  } finally {
+    // A panel left open keeps the drawer from opening.
+    await page.getByTestId('doc-extract-close').evaluateAll((all) => all.forEach((one) => (one as HTMLElement).click()));
+    await deleteSpace(page, spaceId);
+  }
+}
 
+/**
+ * Extract the characters, one of them found.
+ * @param page - The page.
+ * @returns The extract panel, done.
+ */
+async function extractOne(page: Page): Promise<Locator> {
+  await answerExtract(page, [[lin({ age: '17' })]]);
+  await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  await expect(panel.getByTestId('doc-extract-insert')).toBeVisible();
+  return panel;
+}
+
+/**
+ * The extract panel's buttons at its end that stand outside its own frame.
+ * @param panel - The panel.
+ * @returns Each with how far it stands out.
+ */
+async function buttonsOutside(panel: Locator): Promise<string[]> {
+  return panel.evaluate((el) => {
+    const frame = el.getBoundingClientRect();
+    return ['doc-extract-close', 'doc-extract-insert'].flatMap((id) => {
+      const box = el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+      const out = Math.max(frame.left - box.left, box.right - frame.right, frame.top - box.top, box.bottom - frame.bottom);
+      return out > 0 ? [`${id} leaves the panel by ${out.toFixed(1)} px`] : [];
+    });
+  });
+}
+
+/**
+ * How wide some words are drawn, and how wide they are whole.
+ * @param words - The element that holds them and nothing else.
+ * @returns The width of its box and of its words.
+ */
+async function shownOf(words: Locator): Promise<{ box: number; words: number }> {
+  return words.evaluate((el) => {
+    const whole = document.createRange();
+    whole.selectNodeContents(el);
+    return { box: el.getBoundingClientRect().width, words: whole.getBoundingClientRect().width };
+  });
+}
+
+for (const language of INTERFACE_LOCALE_CODES) {
+  test(`the extract panel holds its buttons in its own frame and cuts a long document name, in ${language} (inner#2466)`, async ({ page }) => {
+    const name = 'How the women whom we met among the mountains remember that warm May morning';
+    await inDocument(page, language, name, async () => {
+      const panel = await extractOne(page);
+      expect((await panel.boundingBox())!.width).toBe(560);
+      const shown = await shownOf(panel.getByText(name, { exact: true }));
+      expect.soft(shown.box, 'the name shows').toBeGreaterThan(0);
+      expect.soft(shown.box, `the name is cut short of its ${String(shown.words)} px`).toBeLessThan(shown.words);
+      expect(await buttonsOutside(panel)).toEqual([]);
+    });
+  });
+
+  test(`the extract panel's top row keeps a short document name whole and its words clear of the close button in a narrow body, in ${language} (inner#2466)`, async ({ page }) => {
+    const name = 'Act 200';
+    await inDocument(page, language, name, async () => {
       // The body narrows as a user narrows it: the Agent column dragged wider, the comments open beside the text.
       const handle = (await page.locator('[data-separator]').first().boundingBox())!;
       const by = 501 - (await page.getByTestId('agent-column-panel').boundingBox())!.width;
@@ -256,22 +328,16 @@ for (const language of ['en', 'de', 'ja', 'ar']) {
       await page.mouse.move(handle.x + (language === 'ar' ? -by : by), y, { steps: 10 });
       await page.mouse.up();
 
-      await answerExtract(page, [[lin({ age: '17' })]]);
-      await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
-      const panel = visibleSpace(page).getByTestId('doc-extract-panel');
-      await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+      const panel = await extractOne(page);
       await visibleSpace(page).getByTestId('doc-rail-comments').click();
       await expect(visibleSpace(page).getByTestId('doc-comment-rail')).toBeVisible();
       const width = (await panel.boundingBox())!.width;
       expect(width).toBeGreaterThanOrEqual(304);
       expect(width).toBeLessThanOrEqual(340);
+      expect.soft(await buttonsOutside(panel)).toEqual([]);
 
       const row = panel.locator(':scope > :has([data-testid="doc-extract-close"])');
-      const shown = await row.getByText(name, { exact: true }).evaluate((el) => {
-        const words = document.createRange();
-        words.selectNodeContents(el);
-        return { box: el.getBoundingClientRect().width, words: words.getBoundingClientRect().width };
-      });
+      const shown = await shownOf(row.getByText(name, { exact: true }));
       expect(shown.words).toBeGreaterThan(0);
       // Less than a pixel short already draws the dots, which the rounded clientWidth and scrollWidth do not show.
       expect.soft(shown.box, `the name shows ${String(shown.box)} of its ${String(shown.words)} px`).toBeGreaterThanOrEqual(shown.words - 0.1);
@@ -296,10 +362,6 @@ for (const language of ['en', 'de', 'ja', 'ar']) {
         }
         return wrong;
       })).toEqual([]);
-    } finally {
-      // A panel left open keeps the drawer from opening.
-      await page.getByTestId('doc-extract-close').evaluateAll((all) => all.forEach((one) => (one as HTMLElement).click()));
-      await deleteSpace(page, spaceId);
-    }
+    });
   });
 }

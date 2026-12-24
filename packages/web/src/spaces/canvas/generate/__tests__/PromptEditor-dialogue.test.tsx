@@ -22,6 +22,7 @@ import { yUndoPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
 
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { ownDirection } from '@web/test-utils/own-direction';
 
 /** The slice of a TipTap editor these cases drive. */
@@ -261,6 +262,13 @@ describe('the dialogue lines as the user works them', () => {
     expect(first).not.toHaveClass('bg-accent-strong');
     expect(within(first).getByTestId('dialogue-line-speaker-voice')).toHaveTextContent('Kore');
     expect(within(second).queryByTestId('dialogue-line-speaker-voice')).toBeNull();
+  });
+
+  it('sets each speaker\'s name apart in its menu (inner#2466)', async () => {
+    await mount(legacyPrompt(['محمد: x']), ['محمد', 'Anna K.'], [], ['Kore', 'Puck']);
+    await userEvent.setup().click(await screen.findByTestId('dialogue-line-speaker'));
+    expectOnNeighboursSide(await screen.findByTestId('dialogue-line-speaker-option-1'), 'محمد');
+    expectOnNeighboursSide(screen.getByTestId('dialogue-line-speaker-option-2'), 'Anna K.');
   });
 
   it('starts a new line said by the other speaker on Enter at the end of a line', async () => {

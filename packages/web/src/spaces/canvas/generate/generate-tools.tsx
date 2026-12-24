@@ -343,9 +343,9 @@ export function SlotTool({
         className={'h-4 w-4' + (painting === undefined ? '' : ' invisible')}
         aria-hidden='true'
       />
-      <span className={painting === undefined ? undefined : 'invisible'}>
+      <bdi className={painting === undefined ? undefined : 'invisible'}>
         {label}
-      </span>
+      </bdi>
       {painting === undefined ? null : (
         <PreviewImg
           src={painting}

@@ -49,8 +49,8 @@ type Params = Readonly<Record<string, string | number>>;
 
 /** The placeholders that carry words a user or the Agent wrote, or an address: a name, a file, a request, an email. */
 const USER_WORDS = new Set([
-  'actor', 'base', 'basis', 'document', 'email', 'entity', 'file', 'filename', 'from', 'host', 'inviterName', 'message', 'name',
-  'note', 'oldSpaceName', 'other', 'project', 'query', 'scenes', 'space', 'spaceName', 'studio', 'style',
+  'actor', 'base', 'basis', 'contract', 'document', 'email', 'entity', 'file', 'filename', 'from', 'host', 'inviterName', 'message', 'name',
+  'newSlug', 'note', 'oldSlug', 'oldSpaceName', 'other', 'project', 'query', 'request', 'said', 'scenes', 'space', 'spaceName', 'studio', 'style',
   'targetName', 'to',
 ]);
 

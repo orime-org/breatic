@@ -40,7 +40,7 @@ import { useCurrentUserStore, useUIStore } from '@web/stores';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
 import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
-import { setApart } from '@web/test-utils/own-direction';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
 
 vi.mock('@web/data/api/request', async (importOriginal) => ({ ...(await importOriginal<typeof RequestModule>()), apiGet: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({
@@ -812,6 +812,13 @@ describe('preview layers by kind (design §5.1, §5.3)', () => {
     expect(layer.style.fontFamily).toContain('Breatic Timeline Inter');
     expect(layer.style.fontFamily).toContain('Breatic Timeline Noto Sans SC');
     expect(layer.style.whiteSpace).toBe('pre-wrap');
+  });
+
+  it('reads each line of the body in the direction of its own words (inner#2466)', async () => {
+    seed([{ ...TEXT, text: { body: 'مرحبا\nAct 2', size: 0.06 } }]);
+    show();
+    await waitFor(() => expect(layerOf(TEXT.id)).not.toBe(null));
+    for (const line of ['مرحبا', 'Act 2']) expect.soft(ownDirection(layerOf(TEXT.id)!, line)).toEqual({ dir: 'auto', from: line });
   });
 
   it('registers each slice it needs once, as a FontFace under the prefixed family with its glyph range', async () => {

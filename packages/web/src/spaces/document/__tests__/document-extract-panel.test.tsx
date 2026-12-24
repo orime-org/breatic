@@ -75,7 +75,15 @@ describe('the heading (inner#2466)', () => {
     show(DONE);
     const heading = screen.getByTestId('doc-extract-close').parentElement!;
     expectNamesCut(heading, ['Episode 1']);
-    expect(heading).toHaveTextContent(`· ${t('spaces.document.extract.read', { document: 'Episode 1' })}`);
+    expect(heading).toHaveTextContent(t('spaces.document.extract.read', { document: 'Episode 1' }));
+  });
+
+  it.each(['en', 'ar'])('starts the sentence after the title with its own words in %s', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    const heading = screen.getByTestId('doc-extract-close').parentElement!;
+    expect([...heading.querySelectorAll('*')].map((one) => one.textContent)).toContain(t('spaces.document.extract.read', { document: 'Episode 1' }));
+    expect(heading).not.toHaveTextContent('·');
   });
 });
 

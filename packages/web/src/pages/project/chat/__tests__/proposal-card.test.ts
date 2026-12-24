@@ -423,3 +423,15 @@ describe('the names a slot held and is given (inner#2466)', () => {
     expect(change!.settings.map(({ before, after }) => ({ before, after }))).toEqual([{ before: line, after: line }]);
   });
 });
+
+describe('the speakers a node is given (inner#2466)', () => {
+  it.each([
+    ['a name that reads the other way', [{ voice: 'Kore', speaker: 'محمد' }, { voice: 'Puck', speaker: 'Anna' }], '\u2068محمد\u2069 · \u2068Kore\u2069, Anna · Puck'],
+    ['Latin names alone', [{ voice: 'Kore', speaker: 'Ava' }, { voice: 'Puck', speaker: 'Leo' }], 'Ava · Kore, Leo · Puck'],
+    ['a speaker with no voice', [{ voice: '', speaker: 'Ava' }], 'Ava · —'],
+  ])('stand beside their voices, each in one piece: %s', (_what, speakers, line) => {
+    const hero = { ...generates('Hero'), existing: 'n-hero', params: { speakers }, before: { name: 'Hero', generation: { mode: 'i2i', model: 'flat-model', params: {} } } } as unknown as ProposalNode;
+    const [change] = editsOf(flow([hero])).changes;
+    expect(change!.settings).toEqual([{ field: { param: 'speakers' }, before: '—', after: line }]);
+  });
+});

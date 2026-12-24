@@ -80,7 +80,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       role='dialog'
       aria-modal='false'
       aria-label={t(`spaces.document.rail.extract.${kind}`)}
-      className='grid max-h-[calc(100vh-11rem)] w-full max-w-[560px] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-overlay border border-border bg-popover text-popover-foreground shadow-md'
+      className='grid max-h-[calc(100vh-11rem)] w-full max-w-[560px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-overlay border border-border bg-popover text-popover-foreground shadow-md'
       data-testid='doc-extract-panel'
       onKeyDown={(event) => {
         // An input method's own Escape cancels its composition, not the panel.
@@ -94,7 +94,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
         {/* A narrow page has no room for both on one line. */}
         <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2'>
           <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
-          <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>· {cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
+          <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>{cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
         </div>
         <Button variant='ghost' size='icon' className='size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
@@ -150,7 +150,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
           ) : null}
         </div>
       </ScrollArea>
-      <div className='flex items-center gap-2 border-t border-border px-3 py-2'>
+      <div className='flex flex-wrap items-center gap-2 border-t border-border px-3 py-2'>
         {streaming ? (
           <Button variant='outline' size='sm' onClick={() => dispatch({ type: 'stop' })} data-testid='doc-extract-stop'>{t('spaces.document.extract.stop')}</Button>
         ) : (

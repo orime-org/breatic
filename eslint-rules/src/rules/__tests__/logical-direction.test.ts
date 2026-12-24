@@ -713,6 +713,16 @@ function inComponent(element: string, before = ""): string {
   return `export function A({ member, members, row, studio, errors, open, name, request, email, caption, t }) {\n${before}\nreturn (\n${element}\n);\n}`;
 }
 
+/**
+ * Lint one element that shows a const of the component it is in.
+ * @param declaration The const.
+ * @param element The element it returns.
+ * @returns What each message about words that stand bare says.
+ */
+function constReports(declaration: string, element: string): string[] {
+  return reportsOf(`export function A({ id, names, row, open, t }) {\n${declaration}\nreturn ${element};\n}`, "bareWords");
+}
+
 /** The names that hold a user's words as a bare identifier too. */
 const USER_WORDS = [
   "actorName", "studioName", "projectName", "buyerName", "styleName", "spaceName", "documentName", "username", "email", "slug",
@@ -753,6 +763,14 @@ describe("breatic/logical-direction reports a user's words that stand bare", () 
     ["a list in an element with a direction, which is the list's", "<ul dir='auto'>{members.map((member) => <li>{member.name}</li>)}</ul>"],
   ])("in %s", (_where, element) => {
     expect(bareReports(element)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a call", "const email = useStore((s) => s.user?.email ?? '');", "email"],
+    ["a lookup", "const studioName = names.get(id) ?? '';", "studioName"],
+    ["another property", "const studioName = row.title;", "studioName"],
+  ])("in a const filled by %s", (_what, declaration, name) => {
+    expect(constReports(declaration, `<p>{${name}}</p>`)).toHaveLength(1);
   });
 
   it("once for each expression, however many of its words are a user's", () => {
@@ -813,6 +831,18 @@ describe("breatic/logical-direction leaves alone, where a user's words stand", (
     ["written words", "<p>name, email and slug</p>"],
   ])("%s", (_what, element) => {
     expect(bareReports(element)).toEqual([]);
+  });
+
+  it.each([
+    ["an element", "const caption = <Label>{row.label}</Label>;", "<p>{caption}</p>"],
+    ["the interface's words", "const caption = t('a');", "<p>{caption}</p>"],
+    ["a bdi", "const email = <bdi>{row.email}</bdi>;", "<p>{email}</p>"],
+    ["the interface's words or nothing", "const caption = open ? t('a') : undefined;", "<p>{caption}</p>"],
+    ["an isolate()", "const email = isolate(row.email, locale);", "<p>{email}</p>"],
+    ["a choice of them", "const caption = open ? <Label>{row.label}</Label> : t('a');", "<p>{caption}</p>"],
+    ["a call, shown in a bdi", "const email = useStore((s) => s.user?.email ?? '');", "<p><bdi>{email}</bdi></p>"],
+  ])("in a const of %s", (_what, declaration, element) => {
+    expect(constReports(declaration, element)).toEqual([]);
   });
 
   it("outside an element", () => {

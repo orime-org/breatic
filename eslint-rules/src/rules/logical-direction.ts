@@ -55,7 +55,7 @@ const CUTS = /^!?(?:truncate|text-ellipsis|line-clamp-(?!none!?$)[^\s]+)!?$/;
 const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich"]);
 
 /** Those, and what keeps each part a user wrote in one piece: enough where nothing is cut. */
-const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "renderSlottedText", "valuesLine", "bdi"]);
+const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "renderSlottedText", "valuesLine", "isolate", "bdi"]);
 
 /** The element that holds a tooltip's words. */
 const TOOLTIP: ReadonlySet<string> = new Set(["TooltipContent"]);
@@ -267,15 +267,16 @@ function constantOf(node: TSESTree.Identifier, scope: TSESLint.Scope.Scope): { v
  * @param node - The expression.
  * @param scope - The scope it stands in.
  * @param seen - The constants already being read.
+ * @param named - Whether it fills a constant of such a name, which then tells what a call or a lookup gives.
  * @returns True when one of its values is such a name.
  */
-function showsUserWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set()): boolean {
+function showsUserWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set(), named = false): boolean {
   /**
    * The same question about a part of it.
    * @param one - The part.
    * @returns The answer.
    */
-  const shows = (one: TSESTree.Node): boolean => showsUserWords(one, scope, seen);
+  const shows = (one: TSESTree.Node): boolean => showsUserWords(one, scope, seen, named);
   switch (node.type) {
     case AST_NODE_TYPES.TemplateLiteral:
       return node.expressions.some(shows);
@@ -289,11 +290,14 @@ function showsUserWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: 
       return shows(node.expression);
     case AST_NODE_TYPES.MemberExpression:
       // A form's `errors.email` is what is wrong with the address.
-      return !node.computed && isNamed(node.property, USER_FIELDS) && lastName(node.object) !== "errors";
+      return (named || (!node.computed && isNamed(node.property, USER_FIELDS))) && lastName(node.object) !== "errors";
+    case AST_NODE_TYPES.CallExpression:
+      return named && !isOwnWords(node, scope, WHOLE_WORDS);
     case AST_NODE_TYPES.Identifier: {
       const constant = constantOf(node, scope);
-      if (constant === null) return USER_WORDS.has(node.name);
-      return !seen.has(constant.variable) && showsUserWords(constant.value, constant.variable.scope, new Set([...seen, constant.variable]));
+      const words = node.name !== "undefined" && (named || USER_WORDS.has(node.name));
+      if (constant === null) return words;
+      return !seen.has(constant.variable) && showsUserWords(constant.value, constant.variable.scope, new Set([...seen, constant.variable]), words);
     }
     default:
       return false;

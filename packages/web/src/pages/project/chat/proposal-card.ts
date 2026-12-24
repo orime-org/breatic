@@ -346,7 +346,7 @@ export const NOTHING = '—';
 function shown(value: unknown): string {
   if (value === undefined || value === null || value === '') return NOTHING;
   if (Array.isArray(value)) {
-    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, field]) => shown(field)).join(' · ') : shown(one))).join(', ') || NOTHING;
+    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? valuesLine(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, field]) => shown(field))) : shown(one))).join(', ') || NOTHING;
   }
   return typeof value === 'string' ? value : JSON.stringify(value);
 }

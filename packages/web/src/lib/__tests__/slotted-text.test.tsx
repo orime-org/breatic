@@ -5,8 +5,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import { setLocale, t } from '@breatic/shared';
-import { cutNames, renderSlottedText, slotMarker } from '@web/lib/slotted-text';
-import { expectNamesCut } from '@web/test-utils/__tests__/one-piece';
+import { cutNames, renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
+import { expectNamesCut, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 describe('renderSlottedText', () => {
   it('splits slot markers and drops nodes in at their positions', () => {
@@ -22,6 +22,28 @@ describe('renderSlottedText', () => {
     const out = screen.getByTestId('out');
     expect(out).toHaveTextContent('Alex invited you to Proj');
     expect(out.querySelectorAll('a')).toHaveLength(2);
+  });
+});
+
+describe('the placeholders a user, a contract or a model fills (inner#2466)', () => {
+  const SENTENCES: Array<[string, string, Record<string, string>]> = [
+    ['a contract', 'credits.contractReference', { contract: '2024-عقد-7' }],
+    ['an address before and after', 'studio.container.settings.slugChangeBody', { oldSlug: '7-north', newSlug: 'south.' }],
+    ['a request', 'spaces.webAnimation.titleModifiedFrom', { base: 'Act 1.', request: 'أبطأ 2' }],
+    ['what a model said', 'canvas.task.failure.content_blocked', { said: 'Too dark.' }],
+  ];
+
+  it.each(SENTENCES)('stand each in a bdi: %s', (_what, key, params) => {
+    setLocale('ar');
+    const { container } = render(<p>{withNames(t, key, params)}</p>);
+    expectPartsApart(container, t(key, params), Object.values(params));
+  });
+
+  it.each(SENTENCES)('are each cut at their own end: %s', (_what, key, params) => {
+    setLocale('ar');
+    const { container } = render(<p className='flex whitespace-pre'>{cutNames(t, key, params)}</p>);
+    // The sentence may name them in another order than its parameters.
+    expectNamesCut(container, Object.values(params).sort((a, b) => t(key, params).indexOf(a) - t(key, params).indexOf(b)));
   });
 });
 
