@@ -45,6 +45,7 @@ import { clearAllDocSizes, setDocSize, startDocResync } from '@web/data/yjs/doc-
 import { P_FULL } from '@web/data/yjs/__tests__/helpers/size-v2-fixtures';
 import { getRetryUpload } from '@web/spaces/canvas/upload-retry-files';
 import { uploadIntoNode } from '@web/spaces/canvas/upload-into-node';
+import { ApiException } from '@web/data/api/types';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
 
@@ -156,5 +157,31 @@ describe('uploadIntoNode', () => {
     h.waitForUploadEnding.mockResolvedValue({ key: TICKET.storageKey, state: 'failed', reason: 'storage_error' });
     await expect(uploadIntoNode(TARGET, FILE)).resolves.toBeUndefined();
     expect(h.toast.error).toHaveBeenCalledOnce();
+  });
+});
+
+// inner#1697 design §5: a recording still in its panel comes back to it when the upload left no file to send again.
+describe('onUnkept', () => {
+  const NOT_WAV_ENOUGH = { ...CFG, maxUploadBytes: 1 };
+  it.each([
+    ['the file is over the cap', (): void => { h.fetchUploadConfig.mockResolvedValue(NOT_WAV_ENOUGH); }],
+    ['the server refuses it before opening the upload', (): void => { h.requestUploadTicket.mockRejectedValue(new ApiException({ status: 507, message: 'full', fromServer: true })); }],
+    ['the browser cannot read it', (): void => { h.hashFile.mockRejectedValue(new Error('worker')); }],
+    ['the finish is refused for good', (): void => { h.sendFileAndFinish.mockRejectedValue(new ApiException({ status: 507, message: 'full', fromServer: true })); }],
+  ])('is called before the upload settles when %s', async (_name, arrange) => {
+    arrange();
+    const onUnkept = vi.fn();
+    await uploadIntoNode(TARGET, FILE, { onUnkept });
+    expect(onUnkept).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['the upload goes through', (): void => undefined],
+    ['the connection drops, which the node can retry', (): void => { h.sendFileAndFinish.mockRejectedValue(new BytesNotDelivered(new Error('offline'))); }],
+  ])('is not called when %s', async (_name, arrange) => {
+    arrange();
+    const onUnkept = vi.fn();
+    await uploadIntoNode(TARGET, FILE, { onUnkept });
+    expect(onUnkept).not.toHaveBeenCalled();
   });
 });

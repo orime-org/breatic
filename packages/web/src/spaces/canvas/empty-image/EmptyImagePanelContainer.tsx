@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 
 import {
   EmptyImagePanel,
@@ -39,6 +40,7 @@ export function EmptyImagePanelContainer({
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   // Only this container's kind; the Generate panel shares `panelHostId`.
   const nodeId = kind === 'resetEmpty' ? host : null;
+  useEscapeOnPanel(nodeId !== null, closeActivePanel);
   // A deleted host draws nothing here; `CanvasSpaceInner` closes the panel.
   const nodeGone = nodeId != null && !nodes.some((n) => n.id === nodeId);
   // Stable per host so the memoized EmptyImagePanel bails when this container

@@ -10,7 +10,8 @@ import { STORAGE_KEYS } from '@web/lib/storage-keys';
  * Interface preferences that belong to an account rather than to a project:
  * the Agent column width, the Studio rail sections, the canvas minimap and
  * snap, which panels appear when a canvas node is clicked, the Timeline magnet, snap and linkage switches, and whether the
- * document heading outline is shown, the language voice samples play in, and
+ * document heading outline is shown, the language voice samples play in, the
+ * microphone and noise reduction a recording starts with, and
  * where the desktop Downloads panel was dragged to. Two people share a browser often enough to matter, so the record is
  * keyed by account id and each account reads only its own entry.
  *
@@ -52,6 +53,10 @@ export interface UserPreferences {
   generatePanelOnSelect: boolean;
   /** Whether clicking a canvas node shows its tools above it (inner#2253). */
   toolsOnSelect: boolean;
+  /** The microphone last picked to record with, or null when never picked (inner#1697). */
+  recordingMicId: string | null;
+  /** Whether a recording has background noise reduced (inner#1697). */
+  recordingDenoise: boolean;
 }
 
 /** What an account that has stored nothing sees. */
@@ -68,6 +73,8 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   downloadPanelPosition: null,
   generatePanelOnSelect: true,
   toolsOnSelect: true,
+  recordingMicId: null,
+  recordingDenoise: true,
 };
 
 // `.catch` also answers for a missing field, since `undefined` fails each
@@ -91,6 +98,8 @@ const preferencesSchema = z.object({
   downloadPanelPosition: z.object({ left: z.number().finite(), bottom: z.number().finite() }).nullable().catch(null),
   generatePanelOnSelect: z.boolean().catch(true),
   toolsOnSelect: z.boolean().catch(true),
+  recordingMicId: z.string().nullable().catch(null),
+  recordingDenoise: z.boolean().catch(true),
 });
 
 /**

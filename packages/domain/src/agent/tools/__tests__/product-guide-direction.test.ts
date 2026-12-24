@@ -84,6 +84,7 @@ const MIRRORED: readonly (readonly [heading: string, ltr: string, rtl: string])[
   ["Mini-tools", "a list opens to its right with every tool", "a list opens to its left with every tool"],
   ["Mini-tools", "opens a wider panel in two columns: on the left a", "opens a wider panel in two columns: on the right a"],
   ["Video mini-tools", "The column on the right holds the clip settings", "The column on the left holds the clip settings"],
+  ["Recording sound", "the undo and redo buttons at the bottom right are greyed", "the undo and redo buttons at the bottom left are greyed"],
   ["Groups and undo", "the bar at the bottom right has both", "the bar at the bottom left has both"],
   ["Proposal cards", "clear of the left menu, the toolbar at the bottom right", "clear of the right menu, the toolbar at the bottom left"],
   ["Timeline spaces", "the panel on the right shows its kind's icon", "the panel on the left shows its kind's icon"],
@@ -120,6 +121,7 @@ const UNCHANGED: readonly (readonly [heading: string, phrase: string])[] = [
   ["Connections", "Drag from a node's right dot to another node's left dot"],
   ["Mini-tools", "as they lie on the canvas, left to right"],
   ["Mini-tools", "in new nodes to the right of the source"],
+  ["Node menus", "node connected to the video, to its right, holding that frame"],
   ["Groups and undo", "(rows from the top, left to right) from the selection's top-left corner"],
   ["Proposal cards", "at the first spot to its right"],
   // Pictures, players, tracks and the 3D view.

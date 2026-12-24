@@ -367,12 +367,13 @@ test('both switches turned off in the shortcuts dialog leave a click with the se
   const tools = row.getByRole('switch', { name: 'Show its tools above it' });
   await expect(generate).toBeChecked();
   await expect(tools).toBeChecked();
-  const rowBox = (await row.boundingBox())!;
-  const generateBox = (await generate.boundingBox())!;
-  const toolsBox = (await tools.boundingBox())!;
-  // One line when the dialog has room for it.
-  expect(Math.abs(generateBox.y - toolsBox.y)).toBeLessThan(2);
-  expect(rowBox.height).toBeLessThan(40);
+  // One line when the dialog has room for it; read again until the opening animation has settled.
+  await expect(async () => {
+    const generateBox = (await generate.boundingBox())!;
+    const toolsBox = (await tools.boundingBox())!;
+    expect(Math.abs(generateBox.y - toolsBox.y)).toBeLessThan(2);
+    expect((await row.boundingBox())!.height).toBeLessThan(40);
+  }).toPass({ timeout: 5_000 });
   await generate.click();
   await tools.click();
   await page.keyboard.press('Escape');

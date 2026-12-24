@@ -209,6 +209,8 @@ export interface FillNodeDeps {
   markOp: string;
   /** A browser mini-tool's tag, when its export is what is being uploaded. */
   tag?: MiniToolUploadTag;
+  /** Called when a media upload was refused before the server opened it, which the node's mark says. */
+  onRefused?: () => void;
 }
 
 /**
@@ -259,7 +261,7 @@ export async function fillNodeFromFile(
         sendToIngest: deps.sendToIngest,
         // The node's content arrives from the server through Yjs.
         onSuccess: () => undefined,
-        ...markedSinks(deps.spaceId, nodeId, deps.markOp, file, deps.onUploadFailure),
+        ...markedSinks(deps.spaceId, nodeId, deps.markOp, file, deps.onUploadFailure, deps.onRefused),
         ...(deps.sleep !== undefined && { sleep: deps.sleep }),
       },
     );
@@ -305,6 +307,7 @@ export function uploadFailureMark(outcome: UploadFailure, file: File): UploadMar
  * @param op - The mark's operation.
  * @param file - The file.
  * @param afterAnswer - Where a failure after the answer goes.
+ * @param onRefused - Called after a failure before the answer has been said on the node.
  * @returns The two sinks.
  */
 export function markedSinks(
@@ -313,6 +316,7 @@ export function markedSinks(
   op: string,
   file: File,
   afterAnswer: (outcome: UploadFailure, file: File) => void,
+  onRefused?: () => void,
 ): Pick<MediaUploadDeps, 'onAnswered' | 'onFailure'> {
   let answered = false;
   return {
@@ -321,8 +325,12 @@ export function markedSinks(
       useUploadMarksStore.getState().answer(spaceId, nodeId, op);
     },
     onFailure: (outcome) => {
-      if (answered || outcome.taskId !== undefined) afterAnswer(outcome, file);
-      else useUploadMarksStore.getState().fail(spaceId, nodeId, op, uploadFailureMark(outcome, file));
+      if (answered || outcome.taskId !== undefined) {
+        afterAnswer(outcome, file);
+        return;
+      }
+      useUploadMarksStore.getState().fail(spaceId, nodeId, op, uploadFailureMark(outcome, file));
+      onRefused?.();
     },
   };
 }

@@ -28,9 +28,10 @@ export interface SpaceRegistry<T> {
  * A registry of one value per open Space: created on first use, dropped when
  * the tab is closed, all cleared when the project is left.
  * @param create - Builds a Space's value the first time it is asked for.
+ * @param onDrop - What a value lets go of when it is forgotten.
  * @returns The registry.
  */
-export function createSpaceRegistry<T>(create: () => T): SpaceRegistry<T> {
+export function createSpaceRegistry<T>(create: () => T, onDrop?: (value: T) => void): SpaceRegistry<T> {
   const values = new Map<string, T>();
   return {
     of: (spaceId) => {
@@ -43,10 +44,14 @@ export function createSpaceRegistry<T>(create: () => T): SpaceRegistry<T> {
     },
     peek: (spaceId) => values.get(spaceId),
     drop: (spaceId) => {
+      const value = values.get(spaceId);
       values.delete(spaceId);
+      if (value !== undefined) onDrop?.(value);
     },
     clear: () => {
+      const dropped = [...values.values()];
       values.clear();
+      if (onDrop) dropped.forEach(onDrop);
     },
   };
 }

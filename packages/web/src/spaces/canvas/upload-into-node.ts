@@ -29,7 +29,7 @@ export interface UploadTarget {
   nodeId: string;
 }
 
-/** What the picker, Retry and a tool export may add to a fill. */
+/** What the picker, Retry, a tool export and a recording may add to a fill. */
 export interface UploadIntoNodeOptions {
   /** The node's modality; the file's own kind when absent. */
   modality?: UploadNodeSpec['nodeType'];
@@ -37,6 +37,12 @@ export interface UploadIntoNodeOptions {
   tag?: MiniToolUploadTag;
   /** An upload mark the caller's press already began, which this fill ends. */
   continuing?: string;
+  /**
+   * Called when the upload ended with no file kept to send again: refused
+   * before the server opened it, or refused for good after. The caller still
+   * holding the file (a recording, inner#1697) offers it once more.
+   */
+  onUnkept?: () => void;
 }
 
 /**
@@ -49,8 +55,9 @@ export interface UploadIntoNodeOptions {
  * @param outcome - How the upload ended.
  * @param file - The file.
  * @param tag - The mini-tool tag the Retry re-sends with.
+ * @returns Whether the file is kept to send again.
  */
-export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spaceId'>, outcome: UploadFailure, file: File, tag?: MiniToolUploadTag): void {
+export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spaceId'>, outcome: UploadFailure, file: File, tag?: MiniToolUploadTag): boolean {
   const { projectId, spaceId } = target;
   const plan = resolveUploadFailure(outcome);
   if (plan.kind === 'reportToServer') {
@@ -60,10 +67,12 @@ export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spa
       // the row still has its budget to fall back on; the line is for devtools.
       console.warn('node task failure report rejected', plan.taskId, err);
     });
-    return;
+    return true;
   }
   toast[plan.severity](withNames(t, plan.toastKey, { filename: file.name, ...refusedFormatParams(file) }));
-  if (plan.keepFileFor !== undefined) stashRetryFile(projectId, spaceId, plan.keepFileFor, file, tag);
+  if (plan.keepFileFor === undefined) return false;
+  stashRetryFile(projectId, spaceId, plan.keepFileFor, file, tag);
+  return true;
 }
 
 /**
@@ -71,7 +80,7 @@ export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spa
  * their way; how the upload ends shows on the node.
  * @param target - The node.
  * @param file - The file.
- * @param options - Modality, tool tag and a continuing mark.
+ * @param options - Modality, tool tag, a continuing mark and who hears of a file not kept.
  * @returns Once the bytes are on their way or the fill stopped.
  */
 export function uploadIntoNode(target: UploadTarget, file: File, options: UploadIntoNodeOptions = {}): Promise<void> {
@@ -88,12 +97,12 @@ export function uploadIntoNode(target: UploadTarget, file: File, options: Upload
  * operation is registered before the first await so leaving cannot slip in.
  * @param target - The node.
  * @param file - The file.
- * @param options - Modality, tool tag and a continuing mark.
+ * @param options - Modality, tool tag, a continuing mark and who hears of a file not kept.
  * @returns The send the leave guard waits on, ending when the bytes are on their way or the fill stopped; undefined when it never started.
  */
 export function startUploadIntoNode(target: UploadTarget, file: File, options: UploadIntoNodeOptions = {}): Promise<void> | undefined {
   const { projectId, spaceId, nodeId } = target;
-  const { tag, continuing } = options;
+  const { tag, continuing, onUnkept } = options;
   const modality = options.modality ?? fileToNodeSpec(file).nodeType;
   const marks = useUploadMarksStore.getState();
   const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
@@ -121,6 +130,7 @@ export function startUploadIntoNode(target: UploadTarget, file: File, options: U
         key: `canvas.upload.${rejection}`,
         params: { filename: file.name, ...refusedFormatParams(file) },
       });
+      onUnkept?.();
       return;
     }
     await fillNodeFromFile(nodeId, file, modality, projectId, {
@@ -131,12 +141,15 @@ export function startUploadIntoNode(target: UploadTarget, file: File, options: U
       spaceId,
       markOp,
       ...(tag !== undefined && { tag }),
+      ...(onUnkept !== undefined && { onRefused: onUnkept }),
       extractText,
       // Only the text path reaches this: it reads the content here, so there
       // is nobody else to write it. A media node's content arrives from the
       // server through Yjs.
       setContent: (id, content) => setNodeExtractedText(projectId, spaceId, id, content, false),
-      onUploadFailure: (outcome, f) => failUploadIntoNode(target, outcome, f, tag),
+      onUploadFailure: (outcome, f) => {
+        if (!failUploadIntoNode(target, outcome, f, tag)) onUnkept?.();
+      },
     });
   })();
   const ops = useSpaceOperationsStore.getState();

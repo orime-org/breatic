@@ -10,10 +10,12 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
+import { BRAND } from "@desktop/main/brand";
 import type { BrowserSignInResult, DesktopBridge, DesktopDownloadList } from "@breatic/shared";
 
 const bridge: DesktopBridge & { retry(automatic?: boolean): Promise<void> } = {
   platform: process.platform,
+  productName: BRAND.productName,
   retry: (automatic) => ipcRenderer.invoke("unreachable:retry", automatic) as Promise<void>,
   signInWithBrowser: (referralCode) => ipcRenderer.invoke("sign-in:start", referralCode) as Promise<void>,
   cancelBrowserSignIn: () => ipcRenderer.invoke("sign-in:cancel") as Promise<void>,

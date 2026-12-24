@@ -410,6 +410,53 @@ describe('NodeContextMenu', () => {
     expect(onUnderstand).toHaveBeenCalledTimes(1);
   });
 
+  // inner#1697 design §3, §8.
+  describe('record and first / last frame items', () => {
+    it('offers Record right under Replace, or under Upload on a node without a history', () => {
+      const onRecord = vi.fn();
+      const { unmount } = setup({ target: 'node', onUpload: () => {}, onReplace: () => {}, onRecord });
+      expect(screen.getByTestId('node-menu-replace').nextElementSibling).toBe(screen.getByTestId('node-menu-record'));
+      fireEvent.click(screen.getByTestId('node-menu-record'));
+      expect(onRecord).toHaveBeenCalledOnce();
+      unmount();
+      setup({ target: 'node', onUpload: () => {}, onRecord });
+      expect(screen.getByTestId('node-menu-upload').nextElementSibling).toBe(screen.getByTestId('node-menu-record'));
+    });
+
+    it('leaves all three off other nodes', () => {
+      setup({ target: 'node', onUpload: () => {} });
+      for (const id of ['record', 'first-frame', 'last-frame']) expect(screen.queryByTestId(`node-menu-${id}`)).toBeNull();
+    });
+
+    it('takes either frame of a video once it can be read, and greys both until then', () => {
+      const onFrame = vi.fn();
+      const { unmount } = setup({ target: 'node', onUpload: () => {}, framesOffered: true, onFrame });
+      fireEvent.click(screen.getByTestId('node-menu-first-frame'));
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith('first');
+      unmount();
+      setup({ target: 'node', onUpload: () => {}, framesOffered: true });
+      for (const id of ['first-frame', 'last-frame']) expect(screen.getByTestId(`node-menu-${id}`)).toHaveAttribute('data-disabled');
+    });
+
+    it('greys both while the video is made ready, and still takes the press, which says so', () => {
+      const onFrame = vi.fn();
+      setup({ target: 'node', onUpload: () => {}, framesOffered: true, framesPending: true, onFrame });
+      for (const id of ['first-frame', 'last-frame']) {
+        expect(screen.getByTestId(`node-menu-${id}`)).not.toHaveAttribute('data-disabled');
+        expect(screen.getByTestId(`node-menu-${id}`)).toHaveAttribute('aria-disabled', 'true');
+      }
+      fireEvent.click(screen.getByTestId('node-menu-first-frame'));
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith('first');
+    });
+
+    it('takes the last frame', () => {
+      const onFrame = vi.fn();
+      setup({ target: 'node', onUpload: () => {}, framesOffered: true, onFrame });
+      fireEvent.click(screen.getByTestId('node-menu-last-frame'));
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith('last');
+    });
+  });
+
   // inner#856 T1: Transcribe sits right under Understand on an audio or video
   // node, greys the way Understand does, and opens its panel when chosen.
   describe('transcribe item', () => {

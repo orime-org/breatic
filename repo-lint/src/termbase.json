@@ -5647,6 +5647,7 @@
       "applicationError.reload",
       "auth.forgot.optionsFailed",
       "canvas.generatePanel.cameraAngle.loadFailed",
+      "canvas.record.unloadedBody",
       "canvas.template.styleLoadFailed",
       "canvas.upload.hashUnavailable",
       "chat.agent.roleEditor.loadFailed",
@@ -7271,6 +7272,7 @@
       "canvas.miniTool.videoUI.expandPrompt",
       "canvas.miniTool.videoUI.trackingPrompt",
       "canvas.miniTool.videoUI.transitionWipeLeft",
+      "canvas.record.deniedWeb",
       "canvas.task.failure.param_too_short",
       "canvas.template.comic-drama-cast-sheet.input.partner.note",
       "canvas.template.comic-page.description",
@@ -8251,7 +8253,9 @@
       "canvas.miniTool.videoUI.currentFrameUnavailable",
       "canvas.miniTool.videoUI.first",
       "canvas.miniTool.videoUI.last",
+      "canvas.nodeNamePrefix.FIRST-FRAME",
       "canvas.nodeNamePrefix.FRAME",
+      "canvas.nodeNamePrefix.LAST-FRAME",
       "canvas.task.failure.erase_mismatch",
       "canvas.task.failure.lipsync_no_face",
       "canvas.template.anime-action-climax.description",
@@ -12408,6 +12412,7 @@
       "canvas.generatePanel.param.force_background_removal",
       "canvas.miniTool.image.upscale.note.natural",
       "canvas.miniTool.videoUI.connectionUnavailable",
+      "canvas.record.missingBody",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
@@ -13898,6 +13903,7 @@
     "keys": [
       "canvas.generatePanel.voiceSample",
       "canvas.miniTool.videoUI.timelineInstructions",
+      "canvas.record.play",
       "canvas.template.mv-full.step.join",
       "timeline.play",
       "timeline.preview.playBlocked"
@@ -14983,6 +14989,7 @@
       "canvas.edge.delete",
       "canvas.generatePanel.errorNoReferenceMention",
       "canvas.generatePanel.errorNoSourceImage",
+      "canvas.record.missingBody",
       "canvas.template.comic-drama-episode.step.more",
       "canvas.template.launch-story-3-beat.step.trim",
       "canvas.template.lookbook-multi-look.step.more",
@@ -15507,7 +15514,8 @@
     "en": "(?:\\bsound effects?\\b)|(?:\\bsounds?\\b(?! effects?))",
     "except": [
       "canvas.generatePanel.referenceTipAudioMedia",
-      "canvas.generatePanel.referenceTipAudioSound"
+      "canvas.generatePanel.referenceTipAudioSound",
+      "canvas.record.denoiseOff"
     ],
     "exceptIn": {
       "zh-CN": [
@@ -17765,6 +17773,7 @@
       "canvas.miniTool.audio.eq.preset.voice",
       "canvas.miniTool.audio.voice.label",
       "canvas.nodeNamePrefix.VOICE",
+      "canvas.record.denoiseOn",
       "model-catalog:descriptions.vocal-remover"
     ],
     "approved": {
@@ -22255,6 +22264,7 @@
       "auth.desktop.handedBody",
       "auth.forgot.optionsFailed",
       "canvas.generatePanel.cameraAngle.loadFailed",
+      "canvas.record.unloadedBody",
       "canvas.template.styleLoadFailed",
       "canvas.upload.hashUnavailable",
       "chat.agent.roleEditor.loadFailed",
@@ -22509,6 +22519,7 @@
       "canvas.generatePanel.refuseExecuteTooLong",
       "canvas.miniTool.audio.normalize.note",
       "canvas.miniTool.videoUI.personCapReached",
+      "canvas.record.limitReached",
       "canvas.task.failure.spend_cap_reached",
       "canvas.task.failure.understand_over_cap",
       "canvas.task.waitReasonEach",
@@ -24701,7 +24712,9 @@
     },
     "family": "privacy",
     "except": [
-      "auth.terms.notice"
+      "auth.terms.notice",
+      "canvas.record.deniedMac",
+      "canvas.record.deniedWindows"
     ],
     "accepted": {
       "ru": [

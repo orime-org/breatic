@@ -33,7 +33,6 @@ const saying = (words: string) => (_: string, element: Element | null): boolean 
 const ACTIONS = {
   renameNode: () => undefined,
   deleteEdge: () => undefined,
-  deleteNode: () => undefined,
   activateNodeUpload: () => undefined,
   commitGroupResize: () => undefined,
   reportGroupResize: () => undefined,

@@ -21,6 +21,7 @@
  * build has no publisher to check updates against.
  */
 
+import { join } from "node:path";
 import ar from "../../locales/ar.json" with { type: "json" };
 import de from "../../locales/de.json" with { type: "json" };
 import en from "../../locales/en.json" with { type: "json" };
@@ -36,6 +37,9 @@ import uk from "../../locales/uk.json" with { type: "json" };
 import zhCN from "../../locales/zh-CN.json" with { type: "json" };
 import zhTW from "../../locales/zh-TW.json" with { type: "json" };
 import { currentBrand } from "./brand.mjs";
+
+/** Under the hardened runtime macOS hands the microphone only to an app signed with that entitlement (inner#1697). */
+const MAC_ENTITLEMENTS = join(import.meta.dirname, "resources", "entitlements.mac.plist");
 
 /**
  * electron-builder's configuration for an environment.
@@ -68,6 +72,8 @@ export function builderConfig(env) {
       ],
       category: "public.app-category.graphics-design",
       hardenedRuntime: true,
+      entitlements: MAC_ENTITLEMENTS,
+      entitlementsInherit: MAC_ENTITLEMENTS,
       notarize,
       identity: env.CSC_LINK ? undefined : null,
       publish: env.CSC_LINK ? feed : null,

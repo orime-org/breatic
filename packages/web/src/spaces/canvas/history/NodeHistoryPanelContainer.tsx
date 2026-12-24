@@ -17,6 +17,7 @@ import {
 } from '@web/spaces/canvas/history/NodeHistoryRow';
 import { useNodeBodyText } from '@web/spaces/canvas/history/use-node-body-text';
 import { useNodeHistory } from '@web/spaces/canvas/history/use-node-history';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 
 /**
  * How long the first page may load before the skeleton shows (#1812, C hybrid).
@@ -147,6 +148,7 @@ function OpenNodeHistoryPanel({
   onRestore,
 }: OpenNodeHistoryPanelProps): React.JSX.Element | null {
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
+  useEscapeOnPanel(true, closeActivePanel);
   const focus = useCanvasSession((s) => s.historyFocus);
   // A deleted host closes the panel in `CanvasSpaceInner`.
   const hostNode = nodes.find((n) => n.id === nodeId);

@@ -44,6 +44,7 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { modelSecondsRange, retakeLimits, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, runStepService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
+  getAudioRecordingMaxSeconds,
   getNodeHistoryPageSize,
 } from "@server/config/limits.js";
 import {
@@ -87,6 +88,9 @@ canvas.use("*", requireAuth);
  * `nodeHistoryPageSize`: page size the frontend requests per infinite-scroll
  * page of a node's history (#1619).
  *
+ * `audioRecordingMaxSeconds`: the longest recording into an audio node, where
+ * the record panel stops by itself (inner#1697).
+ *
  * `understandMaxBytes`: largest file an Understand run will read. The browser
  * refuses a file over it before building anything and says the number, so the
  * number has to reach it — and it comes from the same file the run itself
@@ -117,6 +121,7 @@ canvas.get("/limits", (c) => {
     data: {
       referencePoolCap: getCanvasReferencePoolCap(),
       nodeHistoryPageSize: getNodeHistoryPageSize(),
+      audioRecordingMaxSeconds: getAudioRecordingMaxSeconds(),
       understandMaxBytes: getUnderstandConfig().max_media_bytes,
       understandLongMediaMaxBytes: getUnderstandConfig().long_media.max_source_bytes,
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,
