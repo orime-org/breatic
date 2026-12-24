@@ -64,7 +64,7 @@ Zusammenarbeit bedeutet, dass mehrere Personen denselben Arbeitsbereich in Echtz
 | **KI-Agent im Projekt** | Ideen besprechen, Dokument- und Arbeitsflächenkontext bereitstellen und Vorschläge zusammen mit deinen Materialien prüfen. |
 | **Zusammenarbeit in Echtzeit** | Teammitglieder einladen, Berechtigungen festlegen und synchronisierte Arbeitsflächen, Dokumente, 3D-Szenen, Timelines und Animations-Bereiche bearbeiten. |
 
-Unterstützte Medien sind Bilder, Videos, Audio und 3D-Dateien. Die Generierung hängt von den eingerichteten Anbietern und dem Modellzugang ab. Arbeitsfläche und Dokument sind verfügbar; 3D, Timeline und Animation tragen die Kennzeichnung **DEV**. Die Timeline unterstützt derzeit Bearbeitung und Vorschau von Videos, Bildern, Audio, Text und Webanimationen auf jeder Spur; der Animations-Bereich erstellt, ändert und exportiert Webanimationen, die nur in Installationen zur Verfügung stehen, die sie aktivieren. Der Videoexport der Timeline ist geplant. Anmerkungen innerhalb der 3D-Szene sind in Entwicklung.
+Unterstützte Medien sind Bilder, Videos, Audio und 3D-Dateien. Die Generierung hängt von den eingerichteten Anbietern und dem Modellzugang ab. Arbeitsfläche und Dokument sind verfügbar; 3D und Timeline tragen an beiden Stellen zum Erstellen die Kennzeichnung **DEV**. Die Timeline unterstützt derzeit Bearbeitung und Vorschau von Videos, Bildern, Audio, Text und Webanimationen auf jeder Spur; der Animations-Bereich erstellt, ändert und exportiert Webanimationen, die nur in Installationen zur Verfügung stehen, die sie aktivieren. Der Videoexport der Timeline ist geplant. Anmerkungen innerhalb der 3D-Szene sind in Entwicklung.
 
 ## Änderungen gemeinsam prüfen
 

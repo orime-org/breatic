@@ -27,7 +27,7 @@
 
 Réunissez le brief, les scènes et les médias dans un même projet. Rédigez dans les espaces document, générez et affinez les ressources dans les espaces canevas, et travaillez avec un agent IA et vos collaborateurs en conservant le contexte de la production.
 
-Le service hébergé propose une formule Starter gratuite. Les crédits de génération IA s’achètent séparément et ne sont pas inclus dans les abonnements. Consultez les [tarifs et crédits][hosted-pricing].
+Le service hébergé propose un forfait Découverte gratuit. Les crédits de génération IA s’achètent séparément et ne sont pas inclus dans les abonnements. Consultez les [tarifs et crédits][hosted-pricing].
 
 L’interface est disponible en 14 langues : English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, العربية, Русский, Українська, Türkçe et ไทย.
 
@@ -64,7 +64,7 @@ La collaboration permet à plusieurs personnes de modifier le même espace de tr
 | **Agent IA dans le projet** | Échanger des idées, fournir le contexte du document ou du canevas et examiner les propositions avec vos ressources. |
 | **Collaboration en temps réel** | Inviter des collaborateurs, définir les droits d’accès et travailler sur des canevas, documents, scènes 3D, timelines et espaces animation synchronisés. |
 
-Les médias pris en charge comprennent les images, la vidéo, l’audio et les ressources 3D. La génération dépend des fournisseurs configurés et de l’accès aux modèles. Canevas et Document sont disponibles ; 3D, Timeline et Animation portent la mention **DEV**. La timeline actuelle permet l’édition et la prévisualisation de vidéos, d’images, d’audio, de texte et d’animations web sur n’importe quelle piste ; l’espace animation crée, modifie et exporte des animations web, disponibles uniquement dans les déploiements qui les activent. L’export vidéo de la timeline est prévu. Les annotations au sein de la scène 3D sont en développement.
+Les médias pris en charge comprennent les images, la vidéo, l’audio et les ressources 3D. La génération dépend des fournisseurs configurés et de l’accès aux modèles. Canevas et Document sont disponibles ; 3D et Timeline portent la mention **DEV** aux deux endroits où l’on crée un espace. La timeline actuelle permet l’édition et la prévisualisation de vidéos, d’images, d’audio, de texte et d’animations web sur n’importe quelle piste ; l’espace animation crée, modifie et exporte des animations web, disponibles uniquement sur les instances qui les activent. L’export vidéo de la timeline est prévu. Les annotations au sein de la scène 3D sont en développement.
 
 ## Examiner les modifications ensemble
 
