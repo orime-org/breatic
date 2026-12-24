@@ -21,7 +21,6 @@
  */
 
 import {
-  currentModelName,
   FROM_NODE_KEY,
   mapParamValues,
   runsOnRun,
@@ -523,9 +522,9 @@ export function runStepsFor(input: {
  */
 export function runsOnGoneModel(input: { projectId: string; spaceId: string; proposal: CanvasProposal; nodeIds: readonly string[]; catalog: ModelCatalog }): boolean {
   const { proposal, nodeIds, catalog } = input;
-  const running = new Set(nodeIds.filter((_, step) => proposal.nodes[step] !== undefined && runsOnRun(proposal.nodes[step])));
-  return readCanvasGraph(input.projectId, input.spaceId).nodes.some((node) => {
-    const model = running.has(node.id) ? asContentView(node.data)?.model : undefined;
-    return model !== undefined && catalogEntryOf(catalog, currentModelName(model)) === undefined;
+  const { nodes } = readCanvasGraph(input.projectId, input.spaceId);
+  return proposal.nodes.some((node, step) => {
+    const model = runsOnRun(node) ? asContentView(nodes.find((one) => one.id === nodeIds[step])?.data)?.model : undefined;
+    return model !== undefined && catalogEntryOf(catalog, model) === undefined;
   });
 }

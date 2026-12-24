@@ -250,6 +250,24 @@ describe('Run on a card naming a model that has left the catalog (inner#2478)', 
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
     expect(createRun.mock.calls[0][0].steps.map((step) => step.request.model)).toEqual(['loose-two']);
   });
+
+  it('runs a new node made from one on that model, which the card does not run', async () => {
+    const hero = seed('gone', { gone: {} });
+    mount({
+      nodes: [
+        { existing: hero, role: 'source', type: 'image', name: 'Hero' } as Node,
+        { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'loose', takesPrompt: true, params: {} } as Node,
+      ],
+      edges: [{ fromIndex: 0, toIndex: 1 }],
+      rationale: 'Build on the hero shot',
+      spaceId: SID,
+      spaceName: 'Board',
+    } as CanvasProposal, plan({ inMainlandChina: false }));
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });
 
 describe('Apply and run from mainland China on a node whose canvas record has relaxed moderation on', () => {
