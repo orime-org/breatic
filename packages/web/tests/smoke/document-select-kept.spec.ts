@@ -29,8 +29,8 @@ import { openFreshDocument, test } from '../helpers/bubble-bar';
 import { wavBytes } from '../helpers/media-bytes';
 import { DOCUMENT_EDITOR as EDITOR } from '../helpers/space';
 
-/** Tall enough that the whole body stands in the window, unscrolled. */
-const TALL = { width: 1440, height: 2600 };
+/** Large enough that the whole body and the blank on both its sides stand in the window, unscrolled. */
+const TALL = { width: 1600, height: 2600 };
 
 /** How long a media block may take to come back from storage. */
 const UPLOAD_TIMEOUT = 90_000;
