@@ -29,10 +29,10 @@ describe("server entry exits", () => {
     expect(code).toMatch(/if \(monitoring === "invalid_dsn"\) logger\.error\(\{\}, "sentry_dsn_invalid"\);/);
   });
 
-  it("builds the provider after the agent config it reads and before the model catalog, whose entries ask it", () => {
+  it("builds the provider after the agent config it reads and before the priced model catalog, whose entries ask it", () => {
     const agent = code.indexOf("getAgentConfig();");
     const built = code.indexOf("initProvider();");
-    const catalog = code.indexOf("modelCatalog.getModelCatalog();");
+    const catalog = code.indexOf("modelCatalog.getPricedModelCatalog();");
     expect(agent).toBeGreaterThanOrEqual(0);
     expect(built).toBeGreaterThan(agent);
     expect(catalog).toBeGreaterThan(built);
