@@ -267,6 +267,7 @@ export function SpaceTab({
       {editing ? (
         <input
           dir='auto'
+          placeholder=''
           autoComplete='off'
           ref={inputRef}
           value={draft}

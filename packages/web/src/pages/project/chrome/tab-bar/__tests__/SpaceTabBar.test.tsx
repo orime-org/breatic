@@ -712,6 +712,13 @@ describe('SpaceTabBar', () => {
       );
     });
 
+    it('gives the rename field an empty placeholder, so CSS can tell when it is empty (inner#2466)', async () => {
+      const user = userEvent.setup();
+      setup({ ...withLongName, onRenameSpace: vi.fn() });
+      await user.dblClick(screen.getByTestId('space-tab-name-s1'));
+      expect(screen.getByTestId('space-tab-name-input-s1').getAttribute('placeholder')).toBe('');
+    });
+
     it('leaves the rename field free to grow, and caps it through the tab', async () => {
       const user = userEvent.setup();
       setup({ ...withLongName, onRenameSpace: vi.fn() });

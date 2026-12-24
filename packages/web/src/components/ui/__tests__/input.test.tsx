@@ -70,6 +70,17 @@ describe('Input — the direction of what is typed in it (inner#2466)', () => {
     expect(screen.getByTestId('input')).toHaveAttribute('dir', dir);
   });
 
+  // `:placeholder-shown` holds only with the attribute there, and it is what gives an empty box the page's direction.
+  it.each([undefined, 'text', 'email', 'url'])('carries an empty placeholder when its caller gives none (type %s)', (type) => {
+    render(<Input {...(type === undefined ? {} : { type })} data-testid='input' />);
+    expect(screen.getByTestId('input').getAttribute('placeholder')).toBe('');
+  });
+
+  it('shows the placeholder its caller gives', () => {
+    render(<Input placeholder='Search' data-testid='input' />);
+    expect(screen.getByTestId('input')).toHaveAttribute('placeholder', 'Search');
+  });
+
   it('takes the direction a caller gives, for a code typed in a text box', () => {
     render(<Input dir='ltr' defaultValue='ABCD-1234' data-testid='input' />);
     expect(screen.getByTestId('input')).toHaveAttribute('dir', 'ltr');

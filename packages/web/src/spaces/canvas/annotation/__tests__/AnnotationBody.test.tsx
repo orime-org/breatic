@@ -229,3 +229,11 @@ describe('the direction of what was written (inner#2466)', () => {
     expect(block).toHaveAttribute('dir', 'auto');
   });
 });
+
+describe('a size in an Arabic note (inner#2466)', () => {
+  it('runs left to right, and the note keeps every character of it', () => {
+    const el = body('- بمقاس 1920×1080 فقط');
+    expect(el.querySelector('bdi[dir="ltr"]')?.textContent).toBe('1920×1080');
+    expect(el.querySelector('li')?.textContent).toBe('بمقاس 1920×1080 فقط');
+  });
+});

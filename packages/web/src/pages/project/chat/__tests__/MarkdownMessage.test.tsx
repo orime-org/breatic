@@ -446,3 +446,18 @@ describe('MarkdownMessage — the direction of the reply (inner#2466)', () => {
     expect(body().querySelector('pre code')?.closest('[dir]')).toHaveAttribute('dir', 'ltr');
   });
 });
+
+describe('MarkdownMessage — a size in an Arabic reply (inner#2466)', () => {
+  it('runs left to right in prose, and stays as written in code', () => {
+    draw('المشهد (16:9، 1920×1080) و`1280×720`');
+    expect([...body().querySelectorAll('bdi[dir="ltr"]')].map((one) => one.textContent)).toEqual(['1920×1080']);
+    expect(body().querySelector('p')).toHaveTextContent('المشهد (16:9، 1920×1080) و1280×720');
+  });
+
+  it('puts nothing into a formula, whose source is copied from what it holds', () => {
+    draw('الناتج $$3 * 4$$ هنا');
+    expect(body().querySelector('.katex')).not.toBeNull();
+    expect(body().querySelector('.katex bdi')).toBeNull();
+    expect(body().querySelector('annotation')?.textContent).toBe('3 * 4');
+  });
+});

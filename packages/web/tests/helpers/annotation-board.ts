@@ -253,7 +253,8 @@ export async function inFlow(page: Page, at: { x: number; y: number }): Promise<
 export async function setZoom(page: Page, percent: number): Promise<void> {
   await page.getByTestId('zoom-readout-trigger').click();
   await page.getByTestId(`zoom-preset-${percent}`).click();
-  await expect(page.getByTestId('zoom-readout')).toHaveText(`${percent}%`, {
+  // Arabic writes marks around the sign.
+  await expect(page.getByTestId('zoom-readout')).toHaveText(new RegExp(`^${percent}\\D+$`), {
     timeout: SETTLE_MS,
   });
 }

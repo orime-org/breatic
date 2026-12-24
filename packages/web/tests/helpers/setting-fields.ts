@@ -38,6 +38,8 @@ export interface FieldsShown {
   wrong: string[];
   /** How far each value starts from where its name starts. */
   valueStarts: number[];
+  /** Each column of fields, by where its names start: where each of its values starts, as the page shows it. */
+  columns: number[][];
 }
 
 /**
@@ -70,6 +72,7 @@ export async function fieldsShown(card: Locator, language: string, kind: Setting
     const out = (box: DOMRect, frame: DOMRect): number => Math.max(frame.left - box.left, box.right - frame.right);
     const rtl = getComputedStyle(el).direction === 'rtl';
     const wrong: string[] = [];
+    const columns = new Map<number, number[]>();
     const valueStarts = labels.map((name) => {
       const label = [...el.querySelectorAll('*')].find((one) => one.childElementCount === 0 && one.textContent === name && one.nextElementSibling !== null);
       if (label === undefined) throw new Error(`no field called "${name}" on the card`);
@@ -90,8 +93,10 @@ export async function fieldsShown(card: Locator, language: string, kind: Setting
         if (/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}’]+$/u.test(word) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${name}: "${word}" is broken in two`);
       }
       const [from, to] = [label.getBoundingClientRect(), value.getBoundingClientRect()];
+      const column = Math.round(rtl ? from.right : from.left);
+      columns.set(column, [...(columns.get(column) ?? []), Math.round(rtl ? to.right : to.left)]);
       return Math.round(rtl ? from.right - to.right : to.left - from.left);
     });
-    return { wrong, valueStarts };
+    return { wrong, valueStarts, columns: [...columns.values()] };
   }, names);
 }

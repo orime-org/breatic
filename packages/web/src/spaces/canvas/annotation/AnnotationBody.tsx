@@ -38,6 +38,8 @@ const DRAWN_TAGS = [
   'ul',
   'ol',
   'li',
+  // A size keeps its order in it (blockDirectionPlugin).
+  'bdi',
 ] as const;
 
 /** The part of a markdown node this file reads and writes. */

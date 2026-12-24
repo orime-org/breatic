@@ -30,6 +30,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@web/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
@@ -369,6 +370,7 @@ function SpaceDrawerRow({
           {renaming ? (
             <input
               dir='auto'
+              placeholder=''
               ref={box}
               autoComplete='off'
               data-testid={`space-drawer-rename-input-${space.id}`}
@@ -388,15 +390,21 @@ function SpaceDrawerRow({
               onBlur={(e) => commit(e.currentTarget.value)}
             />
           ) : (
-            <span
-              // Set as the conversation history sets its names (user
-              // 2026-10-14).
-              className='truncate text-sm font-normal text-foreground'
-              data-testid={`space-drawer-name-${space.id}`}
-              dir='auto'
-            >
-              {name}
-            </span>
+            // A long mark beside the name can cut it; the tooltip has it whole.
+            <Tooltip disableHoverableContent>
+              <TooltipTrigger asChild>
+                <span
+                  // Set as the conversation history sets its names (user
+                  // 2026-10-14).
+                  className='truncate text-sm font-normal text-foreground'
+                  data-testid={`space-drawer-name-${space.id}`}
+                  dir='auto'
+                >
+                  {name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent portal dir='auto' className='max-w-sm break-words'>{name}</TooltipContent>
+            </Tooltip>
           )}
           {space.locked ? (
             <Lock

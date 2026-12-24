@@ -6,10 +6,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as React from 'react';
 
-import { SPACE_NAME_MAX_LEN } from '@breatic/shared';
+import { SPACE_NAME_MAX_LEN, setLocale } from '@breatic/shared';
 
 import { SpaceDrawer } from '@web/pages/project/chrome/tab-bar/SpaceDrawer';
 import { Popover, PopoverAnchor, PopoverContent } from '@web/components/ui/popover';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { toast } from '@web/lib/toast';
 import { useUIStore } from '@web/stores/ui';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
@@ -73,6 +74,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof SpaceDrawer>> = {}
       onSetSpaceLocked={vi.fn()}
       {...overrides}
     />,
+    { wrapper: TooltipProvider },
   );
   return { onDeleteSpace };
 }
@@ -91,6 +93,22 @@ describe('SpaceDrawer', () => {
     setup({ spaces: [{ ...SPACE, name: 'لوحة القصة' }, SIBLING] });
     await user.click(screen.getByTestId('space-drawer-trigger'));
     expect(ownDirection(screen.getByTestId('space-drawer-row-sp-1'), 'لوحة القصة')).toEqual({ dir: 'auto', from: 'لوحة القصة' });
+  });
+
+  it('says a name whole in a tooltip on the element that may cut it (inner#2466)', async () => {
+    const user = userEvent.setup();
+    setup({ spaces: [{ ...SPACE, name: 'Opening scene at the old harbour' }, SIBLING] });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    await user.hover(screen.getByTestId('space-drawer-name-sp-1'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Opening scene at the old harbour');
+  });
+
+  it('marks the open Space briefly in French, which leaves its name the room (inner#2466)', async () => {
+    setLocale('fr');
+    const user = userEvent.setup();
+    setup({ activeSpaceId: 'sp-1' });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    expect(within(screen.getByTestId('space-drawer-row-sp-1')).getByText(/^En /)).toHaveTextContent(/^En édition$/);
   });
 
   it('opens the delete-confirm AlertDialog from the row menu', async () => {
@@ -280,7 +298,7 @@ describe('SpaceDrawer', () => {
           onDeleteSpace={vi.fn()} onRenameSpace={vi.fn()} onSetSpaceLocked={vi.fn()} /><Panel open={open} onOpenChange={setOpen} /></>;
       }
       const user = userEvent.setup();
-      render(<Harness />);
+      render(<Harness />, { wrapper: TooltipProvider });
       await user.click(screen.getByTestId('space-drawer-trigger'));
       await openRowMenu(user, 'sp-1');
       await user.click(screen.getByTestId('space-drawer-view-sp-1'));
@@ -300,7 +318,7 @@ describe('SpaceDrawer', () => {
         <Panel open={open} onOpenChange={(next) => useUIStore.setState({ activeOverlayId: next ? 'scene:x:right' : null })} /></>;
       }
       const user = userEvent.setup();
-      render(<Harness />);
+      render(<Harness />, { wrapper: TooltipProvider });
       await user.click(screen.getByTestId('space-drawer-trigger'));
       act(() => useUIStore.setState({ activeOverlayId: 'scene:x:right' }));
       await settle();
@@ -459,6 +477,12 @@ describe('SpaceDrawer', () => {
     // Selected from the end back, so a long name shows its start.
     expect(box.selectionDirection).toBe('backward');
     expect(box.maxLength).toBe(SPACE_NAME_MAX_LEN);
+  });
+
+  it('carries an empty placeholder, so CSS can tell when the box is empty (inner#2466)', async () => {
+    const user = userEvent.setup();
+    setup();
+    expect((await startRename(user, 'sp-1')).getAttribute('placeholder')).toBe('');
   });
 
   it('Enter saves the trimmed name, shows it at once and gives the keyboard to the row menu', async () => {

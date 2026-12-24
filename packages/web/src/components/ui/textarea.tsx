@@ -15,10 +15,12 @@ import { cn } from '@web/lib/utils';
 const Textarea = React.forwardRef<
   HTMLTextAreaElement,
   React.ComponentProps<'textarea'>
->(({ className, ...props }, ref) => {
+>(({ className, placeholder = '', ...props }, ref) => {
   return (
     <textarea
       dir='auto'
+      // Always one, so CSS can tell when the box is empty.
+      placeholder={placeholder}
       className={cn(
         'flex min-h-[60px] w-full rounded-chrome border border-border bg-transparent px-3 py-2 text-base',
         'placeholder:text-muted-foreground',

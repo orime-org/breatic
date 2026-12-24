@@ -105,16 +105,18 @@ describe('the two marks preflight takes away', () => {
     expect(rule).toMatch(/list-style-type:\s*decimal/);
   });
 
-  it('indents both kinds so the markers have somewhere to sit', () => {
-    const rules = stickyRules().filter((rule) =>
-      rule.selector
-        .split(',')
-        .some((one) => /\.annotation-body (ul|ol)$/.test(one.trim())),
-    );
-    expect(rules.length).toBeGreaterThan(0);
-    expect(rules.some((rule) => /padding-inline-start:/.test(rule.body))).toBe(
-      true,
-    );
+  it('indents the item, not the list, so a marker stands inside the note whichever way its item runs (inner#2466)', () => {
+    /**
+     * What the rules for some selectors of the scope declare.
+     * @param ends - How the selector ends.
+     * @returns Their declarations.
+     */
+    const declared = (ends: RegExp): string => stickyRules()
+      .filter((rule) => rule.selector.split(/,(?![^(]*\))/).some((one) => ends.test(one.trim())))
+      .map((rule) => rule.body)
+      .join(' ');
+    expect(declared(/(?<!\+ )\bli$/)).toMatch(/(?:padding|margin)-inline-start:\s*1\.2em/);
+    expect(declared(/(?:\bul|\bol|\))$/)).not.toMatch(/(?:padding|margin)-inline-start:\s*[1-9.]/);
   });
 
   it('tells a link apart from the words around it, twice over', () => {

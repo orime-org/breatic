@@ -126,8 +126,9 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
           tabindex: '0',
           class:
             // The placeholder keeps to one line, as the textarea's did: wrapped,
-            // its second line hangs below the empty box and makes it scroll.
-            'block w-full whitespace-pre-wrap break-words px-3 pb-1 pt-2.5 text-sm leading-normal text-foreground outline-none [&_.is-editor-empty::before]:max-w-full [&_.is-editor-empty::before]:truncate',
+            // its second line hangs below the empty box and makes it scroll. It has
+            // no height of its own, so only its width may be clipped.
+            'block w-full whitespace-pre-wrap break-words px-3 pb-1 pt-2.5 text-sm leading-normal text-foreground outline-none [&_.is-editor-empty::before]:max-w-full [&_.is-editor-empty::before]:overflow-x-clip [&_.is-editor-empty::before]:text-ellipsis [&_.is-editor-empty::before]:whitespace-nowrap',
         },
         handleDOMEvents: {
           // Copying or cutting nothing leaves the clipboard as it was, as in a

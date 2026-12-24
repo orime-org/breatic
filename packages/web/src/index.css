@@ -166,6 +166,10 @@ body {
 [data-sonner-toaster][data-x-position='center'] [data-sonner-toast] {
   translate: -50% 0;
 }
+/* On a right-to-left page a toast ends at the centre line (inner#2466). */
+[data-sonner-toaster][data-x-position='center'][dir='rtl'] [data-sonner-toast] {
+  translate: 50% 0;
+}
 
 /* Toast type accent (2026-07-15, design B). The toast surface stays the neutral
    compact popover bar (bg set inline in components/ui/sonner.tsx); type is
@@ -624,6 +628,18 @@ body {
   }
 }
 @layer base {
+  /* The browser centres a column's head unless it is told otherwise; ours start
+     where their column does (inner#2466). */
+  th {
+    text-align: start;
+  }
+  /* A number runs left to right in every language, and stands at the side of
+     its box the interface starts from (inner#2466). Chrome reads the second. */
+  input[inputmode='decimal'],
+  input[inputmode='numeric'] {
+    text-align: match-parent;
+    text-align: -webkit-match-parent;
+  }
   /* An empty box has no letter to take a direction from, and would then run
      left to right on a right-to-left page (inner#2466). */
   [dir='auto']:placeholder-shown,
@@ -3063,7 +3079,12 @@ body {
   .chat-markdown ul,
   .chat-markdown ol {
     margin: 0.85em 0;
-    padding-inline-start: 1.5em;
+  }
+
+  /* The item is indented, not the list: a marker stands at the side its own
+     item starts from, which need not be the list's (inner#2466). */
+  .chat-markdown li {
+    margin-inline-start: 1.5em;
   }
 
   /* Preflight clears these to none; without writing them back a list has its
@@ -3092,7 +3113,10 @@ body {
      drawn in place of the checkbox the browser would render. */
   .chat-markdown ul.contains-task-list {
     list-style-type: none;
-    padding-inline-start: 0.2em;
+  }
+
+  .chat-markdown ul.contains-task-list > li {
+    margin-inline-start: 0.2em;
   }
 
   .chat-markdown-task-mark {
@@ -3359,12 +3383,15 @@ body {
   .annotation-body ul,
   .annotation-body ol {
     margin: 0.5em 0;
-    /* Room for the marker preflight took away, and no more: 200px of sticky
-       does not have an indent to spare. */
-    padding-inline-start: 1.2em;
     /* A list inside `pre-wrap` would otherwise keep the newline that ended the
        line before it, and the gap between marker and text doubles. */
     white-space: normal;
+  }
+
+  /* Room for the marker preflight took away, and no more: 200px of sticky does
+     not have an indent to spare. On the item, as in a chat reply. */
+  .annotation-body li {
+    margin-inline-start: 1.2em;
   }
 
   .annotation-body ul {

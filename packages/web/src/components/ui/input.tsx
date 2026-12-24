@@ -44,13 +44,15 @@ function readDigits(box: HTMLInputElement): void {
  * Pass through all native `<input>` props. Use with `<Label>` for a11y.
  */
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
-  ({ className, type, onChange, ...props }, ref) => {
+  ({ className, type, onChange, placeholder = '', ...props }, ref) => {
     const number = props.inputMode === 'numeric' || props.inputMode === 'decimal';
     return (
       <input
         // The words follow their own direction; an address always runs left to right.
         dir={type === 'email' || type === 'url' ? 'ltr' : 'auto'}
         type={type}
+        // Always one, so CSS can tell when the box is empty.
+        placeholder={placeholder}
         className={cn(
           'flex h-[var(--control-height)] w-full rounded-chrome border border-border bg-transparent px-3 py-1 text-base transition-colors',
           'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
