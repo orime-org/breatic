@@ -16,17 +16,18 @@ import type { Locator } from 'playwright/test';
  * Two items of a kind: one with every field filled, one with none and a
  * suggestion for each.
  * @param kind - The kind.
+ * @param value - What each field holds, or is suggested.
  * @returns The items.
  */
-export function filledAndEmpty(kind: SettingKind): Record<string, unknown>[] {
+export function filledAndEmpty(kind: SettingKind, value = 'weathered brass'): Record<string, unknown>[] {
   const fields: readonly string[] = SETTING_FIELDS[kind];
   return [
-    { name: 'Filled', scenes: '1', fields: Object.fromEntries(fields.map((field) => [field, 'weathered brass'])), suggestions: [] },
+    { name: 'Filled', scenes: '1', fields: Object.fromEntries(fields.map((field) => [field, value])), suggestions: [] },
     {
       name: 'Empty',
       scenes: '1',
       fields: Object.fromEntries(fields.map((field) => [field, ''])),
-      suggestions: fields.map((field) => ({ field, value: 'weathered brass', basis: 'scene 1' })),
+      suggestions: fields.map((field) => ({ field, value, basis: 'scene 1' })),
     },
   ];
 }

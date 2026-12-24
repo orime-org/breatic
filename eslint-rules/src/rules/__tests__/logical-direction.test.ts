@@ -541,6 +541,7 @@ describe("breatic/logical-direction reports words cut short with no direction of
     ["renderSlottedText()", "{renderSlottedText(t('a'), { name })}"],
     ["valuesLine()", "{valuesLine([name, member.email])}"],
     ["t() with a word set apart", "{t('a', { count: 2, name: isolate(name) })}"],
+    ["translate() with a word set apart", "{translate('a', { name: isolate(name, locale) })}"],
   ])("given %s", (_what, child) => {
     expect(cutChild(child)).toHaveLength(1);
   });
@@ -591,6 +592,7 @@ describe("breatic/logical-direction leaves alone, where words are cut short", ()
 
   it.each([
     ["t()", "{t('a')}"],
+    ["translate()", "{translate('a')}"],
     ["t() with words filled in", "{t('a', { name })}"],
     ["tRich()", "{tRich('a', { name }, tags)}"],
     ["an element with a direction inside it", "<b dir='auto'>{name}</b>"],
@@ -890,7 +892,9 @@ describe("breatic/logical-direction reports a sentence filled in with a user's w
     const messages = parameterReports(`t('a', { ${parameter}: member.value })`);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain("withNames");
+    // A message that branches on the placeholder would branch on withNames()'s marker.
     expect(messages[0]).toContain("isolate");
+    expect(messages[0]).toContain("branches on it");
   });
 
   it.each([

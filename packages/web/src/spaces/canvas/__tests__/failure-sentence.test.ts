@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { INTERFACE_LOCALE_CODES, encodeTaskFailure, setLocale, type InterfaceLocale } from '@breatic/shared';
 
 import { useTranslation } from '@web/i18n/use-translation';
-import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { failureSentence, refusalClause } from '@web/spaces/canvas/failure-sentence';
 
 afterEach(() => setLocale('en'));
 
@@ -69,6 +69,32 @@ describe('a transcription that failed', () => {
         expect(failureSentence(stored, t), `${locale} ${stored}`).not.toMatch(/cut_short|\{/);
       }
     }
+  });
+});
+
+// inner#2466: a file's name keeps its own order among right-to-left words.
+describe('the file a refusal names', () => {
+  it.each([
+    ['understand_unsupported_type', { type: 'OGG' }],
+    ['understand_unsupported_type', {}],
+    ['understand_over_cap', { bytes: 9 }],
+    ['understand_over_cap', {}],
+  ] as const)('stands in one piece in an Arabic sentence (%s, %o)', (reason, about) => {
+    setLocale('ar');
+    const t = renderHook(() => useTranslation()).result.current;
+    for (const reading of [undefined, 'transcribe'] as const) {
+      const called = { ...about, ...(reading === undefined ? {} : { reading }) };
+      expect(failureSentence(encodeTaskFailure(reason, { ...called, file: 'take (1).ogg' }), t)).toContain('\u2068take (1).ogg\u2069');
+      // With no name the sentence is the one without a place for it.
+      expect(failureSentence(encodeTaskFailure(reason, called), t)).not.toMatch(/none|\u2068/);
+    }
+  });
+
+  it('is given to a sentence as it is in English, and as `none` where there is none in any language', () => {
+    expect(refusalClause({ file: 'take (1).ogg', type: 'OGG' })).toEqual({ file: 'take (1).ogg', type: 'OGG' });
+    setLocale('ar');
+    expect(refusalClause({ file: 'take (1).ogg' }).file).toBe('\u2068take (1).ogg\u2069');
+    expect(refusalClause({ file: null }).file).toBe('none');
   });
 });
 

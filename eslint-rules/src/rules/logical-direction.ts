@@ -52,13 +52,10 @@ const LINE_SIDE = new RegExp(
 const CUTS = /^!?(?:truncate|text-ellipsis|line-clamp-(?!none!?$)[^\s]+)!?$/;
 
 /** The functions whose words are the interface's own. */
-const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich"]);
-
-/** The functions that write a sentence from a message, as the callers name them. */
-const SENTENCES: ReadonlySet<string> = new Set([...OWN_WORDS, "translate"]);
+const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich", "translate"]);
 
 /** Those, and what keeps each part a user wrote in one piece: enough where nothing is cut. */
-const WHOLE_WORDS: ReadonlySet<string> = new Set([...SENTENCES, "withNames", "cutNames", "renderSlottedText", "valuesLine", "isolate", "bdi"]);
+const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "cutNames", "renderSlottedText", "valuesLine", "isolate", "bdi"]);
 
 /** The element that holds a tooltip's words. */
 const TOOLTIP: ReadonlySet<string> = new Set(["TooltipContent"]);
@@ -76,7 +73,7 @@ const USER_WORDS: ReadonlySet<string> = new Set([
 const USER_FIELDS: ReadonlySet<string> = new Set([...USER_WORDS, "name", "request"]);
 
 /** What a sentence can take as it is: the interface's words, and what keeps a part in one piece. */
-const PIECES: ReadonlySet<string> = new Set([...SENTENCES, "isolate", "slotMarker"]);
+const PIECES: ReadonlySet<string> = new Set([...OWN_WORDS, "isolate", "slotMarker"]);
 
 /** The places in a sentence that a user's, the Agent's or a model's words fill. */
 const USER_PARAMETERS: ReadonlySet<string> = new Set([
@@ -386,7 +383,7 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
       bareWords:
         "A user or the Agent wrote these words, and what stands around them moves their marks and digits where they read the other way. Put them in a `<bdi>` (`<bdi dir='ltr'>` for an address), or put `direction:allow` and the reason on the line when they are always the interface's own.",
       bareParameter:
-        "This sentence takes {{names}} as it is, and the words around it move its marks and digits where they read the other way. Write the sentence with `withNames`, or the value with `isolate` where only a string will do, or put `direction:allow` and the reason on the line when it must stay as it is.",
+        "This sentence takes {{names}} as it is, and the words around it move its marks and digits where they read the other way. Write the sentence with `withNames`, or the value with `isolate` where only a string will do or the message branches on it, or put `direction:allow` and the reason on the line when it must stay as it is.",
     },
   },
   defaultOptions: [],
@@ -486,7 +483,7 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
      */
     function checkSentence(node: TSESTree.CallExpression): void {
       const values = node.arguments[1];
-      if (!isNamed(node.callee, SENTENCES) || values?.type !== AST_NODE_TYPES.ObjectExpression) return;
+      if (!isNamed(node.callee, OWN_WORDS) || values?.type !== AST_NODE_TYPES.ObjectExpression) return;
       const names = values.properties.flatMap((property) => {
         if (property.type !== AST_NODE_TYPES.Property || property.computed) return [];
         const name = property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : property.key.type === AST_NODE_TYPES.Literal ? String(property.key.value) : "";

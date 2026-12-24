@@ -30,7 +30,7 @@ export function refusalClause(about: {
   file?: string | null;
   type?: string | null;
 }): { file: string; type: string } {
-  return { file: about.file ?? 'none', type: about.type ?? 'none' };
+  return { file: about.file == null ? 'none' : isolate(about.file, getLocale()), type: about.type ?? 'none' };
 }
 
 /**

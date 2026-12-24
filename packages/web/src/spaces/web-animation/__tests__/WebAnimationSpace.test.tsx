@@ -1013,6 +1013,19 @@ describe('the result a modification started from', () => {
     return user;
   }
 
+  /**
+   * Check that a button's request and the words after it run on as one sentence. Straight in the button, a flex box,
+   * each would be a column of its own.
+   * @param button - The button.
+   * @param sentence - All it says.
+   */
+  function expectRunningSentence(button: HTMLElement, sentence: string): void {
+    const line = button.querySelector('bdi')!.parentElement!;
+    expect(line).not.toBe(button);
+    expect(line.textContent).toBe(sentence);
+    expect(line).toHaveClass('wrap-anywhere');
+  }
+
   it('opens the original result\'s annotations at its earliest open one', async () => {
     await seedThreads([
       { text: 'Later open note', executionId: OLDER, timeSeconds: 3 },
@@ -1023,7 +1036,9 @@ describe('the result a modification started from', () => {
     const settled = [...store.getThreads().values()].find((thread) => commentBodyText(thread.comments[0]!.body) === 'Settled note')!;
     await store.resolveThread({ threadId: settled.id });
     const user = await onModification();
-    await user.click(await screen.findByRole('button', { name: t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }) }));
+    const button = await screen.findByRole('button', { name: t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }) });
+    expectRunningSentence(button, t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }));
+    await user.click(button);
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', OLDER));
     expect(await screen.findByTestId('motion-panel-annotations')).toBeInTheDocument();
     expect(screen.getByTestId('motion-bottom-bar')).toHaveTextContent('0:02.0 / 0:04.0');
@@ -1042,7 +1057,9 @@ describe('the result a modification started from', () => {
 
   it('shows the original result when it has no open annotation', async () => {
     const user = await onModification();
-    await user.click(await screen.findByRole('button', { name: 'Older logo' }));
+    const button = await screen.findByRole('button', { name: 'Older logo' });
+    expectRunningSentence(button, 'Older logo');
+    await user.click(button);
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', OLDER));
     expect(screen.queryByTestId('motion-panel-annotations')).toBeNull();
     await waitFor(() => expect(screen.queryByText(t('timeline.webAnimation.usageLabel'))).toBeNull());

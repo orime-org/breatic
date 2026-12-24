@@ -280,22 +280,6 @@ async function extractOne(page: Page): Promise<Locator> {
 }
 
 /**
- * The extract panel's buttons at its end that stand outside its own frame.
- * @param panel - The panel.
- * @returns Each with how far it stands out.
- */
-async function buttonsOutside(panel: Locator): Promise<string[]> {
-  return panel.evaluate((el) => {
-    const frame = el.getBoundingClientRect();
-    return ['doc-extract-close', 'doc-extract-insert'].flatMap((id) => {
-      const box = el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
-      const out = Math.max(frame.left - box.left, box.right - frame.right, frame.top - box.top, box.bottom - frame.bottom);
-      return out > 0 ? [`${id} leaves the panel by ${out.toFixed(1)} px`] : [];
-    });
-  });
-}
-
-/**
  * How wide some words are drawn, and how wide they are whole.
  * @param words - The element that holds them and nothing else.
  * @returns The width of its box and of its words.
@@ -309,19 +293,21 @@ async function shownOf(words: Locator): Promise<{ box: number; words: number }> 
 }
 
 /**
- * The words in a frame that are cut short, broken in two, stand outside it or cover one of its buttons.
- * @param frame - The frame.
- * @param buttonId - The button's test id.
- * @returns What is wrong, a line each.
+ * What is wrong in some frames: a word cut short, broken in two, outside its frame or over a button, and a button
+ * outside its frame.
+ * @param frames - The frames.
+ * @param cut - Names the page cuts short on purpose, which say nothing here.
+ * @returns What is wrong, a line each, after which frame it is in.
  */
-async function wordsAstray(frame: Locator, buttonId: string): Promise<string[]> {
-  return frame.evaluate((el, id) => {
+async function wordsAstray(frames: Locator, cut: readonly string[] = []): Promise<string[]> {
+  return frames.evaluateAll((all, { skip, values }) => all.flatMap((el, at) => {
     const bounds = el.getBoundingClientRect();
-    const button = el.querySelector(`[data-testid="${id}"]`)!;
-    const over = button.getBoundingClientRect();
-    const wrong: string[] = [];
+    const outside = (box: DOMRect): number => Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
+    const buttons = [...el.querySelectorAll('button')].map((button) => ({ button, over: button.getBoundingClientRect(), called: button.dataset['testid'] ?? button.textContent ?? '' }));
+    const wrong = buttons.flatMap(({ over, called }) => (outside(over) > 1 ? [`${called} leaves its frame by ${outside(over).toFixed(1)} px`] : []));
     const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      if (skip.includes(text.textContent ?? '')) continue;
       const cutters: DOMRect[] = [];
       for (let holder = text.parentElement!; holder !== el; holder = holder.parentElement!) {
         if (getComputedStyle(holder).overflowX !== 'visible') cutters.push(holder.getBoundingClientRect());
@@ -331,21 +317,28 @@ async function wordsAstray(frame: Locator, buttonId: string): Promise<string[]> 
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);
         const boxes = [...range.getClientRects()];
-        // Chinese, Japanese, Korean and Thai break inside what has no space in it.
-        if (/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}]+$/u.test(word[0]) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${word[0]} is broken in two`);
+        // Chinese, Japanese, Korean and Thai break inside what has no space in it, and a field's value where its cell is narrower.
+        if (!values.includes(word[0]) && /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}]+$/u.test(word[0]) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${word[0]} is broken in two`);
         for (const box of boxes) {
           if (cutters.some((cutter) => cutter.left - box.left > 1 || box.right - cutter.right > 1)) wrong.push(`${word[0]} is cut short`);
-          const out = Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
-          const across = Math.min(box.right, over.right) - Math.max(box.left, over.left);
-          const down = Math.min(box.bottom, over.bottom) - Math.max(box.top, over.top);
-          if (out > 1) wrong.push(`${word[0]} leaves its frame by ${out.toFixed(1)} px`);
-          if (!button.contains(text) && across > 1 && down > 1) wrong.push(`${word[0]} covers ${across.toFixed(1)} px of ${id}`);
+          if (outside(box) > 1) wrong.push(`${word[0]} leaves its frame by ${outside(box).toFixed(1)} px`);
+          for (const { button, over, called } of buttons) {
+            const across = Math.min(box.right, over.right) - Math.max(box.left, over.left);
+            const down = Math.min(box.bottom, over.bottom) - Math.max(box.top, over.top);
+            if (!button.contains(text) && across > 1 && down > 1) wrong.push(`${word[0]} covers ${across.toFixed(1)} px of ${called}`);
+          }
         }
       }
     }
-    return wrong;
-  }, buttonId);
+    return wrong.map((line) => `${String(at)}: ${line}`);
+  }), { skip: cut, values: ['weathered', 'brass', LONG_WORD] });
 }
+
+/** A word longer than a field's cell. */
+const LONG_WORD = 'Kriminalhauptkommissarin';
+
+/** A style's name with nowhere to break, as a file is called. */
+const UNBROKEN_STYLE = 'warm_vintage_film_look_with_grain_and_light_leaks_v2';
 
 /** A name of 80 characters, the most a user's own style takes. */
 const LONGEST_OWN_STYLE = 'Hand-tinted silent film with scratches, flicker and a warm violet dusk over town';
@@ -399,10 +392,11 @@ async function withStyle(page: Page, style: { presetId: string } | { name: strin
 /**
  * What is wrong with the extract panel's style button.
  * @param panel - The panel.
- * @returns What stands outside the panel or the button, a line each.
+ * @param tooLong - Whether the style's name is longer than any button's room for it.
+ * @returns What stands outside the panel or the button, and a long name that is not cut with an ellipsis, a line each.
  */
-async function styleButtonWrong(panel: Locator): Promise<string[]> {
-  return panel.evaluate((el) => {
+async function styleButtonWrong(panel: Locator, tooLong: boolean): Promise<string[]> {
+  return panel.evaluate((el, long) => {
     const button = el.querySelector('[data-testid="doc-extract-style"]')!;
     const chevron = button.querySelector('svg')!.getBoundingClientRect();
     const out = (box: DOMRect, frame: DOMRect): number => Math.max(frame.left - box.left, box.right - frame.right);
@@ -410,46 +404,78 @@ async function styleButtonWrong(panel: Locator): Promise<string[]> {
     const leaves = out(button.getBoundingClientRect(), el.getBoundingClientRect());
     if (leaves > 0) wrong.push(`the button leaves the panel by ${leaves.toFixed(1)} px`);
     if (chevron.width < 12 || out(chevron, button.getBoundingClientRect()) > 0) wrong.push(`the chevron, ${chevron.width.toFixed(1)} px wide, is not whole in the button`);
+    if (long) {
+      const name = button.querySelector('bdi')!;
+      const words = document.createRange();
+      words.selectNodeContents(name);
+      const [box, whole] = [name.getBoundingClientRect().width, words.getBoundingClientRect().width];
+      const { textOverflow } = getComputedStyle(name);
+      if (textOverflow !== 'ellipsis' || whole <= box) wrong.push(`the name, ${whole.toFixed(1)} px in ${box.toFixed(1)} px with text-overflow ${textOverflow}, does not end in an ellipsis`);
+    }
     return wrong;
-  });
+  }, tooLong);
 }
 
 /** The languages whose cards keep the 64 px label column, 6 px from the value, in a panel of full width. */
 const KEEP_THEIR_COLUMN: readonly string[] = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'];
 
-for (const language of INTERFACE_LOCALE_CODES) {
-  test(`the extract panel holds its buttons in its own frame and cuts a long document name, in ${language} (inner#2466)`, async ({ page }) => {
-    const name = 'How the women whom we met among the mountains remember that warm May morning';
-    await inDocument(page, language, name, async () => {
-      const panel = await extractOne(page);
-      expect((await panel.boundingBox())!.width).toBe(560);
-      const shown = await shownOf(panel.getByText(name, { exact: true }));
-      expect.soft(shown.box, 'the name shows').toBeGreaterThan(0);
-      expect.soft(shown.box, `the name is cut short of its ${String(shown.words)} px`).toBeLessThan(shown.words);
-      expect.soft(await buttonsOutside(panel)).toEqual([]);
+/** Windows, each with the least and the most the panel is wide in it, from its full width to its narrowest. */
+const WINDOWS = [[1280, 560, 560], [1200, 500, 520], [1110, 410, 430], [1050, 350, 370], [993, 304, 314]] as const;
 
-      // Every kind's fields, in the panel at its full width and in the narrowest a window leaves it.
-      // The kind on screen comes last: its button does not extract it again.
-      for (const kind of [...SETTING_KINDS].reverse()) {
-        await answerExtract(page, [filledAndEmpty(kind)]);
+/** Tall enough that no list of fields scrolls. */
+const TALL = 4000;
+
+for (const language of INTERFACE_LOCALE_CODES) {
+  test(`the extract panel and the cards it inserts keep every word and button in place at each width, in ${language} (inner#2466)`, async ({ page }) => {
+    // Longer than the panel's room for it, its first word longer than the narrowest card.
+    const name = 'how_the_women_whom_we_met_among_the_mountains remember that warm May morning';
+    await inDocument(page, language, name, async () => {
+      const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+      const items = panel.getByTestId('doc-extract-item');
+      const cards = page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`);
+      const film = longestFilmStyle(language);
+      for (const [nth, kind] of SETTING_KINDS.entries()) {
+        const called = nth % 2 === 0 ? film.name : UNBROKEN_STYLE;
+        await withStyle(page, nth % 2 === 0 ? { presetId: film.id } : { name: called });
+        // A filled and an empty one with short values, and the two with a word longer than its cell.
+        await answerExtract(page, [[...filledAndEmpty(kind), ...filledAndEmpty(kind, LONG_WORD)]]);
         await visibleSpace(page).getByTestId(`doc-rail-extract-${kind}`).click();
-        const cards = panel.getByTestId('doc-extract-item');
-        await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(1);
-        for (const [window, least, most] of [[1280, 560, 560], [1000, 304, 340]] as const) {
-          await page.setViewportSize({ width: window, height: 950 });
-          await expect.poll(async () => { const { width } = (await panel.boundingBox())!; return width >= least && width <= most; }).toBe(true);
-          for (const [at, which] of ['filled', 'empty'].entries()) {
-            const fields = await fieldsShown(cards.nth(at), language, kind);
-            expect.soft(fields.wrong, `${which} ${kind} in ${String(least)} px`).toEqual([]);
-            if (least === 560 && KEEP_THEIR_COLUMN.includes(language)) expect.soft([...new Set(fields.valueStarts)], `where the values of a ${which} ${kind} start`).toEqual([70]);
+        await expect(items).toHaveCount(4);
+        await expect(panel.getByTestId('doc-extract-style')).toContainText(called);
+        await expect(panel.getByTestId('doc-extract-insert')).toBeEnabled();
+        for (const [window, least, most] of WINDOWS) {
+          await page.setViewportSize({ width: window, height: TALL });
+          await expect.poll(async () => { const { width } = (await panel.boundingBox())!; return width >= least && width <= most; }, { intervals: [50] }).toBe(true);
+          expect.soft(await wordsAstray(panel, [name, called]), `the ${kind} panel at ${String(least)} px`).toEqual([]);
+          for (const at of [0, 1, 2, 3]) {
+            const fields = await fieldsShown(items.nth(at), language, kind);
+            expect.soft(fields.wrong, `item ${String(at)}, a ${kind}, at ${String(least)} px`).toEqual([]);
+            if (least === 560 && KEEP_THEIR_COLUMN.includes(language)) expect.soft([...new Set(fields.valueStarts)], `where the values of item ${String(at)}, a ${kind}, start`).toEqual([70]);
           }
         }
         await page.setViewportSize({ width: 1280, height: 950 });
+        if (nth === 0) {
+          const shown = await shownOf(panel.getByText(name, { exact: true }));
+          expect.soft(shown.box, 'the document\'s name shows').toBeGreaterThan(0);
+          expect.soft(shown.box, `the document's name is cut short of its ${String(shown.words)} px`).toBeLessThan(shown.words);
+        }
+        await panel.getByTestId('doc-extract-insert').click();
+        await page.getByTestId('doc-extract-insert-here').click();
+        await expect(panel).toHaveCount(0);
+        await expect(cards).toHaveCount(4 * (nth + 1));
+        await expect(cards.last().getByTestId('doc-card-foot').getByText(called, { exact: true })).toHaveCount(2);
+      }
+
+      // With no panel over it the body is wider than one at the full width, and as wide as the panel was at the others.
+      for (const [window, least, most] of WINDOWS) {
+        await page.setViewportSize({ width: window, height: 950 });
+        await expect.poll(async () => { const { width } = (await cards.first().boundingBox())!; return width >= least && (least === 560 || width <= most); }, { intervals: [50] }).toBe(true);
+        expect.soft(await wordsAstray(cards), `the cards at ${String(least)} px`).toEqual([]);
       }
     });
   });
 
-  test(`the extract panel's top row keeps a short document name whole and its words clear of the close button in a narrow body, in ${language} (inner#2466)`, async ({ page }) => {
+  test(`the extract panel keeps a short document name whole, its words clear of its buttons and a long style name in place in a narrow body, in ${language} (inner#2466)`, async ({ page }) => {
     const name = 'Act 200';
     await inDocument(page, language, name, async () => {
       // The body narrows as a user narrows it: the Agent column dragged wider, the comments open beside the text.
@@ -469,40 +495,34 @@ for (const language of INTERFACE_LOCALE_CODES) {
       const width = (await panel.boundingBox())!.width;
       expect(width).toBeGreaterThanOrEqual(304);
       expect(width).toBeLessThanOrEqual(340);
-      expect.soft(await buttonsOutside(panel)).toEqual([]);
+      expect.soft(await wordsAstray(panel)).toEqual([]);
 
       const row = panel.locator(':scope > :has([data-testid="doc-extract-close"])');
       const shown = await shownOf(row.getByText(name, { exact: true }));
       expect(shown.words).toBeGreaterThan(0);
       // Less than a pixel short already draws the dots, which the rounded clientWidth and scrollWidth do not show.
       expect.soft(shown.box, `the name shows ${String(shown.box)} of its ${String(shown.words)} px`).toBeGreaterThanOrEqual(shown.words - 0.1);
-      expect.soft(await wordsAstray(row, 'doc-extract-close')).toEqual([]);
 
       const film = longestFilmStyle(language);
       const styleButton = panel.getByTestId('doc-extract-style');
-      for (const called of ['Noir', LONGEST_OWN_STYLE, film.name]) {
+      for (const called of ['Noir', LONGEST_OWN_STYLE, film.name, UNBROKEN_STYLE]) {
         await withStyle(page, called === film.name ? { presetId: film.id } : { name: called });
         await expect(styleButton).toContainText(called);
-        expect.soft(await styleButtonWrong(panel), `the button with "${called}"`).toEqual([]);
+        expect.soft(await styleButtonWrong(panel, called === LONGEST_OWN_STYLE || called === UNBROKEN_STYLE), `the button with "${called}"`).toEqual([]);
         if (called === 'Noir') {
           const short = await shownOf(styleButton.getByText(called, { exact: true }));
           expect.soft(short.box, 'a short name shows whole').toBeGreaterThanOrEqual(short.words - 0.1);
         }
       }
 
-      // The card takes the film style's name with it into the body, as narrow as the panel was.
-      await panel.getByTestId('doc-extract-insert').click();
-      await page.getByTestId('doc-extract-insert-here').click();
-      const foot = visibleSpace(page).getByTestId('doc-card-foot');
-      await expect(foot.getByText(film.name, { exact: true })).toHaveCount(2);
-      for (const comments of ['open', 'closed']) {
-        if (comments === 'closed') {
-          await visibleSpace(page).getByTestId('doc-comment-rail-close').click();
-          await expect(visibleSpace(page).getByTestId('doc-comment-rail')).toHaveCount(0);
-        }
-        const footWidth = (await foot.boundingBox())!.width;
-        expect.soft(await wordsAstray(foot, 'doc-card-copy'), `the foot of the card at ${String(footWidth)} px`).toEqual([]);
-      }
+      // The menu has room to wrap the name the button cuts.
+      await styleButton.click();
+      const choices = page.getByRole('menuitem');
+      await expect(choices.filter({ hasText: UNBROKEN_STYLE })).toBeVisible();
+      await page.getByRole('menu').evaluate(async (menu) => { await Promise.all(menu.getAnimations().map((one) => one.finished)); });
+      expect.soft(await wordsAstray(choices), 'the choices of the style menu').toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
     });
   });
 }

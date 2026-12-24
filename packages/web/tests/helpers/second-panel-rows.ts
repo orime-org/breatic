@@ -36,11 +36,13 @@ export async function rowNamesWhole(page: Page, rows: readonly Locator[]): Promi
         return {
           name: name.textContent ?? '',
           missing: Math.max(0, words.width - name.getBoundingClientRect().width),
+          value: beside.width,
           covers: Math.max(0, rtl ? beside.right - words.left : words.right - beside.left),
           toChevron: Math.round(rtl ? beside.left - after.right : after.left - beside.right),
         };
       });
       expect.soft(read.missing, `px missing from "${read.name}" in ${language}`).toBeLessThan(0.1);
+      expect.soft(read.value, `px the value of "${read.name}" has in ${language}`).toBeGreaterThan(0);
       expect.soft(read.covers, `px "${read.name}" covers of its value in ${language}`).toBe(0);
       expect.soft(read.toChevron, `from the value of "${read.name}" to the row's end in ${language}`).toBeLessThanOrEqual(VALUE_TO_CHEVRON);
     }

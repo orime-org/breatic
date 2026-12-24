@@ -116,7 +116,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
             {styles.styles.map((entry) => (
               <DropdownMenuItem key={entry.stored.id} onSelect={() => dispatch({ type: 'style', styleId: entry.stored.id })}>
                 <span className='flex min-w-0 flex-col'>
-                  <span><bdi>{entry.name}</bdi></span>
+                  <span className='wrap-anywhere'><bdi>{entry.name}</bdi></span>
                   <span dir='auto' className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
                 </span>
               </DropdownMenuItem>
@@ -270,7 +270,7 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
           <span key={field} className='flex gap-1.5'>
             <span className='w-min min-w-16 shrink-0 text-muted-foreground'>{label(field)}</span>
             {value === '' ? (
-              <span className='text-muted-foreground'>
+              <span className='min-w-0 break-words text-muted-foreground'>
                 <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
                 {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
               </span>

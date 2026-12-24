@@ -40,7 +40,7 @@ export function ProposedSettingCard({ card, projectId }: ProposedSettingCardProp
     <div data-testid='doc-proposal-setting-card' className='overflow-hidden rounded-chrome border border-border text-xs'>
       <div className='flex flex-wrap items-center gap-x-2 border-b border-border px-2 py-1 text-2xs text-muted-foreground'>
         <span className='font-medium text-foreground'>{t(`spaces.document.settings.kind.${card.kind}`)}</span>
-        {sourceText === null ? null : <span>{sourceText}</span>}
+        {sourceText === null ? null : <span className='min-w-0 wrap-anywhere'>{sourceText}</span>}
         {missing === 0 ? null : <span className='font-medium text-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</span>}
       </div>
       <div className='px-2 pb-1 pt-1.5 text-sm font-medium text-foreground'><bdi>{card.item.name}</bdi></div>

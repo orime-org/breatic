@@ -224,9 +224,9 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
   const missing = Object.entries(fields).filter(([key, field]) => key !== 'name' && field.text.trim() === '').length;
   const sourceText = cardSourceText(scenes, source);
   return (
-    <div className='doc-card-head flex items-center gap-2 text-xs text-muted-foreground' data-testid='doc-card-head'>
+    <div className='doc-card-head flex flex-wrap items-center gap-2 text-xs text-muted-foreground' data-testid='doc-card-head'>
       <Tag style={{ background: `var(--color-palette-${KIND_HUE[kind]}-bg)`, color: `var(--color-palette-${KIND_HUE[kind]})` }}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
-      {sourceText === null ? null : <span>{sourceText}</span>}
+      {sourceText === null ? null : <span className='min-w-0 wrap-anywhere'>{sourceText}</span>}
       {missing > 0 ? (
         <Tag className='bg-status-warning-bg text-status-warning-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</Tag>
       ) : null}
@@ -273,7 +273,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Tag className='whitespace-normal bg-status-selected-bg text-status-selected-foreground'><bdi>{styleName}</bdi></Tag>
+                <Tag className='whitespace-normal wrap-anywhere bg-status-selected-bg text-status-selected-foreground'><bdi>{styleName}</bdi></Tag>
               </TooltipTrigger>
               <TooltipContent dir='auto' className='max-w-xs'>{styleText}</TooltipContent>
             </Tooltip>
@@ -285,7 +285,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
         <div className='mb-1 flex flex-wrap items-center gap-2 text-muted-foreground'>
           <span>{t('spaces.document.settings.prompt')}</span>
           {styleName === '' ? null : (
-            <Tag className='whitespace-normal bg-status-selected-bg text-status-selected-foreground'>{withNames(t, 'spaces.document.settings.promptStyle', { style: styleName })}</Tag>
+            <Tag className='whitespace-normal wrap-anywhere bg-status-selected-bg text-status-selected-foreground'>{withNames(t, 'spaces.document.settings.promptStyle', { style: styleName })}</Tag>
           )}
           <Button variant='ghost' size='compact' className='ms-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
             <Copy className='size-3.5' />
@@ -324,7 +324,7 @@ function FieldHead({ field, value }: { field: CardFieldKey; value: CardField }):
   if (field === 'name') return null;
   const missing = value.text.trim() === '';
   return (
-    <div className='flex items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head' data-card-missing={missing ? '' : undefined}>
+    <div className='flex flex-wrap items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head' data-card-missing={missing ? '' : undefined}>
       <span>{t(`spaces.document.settings.field.${field}`)}</span>
       {missing ? <Tag className='bg-status-warning-bg py-0 text-status-warning-foreground'>{t('spaces.document.settings.missing')}</Tag> : null}
     </div>
