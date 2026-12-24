@@ -181,7 +181,10 @@ test('Replace gives a text node another one\'s words, keeps its edge and @ chip,
   const g = await addNode('image', { x: 700, y: 0 });
   await connect(a, g);
   const prompt = await mentionUpstream(g);
+  // The prompt box takes Escape itself, so the press comes from a button of the panel.
+  await page.getByTestId('generate-exit').focus();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('generate-exit')).toBeVisible();
 
   await replace(a, b);
 
