@@ -12,6 +12,8 @@ import { NODE_NAME_PREFIXES, miniToolOptionKey, miniToolVariantKey, nodeNamePref
 import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 const LOCALES = INTERFACE_LOCALE_CODES;
+/** Every catalog, read once: a test asks for hundreds of leaves. */
+const CATALOGS = new Map<string, unknown>(LOCALES.map((lang) => [lang, JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), "utf8"))]));
 
 /**
  * One catalog's leaf at a dotted key.
@@ -20,7 +22,7 @@ const LOCALES = INTERFACE_LOCALE_CODES;
  * @returns The leaf, or undefined.
  */
 function leaf(lang: string, key: string): string | undefined {
-  let at: unknown = JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), "utf8"));
+  let at = CATALOGS.get(lang);
   for (const part of key.split(".")) at = at !== null && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined;
   return typeof at === "string" ? at : undefined;
 }
