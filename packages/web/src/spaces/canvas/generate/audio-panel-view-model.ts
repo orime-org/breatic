@@ -84,7 +84,7 @@ export interface AudioPanelViewModel {
   outputsPerRun: number | undefined;
   /** Whether the target node is still on the board — gates execute. */
   nodeExists: boolean;
-  /** Whether this run sends the prompt (`promptTaken`): the style box is asked for and read only then, and, beside a lyrics box, drawn only then. */
+  /** Whether this run sends the prompt (`promptTaken`): the prompt box is asked for, read and drawn only then; with no lyrics box, a notice stands in its place. */
   promptRequired: boolean;
   /** Whether the active model takes a prompt at all, which the reference rail reads. */
   takesPrompt: boolean;

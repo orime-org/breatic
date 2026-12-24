@@ -70,6 +70,9 @@ describe("inputRefusalText", () => {
     for (const [code, sentence] of [
       ["en", "Chatterbox takes at most 40 seconds of the recording per call."],
       ["zh-CN", "Chatterbox 每次调用的原录音最长 40 秒。"],
+      ["zh-TW", "Chatterbox 每次呼叫的原錄音最長 40 秒。"],
+      ["ja", "Chatterbox の元の録音は 1 回の呼び出しあたり最大 40 秒です。"],
+      ["ko", "Chatterbox의 원본 녹음은(는) 호출당 최대 40초입니다."],
     ] as const) {
       resetLocales();
       setLocaleMessages(code, catalog(code));

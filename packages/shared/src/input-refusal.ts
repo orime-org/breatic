@@ -17,7 +17,7 @@ export type InputRefusalShape =
   | { readonly param: string; readonly value: unknown }
   | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape };
 
-/** The params a limit can be on that have a name of their own; any other reads as the text. */
+/** The params a limit can be on that have a name of their own; any other is named by its kind: the video or the audio for a length in seconds, else the text. */
 const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "style", "source_audio"]);
 
 /**

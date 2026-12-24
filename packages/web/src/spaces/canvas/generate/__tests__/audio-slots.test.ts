@@ -111,7 +111,7 @@ describe('allSlotSpecs', () => {
 describe('the audio slots', () => {
   const ALL = Object.keys(AUDIO_SLOTS) as AudioSlot[];
 
-  it('reads each under the name its vendor gives the field', () => {
+  it('reads each under the catalog param it is sent as', () => {
     expect(Object.fromEntries(ALL.map((slot) => [slot, AUDIO_SLOTS[slot].param]))).toEqual({
       sourceRecording: 'source_audio',
       refAudio: 'audio',

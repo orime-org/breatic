@@ -5115,7 +5115,7 @@ models:
       strengths: "Resemble AI's Chatterbox converts recorded speech into a different voice and keeps the original spoken content. WaveSpeed suggests it for AI dubbing, narration and character voices, and for comparing different voices on the same recorded line. The result is a WAV file."
       limits: "Up to 40 seconds of recorded speech per request; longer recordings must be split at natural pauses, with the same voice sample for every part. It takes no text: it converts the speech already in the recording. Resemble AI puts an inaudible watermark in every result."
       inputs:
-        source_audio: "The performance to convert: up to 40 seconds of recorded speech. Its words, timing and delivery are kept, and only the voice changes."
+        source_audio: "The performance to convert: up to 40 seconds of recorded speech. Its spoken content is kept and the voice changes."
         audio: "The voice to change it to: a clear sample of someone speaking. Left out, the result speaks in the model's built-in voice."
       prompt: "Takes no prompt: the only inputs are the recording to convert and the voice sample."
       sources:
