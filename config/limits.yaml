@@ -98,8 +98,9 @@ request_body_linger_seconds: 30
 server_shutdown_deadline_ms: 4000
 
 # server_request_drain_ms: how much of that deadline the server waits for the
-#   requests in progress to be answered; one still open then is answered 503,
-#   and the rest of the shutdown keeps the remaining time (inner#2057).
+#   requests in progress to be answered; one still open then is cut off when
+#   the process exits. The rest of the shutdown keeps the remaining time
+#   (inner#2057).
 server_request_drain_ms: 2000
 
 # Account management pages and complete effective-tier candidate scans.

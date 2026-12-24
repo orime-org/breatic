@@ -17,7 +17,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import * as Sentry from "@sentry/node";
 import { authService } from "@server/modules";
-import { AccountAccessError, getRedis, logger, readSessionIdentity, registerAccountConsumer, type AccountConsumer, type AccountIdentity, type AccountStopCause } from "@breatic/core";
+import { AccountAccessError, getRedis, logger, readSessionIdentity, registerAccountConsumer, type AccountConsumer, type AccountIdentity, type AccountStopCause, UnavailableError } from "@breatic/core";
 import { t, type MembershipTier } from "@breatic/shared";
 import { readSessionCookie } from "@server/middleware/session-cookie.js";
 
@@ -71,16 +71,6 @@ function refused(c: Context<{ Variables: AuthVariables }>, reason: AccountAccess
   return c.json({ error: { code: 401, reason, message: t(reason === "account_frozen" ? "server.auth.account_frozen" : "server.auth.session_ended") } }, 401);
 }
 
-/**
- * Answer a request whose own lease was interrupted: the session is fine, this service is not.
- * @param c - The authenticated request context.
- * @returns The translated 503.
- */
-function unavailable(c: Context<{ Variables: AuthVariables }>): Response {
-  logger.warn({ path: c.req.path }, "request_interrupted");
-  return c.json({ error: { code: 503, reason: "interrupted", message: t("server.error.unavailable") } }, 503);
-}
-
 /** Ordinary authenticated requests still being answered, each resolved once its body has been sent. */
 const openRequests = new Set<Promise<void>>();
 
@@ -88,7 +78,7 @@ const openRequests = new Set<Promise<void>>();
  * Wait at shutdown for the requests in progress, so each gets its own answer
  * before the account consumers and the pools it uses are closed. An event
  * stream is not one of them: its own consumer ends it.
- * @param limitMs - The longest to wait; what is still open then is answered 503.
+ * @param limitMs - The longest to wait; what is still open then is cut off when the process exits.
  * @returns Once every open request has been answered or the limit passed.
  */
 export async function settleOpenRequests(limitMs: number): Promise<void> {
@@ -117,7 +107,7 @@ function protectBody(response: Response, consumer: AccountConsumer, onError: (er
   async function stop(): Promise<void> {
     if (ended) return;
     ended = true;
-    controller.error(new Error(t("server.auth.session_ended")));
+    controller.error(new Error("Response stopped with its account consumer"));
     try { await reader.cancel(); }
     catch (error) { onError(error); }
     finally { await consumer.release(); }
@@ -155,6 +145,7 @@ function protectBody(response: Response, consumer: AccountConsumer, onError: (er
  * @param c - The Hono request context; the resolved user (id, email, membershipTier, locale) is set on it.
  * @param next - The downstream handler, invoked only when authentication succeeds.
  * @returns A 401 JSON response when the session cookie is missing or expired; otherwise nothing (control passes to `next`).
+ * @throws {UnavailableError} When this service, not the session, stopped the request.
  */
 export const requireAuth: MiddlewareHandler<{
   Variables: AuthVariables;
@@ -219,8 +210,10 @@ export const requireAuth: MiddlewareHandler<{
     }
     if (!consumer.isActive()) {
       await c.res.body?.cancel();
-      c.res = unavailable(c);
-      return;
+      // The error answer keeps the headers already set, and this one would tell the page its press has its final answer.
+      c.res.headers.delete("Idempotency-Status");
+      logger.warn({ path: c.req.path }, "request_interrupted");
+      throw new UnavailableError(t("server.error.unavailable"), "interrupted");
     }
     if (c.res.body !== null) {
       const protectedBody = protectBody(c.res, consumer, (error) => logger.error({ err: error, userId: identity.userId, path: c.req.path }, "account_response_failed"));

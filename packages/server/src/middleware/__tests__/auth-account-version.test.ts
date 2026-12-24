@@ -31,6 +31,8 @@ function app(): Hono<{ Variables: Variables }> {
   found.get("/identity", requireAuth, (c) => c.json({ identity: c.get("accountIdentity") }));
   found.get("/changed", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return c.json({ secret: "after-freeze" }); });
   found.get("/interrupted", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); void mocks.input!.stop("interrupted"); return c.json({ secret: "finished" }); });
+  found.post("/interrupted-press", requireAuth, async (c, next) => { await next(); c.res.headers.set("Idempotency-Status", "done"); }, (c) => { mocks.isActive.mockReturnValue(false); return c.json({ task: "created" }, 201); });
+  found.get("/long", requireAuth, () => new Response(new ReadableStream()));
   found.get("/stopped", requireAuth, (c) => { void mocks.input!.stop("access_ended"); return c.json({ secret: "after-freeze" }); });
   found.get("/slow", requireAuth, async (c) => { await mocks.slow; return c.json({ saved: true }); });
   found.get("/events", requireAuth, () => new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream" } }));
@@ -69,6 +71,18 @@ describe("authenticated response identity", () => {
     const response = await app().request("/interrupted");
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: { code: 503, reason: "interrupted", message: "The service is unavailable right now. Please try again shortly." } });
+    expect(mocks.release.mock.calls).toEqual([[]]);
+  });
+  it("does not call an interrupted answer the press's final one, so the page asks again with the same key", async () => {
+    const response = await app().request("/interrupted-press", { method: "POST" });
+    expect(response.status).toBe(503);
+    expect(response.headers.has("Idempotency-Status")).toBe(false);
+  });
+  it("breaks off a body being sent without calling the session ended", async () => {
+    const response = await app().request("/long");
+    const reading = response.text();
+    void mocks.input!.stop("interrupted");
+    await expect(reading).rejects.toThrow("Response stopped with its account consumer");
     expect(mocks.release.mock.calls).toEqual([[]]);
   });
   it("answers that the session ended when account control stopped the request", async () => {

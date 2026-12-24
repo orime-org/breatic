@@ -22,7 +22,6 @@ import {
   adsConversionIgnoredKeys,
   closeDb,
   startAccountConsumers,
-  closeAccountConsumers,
   flushServerAnalytics,
   initServerAnalytics,
   closeRedis,
@@ -49,9 +48,9 @@ import { startMaintenanceLoop } from "@server/modules/maintenance/maintenance-lo
 import { renderMetrics } from "@server/infra/metrics.js";
 import { startLifecycleRelay } from "@server/modules/project/lifecycle-relay.js";
 import { startCommerceRelay } from "@server/modules/commerce/commerce-relay.js";
-import { settleAfterReply, pendingAfterReply } from "@server/utils/after-reply.js";
-import { getServerRequestDrainMs, getServerShutdownDeadlineMs } from "@server/config/limits.js";
-import { settleOpenRequests } from "@server/middleware/auth.js";
+import { pendingAfterReply } from "@server/utils/after-reply.js";
+import { getServerShutdownDeadlineMs } from "@server/config/limits.js";
+import { settleAccountWork } from "@server/shutdown.js";
 import { markShuttingDown } from "@server/agent/shutdown-flag.js";
 import { closeChatSubscriberRedis, getChatSubscriberRedis } from "@server/agent/run-stream.js";
 import { serverHealthChecks, serverHealthInfo } from "@server/health-checks.js";
@@ -367,8 +366,8 @@ async function shutdown(signal: string): Promise<void> {
   // early is the explicit signal to the LB "rotate me out".
   await health.stop();
   await runGracefulShutdown({
-    // Close the HTTP socket up front (in-flight requests finish within the
-    // deadline), then drain the relay + pools concurrently and bounded.
+    // Close the HTTP socket up front (in-flight requests get up to
+    // `server_request_drain_ms`), then drain the relay + pools concurrently and bounded.
     releaseListenSocket: () => {
       server.close();
       internalServer?.close();
@@ -385,14 +384,7 @@ async function shutdown(signal: string): Promise<void> {
       () =>
         maintenanceLoop
           .stop()
-          .then(async () => {
-            await settleOpenRequests(getServerRequestDrainMs());
-            await closeAccountConsumers().catch((error: unknown) => logger.error({ err: error }, "account_consumer_shutdown_failed"));
-            // Freeze-detached accepted uploads still own inbox waiters after the
-            // Agent run ended; drain their tracked finalizers before closing it.
-            await settleAfterReply();
-            await getCompletionInbox().stop().catch((error: unknown) => logger.error({ err: error }, "completion_inbox_shutdown_failed"));
-          })
+          .then(settleAccountWork)
           .then(() => Promise.allSettled([flushServerAnalytics(), closeDb(), closeRedis(), closeQueues(), closeChatSubscriberRedis()])),
     ],
     deadlineMs: getServerShutdownDeadlineMs(),
