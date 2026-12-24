@@ -42,7 +42,7 @@ let store: StoreApi<RecordingView>;
 function open(recording: Partial<RecordingState>, view: Partial<RecordingView> = {}, content = ''): void {
   store = createStore<RecordingView>(() => ({
     recording: { ...initialRecording({ micId: 'mic-a', denoise: true }), ...recording },
-    stream: streamOf('Desk mic'), microphones: [{ id: 'mic-a', label: 'Desk mic' }, { id: 'mic-b', label: 'Headset' }], maxSeconds: 600, take: null, url: null, ...view,
+    stream: streamOf('Desk mic'), microphones: [{ id: 'mic-a', label: 'Desk mic' }, { id: 'mic-b', label: 'Headset' }], chosen: null, maxSeconds: 600, take: null, url: null, ...view,
   }));
   fake.controller = { store, ...press };
   session().openRecordPanel('n1');
@@ -124,6 +124,18 @@ describe('the list of microphones', () => {
 });
 
 describe('a microphone that cannot be opened', () => {
+  it('keeps to the one that is open while the one the user chose is back but not opened', () => {
+    open({ phase: 'recording' }, { stream: streamOf(''), chosen: 'mic-b' });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
+  });
+
+  it('shows the one the user chose as the one that would not open, and the last one in use while that is away', () => {
+    open({ phase: 'blocked', reason: 'unavailable' }, { stream: null, chosen: 'mic-b' });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Headset');
+    act(() => store.setState({ microphones: [{ id: 'mic-a', label: 'Desk mic' }] }));
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
+  });
+
   it.each([
     [undefined, words.deniedWeb],
     [{ platform: 'darwin', productName: 'Acme' }, words.deniedMac.replaceAll('{product}', 'Acme')],

@@ -32,6 +32,8 @@ export interface RecordingView {
   /** The open microphone, from when it is allowed until the recording ends. */
   stream: MediaStream | null;
   microphones: Microphone[];
+  /** The microphone the user chose, kept while it is away and another answers; null for the browser's own choice. */
+  chosen: string | null;
   /** The longest recording in seconds; null until the server has said. */
   maxSeconds: number | null;
   take: RecordingTake | null;
@@ -95,14 +97,13 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     recording: initialRecording({ micId: saved.recordingMicId, denoise: saved.recordingDenoise }),
     stream: null,
     microphones: [],
+    chosen: saved.recordingMicId,
     maxSeconds: null,
     take: null,
     url: null,
   }));
   /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
   let asked = 0;
-  /** The microphone the user chose, kept while it is away and another answers; null for the browser's own choice. */
-  let chosen = saved.recordingMicId;
   /** The name the microphone was last opened again for; null once the open one is the one that should be in use. */
   let followed: string | null = null;
   /** How often a microphone was asked for since the user last asked for one or the list last changed; one that ends by itself after the second is not asked for again. */
@@ -169,7 +170,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   const readMicrophones = (): void => {
     void listMicrophones().then((microphones) => {
       store.setState({ microphones });
-      const { stream, recording: { micId } } = store.getState();
+      const { stream, chosen, recording: { micId } } = store.getState();
       const open = stream?.getAudioTracks()[0]?.label;
       const wanted = microphones.find(({ id }) => id === chosen) ?? microphones.find(({ id }) => id === micId);
       if (phase() !== 'ready' || !open || !wanted?.label) return;
@@ -200,7 +201,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     asked += 1;
     const mine = asked;
     asks += 1;
-    const { micId: last, denoise } = store.getState().recording;
+    const { chosen, recording: { micId: last, denoise } } = store.getState();
     const micId = chosen ?? last;
     /**
      * Whether this ask is still the one waited for.
@@ -345,8 +346,9 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     retry: () => askAnew({ type: 'retry' }),
     setMicrophone: (micId) => {
       writeUserPreference(userId, { recordingMicId: micId });
-      chosen = micId;
-      askAnew({ type: 'device', micId });
+      store.setState({ chosen: micId });
+      // The one open already stays open.
+      if (phase() !== 'ready' || store.getState().recording.micId !== micId) askAnew({ type: 'device', micId });
     },
     setDenoise: (on) => {
       writeUserPreference(userId, { recordingDenoise: on });

@@ -231,7 +231,9 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
   const userId = useCurrentUserStore((s) => s.user?.id);
   const session = useCanvasSessionStore();
   const [controller] = React.useState<RecordingController>(() => recordingControllerOf(session, { projectId, spaceId, nodeId, userId }));
-  const { recording, stream, microphones, maxSeconds, take, url } = useStore(controller.store);
+  const { recording, stream, microphones, chosen, maxSeconds, take, url } = useStore(controller.store);
+  // With none open, the one asked for: the user's choice while it is there.
+  const micId = stream === null && microphones.some(({ id }) => id === chosen) ? chosen : recording.micId;
   const { phase, reason, note } = recording;
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   // A node pick or the note tool takes the press first.
@@ -257,7 +259,7 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
         <div className='flex flex-col gap-2.5 px-3 pb-2.5'>
           {/* Another microphone may open where this one does not. */}
           {setup || live || (reason === 'unavailable' && microphones.length > 0) ? (
-            <MicrophonePicker microphones={microphones} value={recording.micId} openName={stream?.getAudioTracks()[0]?.label ?? ''} disabled={phase !== 'ready' && phase !== 'blocked'} onPick={controller.setMicrophone} />
+            <MicrophonePicker microphones={microphones} value={micId} openName={stream?.getAudioTracks()[0]?.label ?? ''} disabled={phase !== 'ready' && phase !== 'blocked'} onPick={controller.setMicrophone} />
           ) : null}
           {phase === 'blocked' && reason !== null ? <Blocked reason={reason} /> : null}
           {setup || live ? (

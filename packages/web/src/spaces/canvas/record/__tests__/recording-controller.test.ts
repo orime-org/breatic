@@ -465,6 +465,20 @@ describe('microphones that come and go while the panel is open', () => {
     expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'mic-b', denoise: false });
   });
 
+  it('leaves the one in use open when it is chosen again, and remembers a stand-in chosen that way', async () => {
+    writeUserPreference('u1', { recordingMicId: 'mic-b' });
+    list = [defaultIs('Desk')];
+    open();
+    await settle();
+    controller.setMicrophone('default');
+    expect(phase()).toBe('ready');
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    expect(readUserPreferences('u1').recordingMicId).toBe('default');
+    await change(defaultIs('Desk'), { id: 'mic-b', label: 'Headset' });
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Desk', held: 1 });
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+  });
+
   it('stays on the one that is open when noise reduction is switched and the user chose none', async () => {
     const [first, second] = [{ id: 'mic-a', label: 'Usb' }, { id: 'mic-b', label: 'Desk' }];
     list = [first, second];
