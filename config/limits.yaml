@@ -97,6 +97,13 @@ request_body_linger_seconds: 30
 #   mail -- before it closes its database and Redis pools anyway (inner#1717).
 server_shutdown_deadline_ms: 4000
 
+# server_request_drain_ms: how much of that deadline the server waits for the
+#   requests in progress to be answered. After it the account consumers are
+#   stopped: an answer still being sent is broken off, and a request that
+#   finishes later gets a 503. The rest of the shutdown keeps the remaining
+#   time (inner#2057).
+server_request_drain_ms: 2000
+
 # Account management pages and complete effective-tier candidate scans.
 account_management_page_size: 25
 account_management_scan_batch: 100

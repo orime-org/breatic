@@ -1883,6 +1883,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.error.project_copying": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "server.error.rate_limited": { excluded: REASONS.SAYS_TRY_AGAIN },
   "server.error.transfer_invalid": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "server.error.unavailable": { excluded: REASONS.SAYS_TRY_AGAIN },
   "server.error.upload_too_large": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.error.validation": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.idempotency.in_progress": { excluded: REASONS.SAYS_WHAT_HAPPENED },

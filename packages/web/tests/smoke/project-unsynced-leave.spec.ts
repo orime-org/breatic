@@ -266,7 +266,7 @@ test('a real pending Document upload keeps refresh and browser leave protected',
       transfer.items.add(new File([bytes], 'held.png', { type: 'image/png' }));
       element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
     });
-    const placeholder = editor.locator('[data-phase="uploading"]');
+    const placeholder = editor.locator('[data-testid="doc-pending-media"][data-status="uploading"]');
     await expect(placeholder).toBeVisible();
     await synced(page, item);
     await contentState(page, item, false);
@@ -281,7 +281,7 @@ test('a real pending Document upload keeps refresh and browser leave protected',
       return event.defaultPrevented;
     })).toBe(true);
     release();
-    await expect(editor.locator('[data-phase="failed"]')).toBeVisible();
+    await expect(editor.getByTestId('doc-pending-failure')).toBeVisible();
     await contentState(page, item, true);
     await synced(page, item);
     expect(await page.evaluate(() => {

@@ -19,7 +19,7 @@ describe("Agent SSE output ownership", () => {
     mocks.register.mockImplementationOnce(async (registered: AccountConsumerInput) => { input = registered; return { isActive: () => true, release: mocks.release }; });
     const reader = (await guardAgentOutput(new ReadableStream<string>({ cancel }), identity)).getReader();
     await reader.cancel();
-    await input.stop();
+    await input.stop("access_ended");
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(mocks.release).toHaveBeenCalledTimes(1);
   });
@@ -57,7 +57,7 @@ describe("Agent SSE output ownership", () => {
     const cancel = vi.fn();
     const source = new ReadableStream<string>({ cancel });
     mocks.register.mockImplementationOnce(async (input: AccountConsumerInput) => {
-      mocks.active = false; await input.stop();
+      mocks.active = false; await input.stop("access_ended");
       return { isActive: () => false, release: mocks.release };
     });
     const guarded = await guardAgentOutput(source, identity);

@@ -90,9 +90,10 @@ export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTr
 /**
  * A line saying how a turn ended.
  *
- * It says what happened and stops there. Asking for another answer is typing
- * another message, which the composer below is already for, and this panel is
- * built around that one move.
+ * It says what happened and, for a failed turn, what the user can do next. It
+ * draws no button: asking for another answer is typing another message, which
+ * the composer below is already for, and this panel is built around that one
+ * move.
  *
  * A reply with nothing in it is told apart from a turn waiting on an answer
  * by what the server put on it, never by reading the tool names -- which
