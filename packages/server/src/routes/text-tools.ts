@@ -161,8 +161,8 @@ textTools.post(
      * @param err - The original diagnostic cause.
      */
     const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool }, "text_tool_consumer_failed"); };
-    // A freeze or a shutdown closes the output, which stops the model run the same as a departure; the account runtime
-    // acknowledges the freeze once the run has been read to its end and charged.
+    // A freeze, a shutdown or a lost lease closes the output, which stops the model run the same as a departure; the
+    // account runtime acknowledges a freeze once the run has been read to its end and charged.
     const halt = new AbortController();
     let drained!: () => void;
     const done = new Promise<void>((resolve) => { drained = resolve; });
@@ -184,7 +184,7 @@ textTools.post(
       if (halt.signal.aborted) close();
       else halt.signal.addEventListener("abort", close, { once: true });
       /**
-       * Send one frame unless the account is frozen; the run is still read to its end, charged and logged.
+       * Send one frame unless the account consumer has stopped; the run is still read to its end, charged and logged.
        * @param name - The event name.
        * @param data - Its payload.
        * @returns When the frame is written or skipped.
