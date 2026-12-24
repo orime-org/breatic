@@ -207,6 +207,15 @@ describe('what a held recording stops', () => {
     expect(toast.warning).toHaveBeenCalledWith(en.canvas.record.held, expect.anything());
   });
 
+  it.each(['unsaved', 'using'] as const)('says another node is busy on its own account when that one is deleted (%s)', async (hold) => {
+    mount();
+    recordOnNode(hold);
+    act(() => useSpaceOperationsStore.getState().register(SID, 'img'));
+    choose('img', 'node-menu-delete');
+    await act(async () => { await Promise.resolve(); });
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(en.canvas.gate.handling, expect.anything());
+  });
+
   it('says the recording is on its way into the node once Use was pressed', async () => {
     mount();
     recordOnNode('using');

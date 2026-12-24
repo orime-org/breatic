@@ -663,9 +663,9 @@ function CanvasSpaceInner({
   const warnBlockedDeletion = React.useCallback((reason: NodeGateReason, asked: readonly { id: string }[]): void => {
     const { recordingHold, panelHostId: host } = sessionStore.getState();
     // Deleting a Group names its members too.
-    const recording = reason === 'handling' && recordingHold !== 'none' && asked.some((node) => node.id === host);
-    if (recording && recordingHold === 'using') warnRecordingInUse();
-    else warnNodeGate(t(recording ? 'canvas.record.held' : NODE_GATE_TOAST_KEY[reason]));
+    const hold = reason === 'handling' && asked.some((node) => node.id === host) ? recordingHold : 'none';
+    if (hold === 'using') warnRecordingInUse();
+    else warnNodeGate(t(hold === 'none' ? NODE_GATE_TOAST_KEY[reason] : 'canvas.record.held'));
   }, [sessionStore, t]);
   const flowNodes = useStoreOf(graphStore, (s) => s.flowNodes);
   const setFlowNodes = useStoreOf(graphStore, (s) => s.setFlowNodes);
