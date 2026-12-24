@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountConsumerInput } from "@breatic/core";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "00000000-0000-4000-8000-000000002264", email: "actor@example.test", membershipTier: "base", locale: "en" },
   identity: vi.fn(), register: vi.fn(), release: vi.fn(), isActive: vi.fn(), userById: vi.fn(), userByToken: vi.fn(),
-  input: null as AccountConsumerInput | null, slow: Promise.resolve(),
+  input: null as AccountConsumerInput | null, slow: Promise.resolve(), runRecords: vi.fn(),
 }));
 vi.mock("@sentry/node", () => ({ setUser: vi.fn() }));
 vi.mock("@server/middleware/session-cookie.js", () => ({ readSessionCookie: () => "token" }));
@@ -18,15 +18,18 @@ vi.mock("@breatic/core", async (original) => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
   getRedis: () => ({}), readSessionIdentity: mocks.identity, registerAccountConsumer: mocks.register,
 }));
-import { AccountAccessError, loadLocales } from "@breatic/core";
+import { AccountAccessError, createRunOnce, loadLocales } from "@breatic/core";
 import { requireAuth, sessionEndedResponse, settleOpenRequests, type AuthVariables } from "../auth.js";
 import { errorHandler } from "../error-handler.js";
 loadLocales();
 
 type Variables = AuthVariables & { accountIdentity: { userId: string; accessVersion: number } };
 
-/** Marks the answer as the press's final one, as run-once does. */
-const done: MiddlewareHandler = async (c, next) => { await next(); c.res.headers.set("Idempotency-Status", "done"); };
+/** The real run-once: its first Redis call claims the press, its second stores the answer. */
+const once = createRunOnce({ redis: () => ({ eval: mocks.runRecords }) as never, keyPrefix: () => "test", leaseMs: () => 30_000, report: () => {} })("project");
+
+/** A press that carries its key. */
+const PRESS = { method: "POST", headers: { "Idempotency-Key": "11111111-1111-4111-8111-111111111111" }, body: "{}" };
 
 /** The real middleware with only its IO boundaries isolated. */
 function app(): Hono<{ Variables: Variables }> {
@@ -34,9 +37,9 @@ function app(): Hono<{ Variables: Variables }> {
   found.get("/identity", requireAuth, (c) => c.json({ identity: c.get("accountIdentity") }));
   found.get("/changed", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return c.json({ secret: "after-freeze" }); });
   found.get("/interrupted", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); void mocks.input!.stop("interrupted"); return c.json({ secret: "finished" }); });
-  found.post("/interrupted-press", requireAuth, done, (c) => { mocks.isActive.mockReturnValue(false); return c.json({ task: "created" }, 201); });
-  found.post("/checked-press", requireAuth, done, (c) => { mocks.identity.mockRejectedValue(new Error("redis is away")); return c.json({ task: "created" }, 201); });
-  found.post("/broken-press", requireAuth, done, () => { mocks.isActive.mockReturnValue(false); return new Response(new ReadableStream({ start(controller) { controller.error(new Error("broken off")); } }), { status: 201 }); });
+  found.post("/interrupted-press", requireAuth, once, (c) => { mocks.isActive.mockReturnValue(false); return c.json({ task: "created" }, 201); });
+  found.post("/checked-press", requireAuth, once, (c) => { mocks.identity.mockRejectedValue(new Error("redis is away")); return c.json({ task: "created" }, 201); });
+  found.post("/broken-press", requireAuth, async (c, next) => { await next(); mocks.isActive.mockReturnValue(false); c.res = new Response(new ReadableStream({ start(controller) { controller.error(new Error("broken off")); } }), c.res); }, once, (c) => c.json({ task: "created" }, 201));
   found.get("/long", requireAuth, () => new Response(new ReadableStream()));
   found.get("/stopped", requireAuth, (c) => { void mocks.input!.stop("access_ended"); return c.json({ secret: "after-freeze" }); });
   found.get("/slow", requireAuth, async (c) => { await mocks.slow; return c.json({ saved: true }); });
@@ -50,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks(); mocks.input = null;
   mocks.userById.mockResolvedValue(mocks.user); mocks.userByToken.mockResolvedValue(mocks.user);
   mocks.identity.mockResolvedValue({ userId: mocks.user.id, accessVersion: 3 });
+  mocks.runRecords.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(1);
   mocks.isActive.mockReturnValue(true); mocks.release.mockResolvedValue(undefined);
   mocks.register.mockImplementation(async (input: AccountConsumerInput) => { mocks.input = input; return { isActive: mocks.isActive, release: mocks.release }; });
 });
@@ -79,7 +83,7 @@ describe("authenticated response identity", () => {
     expect(mocks.release.mock.calls).toEqual([[]]);
   });
   it("does not call an interrupted answer the press's final one, so the page asks again with the same key", async () => {
-    const response = await app().request("/interrupted-press", { method: "POST" });
+    const response = await app().request("/interrupted-press", PRESS);
     expect(response.status).toBe(503);
     expect(response.headers.has("Idempotency-Status")).toBe(false);
   });
@@ -87,9 +91,18 @@ describe("authenticated response identity", () => {
     ["the session cannot be read again", "/checked-press"],
     ["an inner guard's body was broken off first", "/broken-press"],
   ])("does not call the answer final when %s", async (_what, path) => {
-    const response = await app().request(path, { method: "POST" });
+    const response = await app().request(path, PRESS);
     expect(response.status).toBe(500);
     expect(response.headers.has("Idempotency-Status")).toBe(false);
+  });
+  it.each([
+    ["interrupted", "/interrupted-press", 503],
+    ["the session cannot be read again", "/checked-press", 500],
+  ])("keeps the answer final when it could not be stored either, so the press is not run twice: %s", async (_what, path, status) => {
+    mocks.runRecords.mockReset().mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("redis is away"));
+    const response = await app().request(path, PRESS);
+    expect(response.status).toBe(status);
+    expect(response.headers.get("Idempotency-Status")).toBe("done");
   });
   it("breaks off a body being sent without calling the session ended", async () => {
     const response = await app().request("/long");

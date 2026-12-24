@@ -24,6 +24,8 @@ import { readSessionCookie } from "@server/middleware/session-cookie.js";
 /** Hono context variables set by auth middleware. */
 export interface AuthVariables {
   accountIdentity: AccountIdentity;
+  /** Set by run-once: whether a repeat of this press finds its record. */
+  answerStored?: boolean;
   user: {
     id: string;
     email: string;
@@ -220,8 +222,9 @@ export const requireAuth: MiddlewareHandler<{
       bodyOwned = true;
     }
   } catch (error) {
-    // The error answer keeps the headers already set, and this one would tell the page its press has its final answer.
-    c.res.headers.delete("Idempotency-Status");
+    // The error answer keeps the headers already set, and this one tells the page its press has its final answer. The page
+    // asks again without it, which finds the stored answer; with none stored the route would run twice, so it stays.
+    if (c.get("answerStored") !== false) c.res.headers.delete("Idempotency-Status");
     throw error;
   } finally {
     if (!bodyOwned) await consumer.release();
