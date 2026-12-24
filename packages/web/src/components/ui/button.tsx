@@ -129,7 +129,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const lead = loading ? (
       <Loader2
         aria-hidden='true'
-        className={cn('animate-spin', icon === undefined ? 'me-2 h-3.5 w-3.5' : icon.props.className)}
+        className={cn('shrink-0 animate-spin', icon === undefined ? 'me-2 h-3.5 w-3.5' : icon.props.className)}
       />
     ) : (
       icon

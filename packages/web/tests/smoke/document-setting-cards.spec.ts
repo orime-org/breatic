@@ -300,7 +300,7 @@ async function shownOf(words: Locator): Promise<{ box: number; words: number }> 
  * @returns What is wrong, a line each, after which frame it is in.
  */
 async function wordsAstray(frames: Locator, cut: readonly string[] = []): Promise<string[]> {
-  return frames.evaluateAll((all, { skip, values }) => all.flatMap((el, at) => {
+  return frames.evaluateAll((all, { skip, long }) => all.flatMap((el, at) => {
     const bounds = el.getBoundingClientRect();
     const outside = (box: DOMRect): number => Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
     const buttons = [...el.querySelectorAll('button')].map((button) => ({ button, over: button.getBoundingClientRect(), called: button.dataset['testid'] ?? button.textContent ?? '' }));
@@ -317,8 +317,8 @@ async function wordsAstray(frames: Locator, cut: readonly string[] = []): Promis
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);
         const boxes = [...range.getClientRects()];
-        // Chinese, Japanese, Korean and Thai break inside what has no space in it, and a field's value where its cell is narrower.
-        if (!values.includes(word[0]) && /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}]+$/u.test(word[0]) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${word[0]} is broken in two`);
+        // Chinese, Japanese, Korean and Thai break inside what has no space in it, and a word longer than its cell breaks anywhere.
+        if (word[0] !== long && /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}]+$/u.test(word[0]) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${word[0]} is broken in two`);
         for (const box of boxes) {
           if (cutters.some((cutter) => cutter.left - box.left > 1 || box.right - cutter.right > 1)) wrong.push(`${word[0]} is cut short`);
           if (outside(box) > 1) wrong.push(`${word[0]} leaves its frame by ${outside(box).toFixed(1)} px`);
@@ -331,7 +331,22 @@ async function wordsAstray(frames: Locator, cut: readonly string[] = []): Promis
       }
     }
     return wrong.map((line) => `${String(at)}: ${line}`);
-  }), { skip: cut, values: ['weathered', 'brass', LONG_WORD] });
+  }), { skip: cut, long: LONG_WORD });
+}
+
+/**
+ * The cards whose Delete button is on another line than the kind tag. Delete shows only under the pointer, so a line of
+ * its own reads as an empty one.
+ * @param cards - The inserted cards.
+ * @returns A line for each such card.
+ */
+async function deleteAstray(cards: Locator): Promise<string[]> {
+  return cards.evaluateAll((all) => all.flatMap((card, at) => {
+    const tag = card.querySelector('[data-testid="doc-card-head"]')!.firstElementChild!.getBoundingClientRect();
+    const button = card.querySelector('[data-testid="doc-card-delete"]')!.getBoundingClientRect();
+    const shared = Math.min(tag.bottom, button.bottom) - Math.max(tag.top, button.top);
+    return shared > 0 ? [] : [`${String(at)}: Delete is ${(-shared).toFixed(1)} px off the kind tag's line`];
+  }));
 }
 
 /** A word longer than a field's cell. */
@@ -427,7 +442,7 @@ const TALL = 4000;
 
 for (const language of INTERFACE_LOCALE_CODES) {
   test(`the extract panel and the cards it inserts keep every word and button in place at each width, in ${language} (inner#2466)`, async ({ page }) => {
-    // Longer than the panel's room for it, its first word longer than the narrowest card.
+    // Longer than the panel's room for it and than a 500 px card's beside the tags and Delete, its first word longer than the narrowest card.
     const name = 'how_the_women_whom_we_met_among_the_mountains remember that warm May morning';
     await inDocument(page, language, name, async () => {
       const panel = visibleSpace(page).getByTestId('doc-extract-panel');
@@ -471,6 +486,8 @@ for (const language of INTERFACE_LOCALE_CODES) {
         await page.setViewportSize({ width: window, height: 950 });
         await expect.poll(async () => { const { width } = (await cards.first().boundingBox())!; return width >= least && (least === 560 || width <= most); }, { intervals: [50] }).toBe(true);
         expect.soft(await wordsAstray(cards), `the cards at ${String(least)} px`).toEqual([]);
+        // The source's words wrap before anything else in the head takes another line.
+        if (least >= 500) expect.soft(await deleteAstray(cards), `Delete on the cards at ${String(least)} px`).toEqual([]);
       }
     });
   });

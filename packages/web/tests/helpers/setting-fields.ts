@@ -19,7 +19,7 @@ import type { Locator } from 'playwright/test';
  * @param value - What each field holds, or is suggested.
  * @returns The items.
  */
-export function filledAndEmpty(kind: SettingKind, value = 'weathered brass'): Record<string, unknown>[] {
+export function filledAndEmpty(kind: SettingKind, value = 'worn brass'): Record<string, unknown>[] {
   const fields: readonly string[] = SETTING_FIELDS[kind];
   return [
     { name: 'Filled', scenes: '1', fields: Object.fromEntries(fields.map((field) => [field, value])), suggestions: [] },

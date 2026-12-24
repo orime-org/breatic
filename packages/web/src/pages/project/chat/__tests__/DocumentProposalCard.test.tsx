@@ -527,6 +527,8 @@ describe('a setting card proposal (inner#2322 design 4.2)', () => {
     const preview = screen.getByTestId('doc-proposal-setting-card');
     expect(preview).toHaveTextContent('Character');
     expect(preview).toHaveTextContent('Script · scenes 1, 3, 7');
+    // A long name breaks inside the card's head and does not run past its edge.
+    expect(within(preview).getByText('Script · scenes 1, 3, 7')).toHaveClass('min-w-0', 'wrap-anywhere');
     expect(preview).toHaveTextContent('Forrest');
     expect(preview).toHaveTextContent('crew cut');
     expect(preview).toHaveTextContent('Not filled');

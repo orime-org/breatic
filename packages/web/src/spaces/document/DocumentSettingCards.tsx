@@ -226,7 +226,7 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
   return (
     <div className='doc-card-head flex flex-wrap items-center gap-2 text-xs text-muted-foreground' data-testid='doc-card-head'>
       <Tag style={{ background: `var(--color-palette-${KIND_HUE[kind]}-bg)`, color: `var(--color-palette-${KIND_HUE[kind]})` }}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
-      {sourceText === null ? null : <span className='min-w-0 wrap-anywhere'>{sourceText}</span>}
+      {sourceText === null ? null : <span className='min-w-0 max-w-max flex-[1_1_6rem] wrap-anywhere'>{sourceText}</span>}
       {missing > 0 ? (
         <Tag className='bg-status-warning-bg text-status-warning-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</Tag>
       ) : null}
