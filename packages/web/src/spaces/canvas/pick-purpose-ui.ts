@@ -91,6 +91,10 @@ export const PICK_PURPOSE_UI = {
     banner: 'canvas.generatePanel.selectRefAudioFromCanvas',
     trigger: { generateAudio: AUDIO_SLOTS.refAudio.testId },
   },
+  sourceRecording: {
+    banner: 'canvas.generatePanel.selectSourceRecordingFromCanvas',
+    trigger: { generateAudio: AUDIO_SLOTS.sourceRecording.testId },
+  },
   musicSong: {
     banner: 'canvas.generatePanel.selectMusicSongFromCanvas',
     trigger: { generateAudio: AUDIO_SLOTS.musicSong.testId },

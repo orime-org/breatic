@@ -17,7 +17,7 @@ import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
-import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
+import { runsOnGoneModel, runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
@@ -231,6 +231,10 @@ export const ProposalCard = React.memo(function ProposalCard({
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
         const placed = await place('run', canvas);
         if (placed === null) return null;
+        if (runsOnGoneModel({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models })) {
+          toast.error(t('canvas.generatePanel.modelUnavailable'));
+          return null;
+        }
         // No panel opens on Run to read a model's voices, so they are read here.
         const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
           runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)) }));

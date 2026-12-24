@@ -121,7 +121,7 @@ describe("semantic Space media references", () => {
     });
   });
 
-  it("includes the eight stored audio-slot resources", () => {
+  it("includes the nine stored audio-slot resources", () => {
     const doc = trackedDoc();
     canvasNode(doc, "video", "video", {
       drivingAudio: { url: "https://cdn.example/driving.mp3" },
@@ -130,13 +130,14 @@ describe("semantic Space media references", () => {
     });
     canvasNode(doc, "audio", "audio", {
       refAudio: { url: "https://cdn.example/ref.mp3" },
+      sourceRecording: { url: "https://cdn.example/recording.mp3" },
       musicSong: { url: "https://cdn.example/song.mp3" },
       coverSong: { url: "https://cdn.example/cover.mp3" },
       musicMelody: { url: "https://cdn.example/melody.mp3" },
       musicVocal: { url: "https://cdn.example/vocal.mp3" },
     });
     expect(readSpaceMediaReferences("canvas", doc)).toEqual({
-      urls: ["https://cdn.example/cover.mp3", "https://cdn.example/driving.mp3", "https://cdn.example/left.mp3", "https://cdn.example/melody.mp3", "https://cdn.example/ref.mp3", "https://cdn.example/right.mp3", "https://cdn.example/song.mp3", "https://cdn.example/vocal.mp3"],
+      urls: ["https://cdn.example/cover.mp3", "https://cdn.example/driving.mp3", "https://cdn.example/left.mp3", "https://cdn.example/melody.mp3", "https://cdn.example/recording.mp3", "https://cdn.example/ref.mp3", "https://cdn.example/right.mp3", "https://cdn.example/song.mp3", "https://cdn.example/vocal.mp3"],
     });
   });
 

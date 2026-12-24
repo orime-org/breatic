@@ -15,7 +15,7 @@ const SUNO = ["suno-generate-song", "suno-cover", "suno-extend", "suno-stems", "
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0", ...SUNO]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -41,6 +41,8 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
  * so their WaveSpeed field is checked on its own in `body-fixture.test.ts`.
  */
 export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
+  // inner#2478: Chatterbox, after the freeze; its bodies are checked in `chatterbox.test.ts`.
+  "chatterbox-speech-to-speech": ["source_audio", "audio"],
   // inner#2438: Muse Image 2, after the freeze.
   "muse-image-2-text-to-image": ["aspect_ratio", "resolution", "output_format"],
   "muse-image-2-edit": ["aspect_ratio", "images", "resolution", "output_format"],

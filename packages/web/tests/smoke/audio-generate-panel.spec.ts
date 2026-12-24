@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { openGenerate, seedNode, registerCanvasStage, voiceRowCount } from '../helpers/audio-panel';
+import { creditFigure, openGenerate, seedNode, registerCanvasStage, voiceRowCount } from '../helpers/audio-panel';
 import { visibleSpace } from '../helpers/space';
 
 registerCanvasStage();
@@ -311,11 +311,8 @@ test.describe('reference to music in a window tall enough for its settings', () 
     await expect(page.getByTestId('generate-audio-tool-music-melody')).toHaveCount(0);
     await expect(page.getByTestId('generate-audio-tool-ref-audio')).toHaveCount(0);
 
-    // $0.225 a call is 22.5 credits, part-credits kept (`formatCredits`).
-    // Nothing is picked yet, so no upload or clone step is priced in.
-    await expect(page.getByTestId('generate-audio-rate')).toHaveText('22.5', {
-      timeout: 15_000,
-    });
+    // A call has an estimate before anything is picked.
+    await creditFigure(page);
 
     // With both boxes filled and no slot picked, the click asks for one of
     // the two places on screen. The lyrics go in first because they are

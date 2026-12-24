@@ -169,6 +169,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
    * mode switch. `cover` is always absent, as with `drivingAudio`.
    */
   refAudio?: { url: string; cover?: string };
+  /** The recording whose voice a model changes (inner#2478, wire `data.sourceRecording`) — sent as `params.source_audio`. */
+  sourceRecording?: { url: string; cover?: string };
   /**
    * The talking-head sources beyond a portrait and one track (#2156, wire
    * `data.sourceVideo` / `leftAudio` / `rightAudio`) — sent as `params.video`
@@ -444,6 +446,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
     drivingVideo: data.drivingVideo,
     drivingAudio: data.drivingAudio,
     refAudio: data.refAudio,
+    sourceRecording: data.sourceRecording,
     sourceVideo: data.sourceVideo,
     leftAudio: data.leftAudio,
     rightAudio: data.rightAudio,

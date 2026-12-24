@@ -74,6 +74,12 @@ describe('what an audio run collects', () => {
     expect(audioSlotsForModel(takesAudio, 'a2m', {})).toEqual(['coverSong']);
   });
 
+  it('draws the recording to change before the voice to change it to (inner#2478)', () => {
+    const slot: ParamDescriptor = { description: '', default: null, fill: 'canvas', accepts: 'audio' };
+    const changer = model({ audio: { ...slot, optional: true }, source_audio: slot });
+    expect(audioSlotsForModel(changer, 'voice_clone', {})).toEqual(['sourceRecording', 'refAudio']);
+  });
+
   it('draws the video slot for sound effects and the image slot for text to music', () => {
     const video = model({
       video: { description: '', default: null, fill: 'canvas', accepts: 'video' },
