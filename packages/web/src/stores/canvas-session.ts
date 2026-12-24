@@ -522,7 +522,8 @@ function endPanel(s: CanvasSessionState): void {
   s.taskPanelStatus = null;
   s.miniTool = null;
   s.historyFocus = null;
-  s.pickSession = null;
+  // A Replace pick belongs to no panel, and may be for another node; the canvas ends it when its own node goes.
+  if (s.pickSession?.purpose !== 'replaceContent') s.pickSession = null;
   s.recordingHold = 'none';
   s.recordingAsk = null;
   s.panelSession += 1;

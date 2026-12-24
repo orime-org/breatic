@@ -114,6 +114,19 @@ describe('the panel slot while a recording is open', () => {
     expect(store.getState().recordingHold).toBe('none');
     expect(store.getState().recordingAsk).toBeNull();
   });
+
+  it.each([
+    ['is used', 'using', (s: CanvasSessionState): void => { s.setRecordingHold('none'); s.forceClosePanel(); }],
+    ['is discarded', 'unsaved', (s: CanvasSessionState): void => { s.closeActivePanel(); s.discardRecording(); }],
+  ] as const)('leaves a Replace pick on another node waiting when the recording %s, and ends a pick of a panel', (_name, hold, close) => {
+    for (const [pick, left] of [['startReplaceContentPick', { nodeId: 'other', purpose: 'replaceContent' }], ['startReferencePick', null]] as const) {
+      const store = recordingOn(hold);
+      store.getState()[pick]('other');
+      close(store.getState());
+      expect(slot(store)).toEqual([null, null]);
+      expect(store.getState().pickSession).toEqual(left);
+    }
+  });
 });
 
 describe('closing the Space', () => {

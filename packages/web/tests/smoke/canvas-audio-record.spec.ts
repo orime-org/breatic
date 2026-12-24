@@ -90,6 +90,8 @@ test.describe('the record panel', () => {
   test('records, pauses, plays back, and asks before a take is thrown away', async ({ page }) => {
     const id = randomUUID();
     await seedNode(id, 'audio');
+    const other = randomUUID();
+    await seedNode(other, 'audio');
     const panel = await openRecord(page, id);
     const start = panel.getByRole('button', { name: 'Start recording' });
     await expect(start).toBeEnabled({ timeout: 10_000 });
@@ -137,9 +139,18 @@ test.describe('the record panel', () => {
     await shot(page, '6-discard');
     await ask.getByRole('button', { name: 'Keep' }).click();
     await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeEnabled();
+
+    // Replace, chosen on another node meanwhile, still waits for its node once the take is gone.
+    await visibleSpace(page).locator(`.react-flow__node[data-id="${other}"]`).click({ button: 'right' });
+    await page.getByTestId('node-menu-replace').click();
+    const pick = page.getByText('Click a node of the same kind to use its content');
+    await expect(pick).toBeVisible();
     await panel.getByRole('button', { name: 'Close' }).click();
     await ask.getByRole('button', { name: 'Discard' }).click();
     await expect(panel).toHaveCount(0);
+    await expect(pick).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pick).toHaveCount(0);
   });
 
   test('keeps recording on another tab, and holds back closing the tab and deleting the node', async ({ page }) => {
