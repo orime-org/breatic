@@ -270,7 +270,7 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
         <dd>{t('timeline.webAnimation.usage', { credits: formatCredits(row.usageCredits, getLocale()) })}</dd>
         {base !== null && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.modifiedFromLabel')}</dt>
-          <dd><Button type='button' variant={null} size={null} className='text-start underline' loading={baseReading} onClick={onOpenBase}>
+          <dd><Button type='button' variant={null} size={null} className='whitespace-normal text-start underline' loading={baseReading} onClick={onOpenBase}>
             {unresolvedOnBase > 0 ? withNames(t, 'spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : <bdi>{base.request}</bdi>}
           </Button></dd>
         </>}
