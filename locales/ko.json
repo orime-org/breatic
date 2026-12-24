@@ -11,6 +11,7 @@
       "payload_too_large": "요청 내용이 {limit}을(를) 초과합니다. 프롬프트나 참조한 텍스트를 줄여 주세요.",
       "transfer_invalid": "업로드한 내용을 사용할 수 없습니다. 다시 시도해 주세요.",
       "internal": "내부 서버 오류",
+      "unavailable": "현재 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
       "project_copying": "이 프로젝트는 복사 중이라 아직 복사할 수 없습니다."
     },
     "credit": {

@@ -17,7 +17,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import * as Sentry from "@sentry/node";
 import { authService } from "@server/modules";
-import { AccountAccessError, getRedis, logger, readSessionIdentity, registerAccountConsumer, type AccountConsumer, type AccountIdentity } from "@breatic/core";
+import { AccountAccessError, getRedis, logger, readSessionIdentity, registerAccountConsumer, type AccountConsumer, type AccountIdentity, type AccountStopCause } from "@breatic/core";
 import { t, type MembershipTier } from "@breatic/shared";
 import { readSessionCookie } from "@server/middleware/session-cookie.js";
 
@@ -69,6 +69,33 @@ export function sessionEndedResponse(c: Context<{ Variables: AuthVariables }>): 
 function refused(c: Context<{ Variables: AuthVariables }>, reason: AccountAccessError["code"]): Response {
   logger.warn({ reason, path: c.req.path }, "auth_rejected");
   return c.json({ error: { code: 401, reason, message: t(reason === "account_frozen" ? "server.auth.account_frozen" : "server.auth.session_ended") } }, 401);
+}
+
+/**
+ * Answer a request whose own lease was interrupted: the session is fine, this service is not.
+ * @param c - The authenticated request context.
+ * @returns The translated 503.
+ */
+function unavailable(c: Context<{ Variables: AuthVariables }>): Response {
+  logger.warn({ path: c.req.path }, "request_interrupted");
+  return c.json({ error: { code: 503, reason: "interrupted", message: t("server.error.unavailable") } }, 503);
+}
+
+/** Ordinary authenticated requests still being answered, each resolved once its body has been sent. */
+const openRequests = new Set<Promise<void>>();
+
+/**
+ * Wait at shutdown for the requests in progress, so each gets its own answer
+ * before the account consumers and the pools it uses are closed. An event
+ * stream is not one of them: its own consumer ends it.
+ * @param limitMs - The longest to wait; what is still open then is answered 503.
+ * @returns Once every open request has been answered or the limit passed.
+ */
+export async function settleOpenRequests(limitMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => { timer = setTimeout(resolve, limitMs); });
+  await Promise.race([Promise.all(openRequests), limit]);
+  clearTimeout(timer);
 }
 
 /**
@@ -146,15 +173,27 @@ export const requireAuth: MiddlewareHandler<{
   const user = await authService.getUserByToken(token);
   if (!user || user.id !== identity.userId) return refused(c, "session_ended");
 
-  let stopped = false;
+  const stopped: { cause: AccountStopCause | null } = { cause: null };
   let stopBody: (() => Promise<void>) | null = null;
-  let consumer: AccountConsumer;
+  let registered: AccountConsumer;
   try {
-    consumer = await registerAccountConsumer({ ...identity, kind: "http", stop: async () => { stopped = true; await stopBody?.(); }, onError: (error) => logger.error({ err: error, userId: identity.userId, path: c.req.path }, "account_consumer_failed") });
+    registered = await registerAccountConsumer({ ...identity, kind: "http", stop: async (cause) => { stopped.cause = cause; await stopBody?.(); }, onError: (error) => logger.error({ err: error, userId: identity.userId, path: c.req.path }, "account_consumer_failed") });
   } catch (error) {
     if (error instanceof AccountAccessError) return refused(c, error.code);
     throw error;
   }
+
+  let answered!: () => void;
+  const open = new Promise<void>((resolve) => { answered = resolve; });
+  openRequests.add(open);
+  const consumer: AccountConsumer = {
+    isActive: () => registered.isActive(),
+    release: async () => {
+      openRequests.delete(open);
+      answered();
+      await registered.release();
+    },
+  };
 
   c.set("accountIdentity", identity);
   c.set("user", {
@@ -173,9 +212,14 @@ export const requireAuth: MiddlewareHandler<{
     // An SSE route registers its own account consumer and stops its own work on freeze.
     if (c.res.headers.get("Content-Type")?.startsWith("text/event-stream")) return;
     const current = await readSessionIdentity(getRedis(), token, (reason) => { refusal = reason; });
-    if (current === null || current.userId !== identity.userId || current.accessVersion !== identity.accessVersion || stopped || !consumer.isActive()) {
+    if (current === null || current.userId !== identity.userId || current.accessVersion !== identity.accessVersion || stopped.cause === "access_ended") {
       await c.res.body?.cancel();
       c.res = refused(c, refusal);
+      return;
+    }
+    if (!consumer.isActive()) {
+      await c.res.body?.cancel();
+      c.res = unavailable(c);
       return;
     }
     if (c.res.body !== null) {

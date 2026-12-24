@@ -54,14 +54,26 @@ describe("physical account socket guard", () => {
     f.peer.websocket.send("private-broadcast");
     expect(f.output).toEqual([]);
     expect(guard.guard(f.peer)).toBe(false);
-    expect(f.peer.close).toHaveBeenCalledWith(4401, "Session ended");
+    // The account runtime stops the consumer with its cause; that stop alone closes the socket.
+    expect(f.peer.close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["access_ended", 4401, "Session ended"],
+    ["interrupted", 1012, "Service restart"],
+  ] as const)("closes a socket stopped for %s with %i", async (cause, code, reason) => {
+    const f = fixture();
+    const guard = await admitAccountSocket({ ...f, identity, onError: vi.fn() });
+    guard.guard(f.peer);
+    await f.input().stop(cause);
+    expect(vi.mocked(f.peer.close).mock.calls).toEqual([[code, reason]]);
   });
 
   it("acknowledges stop only after the physical close and releases its exact lease", async () => {
     const f = fixture();
     const guard = await admitAccountSocket({ ...f, identity, onError: vi.fn() });
     guard.guard(f.peer);
-    await f.input().stop();
+    await f.input().stop("access_ended");
     expect(f.socket.closed).toBe(true);
     expect(f.release).toHaveBeenCalledTimes(1);
   });

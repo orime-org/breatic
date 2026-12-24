@@ -18,6 +18,7 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
+import { trackRun } from "@server/agent/shutdown-flag.js";
 import { failureFrame } from "@server/agent/failure-frame.js";
 import { precheckCredits, projectService, textToolService } from "@server/modules";
 import { getModelForTool, getTextToolsConfig } from "@server/config/text-tools.js";
@@ -160,27 +161,28 @@ textTools.post(
      * @param err - The original diagnostic cause.
      */
     const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool }, "text_tool_consumer_failed"); };
-    // A freeze closes the output, which stops the model run the same as a departure; the account runtime
+    // A freeze or a shutdown closes the output, which stops the model run the same as a departure; the account runtime
     // acknowledges the freeze once the run has been read to its end and charged.
-    const frozen = new AbortController();
+    const halt = new AbortController();
     let drained!: () => void;
     const done = new Promise<void>((resolve) => { drained = resolve; });
     let consumer: AccountConsumer;
     try {
       consumer = await registerAccountConsumer({
         ...c.get("accountIdentity"), kind: "text", onError: report,
-        stop: async (): Promise<void> => { frozen.abort(); await done; },
+        stop: async (): Promise<void> => { halt.abort(); await done; },
       });
     } catch (err) {
       if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
       throw err;
     }
+    const untrack = trackRun(halt);
     let ended = false;
     return streamUntilClientLeaves(c, async (s, stopped) => {
       /** Close the output, letting go of a write held by a page that stopped reading; this raises `stopped`. */
       const close = (): void => { if (!s.closed) s.abort(); };
-      if (frozen.signal.aborted) close();
-      else frozen.signal.addEventListener("abort", close, { once: true });
+      if (halt.signal.aborted) close();
+      else halt.signal.addEventListener("abort", close, { once: true });
       /**
        * Send one frame unless the account is frozen; the run is still read to its end, charged and logged.
        * @param name - The event name.
@@ -223,6 +225,7 @@ textTools.post(
         }
       } finally {
         drained();
+        untrack();
         await consumer.release().catch(report);
       }
     }, async (err, s) => {

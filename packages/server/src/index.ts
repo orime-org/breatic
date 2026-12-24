@@ -50,7 +50,8 @@ import { renderMetrics } from "@server/infra/metrics.js";
 import { startLifecycleRelay } from "@server/modules/project/lifecycle-relay.js";
 import { startCommerceRelay } from "@server/modules/commerce/commerce-relay.js";
 import { settleAfterReply, pendingAfterReply } from "@server/utils/after-reply.js";
-import { getServerShutdownDeadlineMs } from "@server/config/limits.js";
+import { getServerRequestDrainMs, getServerShutdownDeadlineMs } from "@server/config/limits.js";
+import { settleOpenRequests } from "@server/middleware/auth.js";
 import { markShuttingDown } from "@server/agent/shutdown-flag.js";
 import { closeChatSubscriberRedis, getChatSubscriberRedis } from "@server/agent/run-stream.js";
 import { serverHealthChecks, serverHealthInfo } from "@server/health-checks.js";
@@ -385,6 +386,7 @@ async function shutdown(signal: string): Promise<void> {
         maintenanceLoop
           .stop()
           .then(async () => {
+            await settleOpenRequests(getServerRequestDrainMs());
             await closeAccountConsumers().catch((error: unknown) => logger.error({ err: error }, "account_consumer_shutdown_failed"));
             // Freeze-detached accepted uploads still own inbox waiters after the
             // Agent run ended; drain their tracked finalizers before closing it.

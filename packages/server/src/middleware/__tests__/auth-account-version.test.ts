@@ -8,7 +8,7 @@ import type { AccountConsumerInput } from "@breatic/core";
 const mocks = vi.hoisted(() => ({
   user: { id: "00000000-0000-4000-8000-000000002264", email: "actor@example.test", membershipTier: "base", locale: "en" },
   identity: vi.fn(), register: vi.fn(), release: vi.fn(), isActive: vi.fn(), userById: vi.fn(), userByToken: vi.fn(),
-  input: null as AccountConsumerInput | null,
+  input: null as AccountConsumerInput | null, slow: Promise.resolve(),
 }));
 vi.mock("@sentry/node", () => ({ setUser: vi.fn() }));
 vi.mock("@server/middleware/session-cookie.js", () => ({ readSessionCookie: () => "token" }));
@@ -19,7 +19,7 @@ vi.mock("@breatic/core", async (original) => ({
   getRedis: () => ({}), readSessionIdentity: mocks.identity, registerAccountConsumer: mocks.register,
 }));
 import { AccountAccessError, loadLocales } from "@breatic/core";
-import { requireAuth, sessionEndedResponse, type AuthVariables } from "../auth.js";
+import { requireAuth, sessionEndedResponse, settleOpenRequests, type AuthVariables } from "../auth.js";
 import { errorHandler } from "../error-handler.js";
 loadLocales();
 
@@ -30,6 +30,10 @@ function app(): Hono<{ Variables: Variables }> {
   const found = new Hono<{ Variables: Variables }>(); found.onError(errorHandler);
   found.get("/identity", requireAuth, (c) => c.json({ identity: c.get("accountIdentity") }));
   found.get("/changed", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return c.json({ secret: "after-freeze" }); });
+  found.get("/interrupted", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); void mocks.input!.stop("interrupted"); return c.json({ secret: "finished" }); });
+  found.get("/stopped", requireAuth, (c) => { void mocks.input!.stop("access_ended"); return c.json({ secret: "after-freeze" }); });
+  found.get("/slow", requireAuth, async (c) => { await mocks.slow; return c.json({ saved: true }); });
+  found.get("/events", requireAuth, () => new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream" } }));
   found.post("/end-session", requireAuth, (c) => { c.header("Set-Cookie", "session=; Max-Age=0"); void c.res; mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return sessionEndedResponse(c); });
   found.post("/replaced-receipt", requireAuth, (c) => { mocks.identity.mockResolvedValue(null); sessionEndedResponse(c); return c.json({ secret: "must-stay-private" }); });
   return found;
@@ -61,6 +65,17 @@ describe("authenticated response identity", () => {
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ error: { reason: "session_ended" } });
   });
+  it("answers that the service is unavailable, not that the session ended, when its own lease was interrupted", async () => {
+    const response = await app().request("/interrupted");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: { code: 503, reason: "interrupted", message: "The service is unavailable right now. Please try again shortly." } });
+    expect(mocks.release.mock.calls).toEqual([[]]);
+  });
+  it("answers that the session ended when account control stopped the request", async () => {
+    const response = await app().request("/stopped");
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { reason: "session_ended" } });
+  });
   it("translates an initial frozen admission refusal at the public boundary", async () => {
     mocks.register.mockRejectedValue(new AccountAccessError("account_frozen"));
     const response = await app().request("/identity");
@@ -84,5 +99,46 @@ describe("authenticated response identity", () => {
     const response = await app().request("/end-session", { method: "POST" });
     expect(response.status).toBe(401);
     expect(mocks.register).not.toHaveBeenCalled();
+  });
+});
+
+describe("settling open requests at shutdown", () => {
+  /** Whether a promise has settled after the queued work ran. */
+  async function settled(work: Promise<void>): Promise<boolean> {
+    let done = false;
+    void work.then(() => { done = true; });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return done;
+  }
+
+  it("waits until an ordinary request has been answered in full", async () => {
+    let finish!: () => void;
+    mocks.slow = new Promise<void>((resolve) => { finish = resolve; });
+    const answering = app().request("/slow");
+    await vi.waitFor(() => expect(mocks.input).not.toBeNull());
+    const settling = settleOpenRequests(5_000);
+    expect(await settled(settling)).toBe(false);
+    finish();
+    const response = await answering;
+    expect(await settled(settling)).toBe(false);
+    expect(await response.json()).toEqual({ saved: true });
+    await settling;
+  });
+
+  it("stops waiting at its own limit", async () => {
+    let finish!: () => void;
+    mocks.slow = new Promise<void>((resolve) => { finish = resolve; });
+    const answering = app().request("/slow");
+    await vi.waitFor(() => expect(mocks.input).not.toBeNull());
+    await settleOpenRequests(20);
+    finish();
+    expect(await (await answering).json()).toEqual({ saved: true });
+  });
+
+  it("does not wait for an event stream or a refused request", async () => {
+    await app().request("/events");
+    mocks.register.mockRejectedValueOnce(new AccountAccessError("account_frozen"));
+    await app().request("/identity");
+    await settleOpenRequests(60_000);
   });
 });

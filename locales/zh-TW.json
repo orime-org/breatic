@@ -11,6 +11,7 @@
       "payload_too_large": "請求內容超過 {limit}，請縮短提示詞或減少引用的文字。",
       "transfer_invalid": "上傳的內容無法使用，請重試。",
       "internal": "伺服器內部錯誤",
+      "unavailable": "服務暫時無法使用，請稍後再試。",
       "project_copying": "這個專案正在複製，暫時不能複製。"
     },
     "credit": {

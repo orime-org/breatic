@@ -11,6 +11,7 @@
       "payload_too_large": "请求内容超过 {limit}，请缩短提示词或减少引用的文字。",
       "transfer_invalid": "上传的内容无法使用，请重试。",
       "internal": "服务器内部错误",
+      "unavailable": "服务暂时不可用，请稍后再试。",
       "project_copying": "这个项目正在复制，暂时不能复制。"
     },
     "credit": {
