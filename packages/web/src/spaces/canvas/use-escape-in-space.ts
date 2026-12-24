@@ -5,8 +5,8 @@
  * Escape, as a Space answers it.
  *
  * Several modes end on Escape — on the canvas a pick session with no overlay
- * of its own, the armed annotation tool and the open tool panels; in a
- * document a table open full screen — and the press each has to accept is the
+ * of its own, the armed annotation tool, and an open sticky or panel other
+ * than a generation panel; in a document a table open full screen — and the press each has to accept is the
  * same press, down to six conditions nobody would think to re-derive. Two
  * copies is two chances for the next mode to inherit five of the six.
  */

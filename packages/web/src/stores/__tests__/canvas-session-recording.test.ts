@@ -3,8 +3,8 @@
 
 /**
  * A recording that has not been used holds the canvas's one panel slot
- * (inner#1697 design §6): every way in and out of the slot goes through one
- * guard in the store.
+ * (inner#1697 design §6): every way in, and the user's own close, goes
+ * through one guard in the store.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ import { canvasSessions, createCanvasSessionStore, type CanvasSessionState, type
 
 const CLIP = { url: 'https://cdn.example/a.mp4', nodeId: 'other' };
 
-/** Every action that takes or empties the panel slot, by its name in the store. */
+/** Every action that opens a panel, and the user's own close, by its name in the store. */
 const ENTRIES: Partial<Record<keyof CanvasSessionState, (s: CanvasSessionState) => void>> = {
   openGeneratePanel: (s) => s.openGeneratePanel('other', 'image'),
   openEmptyImagePanel: (s) => s.openEmptyImagePanel('other'),

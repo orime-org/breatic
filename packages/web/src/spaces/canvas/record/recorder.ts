@@ -3,9 +3,9 @@
 
 /**
  * The microphone and the recorder a recording into an audio node runs on
- * (inner#1697 design §5). Browsers record only compressed formats themselves;
- * extendable-media-recorder writes wav, which every model that takes audio
- * reads.
+ * (inner#1697 design §5). Browsers do not record wav themselves;
+ * extendable-media-recorder writes it, and every model that takes audio reads
+ * it.
  */
 
 import type { RecordingFailure } from '@web/spaces/canvas/record/recording-machine';

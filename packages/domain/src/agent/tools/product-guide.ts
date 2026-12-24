@@ -1202,8 +1202,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
       `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
       "for next time in this browser. When the open microphone is unplugged another one is opened if there is one, the picked one is " +
-      "opened again when it is back, and when the system's default changes the new one is opened; once the countdown starts, neither changes " +
-      "the microphone. " +
+      "opened again when it is back, and while the one in use is the system's default, a change of that default opens the new one; once the " +
+      "countdown starts, none of these changes the microphone. " +
       `The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
       `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
     `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
@@ -1213,10 +1213,12 @@ export function renderProductGuide(): string {
       `(${quoted(t("canvas.record.replaces"))} shows when the node already holds sound; the old sound stays in the node's ` +
       `${quoted(t("canvas.nodeMenu.history"))}), and ${quoted(t("canvas.record.redo"))} throws it away and starts over. Nothing reaches the node before ` +
       `${quoted(t("canvas.record.use"))}.`,
-    `Clicking elsewhere on the canvas does not close the panel once recording has begun. Closing it, or opening another panel, asks ` +
+    `Once recording has begun, clicking elsewhere on the canvas does not close the panel: a click on another node only selects it, and neither that ` +
+      `click nor placing a proposal opens a panel by itself. Closing the panel, or opening another one, asks ` +
       `${quoted(t("canvas.record.discardTitle"))} with ${quoted(t("canvas.record.keep"))} and ${quoted(t("canvas.record.discard"))}. ` +
-      `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))} While the recording is on its way into the node, ` +
-      `they and opening another panel are stopped with ${quoted(t("canvas.record.using"))}`,
+      `From the countdown until the recording is used or discarded, the undo and redo buttons at the bottom right are greyed, and the undo and redo ` +
+      `keys and deleting the node are stopped with ${quoted(t("canvas.record.held"))} While the recording is on its way into the node, ` +
+      `the keys, deleting the node and opening another panel are stopped with ${quoted(t("canvas.record.using"))}`,
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
       `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +

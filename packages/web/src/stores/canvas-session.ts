@@ -369,7 +369,7 @@ export interface CanvasSessionState {
   openRecordPanel: (nodeId: string) => void;
   /** Close whichever bottom panel is open (exit button, or execute hands off). */
   closeActivePanel: () => void;
-  /** Close whichever panel is open without asking: its node, its Space or the right to edit is gone. */
+  /** Close whichever panel is open without asking: its node, its Space or the right to edit is gone, or its recording is on its way into the node. */
   forceClosePanel: () => void;
   /** What the open record panel holds; every action that would take its slot reads it through `guardRecording`. */
   recordingHold: RecordingHold;

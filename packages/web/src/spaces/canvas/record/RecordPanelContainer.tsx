@@ -3,8 +3,8 @@
 
 /**
  * The record panel (inner#1697): opened from an audio node's menu, it records
- * the microphone and puts the recording into the node once the user has heard
- * it. What it does is `recording-controller.ts`, which goes on while this
+ * the microphone, plays the recording back and puts it into the node when the
+ * user presses Use. What it does is `recording-controller.ts`, which goes on while this
  * panel is not drawn; here is what each state looks like.
  */
 

@@ -28,7 +28,7 @@ export interface UploadTarget {
   nodeId: string;
 }
 
-/** What the picker, Retry and a tool export may add to a fill. */
+/** What the picker, Retry, a tool export and a recording may add to a fill. */
 export interface UploadIntoNodeOptions {
   /** The node's modality; the file's own kind when absent. */
   modality?: UploadNodeSpec['nodeType'];

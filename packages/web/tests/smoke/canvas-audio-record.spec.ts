@@ -4,7 +4,7 @@
 /**
  * Recording into an audio node, and a video's first and last frame from its menu, on the running app (inner#1697).
  *
- * The microphone is Chromium's own fake device, a beep once a second, and headless Chromium plays nothing aloud. What a
+ * The microphone is Chromium's own fake device, a beep every half second, and headless Chromium plays nothing aloud. What a
  * real system does with its permission dialog, an unplugged device and Safari are walked by hand.
  */
 import { randomUUID } from 'node:crypto';

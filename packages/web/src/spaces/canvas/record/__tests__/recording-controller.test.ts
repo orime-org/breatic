@@ -271,7 +271,7 @@ describe('microphones that come and go while the panel is open', () => {
     opened.at(-1)!.track.dispatchEvent(new Event('ended'));
     await settle();
   }
-  /** The microphone chosen, the name of the one really open, and how many are open. */
+  /** The id of the microphone in use, the name of the one really open, and how many are open. */
   const inUse = (): { chosen: string | null; open: string | undefined; held: number } => {
     const { recording: { micId }, stream } = controller.store.getState();
     return { chosen: micId, open: stream?.getAudioTracks()[0]?.label, held: opened.filter(({ track }) => track.stop.mock.calls.length === 0).length };
@@ -623,7 +623,8 @@ describe('microphones that come and go while the panel is open', () => {
 /**
  * What must hold however microphones come and go (design §5): once everything has
  * answered, the one open is the user's choice while it is there and the browser's
- * default otherwise, or the panel says why there is none, and nothing else is left open.
+ * default otherwise (where the browser lists no default, the one it gave before, while
+ * that is there), or the panel says why there is none, and nothing else is left open.
  * As in a browser, which microphone is opened is settled when it is asked for, and one
  * that is gone or in use by the time it would open is refused.
  */

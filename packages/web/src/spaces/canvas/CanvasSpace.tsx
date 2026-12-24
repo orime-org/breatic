@@ -948,8 +948,9 @@ function CanvasSpaceInner({
   // auto-selecting the new node, grouping…). Round-1 adversarial: a one-shot
   // open effect (keyed on the id changing) missed the canvas-remount and
   // same-host-reopen paths and left the close guard permanently disarmed on
-  // an unselected host. Pick mode holds the machine; exiting the pick (or
-  // reopening the panel, which clears it) re-asserts the binding. Rationale +
+  // an unselected host. Pick mode and a held recording hold the machine;
+  // exiting the pick (or reopening the panel, which clears it) or letting the
+  // recording go re-asserts the binding. Rationale +
   // rule table live in lib/generate-panel-selection.ts.
   const selectOnlyNode = React.useCallback(
     (nodeId: string): void => {
@@ -1301,8 +1302,9 @@ function CanvasSpaceInner({
   // the unchanged document never does (inner#1790).
   const [refusedMoves, redrawFromDocument] = React.useReducer((n: number): number => n + 1, 0);
   // The nodes this browser is working on before the server has heard of it —
-  // the same registry the tab-close guard reads, so the set is exactly the
-  // uploads and extractions `trackOperation` registered.
+  // the same registry the tab-close guard reads, so the set is the uploads
+  // and extractions `trackOperation` registered and the node a recording is held
+  // for (inner#1697).
   // The store's inner record is the stable thing to select — building the set
   // inside the selector would hand `useSyncExternalStore` a fresh value every
   // read and never settle.
@@ -2175,8 +2177,8 @@ function CanvasSpaceInner({
   );
 
   // Clicking the empty canvas deselects everything (nodes AND edges — native
-  // pane-click semantics); the binding machine then closes an open panel
-  // (single close path — this handler never closes directly). EXCEPT during a
+  // pane-click semantics); the binding machine then closes an open panel,
+  // unless a recording is held (single close path — this handler never closes directly). EXCEPT during a
   // reference pick (spec §9.2): picking spans a large canvas, so a stray
   // click between nodes is a natural misclick and must not abort the session
   // (item 7: Exit is the only way out). reconcileSelection keeps the buffer
