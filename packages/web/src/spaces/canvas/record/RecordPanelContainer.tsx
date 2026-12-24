@@ -33,7 +33,7 @@ import type { Microphone } from '@web/spaces/canvas/record/recorder';
 import { recordingControllerOf, type RecordingController } from '@web/spaces/canvas/record/recording-controller';
 import type { RecordingFailure } from '@web/spaces/canvas/record/recording-machine';
 import type { RecordingTake } from '@web/spaces/canvas/record/wav-take';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
 type Translate = ReturnType<typeof useTranslation>;
@@ -236,9 +236,7 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
   const micId = stream === null && microphones.some(({ id }) => id === chosen) ? chosen : recording.micId;
   const { phase, reason, note } = recording;
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
-  // A node pick or the note tool takes the press first.
-  const otherMode = useCanvasSession((s) => s.pickSession !== null || s.placingAnnotation);
-  useEscapeInSpace(!otherMode, closeActivePanel);
+  useEscapeOnPanel(true, closeActivePanel);
   React.useEffect(() => controller.start(), [controller]);
 
   const live = phase === 'recording' || phase === 'paused';

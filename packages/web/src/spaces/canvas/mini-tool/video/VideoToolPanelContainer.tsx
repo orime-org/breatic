@@ -40,7 +40,7 @@ import { usePlannedVideoQuote } from '@web/spaces/canvas/mini-tool/video/use-pla
 import type { PlannedVideoFacts, PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { frameIndexOfMediaTime, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { SourceRangePlayback } from '@web/spaces/canvas/video-presentation/play-source-range';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { useConnectionLost } from '@web/data/yjs/space-connection';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { miniToolById } from '@breatic/shared/mini-tools';
@@ -691,7 +691,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const invalidChange = React.useCallback((key: string, invalid: boolean): void => {
     setInvalidFields((before) => { const next = new Set(before); if (invalid) next.add(key); else next.delete(key); return next.size === before.size && [...next].every((value) => before.has(value)) ? before : next; });
   }, []);
-  useEscapeInSpace(pick === null && !timelineOpen, close);
+  useEscapeOnPanel(!timelineOpen, close);
   // An expansion is laid out on the display size admission uses (ledger plan.display), the stored size until it is known.
   const expanded = toolId === 'video.expand' && current !== null ? current as VideoToolDraftById['video.expand'] : null;
   const retakeDraft = toolId === 'video.retake' && current !== null ? current as VideoToolDraftById['video.retake'] : null;

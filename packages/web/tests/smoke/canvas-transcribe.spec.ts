@@ -92,6 +92,23 @@ test('Run carries the filler choice and builds one connected, selected text node
   expect((await graph(page)).edges).toEqual([]);
 });
 
+test('Escape ends a Replace pick first and closes the transcribe panel next', async ({ page }) => {
+  const id = randomUUID();
+  await seedNode(id, 'audio', `data:audio/mpeg;base64,${readFileSync(resolve(__dirname, '../fixtures/voice.mp3')).toString('base64')}`);
+  await seedNode(randomUUID(), 'audio');
+  await openTranscribe(page, id);
+  await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
+  await page.getByTestId('node-menu-replace').click();
+  await expect(page.getByTestId('reference-pick-banner')).toBeVisible();
+  // The closing menu takes an Escape pressed while it is still on the page.
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('reference-pick-banner')).toHaveCount(0);
+  await expect(page.getByTestId('transcribe-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('transcribe-panel')).toHaveCount(0);
+});
+
 for (const format of ['m4a', 'webm', 'mp4'] as const) {
   test(`transcribes ${format} through the real worker and collab @needs-model @needs-storage @needs-ingest @needs-ffmpeg`, async ({ page }) => {
     const dir = mkdtempSync(join(tmpdir(), 'breatic-transcribe-'));

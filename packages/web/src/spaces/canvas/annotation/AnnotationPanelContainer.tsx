@@ -9,7 +9,7 @@ import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { toast } from '@web/lib/toast';
 import { useTranslation } from '@web/i18n/use-translation';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 
 /** The gap between the pin and the sticky it opens, in screen pixels. */
@@ -49,7 +49,6 @@ export function AnnotationPanelContainer({
   const kind = useCanvasSession((s) => s.panelKind);
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   const draftsHeld = useCanvasSession((s) => s.annotationDrafts);
-  const placing = useCanvasSession((s) => s.placingAnnotation);
   const nodeId = kind === 'annotation' ? host : null;
   const node =
     nodeId === null ? undefined : nodes.find((n) => n.id === nodeId);
@@ -119,14 +118,7 @@ export function AnnotationPanelContainer({
   // collapse a note out from under the user. A box inside the sticky that
   // has something to drop stops the key before it reaches this (§6.2), so the
   // first press closes that box and the next one collapses the note.
-  //
-  // Stacked under the armed note tool: that is the thing the user picked up
-  // most recently, so the press puts it down and the next one collapses this.
-  // The stack is this gate — while the tool is armed there is no listener here
-  // at all. Measured on a board with both listening: one Escape disarmed the
-  // tool AND collapsed the sticky.
-  const open = nodeId !== null && !gone && !placing;
-  useEscapeInSpace(open, closeActivePanel);
+  useEscapeOnPanel(nodeId !== null && !gone, closeActivePanel);
   if (nodeId === null || node?.type !== 'annotation') return null;
   return (
     <NodeToolbar

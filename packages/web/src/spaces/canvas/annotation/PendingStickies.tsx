@@ -14,7 +14,7 @@ import { cn } from '@web/lib/utils';
 import { AnnotationPin } from '@web/spaces/canvas/annotation/AnnotationPin';
 import { NOTE_MENTION_CLASS } from '@web/spaces/canvas/annotation/caps';
 import { PIN_SCREEN_SIZE } from '@web/spaces/canvas/annotation/pin-geometry';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -47,7 +47,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
   const name = me?.name ?? '';
   const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
   const close = React.useCallback((): void => onOpen(null), [onOpen]);
-  useEscapeInSpace(entries.some((entry) => entry.id === openId), close);
+  useEscapeOnPanel(entries.some((entry) => entry.id === openId), close);
   if (entries.length === 0) return null;
   return (
     <ViewportPortal>

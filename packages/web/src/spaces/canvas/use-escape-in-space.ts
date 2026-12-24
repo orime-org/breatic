@@ -12,6 +12,7 @@
  */
 
 import * as React from 'react';
+import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { compositionEnd } from '@web/lib/composition-end';
@@ -66,4 +67,15 @@ export function useEscapeInSpace(active: boolean, onEscape: () => void): void {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [active, onEscape]);
+}
+
+/**
+ * Call `close` when Escape is meant for an open canvas panel or sticky: a running node
+ * pick or the armed note tool takes the press first, so one press never ends two things.
+ * @param open - Whether it is open.
+ * @param close - Closes it. Stable, or the listener is rebound per render.
+ */
+export function useEscapeOnPanel(open: boolean, close: () => void): void {
+  const otherMode = useCanvasSession((s) => s.pickSession !== null || s.placingAnnotation);
+  useEscapeInSpace(open && !otherMode, close);
 }
