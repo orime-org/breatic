@@ -29,7 +29,7 @@ import { ACCOUNT_FROZEN_STOP } from "@server/agent/account-run-access.js";
 import { MainAgent } from "@server/agent/main-agent.js";
 import { runWire } from "@server/agent/run-wire.js";
 import { chatSubscriber, runStreams } from "@server/agent/run-stream.js";
-import { isShuttingDown, trackRun } from "@server/agent/shutdown-flag.js";
+import { isShuttingDown, ShutdownAbort, trackRun } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, type TakenMessage, type TurnEnded } from "@server/agent/taken-message.js";
 
 /** How a run was opened. */
@@ -143,7 +143,7 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   try {
     consumer = await registerAccountConsumer({
       userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
-      stop: async () => { stop.abort(ACCOUNT_FROZEN_STOP); await finished; },
+      stop: async (cause) => { stop.abort(cause === "access_ended" ? ACCOUNT_FROZEN_STOP : new ShutdownAbort()); await finished; },
       onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
     });
     await runAdmitted(start, open, stop, consumer);
@@ -179,8 +179,9 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
   /** Admit a fresh execution boundary; accepted finalizers do not use this guard. */
   const admit = async (): Promise<void> => {
     try {
-      if (!consumer.isActive()) throw new AccountAccessError("session_ended");
       await withActorAdmission(userId, async () => {}, start.accessVersion);
+      // The account is still admitted, so a lease that no longer holds was lost by this server.
+      if (!consumer.isActive()) stop.abort(new ShutdownAbort());
       stop.signal.throwIfAborted();
     } catch (error) {
       if (error instanceof AccountAccessError) stop.abort(ACCOUNT_FROZEN_STOP);
