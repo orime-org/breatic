@@ -4,7 +4,8 @@
 /**
  * First frame and Last frame in a video node's menu (inner#1697 design §8):
  * one press makes the connected image node and asks for that frame, and both
- * stay greyed until the video has a selected version to take a frame from.
+ * stay greyed until the video has a selected version to take a frame from,
+ * a press before that saying what it is waiting for.
  */
 
 import type * as React from 'react';
@@ -14,6 +15,7 @@ import type * as VideoNodeModule from '@web/spaces/canvas/nodes/VideoNode';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '@locales/en.json';
 import { sanitizeModelCatalog } from '@breatic/shared';
 import type { MiniToolPlannedRequest } from '@breatic/shared/mini-tools';
 
@@ -25,12 +27,14 @@ import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { miniToolsApi } from '@web/data/api/mini-tools';
 import { modelsApi } from '@web/data/api/models';
+import * as request from '@web/data/api/request';
 import { addNode, nodeDataMap, readEdges, readNodes, useCanvasSpace } from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import { TooltipProvider } from '@web/components/ui/tooltip';
-import { presentedDisplay, PRESENTED, seedUsablePresentation } from '@web/test-utils/video-presentation';
+import { presentedBinding, presentedDisplay, presentedPreparation, presentedResponse, PRESENTED, seedUsablePresentation } from '@web/test-utils/video-presentation';
 import { toast } from '@web/lib/toast';
+import { videoPresentationQueryKey } from '@web/spaces/canvas/video-presentation/video-presentation-query';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCanvasStore } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -100,9 +104,29 @@ describe('First frame and Last frame', () => {
     for (const id of ['first', 'last']) expect(screen.getByTestId(`node-menu-${id}-frame`)).toHaveAttribute('data-disabled');
   });
 
-  it('are greyed until the video has a version to take a frame from', () => {
+  it.each([
+    ['is still being made ready', null, en.canvas.miniTool.videoUI.preparingVideo],
+    ['is too long', 'too_long', en.canvas.miniTool.videoUI.tooLongToPrepare],
+  ])('are greyed and make nothing while the video %s, a press saying so', (_name, failure, words) => {
+    const warned = vi.spyOn(toast, 'warning');
+    client.setQueryData(videoPresentationQueryKey(PROJECT, URL), presentedResponse(presentedBinding(URL), { preparation: presentedPreparation(failure) }));
     openMenu();
-    for (const id of ['first', 'last']) expect(screen.getByTestId(`node-menu-${id}-frame`)).toHaveAttribute('data-disabled');
+    for (const id of ['first', 'last']) expect(screen.getByTestId(`node-menu-${id}-frame`)).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByTestId('node-menu-last-frame'));
+    expect(warned).toHaveBeenCalledExactlyOnceWith(words);
+    expect(bodies()).toEqual([]);
+    expect(readNodes(getDoc(NAME))).toHaveLength(1);
+  });
+
+  it('say the video cannot be read when reading how it stands failed', async () => {
+    const warned = vi.spyOn(toast, 'warning');
+    vi.spyOn(request, 'apiGet').mockRejectedValue(new Error('offline'));
+    openMenu();
+    await waitFor(() => {
+      expect(client.getQueryState(videoPresentationQueryKey(PROJECT, URL))).toMatchObject({ status: 'error', fetchStatus: 'idle' });
+    });
+    fireEvent.click(screen.getByTestId('node-menu-first-frame'));
+    expect(warned).toHaveBeenCalledExactlyOnceWith(en.canvas.miniTool.videoUI.sourceUnavailable);
   });
 
   it('make nothing from a locked video, saying so', async () => {

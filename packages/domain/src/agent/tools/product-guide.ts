@@ -1110,8 +1110,8 @@ export function renderProductGuide(): string {
     `- On a video node, ${quoted(t("canvas.miniTool.videoUI.first"))} and ${quoted(t("canvas.miniTool.videoUI.last"))}: each makes a picture ` +
       "node connected to the video, to its right, holding that frame, at once and with no panel. It is named " +
       `${quoted(t("canvas.nodeNamePrefix.FIRST-FRAME"))} or ${quoted(t("canvas.nodeNamePrefix.LAST-FRAME"))}, a hyphen and the video node's name. ` +
-      "It costs no credits. Both are greyed while the node holds " +
-      "no video or while its video is still being made ready.",
+      "It costs no credits. Both are greyed while the node holds no video, and while its video is still being made ready, " +
+      `when a click says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}`,
     `- On a video put on the canvas from a Motion Space, ${quoted(t("canvas.nodeMenu.openSourceAnimation"))}, after those: it opens that Motion Space with the web animation ` +
       "the video was exported from selected. It is not offered once the node shows another video (regenerated, uploaded over or replaced). " +
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
@@ -1214,7 +1214,7 @@ export function renderProductGuide(): string {
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
       `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
-      `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first.`,
+      `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first, which ${quoted(t("applicationError.reload"))} there does.`,
     "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the left menu leaves a note on the canvas: press it, ` +

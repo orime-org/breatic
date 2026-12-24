@@ -438,6 +438,17 @@ describe('NodeContextMenu', () => {
       for (const id of ['first-frame', 'last-frame']) expect(screen.getByTestId(`node-menu-${id}`)).toHaveAttribute('data-disabled');
     });
 
+    it('greys both while the video is made ready, and still takes the press, which says so', () => {
+      const onFrame = vi.fn();
+      setup({ target: 'node', onUpload: () => {}, framesOffered: true, framesPending: true, onFrame });
+      for (const id of ['first-frame', 'last-frame']) {
+        expect(screen.getByTestId(`node-menu-${id}`)).not.toHaveAttribute('data-disabled');
+        expect(screen.getByTestId(`node-menu-${id}`)).toHaveAttribute('aria-disabled', 'true');
+      }
+      fireEvent.click(screen.getByTestId('node-menu-first-frame'));
+      expect(onFrame).toHaveBeenCalledExactlyOnceWith('first');
+    });
+
     it('takes the last frame', () => {
       const onFrame = vi.fn();
       setup({ target: 'node', onUpload: () => {}, framesOffered: true, onFrame });

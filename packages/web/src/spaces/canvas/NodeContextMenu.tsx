@@ -198,7 +198,9 @@ interface NodeContextMenuProps {
   onTranscribe?: () => void;
   /** Whether this node is a video, whose first and last frame can be taken (inner#1697). */
   framesOffered?: boolean;
-  /** Take one of the two frames into a new image node; absent greys both items: there is no video to read yet. */
+  /** Whether the video is still being made ready for that: both items are greyed, and a press goes to `onFrame`, which says so. */
+  framesPending?: boolean;
+  /** Take one of the two frames into a new image node; absent greys both items: the node holds no video. */
   onFrame?: (frame: 'first' | 'last') => void;
   /**
    * Whether this node's kind has mini-tools at all (inner#888 §7.1). A kind
@@ -275,6 +277,7 @@ interface NodeContextMenuProps {
  * @param root0.transcribeOffered - Whether this node's kind can carry speech, which Transcribe reads.
  * @param root0.onTranscribe - Open the transcribe panel; absent disables the item rather than hiding it.
  * @param root0.framesOffered - Whether the node is a video, whose first and last frame can be taken.
+ * @param root0.framesPending - Whether the video cannot be read yet, which greys both items and still takes a press.
  * @param root0.onFrame - Take one of the two; absent disables both items.
  * @param root0.toolsOffered - Whether this node's kind has mini-tools; absent leaves the Tools row out.
  * @param root0.tools - The tools this node can run now; absent or empty greys the Tools row.
@@ -314,6 +317,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   transcribeOffered = false,
   onTranscribe,
   framesOffered = false,
+  framesPending = false,
   onFrame,
   toolsOffered = false,
   tools,
@@ -471,8 +475,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   <DropdownMenuItem
                     key={frame}
                     disabled={!onFrame}
+                    aria-disabled={!onFrame || framesPending || undefined}
                     data-testid={`node-menu-${frame}-frame`}
-                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
+                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed aria-disabled:opacity-50'
                     onSelect={() => onFrame?.(frame)}
                   >
                     <Icon className='mr-2 h-4 w-4' aria-hidden='true' />

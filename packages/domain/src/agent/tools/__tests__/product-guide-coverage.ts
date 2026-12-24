@@ -387,7 +387,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "timeline.errors.permission_changed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.title": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.message": { excluded: REASONS.SAYS_TRY_AGAIN },
-  "applicationError.reload": { excluded: REASONS.SAYS_TRY_AGAIN },
   "applicationError.home": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.reference": { excluded: REASONS.FILLS_A_VALUE },
   "activity.description": { described: /the project's uploads, generations and changes to spaces and members/ },

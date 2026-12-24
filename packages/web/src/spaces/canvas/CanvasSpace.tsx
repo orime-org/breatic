@@ -252,6 +252,7 @@ import {
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
+import { pictureToolBlockedKey } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
@@ -4697,17 +4698,22 @@ function CanvasSpaceInner({
 
   // The version of the menu's video its first and last frame are read from (inner#1697 §8), asked for while the menu is open.
   const menuVideoURL = nodeMenu.type === 'video' ? menuDownloadUrl : null;
-  const menuVideo = useQuery(videoPresentationQuery({ projectId, canonicalURL: menuVideoURL ?? '', active: nodeMenu.open })).data;
+  const { data: menuVideo, isError: menuVideoUnread } = useQuery(videoPresentationQuery({ projectId, canonicalURL: menuVideoURL ?? '', active: nodeMenu.open }));
   const menuPresentation = menuVideo?.presentation ?? null;
   /**
-   * Take the first or the last frame of the menu's video into an image node connected to it, with no panel.
+   * Take the first or the last frame of the menu's video into an image node connected to it, with no panel;
+   * a video that cannot be read yet says why.
    * @param frame - Which frame.
    * @throws {never} The press owns request errors and node marks.
    */
   const frameFromMenu = React.useCallback((frame: 'first' | 'last'): void => {
     const nodeId = nodeMenu.nodeId;
     const press = videoPressOf(nodeId);
-    if (press === null || menuVideo === undefined || menuPresentation === null) return;
+    if (press === null) return;
+    if (menuVideo === undefined || menuPresentation === null) {
+      toast.warning(t(pictureToolBlockedKey({ readFailed: menuVideoUnread, surfaceFailed: false, failure: menuVideo?.preparation?.failure ?? null })));
+      return;
+    }
     const { display, original, toolInputId, planSha256 } = menuPresentation;
     const registered = menuVideo.sourceBinding.mediaInfo;
     const source = videoToolSourceOf(nodeId, { content: menuVideoURL, mimeType: press.source.mimeType },
@@ -4720,7 +4726,7 @@ function CanvasSpaceInner({
       grid: { fps: display.fps, frameCount: display.frameCount }, press: { namePrefix: FRAME_NAME_PREFIX[frame], row: frame === 'first' ? 0 : 1 },
       source: { ...press.source, width: display.width, height: display.height },
     });
-  }, [nodeMenu.nodeId, videoPressOf, menuVideo, menuPresentation, menuVideoURL, t]);
+  }, [nodeMenu.nodeId, videoPressOf, menuVideo, menuVideoUnread, menuPresentation, menuVideoURL, t]);
 
   const actions = React.useMemo<CanvasActions>(
     () => ({
@@ -5694,7 +5700,8 @@ function CanvasSpaceInner({
             transcribeOffered={nodeMenu.type === 'audio' || nodeMenu.type === 'video'}
             onTranscribe={menuDownloadUrl === null ? undefined : transcribeFromMenu}
             framesOffered={nodeMenu.type === 'video'}
-            onFrame={menuPresentation === null ? undefined : frameFromMenu}
+            framesPending={menuPresentation === null}
+            onFrame={menuVideoURL === null ? undefined : frameFromMenu}
             toolsOffered={miniToolsFor(nodeMenu.type).length > 0}
             tools={menuTools}
             onTool={openToolFromMenu}
