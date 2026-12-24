@@ -1,0 +1,21 @@
+/* The faces of the two interface scripts Inter does not draw (inner#2466).
+   Declared here in place of the packages' own sheets, which would also hand
+   them the symbols, marks and hyphens of every other language: each file loads
+   only on a page that shows its script. */
+@font-face {
+  font-family: 'Noto Sans Arabic Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: 'Noto Sans Thai Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-thai/files/noto-sans-thai-thai-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0E01-0E5B;
+}

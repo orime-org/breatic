@@ -551,6 +551,21 @@ their own. The copyright notice and licence travel with the fonts in
 `third-party-licences.txt`, which the browser fetches at
 `/third-party-licences.txt`, as for Inter above.
 
+### @fontsource-variable/noto-sans-arabic, @fontsource-variable/noto-sans-thai
+
+| | |
+|---|---|
+| Version | `5.3.1` |
+| Reached through | Declared by `packages/web`; `packages/web/src/theme/script-fonts.css` loads the Arabic and the Thai subset |
+| Licence | **OFL-1.1** (SIL Open Font License 1.1) |
+| Source | https://github.com/notofonts/arabic, https://github.com/notofonts/thai |
+
+The font files are served to the browser as published, on a page that shows the
+script. Neither copyright line declares a Reserved Font Name, and Breatic does
+not sell the font files on their own. The copyright notices and licences travel
+with the fonts in `third-party-licences.txt`, which the browser fetches at
+`/third-party-licences.txt`, as for Inter above.
+
 ### jszip
 
 | | |

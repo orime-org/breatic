@@ -134,6 +134,9 @@ catalog:
   "@vitest/ui": 4.1.12
 
   # Everything else two or more packages share.
+  # The faces the interface and the exported media set Arabic and Thai in.
+  "@fontsource-variable/noto-sans-arabic": 5.3.1
+  "@fontsource-variable/noto-sans-thai": 5.3.1
   "@hono/node-server": ^2.1.0
   "@hono/zod-validator": ^0.7.6
   "hono": ^4.13.1

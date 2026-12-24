@@ -36,6 +36,12 @@ catalogs:
     '@eslint/js':
       specifier: ^9.39.5
       version: 9.39.5
+    '@fontsource-variable/noto-sans-arabic':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/noto-sans-thai':
+      specifier: 5.3.1
+      version: 5.3.1
     '@google-ads/datamanager':
       specifier: 1.1.0
       version: 1.1.0
@@ -687,7 +693,7 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource-variable/noto-sans-arabic':
-        specifier: 5.3.1
+        specifier: 'catalog:'
         version: 5.3.1
       '@fontsource-variable/noto-sans-jp':
         specifier: 5.3.1
@@ -702,7 +708,7 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/noto-sans-thai':
-        specifier: 5.3.1
+        specifier: 'catalog:'
         version: 5.3.1
       '@fontsource-variable/noto-serif-sc':
         specifier: 5.3.1
@@ -1013,6 +1019,12 @@ importers:
       '@floating-ui/react':
         specifier: ^0.27.20
         version: 0.27.20(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@fontsource-variable/noto-sans-arabic':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/noto-sans-thai':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@fontsource/google-sans':
         specifier: ^5.3.2
         version: 5.3.2
