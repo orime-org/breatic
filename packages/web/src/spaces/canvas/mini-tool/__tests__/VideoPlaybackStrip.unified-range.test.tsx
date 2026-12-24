@@ -106,6 +106,9 @@ describe('PlaybackStrip track gestures', () => {
     const { onSeek, onRangeChange } = mountStrip({ disabled: true });
     const track = layOutTrack();
     expect(track).toHaveClass('opacity-50');
+    // Its handles are dimmed with it, once.
+    expect(track.querySelector('[data-slot="slider"]')).toHaveClass('data-[disabled]:opacity-100');
+    expect(track.querySelector('[data-slot="slider"]')).not.toHaveClass('data-[disabled]:opacity-50');
     fireEvent.pointerDown(track, { button: 0, clientX: 20, pointerId: 1 });
     pointer('pointermove', 100);
     pointer('pointerup', 100);
