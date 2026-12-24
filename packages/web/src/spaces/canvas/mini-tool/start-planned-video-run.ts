@@ -28,6 +28,8 @@ export interface PlannedVideoRun extends Pick<MiniToolRun, 'projectId' | 'spaceI
   plan?: Pick<PlannedVideoPress, 'analysisRefs' | 'outputNodeIds'>;
   /** The source's compact presentation table, which frames and split plan their outputs from; null while not read. */
   grid?: VideoPlanGrid | null;
+  /** Tells this press from another of the same tool on the same source, so both can wait at once: the prefix its result is named with, and the row it stands on (inner#1697 §8). */
+  press?: { namePrefix: string; row: number };
   /** The selected version's display size, which an expansion's node is sized on as admission sizes it (§10.5). */
   display?: { width: number; height: number };
 }
@@ -110,11 +112,12 @@ export async function preparePlannedVideoRun(run: PlannedVideoRun): Promise<Mini
   // An expansion's node takes the widened frame the quote and the admission size it to (execution design §10.5 geometry row).
   const layout = run.toolId === 'video.expand' ? videoExpandLayout((held as VideoToolDraftById['video.expand']).params.frame, run.display ?? held.source.mediaInfo, Infinity) : held.source.mediaInfo;
   const size = { width: layout.width, height: layout.height };
-  const placements = plannedOutputPlacementOf(recipes.map(() => spec.outputs![0]!), recipes.map(() => size), source.name);
+  const output = { ...spec.outputs[0]!, ...(run.press !== undefined && { namePrefix: run.press.namePrefix }) };
+  const placements = plannedOutputPlacementOf(recipes.map(() => output), recipes.map(() => size), source.name);
   const nodes = placements.map((placed, index) => {
     const node = createEmptyNode(placed.output.modality, {
       x: source.position.x + (source.groupOrigin?.x ?? 0) + NODE_STEP.x + placed.x,
-      y: source.position.y + (source.groupOrigin?.y ?? 0) + placed.y,
+      y: source.position.y + (source.groupOrigin?.y ?? 0) + (run.press?.row ?? 0) * NODE_STEP.y + placed.y,
     }, run.userId);
     const id = run.plan?.outputNodeIds[index] ?? node.id;
     return { ...node, id, data: { ...node.data, name: placed.name,
@@ -172,7 +175,7 @@ export function startPlannedVideoRun(run: PlannedVideoRun): Promise<RunOnceOutco
       else marks.fail(run.spaceId, nodeId, op, message);
     }
   }
-  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.toolId), {
+  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.press === undefined ? run.toolId : `${run.toolId}:${run.press.namePrefix}`), {
     scope: 'mini-tool',
     prepare: async () => {
       const body = await preparePlannedVideoRun(run);

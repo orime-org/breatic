@@ -34,9 +34,11 @@ interface ParamToggleRowProps {
   checked: boolean;
   /** Called with the value the user threw the switch to. */
   onCheckedChange: (next: boolean) => void;
+  /** Whether the switch takes no press now. */
+  disabled?: boolean;
   /** Row spacing from the parent. */
   className?: string;
-  /** A line under the row saying what turning the switch on does. */
+  /** A line under the row: what turning the switch on does, or what its present setting suits. */
   hint?: string;
   /**
    * Set while a rule holds the switch: it stays pressable but marked
@@ -53,9 +55,10 @@ interface ParamToggleRowProps {
  * @param root0.label - The translated param name.
  * @param root0.checked - Whether the param is on.
  * @param root0.onCheckedChange - Called with the new value.
+ * @param root0.disabled - Whether the switch takes no press now.
  * @param root0.className - Row spacing from the parent.
  * @param root0.onLocked - Says why the switch is held, while a rule holds it.
- * @param root0.hint - A line under the row saying what turning the switch on does.
+ * @param root0.hint - A line under the row: what turning the switch on does, or what its present setting suits.
  * @returns The switch row.
  */
 export function ParamToggleRow({
@@ -63,6 +66,7 @@ export function ParamToggleRow({
   label,
   checked,
   onCheckedChange,
+  disabled,
   className,
   onLocked,
   hint,
@@ -83,6 +87,7 @@ export function ParamToggleRow({
             id={id}
             aria-labelledby={nameId}
             checked={checked}
+            disabled={disabled}
             onCheckedChange={onLocked === undefined ? onCheckedChange : onLocked}
             aria-disabled={onLocked === undefined ? undefined : true}
             className={onLocked === undefined ? undefined : 'opacity-50'}

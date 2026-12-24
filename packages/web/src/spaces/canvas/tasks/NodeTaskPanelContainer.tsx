@@ -30,6 +30,7 @@ import {
 } from '@web/spaces/canvas/upload-retry-files';
 import { countsColumnOffset } from '@web/spaces/canvas/overlay-scale';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import {
   taskActionKey,
   trackTaskAction,
@@ -94,6 +95,7 @@ function OpenNodeTaskPanel({
   const t = useTranslation();
   const zoom = useStore((s) => s.transform[2]);
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
+  useEscapeOnPanel(true, closeActivePanel);
   const session = useCanvasSessionStore();
   const openHistoryPanel = useCanvasSession((s) => s.openHistoryPanel);
   // Each row's first line names a model by what the catalog calls it. The

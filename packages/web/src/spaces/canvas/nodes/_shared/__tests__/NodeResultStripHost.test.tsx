@@ -43,7 +43,6 @@ const GROUP = { id: 'group-1', position: { x: 460, y: 200 }, width: 336, height:
 const ACTIONS: CanvasActions = {
   renameNode: () => undefined,
   deleteEdge: () => undefined,
-  deleteNode: () => undefined,
   activateNodeUpload: () => undefined,
   commitGroupResize: () => undefined,
   reportGroupResize: () => undefined,

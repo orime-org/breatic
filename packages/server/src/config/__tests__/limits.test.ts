@@ -19,6 +19,7 @@ import {
   getRequestBodyLingerSeconds,
   getActivityFeedPageLimits,
   getCanvasReferencePoolCap,
+  getAudioRecordingMaxSeconds,
   getNodeHistoryPageSize,
   getServerRequestDrainMs,
   getServerShutdownDeadlineMs,
@@ -129,6 +130,7 @@ describe("accessors are bound to their keys", () => {
 
     expect(getCanvasReferencePoolCap()).toBe(shipped.canvas_reference_pool_cap);
     expect(getNodeHistoryPageSize()).toBe(shipped.node_history_page_size);
+    expect(getAudioRecordingMaxSeconds()).toBe(shipped.audio_recording_max_seconds);
     expect(getDecisionWindowDays()).toBe(shipped.decision_window_days);
     expect(getActivityFeedPageLimits()).toEqual({
       default: shipped.activity_feed_page_default,

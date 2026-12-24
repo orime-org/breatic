@@ -24,7 +24,7 @@ import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
 import { useCanvasContext, useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useTranscribing } from '@web/spaces/canvas/start-understand-run';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { useTranscribePreference } from '@web/stores/transcribe-preference';
 
 export interface TranscribePanelContainerProps {
@@ -77,7 +77,7 @@ function OpenTranscribePanel({ nodeId, onRun }: OpenTranscribePanelProps): React
   const running = useTranscribing(spaceId, nodeId);
   const onRunPress = React.useCallback((): void => onRun(nodeId, keepFillers), [onRun, nodeId, keepFillers]);
 
-  useEscapeInSpace(true, closeActivePanel);
+  useEscapeOnPanel(true, closeActivePanel);
 
   return (
     <NodePanelMount nodeId={nodeId}>

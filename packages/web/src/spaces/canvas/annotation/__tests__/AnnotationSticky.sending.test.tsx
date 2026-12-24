@@ -87,7 +87,6 @@ function mount(role: ProjectRole = 'commenter'): void {
             value={{
               renameNode: () => undefined,
               deleteEdge: () => undefined,
-              deleteNode: () => undefined,
               activateNodeUpload: () => undefined,
               commitGroupResize: () => undefined,
               reportGroupResize: () => undefined,

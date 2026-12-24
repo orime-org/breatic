@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { newId } from '@breatic/shared';
-import { fitTransitions, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolPresentationRef, type VideoClipRates, type VideoPlanGrid, type VideoToolDialogueRow, type VideoToolDraftById, type VideoToolId, type VideoToolSourceRef, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { fitTransitions, videoToolSourceRefSchema, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolPresentationRef, type VideoClipRates, type VideoPlanGrid, type VideoToolDialogueRow, type VideoToolDraftById, type VideoToolId, type VideoToolSourceRef, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import type { MiniToolDraft } from '@web/stores/canvas-session';
 import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
@@ -40,6 +40,24 @@ export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: V
     'video.split': { ...common, params: { cuts: [] } },
   };
   return drafts[toolId];
+}
+
+/**
+ * The source a draft names: the node's content with its media facts.
+ * @param nodeId - The video node.
+ * @param data - The node's data, which says what is not otherwise known.
+ * @param known - The facts read from the stored video or its selected version.
+ * @returns The source, or null while the node holds no video or a fact is missing.
+ * @throws {never} Never.
+ */
+export function videoToolSourceOf(nodeId: string, data: Record<string, unknown>, known: { [K in keyof VideoToolSourceRef['mediaInfo']]?: VideoToolSourceRef['mediaInfo'][K] | null }): VideoToolSourceRef | null {
+  const parsed = videoToolSourceRefSchema.safeParse({ nodeId, canonicalURL: data.content, mediaInfo: {
+    width: known.width ?? data.width,
+    height: known.height ?? data.height,
+    duration: known.duration ?? data.duration,
+    mimeType: known.mimeType ?? data.mimeType,
+  } });
+  return parsed.success ? parsed.data : null;
 }
 
 /** What the erase panel says about tracking (canvas design §4 erase row). */

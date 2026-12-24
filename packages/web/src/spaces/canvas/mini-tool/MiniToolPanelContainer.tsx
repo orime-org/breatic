@@ -66,7 +66,7 @@ import {
 import { hasInk } from '@web/spaces/canvas/mini-tool/paint-drawing';
 import { expandDrop, frameForRatio, ratioFits, type ExpandRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
 import type { MiniToolCapture } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { visibleOps } from '@web/stores/drawing-draft';
 
 /** No video inputs: a tool that reads no presentation. */
@@ -594,8 +594,7 @@ function OpenMiniToolPanel({
     void onRun(nodeId, spec, snapshot, capture, sourceSize);
   }, [refusal, refusalText, onRun, nodeId, spec, entry, slots, snapshot, drawingSteps, source, sessionStore, endPick, t, joinCap]);
 
-  // Escape closes the panel; a running pick takes the press first.
-  useEscapeInSpace(pickSession === null, closeActivePanel);
+  useEscapeOnPanel(true, closeActivePanel);
 
   if (isModelTool(spec) && entry === undefined) return null;
   return (

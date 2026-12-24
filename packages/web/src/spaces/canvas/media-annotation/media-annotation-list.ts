@@ -193,7 +193,7 @@ export function shownSelection(shown: readonly ListedMediaAnnotation[], selected
 }
 
 /**
- * Why pins and drawings are not ready on a video yet, in the words the video tool panel uses
+ * Why nothing can be taken from a video's picture yet, or pinned or drawn on it, in the words the video tool panel uses
  * (`VideoToolPanelContainer.tsx`).
  * @param state - What is known about the video's presentation.
  * @param state.readFailed - Whether reading the presentation failed.

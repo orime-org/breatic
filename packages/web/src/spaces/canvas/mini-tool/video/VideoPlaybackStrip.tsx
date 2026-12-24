@@ -343,7 +343,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       {/* The bars sit on the track. Only they take the pointer: Radix moves the nearest thumb to any press on its root
           (onSlideStart), and a press on the bare track seeks or drags out a range. */}
       {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={step ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
-        className='pointer-events-none absolute inset-0 h-full py-0' trackClassName='opacity-0'
+        // The track is dimmed as a whole when disabled.
+        className='pointer-events-none absolute inset-0 h-full py-0 data-[disabled]:opacity-100' trackClassName='opacity-0'
         // The bar takes presses across 24px, as the selection frame's handles do (selection-frame.css): its 4px inside
         // plus 10px either side.
         thumbClassName="pointer-events-auto relative h-11 w-1.5 cursor-ew-resize rounded-chrome-sm border border-background bg-status-selected text-status-selected after:absolute after:inset-y-0 after:-inset-x-[10px] after:content-[''] hover:scale-100"

@@ -111,7 +111,7 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
 
 /** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
 const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
-  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "CROP", "GRID"].includes(prefix))
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "FIRST-FRAME", "LAST-FRAME", "CROP", "GRID"].includes(prefix))
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 
@@ -130,6 +130,22 @@ const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
   ...AUDIO_PRESETS,
+  // Recording into a sound node (inner#1697).
+  "canvas.record.deniedWeb": { described: /the panel says where/ },
+  "canvas.record.deniedMac": { described: /the panel says where/ },
+  "canvas.record.deniedWindows": { described: /the panel says where/ },
+  "canvas.record.deniedLinux": { described: /the panel says where/ },
+  "canvas.record.missingBody": { described: /none is connected/ },
+  "canvas.record.unavailableBody": { described: /another app may be using it/ },
+  "canvas.record.unloadedBody": { described: /the page has to be refreshed first/ },
+  "canvas.record.discardBody": { described: /Nothing reaches the node before/ },
+  "canvas.record.limitReached": { described: /At the longest length it stops by itself and keeps what was recorded/ },
+  "canvas.record.maxLength": { described: /The bottom row says how long a recording can be/ },
+  "canvas.record.play": { described: /the recording can be played in the panel/ },
+  "canvas.record.microphone": { described: /a list picks the microphone/ },
+  "canvas.record.microphoneNumber": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.record.opening": { excluded: REASONS.PASSING },
+  "canvas.record.fileName": { excluded: REASONS.FILLS_A_VALUE },
   // The names of Breatic's things the Agent's system prompt lists (inner#2384 design 6); the Studio roles show on the Studio page.
   "glossary.project": { excluded: REASONS.AGENT_TERMS },
   "glossary.space": { excluded: REASONS.AGENT_TERMS },
@@ -371,7 +387,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "timeline.errors.permission_changed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.title": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.message": { excluded: REASONS.SAYS_TRY_AGAIN },
-  "applicationError.reload": { excluded: REASONS.SAYS_TRY_AGAIN },
   "applicationError.home": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "applicationError.reference": { excluded: REASONS.FILLS_A_VALUE },
   "activity.description": { described: /the project's uploads, generations and changes to spaces and members/ },
@@ -433,7 +448,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.emptyImage.color.white": { excluded: REASONS.SCREEN_READER, look: /with a set of swatches and a custom colour/ },
   "canvas.emptyImage.color.yellow": { excluded: REASONS.SCREEN_READER, look: /with a set of swatches and a custom colour/ },
   "canvas.emptyImage.execute": { excluded: REASONS.SCREEN_READER, look: /the round button with an upward arrow replaces the picture/ },
-  "canvas.emptyImage.exit": { excluded: REASONS.SCREEN_READER, look: /the X closes the panel without a change/ },
+  "canvas.emptyImage.exit": { excluded: REASONS.SCREEN_READER, look: /the X or Esc closes the panel without a change/ },
   "canvas.emptyImage.generateFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.generatePanel.audioDialogueSummary": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.generatePanel.audioLanguageSearch": { excluded: REASONS.EMPTY_OR_SEARCH },

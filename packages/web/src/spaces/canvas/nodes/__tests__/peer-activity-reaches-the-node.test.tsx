@@ -25,7 +25,6 @@ import { PeerActivityContext } from '@web/spaces/canvas/nodes/_shared/node-peer-
 const ACTIONS = {
   renameNode: () => undefined,
   deleteEdge: () => undefined,
-  deleteNode: () => undefined,
   activateNodeUpload: () => undefined,
   commitGroupResize: () => undefined,
   reportGroupResize: () => undefined,

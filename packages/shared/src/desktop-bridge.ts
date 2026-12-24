@@ -31,6 +31,8 @@ export interface DesktopDownloadList {
 export interface DesktopBridge {
   /** `process.platform` of the machine the client runs on. */
   readonly platform: string;
+  /** The name the client goes by on this machine, a partner build's own; absent from an older client. */
+  readonly productName?: string;
   /** Open the system browser on `/desktop/sign-in`, carrying the referral code when there is one. */
   signInWithBrowser(referralCode: string | null): Promise<void>;
   /** Forget the sign-in waiting for the browser; a code that arrives later is ignored. */

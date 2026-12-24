@@ -23,6 +23,13 @@ describe('Slider thumbs', () => {
     expect(fill().style.width).toBe('0%');
   });
 
+  // As the other controls look when they cannot be used (inner#1697 visual adversary item 8).
+  it('is dimmed and refuses the pointer when disabled', () => {
+    render(<Slider value={[3]} min={0} max={10} disabled aria-label='x' data-testid='root' />);
+    expect(screen.getByTestId('root')).toHaveAttribute('data-disabled');
+    expect(screen.getByTestId('root')).toHaveClass('data-[disabled]:cursor-not-allowed', 'data-[disabled]:opacity-50');
+  });
+
   it('draws a thumb per value for a range', () => {
     render(<Slider value={[2, 6]} min={0} max={10} aria-label='x' />);
     expect(screen.getAllByRole('slider')).toHaveLength(2);

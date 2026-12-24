@@ -27,6 +27,7 @@ The Electron client for macOS, Windows and Linux. Its windows show the web app o
 ## Packaging
 
 - **After changing this package's dependencies, regenerate the shipped notice with `pnpm --filter @breatic/repo-lint licences`.** repo-lint `notice-travels-with-the-bundle` fails until `resources/third-party-licences.txt` matches.
+- **What macOS guards and a page may use (the microphone) needs its key in `resources/entitlements.mac.plist`; that file replaces electron-builder's default entitlements, so the three defaults stay in it.** Under the hardened runtime macOS refuses a client signed without the key.
 - **Never write `linux.desktop.entry.Exec` in `electron-builder.config.mjs`; electron-builder adds `%U` for the scheme itself and fails the build on a custom one.** The AppImage and the deb are built in separate runs (`scripts/dist.mjs`), because the deb run leaves `resources/package-type` behind and an AppImage carrying it updates like a deb.
 
 ## Tests

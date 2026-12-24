@@ -62,7 +62,6 @@ const tree = (
           value={{
             renameNode: () => undefined,
             deleteEdge: () => undefined,
-            deleteNode: () => undefined,
             activateNodeUpload: () => undefined,
             commitGroupResize: () => undefined,
             reportGroupResize: () => undefined,
