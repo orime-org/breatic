@@ -27,7 +27,7 @@ export function PromptNotUsedNotice(): React.JSX.Element {
   return (
     <p
       data-testid='generate-prompt-not-used'
-      className='px-1 py-2 text-xs text-muted-foreground'
+      className='py-2 text-xs text-muted-foreground'
     >
       {t('canvas.generatePanel.promptNotUsed')}
     </p>

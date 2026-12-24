@@ -157,9 +157,10 @@ try {
 // means a missing declaration surfaces on the first `GET /api/v1/models`,
 // which under the readiness gate is every user's Generate panel refusing to
 // open while the process stays up and healthz stays green. Loading it here
-// puts that in front of whoever edited the file.
+// puts that in front of whoever edited the file. The priced catalog also starts
+// the first read of the gateway's prices, which the first page opened needs.
 try {
-  modelCatalog.getModelCatalog();
+  modelCatalog.getPricedModelCatalog();
 } catch (err) {
   logger.error({ err }, "model_catalog_invalid");
   await exitProcess(1);
