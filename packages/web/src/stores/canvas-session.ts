@@ -841,17 +841,9 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       recordingAsk: null,
       guardRecording: (action) => {
         const { recordingHold } = get();
-        if (recordingHold === 'using') {
-          warnRecordingInUse();
-          return;
-        }
-        if (recordingHold === 'none' || recordingHold === 'starting') {
-          action();
-          return;
-        }
-        set((s) => {
-          s.recordingAsk = action;
-        });
+        if (recordingHold === 'using') warnRecordingInUse();
+        else if (recordingHold === 'unsaved') set((s) => { s.recordingAsk = action; });
+        else action();
       },
       keepRecording: () =>
         set((s) => {

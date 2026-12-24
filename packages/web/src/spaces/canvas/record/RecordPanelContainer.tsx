@@ -96,7 +96,7 @@ interface MicrophonePickerProps {
  * The microphone in use, and the others to pick from.
  * @param root0 - Component props.
  * @param root0.microphones - The microphones there are.
- * @param root0.value - The one in use.
+ * @param root0.value - The one in use, or the one asked for while none is open.
  * @param root0.openName - The open one's own name.
  * @param root0.disabled - Whether it cannot be changed now.
  * @param root0.onPick - Use another one.
@@ -114,7 +114,7 @@ const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, val
   const nameOf = (at: number): string => microphones[at]?.label || t('canvas.record.microphoneNumber', { number: at + 1 });
   const current = microphones.findIndex((microphone) => microphone.id === value);
   return (
-    <Select value={current < 0 ? '' : microphones[current]?.id} disabled={disabled} onValueChange={onPick} onOpenChange={setOpen}>
+    <Select value={microphones[current]?.id ?? ''} disabled={disabled} onValueChange={onPick} onOpenChange={setOpen}>
       <SelectTrigger data-testid='record-microphone' aria-label={t('canvas.record.microphone')} className='h-8 gap-2 px-2 text-xs'>
         <Mic className='size-3.5 shrink-0 text-muted-foreground' aria-hidden='true' />
         <span className='min-w-0 flex-1 truncate text-left'>

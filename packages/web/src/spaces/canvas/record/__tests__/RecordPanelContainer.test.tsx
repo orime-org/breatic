@@ -109,6 +109,11 @@ describe('setting up', () => {
 });
 
 describe('the list of microphones', () => {
+  it('keeps to the one that is open while the one the user chose is back but not opened', () => {
+    open({ phase: 'recording' }, { stream: streamOf(''), chosen: 'mic-b' });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
+  });
+
   it('takes a click on the one in use as the choice, and not the press that opened the list', () => {
     open({ phase: 'ready' });
     const at = (y: number): object => ({ pointerType: 'mouse', button: 0, ctrlKey: false, pageX: 5, pageY: y });
@@ -124,11 +129,6 @@ describe('the list of microphones', () => {
 });
 
 describe('a microphone that cannot be opened', () => {
-  it('keeps to the one that is open while the one the user chose is back but not opened', () => {
-    open({ phase: 'recording' }, { stream: streamOf(''), chosen: 'mic-b' });
-    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
-  });
-
   it('shows the one the user chose as the one that would not open, and the last one in use while that is away', () => {
     open({ phase: 'blocked', reason: 'unavailable' }, { stream: null, chosen: 'mic-b' });
     expect(screen.getByTestId('record-microphone')).toHaveTextContent('Headset');
