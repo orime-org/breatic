@@ -479,7 +479,8 @@ export function renderProductGuide(): string {
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.remap")),
   ];
   // Where a line starts and ends in the user's language: the interface around the canvas, the players and the 3D view is
-  // laid out that way, while those run left to right in every language and keep the plain words.
+  // laid out that way, while those run left to right in every language and keep the plain words. What hangs above a card
+  // on the canvas follows the interface too: its name at the start, its size, draft badge and full-screen button at the end.
   const [start, end] = directionOf(getActiveLocale()) === "rtl" ? ["right", "left"] : ["left", "right"];
   // How long a draft can be finished, as the badge counts it.
   const draftDays = getNodeTaskConfig().draft_valid_days;
@@ -965,7 +966,7 @@ export function renderProductGuide(): string {
     "- Paste with Cmd/Ctrl+V: a copied node, a file or screenshot, or plain text, which becomes a text node. " +
       "Pictures, videos and sounds copied in a document's body, with nothing else selected, paste as nodes of " +
       "their kind named after their caption or file name, several at once four to a row inside a new group " +
-      "named like 2 files; one still uploading when it was copied is left out, and a message counts it and says to copy it again once the upload finishes. A copy " +
+      `named like ${quoted(t("canvas.defaultName.batch", { count: 2 }))}; one still uploading when it was copied is left out, and a message counts it and says to copy it again once the upload finishes. A copy ` +
       "from the body that also holds words pastes as one text node. " +
       "Nodes copied on this canvas land just beside the originals while those are in view; anything else, nodes " +
       "copied on another canvas included, lands in the middle of the view. While another node already starts " +
@@ -986,7 +987,7 @@ export function renderProductGuide(): string {
       "double-clicking it, or the text of a text node that has some, lets you type (an empty one then shows " +
       `${quoted(t("canvas.textNode.editorPlaceholder"))}); Esc or clicking elsewhere ends typing. Pointing at a text ` +
       `node shows ${quoted(t("canvas.textFullscreen.edit"))} (two arrows pointing out to opposite corners) above its ` +
-      `top-right corner, ${quoted(t("canvas.textFullscreen.view"))} on a locked node or for someone who may only view: ` +
+      `top-${end} corner, ${quoted(t("canvas.textFullscreen.view"))} on a locked node or for someone who may only view: ` +
       "it opens the text in a large window over the page, to read and to type in, with " +
       `${quoted(t("canvas.textFullscreen.readOnly"))} after the title when the text cannot be changed; ` +
       `${quoted(t("canvas.textFullscreen.exit"))} at the window's top ${end}, Esc or clicking outside it closes it. From the ` +
@@ -1014,7 +1015,7 @@ export function renderProductGuide(): string {
     "Apart from that placeholder, a running, failed or expired task changes nothing on the node, which keeps " +
       "showing what it holds, or its empty look; what its tasks did is in the column of task icons described under Generating. A picture or " +
       "video node shows its width × " +
-      "height just outside its top-right corner. Video and sound nodes have their own play, time and volume " +
+      `height just outside its top-${end} corner. Video and sound nodes have their own play, time and volume ` +
       "controls. Hovering a picture or video node shows a full-screen button (two arrows pointing out to " +
       "opposite corners) over the top-right corner of the picture; it opens the picture or video large over a " +
       `dark backdrop, a video going on from where it was, and an X at the top ${end} of the screen, Escape or ` +
@@ -1024,7 +1025,7 @@ export function renderProductGuide(): string {
       `its menu offers ${quoted(t("canvas.miniTool.videoUI.first"))}, ${quoted(t("canvas.miniTool.videoUI.last"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",
-    "Every picture, video, sound and text node shows its name just above its top-left corner, after a type " +
+    `Every picture, video, sound and text node shows its name just above its top-${start} corner, after a type ` +
     "icon. A new node is named by its kind as the screen of whoever made it names it, " +
       `${quoted(t("canvas.handle.nodeText"))}, ${quoted(t("canvas.handle.nodeImage"))}, ${quoted(t("canvas.handle.nodeAudio"))}, ` +
       `${quoted(t("canvas.handle.nodeVideo"))}, ${quoted(t("canvas.handle.node3d"))} or ${quoted(t("canvas.handle.nodeWeb"))}, a new sticky note ` +
@@ -1036,7 +1037,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.nodeMenu.transcribe"))} makes one named ${quoted(t("canvas.nodeNamePrefix.TRANSCRIBE"))}, a hyphen and the source node's name; ` +
       "a node a mini-tool makes is named with a word for what the tool did, a hyphen and the source node's name. " +
       "Double-click the name to rename it: Enter or clicking away saves, Esc or an empty name keeps the old one. " +
-      "A group's name sits at its top-left and renames the same way. A locked node's or group's name cannot be " +
+      `A group's name sits at its top-${start} and renames the same way. A locked node's or group's name cannot be ` +
       "changed, and double-clicking it does nothing.",
     "",
     "## Node menus",
@@ -1531,7 +1532,7 @@ export function renderProductGuide(): string {
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
       "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
       "estimate is the 480p one. A node showing a draft has " +
-      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
+      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-${end} corner, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
       `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
@@ -2951,7 +2952,8 @@ export function renderProductGuide(): string {
       "cell out of the table, by Shift and an arrow or by dragging past the table's edge, takes the whole " +
       "table: every cell shows as selected, and typing or deleting takes the table away with the rest of the " +
       "selection.",
-    `- Hovering a cell also shows a small box with a down arrow at that cell's top ${end} corner; the handles ` +
+    "- Hovering a cell also shows a small box with a down arrow at that cell's top corner on the side its words end " +
+      `at (the right for English, the left for Arabic; an empty cell goes with the page: the ${end}); the handles ` +
       "and this box go when the pointer leaves the table. The box opens " +
       `${quoted(t("spaces.document.commands.align"))}, ${quoted(t("spaces.document.table.cellFill"))} and ` +
       `${quoted(t("spaces.document.table.splitCell"))} for that cell, and ` +

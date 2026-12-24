@@ -7,8 +7,10 @@
  * Arabic lays the interface out right to left, so what stands at the left on
  * an English screen stands at the right on an Arabic one, except on the
  * canvas, in media players and tracks, in the 3D view and in pictures, which
- * run left to right in every language. The web package's logical classes and
- * its `DirectionRegion`s decide which is which.
+ * run left to right in every language. What hangs above a card on the canvas
+ * (its name, size, draft badge and full-screen button) follows the interface.
+ * The web package's logical classes, its `DirectionRegion`s and `ABOVE_CARD`
+ * decide which is which.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
@@ -63,6 +65,10 @@ const MIRRORED: readonly (readonly [heading: string, ltr: string, rtl: string])[
   ["The chat panel", "a red square left of the send button", "a red square right of the send button"],
   ["The chat panel", "The plus sign at the bottom left of the box", "The plus sign at the bottom right of the box"],
   ["Making nodes", "a floating menu of icons runs along the left edge", "a floating menu of icons runs along the right edge"],
+  ["Filling a node", "just outside its top-right corner", "just outside its top-left corner"],
+  ["Filling a node", "just above its top-left corner", "just above its top-right corner"],
+  ["Filling a node", "opposite corners) above its top-right corner", "opposite corners) above its top-left corner"],
+  ["Filling a node", "A group's name sits at its top-left", "A group's name sits at its top-right"],
   ["Filling a node", "an X at the top right of the screen", "an X at the top left of the screen"],
   ["Node menus", "at the bottom left of the page's working area", "at the bottom right of the page's working area"],
   ["Node menus", "a list down the right with", "a list down the left with"],
@@ -72,6 +78,7 @@ const MIRRORED: readonly (readonly [heading: string, ltr: string, rtl: string])[
   ["Generating", "Left of the X is", "Right of the X is"],
   ["Generating", "under the left menu, the toolbar at the bottom right", "under the right menu, the toolbar at the bottom left"],
   ["Generating", "at the right end of the panel's bottom row", "at the left end of the panel's bottom row"],
+  ["Inside the generation panel", "beside its size above its top-right corner", "beside its size above its top-left corner"],
   ["Inside the generation panel", "The bottom row, left to right:", "The bottom row, right to left:"],
   ["Inside the generation panel", "an X at the far right that closes the panel", "an X at the far left that closes the panel"],
   ["Mini-tools", "a list opens to its right with every tool", "a list opens to its left with every tool"],
@@ -90,7 +97,7 @@ const MIRRORED: readonly (readonly [heading: string, ltr: string, rtl: string])[
   ["Document spaces", "opens a list on its right", "opens a list on its left"],
   ["Document spaces", "shows a handle of six dots at its left", "shows a handle of six dots at its right"],
   ["Document spaces", "a table icon left of its first row", "a table icon right of its first row"],
-  ["Document spaces", "at that cell's top right corner", "at that cell's top left corner"],
+  ["Document spaces", "an empty cell goes with the page: the right", "an empty cell goes with the page: the left"],
   ["Document spaces", "an icon at the top left of the body", "an icon at the top right of the body"],
   ["Document comments", "in the column at the body's top right", "in the column at the body's top left"],
   ["Document columns", "in the gap left of its column", "in the gap right of its column"],
@@ -101,13 +108,11 @@ const MIRRORED: readonly (readonly [heading: string, ltr: string, rtl: string])[
 
 /** What stands on the same side in every language, or names no side at all. */
 const UNCHANGED: readonly (readonly [heading: string, phrase: string])[] = [
-  // The canvas: coordinates, connection dots, and what hangs on a node.
+  // The canvas: coordinates, connection dots, and what stands beside or on a node.
   ["Making nodes", "Right-click an empty spot on the canvas"],
   ["Making nodes", "a step down and to the right while another node already starts at that spot"],
   ["Making nodes", "Drag from the dot on a node's right edge"],
   ["Making nodes", "creates that node to the right"],
-  ["Filling a node", "just outside its top-right corner"],
-  ["Filling a node", "just above its top-left corner"],
   ["Node menus", "slightly below and to the right"],
   ["Node menus", "a small padlock at its top-right corner"],
   ["Generating", "just past the node's right edge"],
