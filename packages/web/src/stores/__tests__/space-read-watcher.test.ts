@@ -856,6 +856,19 @@ describe('a page in the background', () => {
 });
 
 describe('an answer that resumes a turn', () => {
+  it('tells whoever listens as well when the request broke off after it was sent', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }));
+    const resumed: string[] = [];
+    const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));
+    try {
+      await openPage();
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(resumed).toEqual(['c-1']));
+    } finally {
+      stop();
+    }
+  });
+
   it('tells whoever listens which conversation it resumed', async () => {
     const resumed: string[] = [];
     const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));

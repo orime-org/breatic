@@ -70,7 +70,6 @@ const NAMES = new Map([
   [ME, { id: ME, name: 'Mika', email: '' }],
   [THEM, { id: THEM, name: 'Rafa', email: '' }],
 ]);
-const deleteNode = vi.fn();
 
 /**
  * A sticky.
@@ -127,7 +126,6 @@ function mount(data: AnnotationNodeView, role: ProjectRole = 'editor', locked = 
               value={{
                 renameNode: () => undefined,
                 deleteEdge: () => undefined,
-                deleteNode,
                 activateNodeUpload: () => undefined,
                 commitGroupResize: () => undefined,
                 reportGroupResize: () => undefined,
@@ -270,7 +268,6 @@ describe.each(['editor', 'commenter'] as const)('a %s\'s sticky writes go to col
     const request = await provider.waitForOnlyRequest();
     expect(request.type).toBe('annotation:sticky:delete');
     expect(request.payload).toEqual({ spaceId: 's1', nodeId: 'n1' });
-    expect(deleteNode).not.toHaveBeenCalled();
     expectNoLocalWrite();
   });
 });

@@ -9,7 +9,8 @@
  * carry what the page needs in the error envelope. A shutdown stops every run:
  * one already running is stored as failed with reason `shutdown`, and a card's
  * run the flag catches before it runs still leaves that ending, so the user
- * sees the turn failed and can carry on; a sync opens no run meanwhile.
+ * sees the turn failed and can carry on; a sync opens no run meanwhile. A lost
+ * account control subscription ends a run the same way (inner#2057).
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, inject, vi } from "vitest";
 
@@ -247,6 +248,50 @@ describe("a shutdown", () => {
     expect(reply?.parts).toContainEqual({ type: "failed", reason: "shutdown" });
     expect(reply?.parts.some((p) => p.type === "interrupted")).toBe(false);
     expect((await getRedis().lrange(keysOf(who.conversationId).queue, 0, -1)).length).toBe(1);
+  });
+
+  it("stores a run the lost account subscription stopped as failed, not as the account losing access (inner#2057)", async () => {
+    const who = await seedOwner(sql, app);
+    let release!: () => void;
+    script.hold = new Promise((r) => {
+      release = r;
+    });
+    await send(app, who, { message: "first" });
+    await until(() => script.count >= 1);
+    /** The ids of the subscribed connections, the account control one among them. */
+    const subscribed = async (): Promise<string[]> =>
+      [...String(await getRedis().call("CLIENT", "LIST", "TYPE", "pubsub")).matchAll(/^id=(\d+)/gm)].map((m) => m[1]!);
+    const lost = await subscribed();
+    await getRedis().call("CLIENT", "KILL", "TYPE", "pubsub");
+    // Every one connected again means the loss was handled, the run's stop included.
+    await until(async () => (await subscribed()).filter((id) => !lost.includes(id)).length >= lost.length);
+    release();
+    await untilIdle(who.conversationId);
+    const reply = (await rowsOf(who.conversationId)).find((r) => r.role === "assistant");
+    expect(reply?.parts).toEqual([{ type: "failed", reason: "shutdown" }]);
+  });
+
+  it("stores a run that finds its own account lease expired as failed, not as the account losing access (inner#2057)", async () => {
+    const who = await seedOwner(sql, app);
+    let release!: () => void;
+    script.hold = new Promise((r) => {
+      release = r;
+    });
+    // The step after the tool call asks for admission, before the lease's own timer can notice.
+    script.calls = [() => [{ type: "tool-call", toolCallId: "t1", toolName: "get_product_guide", input: JSON.stringify({ sections: ["canvas"] }) }, FINISHED_ASKING_FOR_A_TOOL]];
+    await send(app, who, { message: "first" });
+    await until(() => script.count >= 1);
+    const now = performance.now.bind(performance);
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now() + 60_000);
+    try {
+      release();
+      await untilIdle(who.conversationId);
+    } finally {
+      clock.mockRestore();
+    }
+    const parts = (await rowsOf(who.conversationId)).filter((r) => r.role === "assistant").at(-1)?.parts;
+    expect(parts).toContainEqual({ type: "failed", reason: "shutdown" });
+    expect(parts?.some((p) => p.type === "interrupted")).toBe(false);
   });
 });
 

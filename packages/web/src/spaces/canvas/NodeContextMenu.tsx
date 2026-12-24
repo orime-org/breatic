@@ -13,9 +13,12 @@ import {
   Lock,
   MessageCircle,
   MessageSquarePlus,
+  Mic,
   Pencil,
   Replace,
   ScanText,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Trash2,
   Undo2,
@@ -81,6 +84,9 @@ export function ToolMenuItems({
   );
 }
 
+/** The two frames a video's menu takes, in menu order. */
+const FRAMES = [{ frame: 'first', Icon: SkipBack }, { frame: 'last', Icon: SkipForward }] as const;
+
 /** One row of the tools submenu. */
 export interface NodeMenuTool {
   id: string;
@@ -121,6 +127,8 @@ interface NodeContextMenuProps {
    * one the old content comes back from; when absent the item does not render.
    */
   onReplace?: () => void;
+  /** Open the record panel (audio nodes only, inner#1697); when absent the item does not render. */
+  onRecord?: () => void;
   /**
    * Open the Generate panel for this node. Passed for content nodes of a
    * modality that generates (`canGenerate`); when absent the Generate item
@@ -188,6 +196,12 @@ interface NodeContextMenuProps {
   transcribeOffered?: boolean;
   /** Open the transcribe panel; absent disables the item rather than hiding it. */
   onTranscribe?: () => void;
+  /** Whether this node is a video, whose first and last frame can be taken (inner#1697). */
+  framesOffered?: boolean;
+  /** Whether the video is still being made ready for that: both items are greyed, and a press goes to `onFrame`, which says so. */
+  framesPending?: boolean;
+  /** Take one of the two frames into a new image node; absent greys both items: the node holds no video. */
+  onFrame?: (frame: 'first' | 'last') => void;
   /**
    * Whether this node's kind has mini-tools at all (inner#888 §7.1). A kind
    * with none leaves the Tools row out.
@@ -249,6 +263,7 @@ interface NodeContextMenuProps {
  * @param root0.onDelete - Delete the node / group.
  * @param root0.onUpload - Fill / replace the node's content via the file picker (node target only).
  * @param root0.onReplace - Replace the node's content with a node picked on the canvas.
+ * @param root0.onRecord - Open the record panel; absent leaves the item out.
  * @param root0.onGenerate - Open the Generate panel (content nodes that support it, e.g. image).
  * @param root0.onResetImage - Reset an image node to a fresh blank image (image nodes only).
  * @param root0.onOpenHistory - Open the node-history panel (content nodes only).
@@ -261,6 +276,9 @@ interface NodeContextMenuProps {
  * @param root0.onOpenSourceAnimation - Open the Motion result this video was exported from; absent leaves the item out.
  * @param root0.transcribeOffered - Whether this node's kind can carry speech, which Transcribe reads.
  * @param root0.onTranscribe - Open the transcribe panel; absent disables the item rather than hiding it.
+ * @param root0.framesOffered - Whether the node is a video, whose first and last frame can be taken.
+ * @param root0.framesPending - Whether the video cannot be read yet, which greys both items and still takes a press.
+ * @param root0.onFrame - Take one of the two; absent disables both items.
  * @param root0.toolsOffered - Whether this node's kind has mini-tools; absent leaves the Tools row out.
  * @param root0.tools - The tools this node can run now; absent or empty greys the Tools row.
  * @param root0.onTool - Open the chosen tool's panel.
@@ -285,6 +303,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onDelete,
   onUpload,
   onReplace,
+  onRecord,
   onGenerate,
   onResetImage,
   onOpenHistory,
@@ -297,6 +316,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onOpenSourceAnimation,
   transcribeOffered = false,
   onTranscribe,
+  framesOffered = false,
+  framesPending = false,
+  onFrame,
   toolsOffered = false,
   tools,
   onTool,
@@ -359,6 +381,12 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
               <DropdownMenuItem data-testid='node-menu-replace' onSelect={onReplace}>
                 <Replace className='mr-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.replace')}
+              </DropdownMenuItem>
+            ) : null}
+            {onRecord ? (
+              <DropdownMenuItem data-testid='node-menu-record' onSelect={onRecord}>
+                <Mic className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.nodeMenu.record')}
               </DropdownMenuItem>
             ) : null}
             {onResetImage ? (
@@ -443,6 +471,19 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                     {t('canvas.nodeMenu.transcribe')}
                   </DropdownMenuItem>
                 ) : null}
+                {framesOffered ? FRAMES.map(({ frame, Icon }) => (
+                  <DropdownMenuItem
+                    key={frame}
+                    disabled={!onFrame}
+                    aria-disabled={!onFrame || framesPending || undefined}
+                    data-testid={`node-menu-${frame}-frame`}
+                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed aria-disabled:opacity-50'
+                    onSelect={() => onFrame?.(frame)}
+                  >
+                    <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+                    {t(`canvas.miniTool.videoUI.${frame}`)}
+                  </DropdownMenuItem>
+                )) : null}
               </>
             ) : null}
             {onOpenSourceAnimation ? (

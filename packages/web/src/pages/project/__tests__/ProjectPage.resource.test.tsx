@@ -84,6 +84,7 @@ describe('Project resource entry', () => {
     expect(screen.queryByTestId('not-found-page')).toBeNull();
     expect(screen.queryByTestId('editor')).toBeNull();
     vi.mocked(projectsApi.get).mockResolvedValue(project);
+    expect(screen.getByRole('main')).toHaveClass('grid', 'min-h-screen');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('editor')).toBeVisible();
   });

@@ -3,9 +3,12 @@
 import { t } from "@shared/i18n/index.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
 
+/** What the picture of a video's first or last frame, taken from the video's menu, is named with (inner#1697). */
+export const FRAME_NAME_PREFIX = { first: "FIRST-FRAME", last: "LAST-FRAME" } as const;
+
 /**
  * Every prefix a new node is named with, as the code names it: a mini-tool's
- * outputs, a copy, a reading of a node (inner#2384), and a result split off its node. Each has a catalog
+ * outputs, a copy, a reading of a node (inner#2384), a result split off its node, and a video's first or last frame. Each has a catalog
  * key (`nodeNamePrefixKey`), so a node is named in its creator's language.
  */
 export const NODE_NAME_PREFIXES: readonly string[] = [...new Set([
@@ -14,7 +17,7 @@ export const NODE_NAME_PREFIXES: readonly string[] = [...new Set([
     ...("output" in tool && tool.output !== undefined ? [tool.output] : []),
     ...("variant" in tool && tool.variant !== undefined ? tool.variant.options.flatMap((option) => option.outputs) : []),
   ].map((output) => output.namePrefix)),
-  "COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS",
+  "COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", ...Object.values(FRAME_NAME_PREFIX),
 ])];
 
 /**

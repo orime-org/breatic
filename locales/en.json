@@ -11,6 +11,7 @@
       "payload_too_large": "This request is larger than {limit}. Shorten the prompt or the text it refers to.",
       "transfer_invalid": "The uploaded content could not be used. Please try again.",
       "internal": "Internal server error",
+      "unavailable": "The service is unavailable right now. Please try again shortly.",
       "project_copying": "This Project is still being copied and can't be copied yet."
     },
     "credit": {
@@ -445,7 +446,7 @@
     },
     "error": {
       "network": "Network error",
-      "turnFailed": "This reply could not be finished. Try sending it again.",
+      "turnFailed": "This reply could not be finished. Send a message to continue.",
       "turnContentBlocked": "This content did not pass the model's review, so this turn stopped and the Agent will not read it again.{said, select, none {} other { The model said: “{said}”}} Rephrase it or switch to another model and try again.",
       "turnTooLong": "This turn had too much to process and could not finish. Try a narrower request."
     },
@@ -602,6 +603,7 @@
         "type": "“{name}” is now a different kind of node",
         "locked": "“{name}” is locked",
         "running": "“{name}” is generating and cannot be deleted",
+        "recording": "“{name}” has a recording you haven't used yet",
         "model": "“{name}” moved to another mode or model after the proposal",
         "changed": "“{name}” was edited after the proposal"
       },
@@ -846,6 +848,7 @@
       "generate": "Generate",
       "upload": "Upload",
       "replace": "Replace",
+      "record": "Record",
       "tools": "Tools",
       "lock": "Lock node",
       "unlock": "Unlock node",
@@ -874,6 +877,46 @@
       "keepFillersOff": "Leaves out um, uh and the like, and may reword a few others",
       "couldNotStart": "Could not start the transcription. Try again.",
       "sourceGone": "The node being transcribed is gone. This transcription has no wire to it."
+    },
+    "record": {
+      "title": "Record",
+      "microphone": "Microphone",
+      "microphoneNumber": "Microphone {number}",
+      "opening": "Opening the microphone",
+      "denoise": "Reduce noise",
+      "denoiseOn": "Suits voices",
+      "denoiseOff": "Suits instruments and ambient sound",
+      "maxLength": "Up to {minutes, number} min",
+      "start": "Start recording",
+      "cancel": "Cancel",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "play": "Play",
+      "redo": "Record again",
+      "use": "Use",
+      "replaces": "Replaces what the node holds now",
+      "retry": "Try again",
+      "deniedTitle": "No access to the microphone",
+      "deniedWeb": "Click the icon at the left of the address bar and allow the microphone. System settings must also let the browser use the microphone; restart the browser after changing them. Then press “Try again”.",
+      "deniedMac": "Open “Privacy & Security › Microphone” in System Settings, allow {product}, then quit and reopen {product}.",
+      "deniedWindows": "Open “Privacy & security › Microphone” in Windows Settings and turn on “Let desktop apps access your microphone”. Then press “Try again”.",
+      "deniedLinux": "Allow {product} to use the microphone in system settings. Then press “Try again”.",
+      "missingTitle": "No microphone found",
+      "missingBody": "Connect a microphone and it opens by itself.",
+      "unavailableTitle": "The microphone could not be opened",
+      "unavailableBody": "Another app may be using it. Close that app, then press “Try again”.",
+      "unloadedTitle": "Recording could not be loaded",
+      "unloadedBody": "Refresh the page to use it.",
+      "limitReached": "Recording stopped at the {minutes, number}-minute limit.",
+      "unplugged": "The microphone disconnected. Everything before that was kept.",
+      "held": "Use or discard the recording first.",
+      "using": "The recording is being put into the node.",
+      "discardTitle": "Discard this recording?",
+      "discardBody": "It is not in the node yet and cannot be recovered.",
+      "keep": "Keep",
+      "discard": "Discard",
+      "fileName": "Recording {stamp}"
     },
     "generatePanel": {
       "relaxedModeration": {
@@ -3935,6 +3978,7 @@
       "EXPAND": "EXPAND",
       "EXTEND": "EXTEND",
       "EXTRACT": "EXTRACT",
+      "FIRST-FRAME": "FIRST-FRAME",
       "FRAME": "FRAME",
       "FX": "FX",
       "GRID": "GRID",
@@ -3945,6 +3989,7 @@
       "JOIN-AUDIO": "JOIN-AUDIO",
       "JOIN-VIDEO": "JOIN-VIDEO",
       "KEYS": "KEYS",
+      "LAST-FRAME": "LAST-FRAME",
       "LAYERS": "LAYERS",
       "LIPSYNC": "LIPSYNC",
       "LOUDNESS": "LOUDNESS",
@@ -5255,7 +5300,7 @@
         "action": "Sign in again"
       },
       "disconnected": {
-        "text": "Connection to the server was lost — content may be out of date."
+        "text": "Connection to the server was lost. Reconnecting automatically — content may be out of date."
       },
       "reload": "Reload"
     }

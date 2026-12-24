@@ -5,13 +5,14 @@
  * Escape, as a Space answers it.
  *
  * Several modes end on Escape — on the canvas a pick session with no overlay
- * of its own, the armed annotation tool and the open tool panels; in a
- * document a table open full screen — and the press each has to accept is the
+ * of its own, the armed annotation tool, and an open sticky or panel other
+ * than a generation panel; in a document a table open full screen — and the press each has to accept is the
  * same press, down to six conditions nobody would think to re-derive. Two
  * copies is two chances for the next mode to inherit five of the six.
  */
 
 import * as React from 'react';
+import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { compositionEnd } from '@web/lib/composition-end';
@@ -66,4 +67,15 @@ export function useEscapeInSpace(active: boolean, onEscape: () => void): void {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [active, onEscape]);
+}
+
+/**
+ * Call `close` when Escape is meant for an open canvas panel or sticky: a running node
+ * pick or the armed note tool takes the press first, so one press never ends two things.
+ * @param open - Whether it is open.
+ * @param close - Closes it. Stable, or the listener is rebound per render.
+ */
+export function useEscapeOnPanel(open: boolean, close: () => void): void {
+  const otherMode = useCanvasSession((s) => s.pickSession !== null || s.placingAnnotation);
+  useEscapeInSpace(open && !otherMode, close);
 }

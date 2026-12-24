@@ -52,6 +52,7 @@ vi.mock('@web/components/ui/tooltip', () => ({
   TooltipProvider: ({ children }: { children?: React.ReactNode }) => children,
 }));
 vi.mock('@web/data/api/users', () => ({ usersApi: { getByIds: () => Promise.resolve([]) } }));
+vi.mock('@web/spaces/canvas/record/RecordPanelContainer', () => ({ RecordPanelContainer: () => null }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('@web/features/annotation-mentions/use-annotation-notices', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/features/annotation-mentions/use-annotation-notices')>()),
@@ -252,6 +253,21 @@ afterEach(() => {
 });
 
 describe('a new sticky while collab answers (A13)', () => {
+  it('opens from its pin only once a recording is thrown away (inner#1697 design §6)', async () => {
+    boardHolds([{ id: 'n1', type: 'audio', position: { x: 600, y: 0 }, data: { name: 'n1', content: '', attachments: [], createdBy: ME, createdAt: 1 } } as unknown as Nodes[number]]);
+    mount();
+    send('a cooler shot here');
+    await provider.waitForOnlyRequest();
+    const session = canvasSessions.of('s').getState;
+    act(() => { session().openRecordPanel('n1'); session().setRecordingHold('unsaved'); });
+    fireEvent.click(pins()[0]!);
+    expect(session().recordingAsk).not.toBeNull();
+    expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull();
+    act(() => session().discardRecording());
+    expect(session().panelKind).toBeNull();
+    expect(screen.getByTestId('annotation-pending-sticky')).toBeInTheDocument();
+  });
+
   it('closes the box on Enter, before collab answers, and stands a sending pin where it was placed', async () => {
     mount();
     send('a cooler shot here');

@@ -130,7 +130,7 @@ describe("account consumer leases", () => {
     mocks[clock] = 14999; expect(handle.isActive()).toBe(true);
     mocks[clock] = 15000; expect(handle.isActive()).toBe(false);
     mocks[clock] = 0; expect(handle.isActive()).toBe(false);
-    await flush(); expect(stop.mock.calls).toEqual([[]]);
+    await flush(); expect(stop.mock.calls).toEqual([["interrupted"]]);
   });
 
   it("does not enable a lease whose initial SET reply arrived after its request-based deadline", async () => {
@@ -139,7 +139,8 @@ describe("account consumer leases", () => {
     const registering = runtime().register({ userId, accessVersion: 0, kind: "http", stop, onError: vi.fn() }).then((value) => ({ value }), (error: unknown) => ({ error }));
     await flush(); expect(mocks.set.mock.calls).toHaveLength(1);
     mocks.mono = 15001; delayed.resolve();
-    expect(await registering).toMatchObject({ error: { code: "session_ended" } });
+    const { error } = await registering as { error: Error };
+    expect(error).toBeInstanceOf(Error); expect(error).not.toHaveProperty("code");
     expect(stop.mock.calls).toEqual([]); expect(values.size).toBe(0);
   });
 
@@ -148,7 +149,7 @@ describe("account consumer leases", () => {
     const handle = await runtime().register({ userId, accessVersion: 0, kind: "agent", stop, onError });
     mocks.setFailure = true; mocks.wall = 5000; mocks.mono = 5000;
     await vi.advanceTimersByTimeAsync(5000); await flush();
-    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([["interrupted"]]);
     expect(onError.mock.calls.flat().map((error: Error) => error.message)).toContain("Registry unavailable");
   });
 
@@ -160,10 +161,10 @@ describe("account consumer leases", () => {
     expect(await found.freeze(control)).toEqual({ status: "pending" });
     // A pending answer does not wait for this boot's own control; let it read authority and stop.
     await flush();
-    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([["access_ended"]]);
     stopped.resolve(); await flush();
     expect(await found.freeze(control)).toEqual({ status: "completed" });
-    expect(stop.mock.calls).toEqual([[]]);
+    expect(stop.mock.calls).toEqual([["access_ended"]]);
     const proofs = [...values.values()].map((value) => JSON.parse(value)).filter((row) => row.key === control.key);
     expect(proofs).toEqual(expect.arrayContaining([expect.objectContaining({ ...control, instanceId: "one", bootId: "boot-one" })]));
   });
@@ -175,7 +176,7 @@ describe("account consumer leases", () => {
     mocks.state = { status: "frozen", accessVersion: 1 };
     await one.freeze(control); await flush();
     expect(await one.freeze(control)).toEqual({ status: "completed" });
-    expect(first.mock.calls).toEqual([[]]); expect(second.mock.calls).toEqual([[]]);
+    expect(first.mock.calls).toEqual([["access_ended"]]); expect(second.mock.calls).toEqual([["access_ended"]]);
     mocks.state = { status: "active", accessVersion: 1 };
     const freshStop = vi.fn();
     const restored = await two.register({ userId, accessVersion: 1, kind: "ws", stop: freshStop, onError: vi.fn() });
@@ -188,7 +189,34 @@ describe("account consumer leases", () => {
     const handle = await runtime().register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
     mocks.state = { status: "active", accessVersion: 1 }; mocks.wall = 5000; mocks.mono = 5000;
     await vi.advanceTimersByTimeAsync(5000); await flush();
-    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([["access_ended"]]);
+  });
+
+  it.each(["close", "end", "error"])("stops for an interruption when the control subscription reports %s", async (event) => {
+    const stop = vi.fn();
+    const handle = await runtime().register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+    for (const sub of subscribers) sub.emit(event, new Error("Connection lost"));
+    expect(handle.isActive()).toBe(false);
+    await flush(); expect(stop.mock.calls).toEqual([["interrupted"]]);
+  });
+
+  it("stops for an interruption when the service shuts down", async () => {
+    const found = runtime(); const stop = vi.fn();
+    await found.register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+    await found.close();
+    expect(stop.mock.calls).toEqual([["interrupted"]]);
+  });
+
+  it("keeps the first cause when a freeze arrives while an interrupted consumer is still stopping", async () => {
+    const stopped = gate(); const stop = vi.fn(async () => stopped.promise);
+    const found = runtime();
+    const handle = await found.register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+    mocks.mono = 15000; expect(handle.isActive()).toBe(false);
+    mocks.state = { status: "frozen", accessVersion: 1 };
+    expect(await found.freeze(control)).toEqual({ status: "pending" });
+    stopped.resolve(); await flush();
+    expect(await found.freeze(control)).toEqual({ status: "completed" });
+    expect(stop.mock.calls).toEqual([["interrupted"]]);
   });
 
   it("never revives a generated expired lease even if either local clock moves backwards", async () => {
@@ -202,7 +230,7 @@ describe("account consumer leases", () => {
       expect(handle.isActive()).toBe(false);
       mocks.wall = 0; mocks.mono = 0;
       expect(handle.isActive()).toBe(false);
-      await flush(); expect(stop.mock.calls).toEqual([[]]);
+      await flush(); expect(stop.mock.calls).toEqual([["interrupted"]]);
       await found.close();
     }), { seed: 22642, numRuns: 100 });
   });

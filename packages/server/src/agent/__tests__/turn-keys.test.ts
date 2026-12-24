@@ -45,6 +45,11 @@ describe("turnKeysOf", () => {
     expect(h.resolveKeys).not.toHaveBeenCalled();
   });
 
+  it("answers a resumed turn whose key's owner cannot be read as a failure, not a throw", async () => {
+    h.keyOwnerOf.mockRejectedValue(broken);
+    expect(await turnKeysOf("p1", { keyId: "row-1" })).toEqual({ failed: broken });
+  });
+
   it("answers a resumed turn's gone row as a failure that still names whose it was", async () => {
     h.keysById.mockRejectedValue(broken);
     expect(await turnKeysOf("p1", { keyId: "row-1" })).toEqual({ failed: broken, keyOwner: "admin-1" });

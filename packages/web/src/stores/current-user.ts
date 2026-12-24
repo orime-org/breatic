@@ -21,16 +21,16 @@ import { rememberSession } from '@web/lib/session-seen';
  * to JS so axios / SSE / WS could attach it as a Bearer / URL param.
  * Removed 2026-05-26 (cookie migration) — the token is now an
  * httpOnly cookie set by the server and never reachable from JS.
- * Authentication state from the frontend's perspective is now
- * binary: `user` is non-null after a successful `/auth/me` ping
- * (cookie was valid), or null otherwise.
+ * `user` is non-null after a successful `/auth/me` ping (cookie was
+ * valid). A null `user` alone does not mean signed out:
  *
- * `bootstrapped` distinguishes "we haven't pinged `/auth/me` yet"
- * from "we pinged and the user is unauthenticated". ProtectedRoute
- * shows a loading shell while `!bootstrapped` and only redirects
- * to `/login` once the boot ping has completed — otherwise a fresh
- * page load would briefly flash the login page before the cookie
- * check returned.
+ * - `!bootstrapped` — the boot ping has not completed. ProtectedRoute
+ *   shows a loading shell; redirecting here would flash the login page
+ *   on a fresh load before the cookie check returned.
+ * - `bootFailed` — it completed without an answer about the session
+ *   (server restarting, network error, timeout). ProtectedRoute shows a
+ *   load error with a retry.
+ * - neither — signed out. ProtectedRoute redirects to `/login`.
  */
 export type UserRole = ProjectRole | null;
 
@@ -145,11 +145,17 @@ interface CurrentUserState {
   role: UserRole;
   loading: boolean;
   bootstrapped: boolean;
+  /** The boot ping got no answer about the session, so nobody knows yet whether this browser is signed in. */
+  bootFailed: boolean;
   setUser: (user: CurrentUser | null) => void;
   setRole: (role: UserRole) => void;
   setLoading: (loading: boolean) => void;
   setBootstrapped: (bootstrapped: boolean) => void;
   clear: () => void;
+  /** The boot ping failed without saying anything about the session. */
+  failBoot: () => void;
+  /** Ask about the session again; `AuthBootstrap` pings whenever the boot is not done. */
+  retryBoot: () => void;
   /**
    * This page signed in: set the user and tell the other pages of the site,
    * whose own account changed with the shared cookie (inner#2399). Reading
@@ -166,9 +172,11 @@ export const useCurrentUserStore = create<CurrentUserState>()(
     role: null,
     loading: false,
     bootstrapped: false,
+    bootFailed: false,
     setUser: (user) =>
       set((s) => {
         s.user = user;
+        s.bootFailed = false;
         // The persisted mirror of this fact, read on the next cold load before
         // `/auth/me` can answer (design §6.2, the preload gate).
         rememberSession(user !== null);
@@ -193,12 +201,22 @@ export const useCurrentUserStore = create<CurrentUserState>()(
     clear: () =>
       set((s) => {
         s.user = null;
+        s.bootFailed = false;
         s.role = null;
         s.loading = false;
         rememberSession(false);
         Sentry.setUser(null);
         resetUser();
         // bootstrapped intentionally preserved — see store docstring.
+      }),
+    failBoot: () =>
+      set((s) => {
+        s.bootFailed = true;
+      }),
+    retryBoot: () =>
+      set((s) => {
+        s.bootstrapped = false;
+        s.bootFailed = false;
       }),
     signIn: (user) => {
       get().setUser(user);

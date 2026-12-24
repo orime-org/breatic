@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { AccountConsumerRuntime, AccountIdentity, DbTx } from "@breatic/core";
+import type { AccountConsumerInput, AccountConsumerRuntime, AccountIdentity, DbTx } from "@breatic/core";
 import type { UpgradeSessionGate } from "@collab/infra/upgrade-session-gate.js";
 import { vi } from "vitest";
 
@@ -67,7 +67,7 @@ export function createPostUpgradeSessionGateFixture(): UpgradeSessionGate {
  * @returns A runtime with locally owned consumer lifetimes.
  */
 export function createAccountConsumerFixture(): AccountConsumerRuntime {
-  const consumers = new Set<{ active: boolean; stop: () => void | Promise<void> }>();
+  const consumers = new Set<{ active: boolean; stop: AccountConsumerInput["stop"] }>();
   return {
     start: async () => {},
     register: async (input) => {
@@ -81,7 +81,7 @@ export function createAccountConsumerFixture(): AccountConsumerRuntime {
     freeze: async () => { throw new Error("Freeze requires the account integration fixture"); },
     close: async () => {
       for (const consumer of consumers) consumer.active = false;
-      await Promise.all([...consumers].map((consumer) => consumer.stop()));
+      await Promise.all([...consumers].map((consumer) => consumer.stop("interrupted")));
       consumers.clear();
     },
   };

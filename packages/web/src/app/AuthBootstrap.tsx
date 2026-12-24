@@ -4,6 +4,7 @@
 import React from 'react';
 
 import { authApi } from '@web/data/api/auth';
+import { ApiException } from '@web/data/api/types';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 // The store's own module, not the `@web/stores` barrel. `App` mounts this
 // file above the router and the route table imports `ProtectedRoute`
@@ -23,12 +24,14 @@ interface AuthBootstrapProps {
  * httpOnly session cookie corresponds to a valid session
  * and, if so, populates `useCurrentUserStore`. Either way, flips
  * `bootstrapped=true` so ProtectedRoute knows the boot ping has
- * completed and can decide between rendering the protected page
- * and bouncing to `/login`.
+ * completed and can decide between rendering the protected page,
+ * bouncing to `/login` and, when the ping got no answer about the
+ * session (`bootFailed`), offering a retry.
  *
  * Lives outside `<RouterProvider>` so the single boot fetch runs
  * once per app load (StrictMode double-mount is guarded by the
- * `cancelled` flag) instead of restarting on every route change.
+ * `cancelled` flag) instead of restarting on every route change;
+ * `retryBoot`, which puts `bootstrapped` back to false, runs it again.
  *
  * Renders `children` unconditionally — the loading shell is not
  * this component's concern; ProtectedRoute owns it. That split lets
@@ -45,8 +48,11 @@ export default function AuthBootstrap({
   const setUser = useCurrentUserStore((s) => s.setUser);
   const setBootstrapped = useCurrentUserStore((s) => s.setBootstrapped);
   const clear = useCurrentUserStore((s) => s.clear);
+  const failBoot = useCurrentUserStore((s) => s.failBoot);
+  const bootstrapped = useCurrentUserStore((s) => s.bootstrapped);
 
   React.useEffect(() => {
+    if (bootstrapped) return undefined;
     let cancelled = false;
     authApi
       .me()
@@ -65,11 +71,14 @@ export default function AuthBootstrap({
           void changeLocale(u.locale);
         }
       })
-      .catch(() => {
+      // Only a 401 says this browser is not signed in. A server that is
+      // restarting, a lost connection or a timeout says nothing about the
+      // session, so the page keeps its address and offers a retry.
+      .catch((err: unknown) => {
         if (cancelled) return;
-        if (useCurrentUserStore.getState().user === null) {
-          clear();
-        }
+        if (useCurrentUserStore.getState().user !== null) return;
+        if (err instanceof ApiException && err.status === 401) clear();
+        else failBoot();
       })
       .finally(() => {
         if (cancelled) return;
@@ -78,7 +87,7 @@ export default function AuthBootstrap({
     return () => {
       cancelled = true;
     };
-  }, [setUser, setBootstrapped, clear]);
+  }, [bootstrapped, setUser, setBootstrapped, clear, failBoot]);
 
   return <>{children}</>;
 }

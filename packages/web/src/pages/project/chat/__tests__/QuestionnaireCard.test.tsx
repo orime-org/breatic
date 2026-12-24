@@ -18,6 +18,7 @@ const warning = vi.fn();
 vi.mock('@web/lib/toast', () => ({ toast: { warning: (...args: unknown[]) => warning(...args), error: vi.fn() } }));
 
 const { QuestionnaireCard } = await import('@web/pages/project/chat/QuestionnaireCard');
+const { TooltipProvider } = await import('@web/components/ui/tooltip');
 const { QuestionnaireAnswerContext } = await import('@web/pages/project/chat/questionnaire-answer');
 const { expectNoA11yViolations } = await import('@web/test-utils/a11y');
 
@@ -48,9 +49,12 @@ afterEach(() => {
  */
 function waitingCard(onAnswer: Mock<() => Promise<void>> = vi.fn(async () => undefined)): HTMLElement {
   render(
-    <QuestionnaireAnswerContext.Provider value={{ answer: onAnswer, busy: false }}>
-      <QuestionnaireCard questionnaire={{ toolCallId: 'ask-1', questions: QUESTIONS, state: 'awaiting' }} />
-    </QuestionnaireAnswerContext.Provider>,
+    // A picture's hover preview draws a tooltip once the pointer has rested on it.
+    <TooltipProvider>
+      <QuestionnaireAnswerContext.Provider value={{ answer: onAnswer, busy: false }}>
+        <QuestionnaireCard questionnaire={{ toolCallId: 'ask-1', questions: QUESTIONS, state: 'awaiting' }} />
+      </QuestionnaireAnswerContext.Provider>
+    </TooltipProvider>,
   );
   return screen.getByTestId('questionnaire-card');
 }

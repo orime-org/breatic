@@ -12,6 +12,12 @@ canvas_reference_pool_cap: 50
 #   frontend via GET /canvas/limits alongside canvas_reference_pool_cap.
 node_history_page_size: 20
 
+# ── Recording into an audio node ───────────────────────
+# audio_recording_max_seconds: the longest recording the canvas takes from the
+#   microphone; it stops by itself there (inner#1697). Served to the frontend
+#   via GET /canvas/limits.
+audio_recording_max_seconds: 600
+
 # ── Document snapshots ─────────────────────────────────
 # document_versions_max_per_space: how many live snapshots one document may
 #   hold (inner#1129). A save past it is refused; nothing is deleted for room.
@@ -96,6 +102,13 @@ request_body_linger_seconds: 30
 #   in-flight work -- an Agent chat run storing its failed ending, a sent
 #   mail -- before it closes its database and Redis pools anyway (inner#1717).
 server_shutdown_deadline_ms: 4000
+
+# server_request_drain_ms: how much of that deadline the server waits for the
+#   requests in progress to be answered. After it the account consumers are
+#   stopped: an answer still being sent is broken off, and a request that
+#   finishes later gets a 503. The rest of the shutdown keeps the remaining
+#   time (inner#2057).
+server_request_drain_ms: 2000
 
 # Account management pages and complete effective-tier candidate scans.
 account_management_page_size: 25

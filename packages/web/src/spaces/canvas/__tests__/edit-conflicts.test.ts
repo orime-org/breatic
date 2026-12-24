@@ -190,6 +190,8 @@ function canvasNow(): Parameters<typeof editConflicts>[1] {
   return {
     graph: canvasSpace.readCanvasGraph(PID, SID),
     readers: { dataOf: (id) => canvasSpace.nodeDataMap(doc, id), catalog: CATALOG, firstVoiceOf: () => undefined },
+    busy: new Set(),
+    recording: null,
   };
 }
 
@@ -473,6 +475,26 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: readOf(photo) } as Node;
 
     expect(editConflicts(proposalOf([remove]), canvasNow())).toEqual([{ nodeId: photo, name: 'Photo', reason: 'running' }]);
+  });
+
+  it('names a node to remove that this browser is still working on, and one recorded into (inner#1697)', () => {
+    const photo = seed('image', { name: 'Photo', content: PHOTO_URL });
+    const voice = seed('audio', { name: 'Voice' });
+    const removal = (id: string, type: string, name: string): Node => ({ existing: id, role: 'source', type, name, remove: true, before: readOf(id) }) as Node;
+    const proposal = proposalOf([removal(photo, 'image', 'Photo'), removal(voice, 'audio', 'Voice')]);
+
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+    // A recording registers its node as worked on too.
+    expect(editConflicts(proposal, { ...canvasNow(), busy: new Set([photo, voice]), recording: voice })).toEqual([
+      { nodeId: photo, name: 'Photo', reason: 'running' },
+      { nodeId: voice, name: 'Voice', reason: 'recording' },
+    ]);
+  });
+
+  it('lets a node this browser is still working on be changed', () => {
+    const hero = seedHero();
+
+    expect(editConflicts(proposalOf([promptChange(hero)]), { ...canvasNow(), busy: new Set([hero]), recording: hero })).toEqual([]);
   });
 
   it('lets a node with a task in flight be changed, as an edit during a task is', () => {

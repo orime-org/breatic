@@ -13,7 +13,7 @@
  * does the chrome outside it (the left menu reads the active Space's).
  */
 
-import type { NodeType } from '@breatic/shared';
+import { t, type NodeType } from '@breatic/shared';
 import { castDraft } from 'immer';
 
 import { defaultParamsOf, miniToolById, type MiniToolSlotValue } from '@breatic/shared/mini-tools';
@@ -32,6 +32,7 @@ import { EMPTY_EXPAND, type ExpandDraft, type ExpandView } from '@web/stores/exp
 import { immer } from 'zustand/middleware/immer';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import { toast } from '@web/lib/toast';
 import type { DraftState, DraftTarget } from '@web/stores/annotation-draft';
 
 import { createSpaceRegistry } from '@web/stores/space-registry';
@@ -214,6 +215,7 @@ export interface CanvasSessionState {
     | 'annotation'
     | 'miniTool'
     | 'transcribe'
+    | 'record'
     | null;
   /** The open mini-tool panel's draft; null whenever another panel or none is open. */
   miniTool: MiniToolDraft | null;
@@ -366,8 +368,29 @@ export interface CanvasSessionState {
   openAnnotationPanel: (nodeId: string) => void;
   /** Open the transcribe panel on an audio or video node (inner#856). */
   openTranscribePanel: (nodeId: string) => void;
+  /** Open the record panel on an audio node (inner#1697); on the node being recorded into it changes nothing. */
+  openRecordPanel: (nodeId: string) => void;
   /** Close whichever bottom panel is open (exit button, or execute hands off). */
   closeActivePanel: () => void;
+  /** Close whichever panel is open without asking: its node, its Space or the right to edit is gone, or its recording is on its way into the node. */
+  forceClosePanel: () => void;
+  /** What the open record panel holds; every action that would take its slot reads it through `guardRecording`. */
+  recordingHold: RecordingHold;
+  /** Set {@link CanvasSessionState.recordingHold}; written by the recording alone. */
+  setRecordingHold: (hold: RecordingHold) => void;
+  /** What the user pressed that would lose the recording, waiting for their answer; null when nothing is asked. */
+  recordingAsk: (() => void) | null;
+  /**
+   * Run an action that takes the panel slot: at once while no recording would
+   * be lost, after the user discards the recording when one would, and not at
+   * all while the recording is going into its node. An action of several steps
+   * is wrapped whole, so none of it happens before the answer.
+   */
+  guardRecording: (action: () => void) => void;
+  /** Answer the question with Keep. */
+  keepRecording: () => void;
+  /** Answer the question with Discard: the recording goes and what the user pressed runs. */
+  discardRecording: () => void;
   /**
    * Close the panel of `kind` on `nodeId`, if that is the one open. A
    * generation's answer closes the Generate panel on its node, whichever
@@ -452,6 +475,27 @@ export interface CanvasSessionState {
   endPick: () => void;
 }
 
+/**
+ * What a recording holds of the panel slot (inner#1697): nothing, a countdown
+ * that another action ends, a recording it would lose, or a node the
+ * recording is going into.
+ */
+export type RecordingHold = 'none' | 'starting' | 'unsaved' | 'using';
+
+/**
+ * The node with a recording the user has neither used nor discarded.
+ * @param session - The canvas's session.
+ * @returns The node's id, or null; null too once the recording is on its way into the node.
+ */
+export function unusedRecordingNode(session: CanvasSessionState): string | null {
+  return session.recordingHold === 'starting' || session.recordingHold === 'unsaved' ? session.panelHostId : null;
+}
+
+/** Say that the recording is on its way into its node, which stops what was pressed. */
+export function warnRecordingInUse(): void {
+  toast.warning(t('canvas.record.using'));
+}
+
 /** One canvas's session store. */
 export type CanvasSessionStore = StoreApi<CanvasSessionState>;
 
@@ -483,7 +527,10 @@ function endPanel(s: CanvasSessionState): void {
   s.taskPanelStatus = null;
   s.miniTool = null;
   s.historyFocus = null;
-  s.pickSession = null;
+  // A Replace pick belongs to no panel, and may be for another node; the canvas ends it when its own node goes.
+  if (s.pickSession?.purpose !== 'replaceContent') s.pickSession = null;
+  s.recordingHold = 'none';
+  s.recordingAsk = null;
   s.panelSession += 1;
 }
 
@@ -501,7 +548,10 @@ function openPanel(
   nodeId: string,
   kind: NonNullable<CanvasSessionState['panelKind']>,
 ): void {
-  if (s.panelHostId !== nodeId || s.panelKind !== kind) s.panelSession += 1;
+  if (s.panelHostId !== nodeId || s.panelKind !== kind) {
+    s.panelSession += 1;
+    s.recordingHold = 'none';
+  }
   s.panelHostId = nodeId;
   s.panelKind = kind;
   s.pickSession = null;
@@ -555,7 +605,7 @@ function updateDrawing(s: CanvasSessionState, next: (drawing: DrawingDraft) => D
  */
 export function createCanvasSessionStore(): CanvasSessionStore {
   return createStore<CanvasSessionState>()(
-    immer((set) => ({
+    immer((set, get) => ({
       placingAnnotation: false,
       annotationDrafts: {},
       panelHostId: null,
@@ -604,32 +654,31 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         set((s) => {
           s.placingAnnotation = false;
         }),
-      openGeneratePanel: (nodeId, type) =>
-        set((s) => {
-          // Image, video and audio have separate panels (#1896, #1960).
-          // Deciding here rather than at the call site keeps the number of
-          // panels a detail of this store: a fourth generative modality is one
-          // more entry in the map, not a new branch wherever Generate is
-          // opened from.
-          const kind = GENERATE_PANEL_BY_TYPE[type];
-          // A modality with no panel opens nothing. The unmapped modalities are
-          // the ones with no Generate panel yet (text / 3d / web / annotation /
-          // group), and the menu never offers Generate on them
-          // (canGenerate gates it) — so arriving here means a caller is wrong.
-          // Falling back to the image panel would put such a node's host id
-          // under an image body, which reads as a working panel operating on
-          // the wrong thing; nothing happening is the honest outcome.
-          if (!kind) return;
-          openPanel(s, nodeId, kind);
-        }),
-      openEmptyImagePanel: (nodeId) => set((s) => openPanel(s, nodeId, 'resetEmpty')),
+      openGeneratePanel: (nodeId, type) => {
+        // Image, video and audio have separate panels (#1896, #1960).
+        // Deciding here rather than at the call site keeps the number of
+        // panels a detail of this store: a fourth generative modality is one
+        // more entry in the map, not a new branch wherever Generate is
+        // opened from.
+        const kind = GENERATE_PANEL_BY_TYPE[type];
+        // A modality with no panel opens nothing. The unmapped modalities are
+        // the ones with no Generate panel yet (text / 3d / web / annotation /
+        // group), and the menu never offers Generate on them
+        // (canGenerate gates it) — so arriving here means a caller is wrong.
+        // Falling back to the image panel would put such a node's host id
+        // under an image body, which reads as a working panel operating on
+        // the wrong thing; nothing happening is the honest outcome.
+        if (!kind) return;
+        get().guardRecording(() => set((s) => openPanel(s, nodeId, kind)));
+      },
+      openEmptyImagePanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'resetEmpty'))),
       openHistoryPanel: (nodeId, focus) =>
-        set((s) => {
+        get().guardRecording(() => set((s) => {
           openPanel(s, nodeId, 'history');
           s.historyFocus = focus ?? null;
-        }),
+        })),
       openMiniTool: (nodeId, toolId, start) =>
-        set((s) => {
+        get().guardRecording(() => set((s) => {
           const same = s.panelKind === 'miniTool' && s.panelHostId === nodeId && s.miniTool?.toolId === toolId;
           // Another tool on the same node is another panel, as far as a late
           // submit is concerned.
@@ -648,7 +697,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
               exporting: false,
             };
           }
-        }),
+        })),
       setMiniToolParam: (key, value) =>
         set((s) => {
           if (!s.miniTool) return;
@@ -682,7 +731,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
           s.miniTool = { ...s.miniTool, slots };
         }),
       openJoinPanel: (toolId, clips) =>
-        set((s) => {
+        get().guardRecording(() => set((s) => {
           const [first] = clips;
           const spec = miniToolById(toolId);
           const list = spec?.slots.find((slot) => slot.many);
@@ -700,7 +749,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
             expand: null,
             exporting: false,
           };
-        }),
+        })),
       moveMiniToolSlotItem: (slotKey, nodeId, toIndex) =>
         set((s) => {
           const held = s.miniTool?.slots[slotKey];
@@ -776,13 +825,40 @@ export function createCanvasSessionStore(): CanvasSessionStore {
           }),
         ),
       openTaskPanel: (nodeId, status) =>
-        set((s) => {
+        get().guardRecording(() => set((s) => {
           openPanel(s, nodeId, 'tasks');
           s.taskPanelStatus = status;
+        })),
+      openAnnotationPanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'annotation'))),
+      openTranscribePanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'transcribe'))),
+      openRecordPanel: (nodeId) => {
+        const { panelKind, panelHostId } = get();
+        if (panelKind === 'record' && panelHostId === nodeId) return;
+        get().guardRecording(() => set((s) => openPanel(s, nodeId, 'record')));
+      },
+      closeActivePanel: () => get().guardRecording(() => set(endPanel)),
+      forceClosePanel: () => set(endPanel),
+      recordingHold: 'none',
+      setRecordingHold: (hold) =>
+        set((s) => {
+          s.recordingHold = hold;
         }),
-      openAnnotationPanel: (nodeId) => set((s) => openPanel(s, nodeId, 'annotation')),
-      openTranscribePanel: (nodeId) => set((s) => openPanel(s, nodeId, 'transcribe')),
-      closeActivePanel: () => set(endPanel),
+      recordingAsk: null,
+      guardRecording: (action) => {
+        const { recordingHold } = get();
+        if (recordingHold === 'using') warnRecordingInUse();
+        else if (recordingHold === 'unsaved') set((s) => { s.recordingAsk = action; });
+        else action();
+      },
+      keepRecording: () =>
+        set((s) => {
+          s.recordingAsk = null;
+        }),
+      discardRecording: () => {
+        const action = get().recordingAsk;
+        set(endPanel);
+        action?.();
+      },
       startTextEdit: (nodeId) =>
         set((s) => {
           s.editingTextNode = nodeId;
@@ -845,7 +921,11 @@ export function miniToolOpenOn(nodeId: string | null): (s: CanvasSessionState) =
  * Canvas sessions live as long as their Space's tab: created on first use,
  * dropped when the tab is closed, all cleared when the project is left.
  */
-export const canvasSessions = createSpaceRegistry<CanvasSessionStore>(createCanvasSessionStore);
+export const canvasSessions = createSpaceRegistry<CanvasSessionStore>(
+  createCanvasSessionStore,
+  // An open recording lets go of the microphone when its panel ends.
+  (store) => store.getState().forceClosePanel(),
+);
 
 /**
  * Which task state one node's own list is open on, or null.

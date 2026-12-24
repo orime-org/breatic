@@ -117,7 +117,7 @@ function fillPrompt(id: string, mode: string, lines: Array<Array<string | Y.XmlE
  */
 function canvasNow(): Parameters<typeof editConflicts>[1] {
   const doc = getDoc(docName.canvasSpace(PID, SID));
-  return { graph: canvasSpace.readCanvasGraph(PID, SID), readers: { dataOf: (id) => canvasSpace.nodeDataMap(doc, id), catalog: CATALOG, firstVoiceOf: () => undefined } };
+  return { graph: canvasSpace.readCanvasGraph(PID, SID), readers: { dataOf: (id) => canvasSpace.nodeDataMap(doc, id), catalog: CATALOG, firstVoiceOf: () => undefined }, busy: new Set(), recording: null };
 }
 
 /**

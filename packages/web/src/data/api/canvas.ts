@@ -33,6 +33,8 @@ export interface CanvasLimits {
    * this loads.
    */
   nodeHistoryPageSize: number;
+  /** The longest recording into an audio node, in seconds (inner#1697); absent from an older server. */
+  audioRecordingMaxSeconds?: number;
   /**
    * Largest file an Understand run will read, in bytes. The run reads the
    * same figure from the same file, so a press made before this loads is

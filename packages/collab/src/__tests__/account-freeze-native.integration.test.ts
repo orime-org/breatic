@@ -36,6 +36,11 @@ async function serve(): Promise<Awaited<ReturnType<typeof createCollabServer>>> 
   return owner;
 }
 
+/** The code the server closes a client's socket with. */
+function closeCode(client: ActivityClient): Promise<number> {
+  return new Promise((resolve) => { client.socket.once("close", resolve); });
+}
+
 /** Capture the exact update produced by an ordinary other member's edit. */
 function edit(client: ActivityClient, key: string): Uint8Array {
   let update!: Uint8Array;
@@ -60,6 +65,7 @@ describe("account freeze through actual production Hocuspocus transport", () => 
       await waitFor(() => client.document.getMap("activity-test").get("existing") === "preserved", "production content sync");
       client.socket.send(syncFrame(docName, WIRE.sync, SYNC.step2, Y.encodeStateAsUpdate(client.document)));
     }
+    const frozenCodes = [closeCode(oldOne), closeCode(oldTwo)];
     const control = { key: `bo-${randomUUID()}`, userId: alice.userId, cutoffVersion: 1 };
     await sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${`running-tasks:${alice.userId}`}))`;
@@ -68,6 +74,7 @@ describe("account freeze through actual production Hocuspocus transport", () => 
     await expect.poll(async () => (await requestAccountConsumerFreeze(control)).status, { timeout: 10_000 }).toBe("completed");
     expect(oldOne.socket.readyState).toBe(3);
     expect(oldTwo.socket.readyState).toBe(3);
+    expect(await Promise.all(frozenCodes)).toEqual([4401, 4401]);
     other.socket.send(syncFrame(docName, WIRE.sync, SYNC.update, edit(other, "after-freeze")));
     await waitFor(() => two.hocuspocus.documents.get(docName)?.getMap("activity-test").get("after-freeze") === "accepted-other-member", "unfrozen actor remains writable");
     expect(oldOne.document.getMap("activity-test").has("after-freeze")).toBe(false);
@@ -79,5 +86,17 @@ describe("account freeze through actual production Hocuspocus transport", () => 
     restored.socket.send(syncFrame(docName, WIRE.sync, SYNC.step1, Y.encodeStateVector(restored.document)));
     await waitFor(() => restored.document.getMap("activity-test").get("after-freeze") === "accepted-other-member", "restored epoch sync");
     expect(restored.socket.readyState).toBe(1);
+  });
+
+  it("closes sockets of an account in good standing as a service restart when collab shuts down", async () => {
+    const alice = await seedCollabActivity();
+    const owner = await serve();
+    const docName = spaceContentDocName(alice.projectId, alice.spaceIds.canvas, "canvas");
+    const client = await connectCollabActivity(owner.server, alice, docName); clients.push(client);
+    client.socket.send(syncFrame(docName, WIRE.sync, SYNC.step1, Y.encodeStateVector(client.document)));
+    await waitFor(() => client.document.getMap("activity-test").get("existing") === "preserved", "production content sync");
+    const code = closeCode(client);
+    await owner.server.destroy();
+    expect(await code).toBe(1012);
   });
 });

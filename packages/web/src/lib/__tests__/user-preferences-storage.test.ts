@@ -48,6 +48,8 @@ describe('user preferences storage', () => {
       downloadPanelPosition: null,
       generatePanelOnSelect: true,
       toolsOnSelect: true,
+      recordingMicId: null,
+      recordingDenoise: true,
     });
     expect(DEFAULT_USER_PREFERENCES).toEqual(readUserPreferences(ALICE));
   });
@@ -111,6 +113,8 @@ describe('user preferences storage', () => {
       downloadPanelPosition: null,
       generatePanelOnSelect: true,
       toolsOnSelect: true,
+      recordingMicId: null,
+      recordingDenoise: true,
     });
   });
 

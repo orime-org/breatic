@@ -26,6 +26,11 @@ const ALLOWED = [
   'stores/chat-live.ts',
 ];
 
+/** The `await` of what a module's timer may wait for, the call itself left in place to be read on; all of it is the browser's own: the countdown before a recording leads to the microphone, the recorder and its file. */
+const BROWSER_AWAITS: Record<string, RegExp> = {
+  'spaces/canvas/record/recording-controller.ts': /\bawait (?=openMicrophone\(|loading;|mine\?\.stop\(|wavTake\()/g,
+};
+
 /**
  * The web source file an import names, if it is one of ours.
  * @param from - The importing file.
@@ -150,7 +155,7 @@ export function readsOnATimer(text: string): boolean {
  * @returns Their paths, sorted.
  */
 function offenders(modules: Map<string, string>): string[] {
-  return [...modules].filter(([, text]) => readsOnATimer(text)).map(([file]) => file).sort();
+  return [...modules].filter(([file, text]) => readsOnATimer(BROWSER_AWAITS[file] === undefined ? text : text.replace(BROWSER_AWAITS[file], ''))).map(([file]) => file).sort();
 }
 
 describe('the Project page', () => {
@@ -186,6 +191,17 @@ describe('the guard', () => {
     expect(readsOnATimer(text)).toBe(true);
   });
 
+  it('leaves an await of the browser in the module listed for it, and still reports a request there', () => {
+    const [at] = Object.keys(BROWSER_AWAITS) as [string];
+    const opening = 'async function open() { await openMicrophone(); }\nsetInterval(() => open(), 1000);';
+    expect(offenders(new Map([[at, opening], ['features/fixture/use-fixture.ts', opening]]))).toEqual(['features/fixture/use-fixture.ts']);
+    // An API module, and a helper imported from one that asks the server.
+    for (const read of ['canvasApi.fetchLimits()', 'longestRecording()', 'openMicrophone(); await canvasApi.fetchLimits()']) {
+      expect(offenders(new Map([[at, opening.replace('openMicrophone()', read)]]))).toEqual([at]);
+      expect(offenders(new Map([[at, `setInterval(async () => { await ${read}; }, 1000);`]]))).toEqual([at]);
+    }
+  });
+
   it('leaves a timer that only moves the screen', () => {
     expect(readsOnATimer('const t = setTimeout(() => setOpen(false), 250);')).toBe(false);
     expect(readsOnATimer('setInterval(() => setNow(Date.now()), 60_000);')).toBe(false);
@@ -196,6 +212,6 @@ describe('the guard', () => {
 /** Make sure every listed module exists, so a rename cannot quietly empty the allowed list. */
 describe('the allowed modules', () => {
   it('exist', () => {
-    for (const file of ALLOWED) expect(readdirSync(path.dirname(path.join(WEB, file)))).toContain(path.basename(file));
+    for (const file of [...ALLOWED, ...Object.keys(BROWSER_AWAITS)]) expect(readdirSync(path.dirname(path.join(WEB, file)))).toContain(path.basename(file));
   });
 });

@@ -13,7 +13,7 @@ import { VideoTimelineDialog } from '@web/spaces/canvas/mini-tool/video/VideoTim
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CANVAS_NODES_KEY, extractPromptText, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
-import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, retakeDefaultRange, retakeRangeCheck, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, retakeDefaultRange, retakeRangeCheck, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -28,7 +28,7 @@ import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
-import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId, videoToolSourceOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
 import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits, CanvasRetakeLimits } from '@web/data/api/canvas';
@@ -40,7 +40,7 @@ import { usePlannedVideoQuote } from '@web/spaces/canvas/mini-tool/video/use-pla
 import type { PlannedVideoFacts, PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { frameIndexOfMediaTime, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { SourceRangePlayback } from '@web/spaces/canvas/video-presentation/play-source-range';
-import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
+import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 import { useConnectionLost } from '@web/data/yjs/space-connection';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { miniToolById } from '@breatic/shared/mini-tools';
@@ -339,14 +339,13 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const reading = useVideoToolDraft(projectId, spaceId, nodeId, toolId, transitionsTool ? undefined : selectedRef);
   const source = React.useMemo(() => {
     const registered = sourceBinding && sourceBinding.canonicalURL === data.content ? sourceBinding.mediaInfo : undefined;
-    const parsed = videoToolSourceRefSchema.safeParse({ nodeId, canonicalURL: data.content, mediaInfo: {
+    return videoToolSourceOf(nodeId, data, {
       // With a selected P, geometry is P.display; the registered size takes no part (§7.8 geometry reads).
-      width: presentation?.display?.width ?? binding?.original.width ?? registered?.width ?? data.width,
-      height: presentation?.display?.height ?? binding?.original.height ?? registered?.height ?? data.height,
-      duration: registered?.duration ?? binding?.original.duration ?? data.duration,
-      mimeType: registered?.mimeType ?? data.mimeType,
-    } });
-    return parsed.success ? parsed.data : null;
+      width: presentation?.display?.width ?? binding?.original.width ?? registered?.width,
+      height: presentation?.display?.height ?? binding?.original.height ?? registered?.height,
+      duration: registered?.duration ?? binding?.original.duration,
+      mimeType: registered?.mimeType,
+    });
   }, [data, nodeId, sourceBinding, binding, presentation?.display?.width, presentation?.display?.height]);
   const grid = presentation?.grid ?? null;
   const gridFrames = grid?.frameCount ?? null;
@@ -692,7 +691,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const invalidChange = React.useCallback((key: string, invalid: boolean): void => {
     setInvalidFields((before) => { const next = new Set(before); if (invalid) next.add(key); else next.delete(key); return next.size === before.size && [...next].every((value) => before.has(value)) ? before : next; });
   }, []);
-  useEscapeInSpace(pick === null && !timelineOpen, close);
+  useEscapeOnPanel(!timelineOpen, close);
   // An expansion is laid out on the display size admission uses (ledger plan.display), the stored size until it is known.
   const expanded = toolId === 'video.expand' && current !== null ? current as VideoToolDraftById['video.expand'] : null;
   const retakeDraft = toolId === 'video.retake' && current !== null ? current as VideoToolDraftById['video.retake'] : null;

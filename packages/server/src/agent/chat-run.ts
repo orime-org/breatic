@@ -29,7 +29,7 @@ import { ACCOUNT_FROZEN_STOP } from "@server/agent/account-run-access.js";
 import { MainAgent } from "@server/agent/main-agent.js";
 import { runWire } from "@server/agent/run-wire.js";
 import { chatSubscriber, runStreams } from "@server/agent/run-stream.js";
-import { isShuttingDown, trackRun } from "@server/agent/shutdown-flag.js";
+import { isShuttingDown, ShutdownAbort, stoppedByShutdown, trackRun } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, type TakenMessage, type TurnEnded } from "@server/agent/taken-message.js";
 
 /** How a run was opened. */
@@ -131,7 +131,7 @@ export function startRun(start: RunStart): { opened: Promise<{ running: boolean 
 }
 
 /**
- * The whole run.
+ * The whole run. However it ends, the conversation is let go here; settling a run already settled does nothing.
  * @param start - Which run, where.
  * @param open - Says how the opening went.
  */
@@ -143,14 +143,20 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   try {
     consumer = await registerAccountConsumer({
       userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
-      stop: async () => { stop.abort(ACCOUNT_FROZEN_STOP); await finished; },
+      stop: async (cause) => { stop.abort(cause === "access_ended" ? ACCOUNT_FROZEN_STOP : new ShutdownAbort()); await finished; },
       onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
     });
     await runAdmitted(start, open, stop, consumer);
   } catch (error) {
-    if (error instanceof AccountAccessError || stop.signal.reason === ACCOUNT_FROZEN_STOP) await discardOldRun(start);
-    else throw error;
+    if (error instanceof AccountAccessError || stop.signal.reason === ACCOUNT_FROZEN_STOP) {
+      await discardOldRun(start);
+      return;
+    }
+    if (consumer === undefined) await endUnopenedCard(start, stop.signal);
+    throw error;
   } finally {
+    await chatQueue().settle(start.conversationId, start.runId, { kind: "unsaved" }).catch((err: unknown) =>
+      logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId, runId: start.runId }, "chat_run_settle_failed"));
     finish();
     await consumer?.release();
   }
@@ -179,8 +185,9 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
   /** Admit a fresh execution boundary; accepted finalizers do not use this guard. */
   const admit = async (): Promise<void> => {
     try {
-      if (!consumer.isActive()) throw new AccountAccessError("session_ended");
       await withActorAdmission(userId, async () => {}, start.accessVersion);
+      // The account is still admitted, so a lease that no longer holds was lost by this server.
+      if (!consumer.isActive()) stop.abort(new ShutdownAbort());
       stop.signal.throwIfAborted();
     } catch (error) {
       if (error instanceof AccountAccessError) stop.abort(ACCOUNT_FROZEN_STOP);
@@ -189,8 +196,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
   };
 
   if (isShuttingDown()) {
-    if (entrance.kind === "card") await storeShutdownEnding(conversationId, entrance.turnIndex);
-    await queue.settle(conversationId, runId, { kind: "shutdown" });
+    await endUnopenedCard(start, stop.signal);
     return;
   }
 
@@ -206,7 +212,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
       await queue.clear(conversationId);
     } else {
       logger.error({ err, ...ctx, runId }, "chat_run_check_failed");
-      await queue.settle(conversationId, runId, { kind: "unsaved" });
+      await endUnopenedCard(start, stop.signal);
     }
     return;
   }
@@ -216,7 +222,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     if (err instanceof SpendCapReachedError) logger.warn({ err, ...ctx, runId }, "chat_run_spend_capped");
     else if (err instanceof AppError && err.statusCode === 402) logger.warn({ err, ...ctx, runId }, "chat_run_no_credits");
     else logger.error({ err, ...ctx, runId }, "chat_run_check_failed");
-    await queue.settle(conversationId, runId, { kind: "unsaved" });
+    await endUnopenedCard(start, stop.signal);
     return;
   }
 
@@ -355,7 +361,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     const running = started.catch(async (err: unknown) => {
       if (!(err instanceof RunNotOpened)) throw err;
       if (entrance.kind !== "card") return SILENT();
-      await storeShutdownEnding(conversationId, entrance.turnIndex);
+      await storeFailedEnding(conversationId, entrance.turnIndex, "shutdown");
       ended = { exit: "failed", stored: true, recorded: [], shutdown: true };
       return shutdownFrames();
     });
@@ -367,7 +373,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
       logger.error({ err, ...ctx, runId }, "chat_run_open_failed");
       turnReady(SILENT());
       if (stop.signal.reason === ACCOUNT_FROZEN_STOP) await discardOldRun(start);
-      else await queue.settle(conversationId, runId, { kind: "unsaved" });
+      else await endUnopenedCard(start, stop.signal);
     } else {
       await wireEnded;
     }
@@ -450,12 +456,27 @@ function shutdownFrames(): ReadableStream<UIMessageChunk> {
 }
 
 /**
- * Store the failed ending of a card's run a shutdown stopped before it ran:
- * the answer is in the store already, so the user sees the turn failed and
- * can go on with a message.
+ * End the turn of a run that never opened. What a message run took stays for
+ * the next sync; a card's answer is in the store already and nothing would run
+ * it again, so its turn ends failed, unless the user stopped it.
+ * @param start - The run.
+ * @param signal - The run's own stop.
+ */
+async function endUnopenedCard(start: RunStart, signal: AbortSignal): Promise<void> {
+  const { conversationId, entrance } = start;
+  const byServer = isShuttingDown() || stoppedByShutdown(signal);
+  if (entrance.kind === "card" && (byServer || !signal.aborted)) {
+    await storeFailedEnding(conversationId, entrance.turnIndex, byServer ? "shutdown" : undefined);
+  }
+}
+
+/**
+ * Store the failed ending of a card's run that stopped before its turn ran, so
+ * the user sees the turn failed and can go on with a message.
  * @param conversationId - The conversation.
  * @param turnIndex - The turn the card belongs to.
+ * @param reason - Set when the server stopped the run.
  */
-async function storeShutdownEnding(conversationId: string, turnIndex: number): Promise<void> {
-  await messageRepo.addMessage(conversationId, { role: "assistant", turnIndex, parts: [{ type: "failed", reason: "shutdown" }] });
+async function storeFailedEnding(conversationId: string, turnIndex: number, reason?: "shutdown"): Promise<void> {
+  await messageRepo.addMessage(conversationId, { role: "assistant", turnIndex, parts: [{ type: "failed", ...(reason === undefined ? {} : { reason }) }] });
 }

@@ -60,9 +60,10 @@ vi.mock("@server/modules", () => ({
 }));
 
 import { textToolsRoute } from "@server/routes/text-tools.js";
+import { markShuttingDown, resetShutdownFlagForTests } from "@server/agent/shutdown-flag.js";
 let finish!: () => void;
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.clearAllMocks(); resetShutdownFlagForTests();
   h.stop = null; h.active = true; h.signal = null; h.ended = []; h.chunks = 1; h.frozenAtStart = false; h.stopping = null;
   h.gate = new Promise<void>((resolve) => { finish = resolve; });
 });
@@ -168,6 +169,15 @@ describe("a frozen account stops its text run", () => {
     finish();
     await vi.waitFor(() => expect(h.ended).toEqual(["drained"]));
     await vi.waitFor(() => expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ tokens: 1 }), "text_tool_aborted"));
+  });
+
+  it("stops and settles the run as soon as the server begins shutting down", async () => {
+    await start();
+    markShuttingDown();
+    expect(h.signal?.aborted).toBe(true);
+    finish();
+    await vi.waitFor(() => expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ tokens: 1 }), "text_tool_aborted"));
+    await vi.waitFor(() => expect(h.released).toHaveBeenCalledTimes(1));
   });
 
   it("aborts the model run when the user leaves, as before", async () => {

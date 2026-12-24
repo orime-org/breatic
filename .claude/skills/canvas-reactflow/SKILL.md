@@ -17,6 +17,10 @@ Check: does this UI float on the canvas and contain anything that scrolls? Then 
 
 Playwright cannot send a hardware wheel and a synthetic `WheelEvent` does not scroll natively, so verify the parts instead: the viewport's ancestor has `.nowheel` (`vp.closest('.nowheel')`), `clientHeight < scrollHeight`, and setting `scrollTop` takes effect.
 
+### The panel slot can hold a recording
+
+**Whatever opens, replaces or closes a panel in the canvas's one panel slot goes through `guardRecording` in `stores/canvas-session.ts`, as `closeActivePanel` and the `open…Panel` actions do; `forceClosePanel` is only for a node, a Space or an edit right that is gone, and for the record panel's own end once its recording is on its way into the node.** A panel that sets the slot itself drops a recording the user has not used. An action of several steps is wrapped whole, so nothing of it happens before the user answers. A panel closes on Escape through `useEscapeOnPanel`, which lets a running node pick or the note tool take the press first.
+
 ### Editable attributes only while editing
 
 **A node body carries `contenteditable` or `tabIndex` only while it is being edited.** ReactFlow's `isInputDOMNode` reads the attribute's presence, and React renders `contentEditable={false}` as `contenteditable="false"`, so a non-editing node counts as an input and swallows Delete: nodes with content cannot be deleted while empty ones can, which looks like a data bug. `spaces/canvas/nodes/TextNode.tsx` gates these attributes on edit mode.

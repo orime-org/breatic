@@ -106,7 +106,6 @@ function tree(data: AnnotationNodeView): React.JSX.Element {
             value={{
               renameNode: () => undefined,
               deleteEdge: () => undefined,
-              deleteNode: () => undefined,
               activateNodeUpload: () => undefined,
               commitGroupResize: () => undefined,
               reportGroupResize: () => undefined,

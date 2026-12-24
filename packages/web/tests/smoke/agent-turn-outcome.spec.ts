@@ -63,7 +63,7 @@ test('a turn that fails before its first word keeps its failure line', async ({ 
   await page.waitForTimeout(PAST_THE_TOAST_MS);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(page.getByTestId('message-bubble-error')).toHaveText(
-    'This reply could not be finished. Try sending it again.',
+    'This reply could not be finished. Send a message to continue.',
   );
 });
 

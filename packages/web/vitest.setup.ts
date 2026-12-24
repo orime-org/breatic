@@ -34,7 +34,6 @@ import { focusManager, notifyManager, onlineManager } from '@tanstack/react-quer
 import { setLocale, setLocaleMessages } from '@breatic/shared';
 
 import { canvasGraphs } from '@web/stores/canvas-graph';
-import { canvasSessions } from '@web/stores/canvas-session';
 import { endAllKeptEditors } from '@web/spaces/canvas/kept-editors';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 
@@ -115,7 +114,7 @@ if (!('stream' in Blob.prototype)) {
 // Auto-clean DOM after each test to prevent leakage across tests.
 // Also reset locale to the default so a test that switched languages
 // doesn't poison the next test in the file.
-afterEach(() => {
+afterEach(async () => {
   // The two resets come first and the hygiene sweep last, deliberately: an
   // exception in the sweep must not be able to skip them. Every test of a file
   // shares one process and one jsdom document, so a skipped `cleanup()` or
@@ -183,8 +182,10 @@ afterEach(() => {
   // using the same Space id would otherwise start on another test's nodes and
   // open panel.
   canvasGraphs.clear();
-  canvasSessions.clear();
   endAllKeptEditors();
+  // Imported here, not above, for the reason given at the end of this file: it shows toasts.
+  const { canvasSessions } = await import('@web/stores/canvas-session');
+  canvasSessions.clear();
   // `localStorage` is process-wide the same way the two above are, and what it
   // holds now decides what a page renders: the project page opens on the tab
   // strip stored under the signed-in account, so a test that leaves one behind

@@ -48,7 +48,7 @@ export function Slider({
       data-slot='slider'
       orientation={orientation}
       className={cn(
-        'relative flex cursor-pointer touch-none select-none items-center',
+        'relative flex cursor-pointer touch-none select-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
         // 24px across the short axis, which is the smallest pointer target
         // WCAG 2.2 SC 2.5.8 accepts. The padding is what carries it: the track
         // and the thumb keep the sizes they had, and the added band is
@@ -89,7 +89,7 @@ export function Slider({
           // colour. On the scrim in light theme it rings dark on dark, so a
           // keyboard user cannot see which control they are on.
           className={cn(
-            'block size-3 rounded-full bg-current shadow-sm outline-none transition-transform hover:scale-110 focus-visible:ring-1 focus-visible:ring-current',
+            'block size-3 rounded-full bg-current shadow-sm outline-none transition-transform hover:scale-110 data-[disabled]:hover:scale-100 focus-visible:ring-1 focus-visible:ring-current',
             thumbClassName,
           )}
         >

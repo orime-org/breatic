@@ -19,7 +19,9 @@ import {
   getRequestBodyLingerSeconds,
   getActivityFeedPageLimits,
   getCanvasReferencePoolCap,
+  getAudioRecordingMaxSeconds,
   getNodeHistoryPageSize,
+  getServerRequestDrainMs,
   getServerShutdownDeadlineMs,
   getDecisionWindowDays,
   getDecisionWindowMs,
@@ -38,6 +40,19 @@ describe("the server's shutdown deadline (inner#1717, SD-10)", () => {
 
   it("rejects a non-positive value", () => {
     expect(() => limitsConfigSchema.parse({ server_shutdown_deadline_ms: 0 })).toThrow();
+  });
+});
+
+describe("how long a shutdown waits for open requests (inner#2057)", () => {
+  it("defaults to 2000 ms and reads the value config/limits.yaml carries", () => {
+    expect(limitsConfigSchema.parse({}).server_request_drain_ms).toBe(2000);
+    expect(getServerRequestDrainMs()).toBe(2000);
+  });
+
+  it("leaves the rest of the shutdown time inside the overall deadline", () => {
+    expect(limitsConfigSchema.safeParse({ server_request_drain_ms: 4000 }).success).toBe(false);
+    expect(limitsConfigSchema.safeParse({ server_request_drain_ms: 5000, server_shutdown_deadline_ms: 6000 }).success).toBe(true);
+    expect(limitsConfigSchema.safeParse({ server_request_drain_ms: 0 }).success).toBe(false);
   });
 });
 
@@ -115,6 +130,7 @@ describe("accessors are bound to their keys", () => {
 
     expect(getCanvasReferencePoolCap()).toBe(shipped.canvas_reference_pool_cap);
     expect(getNodeHistoryPageSize()).toBe(shipped.node_history_page_size);
+    expect(getAudioRecordingMaxSeconds()).toBe(shipped.audio_recording_max_seconds);
     expect(getDecisionWindowDays()).toBe(shipped.decision_window_days);
     expect(getActivityFeedPageLimits()).toEqual({
       default: shipped.activity_feed_page_default,

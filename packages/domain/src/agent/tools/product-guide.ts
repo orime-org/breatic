@@ -68,6 +68,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
@@ -984,7 +985,7 @@ export function renderProductGuide(): string {
       "keyboard, Tab moves onto a node, and Enter there only selects it, except on a text node, where it starts " +
       "typing. On an empty picture, video or sound node, press Tab once more to reach its " +
       `${quoted(t("canvas.nodePlaceholder.image"))} line, and Enter or Space there opens the file picker. To replace ` +
-      `what a node holds, right-click it and choose ${quoted(t("canvas.nodeMenu.upload"))}. A picture, video or ` +
+      `what a node holds, right-click it and choose ${quoted(t("canvas.nodeMenu.upload"))}; a sound node can also be recorded into (see the Recording sound section). A picture, video or ` +
       "sound node takes a new file of its kind; a file of another kind is refused with " +
       `${quoted(t("canvas.upload.typeMismatch"))} A text node's picker lists text, Markdown, PDF, Word and ` +
       "Excel files: plain text, PDF, .docx and Excel files give their text, which replaces what the node held. " +
@@ -1046,12 +1047,13 @@ export function renderProductGuide(): string {
       "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
       `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +
       `${quoted(t("canvas.replaceContent.failed"))}`,
+    `- On a sound node, ${quoted(t("canvas.nodeMenu.record"))}: a panel under the node that records from the microphone into it, described in the Recording sound section.`,
     `- On a picture node, ${quoted(t("canvas.nodeMenu.resetEmpty"))}: a panel under the node, headed ` +
       `${quoted(t("canvas.emptyImage.title"))}, has ${quoted(t("canvas.emptyImage.sections.ratio"))}, ` +
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
-      "with a blank one of that size and colour, and the X closes the panel without a change.",
+      "with a blank one of that size and colour, and the X or Esc closes the panel without a change.",
     `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
       `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
       "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
@@ -1062,7 +1064,7 @@ export function renderProductGuide(): string {
       `mini-tool made marked with the tool's name instead; the one it ` +
       `holds now is marked ${quoted(t("canvas.history.current"))}, ${quoted(t("canvas.history.restore"))} puts ` +
       `an earlier one back, and a failed attempt shows ${quoted(t("canvas.history.failed"))}. The panel is headed ` +
-      `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X, and ends with ` +
+      `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X or Esc, and ends with ` +
       `${quoted(t("canvas.history.end"))} once everything is loaded. A pasted or duplicated picture, video or ` +
       `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry for it and one ` +
       `for each other finished result in its row of results, and a text ` +
@@ -1111,6 +1113,11 @@ export function renderProductGuide(): string {
       "greyed while the source holds nothing. If it cannot begin it says " +
       `${quoted(t("canvas.transcribe.couldNotStart"))} If the source is deleted as it starts, ` +
       `${quoted(t("canvas.transcribe.sourceGone"))}`,
+    `- On a video node, ${quoted(t("canvas.miniTool.videoUI.first"))} and ${quoted(t("canvas.miniTool.videoUI.last"))}: each makes a picture ` +
+      "node connected to the video, to its right, holding that frame, at once and with no panel. It is named " +
+      `${quoted(t("canvas.nodeNamePrefix.FIRST-FRAME"))} or ${quoted(t("canvas.nodeNamePrefix.LAST-FRAME"))}, a hyphen and the video node's name. ` +
+      "It costs no credits. Both are greyed while the node holds no video, and while its video is still being made ready, " +
+      `when a click says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}`,
     `- On a video put on the canvas from a Motion Space, ${quoted(t("canvas.nodeMenu.openSourceAnimation"))}, after those: it opens that Motion Space with the web animation ` +
       "the video was exported from selected. It is not offered once the node shows another video (regenerated, uploaded over or replaced). " +
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
@@ -1186,6 +1193,36 @@ export function renderProductGuide(): string {
       "With nodes picked one by one with Cmd/Ctrl-click, right-clicking one opens that node's own menu. A note's " +
       `menu has ${quoted(t("canvas.nodeMenu.lock"))} or ${quoted(t("canvas.nodeMenu.unlock"))}, ` +
       `${quoted(t("canvas.contextMenu.addToAgent"))} and ${quoted(t("canvas.contextMenu.deleteNode"))}.`,
+    "",
+    "## Recording sound",
+    `Right-click a sound node, empty or not, and choose ${quoted(t("canvas.nodeMenu.record"))}: a panel headed ` +
+      `${quoted(t("canvas.record.title"))} opens under the node, and the browser or the system may ask to allow the microphone. ` +
+      "A locked node refuses it.",
+    `- Before recording: a list picks the microphone, the wave moves with the sound coming in, and the switch ` +
+      `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
+      `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
+      "for next time in this browser. When the open microphone is unplugged before recording begins, another one is opened if there is one, " +
+      "and a countdown stops. The picked one is opened again when it is back, and while the one in use is the system's default, a change of " +
+      "that default opens the new one; once the countdown starts, neither of these two changes the microphone. " +
+      `The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
+      `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
+    `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
+      `${quoted(t("canvas.record.resume"))}, and ${quoted(t("canvas.record.stop"))}. At the longest length it stops by itself and keeps what was recorded, ` +
+      `and when the microphone is unplugged it says ${quoted(t("canvas.record.unplugged"))}`,
+    `- After stopping: the recording can be played in the panel. ${quoted(t("canvas.record.use"))} puts it into the node as a WAV file and closes the panel ` +
+      `(${quoted(t("canvas.record.replaces"))} shows when the node already holds sound; the old sound stays in the node's ` +
+      `${quoted(t("canvas.nodeMenu.history"))}), and ${quoted(t("canvas.record.redo"))} throws it away and starts over. Nothing reaches the node before ` +
+      `${quoted(t("canvas.record.use"))}.`,
+    `Once recording has begun, clicking elsewhere on the canvas does not close the panel: a click on another node only selects it, and neither that ` +
+      `click nor placing a proposal opens a panel by itself. Closing the panel, or opening another one, asks ` +
+      `${quoted(t("canvas.record.discardTitle"))} with ${quoted(t("canvas.record.keep"))} and ${quoted(t("canvas.record.discard"))}. ` +
+      `From the countdown until the recording is used or discarded, the undo and redo buttons at the bottom right are greyed, and the undo and redo ` +
+      `keys and deleting the node are stopped with ${quoted(t("canvas.record.held"))} While the recording is on its way into the node, ` +
+      `the keys, deleting the node and opening another panel are stopped with ${quoted(t("canvas.record.using"))}`,
+    `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
+      `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
+      `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
+      `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first, which ${quoted(t("applicationError.reload"))} there does.`,
     "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the left menu leaves a note on the canvas: press it, ` +
@@ -1390,7 +1427,7 @@ export function renderProductGuide(): string {
       "with an X (failed), a clock (expired). Hovering one shows how many; clicking it opens a list headed " +
       `${quoted(t("canvas.task.status.running"))}, ${quoted(t("canvas.task.status.done"))}, ` +
       `${quoted(t("canvas.task.status.failed"))} or ${quoted(t("canvas.task.status.expired"))}, each row saying ` +
-      "when it started or ended; the list closes with its X. Zoomed far out, only the spinning icon remains. A running task shows how long " +
+      "when it started or ended; the list closes with its X or Esc. Zoomed far out, only the spinning icon remains. A running task shows how long " +
       "it has run; an expired one says " +
       `${quoted(t("canvas.task.expired"))} (${quoted(t("canvas.task.lateResult"))} when a result came late). ` +
       "Each row opens with a small outlined badge naming the kind of task, its icon then its word: " +
@@ -2165,10 +2202,11 @@ export function renderProductGuide(): string {
       "the nodes whose generation settings change and the nodes listed to generate again, each in place: the new " +
       "result is added to the node's results, and the earlier ones stay to switch back to. A node only renamed, or only " +
       "used by the new nodes, is not generated. When a node it changes was deleted, locked, edited or moved to another " +
-      "mode or model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
+      "mode or model since the Agent read it, or a node it deletes is generating, taking in a file or being recorded into, nothing is written and a short message such as " +
       `${quoted(t("chat.proposal.conflicted", { list: sampleConflict }))} says which; the other ` +
       `reasons read ${quoted(t("chat.proposal.conflict.gone", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.type", { name: sampleNode }))}, ` +
-      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))} and ` +
+      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))}, ` +
+      `${quoted(t("chat.proposal.conflict.recording", { name: sampleNode }))} and ` +
       `${quoted(t("chat.proposal.conflict.model", { name: sampleNode }))}. A node the proposal only uses is not held up by its lock. A card ` +
       "already applied can be pressed again: nothing is written a second time, and " +
       `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +

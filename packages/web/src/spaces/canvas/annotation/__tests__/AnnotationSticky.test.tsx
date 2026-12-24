@@ -25,7 +25,6 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
-const deleteNode = vi.fn();
 
 // Collab writes a sticky's words on the writer's behalf (inner#2291): every
 // reply, rewrite and delete is a request; `AnnotationSticky.collab-writes`
@@ -115,7 +114,6 @@ const inCanvas = (
           value={{
             renameNode: () => undefined,
             deleteEdge: () => undefined,
-            deleteNode,
             activateNodeUpload: () => undefined,
             commitGroupResize: () => undefined,
             reportGroupResize: () => undefined,

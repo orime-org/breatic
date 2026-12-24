@@ -67,9 +67,9 @@ export interface RunRecords {
    * @param owner - The claim's owner token.
    * @param fingerprint - The request content's hash.
    * @param answer - What later repeats get back; no `state` or `fingerprint` key.
-   * @returns Nothing; a failure is reported, never thrown.
+   * @returns Whether a repeat finds a record of the run; false when the store failed, which is reported, never thrown.
    */
-  finish: (ctx: RunContext, owner: string, fingerprint: string, answer: Record<string, unknown>) => Promise<void>;
+  finish: (ctx: RunContext, owner: string, fingerprint: string, answer: Record<string, unknown>) => Promise<boolean>;
 }
 
 /** Returns the record when one exists, otherwise writes `running` and returns nil. */
@@ -129,9 +129,10 @@ export interface RunOnceDeps {
   service?: string;
 }
 
-/** The variables run-once reads: the signed-in user. */
+/** The variables run-once reads, the signed-in user, and the one it sets: whether a repeat finds this run's record. */
 interface RunOnceVariables {
   user: { id: string };
+  answerStored?: boolean;
 }
 
 /**
@@ -274,8 +275,10 @@ export function createRunRecords(deps: RunOnceDeps): RunRecords {
           String(IDEMPOTENCY_RETENTION_SECONDS[ctx.scope]),
         );
         if (written !== 1) deps.report({ kind: "lease_lost", ...ctx });
+        return true;
       } catch (err) {
         deps.report({ kind: "store_failed", err, ...ctx });
+        return false;
       }
     },
   };
@@ -317,11 +320,12 @@ export function createRunOnce(
         await lease.stop();
       }
       // A failed store is logged by finish and the answer still goes back: the request has done all its writes.
-      await records.finish(ctx, claim.owner, fingerprint, {
+      const stored = await records.finish(ctx, claim.owner, fingerprint, {
         status: c.res.status,
         body: await c.res.clone().text(),
         contentType: c.res.headers.get("Content-Type"),
       });
+      c.set("answerStored", stored);
       c.res.headers.set("Idempotency-Status", "done");
     };
   }

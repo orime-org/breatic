@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Configuration } from "electron-builder";
 
@@ -64,6 +65,20 @@ describe("electron-builder configuration", () => {
 
   it("builds the zip macOS updates need beside the dmg", async () => {
     expect((await configFor({})).mac?.target).toEqual([{ target: "dmg", arch: ["arm64", "x64"] }, { target: "zip", arch: ["arm64", "x64"] }]);
+  });
+
+  // inner#1697: under the hardened runtime macOS refuses the microphone to an app whose signature does not ask for it.
+  it("signs the macOS app and its helpers with the microphone entitlement beside the ones Electron needs", async () => {
+    const mac = (await configFor({})).mac;
+    expect(mac?.entitlementsInherit).toBe(mac?.entitlements);
+    const plist = readFileSync(mac?.entitlements ?? "", "utf8");
+    const granted = [...plist.matchAll(/<key>([^<]+)<\/key>\s*<true\/>/g)].map((match) => match[1]);
+    expect(granted.sort()).toEqual([
+      "com.apple.security.cs.allow-jit",
+      "com.apple.security.cs.allow-unsigned-executable-memory",
+      "com.apple.security.cs.disable-library-validation",
+      "com.apple.security.device.audio-input",
+    ]);
   });
 
   it("writes no update feed without BREATIC_UPDATE_BASE_URL, or with a blank one", async () => {
