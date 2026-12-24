@@ -1047,7 +1047,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
-      "with a blank one of that size and colour, and the X closes the panel without a change.",
+      "with a blank one of that size and colour, and the X or Esc closes the panel without a change.",
     `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
       `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
       "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
@@ -1058,7 +1058,7 @@ export function renderProductGuide(): string {
       `mini-tool made marked with the tool's name instead; the one it ` +
       `holds now is marked ${quoted(t("canvas.history.current"))}, ${quoted(t("canvas.history.restore"))} puts ` +
       `an earlier one back, and a failed attempt shows ${quoted(t("canvas.history.failed"))}. The panel is headed ` +
-      `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X, and ends with ` +
+      `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X or Esc, and ends with ` +
       `${quoted(t("canvas.history.end"))} once everything is loaded. A pasted or duplicated picture, video or ` +
       `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry for it and one ` +
       `for each other finished result in its row of results, and a text ` +
@@ -1419,7 +1419,7 @@ export function renderProductGuide(): string {
       "with an X (failed), a clock (expired). Hovering one shows how many; clicking it opens a list headed " +
       `${quoted(t("canvas.task.status.running"))}, ${quoted(t("canvas.task.status.done"))}, ` +
       `${quoted(t("canvas.task.status.failed"))} or ${quoted(t("canvas.task.status.expired"))}, each row saying ` +
-      "when it started or ended; the list closes with its X. Zoomed far out, only the spinning icon remains. A running task shows how long " +
+      "when it started or ended; the list closes with its X or Esc. Zoomed far out, only the spinning icon remains. A running task shows how long " +
       "it has run; an expired one says " +
       `${quoted(t("canvas.task.expired"))} (${quoted(t("canvas.task.lateResult"))} when a result came late). ` +
       "Each row opens with a small outlined badge naming the kind of task, its icon then its word: " +

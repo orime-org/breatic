@@ -30,6 +30,7 @@ const session = (): CanvasSessionState => canvasSessions.of('s').getState();
 const media = (id: string, type: 'audio' | 'video', x: number): Nodes[number] => ({ ...image(id, x), type, data: { ...image(id, x).data, content: `https://cdn.example.test/${id}` } }) as Nodes[number];
 const NODES: Nodes = [
   image('img', 0), media('aud', 'audio', 300), media('vid', 'video', 600), image('other', 900),
+  image('empty', 1500, { content: '' }),
   { ...image('note', 1200), type: 'annotation', data: { content: 'a note', createdBy: 'u-1', createdAt: 1, replies: [] } } as unknown as Nodes[number],
 ];
 const nodeEl = (id: string): HTMLElement => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
@@ -42,6 +43,9 @@ const OPEN: Record<string, [() => void, () => boolean]> = {
   'the record panel': [() => session().openRecordPanel('aud'), panel],
   'an image tool': [() => session().openMiniTool('img', 'image.crop', { sourceContent: '', params: {} }), panel],
   'a video tool': [() => session().openMiniTool('vid', 'video.split', { sourceContent: 'https://cdn.example.test/vid', params: {} }), panel],
+  'the task list': [() => session().openTaskPanel('img', 'done'), panel],
+  'the history': [() => session().openHistoryPanel('img'), panel],
+  'the blank image panel': [() => session().openEmptyImagePanel('img'), panel],
   'a sticky': [() => session().openAnnotationPanel('note'), panel],
   'a sticky on its way': [() => fireEvent.click(screen.getByTestId('annotation-pending-pin')), () => screen.queryByTestId('annotation-pending-sticky') !== null],
 };
@@ -75,7 +79,14 @@ describe('Escape on the canvas', () => {
     expect(isOpen()).toBe(false);
   });
 
-  // A press on a node gives it the keyboard, and xyflow selects an unselected node that hears Escape.
+  it('leaves the generate panel open', () => {
+    renderSpace();
+    act(() => session().openGeneratePanel('img', 'image'));
+    act(() => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+    expect(session().panelKind).toBe('generate');
+  });
+
+  // A press on an empty node gives its button the keyboard, and xyflow selects an unselected node that hears Escape.
   it('leaves the selection alone when the pick ended with the keyboard on a node that was not selected', () => {
     renderSpace();
     // The page around the canvas marks the region a key pressed inside it belongs to.
@@ -83,7 +94,7 @@ describe('Escape on the canvas', () => {
     clickNode('aud');
     act(() => session().openTranscribePanel('aud'));
     act(() => session().startReplaceContentPick('other'));
-    act(() => nodeEl('img').focus());
+    act(() => nodeEl('empty').querySelector('button')!.focus());
     const escape = (): void => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); };
     act(escape);
     expect(session().pickSession).toBeNull();

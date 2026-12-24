@@ -16,6 +16,7 @@ import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { CANVAS_SPACE, TEXT_BODY, liveModuleUrl } from '../helpers/live-module';
+import { seedNode } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
@@ -238,6 +239,27 @@ test('Escape ends a Replace pick and leaves the node as it was', async () => {
   await expect(page.getByTestId('reference-pick-banner')).toHaveCount(0);
   await nodeEl(b).click();
   await expect(nodeEl(a)).toContainText('Keep these words.');
+});
+
+test('Escape closes the history, and a task list opened during a Replace pick', async () => {
+  const a = await addNode('image', { x: 0, y: 0 });
+  const b = randomUUID();
+  await seedNode(page, { projectId, spaceId }, b, 'image', 420, { taskCounts: { running: 0, done: 1, failed: 0 } });
+  await pickFromMenu(a, 'node-menu-history');
+  await expect(page.getByTestId('node-history-close')).toBeVisible();
+  // The closing menu takes an Escape pressed while it is still on the page.
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('node-history-close')).toHaveCount(0);
+
+  await pickFromMenu(a, 'node-menu-replace');
+  await expect(page.getByTestId('reference-pick-banner')).toBeVisible();
+  await nodeEl(b).getByTestId('task-count-done').click();
+  await expect(page.getByTestId('reference-pick-banner')).toHaveCount(0);
+  await expect(page.getByTestId('node-task-panel-title')).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('node-task-panel-title')).toHaveCount(0);
 });
 
 test('Replace gives an image node another one\'s picture, its @ chip follows, and History puts the old one back @needs-ingest @needs-storage', async () => {

@@ -449,7 +449,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.emptyImage.color.white": { excluded: REASONS.SCREEN_READER, look: /with a set of swatches and a custom colour/ },
   "canvas.emptyImage.color.yellow": { excluded: REASONS.SCREEN_READER, look: /with a set of swatches and a custom colour/ },
   "canvas.emptyImage.execute": { excluded: REASONS.SCREEN_READER, look: /the round button with an upward arrow replaces the picture/ },
-  "canvas.emptyImage.exit": { excluded: REASONS.SCREEN_READER, look: /the X closes the panel without a change/ },
+  "canvas.emptyImage.exit": { excluded: REASONS.SCREEN_READER, look: /the X or Esc closes the panel without a change/ },
   "canvas.emptyImage.generateFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.generatePanel.audioDialogueSummary": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.generatePanel.audioLanguageSearch": { excluded: REASONS.EMPTY_OR_SEARCH },
