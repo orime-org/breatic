@@ -326,7 +326,8 @@
         "lyrics": "текст пісні",
         "style": "стиль",
         "video": "відео",
-        "audio": "аудіо"
+        "audio": "аудіо",
+        "source_audio": "запис"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Вилучити аудіо для синхронізації",
       "errorNoDrivingVideo": "Виберіть відео зі зразком руху",
       "errorNoDrivingAudio": "Виберіть аудіо для синхронізації",
-      "promptNotUsed": "У цьому режимі промпт не потрібен.",
+      "promptNotUsed": "Цій моделі промпт не потрібен.",
       "optionalParagraphHint": "Надсилається, коли в полі «{name}» є зображення",
-      "refuseInsertNoPrompt": "У цьому режимі немає промпту, куди можна вставити",
+      "refuseInsertNoPrompt": "У цієї моделі немає промпту, куди можна вставити",
       "errorStorageFull": "Сховище студії заповнено. Генерація недоступна.",
+      "sourceRecording": "Запис",
+      "sourceRecordingTip": "Виберіть вузол аудіо до 40 секунд: манера мовлення й ритм збережуться",
+      "removeSourceRecording": "Вилучити запис",
+      "errorNoSourceRecording": "Спочатку виберіть запис",
+      "selectSourceRecordingFromCanvas": "Виберіть запис, у якому потрібно змінити голос",
       "refAudio": "Зразок голосу",
-      "refAudioTip": "Виберіть вузол аудіо: 3–15 секунд чіткого мовлення",
+      "refAudioTip": "Виберіть вузол аудіо: щонайменше 10 секунд чіткого мовлення",
       "removeRefAudio": "Вилучити зразок голосу",
       "errorNoRefAudio": "Спочатку виберіть зразок голосу",
       "selectRefAudioFromCanvas": "Виберіть аудіо, з якого клонувати голос",

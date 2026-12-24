@@ -326,7 +326,8 @@
         "lyrics": "les paroles",
         "style": "le style",
         "video": "la vidéo",
-        "audio": "l’audio"
+        "audio": "l’audio",
+        "source_audio": "l’enregistrement"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Retirer l’audio de synchronisation",
       "errorNoDrivingVideo": "Choisissez une vidéo de mouvement",
       "errorNoDrivingAudio": "Choisissez un audio de synchronisation",
-      "promptNotUsed": "Ce mode n’a pas besoin de prompt.",
+      "promptNotUsed": "Ce modèle n’a pas besoin de prompt.",
       "optionalParagraphHint": "Envoyé dès que « {name} » contient une image",
-      "refuseInsertNoPrompt": "Ce mode n’a pas de prompt où insérer",
+      "refuseInsertNoPrompt": "Ce modèle n’a pas de prompt où insérer",
       "errorStorageFull": "Le stockage du studio est plein. Impossible de générer.",
+      "sourceRecording": "Enregistrement",
+      "sourceRecordingTip": "Choisissez un nœud audio de 40 secondes maximum : l’intonation et le rythme sont conservés",
+      "removeSourceRecording": "Retirer l’enregistrement",
+      "errorNoSourceRecording": "Choisissez d’abord un enregistrement",
+      "selectSourceRecordingFromCanvas": "Choisissez l’enregistrement dont changer la voix",
       "refAudio": "Échantillon de voix",
-      "refAudioTip": "Choisissez un nœud audio : 3 à 15 secondes de parole claire",
+      "refAudioTip": "Choisissez un nœud audio : 10 secondes ou plus de parole claire",
       "removeRefAudio": "Retirer l’échantillon de voix",
       "errorNoRefAudio": "Choisissez d’abord un échantillon de voix",
       "selectRefAudioFromCanvas": "Choisissez l’audio dont cloner la voix",

@@ -326,7 +326,8 @@
         "lyrics": "şarkı sözleri",
         "style": "stil",
         "video": "video",
-        "audio": "ses"
+        "audio": "ses",
+        "source_audio": "kayıt"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Dudak senkronu sesini kaldır",
       "errorNoDrivingVideo": "Bir hareket videosu seçin",
       "errorNoDrivingAudio": "Bir dudak senkronu sesi seçin",
-      "promptNotUsed": "Bu mod istem gerektirmez.",
+      "promptNotUsed": "Bu model istem gerektirmez.",
       "optionalParagraphHint": "{name} yuvasına görsel eklenince gönderilir",
-      "refuseInsertNoPrompt": "Bu modda ekleme yapılacak bir istem yok",
+      "refuseInsertNoPrompt": "Bu modelde ekleme yapılacak bir istem yok",
       "errorStorageFull": "Stüdyonun depolaması dolu. Üretim yapılamıyor.",
+      "sourceRecording": "Kayıt",
+      "sourceRecordingTip": "En fazla 40 saniyelik bir ses düğümü seçin; konuşma tarzı ve zamanlaması korunur",
+      "removeSourceRecording": "Kaydı kaldır",
+      "errorNoSourceRecording": "Önce bir kayıt seçin",
+      "selectSourceRecordingFromCanvas": "Sesi değiştirilecek kaydı seçin",
       "refAudio": "Ses örneği",
-      "refAudioTip": "3–15 saniyelik net bir konuşma içeren bir ses düğümü seçin",
+      "refAudioTip": "10 saniye veya daha uzun net bir konuşma içeren bir ses düğümü seçin",
       "removeRefAudio": "Ses örneğini kaldır",
       "errorNoRefAudio": "Önce bir ses örneği seçin",
       "selectRefAudioFromCanvas": "Klonlanacak sesi içeren bir ses kaydı seçin",

@@ -326,7 +326,8 @@
         "lyrics": "den Songtext",
         "style": "den Stil",
         "video": "das Video",
-        "audio": "das Audio"
+        "audio": "das Audio",
+        "source_audio": "die Aufnahme"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Lippensync-Audio entfernen",
       "errorNoDrivingVideo": "Wähle ein Bewegungsvideo aus",
       "errorNoDrivingAudio": "Wähle ein Lippensync-Audio aus",
-      "promptNotUsed": "Dieser Modus benötigt keinen Prompt.",
+      "promptNotUsed": "Dieses Modell benötigt keinen Prompt.",
       "optionalParagraphHint": "Wird gesendet, sobald „{name}“ ein Bild enthält",
-      "refuseInsertNoPrompt": "In diesem Modus gibt es keinen Prompt zum Einfügen",
+      "refuseInsertNoPrompt": "Bei diesem Modell gibt es keinen Prompt zum Einfügen",
       "errorStorageFull": "Der Speicherplatz des Studios ist voll. Generieren ist nicht möglich.",
+      "sourceRecording": "Aufnahme",
+      "sourceRecordingTip": "Wähle einen Audioknoten mit bis zu 40 Sekunden aus; Sprechweise und Timing bleiben erhalten",
+      "removeSourceRecording": "Aufnahme entfernen",
+      "errorNoSourceRecording": "Wähle zuerst eine Aufnahme aus",
+      "selectSourceRecordingFromCanvas": "Wähle die Aufnahme aus, deren Stimme geändert werden soll",
       "refAudio": "Stimmprobe",
-      "refAudioTip": "Wähle einen Audioknoten mit 3–15 Sekunden deutlicher Sprache aus",
+      "refAudioTip": "Wähle einen Audioknoten mit mindestens 10 Sekunden deutlicher Sprache aus",
       "removeRefAudio": "Stimmprobe entfernen",
       "errorNoRefAudio": "Wähle zuerst eine Stimmprobe aus",
       "selectRefAudioFromCanvas": "Wähle ein Audio aus, dessen Stimme geklont werden soll",

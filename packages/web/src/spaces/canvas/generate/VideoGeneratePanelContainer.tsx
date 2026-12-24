@@ -913,7 +913,7 @@ function VideoGeneratePanelBody({
   //
   // The model decides, not the mode (#1935, #1950, #1966): a model that
   // declares `takes_prompt: false` has nothing to do with one, so the editor
-  // does not mount and a line says this mode does not need a prompt. That line
+  // does not mount and a line says this model does not need a prompt. That line
   // names no modality on purpose (user 2026-08-17) — the trigger is a per-model
   // boolean, so copy tied to audio would appear under a mode with nothing to do
   // with audio the moment a second model declared it. Unmounting rather than hiding —

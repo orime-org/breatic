@@ -326,7 +326,8 @@
         "lyrics": "เนื้อเพลง",
         "style": "สไตล์",
         "video": "วิดีโอ",
-        "audio": "เสียง"
+        "audio": "เสียง",
+        "source_audio": "เสียงบันทึก"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "นำเสียงสำหรับขยับปากออก",
       "errorNoDrivingVideo": "เลือกวิดีโอต้นแบบ",
       "errorNoDrivingAudio": "เลือกเสียงสำหรับขยับปาก",
-      "promptNotUsed": "โหมดนี้ไม่ต้องใช้พรอมต์",
+      "promptNotUsed": "โมเดลนี้ไม่ต้องใช้พรอมต์",
       "optionalParagraphHint": "จะส่งเมื่อมีรูปภาพใน {name}",
-      "refuseInsertNoPrompt": "โหมดนี้ไม่มีพรอมต์ให้แทรก",
+      "refuseInsertNoPrompt": "โมเดลนี้ไม่มีพรอมต์ให้แทรก",
       "errorStorageFull": "พื้นที่เก็บข้อมูลของสตูดิโอเต็มแล้ว จึงสร้างไม่ได้",
+      "sourceRecording": "เสียงบันทึก",
+      "sourceRecordingTip": "เลือกโหนดเสียงยาวไม่เกิน 40 วินาทีที่ต้องการคงลีลาและจังหวะการพูดไว้",
+      "removeSourceRecording": "นำเสียงบันทึกออก",
+      "errorNoSourceRecording": "เลือกเสียงบันทึกก่อน",
+      "selectSourceRecordingFromCanvas": "เลือกเสียงบันทึกที่ต้องการเปลี่ยนเสียงพูด",
       "refAudio": "ตัวอย่างเสียง",
-      "refAudioTip": "เลือกโหนดเสียงที่มีเสียงพูดชัดเจน 3–15 วินาที",
+      "refAudioTip": "เลือกโหนดเสียงที่มีเสียงพูดชัดเจนตั้งแต่ 10 วินาทีขึ้นไป",
       "removeRefAudio": "นำตัวอย่างเสียงออก",
       "errorNoRefAudio": "เลือกตัวอย่างเสียงก่อน",
       "selectRefAudioFromCanvas": "เลือกเสียงที่จะใช้โคลน",

@@ -544,6 +544,12 @@ export interface CanvasNodeFields {
      */
     refAudio?: { url: string; cover?: string };
     /**
+     * The recording whose voice a model changes (inner#2478, wire
+     * `data.sourceRecording`) — sent as `params.source_audio`. Its own field
+     * beside `refAudio`, the voice it is changed to. Shaped like `refAudio`.
+     */
+    sourceRecording?: { url: string; cover?: string };
+    /**
      * The talking-head sources beyond a portrait and one track (#2156, wire
      * `data.sourceVideo` / `leftAudio` / `rightAudio`): the clip whose lips
      * are redone, and the two speakers' tracks of a two-person scene. Sent as

@@ -326,7 +326,8 @@
         "lyrics": "letra",
         "style": "estilo",
         "video": "vídeo",
-        "audio": "áudio"
+        "audio": "áudio",
+        "source_audio": "a gravação"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Remover áudio-guia",
       "errorNoDrivingVideo": "Escolha um vídeo-guia",
       "errorNoDrivingAudio": "Escolha um áudio-guia",
-      "promptNotUsed": "Este modo não precisa de prompt.",
+      "promptNotUsed": "Este modelo não precisa de prompt.",
       "optionalParagraphHint": "Enviado quando houver uma imagem em “{name}”",
-      "refuseInsertNoPrompt": "Este modo não tem prompt em que inserir",
+      "refuseInsertNoPrompt": "Este modelo não tem prompt em que inserir",
       "errorStorageFull": "O armazenamento do estúdio está cheio. Não é possível gerar.",
+      "sourceRecording": "Gravação",
+      "sourceRecordingTip": "Escolha um nó de áudio de até 40 segundos; a entonação e o ritmo são mantidos",
+      "removeSourceRecording": "Remover gravação",
+      "errorNoSourceRecording": "Escolha uma gravação primeiro",
+      "selectSourceRecordingFromCanvas": "Escolha a gravação que terá a voz trocada",
       "refAudio": "Amostra de voz",
-      "refAudioTip": "Escolha um nó de áudio com 3 a 15 segundos de fala clara",
+      "refAudioTip": "Escolha um nó de áudio com 10 segundos ou mais de fala clara",
       "removeRefAudio": "Remover amostra de voz",
       "errorNoRefAudio": "Escolha uma amostra de voz primeiro",
       "selectRefAudioFromCanvas": "Escolha um áudio com a voz a ser clonada",

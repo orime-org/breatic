@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 голосов, манера речи задается словами",
     "qwen3-tts-voice-design": "Любой голос по вашему описанию",
     "minimax-voice-clone": "Один голос для всех планов",
-    "elevenlabs-voice-changer": "Сохраняет ритм речи, меняет голос",
+    "chatterbox-speech-to-speech": "Сохраняет ритм речи, меняет голос",
     "sam3-video-rle": "Отслеживает выделенный объект масками по кадрам",
     "bria-fibo-video-background-remover": "Прозрачный фон, аудио из исходника",
     "bria-video-eraser-mask": "Стирает объект под маской во всем клипе",

@@ -94,6 +94,7 @@ import {
 } from '@web/spaces/canvas/generate/mode-selection';
 import { allGenerationModels, modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { PromptEditor, useEndFullscreenEditor } from '@web/spaces/canvas/generate/PromptEditor';
+import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
 import { clearSlot } from '@web/spaces/canvas/generate/slot-write';
 import { useContentStable } from '@web/lib/use-content-stable';
@@ -157,6 +158,7 @@ function AudioGeneratePanelBody({
   const endPick = useCanvasSession((s) => s.endPick);
   const startReferencePick = useCanvasSession((s) => s.startReferencePick);
   const startRefAudioPick = useCanvasSession((s) => s.startRefAudioPick);
+  const startSourceRecordingPick = useCanvasSession((s) => s.startSourceRecordingPick);
   const startMusicSongPick = useCanvasSession((s) => s.startMusicSongPick);
   const startCoverSongPick = useCanvasSession((s) => s.startCoverSongPick);
   const startMusicMelodyPick = useCanvasSession((s) => s.startMusicMelodyPick);
@@ -166,6 +168,7 @@ function AudioGeneratePanelBody({
   /** Which store action starts each slot's pick. */
   const startPick = React.useMemo(
     (): Record<AudioSlot, (id: string) => void> => ({
+      sourceRecording: startSourceRecordingPick,
       refAudio: startRefAudioPick,
       soundVideo: startSoundVideoPick,
       moodImage: startMoodImagePick,
@@ -175,6 +178,7 @@ function AudioGeneratePanelBody({
       musicVocal: startMusicVocalPick,
     }),
     [
+      startSourceRecordingPick,
       startRefAudioPick,
       startSoundVideoPick,
       startMoodImagePick,
@@ -710,9 +714,13 @@ function AudioGeneratePanelBody({
     () => (dialogueKey === undefined ? undefined : (JSON.parse(dialogueKey) as { names: string[]; voices: string[] })),
     [dialogueKey],
   );
+  // A run that reads neither a prompt nor lyrics says so where the box would be (inner#2478).
+  const promptNotUsed = !vm.promptRequired && !lyrics;
   const promptSlot = React.useMemo(
     () =>
-      fragment ? (
+      promptNotUsed ? (
+        <PromptNotUsedNotice />
+      ) : fragment ? (
         <PromptEditor
           templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
@@ -735,6 +743,7 @@ function AudioGeneratePanelBody({
         />
       ) : null,
     [
+      promptNotUsed,
       templateStyleActions,
       promptLayer,
       dialogue,

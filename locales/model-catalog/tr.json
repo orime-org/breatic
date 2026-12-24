@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 konuşma sesi, söyleyiş kelimelerle belirlenir",
     "qwen3-tts-voice-design": "Kelimelerle tarif ettiğiniz her ses",
     "minimax-voice-clone": "Tek ses kimliği, bütün çekimlerde kullanılır",
-    "elevenlabs-voice-changer": "Zamanlamanızı korur, sesi değiştirir",
+    "chatterbox-speech-to-speech": "Zamanlamanızı korur, sesi değiştirir",
     "sam3-video-rle": "Seçili nesneyi kare kare maskeyle takip eder",
     "bria-fibo-video-background-remover": "Kaynak sesi korunan şeffaf dekupe",
     "bria-video-eraser-mask": "Maskelenen nesneyi klip boyunca siler",

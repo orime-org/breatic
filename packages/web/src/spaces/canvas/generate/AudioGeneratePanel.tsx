@@ -64,7 +64,7 @@ interface AudioGeneratePanelProps {
   creditDetail?: string;
   /** Whether that model consumes the prompt (its `takes_prompt`). */
   modelTakesPrompt: boolean;
-  /** Whether this run takes the prompt (`promptTaken`); beside a lyrics box, the style box is drawn only then. */
+  /** Whether this run takes the prompt (`promptTaken`); the prompt box is drawn only then. */
   promptShown: boolean;
   /** The selected mode. */
   mode: string;
@@ -95,7 +95,8 @@ interface AudioGeneratePanelProps {
    */
   executeRefusal: ExecuteRefusal | null;
   /**
-   * The collaborative prompt editor, injected by the container. Null on a node
+   * The collaborative prompt editor, or the notice that the model needs no
+   * prompt, injected by the container. Null on a node
    * built before generation reached audio: those have no prompt container in
    * the document, so an editor here would take typing and store none of it.
    */
@@ -185,14 +186,14 @@ interface AudioGeneratePanelProps {
  * @param root0.creditText - The run's estimate as printed beside the star, or the short name of the payer's key.
  * @param root0.creditDetail - On the payer's key, the full sentence its short name stands for.
  * @param root0.modelTakesPrompt - Whether it consumes the prompt.
- * @param root0.promptShown - Whether this run takes the prompt; beside a lyrics box, the style box is drawn only then.
+ * @param root0.promptShown - Whether this run takes the prompt; the prompt box is drawn only then.
  * @param root0.mode - The selected mode.
  * @param root0.modeOptions - The modes to offer.
  * @param root0.voiceList - Where the voice list is.
  * @param root0.voiceSelectedId - The stored voice id.
  * @param root0.voiceSelectedName - That voice's name, once known.
  * @param root0.executeRefusal - Which execute precondition fails.
- * @param root0.promptSlot - The injected prompt editor, or null.
+ * @param root0.promptSlot - The injected prompt editor or no-prompt notice, or null.
  * @param root0.lyricsSlot - The injected lyrics editor, or null.
  * @param root0.promptLabel - The name over the prompt box, if it has one.
  * @param root0.promptPlaceholder - What the closed, empty prompt row shows.

@@ -46,9 +46,7 @@ describe('AudioGenerateToolbar — Reference, then the mode\'s slots', () => {
   });
 
   it('renders one control per slot the mode collects, and none otherwise', () => {
-    // The row IS its slots: whether the reference-audio control exists at all
-    // is the whole of what voice cloning changes about this row, and nothing
-    // else in the suite would notice it disappearing.
+    // The row IS its slots: a control exists exactly when its slot is handed in.
     setup();
     expect(screen.queryByTestId('generate-audio-tool-ref-audio')).toBeNull();
 

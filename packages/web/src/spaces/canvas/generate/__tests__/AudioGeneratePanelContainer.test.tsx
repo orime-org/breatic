@@ -168,12 +168,16 @@ const CLONE: ModelEntry = {
   },
 };
 
-/** A voice-cloning model that reads no prompt, as ElevenLabs Voice Changer does. */
+/** The voice changer: the user's recording in another voice, no prompt, the sample optional (inner#2478). */
 const CHANGER: ModelEntry = {
   ...CLONE,
-  name: 'elevenlabs-voice-changer',
-  display_name: 'ElevenLabs Voice Changer',
+  name: 'chatterbox-speech-to-speech',
+  display_name: 'Chatterbox',
   takes_prompt: false,
+  params: {
+    source_audio: { description: '', default: null, fill: 'canvas', accepts: 'audio' },
+    audio: { description: '', default: null, fill: 'canvas', accepts: 'audio', optional: true },
+  },
 };
 
 /** The sound-effect model, as `config/models/audio/sonilo.yaml` declares it. */
@@ -1113,9 +1117,69 @@ describe('AudioGeneratePanelContainer — the music modes', () => {
     expect(screen.getByTestId('generate-audio-settings-trigger')).toBeInTheDocument();
   });
 
-  it('keeps its one box open for a model that takes no prompt and has no lyrics box', async () => {
-    await openPanel({ mode: 'voice_clone', model: 'elevenlabs-voice-changer' });
-    expect(screen.getByTestId('generate-prompt-editor')).toBeVisible();
+  describe('changing the voice of a recording (inner#2478)', () => {
+    const CHANGING = { mode: 'voice_clone', model: 'chatterbox-speech-to-speech' };
+
+    it('says no prompt is needed in place of the box, and shows the words again on a model that reads them', async () => {
+      const cloning = { mode: 'voice_clone', model: 'qwen3-tts-voice-clone' };
+      const view = await openPanel(cloning);
+      typePrompt('Good evening.');
+      await waitFor(() => expect(screen.getByTestId('generate-prompt-editor')).toHaveTextContent('Good evening.'));
+
+      view.rerender(panelTree(CHANGING));
+      expect(await screen.findByTestId('generate-prompt-not-used')).toHaveTextContent('This model does not need a prompt.');
+      expect(screen.queryByTestId('generate-prompt-editor')).toBeNull();
+      expect(screen.queryByTestId('prompt-fullscreen-button')).toBeNull();
+
+      view.rerender(panelTree(cloning));
+      expect(await screen.findByTestId('generate-prompt-editor')).toHaveTextContent('Good evening.');
+      expect(screen.queryByTestId('generate-prompt-not-used')).toBeNull();
+    });
+
+    it('offers the recording before the voice sample, and only the sample on a cloning model', async () => {
+      const view = await openPanel(CHANGING);
+      const recording = screen.getByTestId('generate-audio-tool-source-recording');
+      const sample = screen.getByTestId('generate-audio-tool-ref-audio');
+      expect(recording).toHaveTextContent('Recording');
+      expect(recording.compareDocumentPosition(sample) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      view.rerender(panelTree({ mode: 'voice_clone', model: 'qwen3-tts-voice-clone' }));
+      await waitFor(() => expect(screen.queryByTestId('generate-audio-tool-source-recording')).toBeNull());
+      expect(screen.getByTestId('generate-audio-tool-ref-audio')).toBeInTheDocument();
+    });
+
+    it('starts the pick of the recording from its button', async () => {
+      await openPanel(CHANGING);
+      fireEvent.click(screen.getByTestId('generate-audio-tool-source-recording'));
+      expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('sourceRecording');
+    });
+
+    it('asks for the recording and sends nothing without one, a sample picked or not', async () => {
+      const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+      await openPanel({ ...CHANGING, refAudio: { url: 'https://x/voice.mp3' } });
+      fireEvent.click(screen.getByTestId('generate-audio-execute'));
+      expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toBe('Pick a recording first');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['with the sample', { refAudio: { url: 'https://x/voice.mp3' } }, 'https://x/voice.mp3'],
+      ['in the model\'s own voice without one', {}, null],
+    ])('sends the recording %s', async (_name, sample, audio) => {
+      const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+      await openPanel({ ...CHANGING, sourceRecording: { url: 'https://x/line.mp3' }, ...sample });
+      fireEvent.click(screen.getByTestId('generate-audio-execute'));
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      const params = create.mock.calls[0]?.[0]?.params;
+      expect(params?.source_audio).toBe('https://x/line.mp3');
+      expect(params?.audio ?? null).toBe(audio);
+      expect(params?.prompt ?? '').toBe('');
+    });
+
+    it('shows the first cloning model on a node that stored a model no longer offered', async () => {
+      await openPanel({ mode: 'voice_clone', model: 'elevenlabs-voice-changer', refAudio: { url: 'https://x/line.mp3' } });
+      expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Qwen3 Voice Clone');
+    });
   });
 
   it('keeps and sends the style in Text to Music after a melody was chosen in Reference to Music', async () => {

@@ -30,6 +30,7 @@ import { filledFromCanvas } from '@web/spaces/canvas/generate/canvas-filled';
 
 /** The source slots the audio panel knows how to offer. */
 export type AudioSlot =
+  | 'sourceRecording'
   | 'refAudio'
   | 'soundVideo'
   | 'moodImage'
@@ -45,6 +46,23 @@ export type AudioSlot =
 
 /** Every audio slot, by name. */
 export const AUDIO_SLOTS = {
+  // The recording a model changes the voice of (inner#2478); `refAudio`
+  // beside it is the voice it is changed to.
+  sourceRecording: {
+    field: 'sourceRecording',
+    storesCover: true,
+    param: 'source_audio',
+    purpose: 'sourceRecording',
+    accepts: 'audio',
+    Icon: Mic,
+    testId: 'generate-audio-tool-source-recording',
+    thumbnailTestId: 'generate-audio-source-recording-thumbnail',
+    clearTestId: 'generate-audio-source-recording-clear',
+    labelKey: 'canvas.generatePanel.sourceRecording',
+    tipKey: 'canvas.generatePanel.sourceRecordingTip',
+    clearLabelKey: 'canvas.generatePanel.removeSourceRecording',
+    errorKey: 'canvas.generatePanel.errorNoSourceRecording',
+  },
   refAudio: {
     field: 'refAudio',
     storesCover: true,

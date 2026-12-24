@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 种音色，用文字设定语气",
     "qwen3-tts-voice-design": "用文字描述出任意声音",
     "minimax-voice-clone": "一个声音在多个镜头里复用",
-    "elevenlabs-voice-changer": "保留你的节奏，换一个声音",
+    "chatterbox-speech-to-speech": "保留你的节奏，换一个声音",
     "sam3-video-rle": "跟踪选中的物体，逐帧输出遮罩",
     "bria-fibo-video-background-remover": "透明抠像，保留原音频",
     "bria-video-eraser-mask": "在整个片段中擦除遮罩物体",

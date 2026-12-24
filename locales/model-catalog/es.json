@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 voces; describe cómo deben sonar",
     "qwen3-tts-voice-design": "Cualquier voz que describas con palabras",
     "minimax-voice-clone": "Un mismo ID de voz en todos los planos",
-    "elevenlabs-voice-changer": "Conserva tus tiempos y cambia la voz",
+    "chatterbox-speech-to-speech": "Conserva tus tiempos y cambia la voz",
     "sam3-video-rle": "Sigue un objeto seleccionado con máscaras por fotograma",
     "bria-fibo-video-background-remover": "Recorte transparente con el audio de origen",
     "bria-video-eraser-mask": "Borra un objeto con máscara en todo el clip",

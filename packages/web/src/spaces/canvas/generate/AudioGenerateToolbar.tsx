@@ -71,11 +71,10 @@ function referenceTipKey(kinds: readonly ReferenceKind[]): string {
  * a style brief under the music ones. Style holds a picked image, which this
  * panel can never send, so it is not here.
  *
- * The slots come from the mode, so text to speech shows none and voice cloning shows
- * the recording to clone (#1960 PR2). Which modes collect what is stated on the
- * mode itself (`audio-mode-options.ts`), not derived from the model:
- * reference-to-music offers three, and the catalogue's per-mode source flag
- * says only that the mode needs audio — it cannot tell the three apart.
+ * The mode's row (`audio-mode-options.ts`) lists the slots it can collect and the
+ * model draws the ones it declares (`audioSlotsForModel`): text to speech shows
+ * none, and voice cloning shows the voice sample, with the recording to change
+ * before it on a model that changes a recording's voice (inner#2478).
  *
  * Built from the same {@link ToggleTool} and {@link SlotTool} the image and
  * video rows are, so the three rows cannot drift in look or in behaviour.

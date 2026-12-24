@@ -326,7 +326,8 @@
         "lyrics": "la letra",
         "style": "el estilo",
         "video": "el vídeo",
-        "audio": "el audio"
+        "audio": "el audio",
+        "source_audio": "la grabación"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Quitar audio guía",
       "errorNoDrivingVideo": "Elige un vídeo guía",
       "errorNoDrivingAudio": "Elige un audio guía",
-      "promptNotUsed": "Este modo no necesita un prompt.",
+      "promptNotUsed": "Este modelo no necesita un prompt.",
       "optionalParagraphHint": "Se envía cuando “{name}” contiene una imagen",
-      "refuseInsertNoPrompt": "Este modo no tiene un prompt en el que insertar",
+      "refuseInsertNoPrompt": "Este modelo no tiene un prompt en el que insertar",
       "errorStorageFull": "El almacenamiento del estudio está lleno. No se puede generar.",
+      "sourceRecording": "Grabación",
+      "sourceRecordingTip": "Elige un nodo de audio de hasta 40 segundos; se conservan su entonación y sus tiempos",
+      "removeSourceRecording": "Quitar grabación",
+      "errorNoSourceRecording": "Elige primero una grabación",
+      "selectSourceRecordingFromCanvas": "Elige la grabación a la que cambiar la voz",
       "refAudio": "Muestra de voz",
-      "refAudioTip": "Elige un nodo de audio con 3–15 segundos de voz clara",
+      "refAudioTip": "Elige un nodo de audio con 10 segundos o más de voz clara",
       "removeRefAudio": "Quitar muestra de voz",
       "errorNoRefAudio": "Elige primero una muestra de voz",
       "selectRefAudioFromCanvas": "Elige un audio del que clonar la voz",

@@ -1722,7 +1722,7 @@ describe('VideoGeneratePanelContainer', () => {
       await waitFor(() => expect(toast.warning).toHaveBeenCalled());
       // 断言解析后的文案本身：三条拒绝语各说各的，认字才分得出走的是哪条。
       expect(vi.mocked(toast.warning).mock.calls[0]?.[0]).toBe(
-        'This mode has no prompt to insert into',
+        'This model has no prompt to insert into',
       );
     });
 

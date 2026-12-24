@@ -20,7 +20,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 // 目录（`SOURCE_CATALOG = "locales/en.json"`），另外四份有没有它不看。
 // 五份之间的平价保障是另一件事，还没做（#1873），所以这里自己钉一条。
 const NOTICE_KEYS = [
-  // 提示词那一格在模型不吃提示词时显示的说明，两个面板共用这一句。
+  // What the prompt box's place says when the model takes no prompt; the picture, video and sound panels share it.
   'canvas.generatePanel.promptNotUsed',
   // 点参考轨道上一行插不进去的内容时的三句拒绝语。#1952 之前 ✕ 也有自己的
   // 三句，那之后 ✕ 在任何状态下都可用、没有可拒绝的东西，所以只剩插入这边。

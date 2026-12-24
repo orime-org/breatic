@@ -326,7 +326,8 @@
         "lyrics": "كلمات الأغنية",
         "style": "النمط",
         "video": "الفيديو",
-        "audio": "الصوت"
+        "audio": "الصوت",
+        "source_audio": "التسجيل"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "إزالة صوت مزامنة الشفاه",
       "errorNoDrivingVideo": "يرجى اختيار فيديو الحركة",
       "errorNoDrivingAudio": "يرجى اختيار صوت مزامنة الشفاه",
-      "promptNotUsed": "لا يحتاج هذا الوضع إلى موجه.",
+      "promptNotUsed": "لا يحتاج هذا النموذج إلى موجه.",
       "optionalParagraphHint": "ترسل بعد وضع صورة في {name}",
-      "refuseInsertNoPrompt": "لا يوجد في هذا الوضع موجه للإدراج فيه",
+      "refuseInsertNoPrompt": "لا يوجد في هذا النموذج موجه للإدراج فيه",
       "errorStorageFull": "مساحة تخزين الاستوديو ممتلئة. التوليد غير متاح.",
+      "sourceRecording": "التسجيل",
+      "sourceRecordingTip": "اختيار عقدة صوت مدتها 40 ثانية كحد أقصى للاحتفاظ بأسلوب إلقائها وتوقيتها",
+      "removeSourceRecording": "إزالة التسجيل",
+      "errorNoSourceRecording": "يرجى اختيار التسجيل أولًا",
+      "selectSourceRecordingFromCanvas": "يرجى اختيار التسجيل المراد تغيير صوته",
       "refAudio": "عينة الصوت",
-      "refAudioTip": "اختيار عقدة صوت فيها كلام واضح مدته من 3 إلى 15 ثانية",
+      "refAudioTip": "اختيار عقدة صوت فيها كلام واضح مدته 10 ثوانٍ أو أكثر",
       "removeRefAudio": "إزالة عينة الصوت",
       "errorNoRefAudio": "يرجى اختيار عينة الصوت أولًا",
       "selectRefAudioFromCanvas": "يرجى اختيار مقطع صوتي لاستنساخ الصوت منه",

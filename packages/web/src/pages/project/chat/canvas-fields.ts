@@ -85,6 +85,7 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   drivingVideo: 'reference',
   drivingAudio: 'reference',
   refAudio: 'reference',
+  sourceRecording: 'reference',
   sourceVideo: 'reference',
   leftAudio: 'reference',
   rightAudio: 'reference',

@@ -954,6 +954,26 @@ describe('useNodeCreation', () => {
         expect(edges.map((e) => `${e.source}->${e.target}`).sort()).toEqual([`${ids[0]}->${ids[2]}`, `${ids[1]}->${ids[2]}`].sort());
       });
 
+      it('fills the recording a model changes the voice of and the voice sample, each into its own slot (inner#2478)', () => {
+        const { result } = renderHook(() => useNodeCreation('p-voice', 's-voice'));
+        const TARGET = 'https://ours.example/audio/target.mp3';
+        const spoken = TALKING.nodes[1];
+
+        const { nodeIds: ids } = placeOk(result.current, {
+          nodes: [
+            spoken,
+            { ...spoken, name: 'Target voice', material: TARGET },
+            { role: 'generate', type: 'audio', name: 'New voice', mode: 'voice_clone', model: 'a-changer', takesPrompt: false, fills: { source_audio: [0], audio: [1] } },
+          ],
+          edges: [],
+          rationale: '',
+        } as CanvasProposal, { x: 0, y: 0 }, []);
+
+        const changed = contentAt(canvasSpace.readCanvasGraph('p-voice', 's-voice').nodes, ids[2]);
+        expect(changed.sourceRecording).toMatchObject({ url: VOICE });
+        expect(changed.refAudio).toMatchObject({ url: TARGET });
+      });
+
       it('lists every picture filling a slot that holds several', () => {
         const styled: CanvasProposal = {
           nodes: [

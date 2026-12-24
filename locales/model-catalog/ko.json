@@ -178,7 +178,7 @@
     "seed-tts-3.0": "음성 500종, 말투를 글로 지정",
     "qwen3-tts-voice-design": "글로 묘사한 어떤 목소리든",
     "minimax-voice-clone": "한 번 만든 목소리를 여러 샷에 재사용",
-    "elevenlabs-voice-changer": "타이밍은 그대로, 목소리만 변경",
+    "chatterbox-speech-to-speech": "타이밍은 그대로, 목소리만 변경",
     "sam3-video-rle": "선택한 객체를 프레임 마스크로 추적",
     "bria-fibo-video-background-remover": "원본 오디오를 유지한 투명 누끼",
     "bria-video-eraser-mask": "클립 전체에서 마스크한 객체 지우기",

@@ -326,7 +326,8 @@
         "lyrics": "текст песни",
         "style": "стиль",
         "video": "видео",
-        "audio": "аудио"
+        "audio": "аудио",
+        "source_audio": "запись"
       }
     },
     "document": {
@@ -1043,12 +1044,17 @@
       "removeDrivingAudio": "Убрать управляющее аудио",
       "errorNoDrivingVideo": "Выберите управляющее видео",
       "errorNoDrivingAudio": "Выберите управляющее аудио",
-      "promptNotUsed": "Этому режиму не нужен промпт.",
+      "promptNotUsed": "Этой модели не нужен промпт.",
       "optionalParagraphHint": "Отправится, когда в поле «{name}» появится изображение",
-      "refuseInsertNoPrompt": "В этом режиме нет промпта, вставлять некуда",
+      "refuseInsertNoPrompt": "У этой модели нет промпта, вставлять некуда",
       "errorStorageFull": "Хранилище студии заполнено. Генерация недоступна.",
+      "sourceRecording": "Запись",
+      "sourceRecordingTip": "Выберите узел аудио до 40 секунд: манера речи и ритм сохранятся",
+      "removeSourceRecording": "Убрать запись",
+      "errorNoSourceRecording": "Сначала выберите запись",
+      "selectSourceRecordingFromCanvas": "Выберите запись, в которой нужно сменить голос",
       "refAudio": "Образец голоса",
-      "refAudioTip": "Выберите узел аудио: 3–15 секунд четкой речи",
+      "refAudioTip": "Выберите узел аудио: не менее 10 секунд четкой речи",
       "removeRefAudio": "Убрать образец голоса",
       "errorNoRefAudio": "Сначала выберите образец голоса",
       "selectRefAudioFromCanvas": "Выберите на холсте аудио, из которого клонировать голос",

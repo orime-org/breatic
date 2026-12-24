@@ -578,13 +578,13 @@ describe("what the guide says", () => {
     expect(making).toMatch(/PDF, Word and Excel files go in by dropping or pasting them/);
   });
 
-  it("says only the picture and video panels show the no-prompt notice", () => {
-    const users = ["spaces/canvas/generate/GeneratePanelContainer.tsx", "spaces/canvas/generate/VideoGeneratePanelContainer.tsx"];
+  it("says every generation panel shows the no-prompt notice in place of the box", () => {
+    const users = ["GeneratePanelContainer.tsx", "VideoGeneratePanelContainer.tsx", "AudioGeneratePanelContainer.tsx"].map((f) => `spaces/canvas/generate/${f}`);
     for (const path of users) expect(webSource(path)).toContain("<PromptNotUsedNotice");
-    expect(webSource("spaces/canvas/generate/AudioGeneratePanelContainer.tsx")).not.toContain("<PromptNotUsedNotice");
-    const proposals = section("Proposal cards");
-    expect(proposals).toMatch(new RegExp(`picture or video panel shows "${t("canvas.generatePanel.promptNotUsed").replace(/\./g, "\\.")}"`));
-    expect(proposals).toMatch(/a sound panel still shows an empty box/);
+    for (const name of ["Proposal cards", "Inside the generation panel"] as const) {
+      expect(section(name)).toContain(`"${t("canvas.generatePanel.promptNotUsed")}"`);
+      expect(section(name)).not.toMatch(/still shows an empty box|sound panel the box stays/);
+    }
   });
 
   it("names the picture panel's settings pill by the word it shows when there is nothing to summarise", () => {

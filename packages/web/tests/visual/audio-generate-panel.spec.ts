@@ -18,7 +18,7 @@
 import { expect } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { openGenerate, panCanvasDown, seedNode, registerCanvasStage, voiceRowCount } from '../helpers/audio-panel';
+import { creditFigure, openGenerate, panCanvasDown, seedNode, registerCanvasStage, voiceRowCount } from '../helpers/audio-panel';
 
 registerCanvasStage();
 
@@ -159,21 +159,16 @@ test('sound effects: a length picker, and a credit figure that follows it', asyn
   await page.getByTestId('generate-prompt-editor').click();
   await page.keyboard.type('glass shattering, then footsteps over the shards');
 
-  // Ten seconds is what the model defaults to, and $0.01 a second at
-  // 1 credit = 1 cent puts that at ten credits.
-  await expect(page.getByTestId('generate-audio-rate')).toHaveText('10', {
-    timeout: 10_000,
-  });
+  // Ten seconds is what the model defaults to.
+  const tenSeconds = await creditFigure(page);
 
-  // The longest length the model takes, sixty seconds, costs sixty, and the
-  // figure follows the length rather than the prompt — which has not changed.
+  // The longest length the model takes, sixty seconds, costs six times that:
+  // the figure follows the length, and the prompt has not changed.
   await page.getByTestId('generate-audio-settings-trigger').click();
   const length = page.getByTestId('generate-audio-duration-slider').getByRole('slider');
   await length.focus();
   await page.keyboard.press('End');
-  await expect(page.getByTestId('generate-audio-rate')).toHaveText('60', {
-    timeout: 10_000,
-  });
+  await expect.poll(() => creditFigure(page), { timeout: 10_000 }).toBeCloseTo(tenSeconds * 6, 0);
 });
 
 test('text to music: two boxes, and an empty lyrics box refuses the submit', async ({ page }) => {
@@ -190,13 +185,11 @@ test('text to music: two boxes, and an empty lyrics box refuses the submit', asy
   await page.getByTestId('generate-audio-mode-trigger').click();
   await page.getByTestId('generate-audio-mode-t2m').click();
 
-  // The mode's own model, and its flat price. Mureka V9.5 bills $0.225 a call
-  // whatever the brief says, so the figure holds at 22.5 while text is typed.
+  // The mode's own model, and its flat price: Mureka V9.5 bills by the call
+  // whatever the brief says, so the figure holds while text is typed (below).
   // The speech models move with the prompt and the sound-effect model moves
   // with the length; this one moves with neither.
-  await expect(page.getByTestId('generate-audio-rate')).toHaveText('22.5', {
-    timeout: 15_000,
-  });
+  const flat = await creditFigure(page);
 
   // A style box and a lyrics box, each carrying a word saying which it is. One
   // is open at a time (#1201): the style box, with the lyrics as one row.
@@ -265,6 +258,7 @@ test('text to music: two boxes, and an empty lyrics box refuses the submit', asy
   // rather than letting the user watch a generation start and fail.
   await style.click();
   await page.keyboard.type('warm indie folk, fingerpicked guitar, 90 BPM');
+  expect(await creditFigure(page)).toBe(flat);
   await expect(page.getByTestId('generate-audio-execute')).toBeEnabled();
   await page.getByTestId('generate-audio-execute').click();
   await expect(page.locator('[data-sonner-toast]').first()).toContainText('Write the lyrics first', {

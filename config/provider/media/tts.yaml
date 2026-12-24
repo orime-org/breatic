@@ -304,25 +304,25 @@ models:
           base_price: 1600000
           formula: ""
           discount_rate: 100
-  elevenlabs-voice-changer:
+  chatterbox-speech-to-speech:
     rejects:
-      - when: get_duration(audio) > 300
-        limit: { field: audio, measure: seconds, max: 300 }
-        reason: "ElevenLabs Voice Changer: maximum input length is 300 seconds or 5 minutes of audio, the same across all subscriptions"
-        source: https://elevenlabs.io/docs/help-center/product/core-capabilities/voice-changer/what-is-the-max-input-length-when-using-voice-changer.md
+      - when: get_duration(source_audio) > 40
+        limit: { field: source_audio, measure: seconds, max: 40 }
+        reason: "Chatterbox Speech-to-Speech: only the first 40 seconds of the source audio are converted"
+        source: https://wavespeed.ai/models/chatterbox/speech-to-speech
     upstreams:
       - upstream: wavespeed
         weight: 1
-        model_id: elevenlabs/voice-changer
+        model_id: chatterbox/speech-to-speech
         params:
-          audio:
+          source_audio:
             field: audio
-          voice_id:
-            field: voice_id
+          audio:
+            field: reference_audio
         pricing:
           kind: formula
-          base_price: 4000
-          formula: '{"total_price": $min([$ceil(get_duration(audio)), 300]) * base_price}'
+          base_price: 20000
+          formula: ""
           discount_rate: 100
   seed-audio-1.5:
     rejects:

@@ -358,7 +358,11 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { target_megapixels: 64 }, usd: 1.92 },
   ],
   "elevenlabs/eleven-v3": [{ input: { text: text(1000) }, usd: 0.2 }],
-  "elevenlabs/voice-changer": [{ input: { audio: "a" }, durations: { audio: [30] }, usd: 0.12 }],
+  // $0.02 per run, whatever the length (wavespeed.ai/models/chatterbox/speech-to-speech).
+  "chatterbox/speech-to-speech": [
+    { input: { audio: "a" }, durations: { audio: [5] }, usd: 0.02 },
+    { input: { audio: "a", reference_audio: "b" }, durations: { audio: [40], reference_audio: [10] }, usd: 0.02 },
+  ],
   // $0.05 per 1,000 characters, $0.05 at least (wavespeed.ai/models/google/gemini-3.8-flash/text-to-speech).
   "google/gemini-3.8-flash/text-to-speech": [
     { input: { text: text(50) }, usd: 0.05 },

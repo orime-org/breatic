@@ -1476,9 +1476,8 @@ export function renderProductGuide(): string {
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
-      "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
-      `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
-      "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
+      "connection from the canvas. Then the prompt box. On a model that takes no " +
+      `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place. On the music modes the box is ` +
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
@@ -1695,7 +1694,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.characterImage"))}, ${quoted(t("canvas.generatePanel.drivingVideo"))}, ` +
       `${quoted(t("canvas.generatePanel.drivingAudio"))}, ${quoted(t("canvas.generatePanel.sourceVideo"))}, ` +
       `${quoted(t("canvas.generatePanel.leftAudio"))} and ${quoted(t("canvas.generatePanel.rightAudio"))}. On ` +
-      `the sound panel: ${quoted(t("canvas.generatePanel.refAudio"))}, ` +
+      `the sound panel: ${quoted(t("canvas.generatePanel.sourceRecording"))} (a recording whose voice the model changes, ` +
+      `keeping its words and timing), ${quoted(t("canvas.generatePanel.refAudio"))}, ` +
       `${quoted(t("canvas.generatePanel.sourceVideo"))}, ${quoted(t("canvas.generatePanel.moodImage"))}, ` +
       `${quoted(t("canvas.generatePanel.musicSong"))}, ${quoted(t("canvas.generatePanel.musicMelody"))} and ` +
       `${quoted(t("canvas.generatePanel.musicVocal"))}. A melody does not mix with the other references: for a model that ` +
@@ -2186,7 +2186,9 @@ export function renderProductGuide(): string {
       "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
       `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
       `not need the failed one carry on. Each press of ${quoted(t("chat.proposal.run"))} charges for the generations it runs, so pressing it again ` +
-      "runs and charges the group again.",
+      "runs and charges the group again. When a model the card generates with is no longer offered, the nodes are placed, " +
+      `nothing is generated or charged and a short message reads ${quoted(t("canvas.generatePanel.modelUnavailable"))} The user picks ` +
+      "another model in the node's panel and generates from there.",
     "A proposal that changes what is already on a canvas names that canvas under its summary, in a line such as " +
       `${quoted(t("chat.proposal.where", { name: sampleCanvas }))}; the chips of nodes already there carry ` +
       `${quoted(t("chat.proposal.existing"))}, and the chips of nodes it deletes are struck through. Each node it changes has a ` +
@@ -2225,14 +2227,15 @@ export function renderProductGuide(): string {
       "already applied can be pressed again: nothing is written a second time, and " +
       `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +
       "stops with that message when a node it changes has since been deleted or locked, another card has changed one of the nodes it " +
-      "changes, or a new node it would generate was deleted.",
+      "changes, or a new node it would generate was deleted. When a node it would generate is on a model no longer offered, " +
+      "it generates only once the user has picked another in the node's panel; until then a short message reads " +
+      `${quoted(t("canvas.generatePanel.modelUnavailable"))}`,
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
       "shots, each with its words and seconds written, and its panel opens on them. The prompt goes into the " +
-      "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, a picture or video " +
-      `panel shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box, and a sound panel ` +
-      "still shows an empty box; nothing typed there is sent. The card lists the proposal's marks for that node. " +
+      "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, the panel " +
+      `shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box. The card lists the proposal's marks for that node. ` +
       "A node holding material the user gave -- a file uploaded in this chat, or a picture saved with " +
       `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +

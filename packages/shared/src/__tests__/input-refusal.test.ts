@@ -66,6 +66,22 @@ describe("inputRefusalText", () => {
     expect(inputRefusalText({ reason: "r", limit: { field: "reference_audios", measure: "seconds", min: 1 } }, "Bria")).toBe("Bria needs at least 1 second of the audio per call.");
   });
 
+  it("calls the recording whose voice a model changes by its name on the panel, beside the voice sample (inner#2478)", () => {
+    const refusal = { reason: "r", limit: { field: "source_audio", measure: "seconds", max: 40 } } as const;
+    for (const [code, sentence] of [
+      ["en", "Chatterbox takes at most 40 seconds of the recording per call."],
+      ["zh-CN", "Chatterbox 每次调用的原录音最长 40 秒。"],
+      ["zh-TW", "Chatterbox 每次呼叫的原錄音最長 40 秒。"],
+      ["ja", "Chatterbox の元の録音は 1 回の呼び出しあたり最大 40 秒です。"],
+      ["ko", "Chatterbox의 원본 녹음은(는) 호출당 최대 40초입니다."],
+    ] as const) {
+      resetLocales();
+      setLocaleMessages(code, catalog(code));
+      setLocale(code);
+      expect(inputRefusalText(refusal, "Chatterbox"), code).toBe(sentence);
+    }
+  });
+
   it("gives a refusal no count explains, or a count of a kind it has no sentence for, the general sentence", () => {
     setLocaleMessages("en", catalog("en"));
     setLocale("en");

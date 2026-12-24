@@ -636,7 +636,7 @@ const PromptEditorBody = React.forwardRef<
               // a row the picker offers is a row the rail would insert.
               getUsabilityContext: () => ({
                 referenceKinds: wiring.referenceKinds,
-                // Always true here: BOTH containers render a line of copy in
+                // Always true here: every container renders a line of copy in
                 // place of this editor when the model consumes no prompt
                 // (#1966), so there is no `@` picker to open in that state.
                 takesPrompt: true,

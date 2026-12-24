@@ -12,6 +12,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 import { getFullModelConfig, getModelCatalog, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
+import { getCanvasCapabilities } from "@domain/model-catalog/mode-catalog.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
 beforeAll(useFullCatalog);
@@ -28,6 +29,30 @@ function ttsEntry(name: string): FullModelEntry {
   if (!found) throw new Error(`no tts model named ${name}`);
   return found;
 }
+
+describe("Chatterbox, which changes the voice of a recording (inner#2478)", () => {
+  const changer = (): FullModelEntry => ttsEntry("chatterbox-speech-to-speech");
+
+  it("stands in the voice cloning mode under the vendor's name, and reads no prompt", () => {
+    expect(changer()).toMatchObject({ mode: "voice_clone", display_name: "Chatterbox", takes_prompt: false, icon: "resemble" });
+  });
+
+  it("needs the recording and takes the voice sample as an extra, both from the canvas, and nothing else", () => {
+    expect(Object.keys(changer().params ?? {}).sort()).toEqual(["audio", "source_audio"]);
+    expect(changer().params?.source_audio).toMatchObject({ fill: "canvas", accepts: "audio" });
+    expect(changer().params?.source_audio?.optional).toBeUndefined();
+    expect(changer().params?.audio).toMatchObject({ fill: "canvas", accepts: "audio", optional: true });
+  });
+
+  it("replaces ElevenLabs Voice Changer, which left the catalog", () => {
+    expect(getFullModelConfig("tts").models.map((m) => m.name)).not.toContain("elevenlabs-voice-changer");
+  });
+
+  it("has its mode say a recording can change voice, which is all the Agent reads before it picks a mode", () => {
+    const clone = getCanvasCapabilities().find((n) => n.nodeType === "audio")?.modes.find((m) => m.mode === "voice_clone");
+    expect(clone?.what).toMatch(/Some models here change the voice of an existing recording/);
+  });
+});
 
 describe("MiniMax Voice Clone", () => {
   const clone = (): FullModelEntry => ttsEntry("minimax-voice-clone");

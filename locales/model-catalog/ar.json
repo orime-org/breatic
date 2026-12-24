@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 صوت، وطريقة الإلقاء تكتبها بالكلمات",
     "qwen3-tts-voice-design": "أي صوت تصفه بالكلمات",
     "minimax-voice-clone": "معرف صوت واحد لكل اللقطات",
-    "elevenlabs-voice-changer": "يحفظ توقيتك ويبدل الصوت",
+    "chatterbox-speech-to-speech": "يحفظ توقيتك ويبدل الصوت",
     "sam3-video-rle": "يتتبع عنصرًا محددًا بقناع لكل إطار",
     "bria-fibo-video-background-remover": "خلفية شفافة مع صوت المصدر",
     "bria-video-eraser-mask": "يمحو العنصر تحت القناع من المقطع كله",

@@ -68,6 +68,7 @@ const EVERY_FIELD: CanvasNodeFields['data'] = {
   drivingVideo: { url: URL, cover: URL },
   drivingAudio: { url: URL },
   refAudio: { url: URL },
+  sourceRecording: { url: URL },
   sourceVideo: { url: URL },
   leftAudio: { url: URL },
   rightAudio: { url: URL },

@@ -60,7 +60,7 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   {
     value: 'voice_clone',
     testId: 'generate-audio-mode-voice-clone',
-    slots: ['refAudio'],
+    slots: ['sourceRecording', 'refAudio'],
     // The same words as text to speech: both ask for lines to be spoken, and
     // the difference between them is whose voice speaks them.
     placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',

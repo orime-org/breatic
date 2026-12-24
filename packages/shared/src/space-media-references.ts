@@ -10,7 +10,7 @@ const PHYSICAL_NODE_TYPES = new Set(["image", "audio", "video", "3d"]);
 const CANVAS_NODE_TYPES = new Set([...PHYSICAL_NODE_TYPES, "text", "web", "annotation", "group"]);
 const IMAGE_FIELDS = ["firstFrameUrl", "endFrameUrl", "characterImageUrl", "moodImageUrl"] as const;
 const VIDEO_FIELDS = ["drivingVideo", "sourceVideo", "soundVideo"] as const;
-const AUDIO_FIELDS = ["drivingAudio", "refAudio", "leftAudio", "rightAudio", "musicSong", "coverSong", "musicMelody", "musicVocal"] as const;
+const AUDIO_FIELDS = ["drivingAudio", "refAudio", "sourceRecording", "leftAudio", "rightAudio", "musicSong", "coverSong", "musicMelody", "musicVocal"] as const;
 
 /** Physical-media URLs explicitly used by a Space. */
 export interface SpaceMediaReferences { urls: string[] }

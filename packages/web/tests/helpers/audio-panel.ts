@@ -222,3 +222,15 @@ export async function voiceRowCount(page: Page): Promise<number> {
   await page.keyboard.press('Escape');
   return rows;
 }
+
+/**
+ * The estimate beside the run button, once it shows. What a call costs follows
+ * where the deployment buys it, so a case compares figures and names none.
+ * @param page - The page.
+ * @returns The credits.
+ */
+export async function creditFigure(page: Page): Promise<number> {
+  const rate = page.getByTestId('generate-audio-rate');
+  await expect(rate).toHaveText(/^[\d.,]*[1-9][\d.,]*$/, { timeout: 15_000 });
+  return Number((await rate.innerText()).replaceAll(',', ''));
+}
