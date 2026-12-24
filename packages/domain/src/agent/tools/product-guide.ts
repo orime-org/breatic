@@ -1201,9 +1201,9 @@ export function renderProductGuide(): string {
     `- Before recording: a list picks the microphone, the wave moves with the sound coming in, and the switch ` +
       `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
       `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
-      "for next time in this browser. When the open microphone is unplugged another one is opened if there is one, the picked one is " +
-      "opened again when it is back, and while the one in use is the system's default, a change of that default opens the new one; once the " +
-      "countdown starts, none of these changes the microphone. " +
+      "for next time in this browser. When the open microphone is unplugged before recording begins, another one is opened if there is one, " +
+      "and a countdown stops. The picked one is opened again when it is back, and while the one in use is the system's default, a change of " +
+      "that default opens the new one; once the countdown starts, neither of these two changes the microphone. " +
       `The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
       `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
     `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
