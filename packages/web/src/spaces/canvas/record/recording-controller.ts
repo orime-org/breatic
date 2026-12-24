@@ -341,6 +341,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
         devices?.removeEventListener('devicechange', onListChanged);
       };
       readLimit();
+      // Named already where the browser has allowed one before, so the panel can say which one is opening.
+      readMicrophones();
       void askForMicrophone();
     },
     retry: () => askAnew({ type: 'retry' }),

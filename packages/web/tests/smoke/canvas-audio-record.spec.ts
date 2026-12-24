@@ -230,10 +230,10 @@ test.describe('the record panel', () => {
     const panel = await openRecord(page, id);
     await expect(panel.getByText('Recording could not be loaded')).toBeVisible();
     await expect(panel.getByText('Refresh the page to use it.')).toBeVisible();
-    await expect(panel.getByRole('button')).toHaveCount(1);
+    await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
     await page.unroute(/extendable-media-recorder/);
-    await page.reload();
+    await Promise.all([page.waitForEvent('load'), panel.getByRole('button', { name: 'Reload page' }).click()]);
     await expect((await openRecord(page, id)).getByRole('button', { name: 'Start recording' })).toBeEnabled();
   });
 

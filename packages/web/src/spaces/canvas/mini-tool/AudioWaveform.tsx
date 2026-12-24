@@ -32,11 +32,13 @@ interface AudioWaveformProps {
   peaks?: readonly number[] | undefined;
   /** The source's length in seconds, which drawing from peaks needs. */
   duration?: number | undefined;
+  /** Draws it at the level it was recorded, in the bars `LiveWaveform` drew it with; otherwise its loudest bar fills the box. */
+  asRecorded?: boolean;
 }
 
 /**
  * An audio source's waveform, filling its box, for the cut band (inner#1305
- * §4.4). Drawn by wavesurfer.js from the peaks file beside the audio when one
+ * §4.4) and for a recording being heard (inner#1697). Drawn by wavesurfer.js from the peaks file beside the audio when one
  * is given, which loads no audio; otherwise from the file decoded at a low
  * rate. It does not play. Until it has drawn, and if it cannot, the box shows
  * nothing and the band under it stays plain.
@@ -44,12 +46,14 @@ interface AudioWaveformProps {
  * @param root0.src - The audio URL.
  * @param root0.peaks - The peaks file's values, when there is one.
  * @param root0.duration - The audio's length, which drawing from peaks needs.
+ * @param root0.asRecorded - Whether to keep the level and the bars it was recorded with.
  * @returns The waveform's box.
  */
 export const AudioWaveform = React.memo(function AudioWaveform({
   src,
   peaks,
   duration,
+  asRecorded = false,
 }: AudioWaveformProps): React.JSX.Element {
   const boxRef = React.useRef<HTMLDivElement>(null);
   const [failed, setFailed] = React.useState(false);
@@ -75,8 +79,8 @@ export const AudioWaveform = React.memo(function AudioWaveform({
       progressColor: color,
       cursorWidth: 0,
       interact: false,
-      normalize: true,
-      barWidth: 1,
+      normalize: !asRecorded,
+      barWidth: asRecorded ? 2 : 1,
       barGap: 1,
       sampleRate: DECODE_RATE,
     });
@@ -85,7 +89,7 @@ export const AudioWaveform = React.memo(function AudioWaveform({
       offError();
       surfer.destroy();
     };
-  }, [src, peaks, duration, theme]);
+  }, [src, peaks, duration, asRecorded, theme]);
 
   return (
     <div

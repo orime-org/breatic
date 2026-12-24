@@ -18,7 +18,7 @@ import { setLocale } from '@breatic/shared';
 const fake = vi.hoisted(() => ({ controller: null as unknown }));
 vi.mock('@web/spaces/canvas/record/recording-controller', () => ({ recordingControllerOf: () => fake.controller }));
 vi.mock('@web/spaces/canvas/record/LiveWaveform', () => ({ LiveWaveform: ({ dimmed }: { dimmed: boolean }) => <div data-testid='live-wave' data-dimmed={dimmed} /> }));
-vi.mock('@web/spaces/canvas/mini-tool/AudioWaveform', () => ({ AudioWaveform: () => <div data-testid='review-wave' /> }));
+vi.mock('@web/spaces/canvas/mini-tool/AudioWaveform', () => ({ AudioWaveform: ({ asRecorded }: { asRecorded?: boolean }) => <div data-testid='review-wave' data-as-recorded={asRecorded} /> }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
@@ -103,6 +103,8 @@ describe('setting up', () => {
   it('counts down in the place of the level, and can be cancelled', () => {
     open({ phase: 'countdown', count: 2 });
     expect(screen.getByTestId('record-count')).toHaveTextContent('2');
+    // The panel is already as tall as it is while recording, so it does not move as the user begins to speak.
+    expect(screen.queryByTestId('record-denoise')).toBeNull();
     fireEvent.click(button(words.cancel));
     expect(press.cancel).toHaveBeenCalledOnce();
   });
@@ -125,6 +127,25 @@ describe('the list of microphones', () => {
     fireEvent.pointerMove(inUse, at(60));
     fireEvent.pointerUp(inUse, at(60));
     expect(press.setMicrophone).toHaveBeenCalledExactlyOnceWith('mic-a');
+  });
+});
+
+describe('which microphone is meant while none is open and the user chose none', () => {
+  const NAMED = [{ id: 'default', label: 'Default - Desk mic' }, { id: 'mic-b', label: 'Headset' }];
+
+  it.each([['requesting', null], ['blocked', 'unavailable']] as const)('names the default one while %s', (phase, reason) => {
+    open({ phase, reason, micId: null }, { stream: null, microphones: NAMED });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Default - Desk mic');
+  });
+
+  it.each([
+    ['the browser lists no default', [{ id: 'mic-b', label: 'Headset' }]],
+    ['the browser has not said its name yet', [{ id: 'default', label: '' }]],
+  ])('shows the placeholder, muted, when %s', (_name, microphones) => {
+    open({ phase: 'blocked', reason: 'unavailable', micId: null }, { stream: null, microphones });
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent(words.microphone);
+    expect(screen.getByTestId('record-microphone')).toHaveAttribute('data-placeholder');
+    expect(screen.getByTestId('record-microphone')).toHaveClass('data-[placeholder]:text-muted-foreground');
   });
 });
 
@@ -184,11 +205,17 @@ describe('a microphone that cannot be opened', () => {
 });
 
 describe('a recording library that was not loaded', () => {
-  it('says to refresh the page, and offers no other try, which could not work', () => {
+  it('says to refresh the page and refreshes it, and offers no other try, which could not work', () => {
+    const reload = vi.fn();
+    const location = vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload } as unknown as Location);
     open({ phase: 'blocked', reason: 'unloaded' }, { stream: null });
     expect(screen.getByText(words.unloadedTitle)).toBeInTheDocument();
     expect(screen.getByText(words.unloadedBody)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: words.retry })).toBeNull();
+    fireEvent.click(button(en.applicationError.reload));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(press.retry).not.toHaveBeenCalled();
+    location.mockRestore();
   });
 });
 
@@ -209,6 +236,7 @@ describe('recording', () => {
 describe('listening', () => {
   it('plays the take, and records again or uses it', () => {
     open({ phase: 'review', elapsed: 65 }, TAKEN);
+    expect(screen.getByTestId('review-wave')).toHaveAttribute('data-as-recorded', 'true');
     expect(screen.getByTestId('media-element')).toHaveAttribute('src', 'blob:take');
     expect(screen.getByTestId('review-wave')).toBeInTheDocument();
     expect(screen.queryByText(words.replaces)).toBeNull();
@@ -252,6 +280,9 @@ describe('listening', () => {
   it('holds every key while it goes into the node', () => {
     open({ phase: 'using' }, TAKEN);
     expect(button(words.use)).toHaveAttribute('aria-busy', 'true');
+    // The spinner carries its own space; a gap beside it would set it apart from the word.
+    expect(button(words.use).className).not.toMatch(/(^| )gap-1\.5( |$)/);
+    expect(within(screen.getByTestId('record-panel')).getByRole('slider')).toHaveAttribute('data-disabled');
     expect(button(words.redo)).toBeDisabled();
     expect(button(en.canvas.miniTool.panel.close)).toBeDisabled();
   });

@@ -100,6 +100,14 @@ describe('opening', () => {
     expect(controller.store.getState()).toMatchObject({ stream: mic.stream, microphones: [{ id: 'mic-a', label: 'Desk' }], maxSeconds: 600 });
   });
 
+  it('knows which microphones there are while the first is still opening', async () => {
+    h.openMicrophone.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await settle();
+    expect(phase()).toBe('requesting');
+    expect(controller.store.getState().microphones).toEqual([{ id: 'mic-a', label: 'Desk' }]);
+  });
+
   it('is the same controller for one opening of the panel and a new one for the next', () => {
     open();
     const at = { projectId: 'p1', spaceId: 's1', nodeId: 'n1', userId: 'u1' };

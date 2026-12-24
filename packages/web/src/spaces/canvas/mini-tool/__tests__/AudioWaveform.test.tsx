@@ -46,8 +46,15 @@ describe('AudioWaveform', () => {
   it('draws one-pixel bars inset from the band\'s top and bottom', () => {
     render(<AudioWaveform src={SRC} />);
     const options = (create.mock.calls[0] as unknown as [Record<string, unknown>])[0];
-    expect(options).toMatchObject({ barWidth: 1, barGap: 1 });
+    expect(options).toMatchObject({ barWidth: 1, barGap: 1, normalize: true });
     expect(screen.getByTestId('mini-tool-waveform')).toHaveClass('inset-y-1');
+  });
+
+  // inner#1697 visual adversary items 1 and 2: a recording is heard in the bars it was recorded in.
+  it('draws at the level it was recorded, in the bars of a live recording, when asked to', () => {
+    render(<AudioWaveform src={SRC} peaks={[1]} duration={1} asRecorded />);
+    const options = (create.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(options).toMatchObject({ barWidth: 2, barGap: 1, normalize: false });
   });
 
   // The bars are painted on a canvas with the colour read when drawn.
