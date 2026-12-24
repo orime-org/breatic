@@ -45,6 +45,6 @@ export async function turnKeysOf(projectId: string, resume?: { keyId: string | u
     const found = await keysById(keyId);
     return { keys: found?.keys, keyId, keyOwner };
   } catch (err) {
-    return { failed: err, ...(keyOwner === undefined ? {} : { keyOwner }) };
+    return { failed: err, keyOwner };
   }
 }

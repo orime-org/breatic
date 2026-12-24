@@ -131,7 +131,7 @@ export function startRun(start: RunStart): { opened: Promise<{ running: boolean 
 }
 
 /**
- * The whole run.
+ * The whole run. However it ends, the conversation is let go here; settling a run already settled does nothing.
  * @param start - Which run, where.
  * @param open - Says how the opening went.
  */
@@ -152,10 +152,11 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
       await discardOldRun(start);
       return;
     }
-    // A message run still holds the conversation when reading what waits fails; settling a run already let go does nothing.
-    if (consumer === undefined || start.entrance.kind === "head") await settleUnopened(start, stop.signal);
+    if (consumer === undefined) await endUnopenedCard(start, stop.signal);
     throw error;
   } finally {
+    await chatQueue().settle(start.conversationId, start.runId, { kind: "unsaved" }).catch((err: unknown) =>
+      logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId, runId: start.runId }, "chat_run_settle_failed"));
     finish();
     await consumer?.release();
   }
@@ -195,7 +196,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
   };
 
   if (isShuttingDown()) {
-    await settleUnopened(start, stop.signal);
+    await endUnopenedCard(start, stop.signal);
     return;
   }
 
@@ -211,7 +212,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
       await queue.clear(conversationId);
     } else {
       logger.error({ err, ...ctx, runId }, "chat_run_check_failed");
-      await settleUnopened(start, stop.signal);
+      await endUnopenedCard(start, stop.signal);
     }
     return;
   }
@@ -221,7 +222,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     if (err instanceof SpendCapReachedError) logger.warn({ err, ...ctx, runId }, "chat_run_spend_capped");
     else if (err instanceof AppError && err.statusCode === 402) logger.warn({ err, ...ctx, runId }, "chat_run_no_credits");
     else logger.error({ err, ...ctx, runId }, "chat_run_check_failed");
-    await settleUnopened(start, stop.signal);
+    await endUnopenedCard(start, stop.signal);
     return;
   }
 
@@ -372,7 +373,7 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
       logger.error({ err, ...ctx, runId }, "chat_run_open_failed");
       turnReady(SILENT());
       if (stop.signal.reason === ACCOUNT_FROZEN_STOP) await discardOldRun(start);
-      else await settleUnopened(start, stop.signal);
+      else await endUnopenedCard(start, stop.signal);
     } else {
       await wireEnded;
     }
@@ -455,21 +456,17 @@ function shutdownFrames(): ReadableStream<UIMessageChunk> {
 }
 
 /**
- * Let the conversation go after a run that never opened. What a message run
- * took stays for the next sync; a card's answer is in the store already and
- * nothing would run it again, so its turn ends failed, unless the user stopped it.
+ * End the turn of a run that never opened. What a message run took stays for
+ * the next sync; a card's answer is in the store already and nothing would run
+ * it again, so its turn ends failed, unless the user stopped it.
  * @param start - The run.
  * @param signal - The run's own stop.
  */
-async function settleUnopened(start: RunStart, signal: AbortSignal): Promise<void> {
-  const { conversationId, runId, entrance } = start;
+async function endUnopenedCard(start: RunStart, signal: AbortSignal): Promise<void> {
+  const { conversationId, entrance } = start;
   const byServer = isShuttingDown() || stoppedByShutdown(signal);
-  try {
-    if (entrance.kind === "card" && (byServer || !signal.aborted)) {
-      await storeFailedEnding(conversationId, entrance.turnIndex, byServer ? "shutdown" : undefined);
-    }
-  } finally {
-    await chatQueue().settle(conversationId, runId, { kind: "unsaved" });
+  if (entrance.kind === "card" && (byServer || !signal.aborted)) {
+    await storeFailedEnding(conversationId, entrance.turnIndex, byServer ? "shutdown" : undefined);
   }
 }
 

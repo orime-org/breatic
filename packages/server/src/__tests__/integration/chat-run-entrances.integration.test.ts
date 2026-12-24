@@ -1054,6 +1054,18 @@ describe("a run an error breaks off", () => {
     await untilIdle(who.conversationId);
     expect(script.count).toBe(1);
   });
+
+  it.each(["ack", "settle"] as const)("lets the conversation go when %s fails after its reply, and answers nothing twice (inner#2057)", async (step) => {
+    const who = await seedOwner(sql, app);
+    vi.spyOn(chatQueue(), step).mockRejectedValueOnce(new Error("the connection is lost"));
+    await send(app, who, { message: "hello" });
+    await until(async () => (await rowsOf(who.conversationId)).some((r) => r.role === "assistant"));
+    await untilIdle(who.conversationId);
+    await sync(app, who);
+    await untilIdle(who.conversationId);
+    expect(await idsIn(keysOf(who.conversationId).taken)).toEqual([]);
+    expect(script.count).toBe(1);
+  });
 });
 
 describe("a shutdown during a card's opening", () => {
