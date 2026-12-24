@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 種音色，以文字設定語氣",
     "qwen3-tts-voice-design": "用文字描述，生成任何聲音",
     "minimax-voice-clone": "同一個複製的聲音可跨鏡頭重複使用",
-    "elevenlabs-voice-changer": "保留你的節奏，換掉聲音",
+    "chatterbox-speech-to-speech": "保留你的節奏，換掉聲音",
     "sam3-video-rle": "將選取的物件追蹤為每個影格的遮罩",
     "bria-fibo-video-background-remover": "透明去背，保留原始音訊",
     "bria-video-eraser-mask": "在整段片段中擦除遮罩物件",

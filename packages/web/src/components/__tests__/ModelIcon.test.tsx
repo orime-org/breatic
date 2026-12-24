@@ -53,6 +53,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'pruna',
       'qwen',
       'recraft',
+      'resemble',
       'rife',
       'sandai',
       'seedream',

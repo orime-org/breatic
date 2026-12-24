@@ -47,6 +47,13 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
       <rect x='13.8' y='3.6' width='4' height='16.8' rx='0.6' />
     </>
   ),
+  // Two rows of teeth, for Resemble AI's Chatterbox.
+  resemble: (
+    <>
+      <path d='M3 9.4V7.6C3 5.1 7 3.6 12 3.6s9 1.5 9 4v1.8a1.6 1.6 0 0 1-1.6 1.6h-2.2V8.8h-1.6V11h-2.8V8.8h-1.6V11H8.4V8.8H6.8V11H4.6A1.6 1.6 0 0 1 3 9.4Z' />
+      <path d='M3 14.6v1.8c0 2.5 4 4 9 4s9-1.5 9-4v-1.8a1.6 1.6 0 0 0-1.6-1.6h-2.2v2.2h-1.6V13h-2.8v2.2h-1.6V13H8.4v2.2H6.8V13H4.6A1.6 1.6 0 0 0 3 14.6Z' />
+    </>
+  ),
   // A microphone on its stand.
   qwen: (
     <>

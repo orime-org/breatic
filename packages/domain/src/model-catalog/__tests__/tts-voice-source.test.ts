@@ -99,11 +99,9 @@ describe("the speaking params declare what a control needs (#1960 A15)", () => {
 });
 
 describe("the ElevenLabs voices are the endpoint's presets (#2156 design 9.5)", () => {
-  // WaveSpeed's two ElevenLabs endpoints name their voices by preset name:
-  // elevenlabs/voice-changer takes exactly these as an enum, and
-  // elevenlabs/eleven-v3 offers them as its suggestions
-  // (wavespeed.ai/docs/docs-api/elevenlabs/elevenlabs-voice-id). An id outside
-  // this list is refused by the changer, so both lists are held to it.
+  // WaveSpeed's elevenlabs/eleven-v3 names its voices by preset name and
+  // offers these as its suggestions
+  // (wavespeed.ai/docs/docs-api/elevenlabs/elevenlabs-voice-id).
   const PRESETS = [
     "Adam", "Alice", "Alicia", "Aria", "Baxter", "Bella", "Bill", "Brian", "Caleb",
     "Callum", "Charlie", "Charlotte", "Chris", "Daniel", "Darian", "Eddie", "Elara",
@@ -124,24 +122,18 @@ describe("the ElevenLabs voices are the endpoint's presets (#2156 design 9.5)", 
     return entry;
   }
 
-  it.each(["elevenlabs-v3", "elevenlabs-voice-changer"])(
-    "lists every preset of %s, by name, each with a sample and nothing else",
-    (model) => {
-      const voices = yamlEntry(model).voices ?? [];
-      expect(voices.map((v) => v.id).sort()).toEqual([...PRESETS].sort());
-      for (const voice of voices) {
-        expect(voice.name, voice.id).toBe(voice.id);
-        expect(voice.sample_url, voice.id).toMatch(/^https:\/\/\S+$/);
-      }
-    },
-  );
+  it("lists every preset of eleven-v3, by name, each with a sample and nothing else", () => {
+    const voices = yamlEntry("elevenlabs-v3").voices ?? [];
+    expect(voices.map((v) => v.id).sort()).toEqual([...PRESETS].sort());
+    for (const voice of voices) {
+      expect(voice.name, voice.id).toBe(voice.id);
+      expect(voice.sample_url, voice.id).toMatch(/^https:\/\/\S+$/);
+    }
+  });
 
-  it.each(["elevenlabs-v3", "elevenlabs-voice-changer"])(
-    "defaults %s to the endpoint's own default voice",
-    (model) => {
-      expect(yamlEntry(model).params?.voice_id?.default).toBe("Alicia");
-    },
-  );
+  it("defaults eleven-v3 to the endpoint's own default voice", () => {
+    expect(yamlEntry("elevenlabs-v3").params?.voice_id?.default).toBe("Alicia");
+  });
 
   // The endpoint's default; the design's table of our own defaults has no row
   // for it.

@@ -178,7 +178,7 @@
     "seed-tts-3.0": "500 種類の音声、話し方は言葉で指定",
     "qwen3-tts-voice-design": "言葉で説明したどんな声でも",
     "minimax-voice-clone": "1 つの声を複数のショットで使い回す",
-    "elevenlabs-voice-changer": "タイミングはそのまま、声を差し替え",
+    "chatterbox-speech-to-speech": "タイミングはそのまま、声を差し替え",
     "sam3-video-rle": "選択した物体をフレームごとのマスクで追跡",
     "bria-fibo-video-background-remover": "元の音声付きで背景を透過して切り抜き",
     "bria-video-eraser-mask": "マスクした物体をクリップ全体で消去",

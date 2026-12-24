@@ -325,7 +325,8 @@
         "lyrics": "歌詞",
         "style": "風格",
         "video": "影片",
-        "audio": "音訊"
+        "audio": "音訊",
+        "source_audio": "原錄音"
       }
     },
     "document": {
@@ -979,12 +980,17 @@
       "removeDrivingAudio": "移除驅動音訊",
       "errorNoDrivingVideo": "先選一段驅動影片",
       "errorNoDrivingAudio": "先選一段驅動音訊",
-      "promptNotUsed": "這個模式不需要提示詞。",
+      "promptNotUsed": "這個模型不需要提示詞。",
       "optionalParagraphHint": "{name}放入圖片後才會傳送",
       "refuseInsertNoPrompt": "這個模式沒有提示詞框，無法插入",
       "errorStorageFull": "工作室儲存空間已滿，目前無法生成。",
+      "sourceRecording": "原錄音",
+      "sourceRecordingTip": "選一個音訊節點，保留它的語氣和節奏，最長 40 秒",
+      "removeSourceRecording": "移除原錄音",
+      "errorNoSourceRecording": "先選一段原錄音",
+      "selectSourceRecordingFromCanvas": "選一段要換聲音的錄音",
       "refAudio": "聲音樣本",
-      "refAudioTip": "選一個音訊節點，3–15 秒清晰語音",
+      "refAudioTip": "選一個音訊節點，10 秒以上的清晰語音",
       "removeRefAudio": "移除聲音樣本",
       "errorNoRefAudio": "先選一段聲音樣本",
       "selectRefAudioFromCanvas": "選一段音訊，用它的聲音來說話",

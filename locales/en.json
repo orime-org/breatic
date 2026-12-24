@@ -325,7 +325,8 @@
         "lyrics": "the lyrics",
         "style": "the style",
         "video": "the video",
-        "audio": "the audio"
+        "audio": "the audio",
+        "source_audio": "the recording"
       }
     },
     "document": {
@@ -1000,12 +1001,17 @@
       "removeDrivingAudio": "Remove driving audio",
       "errorNoDrivingVideo": "Pick a driving video",
       "errorNoDrivingAudio": "Pick a driving audio track",
-      "promptNotUsed": "This mode does not need a prompt.",
+      "promptNotUsed": "This model does not need a prompt.",
       "optionalParagraphHint": "Sent once {name} holds a picture",
       "refuseInsertNoPrompt": "This mode has no prompt to insert into",
       "errorStorageFull": "Studio storage is full. Generating is unavailable.",
+      "sourceRecording": "Recording",
+      "sourceRecordingTip": "Pick an audio node whose delivery and timing to keep, up to 40 seconds",
+      "removeSourceRecording": "Remove recording",
+      "errorNoSourceRecording": "Pick a recording first",
+      "selectSourceRecordingFromCanvas": "Pick the recording to change the voice of",
       "refAudio": "Voice sample",
-      "refAudioTip": "Pick an audio node, 3–15 seconds of clear speech",
+      "refAudioTip": "Pick an audio node, 10 seconds or more of clear speech",
       "removeRefAudio": "Remove voice sample",
       "errorNoRefAudio": "Pick a voice sample first",
       "selectRefAudioFromCanvas": "Pick an audio track to clone the voice from",

@@ -113,6 +113,7 @@ describe('the audio slots', () => {
 
   it('reads each under the name its vendor gives the field', () => {
     expect(Object.fromEntries(ALL.map((slot) => [slot, AUDIO_SLOTS[slot].param]))).toEqual({
+      sourceRecording: 'source_audio',
       refAudio: 'audio',
       soundVideo: 'video',
       moodImage: 'image',

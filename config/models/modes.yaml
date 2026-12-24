@@ -173,6 +173,8 @@ tts:
       description: >
         Clone a voice from a short reference audio sample, then synthesize
         new speech in that voice. No fine-tuning required.
+        Some models here change the voice of an existing recording instead,
+        keeping its words and timing.
 
 three_d:
   modes:

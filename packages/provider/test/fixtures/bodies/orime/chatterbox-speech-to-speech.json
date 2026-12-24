@@ -1,0 +1,21 @@
+{
+  "model": "chatterbox-speech-to-speech",
+  "upstream": "orime",
+  "model_id": "chatterbox-speech-to-speech",
+  "runs": [
+    {
+      "params": {
+        "source_audio": "https://example.com/source_audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "chatterbox-speech-to-speech",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "source_audio": "https://example.com/source_audio.mp3"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

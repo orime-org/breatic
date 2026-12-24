@@ -1423,9 +1423,8 @@ export function renderProductGuide(): string {
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
-      "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
-      `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
-      "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
+      "connection from the canvas. Then the prompt box. On a model that takes no " +
+      `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place. On the music modes the box is ` +
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
@@ -1642,7 +1641,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.characterImage"))}, ${quoted(t("canvas.generatePanel.drivingVideo"))}, ` +
       `${quoted(t("canvas.generatePanel.drivingAudio"))}, ${quoted(t("canvas.generatePanel.sourceVideo"))}, ` +
       `${quoted(t("canvas.generatePanel.leftAudio"))} and ${quoted(t("canvas.generatePanel.rightAudio"))}. On ` +
-      `the sound panel: ${quoted(t("canvas.generatePanel.refAudio"))}, ` +
+      `the sound panel: ${quoted(t("canvas.generatePanel.sourceRecording"))} (a recording whose voice the model changes, ` +
+      `keeping its words and timing), ${quoted(t("canvas.generatePanel.refAudio"))}, ` +
       `${quoted(t("canvas.generatePanel.sourceVideo"))}, ${quoted(t("canvas.generatePanel.moodImage"))}, ` +
       `${quoted(t("canvas.generatePanel.musicSong"))}, ${quoted(t("canvas.generatePanel.musicMelody"))} and ` +
       `${quoted(t("canvas.generatePanel.musicVocal"))}. A melody does not mix with the other references: for a model that ` +
@@ -2176,9 +2176,8 @@ export function renderProductGuide(): string {
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
       "shots, each with its words and seconds written, and its panel opens on them. The prompt goes into the " +
-      "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, a picture or video " +
-      `panel shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box, and a sound panel ` +
-      "still shows an empty box; nothing typed there is sent. The card lists the proposal's marks for that node. " +
+      "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, the panel " +
+      `shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box. The card lists the proposal's marks for that node. ` +
       "A node holding material the user gave -- a file uploaded in this chat, or a picture saved with " +
       `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +

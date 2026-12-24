@@ -18,7 +18,7 @@ export type InputRefusalShape =
   | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape };
 
 /** The params a limit can be on that have a name of their own; any other reads as the text. */
-const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "style"]);
+const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "style", "source_audio"]);
 
 /**
  * The sentence for a limit, when there is one for its kind.
@@ -59,8 +59,10 @@ export function inputRefusalText(refusal: InputRefusalShape, model: string): str
   const limit = "limit" in refusal ? refusal.limit : undefined;
   const sentence = limit === undefined ? undefined : sentenceOf(limit);
   if (limit === undefined || sentence === undefined) return t("server.model.input_limit.unsupported", { model });
-  // A length in seconds is of a video or an audio param (`videos`, `reference_audios` among them); a count, of text.
-  const name = limit.measure === "seconds" ? (limit.field.includes("audio") ? "audio" : "video") : NAMED_FIELDS.has(limit.field) ? limit.field : "prompt";
+  // A param with a name of its own goes by it; else a length in seconds is of a video or an audio param (`videos`,
+  // `reference_audios` among them), and a count of text.
+  const kind = limit.measure !== "seconds" ? "prompt" : limit.field.includes("audio") ? "audio" : "video";
+  const name = NAMED_FIELDS.has(limit.field) ? limit.field : kind;
   const field = t(`server.model.input_field.${name}`);
   return t(sentence.key, { model, field, [sentence.name]: sentence.count });
 }

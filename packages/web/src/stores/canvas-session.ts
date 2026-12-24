@@ -88,6 +88,8 @@ export interface OpenAnnotationDraft {
  *     rather than `drivingAudio`'s, though both travel as `audio`, because
  *     the two are picked on different panels for different jobs and a pick
  *     survives a mode switch.
+ *   - `sourceRecording` — the same, into its own slot (inner#2478): the
+ *     recording a model changes the voice of.
  *   - `musicSong` / `coverSong` / `musicMelody` / `musicVocal` — more of the
  *     same into their own slots (#1960, #2156), all from AUDIO nodes: the
  *     track a new song is written after, a song to cover, a melody, a
@@ -110,6 +112,7 @@ export type PickPurpose =
   | 'leftAudio'
   | 'rightAudio'
   | 'refAudio'
+  | 'sourceRecording'
   | 'musicSong'
   | 'coverSong'
   | 'musicMelody'
@@ -427,6 +430,8 @@ export interface CanvasSessionState {
   startRightAudioPick: (nodeId: string) => void;
   /** Enter the reference-audio pick for an audio node (#1960 PR2). */
   startRefAudioPick: (nodeId: string) => void;
+  /** Enter the pick of the recording to change the voice of, for an audio node (inner#2478). */
+  startSourceRecordingPick: (nodeId: string) => void;
   /** Enter the whole-song reference pick for an audio node (#1960). */
   startMusicSongPick: (nodeId: string) => void;
   /** Enter the song-to-cover pick for an audio node (#2156). */
@@ -808,6 +813,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       startLeftAudioPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'leftAudio' })),
       startRightAudioPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'rightAudio' })),
       startRefAudioPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'refAudio' })),
+      startSourceRecordingPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'sourceRecording' })),
       startMusicSongPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'musicSong' })),
       startCoverSongPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'coverSong' })),
       startMusicMelodyPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'musicMelody' })),

@@ -325,7 +325,8 @@
         "lyrics": "歌词",
         "style": "风格",
         "video": "视频",
-        "audio": "音频"
+        "audio": "音频",
+        "source_audio": "原录音"
       }
     },
     "document": {
@@ -979,12 +980,17 @@
       "removeDrivingAudio": "移除驱动音频",
       "errorNoDrivingVideo": "先选一段驱动视频",
       "errorNoDrivingAudio": "先选一段驱动音频",
-      "promptNotUsed": "这个模式不需要提示词。",
+      "promptNotUsed": "这个模型不需要提示词。",
       "optionalParagraphHint": "{name}放入图片后才会发送",
       "refuseInsertNoPrompt": "这个模式没有提示词框，无法插入",
       "errorStorageFull": "工作室存储已满，当前无法生成。",
+      "sourceRecording": "原录音",
+      "sourceRecordingTip": "选一个音频节点，保留它的语气和节奏，最长 40 秒",
+      "removeSourceRecording": "移除原录音",
+      "errorNoSourceRecording": "先选一段原录音",
+      "selectSourceRecordingFromCanvas": "选一段要换声音的录音",
       "refAudio": "声音样本",
-      "refAudioTip": "选一个音频节点，3–15 秒清晰语音",
+      "refAudioTip": "选一个音频节点，10 秒以上的清晰语音",
       "removeRefAudio": "移除声音样本",
       "errorNoRefAudio": "先选一段声音样本",
       "selectRefAudioFromCanvas": "选一段音频，用它的声音来说话",
