@@ -415,7 +415,7 @@ export const chatLive = {
         if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
         return;
       }
-      // The run ended before it ran (a shutdown): what it left is in the history.
+      // The run ended before it ran (a shutdown, a failed check, no credits): what it left is in the history.
       await readLatest(conversationId);
     } catch (err) {
       const stands = callAlreadyAnswered(err);

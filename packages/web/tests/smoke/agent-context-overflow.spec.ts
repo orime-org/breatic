@@ -129,11 +129,11 @@ test('a turn too long to fit says so and does not ask to be sent again', async (
 
   await expect(page.getByTestId('message-bubble-error')).toHaveText(TOO_LONG);
   await expect(page.getByTestId('thinking-fold')).toContainText('Thought for 3 s');
-  // The ordinary failure's only offer to retry is its sentence; TurnEnding
-  // draws no button for either ending.
+  // The ordinary failure tells the user to send a message to continue, which
+  // would not help here; TurnEnding draws no button for either ending.
   const reply = page.getByTestId('message-bubble').last();
   await expect(reply).not.toContainText(FAILED);
-  await expect(reply).not.toContainText('sending it again');
+  await expect(reply).not.toContainText('Send a message to continue');
 });
 
 test('a failed turn with no reason keeps the ordinary failure line', async ({ page }) => {

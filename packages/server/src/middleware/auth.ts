@@ -80,7 +80,7 @@ const openRequests = new Set<Promise<void>>();
  * Wait at shutdown for the requests in progress, so each gets its own answer
  * before the account consumers and the pools it uses are closed. An event
  * stream is not one of them: its own consumer ends it.
- * @param limitMs - The longest to wait; what is still open then is cut off when the process exits.
+ * @param limitMs - The longest to wait; what is still open then fails once the account consumers stop: a body being sent is broken off, a later answer is a 503.
  * @returns Once every open request has been answered or the limit passed.
  */
 export async function settleOpenRequests(limitMs: number): Promise<void> {

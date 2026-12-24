@@ -21,16 +21,16 @@ import { rememberSession } from '@web/lib/session-seen';
  * to JS so axios / SSE / WS could attach it as a Bearer / URL param.
  * Removed 2026-05-26 (cookie migration) — the token is now an
  * httpOnly cookie set by the server and never reachable from JS.
- * Authentication state from the frontend's perspective is now
- * binary: `user` is non-null after a successful `/auth/me` ping
- * (cookie was valid), or null otherwise.
+ * `user` is non-null after a successful `/auth/me` ping (cookie was
+ * valid). A null `user` alone does not mean signed out:
  *
- * `bootstrapped` distinguishes "we haven't pinged `/auth/me` yet"
- * from "we pinged and the user is unauthenticated". ProtectedRoute
- * shows a loading shell while `!bootstrapped` and only redirects
- * to `/login` once the boot ping has completed — otherwise a fresh
- * page load would briefly flash the login page before the cookie
- * check returned.
+ * - `!bootstrapped` — the boot ping has not completed. ProtectedRoute
+ *   shows a loading shell; redirecting here would flash the login page
+ *   on a fresh load before the cookie check returned.
+ * - `bootFailed` — it completed without an answer about the session
+ *   (server restarting, network error, timeout). ProtectedRoute shows a
+ *   load error with a retry.
+ * - neither — signed out. ProtectedRoute redirects to `/login`.
  */
 export type UserRole = ProjectRole | null;
 
