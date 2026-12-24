@@ -12,7 +12,6 @@ import {
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
-  runsOnRun,
   slotEdgesInto,
   STAND_IN_ON,
   standInOf,
@@ -445,26 +444,6 @@ export function namedExisting(proposal: CanvasProposal, views: readonly CanvasNo
 export function withCurrentProposalModels(proposal: CanvasProposal): CanvasProposal {
   if (!proposal.nodes.some((node) => node.model !== undefined && currentModelName(node.model) !== node.model)) return proposal;
   return { ...proposal, nodes: proposal.nodes.map((node) => (node.model === undefined ? node : { ...node, model: currentModelName(node.model) })) };
-}
-
-/**
- * Whether a card's Run would generate on a model that has left the catalog (inner#2478). A run falls back to its mode's
- * first model, which the card never named and whose prompt may be empty. A node the card has already landed is judged
- * by the model it holds now, as the run reads it.
- * @param proposal - The card's group.
- * @param catalog - The model catalog.
- * @param nodes - The nodes on the canvas.
- * @param landed - The card's nodes already on the canvas from an earlier press, by index.
- * @returns True when a node it would generate names such a model.
- * @throws {never} Never.
- */
-export function runsModelGone(proposal: CanvasProposal, catalog: ModelCatalog, nodes: readonly CanvasNodeView[], landed: ReadonlyMap<number, { nodeId: string }>): boolean {
-  return proposal.nodes.some((node, i) => {
-    if (!runsOnRun(node)) return false;
-    const held = landed.get(i);
-    const model = held === undefined ? node.model : (nodes.find((one) => one.id === held.nodeId)?.data as { model?: string } | undefined)?.model;
-    return model !== undefined && catalogEntryOf(catalog, currentModelName(model)) === undefined;
-  });
 }
 
 /**

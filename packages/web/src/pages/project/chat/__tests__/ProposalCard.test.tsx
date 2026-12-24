@@ -49,6 +49,7 @@ vi.mock('@web/data/api/voices', () => ({
 const runStepsFor = vi.fn();
 vi.mock('@web/spaces/canvas/generate/node-task-request', () => ({
   runStepsFor: (...args: unknown[]) => runStepsFor(...args),
+  runsOnGoneModel: () => false,
 }));
 
 const warn = vi.fn();

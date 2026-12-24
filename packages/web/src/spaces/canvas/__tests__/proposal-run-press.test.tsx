@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the canvas stops a card's Run for as its group lands, with the card and the canvas both mounted: a model that has
- * left the catalog (inner#2478), and relaxed moderation from mainland China (inner#2429), described next.
+ * What stops a card's Run once it is pressed, with the card and the canvas both mounted: a model that has left the
+ * catalog, whose nodes land and are not run (inner#2478), and relaxed moderation from mainland China (inner#2429),
+ * described next.
  *
  * The canvas judges the region at the moment the card's group lands, in the same tick as the press check and before
  * anything is written, and only for Run: each step that runs is judged by the request the run sends for it, built on
@@ -221,7 +222,7 @@ afterEach(() => {
 });
 
 describe('Run on a card naming a model that has left the catalog (inner#2478)', () => {
-  it('places nothing and sends nothing for a new node, says so, and frees the card', async () => {
+  it('places a new node and sends nothing, says so, and frees the card', async () => {
     const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'gone', takesPrompt: true, params: {} } as Node;
     mount({ nodes: [added], edges: [], rationale: '' } as CanvasProposal, plan({ inMainlandChina: false }));
 
@@ -229,19 +230,18 @@ describe('Run on a card naming a model that has left the catalog (inner#2478)', 
     fireEvent.click(await screen.findByTestId(`proposal-canvas-${SID}`));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t(MODEL_GONE)));
-    expect(canvasSpace.readCanvasGraph(PID, SID).nodes).toEqual([]);
+    expect(canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => (n.data as { model?: unknown }).model)).toEqual(['gone']);
     expect(createRun).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBeNull());
   });
 
-  it('sends nothing for a node the card has landed while it still holds that model, and runs it once the user picks another', async () => {
+  it('changes the node it is about and sends nothing, and runs it once the user picks another', async () => {
     const hero = seed('loose', { loose: {} });
-    mount(onExisting(hero, 'loose', { model: 'gone', params: {}, name: 'Hero night' }), plan({ inMainlandChina: false }));
-    await applyFirst(hero);
-    expect(modelOf(hero)).toBe('gone');
+    mount(onExisting(hero, 'loose', { model: 'gone', params: {} }), plan({ inMainlandChina: false }));
 
     fireEvent.click(screen.getByTestId('proposal-apply-run'));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t(MODEL_GONE)));
+    expect(modelOf(hero)).toBe('gone');
     expect(createRun).not.toHaveBeenCalled();
     await expectFreed();
 

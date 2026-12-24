@@ -375,7 +375,7 @@ import {
   type CreatableNodeType,
 } from '@web/spaces/canvas/node-factory';
 import { FLOW_NODE_TYPES } from '@web/spaces/canvas/nodes/flow-node-types';
-import { runsModelGone, useNodeCreation, type ExistingNode, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
+import { useNodeCreation, type ExistingNode, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 import { toCanvasPoint } from '@web/spaces/canvas/canvas-pointers';
 import { useCanvasStore } from '@web/stores';
 import { canvasGraphs } from '@web/stores/canvas-graph';
@@ -2725,11 +2725,6 @@ function CanvasSpaceInner({
           settle('conflict');
           return;
         }
-      }
-      if (kind === 'run' && models !== undefined && runsModelGone(proposal, models, readCanvasGraph(projectId, spaceId).nodes, landed)) {
-        toast.error(t('canvas.generatePanel.modelUnavailable'));
-        settle('conflict');
-        return;
       }
       // A Run asking relaxed moderation from mainland China lands nothing (inner#2429), judged by the requests it sends.
       if (kind === 'run' && models !== undefined

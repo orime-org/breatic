@@ -21,6 +21,7 @@
  */
 
 import {
+  currentModelName,
   FROM_NODE_KEY,
   mapParamValues,
   runsOnRun,
@@ -31,6 +32,7 @@ import {
   type ModelEntry,
   type TaskCreateInput,
 } from '@breatic/shared';
+import { catalogEntryOf } from '@breatic/shared/mini-tools';
 
 import {
   getLyricsFragment,
@@ -503,5 +505,27 @@ export function runStepsFor(input: {
     if (!runsOnRun(node) || !nodeId) return [];
     const request = requestOn({ projectId, spaceId, nodeId, catalog, firstVoiceOf, keyPlan }, graph);
     return [{ step, node_id: nodeId, request: { ...request, params: swapMarkers(request.params, markers) } }];
+  });
+}
+
+/**
+ * Whether a node a placed proposal runs is on a model that has left the catalog (inner#2478). Its request would name
+ * the mode's first model, which nobody picked and whose prompt may be empty. Read off the canvas, so a node the user
+ * has moved to another model is judged by that one.
+ * @param input - The canvas, the placed proposal and the catalog.
+ * @param input.projectId - Project the canvas belongs to.
+ * @param input.spaceId - The canvas the proposal was placed on.
+ * @param input.proposal - The proposal.
+ * @param input.nodeIds - The node at each proposal index, as placement returned them.
+ * @param input.catalog - The model catalog.
+ * @returns True when one of them is.
+ * @throws {never} Never.
+ */
+export function runsOnGoneModel(input: { projectId: string; spaceId: string; proposal: CanvasProposal; nodeIds: readonly string[]; catalog: ModelCatalog }): boolean {
+  const { proposal, nodeIds, catalog } = input;
+  const running = new Set(nodeIds.filter((_, step) => proposal.nodes[step] !== undefined && runsOnRun(proposal.nodes[step])));
+  return readCanvasGraph(input.projectId, input.spaceId).nodes.some((node) => {
+    const model = running.has(node.id) ? asContentView(node.data)?.model : undefined;
+    return model !== undefined && catalogEntryOf(catalog, currentModelName(model)) === undefined;
   });
 }
