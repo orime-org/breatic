@@ -192,6 +192,32 @@ async function dropEmptyLines(p: Page): Promise<void> {
 }
 
 /**
+ * Waits until every picture has loaded and no block has moved for a second:
+ * a medium that takes its height later pushes the lines below it away from
+ * the points read off them.
+ * @param p - The page.
+ */
+async function settled(p: Page): Promise<void> {
+  let last = '';
+  let since = Date.now();
+  await expect.poll(async () => {
+    const now = await p.locator(EDITOR).evaluate((body) => {
+      const loaded = [...body.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0);
+      const tops = [...body.querySelectorAll('.bn-block-outer')].map((block) => {
+        const r = block.getBoundingClientRect();
+        return `${r.top}-${r.bottom}`;
+      });
+      return `${loaded} ${tops.join(' ')}`;
+    });
+    if (now !== last) {
+      last = now;
+      since = Date.now();
+    }
+    return now.startsWith('true') && Date.now() - since > 1_000;
+  }, { timeout: 60_000, intervals: [100] }).toBe(true);
+}
+
+/**
  * Builds a body with every block type and, when given, an edge block first or last.
  * @param p - The page.
  * @param edge - The edge block and its end, `plain` for none, or `nested` for a child line last.
@@ -232,7 +258,7 @@ async function build(p: Page, edge: { kind: Edge; where: 'first' | 'last' } | 'p
     await p.keyboard.type('a nested child line');
     await p.keyboard.press('Tab');
   }
-  await p.waitForTimeout(300);
+  await settled(p);
 }
 
 /** The documents of the matrix. */
