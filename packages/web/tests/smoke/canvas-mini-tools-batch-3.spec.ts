@@ -81,14 +81,18 @@ async function stepSlider(testId: string, key: 'ArrowRight' | 'ArrowLeft', times
 }
 
 /**
- * The centre pixel of the adjust's preview canvas.
- * @param layer - The preview layer.
- * @returns Its red, green, blue and alpha.
+ * Read the average colour of the whole preview. The picture is a random one, and a single point of it may be
+ * pure white or black, which no longer moves.
+ * @param layer - The preview canvas.
+ * @returns The mean red, green, blue and alpha.
  */
-async function previewCentre(layer: Locator): Promise<number[]> {
+async function previewMean(layer: Locator): Promise<number[]> {
   return layer.evaluate((el) => {
     const canvas = el as HTMLCanvasElement;
-    return [...(canvas.getContext('2d')?.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data ?? [])];
+    const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data ?? [];
+    const sums = [0, 0, 0, 0];
+    data.forEach((value, at) => { sums[at % 4]! += value; });
+    return sums.map((sum) => sum / (data.length / 4));
   });
 }
 
@@ -160,14 +164,14 @@ test('the picture adjust previews on the node, resets, and Run fills a picture o
   await expect(run).toBeDisabled();
 
   // A2: the picture follows the thumb while it is held, not on release.
-  await expect.poll(() => previewCentre(layer).then((rgba) => rgba[3])).toBe(255);
-  const before = await previewCentre(layer);
+  await expect.poll(() => previewMean(layer).then((rgba) => rgba[3])).toBe(255);
+  const before = await previewMean(layer);
   const thumb = await page.getByTestId('mini-tool-adjust-exposure-slider').getByRole('slider').boundingBox();
   if (thumb === null) throw new Error('no exposure thumb');
   await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
   await page.mouse.down();
   await page.mouse.move(thumb.x + thumb.width / 2 + 60, thumb.y + thumb.height / 2, { steps: 6 });
-  await expect.poll(() => previewCentre(layer)).not.toEqual(before);
+  await expect.poll(() => previewMean(layer)).not.toEqual(before);
   await page.mouse.up();
   await page.getByTestId('mini-tool-adjust-reset').click();
 

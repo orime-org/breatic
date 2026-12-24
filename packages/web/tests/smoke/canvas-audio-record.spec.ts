@@ -525,7 +525,8 @@ test('a video\'s first and last frame land in two connected pictures at once, wi
     for (const frame of ['first', 'last']) {
       await nodeOf(c, 'clip.mp4').click({ button: 'right' });
       const item = page.getByTestId(`node-menu-${frame}-frame`);
-      await expect(item).not.toHaveAttribute('data-disabled', /.*/, { timeout: 30_000 });
+      // Dimmed until the video has been prepared, which takes seconds after it first plays.
+      await expect(item).not.toHaveAttribute('aria-disabled', 'true', { timeout: 60_000 });
       if (frame === 'first') await shot(page, 'video-menu');
       await item.click();
     }
