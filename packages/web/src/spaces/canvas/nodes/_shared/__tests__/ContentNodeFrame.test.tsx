@@ -4,6 +4,11 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
+import { setLocale } from '@breatic/shared';
+import { DirectionRegion } from '@web/components/DirectionRegion';
+import { CollaboratorNamesProvider } from '@web/features/collab-editor/collaborator-names-context';
+import { NodeOccupantsContext } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
+import { directionAt } from '@web/test-utils/right-to-left';
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
 
 describe('ContentNodeFrame', () => {
@@ -103,5 +108,48 @@ describe('ContentNodeFrame', () => {
     expect(screen.getByTestId('node-resolution-badge')).toHaveClass(
       'text-foreground',
     );
+  });
+});
+
+// inner#2466: the canvas runs left to right in every language, so the row above a card says itself which corner each
+// end hangs from. Where it lands is measured in `tests/smoke/interface-languages-layout.spec.ts`.
+describe('ContentNodeFrame — the corners the row above the card hangs from', () => {
+  /** The class pairs that pin an anchor to a corner of the card and scale it from there, on a left-to-right canvas. */
+  const LEFT = ['inset-s-0', 'origin-bottom-left'];
+  const RIGHT = ['inset-e-0', 'origin-bottom-right'];
+
+  it.each([
+    ['en', LEFT, RIGHT],
+    ['ar', RIGHT, LEFT],
+  ] as const)('%s', (language, name, corner) => {
+    setLocale(language);
+    render(
+      <DirectionRegion dir='ltr'>
+        <ContentNodeFrame modality='image' name='Hero' resolution={{ width: 1920, height: 1080 }}><div /></ContentNodeFrame>
+        <ContentNodeFrame modality='text' name='Notes' cornerAction={<span>open</span>}><div /></ContentNodeFrame>
+      </DirectionRegion>,
+    );
+    for (const anchor of screen.getAllByTestId('node-header-anchor')) {
+      expect.soft(anchor).toHaveClass(...name);
+      for (const other of corner) expect.soft(anchor).not.toHaveClass(other);
+    }
+    for (const id of ['node-resolution-anchor', 'node-corner-anchor']) {
+      expect.soft(screen.getByTestId(id)).toHaveClass(...corner);
+      for (const other of name) expect.soft(screen.getByTestId(id)).not.toHaveClass(other);
+    }
+  });
+
+  it.each([['en', 'ltr'], ['ar', 'rtl']] as const)('the tags of who holds the node run with the interface in %s', (language, direction) => {
+    setLocale(language);
+    render(
+      <DirectionRegion dir='ltr'>
+        <CollaboratorNamesProvider value={{ resolve: () => 'Alice', members: [] }}>
+          <NodeOccupantsContext.Provider value={['u1']}>
+            <ContentNodeFrame modality='image' name='Hero'><div /></ContentNodeFrame>
+          </NodeOccupantsContext.Provider>
+        </CollaboratorNamesProvider>
+      </DirectionRegion>,
+    );
+    expect(directionAt(screen.getByTestId('node-occupant-tags'))).toBe(direction);
   });
 });

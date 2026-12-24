@@ -12,6 +12,7 @@ import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
 import { parseDecimal } from '@web/lib/parse-decimal';
+import { cn } from '@web/lib/utils';
 import { shownTransformValue, timelineTransformValues, type TimelineTransformField as Field, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 
 /** One clip's position, scale and rotation. */
@@ -138,13 +139,14 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
   return <div className='flex flex-col gap-2'>
     <span className='text-xs font-semibold'>{t('timeline.edit.transform')}</span>
     {!atFrame && <span data-testid='timeline-clip-off-frame' className={LABEL}>{t('timeline.edit.offFrame')}</span>}
-    <div className='grid grid-cols-2 gap-2'>
+    {/* Each field spans three rows of this grid (label, box, error), so a label that wraps lowers the box beside it too. */}
+    <div className='grid grid-cols-2 gap-x-2 gap-y-1'>
       {FIELDS.map(({ field, testId, label }) => {
         const id = `${testId}-${spaceId}`;
         const draft = current[field];
         const shown = formatDecimal(draft.stored);
-        return <div key={field} className='flex flex-col gap-1'>
-          <Label htmlFor={readOnly ? undefined : id} className={LABEL}>{t(label)}</Label>
+        return <div key={field} className='row-span-3 grid grid-rows-subgrid'>
+          <Label htmlFor={readOnly ? undefined : id} className={cn(LABEL, 'self-end')}>{t(label)}</Label>
           {readOnly
             ? <span data-testid={testId} className='flex h-8 items-center text-sm tabular-nums'>{shown}</span>
             : <Input id={id} data-testid={testId} type='text' inputMode='decimal' autoComplete='off' value={draft.text ?? shown} className='h-8 w-full tabular-nums'

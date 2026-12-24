@@ -262,24 +262,27 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
   const t = useTranslation();
   const fields = item.fields as Readonly<Record<string, string>>;
   return (
-    <span className='mt-1.5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-x-3 gap-y-0.5 ps-6 text-xs'>
-      {SETTING_FIELDS[kind].map((field) => {
-        const value = fields[field] ?? '';
-        const suggested = item.suggestions.find((s) => s.field === field);
-        return (
-          <span key={field} className='flex gap-1.5'>
-            <span className='w-min min-w-16 shrink-0 text-muted-foreground'>{label(field)}</span>
-            {value === '' ? (
-              <span className='min-w-0 break-words text-muted-foreground'>
-                <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
-                {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
-              </span>
-            ) : (
-              <span dir='auto' className='min-w-0 break-words'>{value}</span>
-            )}
-          </span>
-        );
-      })}
+    // The names of a column share one width, so its values start on one line; two columns of fields where each has 10rem.
+    <span className='@container mt-1.5 block'>
+      <span className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 ps-6 text-xs @min-[22.25rem]:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]'>
+        {SETTING_FIELDS[kind].map((field) => {
+          const value = fields[field] ?? '';
+          const suggested = item.suggestions.find((s) => s.field === field);
+          return (
+            <span key={field} className='col-span-2 grid grid-cols-subgrid gap-x-1.5'>
+              <span className='w-min min-w-16 text-muted-foreground'>{label(field)}</span>
+              {value === '' ? (
+                <span className='min-w-0 break-words text-muted-foreground'>
+                  <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
+                  {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
+                </span>
+              ) : (
+                <span dir='auto' className='min-w-0 break-words'>{value}</span>
+              )}
+            </span>
+          );
+        })}
+      </span>
     </span>
   );
 }

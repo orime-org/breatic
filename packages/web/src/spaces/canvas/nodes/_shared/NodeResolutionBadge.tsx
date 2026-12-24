@@ -52,6 +52,7 @@ export function NodeResolutionBadge({
 }: NodeResolutionBadgeProps): React.JSX.Element {
   return (
     <div
+      dir='ltr'
       data-testid='node-resolution-badge'
       className={cn(
         // `whitespace-nowrap` keeps `1920×1080` on one line in its corner anchor.

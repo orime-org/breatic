@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { DirectionRegion } from '@web/components/DirectionRegion';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -16,6 +16,7 @@ import {
   type NodeResolution,
 } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
 import { NodeShell } from '@web/spaces/canvas/nodes/_shared/NodeShell';
+import { ABOVE_CARD } from '@web/spaces/canvas/nodes/_shared/above-card';
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 import type { Modality } from '@web/data/yjs/node-view';
 
@@ -70,9 +71,9 @@ interface ContentNodeFrameProps {
  * @param root0.onRename - Commit a rename, pre-bound to this node's id.
  * @param root0.className - Extra classes merged onto the shell (sizing).
  * @param root0.testId - Stable test id for the shell root.
- * @param root0.resolution - Intrinsic media resolution; renders the top-right pixel-size badge when set.
- * @param root0.headerBadge - Drawn before the size in the top-right corner.
- * @param root0.cornerAction - A control over the card's top-right corner when no size badge holds it.
+ * @param root0.resolution - Intrinsic media resolution; renders the pixel-size badge over the card's end corner when set.
+ * @param root0.headerBadge - Drawn before the size over the end corner.
+ * @param root0.cornerAction - A control over the card's end corner when no size badge holds it.
  * @param root0.children - The modality body rendered inside the shell.
  * @returns The header-over-shell content node frame.
  */
@@ -90,24 +91,26 @@ export function ContentNodeFrame({
   children,
 }: ContentNodeFrameProps): React.JSX.Element {
   // The name header floats in an absolutely-positioned anchor pinned just above
-  // the card's top-left, counter-scaled by the canvas zoom so it keeps a
+  // the card's top corner at the side the interface starts from (the canvas
+  // itself always runs left to right, inner#2466), counter-scaled by the canvas zoom so it keeps a
   // constant screen size. Taking it out of flow makes the frame's in-flow box
   // the card alone, which centres the wrapper's Left/Right connection handles on
   // the card body. The bottom padding is the (constant) gap to the card.
   //
   // The resolution badge (image/video only) is a MIRROR anchor pinned to the
-  // card's top-RIGHT, counter-scaled from `origin-bottom-right` so it stays
-  // glued to the card's right corner at every zoom. It must be its OWN
+  // card's other top corner, counter-scaled from that corner so it stays
+  // glued to it at every zoom. It must be its OWN
   // corner-pinned anchor, NOT a right item in a full-width row: a full-width row
   // has a constant screen width while the card's screen width scales with zoom,
   // so at >100% the badge would land mid-card and at <100% it would spill past
-  // the right edge (#1616).
+  // the card's edge (#1616).
   // At 100% the name is stopped short of the badge (`sharesLine` below). Below
   // 100% the two constant-size labels can still overlap, because the card
   // shrinks under them while they do not; that is accepted (user, 2026-07-06)
   // — low zoom is for overview / moving nodes, not editing, so a corner-pinned
   // badge matters more than the overlap.
   const occupants = React.useContext(NodeOccupantsContext);
+  const corner = ABOVE_CARD[useInterfaceDirection()];
   const badgeShown = resolution !== undefined || headerBadge !== undefined;
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext);
@@ -119,42 +122,46 @@ export function ContentNodeFrame({
     <div className='group/media relative'>
       <ZoomCounterScaled
         testId='node-header-anchor'
-        className='absolute bottom-full inset-s-0 origin-bottom-left pb-1'
+        className={cn('absolute bottom-full pb-1', corner.start)}
       >
         {/* Inside this anchor, not on the render root: the root's top edge is
             the card's top edge, so an `absolute bottom-full` row hung there
             lands on the same line as the name (measured 2026-08-25). The 4px
             inset matches `NodeHeader`'s own `px-1`. */}
-        <NodeOccupantTags userIds={occupants} indentPx={4} />
-        <NodeHeader
-          modality={modality}
-          name={name}
-          selected={selected}
-          locked={locked}
-          onRename={onRename}
-          sharesLine={badgeShown}
-        />
+        <DirectionRegion dir='interface'>
+          <NodeOccupantTags userIds={occupants} indentPx={4} />
+          <NodeHeader
+            modality={modality}
+            name={name}
+            selected={selected}
+            locked={locked}
+            onRename={onRename}
+            sharesLine={badgeShown}
+          />
+        </DirectionRegion>
       </ZoomCounterScaled>
       {badgeShown && (
         <ZoomCounterScaled
           testId='node-resolution-anchor'
-          className='absolute bottom-full inset-e-0 flex origin-bottom-right items-center gap-1 pb-1'
+          className={cn('absolute bottom-full pb-1', corner.end)}
         >
-          {headerBadge}
-          {resolution && (
-            <NodeResolutionBadge
-              width={resolution.width}
-              height={resolution.height}
-              selected={selected}
-            />
-          )}
+          <DirectionRegion dir='interface' className='flex items-center gap-1'>
+            {headerBadge}
+            {resolution && (
+              <NodeResolutionBadge
+                width={resolution.width}
+                height={resolution.height}
+                selected={selected}
+              />
+            )}
+          </DirectionRegion>
         </ZoomCounterScaled>
       )}
       {!badgeShown && cornerAction ? (
         <ZoomCounterScaled
           testId='node-corner-anchor'
           // A 24px control centred on the 16px name row that sits 4px above.
-          className='absolute bottom-full inset-e-0 flex origin-bottom-right'
+          className={cn('absolute bottom-full flex', corner.end)}
         >
           {cornerAction}
         </ZoomCounterScaled>

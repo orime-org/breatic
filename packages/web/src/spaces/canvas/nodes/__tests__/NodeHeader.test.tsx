@@ -33,6 +33,12 @@ describe('NodeHeader', () => {
     expect(onRename).toHaveBeenCalledWith('New name');
   });
 
+  it('the rename box carries an empty placeholder, so CSS can tell when it is empty (inner#2466)', () => {
+    render(<NodeHeader modality='image' name='Old' onRename={vi.fn()} />);
+    fireEvent.doubleClick(screen.getByTestId('node-header-name'));
+    expect(screen.getByTestId('node-header-input').getAttribute('placeholder')).toBe('');
+  });
+
   it('Escape cancels without committing', () => {
     const onRename = vi.fn();
     render(<NodeHeader modality='image' name='Old' onRename={onRename} />);

@@ -112,6 +112,7 @@ export function NodeHeader({
       {editing ? (
         <input
           dir='auto'
+          placeholder=''
           autoComplete='off'
           ref={inputRef}
           data-testid='node-header-input'

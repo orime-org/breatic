@@ -18,6 +18,12 @@ describe('GroupNode', () => {
     expect(ownDirection(screen.getByTestId('group-node'), 'لقطات اليوم')).toEqual({ dir: 'auto', from: 'لقطات اليوم' });
   });
 
+  it('the rename box carries an empty placeholder, so CSS can tell when it is empty (inner#2466)', () => {
+    render(<GroupNode data={{ name: 'Day one' }} onRename={vi.fn()} />);
+    fireEvent.doubleClick(screen.getByTestId('group-name'));
+    expect(screen.getByTestId('group-name-input').getAttribute('placeholder')).toBe('');
+  });
+
   it('shows a lock indicator when the group is locked', () => {
     render(
       <GroupNode data={{ locked: true }} />,

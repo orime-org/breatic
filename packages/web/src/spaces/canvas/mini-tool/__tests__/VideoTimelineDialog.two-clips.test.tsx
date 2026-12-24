@@ -40,6 +40,7 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useCanvasStore } from '@web/stores/canvas';
 import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+import { TIMELINE_TRACK_HEADER_PX } from '@web/spaces/timeline/timeline-zoom';
 import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
 
 type Draft = VideoToolDraftById['video.transitions'];
@@ -341,7 +342,7 @@ describe('Export says what it costs', () => {
 });
 
 describe('a trimmed end has room to be dragged back into', () => {
-  // Before the lane is laid out a frame is four pixels, beside a 112 px header: the tracks are as wide as their last frame.
+  // Before the lane is laid out a frame is four pixels, beside the header: the tracks are as wide as their last frame.
   const tracksWidth = (): number => Number.parseFloat((screen.getByTestId('timeline-lane-transition-clip-1').closest('[style*="width"]:has([data-testid^="timeline-track-"])') as HTMLElement).style.width);
 
   it('lays the second clip out to its source\'s end, at its own rate too', () => {
@@ -349,13 +350,13 @@ describe('a trimmed end has room to be dragged back into', () => {
     // frames trimmed off the first clip's head stand before it.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 30, out: 60 }] } });
-    expect(tracksWidth()).toBe((30 + 105 + 120 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 120 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('lays an untrimmed second clip out to its end alone', () => {
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 0 }, { ...picked, in: 0, out: 150 }] } });
-    expect(tracksWidth()).toBe((135 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((135 + 150 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('counts a second clip at another rate in output frames', () => {
@@ -363,7 +364,7 @@ describe('a trimmed end has room to be dragged back into', () => {
     const { draft, picked } = twoClips(film);
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 24 }] } }, film);
     // Five seconds of 24 fps are 120 of its own frames and 150 output frames.
-    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('says no frame before the timeline while the first start is dragged back', () => {
@@ -381,7 +382,7 @@ describe('a trimmed end has room to be dragged back into', () => {
     // 60 + 30 frames with a 15-frame fade keep 75 frames; 90 frames were trimmed off the head and 120 off the tail.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });
-    expect(tracksWidth()).toBe((75 + 75 + 75 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((75 + 75 + 75 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('keeps short pieces of two long videos a third of the tracks wide', () => {
@@ -393,7 +394,7 @@ describe('a trimmed end has room to be dragged back into', () => {
       draft={{ ...draft, params: { clips: [{ ...hostClip, in: 17910, out: 18000 }, { ...picked, in: 0, out: 90 }] } }} onChange={vi.fn()}
       inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} inputGrids={new Map([[CURRENT_INPUT, long], [PICKED_INPUT, long]])}
       disabled={false} onRun={vi.fn()} /></TooltipProvider></QueryClientProvider>);
-    expect(tracksWidth()).toBe((kept * 3 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((kept * 3 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('takes back at most the kept length of a long trimmed head in one drag', async () => {

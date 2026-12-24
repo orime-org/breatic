@@ -6,7 +6,7 @@ import { Lock } from 'lucide-react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
-import { DirectionRegion } from '@web/components/DirectionRegion';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
@@ -16,6 +16,7 @@ import {
 import { useInlineRename } from '@web/spaces/canvas/nodes/_shared/use-inline-rename';
 import { NodeOccupantsContext } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
 import { NodeOccupantTags } from '@web/spaces/canvas/nodes/_shared/NodeOccupantTags';
+import { ABOVE_CARD } from '@web/spaces/canvas/nodes/_shared/above-card';
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 import type { GroupNodeView } from '@web/data/yjs/node-view';
 
@@ -53,6 +54,7 @@ export const GroupNode = React.memo(function GroupNode({
   onRename,
 }: GroupNodeProps): React.JSX.Element {
   const occupants = React.useContext(NodeOccupantsContext);
+  const direction = useInterfaceDirection();
   // Subscribes to a language switch, so an unnamed group's name follows it.
   const t = useTranslation();
   const display =
@@ -123,9 +125,10 @@ export const GroupNode = React.memo(function GroupNode({
           <Lock className='h-3 w-3' />
         </div>
       ) : null}
-      {/* Name floats above the group's top-left, counter-scaled by zoom so it
-          stays a constant screen size — mirrors the node name header. */}
-      <ZoomCounterScaled className='absolute bottom-full inset-s-0 origin-bottom-left pb-1'>
+      {/* Name floats above the corner the interface starts from, counter-scaled
+          by zoom so it stays a constant screen size — mirrors the node name
+          header. */}
+      <ZoomCounterScaled className={cn('absolute bottom-full pb-1', ABOVE_CARD[direction].start)}>
         {/* No inset here: the group's name carries no horizontal padding of
             its own, so the tags line up with it at zero. */}
         <DirectionRegion dir='interface'>
@@ -133,6 +136,7 @@ export const GroupNode = React.memo(function GroupNode({
           {editing ? (
             <input
               dir='auto'
+              placeholder=''
               autoComplete='off'
               ref={inputRef}
               data-testid='group-name-input'

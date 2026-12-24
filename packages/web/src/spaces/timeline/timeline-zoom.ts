@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-/** Width of the track name column left of every lane. */
-export const TIMELINE_TRACK_HEADER_PX = 112;
+/** Width of the track name column left of every lane: room for the main track's name in the longest language (Russian). */
+export const TIMELINE_TRACK_HEADER_PX = 132;
 
 /** The closest zoom, in pixels per frame. */
 export const TIMELINE_MAX_PIXELS_PER_FRAME = 12;
