@@ -259,6 +259,8 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
     else calls.set(call, 'gave-up');
     givenUpChanged();
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
+    // The server may have stored the content, and how its turn ended, before the request broke off.
+    if (sending) for (const listener of resumedListeners) listener(conversationId);
   }
 }
 
@@ -341,8 +343,8 @@ export const spaceReadWatcher = {
     if (opened?.projectId === projectId && tabVisible()) void answer(opened, conversationId);
   },
   /**
-   * Be told when an answer of this watcher resumed a turn, so the page showing
-   * that conversation reads it.
+   * Be told when an answer of this watcher resumed a turn, or was sent and may
+   * have, so the page showing that conversation reads it.
    * @param listener - Told with the conversation.
    * @returns The way to stop being told.
    */

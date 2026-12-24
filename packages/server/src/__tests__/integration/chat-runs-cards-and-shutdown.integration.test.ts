@@ -270,6 +270,29 @@ describe("a shutdown", () => {
     const reply = (await rowsOf(who.conversationId)).find((r) => r.role === "assistant");
     expect(reply?.parts).toEqual([{ type: "failed", reason: "shutdown" }]);
   });
+
+  it("stores a run that finds its own account lease expired as failed, not as the account losing access (inner#2057)", async () => {
+    const who = await seedOwner(sql, app);
+    let release!: () => void;
+    script.hold = new Promise((r) => {
+      release = r;
+    });
+    // The step after the tool call asks for admission, before the lease's own timer can notice.
+    script.calls = [() => [{ type: "tool-call", toolCallId: "t1", toolName: "get_product_guide", input: JSON.stringify({ sections: ["canvas"] }) }, FINISHED_ASKING_FOR_A_TOOL]];
+    await send(app, who, { message: "first" });
+    await until(() => script.count >= 1);
+    const now = performance.now.bind(performance);
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now() + 60_000);
+    try {
+      release();
+      await untilIdle(who.conversationId);
+    } finally {
+      clock.mockRestore();
+    }
+    const parts = (await rowsOf(who.conversationId)).filter((r) => r.role === "assistant").at(-1)?.parts;
+    expect(parts).toContainEqual({ type: "failed", reason: "shutdown" });
+    expect(parts?.some((p) => p.type === "interrupted")).toBe(false);
+  });
 });
 
 describe("deleting a conversation", () => {

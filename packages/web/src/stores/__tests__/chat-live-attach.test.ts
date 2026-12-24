@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setLocale, type ChatSyncAnswer } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { ConversationRead, StoredUiMessage } from '@web/data/api/chat';
+import { ApiException } from '@web/data/api/types';
 import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions';
 import { chatLive, resetChatLiveForTests, watchChatSyncs } from '@web/stores/chat-live';
 import { useChatWaiting } from '@web/stores/chat-waiting';
@@ -642,6 +643,20 @@ describe('the history on screen when no run is read', () => {
       spaces: {},
     });
     await vi.advanceTimersByTimeAsync(3_100);
+    expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
+  });
+
+  it('is read again when the answer to a card got no result from the server, which may have stored it', async () => {
+    chatLive.show('p1', 'c1');
+    await settle();
+    vi.spyOn(chatApi, 'sendMessage').mockRejectedValueOnce(new ApiException({ code: 'interrupted', message: 'unavailable', status: 503 }));
+    vi.mocked(chatApi.readConversation).mockResolvedValue(page([userRow('m1', 1), DONE]));
+    await chatLive.answerCard({
+      projectId: 'p1',
+      conversationId: 'c1',
+      answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
+      spaces: {},
+    });
     expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
   });
 

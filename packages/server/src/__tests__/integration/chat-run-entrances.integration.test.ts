@@ -166,7 +166,7 @@ import type * as ModulesModule from "@server/modules";
 import type * as MessageRepoModule from "@server/modules/conversation/conversation-message.repo.js";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { AppError, env, getRedis, initCore, loadLocales, NotFoundError, sessionCookieName, setSession } from "@breatic/core";
+import { AppError, env, getRedis, getStreamRedis, initCore, loadLocales, NotFoundError, sessionCookieName, setSession } from "@breatic/core";
 import type { Hono } from "hono";
 import { FINISHED_ASKING_FOR_A_TOOL } from "../helpers/model-double.js";
 import { runObservers, startRun, stopChannel } from "@server/agent/chat-run.js";
@@ -1072,6 +1072,47 @@ describe("a shutdown during a card's opening", () => {
         await untilIdle(who.conversationId);
         const reply = (await rowsOf(who.conversationId)).filter((r) => r.role === "assistant").at(-1);
         expect(reply?.parts).toContainEqual({ type: "failed", reason: "shutdown" });
+        expect(await cardStatus(who.conversationId, id)).toBe("success");
+      });
+    }
+  }
+
+  /** Drop every subscription and wait until they are back: the loss was handled by then. */
+  async function loseSubscriptions(): Promise<void> {
+    const subscribed = async (): Promise<string[]> =>
+      [...String(await getRedis().call("CLIENT", "LIST", "TYPE", "pubsub")).matchAll(/^id=(\d+)/gm)].map((m) => m[1]!);
+    const lost = await subscribed();
+    await getRedis().call("CLIENT", "KILL", "TYPE", "pubsub");
+    await until(async () => (await subscribed()).filter((id) => !lost.includes(id)).length >= lost.length);
+  }
+
+  /** What can keep a card's run from opening once its answer is stored, and the ending each leaves. */
+  const STOPPED = {
+    "the server shuts down during its checks": { ending: { type: "failed", reason: "shutdown" }, arm: () => { gate.credits = markShuttingDown; } },
+    "the account lease is lost during its checks": { ending: { type: "failed", reason: "shutdown" }, arm: () => { gate.credits = loseSubscriptions; } },
+    "reading the conversation fails": { ending: { type: "failed" }, arm: () => { gate.writable = () => { throw new Error("the database is away"); }; } },
+    "the balance cannot be read": { ending: { type: "failed" }, arm: () => { gate.credits = () => { throw new Error("the database is away"); }; } },
+    "its account lease cannot be registered": {
+      ending: { type: "failed" },
+      arm: () => {
+        const redis = getStreamRedis();
+        const real = redis.set.bind(redis) as (...args: unknown[]) => Promise<unknown>;
+        vi.spyOn(redis, "set").mockImplementation(((...args: unknown[]) =>
+          String(args[1]).includes('"kind":"agent"') ? Promise.reject(new Error("redis is away")) : real(...args)) as never);
+      },
+    },
+  };
+  for (const card of CARDS) {
+    for (const [what, { ending, arm }] of Object.entries(STOPPED)) {
+      it(`leaves a failed ending for a ${card.kind} answer when ${what} (inner#2057)`, async () => {
+        const id = `open-${card.kind.length}-${Object.keys(STOPPED).indexOf(what)}`;
+        const who = await stoppedAt(card, id);
+        // The run's own checks start once the answer is stored.
+        gate.take = (stage) => { if (stage === "after") arm(); };
+        await answerCard(who, card, id);
+        await untilIdle(who.conversationId);
+        const replies = (await rowsOf(who.conversationId)).filter((r) => r.role === "assistant");
+        expect(replies.at(-1)?.parts).toEqual([ending]);
         expect(await cardStatus(who.conversationId, id)).toBe("success");
       });
     }
