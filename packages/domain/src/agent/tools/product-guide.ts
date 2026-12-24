@@ -2133,7 +2133,9 @@ export function renderProductGuide(): string {
       "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
       `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
       `not need the failed one carry on. Each press of ${quoted(t("chat.proposal.run"))} charges for the generations it runs, so pressing it again ` +
-      "runs and charges the group again.",
+      "runs and charges the group again. When a model the card generates with is no longer offered, nothing is placed or " +
+      `charged and a short message reads ${quoted(t("canvas.generatePanel.modelUnavailable"))} ${quoted(t("chat.proposal.place"))} still puts the nodes ` +
+      "on the canvas, where the user picks another model in the panel.",
     "A proposal that changes what is already on a canvas names that canvas under its summary, in a line such as " +
       `${quoted(t("chat.proposal.where", { name: sampleCanvas }))}; the chips of nodes already there carry ` +
       `${quoted(t("chat.proposal.existing"))}, and the chips of nodes it deletes are struck through. Each node it changes has a ` +
@@ -2171,7 +2173,9 @@ export function renderProductGuide(): string {
       "already applied can be pressed again: nothing is written a second time, and " +
       `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +
       "stops with that message when a node it changes has since been deleted or locked, another card has changed one of the nodes it " +
-      "changes, or a new node it would generate was deleted.",
+      "changes, or a new node it would generate was deleted. When a node it would generate is on a model no longer offered, " +
+      "it generates only once the user has picked another in the node's panel; until then a short message reads " +
+      `${quoted(t("canvas.generatePanel.modelUnavailable"))}`,
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +

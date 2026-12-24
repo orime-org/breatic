@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Apply and run on a card that runs a node already on a canvas, from mainland China, with the card and the canvas both
- * mounted (inner#2429).
+ * What the canvas stops a card's Run for as its group lands, with the card and the canvas both mounted: a model that has
+ * left the catalog (inner#2478), and relaxed moderation from mainland China (inner#2429), described next.
  *
  * The canvas judges the region at the moment the card's group lands, in the same tick as the press check and before
  * anything is written, and only for Run: each step that runs is judged by the request the run sends for it, built on
@@ -72,6 +72,7 @@ const PID = 'p-region';
 const SID = 's-region';
 const NAME = docName.canvasSpace(PID, SID);
 const REFUSED = 'canvas.task.failure.relaxed_moderation_region';
+const MODEL_GONE = 'canvas.generatePanel.modelUnavailable';
 const SWITCH = { description: '', label: 'Relaxed Moderation', values: [true, false], default: false, fill: 'panel' as const };
 
 /** A proposal node. */
@@ -217,6 +218,38 @@ afterEach(() => {
   resetRunOnceForTests();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+describe('Run on a card naming a model that has left the catalog (inner#2478)', () => {
+  it('places nothing and sends nothing for a new node, says so, and frees the card', async () => {
+    const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'gone', takesPrompt: true, params: {} } as Node;
+    mount({ nodes: [added], edges: [], rationale: '' } as CanvasProposal, plan({ inMainlandChina: false }));
+
+    fireEvent.click(screen.getByTestId('proposal-run'));
+    fireEvent.click(await screen.findByTestId(`proposal-canvas-${SID}`));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t(MODEL_GONE)));
+    expect(canvasSpace.readCanvasGraph(PID, SID).nodes).toEqual([]);
+    expect(createRun).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBeNull());
+  });
+
+  it('sends nothing for a node the card has landed while it still holds that model, and runs it once the user picks another', async () => {
+    const hero = seed('loose', { loose: {} });
+    mount(onExisting(hero, 'loose', { model: 'gone', params: {}, name: 'Hero night' }), plan({ inMainlandChina: false }));
+    await applyFirst(hero);
+    expect(modelOf(hero)).toBe('gone');
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t(MODEL_GONE)));
+    expect(createRun).not.toHaveBeenCalled();
+    await expectFreed();
+
+    canvasSpace.setNodeModel(PID, SID, hero, 't2i', 'loose-two', {});
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(createRun.mock.calls[0][0].steps.map((step) => step.request.model)).toEqual(['loose-two']);
+  });
 });
 
 describe('Apply and run from mainland China on a node whose canvas record has relaxed moderation on', () => {
