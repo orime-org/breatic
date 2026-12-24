@@ -142,7 +142,7 @@ function markListUnread(unread: boolean): void {
   givenUpChanged();
 }
 
-/** Told once an answer of this watcher resumed a conversation's turn. */
+/** Told once an answer of this watcher resumed a conversation's turn, or may have before its request broke off. */
 const resumedListeners = new Set<(conversationId: string) => void>();
 
 /**

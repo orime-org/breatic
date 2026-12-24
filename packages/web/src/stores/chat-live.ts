@@ -424,8 +424,8 @@ export const chatLive = {
         return;
       }
       tell({ projectId, conversationId, ...readMishap(err) });
-      // The server may have stored the answer, and how its turn ended, before the request broke off.
-      await readLatest(conversationId);
+      // The server may have stored the answer and opened its run before the request broke off.
+      if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
     }
   },
   /**

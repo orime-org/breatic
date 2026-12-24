@@ -1042,6 +1042,20 @@ describe("a shutdown before a run's running stage", () => {
   });
 });
 
+describe("a run an error breaks off", () => {
+  it("lets the conversation go when what waits cannot be read, so the next sync runs it (inner#2057)", async () => {
+    const who = await seedOwner(sql, app);
+    vi.mocked(messageRepo.takenStatus).mockRejectedValueOnce(new Error("the database is away"));
+    await send(app, who, { message: "hello" });
+    await untilIdle(who.conversationId);
+    expect(script.count).toBe(0);
+    await sync(app, who);
+    await until(async () => (await rowsOf(who.conversationId)).some((r) => r.role === "assistant"));
+    await untilIdle(who.conversationId);
+    expect(script.count).toBe(1);
+  });
+});
+
 describe("a shutdown during a card's opening", () => {
   const POINTS = ["before the resume", "between the resume and the answer", "after the answer"] as const;
   for (const card of CARDS) {

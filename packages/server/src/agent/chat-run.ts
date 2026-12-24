@@ -152,7 +152,8 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
       await discardOldRun(start);
       return;
     }
-    if (consumer === undefined) await settleUnopened(start, stop.signal);
+    // A message run still holds the conversation when reading what waits fails; settling a run already let go does nothing.
+    if (consumer === undefined || start.entrance.kind === "head") await settleUnopened(start, stop.signal);
     throw error;
   } finally {
     finish();

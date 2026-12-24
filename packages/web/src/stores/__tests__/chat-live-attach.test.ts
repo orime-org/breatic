@@ -660,6 +660,48 @@ describe('the history on screen when no run is read', () => {
     expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
   });
 
+  it('follows the run a card answer opened though its request failed, when the run ends before the next sync', async () => {
+    chatLive.show('p1', 'c1');
+    await settle();
+    vi.spyOn(chatApi, 'sendMessage').mockRejectedValueOnce(new ApiException({ code: 'interrupted', message: 'unavailable', status: 503 }));
+    await chatLive.answerCard({
+      projectId: 'p1',
+      conversationId: 'c1',
+      answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
+      spaces: {},
+    });
+    await settle();
+    vi.mocked(chatApi.readConversation).mockResolvedValue(page([userRow('m1', 1), DONE]));
+    wire.last()!.push(BEAT);
+    for (const f of [...replyOpens(), ...replyEnds()]) wire.last()!.push(f);
+    wire.last()!.close();
+    await settle();
+    expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
+  });
+
+  it('leaves the reply being drawn when a card answer fails late', async () => {
+    let fail!: (err: unknown) => void;
+    vi.spyOn(chatApi, 'sendMessage').mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    vi.mocked(chatApi.sync).mockResolvedValueOnce(RUNNING);
+    chatLive.show('p1', 'c1');
+    await settle();
+    wire.last()!.push(BEAT);
+    for (const f of replyOpens()) wire.last()!.push(f);
+    wire.last()!.push({ type: 'text-delta', id: 't1', delta: 'half a reply' });
+    await settle();
+    const answered = chatLive.answerCard({
+      projectId: 'p1',
+      conversationId: 'c1',
+      answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
+      spaces: {},
+    });
+    await settle();
+    fail(new ApiException({ message: 'no answer', status: 0, network: true }));
+    await answered;
+    await settle();
+    expect(messages().map((m) => m.id)).toEqual(['m1', 'server-named']);
+  });
+
   it('is read again on showing a conversation whose run ended while it was away', async () => {
     vi.mocked(chatApi.readConversation).mockResolvedValue(page([userRow('m1', 1), DONE]));
     chatLive.show('p1', 'c1');
