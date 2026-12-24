@@ -4,7 +4,7 @@
 /** Compatibility exports from the single backend asset repository. */
 import { assetRepo } from "@breatic/core";
 
-export { StorageKeyRetiredError, type RegisterAssetInput } from "@breatic/core";
+export { StorageKeyRetiredError, type MediaReadState, type RegisterAssetInput } from "@breatic/core";
 
 /** The shared repository implementation of findByStudioAndHash. */
 export const findByStudioAndHash: typeof assetRepo.findByStudioAndHash = assetRepo.findByStudioAndHash;
@@ -20,8 +20,14 @@ export const findLiveByKeysInStudio: typeof assetRepo.findLiveByKeysInStudio = a
 export const findById: typeof assetRepo.findById = assetRepo.findById;
 /** The shared repository implementation of listProjectsReferencingStorageKey. */
 export const listProjectsReferencingStorageKey: typeof assetRepo.listProjectsReferencingStorageKey = assetRepo.listProjectsReferencingStorageKey;
-/** The shared repository implementation of fillMediaNumbers. */
-export const fillMediaNumbers: typeof assetRepo.fillMediaNumbers = assetRepo.fillMediaNumbers;
+/** The shared repository implementation of listProjectsKeepingStorageKey. */
+export const listProjectsKeepingStorageKey: typeof assetRepo.listProjectsKeepingStorageKey = assetRepo.listProjectsKeepingStorageKey;
+/** The shared repository implementation of askMediaReadNow. */
+export const askMediaReadNow: typeof assetRepo.askMediaReadNow = assetRepo.askMediaReadNow;
+/** The shared repository implementation of fillUnreadMedia. */
+export const fillUnreadMedia: typeof assetRepo.fillUnreadMedia = assetRepo.fillUnreadMedia;
+/** The shared repository implementation of settleMediaRead. */
+export const settleMediaRead: typeof assetRepo.settleMediaRead = assetRepo.settleMediaRead;
 /** The shared repository implementation of findLiveByStorageKey. */
 export const findLiveByStorageKey: typeof assetRepo.findLiveByStorageKey = assetRepo.findLiveByStorageKey;
 /** The shared repository implementation of registerWithDedup. */

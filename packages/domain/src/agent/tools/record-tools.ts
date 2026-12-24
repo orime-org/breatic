@@ -256,7 +256,7 @@ function turnPage(read: ConversationTurns, toTurn?: number): string {
     else turns.push({ index: m.turnIndex, text: `Turn ${String(m.turnIndex)} · ${m.createdAt}\n${line}` });
   }
   if (turns.length === 0) {
-    return `${head}\nNo turns to read in that range; it holds ${count(read.totalTurns, "turn")} that can be read.`;
+    return `${head}\nNo turns to read in that range; it holds ${count(read.totalTurns, "turn")}.`;
   }
   // Whole turns only, and at least one, so a turn longer than a page can still be read.
   const kept: typeof turns = [];

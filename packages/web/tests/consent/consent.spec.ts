@@ -218,13 +218,18 @@ const SETTLE_MS = 1500;
 test.describe('what leaves the app', () => {
   test('a build without the analytics variables sends nothing anywhere and offers no consent', { tag: NO_VENDORS_TAG }, async ({ page, context }) => {
     const outside = await prepare(context, { country: 'DE' });
+    // A picture the account stored is its own data, at an address our API gives the page (inner#1630).
+    const answers: string[] = [];
+    page.on('response', (r) => {
+      if (new URL(r.url()).pathname.startsWith('/api/')) void r.text().then((text) => answers.push(text), () => undefined);
+    });
     await page.goto('/studio');
     await page.getByRole('button', { name: 'Account' }).click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Cookie settings' })).toHaveCount(0);
     await page.waitForTimeout(SETTLE_MS);
     expect(await page.locator('#cc-main').count()).toBe(0);
-    expect(outside.map((r) => r.url())).toEqual([]);
+    expect(outside.map((r) => r.url()).filter((url) => !answers.some((text) => text.includes(url)))).toEqual([]);
   });
 
   test('a build without the analytics variables ships no analytics, ad or banner code', { tag: NO_VENDORS_TAG }, () => {

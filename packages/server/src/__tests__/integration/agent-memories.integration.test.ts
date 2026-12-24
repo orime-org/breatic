@@ -86,7 +86,7 @@ async function newConversation(userId: string, projectId: string): Promise<strin
   const conv = await conversationRepo.createConversation({
     userId: userId,
     projectId: projectId,
-    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    agentModel: "deepseek/deepseek-v4.1-flash-1214",
     sortOrder: 0,
     avatarColor: "red",
     role: { template: "general", prompt: "" },

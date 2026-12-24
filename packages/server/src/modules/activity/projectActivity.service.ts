@@ -23,8 +23,8 @@ import {
   decodeActivityCursor,
   type NewProjectActivity,
 } from "@breatic/core";
-import { appendProjectActivity } from "@breatic/domain";
-import type { ProjectActivityPage } from "@breatic/shared";
+import { appendProjectActivity, assetService, materialFacts } from "@breatic/domain";
+import type { ProjectActivityEntry, ProjectActivityPage } from "@breatic/shared";
 import { getActivityFeedPageLimits } from "@server/config/limits.js";
 
 const logger = createLogger("project-activity");
@@ -84,7 +84,36 @@ export async function listProjectActivities(
     rows.length > limit && last
       ? encodeActivityCursor(last.cursorAt, last.entry.id)
       : null;
-  return { items: page.map((row) => row.entry), nextCursor };
+  return { items: await withCovers(projectId, page.map((row) => row.entry)), nextCursor };
+}
+
+/**
+ * Give each video entry without a cover the one the ledger holds now: an entry
+ * is written once, when its file lands, and the cover may be made after it
+ * (inner#2379).
+ * @param projectId - The Project the entries belong to.
+ * @param entries - The entries of one page.
+ * @returns The entries, in order.
+ * @throws {unknown} When the Project is gone or the ledger cannot be read.
+ */
+async function withCovers(projectId: string, entries: readonly ProjectActivityEntry[]): Promise<ProjectActivityEntry[]> {
+  /**
+   * The video an entry shows without a cover.
+   * @param entry - The entry.
+   * @returns Its address, or undefined when it needs none.
+   */
+  const bareVideo = (entry: ProjectActivityEntry): string | undefined => {
+    const { payload } = entry;
+    return payload.kind === "video" && typeof payload.fileUrl === "string" && payload.thumbnailUrl === undefined ? payload.fileUrl : undefined;
+  };
+  const bare = entries.map(bareVideo).filter((url) => url !== undefined);
+  if (bare.length === 0) return [...entries];
+  const ledger = await materialFacts(await assetService.resolveOwnerStudioId(projectId), bare);
+  return entries.map((entry) => {
+    const facts = ledger.get(bareVideo(entry) ?? "") ?? "missing";
+    const thumbnailUrl = facts === "missing" ? null : facts.media.coverUrl;
+    return thumbnailUrl === null ? entry : { ...entry, payload: { ...entry.payload, thumbnailUrl } };
+  });
 }
 
 /**

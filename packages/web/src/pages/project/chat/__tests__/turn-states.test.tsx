@@ -27,7 +27,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       streamConfig: vi.fn(async () => ({
         heartbeatIntervalMs: 5000,
         attachmentMaxChars: 200_000,
-        attachmentMaxItems: 10,
+        attachmentMaxItems: 10, composerHistoryMaxMessages: 50,
         spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
         spaceListMaxItems: 200,
         spaceReadTimeoutMs: 20_000,
@@ -90,7 +90,7 @@ function openChatAnswers(messages: Array<Record<string, unknown>>): void {
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: [{ id: 'c-1' }],
     current: {
-      conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages,
       hasMore: false,
     },
@@ -142,7 +142,7 @@ beforeEach(() => {
   openChatAnswers([]);
   wire = stubRunWire();
   vi.mocked(chatApi.readConversation).mockImplementation(async () => ({
-    conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+    conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
     messages: stored,
     hasMore: false,
   }) as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
@@ -178,7 +178,7 @@ describe('sending a message', () => {
       conversation_id: 'c-1',
       attached_chips: [],
       time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      model: 'deepseek/deepseek-v4.1-flash-1017',
+      model: 'deepseek/deepseek-v4.1-flash-1214',
       spaces: [],
       spaces_total: 0,
     });

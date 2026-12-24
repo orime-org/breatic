@@ -851,7 +851,8 @@ chat.delete(
 /**
  * `GET /chat/stream-config` — the chat knobs a browser needs, from
  * `config/agent.yaml`: how often a stream says it is alive, how long the
- * attachments on one message may be and how many there may be, how many
+ * attachments on one message may be and how many there may be, how many sent
+ * messages the arrows in the chat box go back through (inner#1568), how many
  * Spaces and selected nodes one message may name, how much one read of Spaces
  * the Agent asked for may hold and how long each Space may take, and how often an open conversation list asks
  * which conversations are running (#1394). The browser checks
@@ -879,6 +880,7 @@ chat.get("/stream-config", (c) => {
       heartbeatIntervalMs: config.sse_heartbeat_interval_ms,
       attachmentMaxChars: config.attachment_max_chars,
       attachmentMaxItems: config.attachment_max_items,
+      composerHistoryMaxMessages: config.composer_history_max_messages,
       spaceReadMaxChars: config.space_read_max_chars,
       selectedNodesMaxItems: config.selected_nodes_max_items,
       spaceListMaxItems: config.space_list_max_items,

@@ -53,8 +53,9 @@ export function planConsolidation(request: ConsolidationRequest): ConsolidationP
   const { assembled, turns, target, currentTurn } = request;
   let remaining = assembled;
   let newWatermark: number | null = null;
-  // Oldest first and without a gap, so the watermark alone says which turns
-  // were taken: the ones at or below it.
+  // Oldest first, and the only turns missing are the ones the content review
+  // refused, which no fold is given (inner#2472). So the watermark alone says
+  // which turns were taken: every other turn at or below it.
   for (const turn of turns) {
     if (turn.turnIndex >= currentTurn) break;
     if (newWatermark !== null && remaining <= target) break;

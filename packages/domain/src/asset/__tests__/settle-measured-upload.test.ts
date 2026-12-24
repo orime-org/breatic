@@ -26,7 +26,8 @@ const h = vi.hoisted(() => ({
   applyIngestReport: vi.fn(),
   findGrantByKey: vi.fn(),
   completeTransferGrant: vi.fn(),
-  fillMediaNumbers: vi.fn(),
+  findLiveById: vi.fn(),
+  applyMediaRead: vi.fn(),
   emitNodeTaskCounts: vi.fn(),
   publishUploadEnded: vi.fn(),
 }));
@@ -42,8 +43,9 @@ vi.mock("@domain/asset/upload-grant.repo.js", async (importOriginal) => ({
 }));
 vi.mock("@domain/asset/asset.repo.js", async (importOriginal) => ({
   ...(await importOriginal<typeof assetRepoModule>()),
-  fillMediaNumbers: h.fillMediaNumbers,
+  findLiveById: h.findLiveById,
 }));
+vi.mock("@domain/asset/media-read-fill.service.js", () => ({ applyMediaRead: h.applyMediaRead }));
 // The node's counts event goes out through this module; the stream client is
 // never reached here.
 vi.mock("@domain/canvas-node/node-state-events.js", () => ({
@@ -115,7 +117,8 @@ beforeEach(() => {
   h.applyIngestReport.mockReset();
   h.findGrantByKey.mockReset().mockResolvedValue(grant());
   h.completeTransferGrant.mockReset().mockResolvedValue(true);
-  h.fillMediaNumbers.mockReset().mockResolvedValue(true);
+  h.findLiveById.mockReset().mockResolvedValue({ id: "asset-1", storageKey: KEY });
+  h.applyMediaRead.mockReset().mockResolvedValue(undefined);
   h.emitNodeTaskCounts.mockReset().mockResolvedValue(undefined);
   h.publishUploadEnded.mockReset().mockResolvedValue(undefined);
 });
@@ -248,16 +251,16 @@ describe("settleMeasuredUpload voids the grant for a refusal under its reason", 
 });
 
 describe("settleMeasuredUpload fills the media numbers a media-info message carries", () => {
-  it("registers first, then writes the numbers onto the row this upload wrote", async () => {
+  it("registers first, then applies the numbers to the row this upload wrote", async () => {
     h.findGrantByKey.mockResolvedValue(grant({ assetSource: "studio_avatar" }));
     h.applyIngestReport.mockResolvedValue(registered("registered"));
 
     await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT, media: MEDIA });
 
     expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({ ...REPORT, outcome: "completed" });
-    expect(h.fillMediaNumbers).toHaveBeenCalledExactlyOnceWith("asset-1", MEDIA);
+    expect(h.applyMediaRead).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, contentType: REPORT.contentType, media: MEDIA, cover: null });
     expect(h.applyIngestReport.mock.invocationCallOrder[0]!).toBeLessThan(
-      h.fillMediaNumbers.mock.invocationCallOrder[0]!,
+      h.applyMediaRead.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -269,16 +272,17 @@ describe("settleMeasuredUpload fills the media numbers a media-info message carr
 
     await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT, media: MEDIA });
 
-    expect(h.fillMediaNumbers).toHaveBeenCalledExactlyOnceWith("asset-1", MEDIA);
+    expect(h.applyMediaRead).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, contentType: REPORT.contentType, media: MEDIA, cover: null });
   });
 
-  it("leaves a row the studio already held alone", async () => {
+  it("applies them under the key of the row the studio already held the bytes as", async () => {
     h.findGrantByKey.mockResolvedValue(grant({ assetSource: "studio_avatar" }));
     h.applyIngestReport.mockResolvedValue(registered("registered", false));
+    h.findLiveById.mockResolvedValue({ id: "asset-1", storageKey: "image/standing.png" });
 
     await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT, media: MEDIA });
 
-    expect(h.fillMediaNumbers).not.toHaveBeenCalled();
+    expect(h.applyMediaRead).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ storageKey: "image/standing.png", media: MEDIA }));
   });
 });
 
@@ -319,11 +323,10 @@ describe("settleMeasuredUpload under redelivery", () => {
             if (failNext === "after") throw new Error("publish failed after commit");
             return registered(status);
           });
-          h.fillMediaNumbers.mockReset().mockImplementation(async (_id: string, numbers: unknown) => {
-            if (ledger.numbers !== null) return false;
-            ledger.numbers = numbers;
+          h.applyMediaRead.mockReset().mockImplementation(async ({ media }: { media: unknown }) => {
+            if (ledger.numbers !== null) return;
+            ledger.numbers = media;
             ledger.fills += 1;
-            return true;
           });
 
           // A delivery that threw is delivered again until it is processed.

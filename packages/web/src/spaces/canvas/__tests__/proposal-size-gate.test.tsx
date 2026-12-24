@@ -374,6 +374,18 @@ describe('an Agent proposal carrying the user\'s material enters this Project th
     expect(contentOf('Hero')).toBe(COPY);
   });
 
+  it('lands the node with what the ledger holds now, not what the proposal was written with (inner#2379)', async () => {
+    openAt('W');
+    const media = { coverUrl: 'https://cdn.example/image/2026-11-26/cover.png', width: 1920, height: 1080, duration: 12.5, mimeType: 'video/mp4', size: 4096 };
+    vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: { [OURS]: COPY }, media: { [COPY]: media } });
+    mount();
+    const proposal: CanvasProposal = { ...withMaterial(), nodes: [{ role: 'source', type: 'video', name: 'Film', material: OURS, materialMedia: { ...media, coverUrl: null, width: null, height: null, duration: null } }] };
+    act(() => useCanvasStore.getState().requestProposalPlacement({ card: 'call-1', spaceId: SID, proposal, kind: 'place', settle }));
+    await waitFor(() => expect(contentOf('Film')).toBe(COPY));
+    expect(canvasSpace.readCanvasGraph(PID, SID).nodes.find((n) => (n.data as { name?: string }).name === 'Film')?.data)
+      .toMatchObject({ coverUrl: media.coverUrl, duration: 12.5 });
+  });
+
   it('lands nothing and reports failed when paste is refused', async () => {
     const doc = openAt('W');
     vi.spyOn(canvasApi, 'paste').mockRejectedValue(new Error('offline'));

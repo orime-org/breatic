@@ -66,7 +66,7 @@ beforeEach(() => {
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
     heartbeatIntervalMs: 1000,
     attachmentMaxChars: 200_000,
-    attachmentMaxItems: 10,
+    attachmentMaxItems: 10, composerHistoryMaxMessages: 50,
     spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200,
     spaceReadTimeoutMs: 20_000,

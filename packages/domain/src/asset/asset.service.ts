@@ -48,6 +48,7 @@ import {
 } from "@breatic/core";
 import {
   registerWithDedup,
+  type MediaReadState,
   type RegisterAssetInput,
 } from "@domain/asset/asset.repo.js";
 import { t } from "@breatic/shared";
@@ -100,6 +101,8 @@ export async function resolveOwnerStudioId(projectId: string, tx?: DbTx): Promis
  * @param input.durationSeconds - Running time the media container read, if any.
  * @param input.coverAssetId - The cover row this one points at, set on the
  *   insert so a video is never readable without it.
+ * @param input.mediaRead - Whether its media is still to be read; absent when
+ *   no read is owed. A dedup hit keeps the existing row's.
  * @returns The asset entity, whether it was a dedup hit, and — only when the
  *   reclaim-queue insert failed — a `reclaimQueueFailed` flag (the
  *   registration itself still succeeded).
@@ -128,6 +131,7 @@ export async function register(input: {
   height?: number | null;
   durationSeconds?: number | null;
   coverAssetId?: string | null;
+  mediaRead?: MediaReadState;
 }): Promise<{
   asset: StudioAssetEntity;
   deduped: boolean;
@@ -154,6 +158,7 @@ export async function register(input: {
     height: input.height ?? null,
     durationSeconds: input.durationSeconds ?? null,
     coverAssetId: input.coverAssetId ?? null,
+    ...(input.mediaRead !== undefined && { mediaRead: input.mediaRead }),
     ...(input.generationTaskId !== undefined && {
       generationTaskId: input.generationTaskId,
     }),

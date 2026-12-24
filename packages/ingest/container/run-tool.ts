@@ -21,6 +21,11 @@ export interface ToolRun {
   input?: Uint8Array | ReadableStream<Uint8Array>;
   /** The tool writes its result to a file named in its arguments, so an empty stdout is its answer. */
   writesFile?: boolean;
+  /**
+   * No answer settles what the file holds, so a tool the system killed or
+   * could not start rejects: neither says anything about the file (inner#2379).
+   */
+  answersForFile?: boolean;
 }
 
 /**
@@ -34,13 +39,14 @@ export interface ToolRun {
  * @param run - Its output ceiling, its signal and its input.
  * @returns What it wrote, or null when it failed, was cut off or produced
  *   nothing without `writesFile`.
+ * @throws {Error} With `answersForFile`, when the system killed it or it could not start.
  */
 export async function runTool(
   program: string,
   args: string[],
   run: ToolRun,
 ): Promise<Buffer | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let inputBroke = false;
     const child = execFile(
       program,
@@ -52,19 +58,20 @@ export async function runTool(
           return;
         }
         if (error !== null) {
-          // The upload succeeds either way, so this is the only place the
-          // reason exists: without it a video with no cover and a video whose
-          // ffmpeg was killed look the same from outside. `signal` or an
-          // AbortError names a deadline the tool was cut off at, `code` a
-          // refusal it decided on its own, and neither is on the Worker's
-          // side of the wire.
+          // Written down here because the answer carries at most that the tool
+          // did not finish. `signal` SIGKILL is the system ending it, SIGTERM
+          // or an AbortError us cutting it off, `code` a refusal it decided on
+          // its own.
           console.error("media_tool_failed", {
             program,
             signal: error.signal ?? null,
             code: error.code ?? null,
             err: error.message,
           });
-          resolve(null);
+          // The kernel kills with SIGKILL when memory runs out; Node ends a
+          // tool of ours with SIGTERM.
+          if (run.answersForFile === true && (error.signal === "SIGKILL" || error.syscall?.startsWith("spawn") === true)) reject(error);
+          else resolve(null);
           return;
         }
         if (stdout.length === 0 && run.writesFile !== true) {

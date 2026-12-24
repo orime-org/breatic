@@ -505,7 +505,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
         { url: reader.url(config.upstreams[name]!, modelId), method: "GET", headers: { accept: "application/json" } },
         { replaySafe: true, deadlineAt: Date.now() + policy.timeoutMs, maxBodyBytes: Number.MAX_SAFE_INTEGER, idleMs: policy.timeoutMs },
       );
-      const window = reader.read(body);
+      const window = reader.read(body, config.llm.openrouter_backends[modelId]?.only);
       if (window === undefined) throw new Error("No endpoint of the model states a context length");
       Object.assign(entry, { window, freshUntil: Date.now() + policy.ttlMs, retryAfter: 0 });
     } catch {

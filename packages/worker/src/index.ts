@@ -184,6 +184,7 @@ import { startMiniToolDeliveryRecovery } from "@worker/handlers/mini-tool/delive
 import {
   COMMERCE_LOT_MIRROR_QUEUE,
   CREDIT_CHARGE_SWEEP_QUEUE,
+  MEDIA_READ_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
   RUN_STEP_SWEEP_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
@@ -199,6 +200,7 @@ import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-
 import { MEMBERSHIP_EXPIRY_REMINDER_QUEUE, runMembershipExpiryReminders } from "@worker/handlers/membership-expiry-reminder.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
+import { sweepMediaReads } from "@worker/handlers/media-read-sweep.js";
 import { startCompletionPullLoop } from "@worker/completions/pull-loop.js";
 import { routeCompletion, type WakeableJob } from "@worker/completions/route-completion.js";
 import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
@@ -276,6 +278,20 @@ export async function startWorker(): Promise<void> {
     { name: creditChargeSweepJob, data: {}, opts: defaultJobOpts() },
   ).catch((err: unknown) => {
     logger.error({ err }, "credit_charge_sweep_schedule_failed");
+  });
+
+  // Stored files whose size, length or cover no read has found yet (inner#2379).
+  const mediaReadSweepQueue = createQueue(MEDIA_READ_SWEEP_QUEUE);
+  const mediaReadSweep = createWorker<Record<string, never>>(MEDIA_READ_SWEEP_QUEUE, () => sweepMediaReads());
+  mediaReadSweep.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "media_read_sweep_failed");
+  });
+  void mediaReadSweepQueue.upsertJobScheduler(
+    MEDIA_READ_SWEEP_QUEUE,
+    { every: getWorkerConfig().media_read_sweep.interval_ms },
+    { name: MEDIA_READ_SWEEP_QUEUE, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "media_read_sweep_schedule_failed");
   });
 
   // The daily lot-mirror reconcile exists only where something is sold; a
@@ -686,6 +702,7 @@ export async function startWorker(): Promise<void> {
       () => deadlineSweep.close(),
       () => membershipExpiryReminder.close(),
       () => creditChargeSweep.close(),
+      () => mediaReadSweep.close(),
       () => lotMirror?.close() ?? Promise.resolve(),
       () => slotWaitSweep.close(),
       () => runStepSweep.close(),

@@ -107,21 +107,21 @@ describe("routing", () => {
 
 describe("the ids each vendor serves", () => {
   it("sends the hyphenated id Anthropic serves for a dotted version, and the dotted one to OpenRouter", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5")).body.model).toBe("claude-opus-5-5");
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6")).body.model).toBe("claude-opus-5-6");
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5")).body.model).toBe("anthropic/claude-opus-5.5");
+    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6")).body.model).toBe("anthropic/claude-opus-5.6");
   });
 
   it("leaves an Anthropic id that is already hyphenated as it is", async () => {
     expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-sonnet-4-6")).body.model).toBe("claude-sonnet-4-6");
   });
 
-  it("sends the name DeepSeek serves Flash 1017 under, and the pinned id to OpenRouter", async () => {
-    expect((await call({ DEEPSEEK_API_KEY: "k" }, "deepseek/deepseek-v4.1-flash-1017")).body.model).toBe("deepseek-flash");
+  it("sends the name DeepSeek serves Flash 1214 under, and the pinned id to OpenRouter", async () => {
+    expect((await call({ DEEPSEEK_API_KEY: "k" }, "deepseek/deepseek-v4.1-flash-1214")).body.model).toBe("deepseek-flash");
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ OPENROUTER_API_KEY: "or" }, "deepseek/deepseek-v4.1-flash-1017")).body.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+    expect((await call({ OPENROUTER_API_KEY: "or" }, "deepseek/deepseek-v4.1-flash-1214")).body.model).toBe("deepseek/deepseek-v4.1-flash-1214");
   });
 });
 
@@ -197,46 +197,46 @@ describe("what each route sends for thinking", () => {
   // inner#1650 measured DeepSeek Flash 1017 at `max` and Claude at `high`;
   // MiniMax M4 thinks at `high` for its comparison with DeepSeek (inner#2335).
   it.each([
-    ["deepseek/deepseek-v4.1-flash-1017", "max"],
-    ["anthropic/claude-opus-5.5", "high"],
+    ["deepseek/deepseek-v4.1-flash-1214", "max"],
+    ["anthropic/claude-opus-5.6", "high"],
     ["minimax/minimax-m4", "high"],
   ])("asks OpenRouter for %s to think at %s", async (model, effort) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: false })).body.reasoning).toEqual({ effort });
   });
 
   it("leaves the thinking field out for Claude not asked to think, directly and through OpenRouter", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF)).body.thinking).toBeUndefined();
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", OFF)).body.thinking).toBeUndefined();
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5", OFF)).body.reasoning).toBeUndefined();
+    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", OFF)).body.reasoning).toBeUndefined();
   });
 });
 
 describe("prompt caching", () => {
   it("asks Anthropic directly for automatic caching, with the one-hour lifetime when asked", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "5m" })).body.cache_control).toEqual({ type: "ephemeral" });
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "5m" })).body.cache_control).toEqual({ type: "ephemeral" });
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" })).body.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" })).body.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
   });
 
   it("asks OpenRouter for automatic caching on a Claude model", async () => {
-    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "5m" })).body.cache_control).toEqual({ type: "ephemeral" });
+    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "5m" })).body.cache_control).toEqual({ type: "ephemeral" });
   });
 
   it("sends nothing about caching for a model that caches a prefix on its own, or when not asked", async () => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, "deepseek/deepseek-v4-pro", { thinking: true, cache: "5m" })).body.cache_control).toBeUndefined();
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: false })).body.cache_control).toBeUndefined();
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: false })).body.cache_control).toBeUndefined();
   });
 
-  it.each(["anthropic/claude-opus-5.5", "deepseek/deepseek-v4-pro"])("pins a conversation through OpenRouter to one backend, %s", async (model) => {
+  it.each(["anthropic/claude-opus-5.6", "deepseek/deepseek-v4-pro"])("pins a conversation through OpenRouter to one backend, %s", async (model) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: "1h", session: "conv-1" })).body.session_id).toBe("conv-1");
   });
 
   it("sends no session id to a vendor reached directly", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h", session: "conv-1" })).body.session_id).toBeUndefined();
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h", session: "conv-1" })).body.session_id).toBeUndefined();
   });
 });
 
@@ -248,7 +248,7 @@ describe("the system prompt in parts", () => {
     (body.messages as { role: string }[]).filter((m) => m.role === "system");
 
   it("marks the end of the base prompt and of the project's memory when calling Anthropic directly", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.conversation },
@@ -256,7 +256,7 @@ describe("the system prompt in parts", () => {
   });
 
   it("marks the same two ends when reaching Claude through OpenRouter", async () => {
-    expect(systemMessages((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, PARTS)).body)).toEqual([
+    expect(systemMessages((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, PARTS)).body)).toEqual([
       { role: "system", content: [{ type: "text", text: PARTS.base, cache_control: ONE_HOUR }] },
       { role: "system", content: [{ type: "text", text: PARTS.project, cache_control: ONE_HOUR }] },
       { role: "system", content: [{ type: "text", text: PARTS.conversation }] },
@@ -264,14 +264,14 @@ describe("the system prompt in parts", () => {
   });
 
   it("sends only the base prompt, marked, when there is no memory", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, { base: PARTS.base })).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, { base: PARTS.base })).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
     ]);
   });
 
   it("goes from the marked base prompt straight to the conversation's memory when the project has none", async () => {
     const parts = { base: PARTS.base, conversation: PARTS.conversation };
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, parts)).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, parts)).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.conversation },
     ]);
@@ -284,7 +284,7 @@ describe("the system prompt in parts", () => {
   });
 
   it("sends the prompt whole, as one block, when the caller does not ask for caching", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF, PARTS)).body.system).toEqual([{ type: "text", text: WHOLE }]);
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", OFF, PARTS)).body.system).toEqual([{ type: "text", text: WHOLE }]);
   });
 });
 
@@ -293,7 +293,7 @@ describe("an Agent's role in the system prompt", () => {
   const ONE_HOUR = { type: "ephemeral", ttl: "1h" };
 
   it("sends the role after the project's memory and before the conversation's when the prompt goes in parts", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.role },
@@ -303,7 +303,7 @@ describe("an Agent's role in the system prompt", () => {
   });
 
   it("sends the role in the same place when the prompt goes whole", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF, PARTS)).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", OFF, PARTS)).body.system).toEqual([
       { type: "text", text: [PARTS.base, PARTS.project, PARTS.role, PARTS.conversation, PARTS.projectInstructions].join("\n\n") },
     ]);
   });
@@ -317,10 +317,10 @@ describe("the temperature a call asks for", () => {
   });
 
   it("is left out for Claude, directly and through OpenRouter", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", AT_ZERO)).body.temperature).toBeUndefined();
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", AT_ZERO)).body.temperature).toBeUndefined();
     await stopFakes(fakes);
     fakes = await startFakes();
-    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5", AT_ZERO)).body.temperature).toBeUndefined();
+    expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", AT_ZERO)).body.temperature).toBeUndefined();
   });
 });
 
@@ -345,7 +345,7 @@ describe("a thinking level the caller names", () => {
   });
 
   it("asks a route that takes no level for its own depth", async () => {
-    const req = await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: false, thinkingLevel: "low" });
+    const req = await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: false, thinkingLevel: "low" });
     expect(req.body).toMatchObject({ thinking: { type: "adaptive", display: "summarized" }, output_config: { effort: "high" } });
   });
 });
@@ -362,7 +362,7 @@ describe("the Project Instructions in the system prompt", () => {
     (body.messages as { role: string }[]).filter((m) => m.role === "system");
 
   it("sends them last and unmarked when calling Anthropic directly", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.conversation },
@@ -371,7 +371,7 @@ describe("the Project Instructions in the system prompt", () => {
   });
 
   it("sends them last and unmarked when reaching Claude through OpenRouter", async () => {
-    expect(systemMessages((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body)).toEqual([
+    expect(systemMessages((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body)).toEqual([
       { role: "system", content: [{ type: "text", text: PARTS.base, cache_control: ONE_HOUR }] },
       { role: "system", content: [{ type: "text", text: PARTS.project, cache_control: ONE_HOUR }] },
       { role: "system", content: [{ type: "text", text: PARTS.conversation }] },
@@ -380,7 +380,7 @@ describe("the Project Instructions in the system prompt", () => {
   });
 
   it("sends them right after the marked memory entries when there is no progress note", async () => {
-    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, { base: PARTS.base, project: PARTS.project, projectInstructions: INSTRUCTIONS })).body.system).toEqual([
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: "1h" }, { base: PARTS.base, project: PARTS.project, projectInstructions: INSTRUCTIONS })).body.system).toEqual([
       { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
       { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
       { type: "text", text: INSTRUCTIONS },
@@ -393,7 +393,7 @@ describe("the Project Instructions in the system prompt", () => {
   });
 
   it("ends the prompt sent whole with them when the caller does not ask for caching", async () => {
-    const body = (await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: false }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body;
+    const body = (await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.6", { thinking: true, cache: false }, { ...PARTS, projectInstructions: INSTRUCTIONS })).body;
     expect(body.system).toEqual([{ type: "text", text: `${PARTS.base}\n\n${PARTS.project}\n\n${PARTS.conversation}\n\n${INSTRUCTIONS}` }]);
   });
 });

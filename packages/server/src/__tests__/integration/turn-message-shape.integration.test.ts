@@ -93,7 +93,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 
 import type * as DomainModule from "@breatic/domain";
 import crypto from "node:crypto";
-import { FINISHED, FINISHED_ASKING_FOR_A_TOOL, saying } from "../helpers/model-double.js";
+import { FINISHED, FINISHED_ASKING_FOR_A_TOOL, finishing, saying } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
 import { TURNED_AWAY } from "@breatic/shared";
 import postgres from "postgres";
@@ -427,6 +427,11 @@ describe("how a turn's ending reads back when the conversation is reopened", () 
   it("carries the failed mark for a turn that failed before its first word", async () => {
     const parts = await replyReadBack([{ type: "error", error: new Error("provider down") }]);
     expect(parts).toEqual([{ type: "data-failed", data: {} }]);
+  });
+
+  it("carries why, for a turn the content filter ended (inner#2472)", async () => {
+    const parts = await replyReadBack([finishing("content-filter", 1)]);
+    expect(parts).toEqual([{ type: "data-failed", data: { reason: "content_blocked" } }]);
   });
 
   it("keeps a reply with no parts for a turn that finished having produced nothing", async () => {

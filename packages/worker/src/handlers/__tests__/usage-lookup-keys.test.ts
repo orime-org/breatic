@@ -40,7 +40,7 @@ const LOOKUP = { upstream: "openrouter", generationId: "gen-9" };
 const DATA = {
   lookup: LOOKUP,
   upstream: "openrouter",
-  model: "deepseek/deepseek-v4.1-flash-1017",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   operationKey: "turn:c1:4",
   feature: "chat_turn",
   source: "model",

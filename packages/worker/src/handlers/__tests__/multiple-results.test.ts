@@ -338,6 +338,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       updateGenerationCredits: h.updateGenerationCredits,
     },
     settleTaskForNode: h.settleTaskForNode,
+    materialFacts: async () => new Map(),
     assetService: { ...real.assetService, resolveOwnerStudioId: vi.fn(async () => "studio-1") },
     createUsageRecorder: vi.fn(() => ({ recordModelCall: vi.fn(), recordLookedUpCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 })),
     keysById: async (id: string | null) => (id === null ? null : { keys: { owner: "account", keyOf: () => "acct-key" } }),

@@ -14,7 +14,7 @@ import type * as DomainModule from "@breatic/domain";
 
 const ACCOUNT_KEY = "sk-or-v1-account-key-never-stored";
 const ACCOUNT = { owner: "account" as const, keyOf: (upstream: string) => (upstream === "openrouter" ? ACCOUNT_KEY : undefined) };
-const MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 const h = vi.hoisted(() => ({
   generateTextRetry: vi.fn(),

@@ -10,6 +10,7 @@
  * | `GET /workflows/{id}` | the instance's status, with its output once complete; 404 when it does not exist or is past retention |
  * | `POST /workflows/{id}/terminate` | terminate it; an instance that already ended or never existed answers 200 |
  * | `POST /workflows/ft` | create the ft_ instance for a link under an upload ticket |
+ * | `POST /media-measures` | create the md_ instance that reads a stored object's media again (inner#2379) |
  *
  * The id names its Workflow by its prefix, and is computed from the work's
  * key, so the routes keep no state. Nothing restarts an instance: an errored
@@ -22,17 +23,19 @@ import {
   verifyUploadTicket,
   workflowInstanceId,
   type MediaLimits,
+  type MediaMeasureStart,
 } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { TaskNotEndedError } from "@ingest/workflows/steps.js";
+import type { MediaMeasureParams } from "@ingest/workflows/media-measure.js";
 import type { BackgroundTasks } from "@ingest/platform/types.js";
 
 /** `/workflows/{id}`. */
-export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})$/;
+export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:up|ft|pk|md)_[0-9a-f]{40})$/;
 /** `/workflows/{id}/terminate`. */
-export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})\/terminate$/;
+export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:up|ft|pk|md)_[0-9a-f]{40})\/terminate$/;
 
 /**
  * `GET /workflows/{id}`.
@@ -159,6 +162,38 @@ export async function startFetchInstance(
   };
   try {
     await tasks.create(instanceId, "ft", params);
+  } catch (err) {
+    return createRefused(err, { storageKey, instanceId });
+  }
+  return Response.json({ instanceId }, { status: 202 });
+}
+
+/**
+ * `POST /media-measures`: create the md_ instance that reads a stored object's
+ * media again (inner#2379). The key and the due time name it, so the same
+ * request meets the first instance and the next due time starts another.
+ * @param request - Our service's request.
+ * @param env - The bindings.
+ * @param tasks - The background tasks.
+ * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
+ *   platform refused the create.
+ */
+export async function startMediaMeasureInstance(request: Request, env: Env, tasks: BackgroundTasks): Promise<Response> {
+  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const body = (await request.json<Partial<Record<keyof MediaMeasureStart, unknown>>>().catch(() => null)) ?? {};
+  const { storageKey, contentType, coverKey, dueAt, budgetMs } = body;
+  if (typeof storageKey !== "string" || storageKey === "") return new Response("storageKey is required", { status: 400 });
+  if (typeof contentType !== "string" || contentType === "") return new Response("contentType is required", { status: 400 });
+  if (typeof dueAt !== "number" || !Number.isFinite(dueAt)) return new Response("dueAt is required", { status: 400 });
+  if (!isBudget(budgetMs)) return new Response("budgetMs is required", { status: 400 });
+  const instanceId = await workflowInstanceId("md", `${storageKey}:${dueAt}`);
+  try {
+    await tasks.create(instanceId, "md", {
+      storageKey,
+      contentType,
+      budgetMs,
+      ...(typeof coverKey === "string" && { coverKey }),
+    } satisfies MediaMeasureParams);
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
   }

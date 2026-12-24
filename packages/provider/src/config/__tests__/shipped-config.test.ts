@@ -12,7 +12,7 @@ import { catalog, ROOT, shipped, yaml, directKeys } from "./shipped.js";
 
 describe("the shipped provider configuration", () => {
   it.each([
-    ["deepseek/deepseek-v4.1-flash-1017", "deepseek"],
+    ["deepseek/deepseek-v4.1-flash-1214", "deepseek"],
     ["minimax/minimax-m4", "minimax"],
   ])("holds the open-weight model %s to its maker's own OpenRouter backend, never another's quantized one (inner#2345)", (model, maker) => {
     expect(parseProviderConfig(shipped()).llm.openrouter_backends[model]).toEqual({ only: [maker], allow_fallbacks: false });
@@ -98,8 +98,8 @@ describe("the shipped provider configuration", () => {
     expect(upstreams[0]!.upstream).toBe("openrouter");
   });
 
-  it("asks DeepSeek for Flash 1017 as deepseek-flash, as the vendorId before provider did (acceptance 6)", () => {
-    expect(shipped().llm?.vendor_ids?.["deepseek/deepseek-v4.1-flash-1017"]).toEqual({ deepseek: "deepseek-flash" });
+  it("asks DeepSeek for Flash 1214 as deepseek-flash, as the vendorId before provider did (acceptance 6)", () => {
+    expect(shipped().llm?.vendor_ids?.["deepseek/deepseek-v4.1-flash-1214"]).toEqual({ deepseek: "deepseek-flash" });
   });
 
   it("routes each direct vendor first and OpenRouter after it, and reads understanding through Google first, OpenRouter after it", () => {

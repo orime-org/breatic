@@ -75,14 +75,14 @@ const { runWithContext } = await import("@breatic/core");
 describe("a turn and the model the user picked", () => {
   it("is assembled on that model and records it in its reply", async () => {
     await runWithContext({ userId: "u1", conversationId: "c1", projectId: "p1" }, async () => {
-      const turn = await new MainAgent().chat("hello", undefined, [], undefined, {}, "anthropic/claude-opus-5.5");
+      const turn = await new MainAgent().chat("hello", undefined, [], undefined, {}, "anthropic/claude-opus-5.6");
       for await (const _chunk of turn) {
         // read to the end
       }
     });
 
-    expect(buildAgentConfig).toHaveBeenCalledWith(expect.objectContaining({ modelId: "anthropic/claude-opus-5.5" }));
+    expect(buildAgentConfig).toHaveBeenCalledWith(expect.objectContaining({ modelId: "anthropic/claude-opus-5.6" }));
     const reply = addMessage.mock.calls.find((call) => call[1].role === "assistant") as unknown[] | undefined;
-    expect(reply?.[2]).toMatchObject({ modelId: "anthropic/claude-opus-5.5" });
+    expect(reply?.[2]).toMatchObject({ modelId: "anthropic/claude-opus-5.6" });
   });
 });

@@ -170,14 +170,16 @@ export const openrouter: Vendor = {
       return pictures;
     },
     // It keeps a conversation on one endpoint (a call's `session`), so the window a turn can count on is the smallest
-    // `context_length` among the model's endpoints, not the model-level figure (inner#1567).
+    // `context_length` among the endpoints it may use, not the model-level figure (inner#1567): those of the backends
+    // the model is held to, by a tag that is the backend's name alone or before a slash, or every one (inner#2464).
     contextWindow: {
       url: (decl, modelId) => `${decl.base_url}/models/${modelId}/endpoints`,
-      read(body) {
+      read(body, only) {
         const list = endpointListSchema.safeParse(body);
         if (!list.success) return undefined;
         const lengths = list.data.data.endpoints.flatMap((endpoint) => {
-          const value = (endpoint as { context_length?: unknown } | null)?.context_length;
+          const { tag, context_length: value } = (endpoint ?? {}) as { tag?: unknown; context_length?: unknown };
+          if (only !== undefined && !only.some((backend) => tag === backend || String(tag).startsWith(`${backend}/`))) return [];
           return typeof value === "number" && Number.isFinite(value) && value > 0 ? [value] : [];
         });
         return lengths.length === 0 ? undefined : Math.min(...lengths);

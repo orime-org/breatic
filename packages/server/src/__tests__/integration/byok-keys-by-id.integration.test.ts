@@ -193,11 +193,11 @@ describe("a paused Agent segment's key row", () => {
     await messageRepo.addMessage(
       conversation!.id,
       { role: "assistant", parts: [{ type: "tool", toolCallId, toolName: "ask_user", input: { questions: [] }, status: "awaiting" }], turnIndex: 1 } as never,
-      { messages: [], prefixHash: "h", turnTokens: 0, endTokens: 0, modelId: "deepseek/deepseek-v4.1-flash-1017", servedUpstream: "openrouter", keyId: "key-row-1" },
+      { messages: [], prefixHash: "h", turnTokens: 0, endTokens: 0, modelId: "deepseek/deepseek-v4.1-flash-1214", servedUpstream: "openrouter", keyId: "key-row-1" },
     );
 
     expect(await messageRepo.getReplyRun(conversation!.id, toolCallId)).toEqual({
-      modelId: "deepseek/deepseek-v4.1-flash-1017",
+      modelId: "deepseek/deepseek-v4.1-flash-1214",
       servedUpstream: "openrouter",
       keyId: "key-row-1",
     });

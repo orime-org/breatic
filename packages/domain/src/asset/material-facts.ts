@@ -4,10 +4,10 @@
 /**
  * What the registration behind a material address says (inner#1315).
  *
- * An agent's proposal hands the user's material over by address. Whether an
- * address is ours, belongs to this studio and is still live, and what numbers
- * a node holding it lands with, are all answered by the ledger row registered
- * under the key that address names.
+ * An agent's proposal, a paste, a run's hand-over and the activity list name
+ * files by address (inner#2379). Whether an address is ours, belongs to this
+ * studio and is still live, and what numbers a node holding it lands with, are
+ * all answered by the ledger row registered under the key that address names.
  */
 
 import { getStorageAdapter } from "@breatic/core";
@@ -31,13 +31,15 @@ export interface MaterialFacts {
 export type MaterialTable = ReadonlyMap<string, MaterialFacts | "missing">;
 
 /**
- * Read the registration behind each address, for one studio.
+ * Read the registration behind each address, for one studio, as it stands now.
  *
  * An address that is not ours is left out without asking the ledger; one whose
  * key has no live row in this studio is marked missing. A video carries its cover,
- * the way an upload settles one onto its node.
+ * the way an upload settles one onto its node. A record written earlier may lack
+ * what a late read has found since (inner#2379), so whoever hands such a record
+ * on reads this first.
  * @param studioId - The studio the material must belong to.
- * @param urls - The addresses a proposal names.
+ * @param urls - The addresses.
  * @returns What each address that is this studio's holds.
  * @throws {unknown} When the ledger or the storage configuration cannot be read.
  */

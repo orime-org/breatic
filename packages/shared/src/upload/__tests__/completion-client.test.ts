@@ -22,6 +22,7 @@ import {
   cancelPageReadAtIngest,
   pullCompletionsAtIngest,
   startFetchAtIngest,
+  startMediaMeasureAtIngest,
   startMediaReadAtIngest,
   startPageReadAtIngest,
   startUploadFinishAtIngest,
@@ -218,6 +219,21 @@ describe('startFetchAtIngest', () => {
 
     const init = mockedRequest.mock.calls[0]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).not.toHaveProperty('stepOutput');
+  });
+});
+
+// inner#2379: our worker asks for one more read of an asset whose media could not be read.
+describe('startMediaMeasureAtIngest', () => {
+  it('posts the object, its cover key, the due time and the budget with the secret', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+    const asked = { storageKey: 'video/1.mp4', contentType: 'video/mp4', coverKey: 'video/1_cover.png', dueAt: 1_790_000_000_000, budgetMs: 7_200_000 };
+
+    await startMediaMeasureAtIngest(BASE, SECRET, asked);
+
+    const [url, init] = mockedRequest.mock.calls[0]!;
+    expect(url).toBe(`${BASE}/media-measures`);
+    expect(new Headers(init.headers).get('x-ingest-secret')).toBe(SECRET);
+    expect(JSON.parse(String(init.body))).toEqual(asked);
   });
 });
 

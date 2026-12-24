@@ -119,11 +119,20 @@ describe("the size an uploaded source is filed at", () => {
     try {
       const url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/crop.mkv`;
       const report = readProbeOutput((await run("ffprobe", probeArgs(url, "object"))).stdout);
-      const filed = await uploadProbeReport(report, url, true, new AbortController().signal);
+      const filed = await uploadProbeReport(report, url, new AbortController().signal);
       expect(pickMediaMetadata(filed)).toMatchObject({ width: 156, height: 94 });
     } finally {
       server.close();
     }
+  });
+
+  it("decodes the first frame on one thread, as the cover cut does (inner#2379)", async () => {
+    const path = join(dir, "crop.mkv");
+    const report = readProbeOutput((await run("ffprobe", probeArgs(path, "own-file"))).stdout);
+    const asked: string[] = [];
+    await withDecodedDisplay(report, path, "own-file", async (program, args) => { asked.push([program, ...args].join(" ")); return null; });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^ffmpeg .*-threads 1 -i /u);
   });
 
   it("logs a failed first-frame decode and files the source at its probed size", async () => {

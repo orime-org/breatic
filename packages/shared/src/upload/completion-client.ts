@@ -114,6 +114,35 @@ export async function startFetchAtIngest(baseUrl: string, secret: string, reques
   );
 }
 
+/** One more read of a stored object whose media could not be read when it was stored (inner#2379). */
+export interface MediaMeasureStart {
+  storageKey: string;
+  /** The type the ledger holds. */
+  contentType: string;
+  /** Where a video's cover goes. */
+  coverKey?: string;
+  /** The due time this read was claimed at, in epoch ms: it names the instance with the key. */
+  dueAt: number;
+  /** The budget (`default_budget_ms`, inner#1367) the read is held to from its own start. */
+  budgetMs: number;
+}
+
+/**
+ * Create the md_ instance that reads a stored object's media again.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The object and the due time.
+ * @returns Nothing, once the instance exists.
+ * @throws {UploadHttpError} When the Worker refused the request or the platform the create.
+ */
+export async function startMediaMeasureAtIngest(baseUrl: string, secret: string, request: MediaMeasureStart): Promise<void> {
+  await tellWorker(
+    `${baseUrl}/media-measures`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
+    { replaySafe: true },
+  );
+}
+
 /** A Workflows instance's state as the status route answers it. */
 export type WorkflowInstanceReading =
   | { found: false }

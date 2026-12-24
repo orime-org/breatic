@@ -227,6 +227,39 @@ export interface ReplayedRow {
 }
 
 /**
+ * Whether a reply ended because the model's content review refused it.
+ * @param parts - The reply's parts.
+ * @returns True when it did.
+ * @throws {never} Never.
+ */
+export function endedRefused(parts: readonly MessagePart[]): boolean {
+  return parts.some((part) => part.type === "failed" && part.reason === "content_blocked");
+}
+
+/**
+ * The turns with a reply the content review refused (inner#2472).
+ * @param rows - Stored messages.
+ * @returns Their turn indexes.
+ * @throws {never} Never.
+ */
+function refusedTurnsOf(rows: ReadonlyArray<Pick<ReplayRow, "turnIndex" | "parts">>): Set<number> {
+  return new Set(rows.flatMap((row) => (endedRefused(row.parts ?? []) ? [row.turnIndex] : [])));
+}
+
+/**
+ * Stored messages without the turns the content review refused, whole
+ * (inner#2472): sent again, what was refused would have every later request
+ * refused too. The user still sees them.
+ * @param rows - Stored messages.
+ * @returns The rest, in order.
+ * @throws {never} Never.
+ */
+export function withoutRefusedTurns<Row extends Pick<ReplayRow, "turnIndex" | "parts">>(rows: readonly Row[]): Row[] {
+  const refused = refusedTurnsOf(rows);
+  return rows.filter((row) => !refused.has(row.turnIndex));
+}
+
+/**
  * Read only validated durable JPEG facts, without importing legacy URLs.
  * @param rows - Stored conversation rows.
  * @returns Their prepared picture facts in row order.
@@ -411,14 +444,15 @@ function withEveryCallAnswered(messages: readonly ModelMessage[]): ModelMessage[
 
 /**
  * Each document as the conversation last read it (inner#2258): the newest
- * read of a document replaces the ones before it, whole or in part.
+ * read of a document replaces the ones before it, whole or in part. A read in
+ * a turn the content review refused is one the conversation no longer holds.
  * @param rows - Stored messages, oldest first, as they are replayed.
  * @returns The documents, one per Space.
  * @throws {never} Never.
  */
 export function readDocumentsOf(rows: readonly ReplayRow[]): ReadDocument[] {
   const last = new Map<string, ReadDocument>();
-  for (const row of rows) {
+  for (const row of withoutRefusedTurns(rows)) {
     if (row.role !== "assistant") continue;
     // Only this field is read: a row whose other fields would not parse still holds what was read.
     const kept = replyForModel.pick({ readDocuments: true }).safeParse(row.forModel);
@@ -540,13 +574,17 @@ export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly Re
 }
 
 /**
- * Each canvas as the conversation last read it (inner#2039).
+ * Each canvas as the conversation last read it (inner#2039). Of a turn the
+ * content review refused, its reads do not count, and its proposals do: the
+ * user may have pressed their cards (inner#2472).
  * @param rows - Stored messages, oldest first, as they are replayed.
  * @returns The canvases, one per Space.
  * @throws {never} Never.
  */
 export function readCanvasesOf(rows: readonly ReplayRow[]): ReadCanvas[] {
-  return rows.flatMap(canvasEventsOf).reduce<ReadCanvas[]>(
+  const refused = refusedTurnsOf(rows);
+  const events = rows.flatMap((row) => canvasEventsOf(row).filter((event) => "proposed" in event || !refused.has(row.turnIndex)));
+  return events.reduce<ReadCanvas[]>(
     (canvases, event) => ("reads" in event ? withCanvasReads(canvases, event.reads) : withoutProposed(canvases, event.proposed)),
     [],
   );

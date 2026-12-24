@@ -1930,9 +1930,9 @@ describe("a video, whose cover comes back with the rest of the answer", () => {
     expect(settled).toMatchObject({ width: 1920, height: 1080, duration: 12.5 });
   });
 
-  // Cutting a frame is best-effort: a video holding no decodable frame, and a
-  // container that timed out, both reach here the same way. Neither may cost
-  // the user the upload.
+  // A report carries no cover for a video holding no decodable frame, and for
+  // one whose read failed, which its row is then read again for. Neither may
+  // cost the user the upload.
   it("settles the video without a cover when the answer carried none", async () => {
     const seed = await seedEditor();
     const nodeId = crypto.randomUUID();

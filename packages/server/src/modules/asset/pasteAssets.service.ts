@@ -19,9 +19,9 @@
  * a pair's cover is not (inner#2171 design §5.1).
  */
 
-import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService } from "@breatic/core";
+import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService, type MediaReadState, type AssetWithMediaRead } from "@breatic/core";
 import { assetNameFromUrl, type CanvasPasteAnswer, type NodeMediaFields, type PasteHistoryItem, type PastePair, type StudioAssetEntity } from "@breatic/shared";
-import { assetRepo, assetService, ingestReportService, materialFacts, nodeHistoryService } from "@breatic/domain";
+import { assetRepo, assetService, ingestReportService, materialFacts, mediaReadService, nodeHistoryService } from "@breatic/domain";
 
 import { assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 
@@ -37,8 +37,20 @@ export interface PasteInput {
 /** One address the target Studio does not hold yet, and how it is filed. */
 interface Miss {
   address: string;
-  source: StudioAssetEntity;
+  source: AssetWithMediaRead;
   as: "upload" | "cover";
+}
+
+/**
+ * What a file filed here owes a read of its media (inner#2379): what its
+ * source row does, and a film filed without the cover its source row has owes
+ * one, which files it.
+ * @param mediaRead - The source row's own state.
+ * @param coverLeftOut - Whether it is filed without the cover its source row has.
+ * @returns The state its row starts in.
+ */
+function mediaReadIn(mediaRead: MediaReadState, coverLeftOut: boolean): MediaReadState {
+  return coverLeftOut && mediaRead.dueAt === null && mediaRead.attempts === 0 ? mediaReadService.owedMediaRead() : mediaRead;
 }
 
 /**
@@ -65,14 +77,14 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   );
 
   // Cover rows found under a video's key, by the cover's own key.
-  const covers = new Map<string, StudioAssetEntity>();
+  const covers = new Map<string, AssetWithMediaRead>();
 
   /**
    * The live row an address names, from any Studio.
    * @param address - A storage address.
    * @returns The row, or null.
    */
-  const sourceOf = (address: string): StudioAssetEntity | null => {
+  const sourceOf = (address: string): AssetWithMediaRead | null => {
     const key = storage.keyFromUrl(address);
     if (key === null) return null;
     return found.get(key)?.asset ?? covers.get(key) ?? null;
@@ -83,7 +95,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   // The cover row in the target Studio for each cover address that has one.
   const coverRows = new Map<string, StudioAssetEntity>();
   // Each video's source row and its hit in the target Studio, if any.
-  const videos: Array<{ pair: PastePair; video: StudioAssetEntity; hit: StudioAssetEntity | null }> = [];
+  const videos: Array<{ pair: PastePair; video: AssetWithMediaRead; hit: StudioAssetEntity | null }> = [];
   const pairs = [...input.pairs];
   const paired = new Set(pairs.flatMap((pair) => [pair.url, pair.cover]));
   for (const address of new Set(input.urls)) {
@@ -143,6 +155,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
    * @param batch - Each address and its source row, with the cover a video points at, filed in the same insert.
    */
   const file = async (batch: ReadonlyArray<Miss & { coverAssetId?: string }>): Promise<void> => {
+    const shown = await assetRepo.findCoversOf(batch.map(({ source }) => source));
     const filed = await assetRepo.registerManyWithDedup(studioId, batch.map(({ source, as, coverAssetId }) => ({
       producedByUserId: input.userId,
       contentHash: source.contentHash,
@@ -155,6 +168,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
       width: source.width,
       height: source.height,
       durationSeconds: source.durationSeconds,
+      mediaRead: mediaReadIn(source.mediaRead, coverAssetId === undefined && shown.has(source.id)),
       ...(coverAssetId !== undefined && { coverAssetId }),
     })));
     batch.forEach(({ address, as }, at) => {

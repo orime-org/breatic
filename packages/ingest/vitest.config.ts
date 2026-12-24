@@ -94,7 +94,7 @@ const workers = defineConfig({
           WEB_READER: { className: "WebReaderContainer", useSQLite: true },
           COMPLETIONS: { className: "CompletionOutbox", useSQLite: true },
         },
-        // Four Workflows and a test probe. The Workflows' routes and runs are
+        // The Workflows and a test probe. The Workflows' routes and runs are
         // tested against stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
         // these real ones make every other test's environment complete, and
         // with the probe they show what the platform does with the calls the
@@ -103,6 +103,7 @@ const workers = defineConfig({
           UPLOAD_FINISH_WORKFLOW: { name: "upload-finish", className: "UploadFinishWorkflow" },
           FETCH_WORKFLOW: { name: "fetch", className: "FetchWorkflow" },
           PEAKS_WORKFLOW: { name: "peaks", className: "PeaksWorkflow" },
+          MEDIA_MEASURE_WORKFLOW: { name: "media-measure", className: "MediaMeasureWorkflow" },
           PROBE_WORKFLOW: { name: "probe", className: "ProbeWorkflow" },
         },
         // Values, kept apart from what any deployment holds: an assertion

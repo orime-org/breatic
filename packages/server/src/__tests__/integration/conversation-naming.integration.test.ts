@@ -14,7 +14,7 @@
  */
 
 import { initConfiguredProvider } from "@breatic/integration-tests/provider";
-import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, inject, vi } from "vitest";
 
 // The SDK is stubbed. These tests POST to /chat/message, which runs a turn and
 // reaches `streamText`; without this they would need a key and would talk to a
@@ -22,15 +22,18 @@ import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
 // 替身在**模型**那一层。后端出口是 `createUIMessageStream`，`streamText` 的
 // 结果经 `toUIMessageStream()` 变成上线的协议 —— 把整个 `ai` 换掉，那段转换
 // 连同 `createUIMessageStream` 一起没了，而给会话取名这条路要跑到底正要经过它。
+/** Whether the content filter ends every reply this case asks for. */
+const model = vi.hoisted(() => ({ filters: false }));
+
 vi.mock("@breatic/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof DomainModule>();
-  const { modelProducing, saying } = await import("../helpers/model-double.js");
+  const { finishing, modelProducing, saying } = await import("../helpers/model-double.js");
   return {
     ...actual,
     // A plain copy: the bundle's namespace object has fixed getters, which
     // `vi.spyOn(repo, "getConversation")` below cannot replace.
     conversationRepo: { ...actual.conversationRepo },
-    provider: (await import("../helpers/fake-provider.js")).fakeProvider(() => modelProducing(() => saying("hi"))),
+    provider: (await import("../helpers/fake-provider.js")).fakeProvider(() => modelProducing(() => (model.filters ? [finishing("content-filter", 1)] : saying("hi")))),
   };
 });
 
@@ -305,6 +308,39 @@ describe("A conversation takes its name from the first thing said in it", () => 
 
     expect(named).toBeDefined();
     expect(named!.data['title']).toBe("name this conversation");
+  });
+});
+
+describe("a conversation whose first turn the content filter ended (inner#2472)", () => {
+  afterEach(() => {
+    model.filters = false;
+  });
+
+  it("gives up the name it took from that turn, and takes the next message's", async () => {
+    const { projectId, cookie } = await seedProject();
+    const conversationId = await openAndGetId(projectId, cookie);
+
+    model.filters = true;
+    await say("refused ".repeat(40), projectId, conversationId, cookie);
+    expect(await storedTitle(conversationId)).toBeNull();
+
+    model.filters = false;
+    await say("something else", projectId, conversationId, cookie);
+    expect(await storedTitle(conversationId)).toBe("something else");
+  });
+
+  it("keeps a name another turn gave it, and one its owner chose", async () => {
+    const { projectId, cookie } = await seedProject();
+    const conversationId = await openAndGetId(projectId, cookie);
+
+    await say("the first thing", projectId, conversationId, cookie);
+    model.filters = true;
+    await say("refused later", projectId, conversationId, cookie);
+    expect(await storedTitle(conversationId)).toBe("the first thing");
+
+    await sql`UPDATE conversations SET title = 'Storyboard notes' WHERE id = ${conversationId}`;
+    await say("refused again", projectId, conversationId, cookie);
+    expect(await storedTitle(conversationId)).toBe("Storyboard notes");
   });
 });
 
