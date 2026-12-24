@@ -4257,7 +4257,7 @@
       "openAria": "Ouvrir {name}",
       "rowActions": "Afficher, renommer, verrouiller ou supprimer cet espace",
       "status": {
-        "editing": "En cours de modification"
+        "editing": "En édition"
       },
       "action": {
         "view": "Afficher",

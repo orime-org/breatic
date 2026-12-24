@@ -90,6 +90,8 @@ const MARKS: Readonly<Record<string, readonly Mark[]>> = {
     { found: /\p{Script=Arabic}\s*[,;?]|[,;?]\s*\p{Script=Arabic}/u, write: "the Arabic mark" },
     // Between Arabic words the slash a path starts with moves to the path's other end.
     { found: /(?<![^\s(])\/[a-z]/u, write: "\\u200e before the slash" },
+    // A number after a Latin word joins it across the comma, and the two change places.
+    { found: /[A-Za-z][)\]]?\u060C(?!\u200F)\s*\d/u, write: "\\u200f after the comma" },
   ],
   th: [{ found: /[\u0E00-\u0E7F]\s*,/u, write: "a space" }],
 };

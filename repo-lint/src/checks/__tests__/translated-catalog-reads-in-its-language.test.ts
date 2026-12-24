@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { translatedCatalogReadsInItsLanguage } from "#repo-lint/checks/translated-catalog-reads-in-its-language";
 import { fakeContext } from "#repo-lint/__tests__/fake-context";
@@ -847,5 +850,63 @@ describe("an address of ours in Arabic (inner#2466)", () => {
 
   it("asks it of no other language", () => {
     expect(texts({ de: { a: "Adresse: /studio/{slug}" }, ru: { a: "Адрес: /studio/{slug}" }, th: { a: "ที่อยู่ /studio/{slug}" }, "zh-CN": { a: "地址 /studio/{slug}" } })).toEqual([]);
+  });
+});
+
+describe("a Latin word, an Arabic comma and a number (inner#2466)", () => {
+  it("reports the three without a right-to-left mark between them, which swap on screen", () => {
+    expect(
+      texts({
+        ar: {
+          word: "دقة 4K، 5 مستويات",
+          bracket: "بدقة (HDR)، 21 لقطة",
+          square: "بدقة [HDR]، 21 لقطة",
+          spaces: "بدقة HDR،  21 لقطة",
+          second: "بدقة HDR، صوت وMP4، 5 لقطات بصيغة PNG، 7 مراجع",
+          tag: "بدقة <b>HDR</b>، 21 لقطة",
+          branch: "{kind, select, image {بدقة HDR، 21 لقطة} other {لقطة}}",
+        },
+        "model-catalog/ar": { descriptions: { model: "حتى 8K، 11 مرجعًا" } },
+      }),
+    ).toEqual([
+      "ar word",
+      "ar bracket",
+      "ar square",
+      "ar spaces",
+      "ar second",
+      "ar tag",
+      "ar branch",
+      "model-catalog/ar descriptions.model",
+    ]);
+  });
+
+  it("tells what to write", () => {
+    const messages = run({ ar: { size: "دقة 4K، 5 مستويات" } }).map(({ message }) => message);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/^size .*(?:u200f|U\+200F|right-to-left mark)/i);
+  });
+
+  it("leaves the text alone once the mark is there, and any other comma", () => {
+    expect(
+      texts({
+        ar: {
+          after: "دقة 4K،\u200f 5 مستويات",
+          bracket: "بدقة (HDR)،\u200f 21 لقطة",
+          words: "بدقة HDR، صوت ستيريو",
+          arabic: "تعديلات سريعة، 13 مرجعًا",
+          numbers: "المقاسات 720، 1080",
+          latin: "4K، HDR، MP4",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("the model descriptions that hold the three carry the mark", () => {
+    const catalog = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../locales/model-catalog/ar.json"), "utf8")) as {
+      descriptions: Record<string, string>;
+    };
+    for (const model of ["gpt-image-2.6-sunburst-text-to-image", "nano-banana-3-edit", "kling-v4.0-text-to-video"]) {
+      expect.soft(catalog.descriptions[model], model).toMatch(/[A-Za-z]،\u200f ?\d/);
+    }
   });
 });
