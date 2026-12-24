@@ -13,7 +13,7 @@
  * cover with the video it belongs to.
  */
 
-import { isStoredObjectUrl, nodeMediaEntries, nodeMediaOf, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
+import { isStoredObjectUrl, missingNodeMedia, nodeMediaOf, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
 
 import type { SnapshotNode } from '@web/data/yjs/canvas-space';
 import { validDraft, validResultCells } from '@web/data/yjs/node-view';
@@ -133,8 +133,9 @@ export function replaceAddresses(
 
 /**
  * Give each copy the media fields it lacks from what the target Studio's
- * ledger holds for its content (inner#1537): a document block carries only
- * the address. A field the copy already has is its own and stays.
+ * ledger holds for the files it names (inner#1537): a document block carries
+ * only the address, and a copy taken before its file was read carries nulls
+ * (inner#2379). A field the copy already has is its own and stays.
  * @param nodes - The copies, their addresses already mapped.
  * @param media - The target Studio's ledger, by address.
  * @returns The copies with the missing fields filled.
@@ -143,15 +144,7 @@ export function fillMissingMedia(
   nodes: ReadonlyArray<SnapshotNode>,
   media: Readonly<Record<string, NodeMediaFields>>,
 ): SnapshotNode[] {
-  return nodes.map((node) => {
-    const held = typeof node.data.content === 'string' ? media[node.data.content] : undefined;
-    if (held === undefined) return node;
-    const data = { ...node.data };
-    for (const [key, value] of nodeMediaEntries(held)) {
-      if (value !== null && !(key in data)) data[key] = value;
-    }
-    return { ...node, data };
-  });
+  return nodes.map((node) => ({ ...node, data: { ...node.data, ...Object.fromEntries(missingNodeMedia(node.data, (address) => media[address])) } }));
 }
 
 /**

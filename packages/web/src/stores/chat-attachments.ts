@@ -60,6 +60,20 @@ export type TrayNotice =
 interface TrayState {
   /** The list above the box in each conversation, keyed by conversation. */
   byConversation: Record<string, TrayItem[]>;
+  /**
+   * The lists out of the box while it shows something else (inner#1568), by
+   * conversation and then by what each belongs to.
+   */
+  asideByConversation: Record<string, Record<string, TrayItem[]>>;
+}
+
+/**
+ * The items an update reload can carry: a reload stops an upload.
+ * @param items - A list.
+ * @returns The ready ones.
+ */
+function carriable(items: readonly TrayItem[]): TrayItem[] {
+  return items.filter((item) => item.status === 'ready' && item.chip !== undefined);
 }
 
 /**
@@ -71,7 +85,7 @@ function carriedAcrossUpdate(): Record<string, TrayItem[]> {
   const saved = keepAcrossUpdate('attachments', () => {
     const ready: Record<string, TrayItem[]> = {};
     for (const [conversationId, items] of Object.entries(useStore.getState().byConversation)) {
-      const kept = items.filter((item) => item.status === 'ready' && item.chip !== undefined);
+      const kept = carriable(items);
       if (kept.length > 0) ready[conversationId] = kept;
     }
     return ready;
@@ -82,10 +96,38 @@ function carriedAcrossUpdate(): Record<string, TrayItem[]> {
   );
 }
 
-const useStore = create<TrayState>(() => ({ byConversation: carriedAcrossUpdate() }));
+/**
+ * The same for the lists out of the box.
+ * @returns Each conversation's carried lists; empty when none.
+ */
+function asideAcrossUpdate(): TrayState['asideByConversation'] {
+  const saved = keepAcrossUpdate('attachmentsAside', () =>
+    Object.fromEntries(
+      Object.entries(useStore.getState().asideByConversation).map(([conversationId, lists]) => [
+        conversationId,
+        Object.fromEntries(Object.entries(lists).map(([place, items]) => [place, carriable(items)])),
+      ]),
+    ),
+  );
+  return (saved ?? {}) as TrayState['asideByConversation'];
+}
+
+const useStore = create<TrayState>(() => ({
+  byConversation: carriedAcrossUpdate(),
+  asideByConversation: asideAcrossUpdate(),
+}));
 
 /** Nothing attached; one array, so whoever reads it keeps its identity. */
 export const NO_ATTACHMENTS: readonly TrayItem[] = [];
+
+/**
+ * An item that went out before, back above the box as it went.
+ * @param chip - What was sent for it.
+ * @returns The item.
+ */
+export function readyItem(chip: ChatAttachedChip): TrayItem {
+  return { id: chip.id, name: chip.name, type: chip.type, status: 'ready', chip };
+}
 
 /**
  * The chips of the items that have one, in order.
@@ -158,7 +200,28 @@ function add(conversationId: string, batch: readonly TrayItem[], limits: Attachm
 }
 
 /**
- * Change one item that is still in the list.
+ * Whether an item is the one an upload or extraction is for.
+ * @param id - The item the upload is for.
+ * @returns The check; an item brought back under the same id is ready already.
+ */
+function awaiting(id: string): (item: TrayItem) => boolean {
+  return (item) => item.id === id && item.status === 'uploading';
+}
+
+/**
+ * The list an item is uploading in: above the box, or out of it.
+ * @param conversationId - The conversation.
+ * @param id - The item.
+ * @returns The list, or undefined when the item is in none.
+ */
+function listAwaiting(conversationId: string, id: string): readonly TrayItem[] | undefined {
+  const { asideByConversation } = useStore.getState();
+  const lists = [trayOf(conversationId), ...Object.values(asideByConversation[conversationId] ?? {})];
+  return lists.find((items) => items.some(awaiting(id)));
+}
+
+/**
+ * Change one item that is still uploading, in whichever list it is.
  *
  * An item removed while its upload was on its way, or a conversation
  * forgotten meanwhile, has nothing to change: the result is dropped.
@@ -168,12 +231,21 @@ function add(conversationId: string, batch: readonly TrayItem[], limits: Attachm
  * @returns False when the item is no longer there.
  */
 function update(conversationId: string, id: string, change: (item: TrayItem) => TrayItem): boolean {
-  const current = useStore.getState().byConversation[conversationId];
-  if (!current?.some((item) => item.id === id)) return false;
-  write(
-    conversationId,
-    current.map((item) => (item.id === id ? change(item) : item)),
-  );
+  const list = listAwaiting(conversationId, id);
+  if (list === undefined) return false;
+  const next = list.map((item) => (awaiting(id)(item) ? change(item) : item));
+  if (list === trayOf(conversationId)) {
+    write(conversationId, next);
+    return true;
+  }
+  useStore.setState((s) => ({
+    asideByConversation: {
+      ...s.asideByConversation,
+      [conversationId]: Object.fromEntries(
+        Object.entries(s.asideByConversation[conversationId] ?? {}).map(([place, items]) => [place, items === list ? next : items]),
+      ),
+    },
+  }));
   return true;
 }
 
@@ -194,7 +266,7 @@ function settle(
   chip: ChatAttachedChip,
   limits: AttachmentLimits,
 ): 'ready' | 'too_long' | 'gone' {
-  const withChip = trayOf(conversationId).map((item) => (item.id === id ? { ...item, chip } : item));
+  const withChip = (listAwaiting(conversationId, id) ?? []).map((item) => (item.id === id ? { ...item, chip } : item));
   if (fits(withChip, limits)) {
     return update(conversationId, id, (item) => ({ ...item, status: 'ready', chip }))
       ? 'ready'
@@ -257,14 +329,54 @@ function removeSent(conversationId: string, sent: readonly ChatAttachedChip[]): 
 }
 
 /**
+ * Put another list above the box, keeping the one that was there.
+ * @param conversationId - The conversation.
+ * @param from - What the list above the box is kept as; null to let it go.
+ * @param to - The list to show, when it is kept.
+ * @param fallback - What to show when it is not.
+ */
+function exchange(conversationId: string, from: string | null, to: string, fallback: TrayItem[]): void {
+  useStore.setState((s) => {
+    const { [to]: back, ...others } = s.asideByConversation[conversationId] ?? {};
+    const shown = s.byConversation[conversationId] ?? [];
+    return {
+      byConversation: { ...s.byConversation, [conversationId]: back ?? fallback },
+      asideByConversation: { ...s.asideByConversation, [conversationId]: from === null ? others : { ...others, [from]: shown } },
+    };
+  });
+}
+
+/**
+ * Put a kept list back above the box, ahead of what is there, and let every
+ * other kept one go.
+ * @param conversationId - The conversation.
+ * @param place - What the list was kept as.
+ */
+function bringBack(conversationId: string, place: string): void {
+  const aside = useStore.getState().asideByConversation[conversationId];
+  if (aside === undefined) return;
+  const back = aside[place] ?? [];
+  const present = new Set(back.map((item) => item.id));
+  const late = trayOf(conversationId).filter((item) => !present.has(item.id));
+  useStore.setState((s) => {
+    const { [conversationId]: _gone, ...asideByConversation } = s.asideByConversation;
+    return { asideByConversation, byConversation: { ...s.byConversation, [conversationId]: [...back, ...late] } };
+  });
+}
+
+/**
  * Drop whole lists: the conversations were deleted, or their project left.
  * @param conversationIds - The conversations.
  */
 function forget(conversationIds: readonly string[]): void {
   useStore.setState((s) => {
     const byConversation = { ...s.byConversation };
-    for (const id of conversationIds) delete byConversation[id];
-    return { byConversation };
+    const asideByConversation = { ...s.asideByConversation };
+    for (const id of conversationIds) {
+      delete byConversation[id];
+      delete asideByConversation[id];
+    }
+    return { byConversation, asideByConversation };
   });
 }
 
@@ -335,6 +447,8 @@ export const chatAttachments = {
   fail,
   remove,
   removeSent,
+  exchange,
+  bringBack,
   forget,
   sendable,
   say,

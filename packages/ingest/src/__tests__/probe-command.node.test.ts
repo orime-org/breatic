@@ -176,6 +176,14 @@ describe("what ffprobe is asked", () => {
 });
 
 describe("what ffmpeg is asked for the cover", () => {
+  // Every decoding thread holds frames of its own, and an 8K film's do not fit
+  // the media container's 1 GiB together (inner#2379).
+  it("decodes on one thread", () => {
+    const args = coverArgs(URL_FOR_KEY);
+
+    expect(args.slice(0, args.indexOf("-i")).join(" ")).toContain("-threads 1");
+  });
+
   it("writes one PNG frame to stdout", () => {
     const args = coverArgs(URL_FOR_KEY);
 

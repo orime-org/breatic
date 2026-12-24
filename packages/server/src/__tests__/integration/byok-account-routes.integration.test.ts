@@ -57,7 +57,7 @@ const OPENROUTER_MODEL = "nano-banana-2";
 /** A media model bound on WaveSpeed alone. */
 const WAVESPEED_ONLY = "ideogram-v3-quality";
 /** A language model of `config/provider/llm.yaml`. */
-const LLM_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const LLM_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /** The media bindings the upstream list is drawn from. */
 const MEDIA_CONFIG = resolve(MONOREPO_ROOT, "config/provider/media");

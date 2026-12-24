@@ -290,6 +290,34 @@ describe("assertBindsCatalog", () => {
     expect(problems[0]).toContain("7");
   });
 
+  describe("a value spelled by another param (inner#2467)", () => {
+    const sized = (values: Record<string, Record<string, string>>, param = "duration"): MediaBinding[] =>
+      [bind("reseller", 2, { params: { aspect_ratio: { field: "size", values_by: { param, values } } } })];
+    const WHOLE = { "5": { "16:9": "a", "9:16": "b" }, "10": { "16:9": "c", "9:16": "d" } };
+
+    it("passes a table holding every pair of values, and counts the param that picks it as bound", () => {
+      expect(catalogProblems(sized(WHOLE))).toEqual([]);
+    });
+
+    it("reports each pair the table leaves out, which would send our own spelling", () => {
+      const problems = catalogProblems(sized({ "5": WHOLE["5"], "10": { "16:9": "c" } }));
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('"9:16"');
+      expect(problems[0]).toContain('"10"');
+    });
+
+    it("needs no entry for the absent value, which is not sent", () => {
+      const bindings = [bind("reseller", 2, { params: { aspect_ratio: { field: "size", absent_value: "9:16", values_by: { param: "duration", values: { "5": { "16:9": "a" }, "10": { "16:9": "c" } } } } } })];
+      expect(catalogProblems(bindings)).toEqual([]);
+    });
+
+    it("reports a value either param does not offer, and a param the model does not have", () => {
+      expect(catalogProblems(sized({ ...WHOLE, "7": WHOLE["5"] })).join()).toContain('"7"');
+      expect(catalogProblems(sized({ ...WHOLE, "5": { ...WHOLE["5"], "1:1": "e" } })).join()).toContain('"1:1"');
+      expect(catalogProblems(sized(WHOLE, "resolution")).join()).toContain('"resolution"');
+    });
+  });
+
   it("reports an absent_value the param does not offer", () => {
     const problems = catalogProblems([bind("reseller", 2, { params: { aspect_ratio: { field: "aspect_ratio", absent_value: "1:1" } }, drops: { duration: "*" } })]);
     expect(problems).toHaveLength(1);

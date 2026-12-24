@@ -578,6 +578,7 @@ beforeAll(async () => {
     },
     // A canvas run: no 3D part picture is refused here.
     settleSceneLook: async () => undefined,
+    publishEvent: async () => undefined,
   });
 
 

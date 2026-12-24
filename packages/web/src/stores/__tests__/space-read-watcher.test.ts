@@ -159,7 +159,7 @@ beforeEach(() => {
   running.awaiting_read_ids = [];
   vi.mocked(apiGet).mockClear();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: 600_000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
+    heartbeatIntervalMs: 600_000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
   });
   vi.spyOn(chatApi, 'readConversation').mockImplementation(async (id: string) => page(history(id)));
@@ -856,6 +856,19 @@ describe('a page in the background', () => {
 });
 
 describe('an answer that resumes a turn', () => {
+  it('tells whoever listens as well when the request broke off after it was sent', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }));
+    const resumed: string[] = [];
+    const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));
+    try {
+      await openPage();
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(resumed).toEqual(['c-1']));
+    } finally {
+      stop();
+    }
+  });
+
   it('tells whoever listens which conversation it resumed', async () => {
     const resumed: string[] = [];
     const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));

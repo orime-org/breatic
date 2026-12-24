@@ -67,7 +67,7 @@ const agentConfigSchema = z.object({
   // provider it lands on as an empty id, and `deepseek/` reaches DeepSeek as
   // an empty id too once that key is set, because a direct route strips the
   // prefix it matched.
-  default_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1017"),
+  default_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1214"),
   /**
    * The models the user can pick in the chat panel, in the order shown
    * (#1363). A conversation with no pick of its own is answered by
@@ -79,12 +79,12 @@ const agentConfigSchema = z.object({
     .min(1)
     .refine((models) => new Set(models.map((m) => m.id)).size === models.length, "a model is listed twice")
     .default([
-      { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" },
+      { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" },
       { id: "minimax/minimax-m4", name: "MiniMax M4" },
-      { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
-      { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" },
+      { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
+      { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
     ]),
-  consolidation_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1017"),
+  consolidation_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1214"),
   /**
    * How long a cached prompt prefix lives, for the providers that cache only
    * when asked (Claude). Writes cost 1.25x the input price at 5m and 2x at 1h;
@@ -123,6 +123,8 @@ const agentConfigSchema = z.object({
    * lands on whole turns.
    */
   message_page_size: z.number().int().positive().default(30),
+  /** How many sent messages the up arrow in the chat box goes back through (inner#1568). */
+  composer_history_max_messages: z.number().int().positive().default(50),
   /**
    * How often the chat stream says it is still alive, in milliseconds.
    *
@@ -248,8 +250,8 @@ const agentConfigSchema = z.object({
   fold_trigger_tokens: z.number().int().positive().default(750000),
   /**
    * The main model's context window when the model directory cannot say, in
-   * tokens: the smallest window among the providers that serve the default
-   * model.
+   * tokens: a round figure just under the window of the backend the default
+   * model is held to.
    */
   context_window_fallback_tokens: z.number().int().positive().default(1000000),
   /**

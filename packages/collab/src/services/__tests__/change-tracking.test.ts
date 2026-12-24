@@ -34,6 +34,7 @@ import {
   type RejectionTrap,
 } from "../../__tests__/helpers/live-hocuspocus.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
   beginStore,
   commitStore,
@@ -109,6 +110,33 @@ describe("noticing a change", () => {
 
     expect(hasUnsavedContent(DOC)).toBe(true);
     client.close();
+  });
+
+  it("tells the upgrade a load makes from an edit, and still stores it (inner#2379)", async () => {
+    const document = new Y.Doc();
+    await createChangeTrackingExtension().afterLoadDocument({ documentName: DOC, document });
+
+    document.transact(() => document.getMap("meta").set("format", 2), ON_LOAD_UPGRADE_ORIGIN);
+
+    expect(hasUnsavedContent(DOC)).toBe(true);
+    expect(beginStore(DOC).onlySystem).toBe(true);
+    document.getText("body").insert(0, "typed by a person");
+    expect(beginStore(DOC).onlySystem).toBe(false);
+  });
+
+  it("stores an update relayed from another instance without calling it an edit, which that instance does (inner#2379)", async () => {
+    const [there, here] = [new Y.Doc(), new Y.Doc()];
+    await createChangeTrackingExtension().afterLoadDocument({ documentName: DOC, document: here });
+    // As @hocuspocus/extension-redis applies it: the origin it had there is gone.
+    there.on("update", (update: Uint8Array) => Y.applyUpdate(here, update, { source: "redis" }));
+
+    there.transact(() => there.getMap("meta").set("format", 2), ON_LOAD_UPGRADE_ORIGIN);
+    there.getText("body").insert(0, "typed on the other instance");
+
+    expect(hasUnsavedContent(DOC)).toBe(true);
+    expect(beginStore(DOC).onlySystem).toBe(true);
+    here.getText("body").insert(0, "typed here");
+    expect(beginStore(DOC).onlySystem).toBe(false);
   });
 
   it("still counts when a higher-priority extension aborts the onChange chain", async () => {

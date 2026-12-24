@@ -19,7 +19,8 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   return {
     ...actual,
     chatApi: {
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10,
+        composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       updateConversation: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       listConversations: vi.fn(),
       readConversation: vi.fn(),
       createConversation: vi.fn(),
-      models: vi.fn(async () => ({ models: [{ id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' }], lastUsed: 'deepseek/deepseek-v4.1-flash-1017' })),
+      models: vi.fn(async () => ({ models: [{ id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' }], lastUsed: 'deepseek/deepseek-v4.1-flash-1214' })),
       setModel: vi.fn(),
       agentStatus: vi.fn(),
       sync: vi.fn(),
@@ -176,7 +177,7 @@ function chatOpensWith(texts: string[]): void {
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: [{ id: 'c1' }],
     current: {
-      conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages: texts.map((text, i) => ({
         id: `m${i}`,
         role: i % 2 === 0 ? 'user' : 'assistant',
@@ -209,7 +210,8 @@ describe('ChatPanel', () => {
     wire = stubRunWire();
     chatOpensWith([]);
     answerRunRoutes();
-    vi.mocked(chatApi.streamConfig).mockResolvedValue({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 });
+    vi.mocked(chatApi.streamConfig).mockResolvedValue({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10,
+      composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 });
   });
 
   afterEach(() => {
@@ -470,7 +472,7 @@ describe('ChatPanel', () => {
             res({
               conversations: [{ id: CONV }],
               hasMoreConversations: false,
-              current: { conversation: { id: CONV, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
+              current: { conversation: { id: CONV, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
             } as never);
         }),
     );
@@ -503,7 +505,7 @@ describe('ChatPanel', () => {
             res({
               conversations: [{ id: CONV }],
               hasMoreConversations: false,
-              current: { conversation: { id: CONV, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
+              current: { conversation: { id: CONV, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
             } as never);
         }),
     );
@@ -582,7 +584,7 @@ describe('ChatPanel', () => {
     vi.mocked(chatApi.openChat).mockResolvedValue({
       conversations: [{ id: 'c1' }],
       current: {
-        conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+        conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
         messages: [
           { id: 'm0', role: 'user', parts: [{ type: 'text', text: 'who is in the cast?' }], metadata: { turnIndex: 1, ts: '2026-08-11T00:00:00Z' } },
           {
@@ -620,7 +622,7 @@ describe('a conversation longer than one page', () => {
     vi.mocked(chatApi.openChat).mockResolvedValue({
       conversations: [{ id: 'c1' }],
       current: {
-        conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+        conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
         messages: [
           {
             id: 'm1',
@@ -722,7 +724,7 @@ describe('a failure about a row in the list', () => {
   function opens(): void {
     vi.mocked(chatApi.openChat).mockResolvedValue({
       conversations: [{ id: 'c-1', title: 'one' }],
-      current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
+      current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
       hasMoreConversations: false,
     } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   }
@@ -754,7 +756,7 @@ describe('a failure about a row in the list', () => {
             res({
               conversations: [{ id: 'c-1', title: 'one' }],
               current: {
-                conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+                conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
                 messages: [],
                 hasMore: false,
               },

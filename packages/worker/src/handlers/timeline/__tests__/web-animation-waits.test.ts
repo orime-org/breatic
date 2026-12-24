@@ -49,7 +49,7 @@ vi.mock("@breatic/core", () => {
   const getTimelineConfig = () => ({
     web_animation: {
       viewports: { "16:9": { width: 1920, height: 1080 }, "9:16": { width: 1080, height: 1920 }, "1:1": { width: 1080, height: 1080 } },
-      model: "deepseek/deepseek-v4.1-flash-1017",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       max_tokens: 32_000,
       call_timeout_ms: 300_000,
       max_package_bytes: 5_000_000,
@@ -126,7 +126,7 @@ const ENDS_AT = DEADLINE + 2 * 300_000 + GRACE;
 const FINAL_CHECK = ENDS_AT - LEAD;
 const EXECUTION_ID = "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f";
 const PLAN = {
-  model: "deepseek/deepseek-v4.1-flash-1017",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   candidates: [
     { upstream: "deepseek", kind: "anthropic", baseUrl: "https://api.deepseek.com/anthropic", vendorModel: "deepseek-v4.1-flash", keyEnv: "DEEPSEEK_API_KEY" },
   ],

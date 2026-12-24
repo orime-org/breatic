@@ -69,8 +69,10 @@ export function routeListener(routes: Record<string, ContainerRoute>): (req: Inc
         if (!answered) sendAnswer(res, answer);
         else await answer.body?.cancel();
       } catch (err) {
-        console.error("container_route_failed", { path, err: err instanceof Error ? err.message : String(err) });
-        if (!answered) res.writeHead(500).end();
+        const reason = err instanceof Error ? err.message : String(err);
+        console.error("container_route_failed", { path, err: reason });
+        // The Worker writes the reason down beside the status; only it reads this answer.
+        if (!answered) res.writeHead(500, { "content-type": "text/plain; charset=utf-8" }).end(reason);
       }
     })();
   };

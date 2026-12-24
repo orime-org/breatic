@@ -13,9 +13,9 @@ import { softDeleteConversation } from "@server/modules/conversation/conversatio
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
+import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t, wordsForTitle } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
-import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError, type DbTx } from "@breatic/core";
+import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
 import type {
   AgentModelChoice,
@@ -230,6 +230,24 @@ export async function titleForTurn(
   // between the read above and this write. The repository decides in one
   // statement and says which; deciding here would leave the same gap again.
   return conversationRepo.nameIfUnnamed(conversationId, named);
+}
+
+/**
+ * Take back the name a conversation got from a turn the model's content
+ * review refused (inner#2472): the name goes out with every request. A name
+ * from anywhere else stays, and the next message names the conversation.
+ * @param conversationId - The conversation.
+ * @param turnIndex - The refused turn.
+ */
+export async function dropTitleOfTurn(conversationId: string, turnIndex: number): Promise<void> {
+  const { messages } = await messageRepo.getTurns(conversationId, { fromTurn: turnIndex, toTurn: turnIndex });
+  const parts = messages.find((message) => message.role === "user")?.parts ?? [];
+  const said = wordsForTitle(
+    parts.flatMap((part) => (part.type === "attachment" ? [part.chip] : [])),
+    parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(""),
+  );
+  const named = titleFromMessage(said, getAgentConfig().conversation_title_max_chars);
+  if (named !== null) await conversationRepo.dropTitle(conversationId, named);
 }
 
 /** What the new-Agent dialog chose; each may be left out (inner#2250). */
@@ -753,13 +771,17 @@ export async function listChatModels(userId: string): Promise<{ models: AgentMod
 
 /**
  * The model the deployment lists by this id, or the refusal the user reads.
+ * The page offers only listed models, so one that is not comes from a page
+ * opened before the model was taken off: the refusal is marked as a shape one,
+ * and the page asks its user to reload when a newer build is live, else reads
+ * the list again (inner#2461).
  * @param model - The model id the client sent.
  * @returns It.
- * @throws {ValidationError} When the deployment does not list it.
+ * @throws {RequestShapeError} When the deployment does not list it.
  */
 function assertListed(model: string): AgentModelChoice {
   const found = listedModel(model);
-  if (found === undefined) throw new ValidationError(t("server.chat.model_unavailable"));
+  if (found === undefined) throw new RequestShapeError(t("server.chat.model_unavailable"));
   return found;
 }
 
@@ -774,7 +796,7 @@ function assertListed(model: string): AgentModelChoice {
  * @param projectId - The Project the request claims to be in.
  * @param model - The model id.
  * @returns The conversation as it now stands.
- * @throws {ValidationError} When the deployment does not list the model.
+ * @throws {RequestShapeError} When the deployment does not list the model.
  * @throws {NotFoundError} When the conversation is missing, deleted, someone else's or in another Project.
  * @throws {ForbiddenError} When the user may only read the Project.
  */
@@ -804,7 +826,7 @@ export async function setConversationModel(
  * @param userId - The user.
  * @param requested - The model the page sent; absent from a page that predates the picker.
  * @returns The model id.
- * @throws {ValidationError} When the page sent a model the deployment no longer lists.
+ * @throws {RequestShapeError} When the page sent a model the deployment no longer lists.
  */
 export async function modelForMessage(
   conversation: ConversationEntity,

@@ -208,7 +208,7 @@ export { redactSessionError, type RedactedSessionError } from "@core/infra/sessi
 export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
 export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
 export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers } from "@core/auth/account-consumers.js";
-export type { AccountConsumerInput, AccountConsumer, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
+export type { AccountConsumerInput, AccountConsumer, AccountStopCause, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
 // ── Shared auth kernel (collab + server share these) ──────────────
@@ -228,7 +228,8 @@ export * as projectMembersRepo from "@core/auth/projectMembers.repo.js";
 export * as projectsRepo from "@core/project/projects.repo.js";
 export * as projectAssetReferenceService from "@core/asset/project-asset-reference.service.js";
 export * as assetRepo from "@core/asset/asset.repo.js";
-export { StorageKeyRetiredError, type RegisterAssetInput } from "@core/asset/asset.repo.js";
+export { inList } from "@core/db/in-list.js";
+export { StorageKeyRetiredError, type MediaReadState, type RegisterAssetInput, type AssetWithMediaRead } from "@core/asset/asset.repo.js";
 export * as projectEditsRepo from "@core/project/project-edits.repo.js";
 export { announceExecutionChange } from "@core/timeline/execution-change.js";
 export { announceSpaceTasksVersion } from "@core/infra/space-tasks-version.js";

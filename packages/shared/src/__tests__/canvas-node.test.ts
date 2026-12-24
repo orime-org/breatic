@@ -23,6 +23,7 @@ import type {
   CanvasNodeFields,
   NodeTaskCountsEvent,
   NodeEvent,
+  AssetMediaEvent,
   SceneLookPictureEvent,
 } from "../types/canvas-node.js";
 
@@ -271,15 +272,15 @@ describe("CanvasNodeFields", () => {
 // ── NodeEvent alias ────────────────────────────────────────────────
 
 describe("NodeEvent", () => {
-  // A node's task counts, and a 3D part picture stored after upload
-  // (inner#1693). `type` stays on the wire so a consumer reading a stream it
+  // A node's task counts, a 3D part picture stored after upload
+  // (inner#1693), and a stored file's media read late (inner#2379). `type` stays on the wire so a consumer reading a stream it
   // does not recognise says so instead of guessing.
   it("is the union of the events collab consumes", () => {
-    expectTypeOf<NodeEvent>().toEqualTypeOf<NodeTaskCountsEvent | SceneLookPictureEvent>();
+    expectTypeOf<NodeEvent>().toEqualTypeOf<NodeTaskCountsEvent | SceneLookPictureEvent | AssetMediaEvent>();
   });
 
   it("discriminates on type", () => {
-    expectTypeOf<NodeEvent["type"]>().toEqualTypeOf<"node-task-counts" | "scene-look-picture">();
+    expectTypeOf<NodeEvent["type"]>().toEqualTypeOf<"node-task-counts" | "scene-look-picture" | "asset-media">();
   });
 
   it("accepts a NodeTaskCountsEvent as NodeEvent", () => {

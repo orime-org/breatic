@@ -46,7 +46,7 @@ const consolidationInput = vi.fn(async () => ({
 // answers, so an implementation that writes a number in cannot pass.
 const OUTPUT_CEILING = 4242;
 const ATTEMPTS = 3;
-const CONSOLIDATION_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const CONSOLIDATION_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 vi.mock("@breatic/core", async (importOriginal) => {
   const { coreMock } = await import("../helpers/mock-core.js");
@@ -64,7 +64,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
       memory_progress_max_chars: 2000,
       consolidation_entries_max_chars: 60000,
       consolidation_model: CONSOLIDATION_MODEL,
-      default_model: "anthropic/claude-opus-5.5",
+      default_model: "anthropic/claude-opus-5.6",
     }),
   };
 });
@@ -253,7 +253,7 @@ describe("a consolidation that works", () => {
     await consolidate();
 
     expect(llm.prepare).toHaveBeenCalledWith(CONSOLIDATION_MODEL, expect.anything(), undefined, expect.objectContaining({ owner: "deployment" }));
-    expect(llm.prepare).not.toHaveBeenCalledWith("anthropic/claude-opus-5.5", expect.anything());
+    expect(llm.prepare).not.toHaveBeenCalledWith("anthropic/claude-opus-5.6", expect.anything());
     expect(chargeOnce.mock.calls[0]?.[2]).toMatchObject({ model: CONSOLIDATION_MODEL, provider: "openrouter" });
   });
 

@@ -16,7 +16,7 @@ import { useEditor } from '@tiptap/react';
 import * as React from 'react';
 import { getLocale, t as sharedT } from '@breatic/shared';
 import { Fragment, Slice, type Schema } from '@tiptap/pm/model';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { EditorState, Selection, TextSelection } from '@tiptap/pm/state';
 
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
@@ -24,6 +24,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { includesIgnoringCase } from '@web/lib/text-case';
 import { AttachmentKindIcon } from '@web/pages/project/chat/AttachmentChip';
 import { attachmentLabel } from '@web/pages/project/chat/attachment-label';
+import type { BrowseDirection } from '@web/pages/project/chat/browse-sent';
 import { chatReferenceContent } from '@web/pages/project/chat/chat-reference';
 import { ATTACHMENTS_CHANGED_META, composerExtensions } from '@web/pages/project/chat/composer-extensions';
 import { draftContent, draftOf } from '@web/pages/project/chat/composer-draft';
@@ -46,6 +47,11 @@ export interface ComposerEditorInput {
   onChange: (next: string) => void;
   /** Enter without Shift, outside an IME composition and with no `@` list open. */
   onEnter: () => void;
+  /**
+   * An arrow leaving the box's first or last line. False leaves the key to the
+   * caret; `shown` is called just before the draft and the tray change.
+   */
+  onBrowse: (direction: BrowseDirection, shown: () => void) => boolean;
   /** Called with pasted files. */
   onPasteFiles: (files: File[]) => void;
   /** Called with the payload of the canvas's own clipboard text pasted into the box. */
@@ -83,6 +89,10 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
     locale: null,
   });
 
+  // Which way the draft about to come in was brought back, so the caret lands
+  // where the same arrow goes on from; null for any other write.
+  const browsed = React.useRef<BrowseDirection | null>(null);
+
   const editor = useEditor(
     {
       immediatelyRender: true,
@@ -92,6 +102,10 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
           attachments: () => live.current.attachments,
           labelOf,
           onEnter: () => live.current.onEnter(),
+          onBrowse: (direction) =>
+            live.current.onBrowse(direction, () => {
+              browsed.current = direction;
+            }),
           onRefusedAtLimit: () => live.current.onRefusedAtLimit(),
           suggestion: makeMentionSuggestion<TrayItem>({
             resolveList: (query) => {
@@ -208,13 +222,18 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
     const was = given.current;
     given.current = { conversationId: input.conversationId, draft: input.draft, attachments: input.attachments, locale };
     const trayOrLanguage = input.attachments !== was.attachments || locale !== was.locale;
-    if (input.conversationId !== was.conversationId) {
+    const direction = browsed.current;
+    browsed.current = null;
+    if (input.conversationId !== was.conversationId || direction !== null) {
       reported.current = input.draft;
-      // Another conversation: the same box takes a fresh state, so the
-      // keyboard stays where it is and nothing typed in the last one can be
-      // undone here.
-      editor.view.updateState(EditorState.create({ doc: editor.schema.nodeFromJSON(draftContent(input.draft)), plugins: editor.state.plugins }));
-      dispatchMachineEdit(editor.view, editor.state.tr.setMeta(ATTACHMENTS_CHANGED_META, true));
+      // Another conversation, or another message in the box: the same box
+      // takes a fresh state, so the keyboard stays where it is and nothing
+      // typed in the last one can be undone here.
+      const doc = editor.schema.nodeFromJSON(draftContent(input.draft));
+      const selection = direction === null ? undefined : direction === 'older' ? Selection.atStart(doc) : Selection.atEnd(doc);
+      editor.view.updateState(EditorState.create({ doc, selection, plugins: editor.state.plugins }));
+      const tr = editor.state.tr.setMeta(ATTACHMENTS_CHANGED_META, true);
+      dispatchMachineEdit(editor.view, direction === null ? tr : tr.scrollIntoView());
     } else if (input.draft !== was.draft && input.draft !== reported.current) {
       // A draft written from outside: the server's first word emptying the
       // box, a quick action, a draft restored. The attachment rule runs on it.

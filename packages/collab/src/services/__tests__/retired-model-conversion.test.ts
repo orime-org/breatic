@@ -13,8 +13,8 @@ import * as Y from "yjs";
 
 import { CANVAS_NODES_KEY } from "@breatic/shared";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
-  RETIRED_MODEL_CONVERSION_ORIGIN,
   canvasNeedsModelUpgrade,
   convertRetiredModelsOnLoad,
 } from "@collab/services/retired-model-conversion.js";
@@ -127,12 +127,12 @@ describe("convertRetiredModelsOnLoad", () => {
     expect(dataOf(doc, "a").model).toBe(NEW);
   });
 
-  it("writes in one transaction under its own origin", async () => {
+  it("writes in one transaction under the on-load upgrade origin", async () => {
     const doc = canvasDoc({ a: OLD_NODE, b: { ...OLD_NODE } });
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => origins.push(tr.origin));
     expect(await convertRetiredModelsOnLoad({ documentName: NAME, document: doc, takeLock: async () => true, readStored: async () => null })).toBe(2);
-    expect(origins).toEqual([RETIRED_MODEL_CONVERSION_ORIGIN]);
+    expect(origins).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 
   it("skips a node whose data is not a map, as collaborative data can be anything", async () => {

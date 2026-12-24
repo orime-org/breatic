@@ -309,7 +309,7 @@ describe('how a stored turn reads when the conversation is reopened', () => {
     const line = screen.getByTestId('message-bubble-error');
     expect(line).toHaveClass('text-status-error-foreground');
     // Wrapped so its last line is never a single word.
-    expect(screen.getByText('This reply could not be finished. Try sending it again.')).toHaveClass('text-pretty');
+    expect(screen.getByText('This reply could not be finished. Send a message to continue.')).toHaveClass('text-pretty');
   });
 
   it('says a turn that ended too long to finish so, and not that it should be sent again (inner#1567)', () => {
@@ -321,7 +321,7 @@ describe('how a stored turn reads when the conversation is reopened', () => {
 
     const line = screen.getByTestId('message-bubble-error');
     expect(line).toHaveTextContent('This turn had too much to process and could not finish. Try a narrower request.');
-    expect(line).not.toHaveTextContent('Try sending it again');
+    expect(line).not.toHaveTextContent('Send a message to continue');
     // A ceiling the request hit, drawn like the length-limit ending.
     expect(line).toHaveClass('text-status-warning-foreground');
   });

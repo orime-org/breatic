@@ -103,3 +103,35 @@ describe('upscale ways in the panel', () => {
     expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 12, mimeType: 'video/mp4' } })).toBeNull();
   });
 });
+
+// inner#2467 design §3: the source, the references and the pictures asked for add up to fifteen at most.
+describe('the group edit count against its references', () => {
+  const SERIES = entry(
+    {
+      images: { description: '', default: null, fill: 'tool', type: 'list', accepts: 'image', max_items: 1 },
+      reference_images: { description: '', default: null, fill: 'canvas', type: 'list', accepts: 'image', max_items: 9, optional: true },
+      max_images: { description: '', default: 4, min: 1, max: 14, step: 1, fill: 'tool' },
+      aspect_ratio: { description: '', values: ['auto', '1:1'], default: 'auto', fill: 'tool' },
+      resolution: { description: '', values: ['2k', '3k', '4k'], default: '2k', fill: 'tool' },
+    },
+    true,
+  );
+  const picks = (count: number): Record<string, { url: string }[]> => ({ references: Array.from({ length: count }, (_, n) => ({ url: `https://cdn/${String(n)}.png` })) });
+  const sent = (max: number, references: number): unknown =>
+    resolvedParams(tool('image.series'), SERIES, { max_images: max }, undefined, undefined, picks(references))['max_images'];
+
+  it.each([[14, 0, 14], [14, 1, 13], [14, 9, 5], [4, 9, 4], [1, 9, 1]])('asked for %i with %i references, sends %i', (asked, references, result) => {
+    expect(sent(asked, references)).toBe(result);
+  });
+
+  it('falls back to the default when the user set nothing', () => {
+    expect(resolvedParams(tool('image.series'), SERIES, {}, undefined, undefined, picks(0))).toMatchObject({ max_images: 4, aspect_ratio: 'auto', resolution: '2k' });
+  });
+
+  it('cannot run without a prompt, and runs without a reference', () => {
+    const spec = tool('image.series');
+    const run = { ...base, spec, entry: SERIES, params: {}, source: { width: 800, height: 600 } };
+    expect(miniToolRefusal(run)).toBe('promptMissing');
+    expect(miniToolRefusal({ ...run, prompt: 'four seasons' })).toBeNull();
+  });
+});

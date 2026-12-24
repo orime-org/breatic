@@ -11,6 +11,7 @@
       "payload_too_large": "Cette requête dépasse {limit}. Raccourcissez le prompt ou le texte auquel il fait référence.",
       "transfer_invalid": "Le contenu importé n’a pas pu être utilisé. Réessayez.",
       "internal": "Erreur interne du serveur",
+      "unavailable": "Le service est indisponible pour le moment. Réessayez dans quelques instants.",
       "project_copying": "Ce projet est encore en cours de copie et ne peut pas être copié pour l’instant."
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "Erreur réseau",
-      "turnFailed": "Cette réponse n’a pas pu être terminée. Renvoyez votre message.",
+      "turnFailed": "Cette réponse n’a pas pu être terminée. Envoyez un message pour continuer.",
+      "turnContentBlocked": "Ce contenu n’a pas passé l’examen du modèle. La réponse a donc été arrêtée et l’agent ne lira plus cet échange.{said, select, none {} other { Réponse du modèle : « {said} ».}} Reformulez ou changez de modèle, puis réessayez.",
       "turnTooLong": "Il y avait trop de contenu à traiter, la réponse n’a pas pu être terminée. Essayez une demande plus ciblée."
     },
     "message": {
@@ -1140,7 +1142,9 @@
         "repair": "Réparation",
         "fps": "Images par seconde",
         "save_audio": "Garder le son d’origine",
-        "method": "Méthode"
+        "method": "Méthode",
+        "aspect_ratio": "Ratio",
+        "max_images": "Nombre maximal d’images"
       },
       "paramField": {
         "speaker": "Nom",
@@ -1424,6 +1428,11 @@
           "label": "Extraire un objet",
           "prompt": "Ce qu’il faut détourer, par ex. la voiture rouge ; laissez vide pour le sujet principal"
         },
+        "layers": {
+          "label": "Diviser en calques",
+          "prompt": "Comment la diviser, par ex. personnes, texte et arrière-plan séparés (facultatif)",
+          "count": "Nombre maximal d’images (fond et calques)"
+        },
         "upscale": {
           "label": "Agrandir",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "Images de style",
           "slot": {
             "style": "Choisissez jusqu’à trois images dont reprendre le style"
+          }
+        },
+        "series": {
+          "label": "Créer une série",
+          "prompt": "Ce que montre chaque image de la série, par ex. le même lac à l’aube, à midi, la nuit et sous la neige",
+          "slotTitle": "Images de référence ({max} max.)",
+          "slot": {
+            "references": "Choisissez jusqu’à neuf images de référence, par ex. un personnage, un produit ou un lieu"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "ASSEMBLAGE-AUDIO",
       "JOIN-VIDEO": "ASSEMBLAGE-VIDÉO",
       "KEYS": "CLAVIERS",
+      "LAYERS": "CALQUES",
       "LIPSYNC": "SYNCHRO LABIALE",
       "LOUDNESS": "VOLUME",
       "MARK": "MARQUAGE",
@@ -3941,11 +3959,13 @@
       "RETAKE": "NOUVELLE PRISE",
       "REVERB": "RÉVERB",
       "ROTATE": "ROTATION",
+      "SERIES": "SÉRIE",
       "SKETCH": "CROQUIS",
       "SMOOTH": "INTERPOLATION",
       "SPEECH": "PAROLE",
       "SPEED": "VITESSE",
       "SPLIT": "DIVISION",
+      "SPLIT-RESULTS": "DIVISION",
       "STABLE": "STABILISATION",
       "STRINGS": "CORDES",
       "SYNTH": "SYNTHÉ",
@@ -5231,7 +5251,7 @@
         "action": "Se connecter de nouveau"
       },
       "disconnected": {
-        "text": "La connexion au serveur a été perdue : le contenu n’est peut-être pas à jour."
+        "text": "La connexion au serveur a été perdue. Reconnexion automatique en cours : le contenu n’est peut-être pas à jour."
       },
       "reload": "Actualiser"
     }

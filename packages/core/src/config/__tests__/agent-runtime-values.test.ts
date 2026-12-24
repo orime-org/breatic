@@ -23,7 +23,7 @@ import { parse } from "yaml";
 import { agentConfigSchemaForTests } from "@core/config/loader.js";
 
 /** The model every chat turn and every consolidation runs on. */
-const MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /**
  * The shipped `config/agent.yaml`, parsed.
@@ -47,7 +47,7 @@ function defaults(): Record<string, unknown> {
 }
 
 describe("the model this build talks to", () => {
-  it("is DeepSeek V4.1 Flash 1017 in the shipped config", () => {
+  it("is DeepSeek V4.1 Flash 1214 in the shipped config", () => {
     const config = shippedConfig();
     expect(config.default_model).toBe(MODEL);
     // Consolidation stays on this one model whatever model a conversation
@@ -116,6 +116,14 @@ describe("the figures on the path from pressing send to the first frame", () => 
     // to hold two numbers. The 50 it replaces had no reason written anywhere.
     expect(defaults().message_page_size).toBe(30);
     expect(shippedConfig().message_page_size).toBe(30);
+  });
+
+  it("declares how many sent messages the arrows in the chat box go back through", () => {
+    expect(defaults().composer_history_max_messages).toBe(50);
+    expect(shippedConfig().composer_history_max_messages).toBe(50);
+    for (const bad of [0, -1, 1.5]) {
+      expect(agentConfigSchemaForTests.safeParse({ composer_history_max_messages: bad }).success).toBe(false);
+    }
   });
 
   it("declares how much a model may write about one piece of media", () => {

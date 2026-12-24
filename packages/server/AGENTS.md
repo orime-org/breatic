@@ -46,7 +46,7 @@ Who can reach the port is decided by where it is published. Before changing the 
 
 Check: will a user read this sentence? Then it must come from `t()`.
 
-**A refusal of the request's own structure carries `error.reason: 'request_shape'` (`REQUEST_SHAPE_REASON`), which the web client reads as "this page predates the release"; a refine or `superRefine` that checks structure rather than a value (which fields a kind of thing must carry) passes `params: REQUEST_SHAPE_PARAMS`.** `validate()` marks structural zod codes on its own, but every refine reports `custom`, the code value rules use too. Check: could a user's own input trip this refine? Then it checks a value and stays unmarked.
+**A refusal of the request's own structure, or of a chat model no longer listed, carries `error.reason: 'request_shape'` (`REQUEST_SHAPE_REASON`), which the web client reads as "this page predates the release"; a refine or `superRefine` that checks structure rather than a value (which fields a kind of thing must carry) passes `params: REQUEST_SHAPE_PARAMS`.** `validate()` marks structural zod codes on its own, but every refine reports `custom`, the code value rules use too. Check: could a user's own input trip this refine? Then it checks a value and stays unmarked.
 
 ## Streaming and chat
 
@@ -54,11 +54,11 @@ Check: will a user read this sentence? Then it must come from `t()`.
 
 **SSE is used only by agent chat (`GET /chat/conversations/:id/stream` in `routes/chat.ts`) and the text mini-tool (`routes/text-tools.ts`), and event `data` carries no ownership ids.** Ownership is held by the `conversations` row (`user_id`, `project_id`); per-operation audit goes to the application logger, not onto the wire.
 
-**A chat run belongs to its conversation, not to a request: it runs on the server whoever reads, and its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches.** Explicit stop, conversation deletion, shutdown or account freeze stops the Agent; a page departure only releases its read. Freeze prevents subsequent Agent steps while already accepted generation and upload work retains its original identity and completion path.
+**A chat run belongs to its conversation, not to a request: it runs on the server whoever reads, and its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches.** Explicit stop, conversation deletion, account freeze, shutdown or losing the account's lease stops the Agent; a page departure only releases its read. Freeze prevents subsequent Agent steps while already accepted generation and upload work retains its original identity and completion path.
 
-**The text mini-tool stops its model run when the user leaves or the account is frozen, whichever comes first, and the run is still read to its end so its usage is settled.** `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) detects departure even before the body begins, and the route's own `text` account consumer aborts the same run and closes the output on freeze. Watching only `StreamingApi.write` or `s.onAbort` misses early departures.
+**The text mini-tool stops its model run when the user leaves or its account consumer stops (freeze, shutdown, lost lease), whichever comes first, and the run is still read to its end so its usage is settled.** `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) detects departure even before the body begins, and the route's own `text` account consumer aborts the same run and closes the output. Watching only `StreamingApi.write` or `s.onAbort` misses early departures.
 
-Check: is this stream tied to the request that opened it? Then its producer must receive the signal and stop when nobody is listening or the account is frozen.
+Check: is this stream tied to the request that opened it? Then its producer must receive the signal and stop when nobody is listening or its account consumer stops.
 
 ### SSE finalization is a plain async function
 

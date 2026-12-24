@@ -92,7 +92,8 @@ function nearestRatio(values: readonly unknown[], width: number, height: number)
 
 /**
  * The run as the estimate reads it, with the ratio a tool takes from its
- * source written in when the request says the source's size.
+ * source written in when the request says the source's size and the user
+ * picked no ratio.
  * @param spec - The tool.
  * @param body - The validated request.
  * @param entry - The pinned model's catalog entry.
@@ -101,7 +102,7 @@ function nearestRatio(values: readonly unknown[], width: number, height: number)
 function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry): MiniToolSnapshot {
   const params: Record<string, unknown> = { ...body.params };
   const aspect = spec.sourceAspectParam;
-  if (aspect !== undefined) {
+  if (aspect !== undefined && (params[aspect] ?? "auto") === "auto") {
     const { width, height } = body.source;
     params[aspect] =
       width !== undefined && height !== undefined ? nearestRatio(entry.params[aspect]?.values ?? [], width, height) : "auto";

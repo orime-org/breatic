@@ -42,6 +42,7 @@ describe('ConnectionBanner', () => {
     render(<ConnectionBanner status='disconnected' onReload={onReload} />);
     const banner = screen.getByTestId('connection-banner');
     expect(banner).toHaveAttribute('data-status', 'disconnected');
+    expect(banner).toHaveTextContent('Reconnecting automatically');
     // No re-login button in disconnected state
     expect(
       screen.queryByTestId('connection-banner-relogin'),

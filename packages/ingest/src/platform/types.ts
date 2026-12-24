@@ -110,8 +110,8 @@ export interface Outbox {
   ack(outbox: string, request: OutboxAcks): Promise<number>;
 }
 
-/** The background task kinds: finishing an upload, pulling a link, reading a waveform. */
-export type BackgroundTaskKind = "up" | "ft" | "pk";
+/** The background task kinds: finishing an upload, pulling a link, reading a waveform, reading media again. */
+export type BackgroundTaskKind = "up" | "ft" | "pk" | "md";
 
 /** A background task as its status read answers. */
 export interface BackgroundTaskStatus {

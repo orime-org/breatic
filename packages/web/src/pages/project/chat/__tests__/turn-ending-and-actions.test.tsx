@@ -16,12 +16,34 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { isolate, setLocale } from '@breatic/shared';
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import { TurnEnding } from '@web/pages/project/chat/TurnEnding';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 import { COPY_ANSWER_MS } from '@web/pages/project/chat/copy-answer';
 
 afterEach(cleanup);
+
+describe('the line of a turn whose content was refused (inner#2472)', () => {
+  it('says so under the words it had shown, with what the model said when it said anything', () => {
+    const refused = (callFailure: ChatMessage['callFailure']): ChatMessage => ({ id: 'm', role: 'assistant', content: 'Half a sen', failed: true, callFailure });
+    render(<TurnEnding message={refused({ reason: 'content_blocked' })} />);
+    expect(screen.getByTestId('message-bubble-error')).toHaveTextContent(
+      'This content did not pass the model\'s review, so this turn stopped and the Agent will not read it again. Rephrase it or switch to another model and try again.',
+    );
+    cleanup();
+
+    render(<TurnEnding message={refused({ reason: 'content_blocked', said: 'Flagged' })} />);
+    expect(screen.getByTestId('message-bubble-error')).toHaveTextContent('The model said: “Flagged”');
+  });
+
+  it('keeps the model\'s words in their own direction on an Arabic page (inner#2466)', () => {
+    setLocale('ar');
+    render(<TurnEnding message={{ id: 'm', role: 'assistant', content: '', failed: true, callFailure: { reason: 'content_blocked', said: 'Flagged: rule 2.' } }} />);
+    expect(screen.getByTestId('message-bubble-error').textContent).toContain(`«${isolate('Flagged: rule 2.', 'ar')}»`);
+    expect(isolate('Flagged: rule 2.', 'ar')).not.toBe('Flagged: rule 2.');
+  });
+});
 
 describe('the line that says nothing came back', () => {
   it('stays away from a turn that found things but said nothing', () => {

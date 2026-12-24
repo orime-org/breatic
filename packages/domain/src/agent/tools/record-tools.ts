@@ -16,7 +16,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 import { getAgentConfig } from "@breatic/core";
-import { FAILURE_LINES, formatCredits, isMemberLeave, type MessagePart, type NodeHistoryEntity, type ProjectActivityEntry } from "@breatic/shared";
+import { FAILURE_LINES, formatCredits, isMemberLeave, type MessagePart, type NodeHistoryEntity, type NodeResultCell, type ProjectActivityEntry } from "@breatic/shared";
 
 import { pageLinksIn } from "@domain/agent/page-links.js";
 import { cutMarker, keptText, messageText } from "@domain/agent/tools/conversation-text.js";
@@ -256,7 +256,7 @@ function turnPage(read: ConversationTurns, toTurn?: number): string {
     else turns.push({ index: m.turnIndex, text: `Turn ${String(m.turnIndex)} · ${m.createdAt}\n${line}` });
   }
   if (turns.length === 0) {
-    return `${head}\nNo turns to read in that range; it holds ${count(read.totalTurns, "turn")} that can be read.`;
+    return `${head}\nNo turns to read in that range; it holds ${count(read.totalTurns, "turn")}.`;
   }
   // Whole turns only, and at least one, so a turn longer than a page can still be read.
   const kept: typeof turns = [];
@@ -355,11 +355,28 @@ function versionLine(v: NodeHistoryEntity): string {
     ...(Object.keys(rest).length > 0 ? [`params ${clip(JSON.stringify(rest), cfg.records_params_max_chars)}`] : []),
     ...(typeof credits === "number" ? [creditsText(credits, meta["billing"])] : []),
     ...(content === undefined ? [] : [`content ${content}`]),
+    // A mini-tool's results are one version; a generation's each have their own, and name themselves (inner#2467).
+    ...(typeof meta["toolId"] === "string" ? setText(meta["results"], cfg.records_version_text_max_chars) : []),
     ...(v.errorMessage ? [`error ${v.errorMessage}`] : []),
     v.createdAt.toISOString(),
     `by ${v.operatorName ?? "an unknown member"}`,
   ];
   return parts.join(" · ");
+}
+
+/**
+ * What a version says of the results its run made, when it made more than one (inner#2467).
+ * @param results - The version's results as stored.
+ * @param maxChars - The most characters of links; only whole links are listed.
+ * @returns The words, or none for a version of one result.
+ */
+function setText(results: unknown, maxChars: number): string[] {
+  const links = (Array.isArray(results) ? results as NodeResultCell[] : []).flatMap((cell) => (cell.status === "done" ? [cell.result.content] : []));
+  if (links.length < 2) return [];
+  let used = 0;
+  const listed = links.filter((link) => (used += link.length + 1) <= maxChars);
+  const left = links.length - listed.length;
+  return [`${String(links.length)} results: ${listed.join(" ")}${left === 0 ? "" : ` (${String(left)} more not listed)`}`];
 }
 
 /**

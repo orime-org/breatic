@@ -11,6 +11,7 @@
       "payload_too_large": "Diese Anfrage ist größer als {limit}. Kürze den Prompt oder den Text, auf den er sich bezieht.",
       "transfer_invalid": "Der hochgeladene Inhalt konnte nicht verwendet werden. Versuche es erneut.",
       "internal": "Interner Serverfehler",
+      "unavailable": "Der Dienst ist gerade nicht verfügbar. Versuche es in Kürze erneut.",
       "project_copying": "Dieses Projekt wird noch kopiert und kann deshalb noch nicht erneut kopiert werden."
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "Netzwerkfehler",
-      "turnFailed": "Diese Antwort konnte nicht abgeschlossen werden. Versuche, die Nachricht erneut zu senden.",
+      "turnFailed": "Diese Antwort konnte nicht abgeschlossen werden. Sende eine Nachricht, um fortzufahren.",
+      "turnContentBlocked": "Dieser Inhalt hat die Prüfung des Modells nicht bestanden. Diese Runde wurde deshalb gestoppt, und der Agent liest sie nicht noch einmal.{said, select, none {} other { Das Modell meldet: „{said}“.}} Formuliere es um oder wechsle das Modell und versuche es erneut.",
       "turnTooLong": "In dieser Runde war zu viel zu verarbeiten, sie konnte nicht abgeschlossen werden. Versuche es mit einer engeren Anfrage."
     },
     "message": {
@@ -1140,7 +1142,9 @@
         "repair": "Reparatur",
         "fps": "Framerate",
         "save_audio": "Originalton beibehalten",
-        "method": "Methode"
+        "method": "Methode",
+        "aspect_ratio": "Seitenverhältnis",
+        "max_images": "Maximale Bildanzahl"
       },
       "paramField": {
         "speaker": "Name",
@@ -1424,6 +1428,11 @@
           "label": "Objekt extrahieren",
           "prompt": "Was ausgeschnitten werden soll, z. B. das rote Auto; für das Hauptmotiv leer lassen"
         },
+        "layers": {
+          "label": "In Ebenen aufteilen",
+          "prompt": "Wie aufgeteilt werden soll, z. B. Personen, Text und Hintergrund getrennt (optional)",
+          "count": "Maximale Bildanzahl (Grundbild und Ebenen)"
+        },
         "upscale": {
           "label": "Hochskalieren",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "Stilreferenzbilder",
           "slot": {
             "style": "Wähle bis zu drei Bilder aus, deren Stil verwendet werden soll"
+          }
+        },
+        "series": {
+          "label": "Bildserie erstellen",
+          "prompt": "Was jedes Bild der Serie zeigt, z. B. derselbe See im Morgengrauen, mittags, nachts und im Schnee",
+          "slotTitle": "Referenzbilder (bis zu {max})",
+          "slot": {
+            "references": "Wähle bis zu neun Referenzbilder aus, etwa einen Charakter, ein Produkt oder einen Schauplatz"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "AUDIO-ZUSAMMENFÜGUNG",
       "JOIN-VIDEO": "VIDEO-ZUSAMMENFÜGUNG",
       "KEYS": "KEYBOARDS",
+      "LAYERS": "EBENEN",
       "LIPSYNC": "LIPPENSYNC",
       "LOUDNESS": "LAUTHEIT",
       "MARK": "MARKIERUNG",
@@ -3941,11 +3959,13 @@
       "RETAKE": "NEUDREH",
       "REVERB": "HALL",
       "ROTATE": "DREHUNG",
+      "SERIES": "SERIE",
       "SKETCH": "SKIZZE",
       "SMOOTH": "INTERPOLATION",
       "SPEECH": "SPRACHE",
       "SPEED": "GESCHWINDIGKEIT",
       "SPLIT": "AUFTEILUNG",
+      "SPLIT-RESULTS": "AUFTEILUNG",
       "STABLE": "STABILISIERUNG",
       "STRINGS": "STREICHER",
       "SYNTH": "SYNTHESIZER",
@@ -5231,7 +5251,7 @@
         "action": "Erneut anmelden"
       },
       "disconnected": {
-        "text": "Die Verbindung zum Server wurde unterbrochen. Die Inhalte sind möglicherweise veraltet."
+        "text": "Die Verbindung zum Server wurde unterbrochen und wird automatisch wiederhergestellt. Die Inhalte sind möglicherweise veraltet."
       },
       "reload": "Neu laden"
     }

@@ -60,7 +60,7 @@ describe('a preset group in equal columns', () => {
   it('lays short options out in four of them', () => {
     render(
       <ParamOptionGroup label='' options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} value={1}
-        onSelect={vi.fn()} testIdPrefix='p' columns />,
+        onSelect={vi.fn()} testIdPrefix='p' columns={4} />,
     );
     const row = screen.getByTestId('p-1').parentElement;
     expect(row?.className).toContain('grid-cols-4');
@@ -74,7 +74,7 @@ describe('a preset group in equal columns', () => {
     { labels: ['a'.repeat(13), 'b'.repeat(13)], columns: 'grid-cols-2', name: 'two once the labels have 13' },
     { labels: ['Flat', 'Voice', 'Reducción de graves', 'Phone'], columns: 'grid-cols-2', name: 'two for one long label among short ones' },
   ])('stands the options in $name (inner#2466)', ({ labels, columns }) => {
-    render(<ParamOptionGroup label='' options={labels.map((label) => ({ value: label, label }))} value={undefined} onSelect={vi.fn()} testIdPrefix='p' columns />);
+    render(<ParamOptionGroup label='' options={labels.map((label) => ({ value: label, label }))} value={undefined} onSelect={vi.fn()} testIdPrefix='p' columns={4} />);
     const row = screen.getByTestId(`p-${labels[0] ?? ''}`).parentElement;
     expect(row?.className.split(' ').filter((c) => c.startsWith('grid-cols-'))).toEqual([columns]);
   });

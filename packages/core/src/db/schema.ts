@@ -448,7 +448,8 @@ export const projectLastOpened = pgTable(
 // When a project's content was last changed, backing the studio list's
 // "last edited" sort. Canvas and document content lives in the separate yjs
 // database, so it can never be joined from here; collab writes this row after
-// a Space document's store lands and after a Space is created, renamed,
+// a Space document's store that holds an edit lands (a format upgrade on load
+// and a late media read are none) and after a Space is created, renamed,
 // locked, deleted or restored, and the server writes it with a rename,
 // description or cover change. One row per project, moved forward in place.
 //
@@ -1048,11 +1049,12 @@ export const nodeHistory = pgTable(
     uploadStorageKey: text("upload_storage_key"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}),
     /**
-     * The media numbers this content landed on the node with (#2184), so a
-     * restore can put back what the settle put there. Null when the medium has
-     * no such number, and on every row written before 0088. Types follow the
-     * matching studio_assets columns (width / height, duration_seconds,
-     * mime_type, size_bytes).
+     * The media numbers of this content (#2184), so a restore can put them
+     * back: those it landed on the node with, or those a later media read
+     * filled in (inner#2379). Null when the medium has no such number, when no
+     * read has found it, and on rows written before 0088 that none filled.
+     * Types follow the matching studio_assets columns (width / height,
+     * duration_seconds, mime_type, size_bytes).
      */
     mediaWidth: integer("media_width"),
     mediaHeight: integer("media_height"),
@@ -1079,6 +1081,8 @@ export const nodeHistory = pgTable(
       table.nodeId,
       table.createdAt,
     ),
+    // Every row holding one address, for a media read that came late (inner#2379).
+    index("node_history_content_idx").using("hash", table.content),
     // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
     // result_index) WHERE entry_type='generation' AND status='success' AND
     // deleted_at IS NULL lives in migration 0154 (Drizzle's builder does not
@@ -3111,12 +3115,12 @@ export const studioAssets = pgTable(
     kind: varchar("kind", { length: 20 }).notNull(),
     /**
      * What the media container reports about these bytes (#209): pixel
-     * dimensions and running time, read by ffprobe at ingest time.
+     * dimensions and running time, read when they are stored.
      *
      * All three are nullable because no medium carries all three — audio has
-     * no dimensions, a still image has no duration — and because reading them
-     * is best-effort: a container that times out leaves the row without them,
-     * and the node falls back to measuring the loaded media itself.
+     * no dimensions, a still image has no duration — and because a read can
+     * fail: the row then owes one (`mediaReadDueAt`) that fills them later, and
+     * until then the node measures the loaded media itself.
      *
      * Dimensions come off the first video stream that is not attached album
      * art; duration comes off the container format (`pickMediaMetadata`).
@@ -3168,8 +3172,7 @@ export const studioAssets = pgTable(
       onDelete: "set null",
     }),
     /**
-     * A video's cover, backfilled once the worker has extracted and registered
-     * it (#173). Only video rows ever carry one.
+     * A video's cover (#173). Only video rows ever carry one.
      *
      * Without this column the relationship exists nowhere: the cover used to
      * ride along in the upload report and was resolved on the spot, which
@@ -3178,22 +3181,28 @@ export const studioAssets = pgTable(
      * has nothing to read it from — the node comes back showing a video that
      * already has a cover, without it.
      *
-     * A backfill rather than part of the insert: the video row is written by
-     * the server at report time, and the cover does not exist until the worker
-     * finishes. Between those two the column is null, which reads as "no
-     * cover" — the same thing an extraction failure leaves behind, and the
-     * same Film icon.
+     * Set on the insert, the cover being filed before the video. Null when no
+     * frame could be cut or filed, which reads as "no cover" and shows the Film
+     * icon; a later media read (inner#2379) or another upload of the same bytes
+     * sets it then.
      */
     coverAssetId: uuid("cover_asset_id").references(
       (): AnyPgColumn => studioAssets.id,
       { onDelete: "restrict" },
     ),
+    /**
+     * When this object's media is to be read again (inner#2379), null when no
+     * read is owed: it was read, holds nothing to read, or used all its reads.
+     */
+    mediaReadDueAt: timestamp("media_read_due_at", { withTimezone: true }),
+    /** How many reads were asked for since the row came to owe one; back to 0 once it is read. */
+    mediaReadAttempts: smallint("media_read_attempts").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
     // Reserved for future GDPR / studio-deletion cascade; no V1 flow
-    // writes it (assets are non-deletable in V1). No updated_at: a row is
-    // immutable once created (content_hash defines it).
+    // writes it (assets are non-deletable in V1). No updated_at: the bytes a
+    // row stands for never change (content_hash defines them).
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
@@ -3211,6 +3220,10 @@ export const studioAssets = pgTable(
     index("studio_assets_storage_key_idx")
       .on(table.storageKey)
       .where(sql`${table.deletedAt} IS NULL`),
+    // The media read sweep's "what is due" (inner#2379).
+    index("studio_assets_media_read_due_idx")
+      .on(table.mediaReadDueAt)
+      .where(sql`${table.mediaReadDueAt} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     // The (studio_id, content_hash) partial UNIQUE (within-studio dedup
     // key, WHERE deleted_at IS NULL) lives in the migration - Drizzle's
     // builder does not emit partial unique indexes (same note as

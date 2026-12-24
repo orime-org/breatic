@@ -998,15 +998,17 @@ export type PasteHistoryItem = z.infer<typeof pasteHistoryItemSchema>;
 
 /**
  * `POST /canvas/paste` (inner#1349): the stored addresses a paste or
- * duplicate names and each copy's history. The array caps bound one request.
+ * duplicate names and each copy's history. How much one request carries is
+ * bounded by its bytes, not a count: `transfer.route_max_bytes.canvas_paste` in
+ * `config/storage.yaml` holds a whole document's worth.
  */
 export const canvasPasteSchema = z.object({
   project_id: z.string().uuid(),
   /** Stored addresses that are not one half of a pair, each once. */
-  urls: z.array(pasteAddressSchema).max(1000),
-  pairs: z.array(pastePairSchema).max(1000),
-  /** A copy records each result of its run, up to the largest output count (inner#2329). */
-  history: z.array(pasteHistoryItemSchema).max(1000 * Math.max(...OUTPUT_COUNTS)),
+  urls: z.array(pasteAddressSchema),
+  pairs: z.array(pastePairSchema),
+  /** One address can be the content of several copies, and a text copy names none. */
+  history: z.array(pasteHistoryItemSchema),
 });
 export type CanvasPasteInput = z.infer<typeof canvasPasteSchema>;
 

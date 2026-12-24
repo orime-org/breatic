@@ -1010,6 +1010,50 @@ describe("a version's text content", () => {
   });
 });
 
+// inner#2467: a mini-tool run whose one node takes every result has one version, which stands for all of them.
+describe("a version holding a whole set of results", () => {
+  const url = (n: number): string => `https://cdn.example/layer-${String(n)}.png`;
+  const reading = (count: number): Promise<string> =>
+    call(NODE, { node_id: NODE_ID }, records({
+      nodeRecords: vi.fn().mockResolvedValue({
+        tasks: { rows: [], total: 0 },
+        versions: { rows: [version({ content: url(0), metadata: { toolId: "image.layers", results: Array.from({ length: count }, (_, n) => ({ status: "done", result: { content: url(n) } })) } })], total: 1 },
+      }),
+    }));
+
+  it("says how many there are and lists every link", async () => {
+    const line = (await reading(5)).split("\n").find((each) => each.includes(url(0)));
+    expect(line).toMatch(/5 results/);
+    for (let n = 0; n < 5; n++) expect(line).toContain(url(n));
+  });
+
+  it("lists whole links up to the text cap and says how many it left out", async () => {
+    const text = await reading(400);
+    const line = text.split("\n").find((each) => each.includes(url(0)))!;
+    const given = (line.match(/layer-\d+\.png/g) ?? []).length - 1;
+    expect(line).toMatch(/400 results/);
+    expect(given).toBeGreaterThan(0);
+    expect(given).toBeLessThan(400);
+    expect(line).toContain(`${String(400 - given)} more not listed`);
+  });
+
+  it("lists no set on the versions of a run that keeps one for each result", async () => {
+    const results = [0, 1].map((n) => ({ status: "done", result: { content: url(n) } }));
+    const text = await call(NODE, { node_id: NODE_ID }, records({
+      nodeRecords: vi.fn().mockResolvedValue({
+        tasks: { rows: [], total: 0 },
+        versions: { rows: [0, 1].map((n) => version({ content: url(n), metadata: { results, resultIndex: n } })), total: 2 },
+      }),
+    }));
+    expect(text.match(/layer-\d+\.png/g)).toEqual(["layer-0.png", "layer-1.png"]);
+    expect(text).not.toMatch(/2 results/);
+  });
+
+  it("says nothing of a set of one, or of a version without one", async () => {
+    expect(await reading(1)).not.toMatch(/\d+ results?/);
+  });
+});
+
 describe("a version's content and prompt", () => {
   it("writes a text that starts with a link as text: cut, and on the version's one line", async () => {
     expect(versionMax()).toBeGreaterThan(0);

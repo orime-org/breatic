@@ -8,6 +8,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@web/components/ui/hover-card';
+import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import type { MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
 import { MediaFullscreenButton } from '@web/spaces/canvas/nodes/_shared/MediaFullscreenButton';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
@@ -22,6 +23,9 @@ import { PreviewImg } from '@web/components/PreviewImg';
 
 /** How far the preview stays from the viewport edge when pushed against it, in px. */
 const HOVER_PREVIEW_EDGE_GAP = 6;
+
+/** How far the preview stays from what it opens beside, in px. */
+const HOVER_PREVIEW_GAP = 4;
 
 /** Which content form the large preview renders. */
 export type HoverPreviewKind = 'image' | 'text' | 'audio' | 'video';
@@ -78,6 +82,12 @@ export interface HoverPreviewProps {
    */
   side?: 'top' | 'right' | 'bottom' | 'left';
   /**
+   * What the card opens above, when that starts higher than the trigger: the
+   * rows a trigger sits among, so a card opened from a lower row leaves the
+   * rows over it free to point at (inner#2467). Only for a card on the `top`.
+   */
+  above?: React.RefObject<HTMLElement | null>;
+  /**
    * What full screen shows when it is not the preview itself (inner#1844): a
    * chip previews a thumbnail but opens its source. A function is read when
    * the card opens; null means there is nothing to open.
@@ -120,6 +130,7 @@ export interface HoverPreviewProps {
  * @param root0.followCanvas - Follow the ReactFlow viewport while open (canvas surfaces).
  * @param root0.body - A preview of the caller's own, used in place of the kind's form.
  * @param root0.side - The side the card opens on, in place of the default.
+ * @param root0.above - What the card opens above, when that starts higher than the trigger.
  * @param root0.fullscreen - What full screen shows, when not the preview itself.
  * @param root0.suppressed - Holds the card shut.
  * @param root0.children - The trigger element (thumbnail / chip).
@@ -137,6 +148,7 @@ export function HoverPreview({
   followCanvas = false,
   body,
   side,
+  above,
   fullscreen,
   suppressed = false,
   children,
@@ -161,6 +173,8 @@ export function HoverPreview({
   // A press on the trigger lands outside the card, which the card would read as leaving it: it would close, and open
   // again under the pointer still on the trigger.
   const trigger = React.useRef<HTMLAnchorElement>(null);
+  // How far down inside `above` the trigger was when the card opened, in screen px.
+  const [depth, setDepth] = React.useState(0);
   const fullscreenLayer = useMediaFullscreen({
     name: alt,
     currentSrc: src,
@@ -208,7 +222,7 @@ export function HoverPreview({
   } else if (kind === 'image' && src) {
     // Filling the preview's width, height following its aspect, sharp corners
     // like video / audio (user 2026-07-23, decisions A and B).
-    content = <PreviewImg src={src} alt={alt} draggable={false} className='block w-full' />;
+    content = <PreviewImg src={src} alt={alt} draggable={false} className='block w-full' style={TRANSPARENCY_BACKDROP} />;
   } else if (previewText) {
     content = (
       <div dir='auto' className='[unicode-bidi:plaintext] max-h-[220px] overflow-hidden whitespace-pre-wrap p-1 text-xs text-popover-foreground'>
@@ -234,6 +248,9 @@ export function HoverPreview({
         // stable), but it costs nothing while empty.
           setOpen(next && hasAnything && !suppressed);
           if (next) {
+            if (above?.current && trigger.current) {
+              setDepth(trigger.current.getBoundingClientRect().top - above.current.getBoundingClientRect().top);
+            }
             if (resolveOnOpen) setResolved(resolveOnOpen());
             if (typeof fullscreen === 'function') setResolvedFullscreen(fullscreen());
           }
@@ -244,6 +261,7 @@ export function HoverPreview({
           <HoverCardContent
             data-testid='hover-preview-content'
             side={side ?? (followCanvas ? 'top' : 'left')}
+            sideOffset={HOVER_PREVIEW_GAP + depth}
             avoidCollisions={followCanvas ? false : undefined}
             // Pushed in from the viewport edge rather than flush against it.
             collisionPadding={HOVER_PREVIEW_EDGE_GAP}

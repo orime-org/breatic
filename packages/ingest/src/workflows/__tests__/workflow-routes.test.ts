@@ -6,7 +6,7 @@
  * F9, F10).
  *
  * All take the shared secret. The instance id names its Workflow by its
- * prefix (`up_`, `ft_`, `pk_`), so one set of routes serves the three:
+ * prefix (`up_`, `ft_`, `pk_`, `md_`), so one set of routes serves the four:
  * - status `GET /workflows/{instanceId}`: Workflows `status()`, with `output`
  *   only when complete; 404 when the instance does not exist or is past
  *   retention;
@@ -85,6 +85,14 @@ describe("reading an instance's status", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "errored" });
+  });
+
+  it("reads an md_ instance", async () => {
+    const wf = workflowEnv();
+    const id = await freshId("md");
+    wf.measures.seed(id, { status: "running" });
+
+    expect(await (await status(wf.env, id)).json()).toEqual({ status: "running" });
   });
 
   it("reads the instance from the Workflow its prefix names", async () => {
@@ -374,10 +382,10 @@ describe("what this change removes", () => {
     expect(response.status).toBe(404);
   });
 
-  it.each(["up", "ft", "pk"])("answers no restart route: an errored %s_ instance is not restarted", async (prefix) => {
+  it.each(["up", "ft", "pk", "md"])("answers no restart route: an errored %s_ instance is not restarted", async (prefix) => {
     const wf = workflowEnv();
     const id = await freshId(prefix);
-    const binding = { up: wf.upload, ft: wf.fetch, pk: wf.peaks }[prefix as "up" | "ft" | "pk"];
+    const binding = { up: wf.upload, ft: wf.fetch, pk: wf.peaks, md: wf.measures }[prefix as "up" | "ft" | "pk" | "md"];
     const instance = binding.seed(id, { status: "errored" });
 
     const response = await act(wf.env, id, "restart");
@@ -418,7 +426,7 @@ describe("a lookup the platform could not answer", () => {
 });
 
 describe("required configuration", () => {
-  it.each(["UPLOAD_FINISH_WORKFLOW", "FETCH_WORKFLOW", "PEAKS_WORKFLOW"])(
+  it.each(["UPLOAD_FINISH_WORKFLOW", "FETCH_WORKFLOW", "PEAKS_WORKFLOW", "MEDIA_MEASURE_WORKFLOW"])(
     "answers 500 naming %s when its binding is missing",
     async (name) => {
       const wf = workflowEnv({ [name]: undefined });

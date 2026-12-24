@@ -1,0 +1,55 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "images": [
+      {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "max_images": [
+      {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 15,
+        "default": 1
+      }
+    ],
+    "output_format": [
+      {
+        "type": "string",
+        "enum": [
+          "jpeg",
+          "png"
+        ],
+        "default": "jpeg"
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "size": [
+      {
+        "type": "string",
+        "minimum": 64,
+        "maximum": 16384
+      }
+    ]
+  },
+  "required": [
+    "images",
+    "prompt"
+  ]
+}

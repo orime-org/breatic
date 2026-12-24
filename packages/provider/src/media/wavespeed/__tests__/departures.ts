@@ -123,6 +123,9 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "flashvsr": ["video", "target_resolution"],
   "flux-3-video-upscale": ["video", "upscale_factor", "creativity"],
   "p-video-replace": ["video", "images", "resolution", "fps", "save_audio"],
+  // The tools whose one node takes every result (inner#2467); their bodies are checked in `every-result-tools.test.ts`.
+  "seedream-v5.5-layer-decomposition": ["image", "resolution", "max_images"],
+  "seedream-v5.0-lite-edit-sequential": ["images", "reference_images", "max_images", "aspect_ratio", "resolution"],
 };
 
 /**

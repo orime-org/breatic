@@ -14,13 +14,13 @@ import * as Y from "yjs";
 
 import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY } from "@breatic/shared";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 vi.mock("@breatic/core", () => ({ env: { ENV: "test" } }));
 
 /** The module under test. */
 interface SeedModule {
-  MEDIA_ANNOTATION_SEED_ORIGIN: string;
   seedMediaAnnotationThreadsOnLoad: (load: ConversionOnLoad) => Promise<number>;
 }
 
@@ -130,13 +130,13 @@ describe("seedMediaAnnotationThreadsOnLoad", () => {
     expect(threadsOf(doc, "i")?.has("t1")).toBe(true);
   });
 
-  it("writes with its own origin, so the canvas undo stack never sees it", async () => {
+  it("writes with the on-load upgrade origin, so the canvas undo stack never sees it", async () => {
     const doc = canvasWith([{ id: "i", type: "image" }]);
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => {
       origins.push(tr.origin);
     });
     await seed({ documentName: NAME, document: doc, takeLock: async () => true, readStored: async () => null });
-    expect(origins).toEqual([seedModule.MEDIA_ANNOTATION_SEED_ORIGIN]);
+    expect(origins).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 });

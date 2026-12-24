@@ -22,7 +22,7 @@ const webAnimationSchema = z.object({
     "9:16": viewport.default({ width: 1080, height: 1920 }),
     "1:1": viewport.default({ width: 1080, height: 1080 }),
   }).prefault({}),
-  model: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1017"),
+  model: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1214"),
   max_tokens: positiveInt.default(32_000),
   /**
    * One model call's limit, fixed into each job when it is first submitted. A cancel or the deadline drains the job's

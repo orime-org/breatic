@@ -40,7 +40,7 @@ import type { NodeResultCell, NodeTaskCounts, NodeTaskCountsEvent, NodeTaskResul
  *   kind from being written against this function by accident; the server
  *   sends those through `publishCountsQuietly`, which logs and carries on.
  * @param resultOrigin - Immutable planned output identity, sent only with media.
- * @param results - Every result of a run that asked for several (inner#2037), sent only with `result`.
+ * @param results - Every result of a run that made several (inner#2037), sent only with `result`.
  */
 export async function emitNodeTaskCounts(
   streamRedis: ReturnType<typeof getStreamRedis>,

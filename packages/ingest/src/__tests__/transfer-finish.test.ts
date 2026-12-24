@@ -22,12 +22,13 @@ import { describe, it, expect } from "vitest";
 import { signUploadTicket, uprightKeyFor } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
 import { writeUpright } from "@ingest/media-container.js";
-import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
+import type { FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { openForTest } from "./helpers/open-upload.js";
+import { finishAndMeasure } from "./helpers/finish-and-measure.js";
 
 /** `TRANSFER_MEDIA_TYPE`, pinned to the shared export by TF01. */
 const TMT = "application/vnd.breatic.transfer";
@@ -105,7 +106,7 @@ function uprightContainer(turned: Uint8Array): UprightRun {
       fetch: async (request: Request): Promise<Response> => {
         const asked = await request.json<ProbeRequest>();
         run.asked = asked;
-        if (asked.upright === undefined) return buildProbeAnswer(PORTRAIT, null, null);
+        if (asked.upright === undefined) return buildProbeAnswer(PORTRAIT);
         const written = await writeUpright(
           // On Cloudflare the order names one address.
           new Request(asked.upright.writeUrl as string, {
@@ -118,7 +119,7 @@ function uprightContainer(turned: Uint8Array): UprightRun {
         );
         const outcome: UprightOutcome =
           written.status === 200 ? { state: "written" } : { state: "failed", step: "write" };
-        return buildProbeAnswer(PORTRAIT, null, null, outcome);
+        return buildProbeAnswer(PORTRAIT, { upright: outcome });
       },
     }),
   } as unknown as Env["MEDIA"];
@@ -193,7 +194,7 @@ function transferKey(): string {
  * @returns How the finish ended.
  */
 async function finish(held: Held, media: Env["MEDIA"]): Promise<FinishOutcome> {
-  return finishUpload(
+  return finishAndMeasure(
     { ...env, MEDIA: media, store: cloudflareObjectStore(env.BUCKET) },
     {
       storageKey: held.storageKey,
@@ -203,7 +204,6 @@ async function finish(held: Held, media: Env["MEDIA"]): Promise<FinishOutcome> {
       coverKey: held.storageKey.replace(/\.[^./]+$/, "_cover.png"),
       deadlineAt: DEADLINE_AT,
       limits: LIMITS,
-      deferMediaRead: true,
     },
   );
 }

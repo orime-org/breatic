@@ -53,7 +53,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       deleteConversation: vi.fn(),
       agentStatus: vi.fn(),
       streamConfig: vi.fn(async () => ({
-        heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+        heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, composerHistoryMaxMessages: 50, currentSpaceMaxChars: 100_000,
         spaceListMaxItems: 200, spaceReadTimeoutMs: 10_000, runningPollIntervalMs: 60_000, syncIntervalMs: 60_000,
       })),
       sync: vi.fn(),
@@ -95,7 +95,7 @@ import { clearRunningTurns, noteTurnRunning } from '@web/stores/running-turns';
 
 const PROJECT = 'p-1';
 const ISO = '2026-11-29T08:00:00.000Z';
-const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' };
+const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' };
 const IDLE_SYNC = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 60_000 };
 const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] };
 

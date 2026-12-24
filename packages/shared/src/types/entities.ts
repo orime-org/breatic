@@ -255,7 +255,8 @@ export type MessagePart =
      * request could not be made to fit the model's context window however
      * much earlier history was folded into memory (inner#1567). The user is
      * told to narrow the request rather than to send it again. `shutdown` is a
-     * turn the server stopped because it was shutting down (inner#1717). The
+     * turn the server stopped, because it was shutting down (inner#1717) or had
+     * lost the account's lease (inner#2057). The
      * account-key reasons are a turn on the payer's own key that failed
      * (inner#1953): the key was refused, its row is gone, or its upstream could
      * not be reached; the user is told which upstream and whose key, and what to do: change or top up the key, pick
@@ -521,9 +522,10 @@ export interface StudioAssetEntity {
   producedByUserId: string;
   generationTaskId: string | null;
   /**
-   * What the media container read off these bytes at ingest (#209). Null for
-   * a medium that has no such number — audio has no dimensions, a still image
-   * no duration — and equally for a container that could not answer, which is
+   * What the media container read off these bytes, when they were stored or in
+   * a later read (inner#2379). Null for a medium that has no such number —
+   * audio has no dimensions, a still image no duration — and equally while no
+   * read has succeeded, which is
    * why a reader falls back to measuring what it loaded rather than treating
    * null as "zero".
    */

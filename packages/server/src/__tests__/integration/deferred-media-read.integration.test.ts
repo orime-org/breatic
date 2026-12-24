@@ -12,8 +12,7 @@
  *   - which finishes ask for no read, decided off the grant (A1, A4, A5)
  *   - a purpose admits pictures only, at the ticket and again at the finish
  *     (A5)
- *   - the write-back fills a row with no numbers and leaves a measured one
- *     alone
+ * What the write-back does to the row is in media-read-state.integration.test.ts.
  */
 
 import {
@@ -56,7 +55,6 @@ import {
   getNodeTaskConfig,
 } from "@breatic/core";
 import {
-  assetRepo,
   assetService,
   type UploadFinishResult,
 } from "@breatic/domain";
@@ -211,18 +209,6 @@ function picture(sha256 = crypto.randomBytes(32).toString("hex")): Record<string
   return { sha256, sizeBytes: 4096, contentType: "image/jpeg" };
 }
 
-/** The row an asset id names. */
-async function rowOf(assetId: string): Promise<{
-  width: number | null;
-  height: number | null;
-  storage_key: string;
-}> {
-  const rows = await sql<{ width: number | null; height: number | null; storage_key: string }[]>`
-    SELECT width, height, storage_key FROM studio_assets WHERE id = ${assetId}
-  `;
-  return rows[0]!;
-}
-
 describe("which finishes ask the Worker for no media read", () => {
   it("a project cover asks for none, and still sends its deadline", async () => {
     const admin = await seedAdmin();
@@ -318,32 +304,5 @@ describe("a purpose admits pictures only", () => {
       SELECT voided_at FROM upload_grants WHERE storage_key = ${key}
     `;
     expect(grants[0]!.voided_at).not.toBeNull();
-  });
-});
-
-describe("writing the numbers back", () => {
-  it("fills a row that has none, and leaves a measured row alone", async () => {
-    const admin = await seedAdmin();
-    const key = await keyFor(admin.cookie, {
-      project_id: admin.projectId,
-      purpose: "project_cover",
-    });
-    const { result } = await finish(admin.cookie, key, picture());
-    const data = result.outcome as { assetId: string };
-
-    const first = await assetRepo.fillMediaNumbers(data.assetId, {
-      width: 800,
-      height: 450,
-      durationSeconds: null,
-    });
-    const second = await assetRepo.fillMediaNumbers(data.assetId, {
-      width: 1,
-      height: 1,
-      durationSeconds: null,
-    });
-
-    expect(first).toBe(true);
-    expect(second).toBe(false);
-    expect(await rowOf(data.assetId)).toMatchObject({ width: 800, height: 450 });
   });
 });

@@ -30,7 +30,7 @@ import { SyncChildAdded, type SyncParent } from "@worker/handlers/provider-sync-
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
-import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
+import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, projectsRepo, publishActivityNew } from "@breatic/core";
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
@@ -44,6 +44,7 @@ import {
   createUsageRecorder,
   handOffLookups,
   keysById,
+  materialFacts,
   settleTaskForNode,
   readingLimitsUntil,
   understandMediaAt,
@@ -54,7 +55,7 @@ import {
   UnderstandRefused,
   UNDERSTAND_PINS,
 } from "@breatic/domain";
-import type { AigcOutputKind, UsageRecorder } from "@breatic/domain";
+import type { AigcOutputKind, MaterialTable, UsageRecorder } from "@breatic/domain";
 import {
   AnsweredNothing,
   CutShort,
@@ -74,6 +75,7 @@ import {
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
   cellsOf,
+  isOneVersion,
   generationMetadata,
   missingOf,
   nodeResultOf,
@@ -85,7 +87,7 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
-import { OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
@@ -195,9 +197,10 @@ function modalityOf(output: MediaOutput): string | undefined {
  * (inner#2082) gives each node the output of its track; a node whose track the answer lacks is left without one,
  * failing as `track_missing`, and outputs of tracks no node waits for are dropped. Any other mini-tool's run takes the
  * outputs of the medium its results are, when the upstream answered others beside them (a dubbed video's subtitles
- * and audio, inner#2082), and all of them when none says it is.
+ * and audio, inner#2082), and all of them when none says it is. A run whose one node takes every result
+ * (inner#2467) keeps them all.
  * @param outputs - What provider answered, every one of them.
- * @param outputCount - How many outputs the task writes.
+ * @param outputCount - How many outputs the task writes, unless its one node takes every result.
  * @param tool - The mini-tool's results, in node order; undefined for a run that is no mini-tool's.
  * @returns The outputs in node order and the nodes left without one.
  */
@@ -209,7 +212,9 @@ function laidOut(
   if (tool === undefined) return { outputs: outputs.slice(0, outputCount), missing: [] };
   if (tool.every((result) => result.track === undefined)) {
     const typed = outputs.filter((output) => modalityOf(output) === tool[0]?.modality);
-    const picked = (typed.length > 0 ? typed : outputs).slice(0, outputCount);
+    const kept = typed.length > 0 ? typed : outputs;
+    if (takesEvery(tool)) return { outputs: [...kept], missing: [] };
+    const picked = kept.slice(0, outputCount);
     // A run that answered some of its nodes lands those, and each node left without an output fails on its own, as a
     // node whose track is missing does (inner#2370: one of Suno Extend's two songs); a run that answered none fails whole.
     const short = picked.length === 0 ? 0 : outputCount - picked.length;
@@ -224,6 +229,15 @@ function laidOut(
     else matched.push(found);
   });
   return { outputs: matched, missing };
+}
+
+/**
+ * Whether a mini-tool's one node takes every result its run answered, however many (inner#2467).
+ * @param tool - The mini-tool's results, in node order; undefined for a run that is no model tool's.
+ * @returns True when it does.
+ */
+function takesEvery(tool: readonly MiniToolOutput[] | undefined): boolean {
+  return tool?.[0]?.every === true;
 }
 
 /**
@@ -268,7 +282,7 @@ function modelRunIn(data: { taskType: string; model?: string; source?: string; t
  * @param rows.keyId - The media's row.
  * @param rows.llmKeyId - The language-model step's row.
  * @param feature - What its usage rows say spent the account's key: a canvas generation or a mini-tool.
- * @param outputCount - How many outputs the task writes; the rest are not stored.
+ * @param outputCount - How many outputs the task writes; the rest are not stored, unless its one node takes every result.
  * @param tool - A mini-tool's results, in node order, which pick the outputs each node takes (inner#2082).
  * @returns The run's outputs, costs and fact.
  */
@@ -301,7 +315,6 @@ export function produced(
       recordAs: { feature, model, ...(keyId !== null && { keyId }), ...(llmKeyId !== null && { llmKeyId }) },
     }),
   };
-  const written = done.outputs.slice(0, outputCount);
   const { result: _result, fact: _fact, ...priced } = produce;
   return {
     ...produce,
@@ -309,14 +322,14 @@ export function produced(
       runDone: {
         ...priced,
         servedBy: done.servedBy,
-        outputs: written.map((output) => (output.kind === "url" ? { url: output.url } : { inline: true, contentType: output.contentType })),
+        outputs: done.outputs.map((output) => (output.kind === "url" ? { url: output.url } : { inline: true, contentType: output.contentType })),
         model,
         ...(done.notice && { notice: done.notice }),
         passedOverCosts: done.passedOverCosts,
         ...missing,
         ...drafted,
       },
-      inline: written.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
+      inline: done.outputs.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
     },
   };
 }
@@ -1491,7 +1504,8 @@ export async function endOnOutputMismatch(runEnd: RunContext, result: Record<str
   const outputs = toUnifiedOutputs(result).outputs;
   // A node a run matched by track left without an output counts as answered; a run that answered none still fails whole.
   const missing = missingOf(result).length;
-  if (source !== "mini_tool" || nodeIds.length === 0 || (outputs.length > 0 && outputs.length + missing === nodeIds.length)) return null;
+  const every = takesEvery(miniToolRunOf(toolId, runEnd.params)?.outputs);
+  if (source !== "mini_tool" || nodeIds.length === 0 || (outputs.length > 0 && (every || outputs.length + missing === nodeIds.length))) return null;
   logger.error({ taskId, toolId, outputs: outputs.length, missing, nodes: nodeIds.length }, "mini_tool_output_count_mismatch");
   await finishFailedRun({
     ...runEnd,
@@ -1720,6 +1734,9 @@ async function storeAndComplete(storing: StoringRun): Promise<Record<string, unk
 async function finishStanding(storing: Omit<StoringRun, "grants">, standing: Exclude<OutputsStanding, { state: "failed" }>): Promise<Record<string, unknown>> {
   const { job, token, runEnd, taskType, runDone } = storing;
   if (standing.state === "waiting") return await comeBackFor(job, token, runEnd.taskId, standing.resumeAt, {});
+  // The results of a node that takes every one of them land on it as one set, as a run of several requests' do.
+  const every = runEnd.source === "mini_tool" && takesEvery(miniToolRunOf(runEnd.toolId, runEnd.params)?.outputs) && standing.outputs.length > 1;
+  const cells = every ? standing.outputs.map((output, index): StoredCell => ({ index, status: "done", output })) : undefined;
   return await completeRun({
     job,
     token,
@@ -1733,6 +1750,7 @@ async function finishStanding(storing: Omit<StoringRun, "grants">, standing: Exc
       ...(runDone.missing !== undefined && { missing: runDone.missing }),
       // A final of this draft reads the reference here (inner#2410).
       ...(runDone.draftRef !== undefined && { draftRef: runDone.draftRef }),
+      ...(cells !== undefined && { cells }),
     },
     outputs: standing.outputs,
   });
@@ -1919,7 +1937,7 @@ interface Delivery {
   billingPending?: boolean;
   /** What the result says beside its outputs, such as `rig_failed`. */
   notice?: unknown;
-  /** Every result of a run that asked for several (inner#2037). */
+  /** Every result of a run that made several (inner#2037). */
   cells?: StoredCell[];
   /** The nodes the run made no output for (inner#2082). */
   missing?: MissingOutput[];
@@ -2289,7 +2307,7 @@ export async function billWaitingTask(
  * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
  * part known when it finished and what its own calls' lookups found, so the rows add up to the total; on a mini-tool
  * run writing several nodes, the billed total split evenly across the nodes that got a result, as their rows were
- * recorded (`recordGenerationForNodes`).
+ * recorded (`recordGenerationForNodes`). A mini-tool run whose one node takes every result has one row, billed whole.
  * @param taskId - The task.
  * @param result - The task's stored result, carrying its cells when it made several.
  * @param pending - The costs and what their lookups found.
@@ -2312,11 +2330,11 @@ export async function writeBilledHistoryCredits(
     for (const [i, { nodeId }] of delivered.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, undefined, nodeId);
     return;
   }
-  if (cells === undefined) {
+  if (cells === undefined || isOneVersion(cells)) {
     await nodeHistoryService.updateGenerationCredits(taskId, credits);
     return;
   }
-  const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits(cell, pending) }] : []));
+  const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits({ index: cell.index, credits: cell.credits ?? 0 }, pending) }] : []));
   const shares = splitChargedCredits(credits, done);
   for (const [i, cell] of done.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, cell.index);
 }
@@ -2462,6 +2480,8 @@ const NO_RESULT: TaskFailureReason = "no_result";
  *   idempotently). When false (terminal crash-net, no retry left), the
  *   failure is best-effort/swallowed. The settle that carries the result
  *   follows the same rule, being the only path the result takes to the node.
+ *   So does the read of the ledger that comes before any node; when false the
+ *   results are handed on as they were stored (inner#2379).
  * @param opts.onHistoryRecorded - Observe the persisted history before attempting publication.
  * @param opts.onNodeSettled - Observe the original verdict after successful publication, including an absent row.
  * @returns Resolves once every node has been recorded + emitted.
@@ -2496,7 +2516,10 @@ export async function recordGenerationForNodes(
     mimeType?: string | null;
     size?: number | null;
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
-    /** Every result of a run that asked for several (inner#2037): one history row per success, all on the settle. */
+    /**
+     * Every result of a run that made several, all on the settle: one history row per success of a run that asked for
+     * several (inner#2037), one row for the whole set of a mini-tool run whose one node takes them all (inner#2467).
+     */
     cells?: StoredCell[];
     /** Why the run left this node without a result, when it says (inner#2082); `no_result` otherwise. */
     failure?: string;
@@ -2515,6 +2538,19 @@ export async function recordGenerationForNodes(
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
   const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
+  // A result stored before its media could be read may have been read since: a run of several waits for its slowest one,
+  // and a late read is told once, to the nodes and rows that hold the file by then (inner#2379).
+  // A Project deleted meanwhile has no ledger to read, and its results are handed on as stored.
+  let ledger: MaterialTable = new Map();
+  try {
+    const studioId = await projectsRepo.findOwnerStudioId(ctx.projectId);
+    if (studioId !== undefined) ledger = await materialFacts(studioId, outputs
+      .flatMap((o) => [o.content, ...(o.cells ?? []).map((cell) => (cell.status === "done" ? cell.output.url : undefined))])
+      .filter((url) => typeof url === "string"));
+  } catch (err) {
+    logger.error({ err, taskId: ctx.taskId }, "result media ledger read failed");
+    if (opts.rethrowOnRecordFailure) throw err;
+  }
   for (const o of outputs) {
     const content = typeof o.content === "string" ? o.content : null;
     // What the node is handed, and what the history row keeps so a restore
@@ -2535,22 +2571,30 @@ export async function recordGenerationForNodes(
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
     /**
-     * A result with its draft info, when the run was a draft.
+     * A result as it is handed on: with what the ledger holds of its file now, and its draft info when the run was a draft.
      * @param each - The result.
      * @param index - Its place.
      * @returns The result.
      */
-    const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
-    const recorded = o.cells === undefined
-      ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])
-      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: drafted(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
+    const handedOn = (each: NodeTaskResult, index: number): NodeTaskResult => {
+      const facts = ledger.get(each.content) ?? "missing";
+      return {
+        ...(facts === "missing" ? each : fillResultMedia(each, facts.media)),
+        ...(draftBase !== undefined && { draft: draftInfoOf(draftBase, index) }),
+      };
+    };
+    // A set one node takes whole is one version: one row, holding the first and carrying them all (inner#2467).
+    const versions = o.cells !== undefined && isOneVersion(o.cells) ? o.cells.slice(0, 1) : o.cells;
+    const recorded = versions === undefined
+      ? (result === null ? [] : [{ index: 0, result: handedOn(result, 0), credits: undefined }])
+      : versions.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: handedOn(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
     // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
     const total = ctx.metadata.credits;
     const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
     // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
     const cells = o.cells?.map((cell) => {
       const node = nodeCellOf(cell);
-      return node.status === "done" ? { ...node, result: drafted(node.result, cell.index) } : node;
+      return node.status === "done" ? { ...node, result: handedOn(node.result, cell.index) } : node;
     });
     if (recorded.length > 0) {
       try {
@@ -2605,7 +2649,7 @@ export async function recordGenerationForNodes(
             outcome: "done",
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
             // The node shows the run's first result, so it says which draft that one is.
-            result: drafted(result, recorded[0]?.index ?? 0),
+            result: handedOn(result, recorded[0]?.index ?? 0),
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
             ...(cells !== undefined && { results: cells }),
           };
@@ -2635,7 +2679,7 @@ function taskResultOf(output: PersistedOutput): NodeTaskResult {
 }
 
 /**
- * What a node is told about one result of a run that asked for several (inner#2037).
+ * What a node is told about one result of a run that made several (inner#2037).
  * @param cell - The stored cell.
  * @returns The cell in the event's shape.
  */

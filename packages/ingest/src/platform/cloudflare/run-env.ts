@@ -4,7 +4,7 @@
 /**
  * What the shared runs read on Cloudflare (inner#2181 design 4.6): the
  * Worker's bindings with its object store (the R2 binding), its outboxes (the
- * `COMPLETIONS` Durable Objects) and its background tasks (the three
+ * `COMPLETIONS` Durable Objects) and its background tasks (the four
  * Workflows) beside them.
  */
 

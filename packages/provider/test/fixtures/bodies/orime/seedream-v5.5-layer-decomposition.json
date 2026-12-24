@@ -1,0 +1,25 @@
+{
+  "model": "seedream-v5.5-layer-decomposition",
+  "upstream": "orime",
+  "model_id": "seedream-v5.5-layer-decomposition",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "max_images": 17,
+        "resolution": "1k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedream-v5.5-layer-decomposition",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "max_images": 17,
+          "resolution": "1k"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

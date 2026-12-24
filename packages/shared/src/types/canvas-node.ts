@@ -374,7 +374,7 @@ export interface CanvasNodeFields {
     /** How many results the panel's next run asks for (inner#2037); one when absent. Image, video, music and sound effects only. */
     outputCount?: OutputCount;
     /**
-     * Every result of the node's last run that asked for several (inner#2037), in cell order; written by collab.
+     * Every result of the node's last run that made several (inner#2037), in cell order; written by collab.
      * Absent after a run of one, or once another result is restored onto the node.
      */
     results?: NodeResultCell[];
@@ -692,7 +692,7 @@ export interface DraftInfo {
 }
 
 /**
- * One result of a run that asked for several: what it delivered, or why it
+ * One result of a run that made several: what it delivered, or why it
  * failed. Each succeeds or fails on its own (inner#2037).
  */
 export type NodeResultCell =
@@ -768,8 +768,28 @@ export interface SceneLookPictureEvent {
   uploadKey: string;
 }
 
+/**
+ * A stored file's media was read after the upload that brought it in had ended
+ * without it (inner#2379).
+ *
+ * Published once per Project that shows the file, naming its meta document;
+ * collab, which alone knows the Project's Spaces, writes it again for each
+ * canvas Space, and there fills what the nodes naming the file lack.
+ */
+export interface AssetMediaEvent {
+  type: 'asset-media';
+  /** Yjs doc name: the Project's meta document, or one of its canvas Spaces. */
+  docName: string;
+  /** The file's address, as nodes name it: their content, a result cell, a generate slot or a mini-tool draft's input. */
+  content: string;
+  media: AssetMediaFacts;
+}
+
+/** What a late read found, each null when the file has none. */
+export type AssetMediaFacts = Pick<NodeTaskResult, 'coverUrl' | 'width' | 'height' | 'duration'>;
+
 /** Single union for forward-compat. */
-export type NodeEvent = NodeTaskCountsEvent | SceneLookPictureEvent;
+export type NodeEvent = NodeTaskCountsEvent | SceneLookPictureEvent | AssetMediaEvent;
 
 // ── Edges ──────────────────────────────────────────────────────────
 // Edges carry no shared wire data fields. `isPrimary` (the generative

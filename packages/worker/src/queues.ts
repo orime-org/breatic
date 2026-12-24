@@ -18,6 +18,9 @@ export const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
 /** Queue holding the recurring sweep of charge requests still pending (inner#1617). */
 export const CREDIT_CHARGE_SWEEP_QUEUE = "credit-charge-sweep";
 
+/** Queue holding the recurring sweep of stored objects whose media is to be read again (inner#2379). */
+export const MEDIA_READ_SWEEP_QUEUE = "media-read-sweep";
+
 /** Queue holding the daily resend of bought lots to the billing service's mirror (inner#1993 §5.4). */
 export const COMMERCE_LOT_MIRROR_QUEUE = "commerce-lot-mirror";
 
@@ -44,6 +47,7 @@ export const WORKER_QUEUES: readonly string[] = [
   TIMELINE_QUEUE,
   TIMELINE_SWEEP_QUEUE,
   CREDIT_CHARGE_SWEEP_QUEUE,
+  MEDIA_READ_SWEEP_QUEUE,
   COMMERCE_LOT_MIRROR_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,

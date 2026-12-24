@@ -101,6 +101,23 @@ describe('ModelParamControls', () => {
     expect(screen.getByTestId('generate-param-quality-option-low')).not.toHaveClass('basis-0');
   });
 
+  it('lays a three-column choice in equal columns, none wider than another', () => {
+    render(
+      <ModelParamControls
+        mode='t2i'
+        model={MIXED}
+        value={{}}
+        onChange={() => {}}
+        evenOptions
+        controls={[{ kind: 'choice', name: 'quality', options: [{ value: 'low', label: 'Low' }, { value: 'xhigh', label: 'XHigh' }], columns: 3 }]}
+      />,
+    );
+    const option = screen.getByTestId('generate-param-quality-option-low');
+    expect(option.parentElement).toHaveClass('grid', 'grid-cols-3');
+    // A width of its own would push past the column.
+    expect(option).not.toHaveClass('min-w-fit');
+  });
+
   it('says under a switch that runs another model what turning it on does, in the catalog\'s words', () => {
     const described = model({ prime: { description: 'Run on HappyWan Prime, which finishes faster with the same capabilities', label: 'Prime', values: [true, false], default: false, fill: 'panel', switches_model: true } });
     render(<ModelParamControls mode='t2i' model={described} value={{}} onChange={() => {}} />);

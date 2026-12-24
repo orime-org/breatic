@@ -72,21 +72,32 @@ export function storedAsOutput(
 }
 
 /**
- * One result of a generation that asked for several (inner#2037), as the task row keeps it once the run is billed: what
- * it stored and what it cost, or why it failed. Every delivery of a billed run is rebuilt from these.
+ * One result of a run that made several (inner#2037), as the task row keeps it once the run is billed: what it stored
+ * and what it cost, or why it failed. Every delivery of a billed run is rebuilt from these. A result carries no cost of
+ * its own when one node of a mini-tool takes the whole set (inner#2467, `isOneVersion`).
  */
 export type StoredCell =
-  | { index: number; status: "done"; output: PersistedOutput; credits: number }
+  | { index: number; status: "done"; output: PersistedOutput; credits?: number }
   | { index: number; status: "failed"; reason: string };
 
 /**
- * The cells a task's stored result holds, if it asked for several results.
+ * The cells a task's stored result holds, if its run made several results.
  * @param result - The task's stored result.
  * @returns The cells in cell order, or undefined for a run of one result.
  */
 export function cellsOf(result: unknown): StoredCell[] | undefined {
   const cells = typeof result === "object" && result !== null ? (result as { cells?: unknown }).cells : undefined;
   return Array.isArray(cells) ? (cells as StoredCell[]) : undefined;
+}
+
+/**
+ * Whether a run's results are one version of its node, with one cost and one history row, as those of a mini-tool whose
+ * one node takes every result are (inner#2467).
+ * @param cells - The run's cells.
+ * @returns True when no result carries a cost of its own.
+ */
+export function isOneVersion(cells: readonly StoredCell[]): boolean {
+  return cells.every((cell) => cell.status === "done" && cell.credits === undefined);
 }
 
 /** What a node is told about one output, in the shape the event carries. */
@@ -146,7 +157,7 @@ export function missingOf(result: unknown): MissingOutput[] {
  * joins, which is how this run's own two arrived.
  * @param nodeIds - The nodes this run writes to, in output order.
  * @param outputs - What it produced, one per node.
- * @param cells - Every result of a run that asked for several (inner#2037): its one node is told the first that
+ * @param cells - Every result of a run that made several (inner#2037): its one node is told the first that
  *   succeeded and carries them all.
  * @param missing - The nodes the run made no output for, each failing with its own reason (inner#2082).
  * @returns One result per node, in the shape the event carries.

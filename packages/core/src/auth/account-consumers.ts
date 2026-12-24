@@ -10,10 +10,18 @@ import { getAccountAccessConfig } from "@core/config/account-access.js";
 import { env } from "@core/config/runtime.js";
 import { createRedisClient, getStreamRedis } from "@core/infra/redis.js";
 
+/**
+ * Why a consumer was stopped. `access_ended`: the account authority says this
+ * identity may no longer be used. `interrupted`: this service can no longer
+ * vouch for it (shutdown, lost control subscription, expired or unrenewable
+ * lease), which says nothing about the account.
+ */
+export type AccountStopCause = "access_ended" | "interrupted";
+
 /** A protected output or execution that belongs to one admitted identity. */
 export interface AccountConsumerInput extends AccountIdentity {
   kind: string;
-  stop: () => void | Promise<void>;
+  stop: (cause: AccountStopCause) => void | Promise<void>;
   onError: (error: unknown) => void;
 }
 
@@ -135,15 +143,16 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   }
 
   /**
-   * Stop is invoked once; a later control can retry only its registry cleanup.
+   * Stop is invoked once, with the first cause; a later control can retry only its registry cleanup.
    * @param entry - The consumer to stop and release.
+   * @param cause - Why it stops.
    * @throws {Error} When its stop finalizer or registry removal fails.
    */
-  async function stop(entry: Entry): Promise<void> {
+  async function stop(entry: Entry, cause: AccountStopCause): Promise<void> {
     if (entry.released) return;
     entry.active = false;
     entry.record.state = "stopping";
-    entry.stopWork ??= Promise.resolve().then(() => entry.input.stop());
+    entry.stopWork ??= Promise.resolve().then(() => entry.input.stop(cause));
     await entry.stopWork;
     await remove(entry);
   }
@@ -151,11 +160,12 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   /**
    * Invalidate synchronously before any asynchronous stop or finalization begins.
    * @param entry - The consumer losing authorization.
+   * @param cause - Why it stops.
    */
-  function invalidate(entry: Entry): void {
+  function invalidate(entry: Entry, cause: AccountStopCause): void {
     if (!entry.active || entry.released) return;
     entry.active = false;
-    void stop(entry).catch((error: unknown) => report(error, entry));
+    void stop(entry, cause).catch((error: unknown) => report(error, entry));
   }
 
   /**
@@ -166,7 +176,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   function active(entry: Entry): boolean {
     if (entry.released || !entry.active) return false;
     if (closed || !listening || clocks.wall() >= entry.wallUntil || clocks.monotonic() >= entry.monoUntil) {
-      invalidate(entry); return false;
+      invalidate(entry, "interrupted"); return false;
     }
     return true;
   }
@@ -179,7 +189,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     listening = false;
     listeningEpoch += 1;
     if (error !== undefined) report(error);
-    for (const entry of entries.values()) invalidate(entry);
+    for (const entry of entries.values()) invalidate(entry, "interrupted");
   }
 
   /**
@@ -232,13 +242,14 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
         const monoUntil = clocks.monotonic() + config.lease_ms;
         await redis.set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms);
         if (!active(entry)) return;
-        if (clocks.wall() >= wallUntil || clocks.monotonic() >= monoUntil) { invalidate(entry); return; }
+        if (clocks.wall() >= wallUntil || clocks.monotonic() >= monoUntil) { invalidate(entry, "interrupted"); return; }
         entry.wallUntil = wallUntil; entry.monoUntil = monoUntil;
       }, entry.record.accessVersion);
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : undefined;
-      if (code !== "account_frozen" && code !== "session_ended") report(error, entry);
-      invalidate(entry);
+      const accessEnded = code === "account_frozen" || code === "session_ended";
+      if (!accessEnded) report(error, entry);
+      invalidate(entry, accessEnded ? "access_ended" : "interrupted");
     } finally { entry.renewing = false; }
   }
 
@@ -259,7 +270,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
         pending = entry;
         entries.set(record.consumerId, entry);
         await redis.set(entry.key, JSON.stringify(record), "PX", config.lease_ms);
-        if (closed || !listening || clocks.wall() >= entry.wallUntil || clocks.monotonic() >= entry.monoUntil) throw new AccountAccessError("session_ended");
+        if (closed || !listening || clocks.wall() >= entry.wallUntil || clocks.monotonic() >= entry.monoUntil) throw new Error("Account consumer lease could not be established");
         entry.active = true;
         entry.timer = setInterval(() => { void renew(entry); }, config.renew_ms);
         entry.timer.unref();
@@ -307,7 +318,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     await checkFreeze(control);
     const targets = [...entries.values()].filter((entry) => entry.record.userId === control.userId && entry.record.accessVersion < control.cutoffVersion);
     for (const entry of targets) { entry.active = false; entry.record.state = "stopping"; }
-    await Promise.all(targets.map((entry) => stop(entry)));
+    await Promise.all(targets.map((entry) => stop(entry, "access_ended")));
     const ack: FreezeAck = { ...control, instanceId, bootId, completedConsumerIds: targets.map((entry) => entry.record.consumerId) };
     await redis.set(ackKey(control, ack), JSON.stringify(ack), "PX", config.lease_ms * 2);
   }
@@ -372,7 +383,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     if (closed) return;
     closed = true; listening = false;
     for (const entry of entries.values()) { entry.active = false; clearInterval(entry.timer); }
-    const results = await Promise.allSettled([...entries.values()].map((entry) => stop(entry)));
+    const results = await Promise.allSettled([...entries.values()].map((entry) => stop(entry, "interrupted")));
     if (subscriber !== null) { await subscriber.unsubscribe(channel); await subscriber.quit(); }
     const failures = results.filter((result) => result.status === "rejected").map((result) => result.reason as unknown);
     if (failures.length > 0) throw new AggregateError(failures, "Account consumer shutdown failed");

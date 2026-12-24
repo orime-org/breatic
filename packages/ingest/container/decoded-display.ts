@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { runTool } from "@ingest/container/run-tool.js";
 import { realVideoStream, squareDisplay, type ProbeReport } from "@ingest/media-metadata.js";
-import { PROBE_MAX_BYTES, protocolsFor, type ReadFrom } from "@ingest/probe-command.js";
+import { ONE_DECODING_THREAD, PROBE_MAX_BYTES, protocolsFor, type ReadFrom } from "@ingest/probe-command.js";
 
 /** Runs one program and answers its stdout; null, or a throw, when it failed. */
 export type CommandRun = (program: string, args: readonly string[]) => Promise<Buffer | null>;
@@ -32,7 +32,7 @@ export type CommandRun = (program: string, args: readonly string[]) => Promise<B
  */
 export async function decodedSample(run: CommandRun, input: string, protocols: string, streamIndex: number, frames: number,
   sample: string): Promise<Record<string, unknown> | null> {
-  const made = await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-protocol_whitelist", protocols, "-i", input, "-map", `0:${String(streamIndex)}`,
+  const made = await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-protocol_whitelist", protocols, ...ONE_DECODING_THREAD, "-i", input, "-map", `0:${String(streamIndex)}`,
     "-frames:v", String(frames), "-c:v", "rawvideo", "-f", "nut", sample]);
   if (made === null) return null;
   const read = await run("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-show_streams", "-of", "json", sample]);
@@ -81,17 +81,15 @@ export async function withDecodedDisplay(report: ProbeReport, input: string, fro
 }
 
 /**
- * The report an uploaded object is filed by: a video, whose cover is wanted, takes its first decoded frame's display
+ * The report an uploaded video is filed by: it takes its first decoded frame's display
  * (frames-split D07), which its cover is then scaled to.
  * @param read - ffprobe's report on the served object.
  * @param objectUrl - Where the object is served.
- * @param wantCover - Whether the stored bytes are a video, whose frame the caller wants.
  * @param signal - The run's deadline.
  * @returns The report to file the object by.
  * @throws {Error} When the sample's directory cannot be made or removed.
  */
-export async function uploadProbeReport(read: ProbeReport, objectUrl: string, wantCover: boolean, signal: AbortSignal): Promise<ProbeReport> {
-  if (!wantCover) return read;
+export async function uploadProbeReport(read: ProbeReport, objectUrl: string, signal: AbortSignal): Promise<ProbeReport> {
   // FFmpeg's answer is the sample file it writes, so its empty stdout is the answer; ffprobe's answer is its stdout.
   return withDecodedDisplay(read, objectUrl, "object",
     (program, args) => runTool(program, [...args], { maxBytes: PROBE_MAX_BYTES, signal, writesFile: program === "ffmpeg" }));

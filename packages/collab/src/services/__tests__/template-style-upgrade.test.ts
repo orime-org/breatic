@@ -23,13 +23,13 @@ import * as Y from "yjs";
 
 import { INTERFACE_LOCALE_CODES, CANVAS_NODES_KEY, resetLocales, setLocale, setLocaleMessages } from "@breatic/shared";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 vi.mock("@breatic/core", () => ({ env: { ENV: "test" } }));
 
 /** The module under test. */
 interface UpgradeModule {
-  TEMPLATE_STYLE_UPGRADE_ORIGIN: string;
   upgradeTemplateStylesOnLoad: (load: ConversionOnLoad) => Promise<number>;
 }
 
@@ -302,7 +302,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(key).not.toBe("test:collab:lock:retired-model-migrate:project-p/canvas-s");
   });
 
-  it("writes in one transaction under its own origin", async () => {
+  it("writes in one transaction under the on-load upgrade origin", async () => {
     const doc = canvasDoc({
       a: { type: "image", prompts: { i2i: [{ text: STILL }] } },
       b: { type: "audio", prompts: { t2m: [{ text: words("ko", "film-styles", "rubber-hose", "still") }] } },
@@ -310,8 +310,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => origins.push(tr.origin));
     expect(await upgrade(doc)).toBe(2);
-    expect(origins).toEqual([upgradeModule.TEMPLATE_STYLE_UPGRADE_ORIGIN]);
-    expect(typeof upgradeModule.TEMPLATE_STYLE_UPGRADE_ORIGIN).toBe("string");
+    expect(origins).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 
   it("reads the stored document again under the lock, so an upgrade another instance stored is not done twice", async () => {

@@ -84,6 +84,8 @@ export type {
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,
+  AssetMediaEvent,
+  AssetMediaFacts,
   NodeEvent,
 } from "@shared/types/canvas-node.js";
 

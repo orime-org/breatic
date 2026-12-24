@@ -52,6 +52,10 @@ export const limitsConfigSchema = z.object({
    * before it closes the pools anyway (inner#1717).
    */
   server_shutdown_deadline_ms: z.number().int().positive().default(4000),
+  /** How much of that a shutdown waits for the requests in progress to be answered (inner#2057). */
+  server_request_drain_ms: z.number().int().positive().default(2000),
+}).refine((value) => value.server_request_drain_ms < value.server_shutdown_deadline_ms, {
+  message: "The request drain must end before the shutdown deadline", path: ["server_request_drain_ms"],
 }).refine((value) => value.enterprise_account_page_default <= value.enterprise_account_page_max, {
   message: "Enterprise account page default exceeds its maximum", path: ["enterprise_account_page_default"],
 });
@@ -142,6 +146,15 @@ export function getCanvasReferencePoolCap(): number {
  */
 export function getServerShutdownDeadlineMs(): number {
   return loadConfig().server_shutdown_deadline_ms;
+}
+
+/**
+ * How long a shutdown waits for the requests in progress to be answered
+ * before it stops the account consumers (inner#2057).
+ * @returns The limit in milliseconds, below the shutdown deadline.
+ */
+export function getServerRequestDrainMs(): number {
+  return loadConfig().server_request_drain_ms;
 }
 
 /**

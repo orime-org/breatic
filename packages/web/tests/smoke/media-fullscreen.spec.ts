@@ -49,12 +49,15 @@ test('a canvas picture opens full screen from its top-right corner and keeps dro
   await expect(button).toHaveCSS('opacity', '0');
   await picture.hover();
   await expect(button).toHaveCSS('opacity', '1');
-  // Over the picture's top-right corner.
+  // Over the picture's top-right corner, under the annotation mark that takes the corner itself.
   const media = (await picture.getByTestId('node-media-inset').boundingBox())!;
   const at = (await button.boundingBox())!;
   expect(at.x + at.width).toBeLessThanOrEqual(media.x + media.width);
   expect(media.x + media.width - (at.x + at.width)).toBeLessThan(16);
-  expect(at.y - media.y).toBeLessThan(16);
+  const mark = (await picture.getByTestId('media-annotation-badge').boundingBox())!;
+  expect(mark.y - media.y).toBeLessThan(16);
+  expect(at.y).toBeGreaterThanOrEqual(mark.y + mark.height);
+  expect(at.y - (mark.y + mark.height)).toBeLessThan(16);
 
   await button.click();
   const layer = page.getByTestId('media-fullscreen');

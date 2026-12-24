@@ -4,8 +4,9 @@
 /**
  * Single owner of maintenance persistence; callers compose transactions explicitly.
  */
-import { and, desc, eq, exists, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@core/db/client.js";
+import { inList } from "@core/db/in-list.js";
 import { storageReclaimPreviews as previews, storageReclaimOperations as operations, storageReclaimControls as controls, storageReclaimObjects as objects, storageReclaimRuns as runs, storageReclaimAttempts as attempts } from "@core/db/schema.js";
 import type { ReclaimScope, ReclaimDecision, ReclaimControlDecision, ReclaimItemResult, ReclaimRun } from "@core/maintenance/types.js";
 
@@ -68,6 +69,18 @@ export interface MaintenanceControl {
  */
 export async function lockKey(key: string, tx: DbTx): Promise<void> {
   await tx.execute(sql `SELECT pg_advisory_xact_lock(hashtextextended(${key}, 1791))`);
+}
+
+/**
+ * Take {@link lockKey} for several keys, in the order a reclaim approval takes them, so two holders never wait on each
+ * other.
+ * @param keys - Exact bucket keys.
+ * @param tx - Caller transaction retained through the protected decision.
+ * @throws {Error} On database failure.
+ */
+export async function lockKeys(keys: readonly string[], tx: DbTx): Promise<void> {
+  const ordered = [...new Set(keys)].sort((a, b) => a.localeCompare(b));
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(key, 1791)) FROM jsonb_array_elements_text(${JSON.stringify(ordered)}::text::jsonb) AS key`);
 }
 
 /**
@@ -135,6 +148,19 @@ export async function findPreview(id: string, tx?: DbTx): Promise<MaintenancePre
  */
 export async function findObject(key: string, tx?: DbTx): Promise<MaintenanceObject | null> {
   return (await (tx ?? db).select().from(objects).where(and(eq(objects.storageKey, key), isNull(objects.deletedAt))).limit(1))[0] ?? null;
+}
+
+/**
+ * Which of these keys are retired, so no new live reference may name them.
+ * @param keys - Exact keys.
+ * @param tx - Caller transaction holding the key locks.
+ * @returns The retired keys.
+ * @throws {Error} On an infrastructure failure; the current transaction rolls back.
+ */
+export async function findRetiredKeys(keys: readonly string[], tx: DbTx): Promise<Set<string>> {
+  const rows = await tx.select({ key: objects.storageKey }).from(objects)
+    .where(and(inList(objects.storageKey, keys), isNotNull(objects.retiredAt), isNull(objects.deletedAt)));
+  return new Set(rows.map((row) => row.key));
 }
 
 /**

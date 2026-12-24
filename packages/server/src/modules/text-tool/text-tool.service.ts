@@ -199,6 +199,7 @@ export async function* executeTextTool(
         // the stream, not by throwing; the catch below turns it into the error event.
         if (part.type === "error") throw part.error;
       }
+      if (!signal.aborted) requireStop(await result.finishReason, `text tool ${tool}`);
     }
 
     const creditsUsed = await chargeRecorded(
@@ -402,9 +403,18 @@ async function finishedWhole(result: FinishedCall, signal: AbortSignal, what: st
     if (part.type === "error") throw part.error;
   }
   if (signal.aborted) return false;
-  const finishReason = await result.finishReason;
-  if (finishReason !== "stop") throw new ModelStopped(finishReason, `${what} ended with finish reason ${finishReason}`);
+  requireStop(await result.finishReason, what);
   return true;
+}
+
+/**
+ * Require that a call ended with its whole answer.
+ * @param finishReason - Why it ended, in the AI SDK's words.
+ * @param what - Names the call in the error.
+ * @throws {ModelStopped} When it ended for any reason but stop.
+ */
+function requireStop(finishReason: string, what: string): void {
+  if (finishReason !== "stop") throw new ModelStopped(finishReason, `${what} ended with finish reason ${finishReason}`);
 }
 
 /**

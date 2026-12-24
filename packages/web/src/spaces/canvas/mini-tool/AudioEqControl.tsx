@@ -144,7 +144,7 @@ export const AudioEqControl = React.memo(function AudioEqControl({
         value={held.preset}
         onSelect={onPreset}
         testIdPrefix='mini-tool-eq-preset'
-        columns
+        columns={4}
       />
       {/* Low to high from the left, as an equaliser reads in every language. */}
       <DirectionRegion dir='ltr' className='relative grid grid-cols-10 gap-0.5'>

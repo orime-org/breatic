@@ -1,0 +1,31 @@
+{
+  "model": "seedream-v5.0-lite-edit-sequential",
+  "upstream": "orime",
+  "model_id": "seedream-v5.0-lite-edit-sequential",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "max_images": 4,
+        "resolution": "2k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedream-v5.0-lite-edit-sequential",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "max_images": 4,
+          "resolution": "2k"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

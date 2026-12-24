@@ -128,6 +128,23 @@ afterEach(() => {
 });
 
 describe('replaceNodeContent: media nodes', () => {
+  it('gives A what the ledger holds for B where B lacks it, in its results too (inner#2379)', async () => {
+    const none = { coverUrl: null, width: null, height: null, duration: null, mimeType: 'video/mp4', size: 5 };
+    const facts = { ...none, coverUrl: B_COVER, width: 1920, height: 1080, duration: 9 };
+    addNode(PID, SID, fields(A, 'video', { content: A_VID } as never));
+    addNode(PID, SID, fields(B, 'video', {
+      content: B_VID, results: [{ status: 'done', result: { content: B_VID, ...none } }, { status: 'done', result: { content: A_VID, ...none } }], selectedResult: 0,
+    } as never));
+    vi.mocked(canvasApi.paste).mockResolvedValue({ map: {}, media: { [B_VID]: facts, [A_VID]: facts } });
+
+    await replace();
+
+    expect(dataOf(A)).toMatchObject({
+      content: B_VID, coverUrl: B_COVER, mediaWidth: 1920, mediaHeight: 1080, duration: 9,
+      results: [{ result: { duration: 9 } }, { result: { duration: 9 } }],
+    });
+  });
+
   it('gives A the content and media fields of B and keeps everything that is A', async () => {
     addNode(PID, SID, fields(A, 'image', { content: A_IMG, mediaWidth: 100, mediaHeight: 100, mimeType: 'image/png', prompt: 'keep me' } as never));
     addNode(PID, SID, fields(B, 'image', { content: B_IMG, mediaWidth: 800, mediaHeight: 600, mimeType: 'image/webp', size: 5000 } as never));

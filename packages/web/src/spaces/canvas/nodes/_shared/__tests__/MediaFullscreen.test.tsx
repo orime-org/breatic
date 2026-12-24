@@ -29,6 +29,7 @@ describe('MediaFullscreen', () => {
     const img = screen.getByTestId('media-fullscreen-image');
     expect(img.getAttribute('src')).toBe('/a.png');
     expect(img.getAttribute('draggable')).toBe('false');
+    expect(img.style.backgroundImage).toContain('repeating-conic-gradient');
     const close = screen.getByTestId('media-fullscreen-close');
     expect(close.className).toContain('fixed');
     expect(close.className).toContain('inset-e-4');

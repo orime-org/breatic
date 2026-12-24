@@ -218,7 +218,7 @@ export default function ProjectPage(): React.JSX.Element {
   if (projectQuery.error instanceof ApiException && projectQuery.error.status === 403) {
     return <ProjectJoinGate projectId={projectId} />;
   }
-  if (projectQuery.isError && !projectQuery.data) return <main><ResourceLoadError onRetry={retry} /></main>;
+  if (projectQuery.isError && !projectQuery.data) return <main className='grid min-h-screen'><ResourceLoadError onRetry={retry} /></main>;
   // No collaboration connection until the copy is done, so nothing seeds a default Space over it (inner#1706).
   if (projectQuery.data?.copying === true) {
     return projectQuery.isFetching ? <LoadingScreen /> : <main><ProjectCopyingScreen /></main>;

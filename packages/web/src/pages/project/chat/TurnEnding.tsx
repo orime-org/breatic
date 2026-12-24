@@ -78,9 +78,10 @@ interface TurnEndingProps {
  * @returns The sentence.
  */
 export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTranslation>, keys: ReturnType<typeof useKeyFailureWords>): string {
-  // A turn on the payer's own key says which upstream and whose key failed (inner#1953), and one whose content the
-  // model refused says so (inner#2417): the sentences a node's task says.
   const { callFailure } = message;
+  // Refused content has a sentence of its own here: the turn is also gone from what the Agent reads (inner#2472).
+  if (callFailure?.reason === 'content_blocked') return t('chat.error.turnContentBlocked', { said: callFailure.said === undefined ? 'none' : isolate(callFailure.said, getLocale()) });
+  // A turn on the payer's own key says which upstream and whose key failed (inner#1953), as a node's task does.
   if (callFailure !== undefined) return failureSentence(encodeTaskFailure(callFailure.reason, callFailure), t, undefined, keys);
   // A turn too long to fit hit a ceiling, like a reply cut off at the length limit; sending it again would not change it.
   return t(message.failedReason === 'too_long' ? 'chat.error.turnTooLong' : 'chat.error.turnFailed');
@@ -89,9 +90,10 @@ export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTr
 /**
  * A line saying how a turn ended.
  *
- * It says what happened and stops there. Asking for another answer is typing
- * another message, which the composer below is already for, and this panel is
- * built around that one move.
+ * It says what happened and, for a failed turn, what the user can do next. It
+ * draws no button: asking for another answer is typing another message, which
+ * the composer below is already for, and this panel is built around that one
+ * move.
  *
  * A reply with nothing in it is told apart from a turn waiting on an answer
  * by what the server put on it, never by reading the tool names -- which

@@ -7,7 +7,7 @@ import { estimateModelCredits, estimateTaskCredits, getModelCatalog, getPricedMo
 import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 const IMAGE = "grok-imagine-image-v2.0-text-to-image";
-const FLASH = "deepseek/deepseek-v4.1-flash-1017";
+const FLASH = "deepseek/deepseek-v4.1-flash-1214";
 /** A deployment in transition: the gateway's key, and the direct keys it keeps for runs in flight. */
 const ALL = ["ORIME_API_KEY", "WAVESPEED_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY"];
 

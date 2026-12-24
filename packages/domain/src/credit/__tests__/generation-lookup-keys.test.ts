@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe("a lookup of a call an account's key paid for", () => {
   it("carries the key row's id and is never charged", async () => {
-    await handOffLookups([{ lookup, source: "model", model: "deepseek/deepseek-v4.1-flash-1017" }], operation, { description: "Agent chat", charge: true, keyId: KEY_ID });
+    await handOffLookups([{ lookup, source: "model", model: "deepseek/deepseek-v4.1-flash-1214" }], operation, { description: "Agent chat", charge: true, keyId: KEY_ID });
 
     expect(queueAdd).toHaveBeenCalledWith("lookup", expect.objectContaining({ keyId: KEY_ID, charge: false }), expect.anything());
     const [, job] = queueAdd.mock.calls[0] as unknown as [string, Record<string, unknown>];

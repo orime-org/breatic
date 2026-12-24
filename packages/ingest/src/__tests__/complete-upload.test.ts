@@ -26,7 +26,7 @@ import {
   createExecutionContext,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   signUploadTicket,
   type IngestMeasurements,
@@ -34,12 +34,13 @@ import {
 } from "@breatic/shared";
 import { previewKeyFor } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
-import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
+import type { FinishOutcome } from "@ingest/stored-finish.js";
 import { NOTHING_FOUND, type ProbeReport } from "@ingest/media-metadata.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
 import { openForTest } from "./helpers/open-upload.js";
+import { finishAndMeasure } from "./helpers/finish-and-measure.js";
 import { workflowEnv } from "../workflows/__tests__/helpers/workflow-env.js";
 
 const PART_SIZE = 5 * 1024 * 1024;
@@ -180,17 +181,17 @@ async function complete(
 const signedFor = new Map<string, { storageKey: string; contentType: string }>();
 
 /**
- * Finish an upload the way the up_ instance's `finish` step does (inner#2072
- * design 4.6): assemble the parts, hash, read the type and measure.
+ * Finish an upload the way the up_ instance's `finish` and `measure` steps do
+ * (inner#2072 design 4.6, inner#2379): assemble the parts, hash, read the type
+ * and measure.
  * @param uploadId - The multipart upload.
  * @param parts - The list the browser holds.
  * @param coverKey - Where a cut frame goes, when this upload asks for one.
  * @param run - What this finish gets instead of the bindings this suite
  *   declares, and the deadline it carries. Left out, the declared ones are
  *   used — the container binding has no image, so no run starts, which is
- *   what every case below but the container's own wants. The deadline is
- *   separately optional, so a finish that could reach a container but names
- *   none can be told apart.
+ *   what every case below but the container's own wants. Without
+ *   a deadline the object is only finished, not measured.
  * @returns How the finish ended.
  * @throws {Error} When the upload was not opened by this suite.
  */
@@ -202,12 +203,11 @@ async function finish(
     deadlineAt?: number;
     media?: Env["MEDIA"];
     bucket?: Env["BUCKET"];
-    deferMediaRead?: boolean;
   },
 ): Promise<FinishOutcome> {
   const signed = signedFor.get(uploadId);
   if (signed === undefined) throw new Error(`upload ${uploadId} was not opened here`);
-  return finishUpload(
+  return finishAndMeasure(
     {
       ...env,
       ...(run?.media !== undefined && { MEDIA: run.media }),
@@ -222,7 +222,6 @@ async function finish(
       ...(coverKey !== undefined && { coverKey }),
       deadlineAt: run?.deadlineAt ?? null,
       limits: null,
-      ...(run?.deferMediaRead !== undefined && { deferMediaRead: run.deferMediaRead }),
     },
   );
 }
@@ -452,8 +451,7 @@ describe("an upload whose cover already stands", () => {
       },
     });
 
-    const outcome = await finish(uploadId, parts, coverKey,
-    );
+    const outcome = await finish(uploadId, parts, coverKey, { deadlineAt: DEADLINE_AT });
 
     expect(outcome.ok).toBe(true);
     expect(measured(outcome)).toMatchObject({
@@ -486,8 +484,7 @@ describe("an upload whose cover already stands", () => {
       },
     });
 
-    const outcome = await finish(uploadId, parts, coverKey,
-    );
+    const outcome = await finish(uploadId, parts, coverKey, { deadlineAt: DEADLINE_AT });
 
     expect(measured(outcome)).toMatchObject({
       width: 3840,
@@ -505,7 +502,7 @@ describe("an upload whose cover already stands", () => {
       customMetadata: { width: "640", height: "360", durationSeconds: "3" },
     });
 
-    await finish(uploadId, parts, coverKey);
+    await finish(uploadId, parts, coverKey, { deadlineAt: DEADLINE_AT });
 
     const stored = await env.BUCKET.get(coverKey);
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(frame);
@@ -544,8 +541,7 @@ describe("a cover asked for on something that has no frame", () => {
       customMetadata: { width: "100", height: "100" },
     });
 
-    const outcome = await finish(uploadId, parts, coverKey,
-    );
+    const outcome = await finish(uploadId, parts, coverKey, { deadlineAt: DEADLINE_AT });
 
     expect(outcome.ok).toBe(true);
     expect(measured(outcome)).toMatchObject({
@@ -722,70 +718,6 @@ describe("an upload whose container answers", () => {
       cover: null,
     });
     expect(await env.BUCKET.head(coverKey)).toBeNull();
-  });
-
-  // A finish with no deadlines is a caller that cannot be waited on, so no
-  // run is started at all — even with a container standing by to answer. The
-  // object still stands, hashed and reported.
-  it("starts no run for a finish that names no deadline", async () => {
-    const { uploadId, parts } = await uploadedThrough(2);
-    const coverKey = `video/2026-09-05/${seq++}_undeadlined_cover.png`;
-    const run = containerAnswering(FILM, new Uint8Array([0x89, 0x50]));
-
-    const outcome = await finish(uploadId, parts, coverKey,
-      { media: run.media },
-    );
-
-    expect(outcome.ok).toBe(true);
-    expect(measured(outcome)).toMatchObject({
-      width: null,
-      height: null,
-      durationSeconds: null,
-      cover: null,
-    });
-    expect(run.asked).toBeNull();
-  });
-
-  // The only record of a skipped read: a finish that lost its deadlines is a
-  // caller's mistake, and nothing else says the numbers will never come.
-  it("writes down a finish that names no deadline", async () => {
-    const { uploadId, parts } = await uploadedThrough(2);
-    const run = containerAnswering(FILM, null);
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await finish(uploadId, parts, undefined, {
-      media: run.media,
-    });
-
-    expect(errors).toHaveBeenCalledWith(
-      "ingest_media_deadline_missing",
-      expect.anything(),
-    );
-    errors.mockRestore();
-  });
-
-  // A cover or an avatar is read after the upload returns (#299). The finish
-  // still carries its deadlines; what says "not now" is its own field, so the
-  // read is skipped without being written down as a mistake.
-  it("starts no run when the caller defers the read, and writes nothing down", async () => {
-    const { uploadId, parts } = await uploadedThrough(2);
-    const run = containerAnswering(FILM, null);
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const outcome = await finish(uploadId, parts, undefined,
-      { deadlineAt: DEADLINE_AT, media: run.media, deferMediaRead: true },
-    );
-
-    expect(outcome.ok).toBe(true);
-    expect(measured(outcome)).toMatchObject({
-      width: null,
-      height: null,
-      durationSeconds: null,
-      cover: null,
-    });
-    expect(run.asked).toBeNull();
-    expect(errors).not.toHaveBeenCalled();
-    errors.mockRestore();
   });
 });
 

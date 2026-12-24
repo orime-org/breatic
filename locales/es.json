@@ -11,6 +11,7 @@
       "payload_too_large": "Esta petición supera el límite de {limit}. Acorta el prompt o el texto al que hace referencia.",
       "transfer_invalid": "No se pudo usar el contenido subido. Inténtalo de nuevo.",
       "internal": "Error interno del servidor",
+      "unavailable": "El servicio no está disponible en este momento. Inténtalo de nuevo en breve.",
       "project_copying": "Este proyecto todavía se está copiando y aún no se puede volver a copiar."
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "Error de red",
-      "turnFailed": "No se pudo completar esta respuesta. Prueba a enviar el mensaje de nuevo.",
+      "turnFailed": "No se pudo completar esta respuesta. Envía un mensaje para continuar.",
+      "turnContentBlocked": "Este contenido no superó la revisión del modelo, así que la respuesta se detuvo y el agente no volverá a leer este intercambio.{said, select, none {} other { El modelo dijo: “{said}”.}} Reformúlalo o cambia de modelo e inténtalo de nuevo.",
       "turnTooLong": "Había demasiado que procesar y no se pudo terminar. Prueba con una petición más concreta."
     },
     "message": {
@@ -1140,7 +1142,9 @@
         "repair": "Reparar",
         "fps": "Fotogramas por segundo",
         "save_audio": "Conservar sonido original",
-        "method": "Método"
+        "method": "Método",
+        "aspect_ratio": "Relación de aspecto",
+        "max_images": "Máximo de imágenes"
       },
       "paramField": {
         "speaker": "Nombre",
@@ -1424,6 +1428,11 @@
           "label": "Extraer objeto",
           "prompt": "Qué quieres extraer, p. ej. el coche rojo; déjalo vacío para extraer el sujeto principal"
         },
+        "layers": {
+          "label": "Dividir en capas",
+          "prompt": "Cómo separarla, p. ej. personas, texto y fondo por separado (opcional)",
+          "count": "Máximo de imágenes (base y capas)"
+        },
         "upscale": {
           "label": "Aumentar resolución",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "Imágenes de estilo",
           "slot": {
             "style": "Elige hasta tres imágenes cuyo estilo quieras usar"
+          }
+        },
+        "series": {
+          "label": "Crear una serie",
+          "prompt": "Qué muestra cada imagen de la serie, p. ej. el mismo lago al amanecer, a mediodía, de noche y con nieve",
+          "slotTitle": "Imágenes de referencia (hasta {max})",
+          "slot": {
+            "references": "Elige hasta nueve imágenes de referencia, como un personaje, un producto o un escenario"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "UNIÓN-AUDIO",
       "JOIN-VIDEO": "UNIÓN-VÍDEO",
       "KEYS": "TECLADOS",
+      "LAYERS": "CAPAS",
       "LIPSYNC": "SINCRONÍA",
       "LOUDNESS": "SONORIDAD",
       "MARK": "MARCADO",
@@ -3941,11 +3959,13 @@
       "RETAKE": "REGRABACIÓN",
       "REVERB": "REVERB",
       "ROTATE": "GIRO",
+      "SERIES": "SERIE",
       "SKETCH": "BOCETO",
       "SMOOTH": "INTERPOLACIÓN",
       "SPEECH": "HABLA",
       "SPEED": "VELOCIDAD",
       "SPLIT": "DIVISIÓN",
+      "SPLIT-RESULTS": "DIVISIÓN",
       "STABLE": "ESTABLE",
       "STRINGS": "CUERDAS",
       "SYNTH": "SINTETIZADOR",
@@ -5231,7 +5251,7 @@
         "action": "Volver a iniciar sesión"
       },
       "disconnected": {
-        "text": "Se perdió la conexión con el servidor. El contenido puede estar desactualizado."
+        "text": "Se perdió la conexión con el servidor. Reconectando automáticamente; el contenido puede estar desactualizado."
       },
       "reload": "Actualizar"
     }

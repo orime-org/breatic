@@ -424,7 +424,7 @@ for (const language of ['en', 'ar']) {
       }, [at, where.projectId, where.spaceId, group, name, text] as const);
       const node = (id: string): Locator => visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`);
       await expect(node(group).getByTestId('group-name')).toBeVisible();
-      await expect(node(picture).getByTestId('node-resolution-anchor')).toBeVisible();
+      await expect(node(picture).getByTestId('node-resolution-badge')).toBeVisible();
       /**
        * How far something stands from each side of its node, and how high its foot is over the node's top.
        * @param id - The node.
@@ -447,7 +447,7 @@ for (const language of ['en', 'ar']) {
           expect.soft(above, `${what} over the card at ${String(zoom)}%`).toBeGreaterThanOrEqual(0);
           expect.soft(above, `${what} over the card at ${String(zoom)}%`).toBeLessThanOrEqual(8);
         }
-        expect.soft((await from(picture, 'node-resolution-anchor')).end, `the size from the other side at ${String(zoom)}%`).toBeLessThanOrEqual(near);
+        expect.soft((await from(picture, 'node-resolution-badge')).end, `the size from the other side at ${String(zoom)}%`).toBeLessThanOrEqual(near);
         expect.soft((await from(text, 'node-corner-anchor')).end, `the corner button from the other side at ${String(zoom)}%`).toBeLessThanOrEqual(near);
       }
       // The canvas itself runs left to right in every language: what a node takes in stays at its left.

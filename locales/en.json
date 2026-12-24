@@ -11,6 +11,7 @@
       "payload_too_large": "This request is larger than {limit}. Shorten the prompt or the text it refers to.",
       "transfer_invalid": "The uploaded content could not be used. Please try again.",
       "internal": "Internal server error",
+      "unavailable": "The service is unavailable right now. Please try again shortly.",
       "project_copying": "This Project is still being copied and can't be copied yet."
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "Network error",
-      "turnFailed": "This reply could not be finished. Try sending it again.",
+      "turnFailed": "This reply could not be finished. Send a message to continue.",
+      "turnContentBlocked": "This content did not pass the model's review, so this turn stopped and the Agent will not read it again.{said, select, none {} other { The model said: “{said}”}} Rephrase it or switch to another model and try again.",
       "turnTooLong": "This turn had too much to process and could not finish. Try a narrower request."
     },
     "message": {
@@ -1140,7 +1142,9 @@
         "repair": "Repair",
         "fps": "Frame rate",
         "save_audio": "Keep original sound",
-        "method": "Way"
+        "method": "Way",
+        "aspect_ratio": "Ratio",
+        "max_images": "Most to make"
       },
       "paramField": {
         "speaker": "Name",
@@ -1424,6 +1428,11 @@
           "label": "Extract object",
           "prompt": "What to cut out, e.g. the red car; leave empty for the main subject"
         },
+        "layers": {
+          "label": "Split into layers",
+          "prompt": "How to divide it, e.g. people, text and background apart (optional)",
+          "count": "Most to make (base plus layers)"
+        },
         "upscale": {
           "label": "Upscale",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "Style pictures",
           "slot": {
             "style": "Pick up to three pictures whose style to use"
+          }
+        },
+        "series": {
+          "label": "Make a set",
+          "prompt": "What each picture of the set shows, e.g. the same lake at dawn, at noon, at night and in snow",
+          "slotTitle": "Reference pictures (up to {max})",
+          "slot": {
+            "references": "Pick up to nine reference pictures, such as a character, a product or a place"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "JOIN-AUDIO",
       "JOIN-VIDEO": "JOIN-VIDEO",
       "KEYS": "KEYS",
+      "LAYERS": "LAYERS",
       "LIPSYNC": "LIPSYNC",
       "LOUDNESS": "LOUDNESS",
       "MARK": "MARK",
@@ -3941,11 +3959,13 @@
       "RETAKE": "RETAKE",
       "REVERB": "REVERB",
       "ROTATE": "ROTATE",
+      "SERIES": "SET",
       "SKETCH": "SKETCH",
       "SMOOTH": "SMOOTH",
       "SPEECH": "SPEECH",
       "SPEED": "SPEED",
       "SPLIT": "SPLIT",
+      "SPLIT-RESULTS": "SPLIT",
       "STABLE": "STABLE",
       "STRINGS": "STRINGS",
       "SYNTH": "SYNTH",
@@ -5231,7 +5251,7 @@
         "action": "Sign in again"
       },
       "disconnected": {
-        "text": "Connection to the server was lost — content may be out of date."
+        "text": "Connection to the server was lost. Reconnecting automatically — content may be out of date."
       },
       "reload": "Reload"
     }

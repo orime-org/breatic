@@ -156,7 +156,9 @@ describe("model tools against the catalog", () => {
   // inner#2441 design §5: the generation panels offer a model by its mode, so the batch-7 models carry none of theirs.
   it("keeps the batch-7 models out of the generation panels by their modes", () => {
     const generating = new Set<string>([...IMAGE_GENERATION_MODES, ...VIDEO_GENERATION_MODES]);
-    const names = ["bria-extract-object", "clarity-flux-upscaler", "bria-increase-resolution", "video-restorer", "flashvsr", "flux-3-video-upscale", "p-video-replace"];
+    const names = ["bria-extract-object", "clarity-flux-upscaler", "bria-increase-resolution", "video-restorer", "flashvsr", "flux-3-video-upscale", "p-video-replace",
+      // inner#2467: the two tools whose one node takes every result.
+      "seedream-v5.5-layer-decomposition", "seedream-v5.0-lite-edit-sequential"];
     for (const name of names) {
       const model = catalog().get(name);
       expect(model, name).toBeDefined();
@@ -177,12 +179,24 @@ describe("model tools against the catalog", () => {
       }
       if (tool.sourceAspectParam !== undefined) {
         const spec = params[tool.sourceAspectParam];
-        expect(spec?.fill).toBe("none");
+        // A ratio the user may pick is a setting of the tool's; one only the server fills is offered nowhere (inner#2467).
+        expect(spec?.fill).toBe(tool.params.some((param) => param.key === tool.sourceAspectParam) ? "tool" : "none");
         expect(spec?.values).toContain("auto");
         expect(spec?.absent_value).toBe("auto");
       }
     },
   );
+
+  // inner#2467: a setting that shares its cap with a slot counts up to what the slot's own cap leaves it at least one of.
+  it("leaves every setting that shares its cap with a slot at least its minimum when the slot is full", () => {
+    const sharing = modelTools.flatMap((tool) => (isModelTool(tool) ? tool.params.flatMap((param) => (param.sharesCap === undefined ? [] : [{ tool, key: param.key, shared: param.sharesCap }])) : []));
+    expect(sharing.map(({ tool, key }) => `${tool.id}.${key}`)).toEqual(["image.series.max_images"]);
+    for (const { tool, key, shared } of sharing) {
+      const params = catalog().get(modelOf(tool)!)!.params ?? {};
+      const slot = tool.slots.find((each) => each.key === shared)!;
+      expect((params[key]?.max ?? 0) - (params[slot.param]?.max_items ?? Infinity)).toBeGreaterThanOrEqual(params[key]?.min ?? Infinity);
+    }
+  });
 
   it("draws the light sphere on exactly the light grid, from its reset pose", () => {
     const relight = MINI_TOOLS.find((tool) => tool.id === "image.relight")!;

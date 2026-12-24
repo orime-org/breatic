@@ -12,6 +12,7 @@ import { chatAttachments, useTray } from '@web/stores/chat-attachments';
 import { useConsolidating } from '@web/stores/consolidating';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 
+import { browseSent, type BrowseDirection } from '@web/pages/project/chat/browse-sent';
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
@@ -188,6 +189,13 @@ export function ChatPanel({
     activeSpace?.type === 'canvas' ? activeSpace.id : undefined,
   );
 
+  /** Bring a message sent before into the box. Stable for the same reason. */
+  const browse = React.useCallback(
+    (direction: BrowseDirection, shown: () => void): boolean =>
+      currentId !== undefined && browseSent(projectId, currentId, direction, shown),
+    [projectId, currentId],
+  );
+
   /** Load a quick-action label into the composer. Stable for the same reason. */
   const quickAction = React.useCallback(
     (label: string): void => {
@@ -257,6 +265,7 @@ export function ChatPanel({
         attachAccept={attachFiles.accept}
         onAttachFiles={attachFiles.attach}
         onPasteCanvas={pasteCanvas}
+        onBrowseSent={browse}
         onRemoveAttachment={removeAttachment}
       />
     </div>

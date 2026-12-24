@@ -11,6 +11,7 @@
       "payload_too_large": "請求內容超過 {limit}，請縮短提示詞或減少引用的文字。",
       "transfer_invalid": "上傳的內容無法使用，請重試。",
       "internal": "伺服器內部錯誤",
+      "unavailable": "服務暫時無法使用，請稍後再試。",
       "project_copying": "這個專案正在複製，暫時不能複製。"
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "網路錯誤",
-      "turnFailed": "這則回覆沒能完成，可以再傳送一次。",
+      "turnFailed": "這則回覆沒能完成，傳送訊息就能繼續。",
+      "turnContentBlocked": "內容沒有通過模型的審核，這一輪已停止，智能體之後不會再讀到這一輪。{said, select, none {} other {模型的原話：「{said}」。}}請換個說法或換一個模型再試。",
       "turnTooLong": "這次要處理的內容太多，沒能完成。可以縮小範圍再試。"
     },
     "message": {
@@ -1119,7 +1121,9 @@
         "repair": "修復",
         "fps": "影格率",
         "save_audio": "保留原始聲音",
-        "method": "方式"
+        "method": "方式",
+        "aspect_ratio": "比例",
+        "max_images": "最多張數"
       },
       "paramField": {
         "speaker": "名字",
@@ -1424,6 +1428,11 @@
           "label": "按名摳物體",
           "prompt": "要摳出的東西，例如：紅色的車；不寫就摳主體"
         },
+        "layers": {
+          "label": "圖層拆分",
+          "prompt": "例如：人物、文字、背景分開；可以不寫",
+          "count": "最多張數（底圖加圖層）"
+        },
         "upscale": {
           "label": "放大",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "風格圖片",
           "slot": {
             "style": "選最多三張圖片，照它們的風格來畫"
+          }
+        },
+        "series": {
+          "label": "成組編輯",
+          "prompt": "一組圖片各是什麼，例如：同一個湖，分別畫清晨、正午、夜晚和雪天",
+          "slotTitle": "參考圖片（最多 {max} 張）",
+          "slot": {
+            "references": "選最多九張圖片作參考，例如角色、產品或場景"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "拼接音訊",
       "JOIN-VIDEO": "拼接影片",
       "KEYS": "鍵盤",
+      "LAYERS": "圖層",
       "LIPSYNC": "對口型",
       "LOUDNESS": "響度",
       "MARK": "備註",
@@ -3941,11 +3959,13 @@
       "RETAKE": "重拍",
       "REVERB": "殘響",
       "ROTATE": "旋轉",
+      "SERIES": "成組",
       "SKETCH": "塗鴉改圖",
       "SMOOTH": "補幀",
       "SPEECH": "語音",
       "SPEED": "變速",
       "SPLIT": "分割",
+      "SPLIT-RESULTS": "拆分",
       "STABLE": "穩定",
       "STRINGS": "弦樂",
       "SYNTH": "合成器",
@@ -5231,7 +5251,7 @@
         "action": "重新登入"
       },
       "disconnected": {
-        "text": "跟伺服器的連線中斷——你看到的內容可能不是最新的。"
+        "text": "跟伺服器的連線中斷，正在自動重新連線——你看到的內容可能不是最新的。"
       },
       "reload": "重新整理"
     }

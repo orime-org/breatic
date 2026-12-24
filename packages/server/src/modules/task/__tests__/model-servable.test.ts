@@ -67,19 +67,19 @@ describe("assertServable", () => {
 describe("assertLlmServable", () => {
   it("refuses a language model none of whose upstreams has its key with 503, naming the variables", () => {
     llmServability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["DEEPSEEK_API_KEY", "OPENROUTER_API_KEY"] });
-    expect(() => assertLlmServable("deepseek/deepseek-v4.1-flash-1017", "call")).toThrow(
+    expect(() => assertLlmServable("deepseek/deepseek-v4.1-flash-1214", "call")).toThrow(
       expect.objectContaining({ statusCode: 503, message: expect.stringContaining("DEEPSEEK_API_KEY, OPENROUTER_API_KEY") }),
     );
     // No route given leaves llmServability to its own default, the weights.
-    expect(llmServability).toHaveBeenCalledWith("deepseek/deepseek-v4.1-flash-1017", "call", undefined, undefined);
+    expect(llmServability).toHaveBeenCalledWith("deepseek/deepseek-v4.1-flash-1214", "call", undefined, undefined);
   });
 
   it("asks on the route a resumed turn stays on", () => {
     llmServability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["DEEPSEEK_API_KEY"] });
-    expect(() => assertLlmServable("deepseek/deepseek-v4.1-flash-1017", "call", { mode: "upstream", upstream: "deepseek" })).toThrow(
+    expect(() => assertLlmServable("deepseek/deepseek-v4.1-flash-1214", "call", { mode: "upstream", upstream: "deepseek" })).toThrow(
       expect.objectContaining({ statusCode: 503, message: expect.stringContaining("DEEPSEEK_API_KEY") }),
     );
-    expect(llmServability).toHaveBeenCalledWith("deepseek/deepseek-v4.1-flash-1017", "call", { mode: "upstream", upstream: "deepseek" }, undefined);
+    expect(llmServability).toHaveBeenCalledWith("deepseek/deepseek-v4.1-flash-1214", "call", { mode: "upstream", upstream: "deepseek" }, undefined);
   });
 
   it("lets a servable call through", () => {

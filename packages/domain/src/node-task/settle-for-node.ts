@@ -39,7 +39,7 @@ import type { LogLine } from "@domain/log-line.js";
  * @param opts.errorMessage - What the list shows for a failure.
  * @param opts.result - The content fields, on the transition into `done`.
  * @param opts.resultOrigin - Immutable planned media identity, preserved on a landed replay.
- * @param opts.results - Every result of a run that asked for several (inner#2037), in cell order; `result` is the first
+ * @param opts.results - Every result of a run that made several (inner#2037), in cell order; `result` is the first
  *   that succeeded.
  * @returns The original node verdict after publication, and what releasing the steps waiting on this run could not do,
  *   for the caller to log; null when this run opened no row.

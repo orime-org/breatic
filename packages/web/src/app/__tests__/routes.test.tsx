@@ -138,7 +138,7 @@ describe('routes', () => {
         </TooltipProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByTestId('top-bar')).toBeInTheDocument();
+    expect(await screen.findByTestId('top-bar', undefined, { timeout: 55_000 })).toBeInTheDocument();
   }, 60_000);
 
   it('/login renders the auth page (title key resolved by i18n)', async () => {

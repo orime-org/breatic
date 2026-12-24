@@ -5,6 +5,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import { LoadingScreen } from '@web/components/LoadingScreen';
+import { ResourceLoadError } from '@web/components/ResourceLoadError';
 // The store's own module and not the `@web/stores` barrel — see the same
 // import in `AuthBootstrap` for what the barrel drags into the entry chunk.
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -28,15 +29,19 @@ const CHOOSE_SLUG_PATH = '/choose-slug';
 /**
  * ProtectedRoute — gates a route on `useCurrentUserStore.user` being
  * populated. Consumes the `bootstrapped` flag from the store to
- * distinguish four states:
+ * distinguish five states:
  *
  *   - `!bootstrapped` — the `AuthBootstrap` `/auth/me` ping has not
  *     yet completed. Render a loading shell. Bouncing to `/login`
  *     here would flash the auth page on every cold reload before
  *     the cookie check returned (the original bug — Q3 / Q4).
  *
+ *   - `bootstrapped && !user && bootFailed` — the boot ping got no answer
+ *     about the session (server restarting, network error, timeout). Stay on
+ *     the address with a load error whose retry pings again.
+ *
  *   - `bootstrapped && !user` — the boot ping completed and confirmed
- *     no valid session (401 / missing cookie / network error). Bounce
+ *     no valid session (401 / missing cookie). Bounce
  *     to `/login?next=`, carrying the whole requested destination —
  *     path AND search — so the login page can return the user to it
  *     after a successful sign-in.
@@ -58,7 +63,8 @@ const CHOOSE_SLUG_PATH = '/choose-slug';
  * @param root0 - The component props.
  * @param root0.children - The protected page to render once the user is authenticated.
  * @param root0.requirePersonalStudio - Whether to also require a completed personal studio (default `true`).
- * @returns A loading shell while bootstrapping, a redirect to `/login` when
+ * @returns A loading shell while bootstrapping, a load error with a retry when
+ *   the boot ping failed, a redirect to `/login` when
  *   unauthenticated, a redirect to onboarding when the personal studio is
  *   missing, or the `children` page when fully onboarded.
  */
@@ -68,10 +74,16 @@ export default function ProtectedRoute({
 }: ProtectedRouteProps): React.ReactElement {
   const user = useCurrentUserStore((s) => s.user);
   const bootstrapped = useCurrentUserStore((s) => s.bootstrapped);
+  const bootFailed = useCurrentUserStore((s) => s.bootFailed);
+  const retryBoot = useCurrentUserStore((s) => s.retryBoot);
   const location = useLocation();
 
   if (!bootstrapped) {
     return <LoadingScreen />;
+  }
+
+  if (!user && bootFailed) {
+    return <main className='grid min-h-screen'><ResourceLoadError onRetry={retryBoot} /></main>;
   }
 
   if (!user) {

@@ -11,7 +11,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { llmServability } from "../model-catalog.js";
 import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
-const FLASH = "deepseek/deepseek-v4.1-flash-1017";
+const FLASH = "deepseek/deepseek-v4.1-flash-1214";
 
 beforeEach(() => {
   restoreProcessEnv();

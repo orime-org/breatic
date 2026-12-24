@@ -11,6 +11,7 @@
       "payload_too_large": "Bu istek {limit} limitini aşıyor. İstemi veya başvurduğu metni kısaltın.",
       "transfer_invalid": "Yüklenen içerik kullanılamadı. Lütfen yeniden deneyin.",
       "internal": "Sunucu iç hatası",
+      "unavailable": "Hizmet şu anda kullanılamıyor. Lütfen birazdan yeniden deneyin.",
       "project_copying": "Bu proje hâlâ kopyalanıyor; henüz yeniden kopyalanamaz."
     },
     "credit": {
@@ -444,7 +445,8 @@
     },
     "error": {
       "network": "Ağ hatası",
-      "turnFailed": "Bu yanıt tamamlanamadı. Yeniden göndermeyi deneyin.",
+      "turnFailed": "Bu yanıt tamamlanamadı. Devam etmek için bir mesaj gönderin.",
+      "turnContentBlocked": "Bu içerik modelin denetiminden geçmedi; bu yanıt durduruldu ve Ajan bu turu bir daha okumayacak.{said, select, none {} other { Model şunu söyledi: \"{said}\".}} Farklı bir ifade kullanın veya başka bir modele geçip yeniden deneyin.",
       "turnTooLong": "Bu istekte işlenecek çok fazla şey vardı ve tamamlanamadı. Daha dar bir istek deneyin."
     },
     "message": {
@@ -1140,7 +1142,9 @@
         "repair": "Onar",
         "fps": "Kare hızı",
         "save_audio": "Orijinal sesi koru",
-        "method": "Yöntem"
+        "method": "Yöntem",
+        "aspect_ratio": "Oran",
+        "max_images": "En fazla görsel"
       },
       "paramField": {
         "speaker": "Ad",
@@ -1424,6 +1428,11 @@
           "label": "Nesneyi ayıkla",
           "prompt": "Neyin ayıklanacağı, örn. kırmızı araba; ana konu için boş bırakın"
         },
+        "layers": {
+          "label": "Katmanlara böl",
+          "prompt": "Nasıl bölüneceği, örn. kişiler, yazı ve arka plan ayrı ayrı (isteğe bağlı)",
+          "count": "En fazla görsel (taban ve katmanlar)"
+        },
         "upscale": {
           "label": "Büyüt",
           "variant": {
@@ -1492,6 +1501,14 @@
           "slotTitle": "Stil görselleri",
           "slot": {
             "style": "Stili kullanılacak en fazla üç görsel seçin"
+          }
+        },
+        "series": {
+          "label": "Seri oluştur",
+          "prompt": "Serideki her görselin ne göstereceği, örn. aynı göl şafakta, öğlen, gece ve karda",
+          "slotTitle": "Referans görseller (en fazla {max})",
+          "slot": {
+            "references": "Karakter, ürün veya mekan gibi en fazla dokuz referans görsel seçin"
           }
         },
         "quickEdit": {
@@ -3924,6 +3941,7 @@
       "JOIN-AUDIO": "SES-BİRLEŞTİR",
       "JOIN-VIDEO": "VİDEO-BİRLEŞTİR",
       "KEYS": "KLAVYE",
+      "LAYERS": "KATMANLAR",
       "LIPSYNC": "DUDAK-SENKRONU",
       "LOUDNESS": "GÜRLÜK",
       "MARK": "İŞARET",
@@ -3941,11 +3959,13 @@
       "RETAKE": "YENİ-ÇEKİM",
       "REVERB": "REVERB",
       "ROTATE": "DÖNDÜR",
+      "SERIES": "SERİ",
       "SKETCH": "ESKİZ",
       "SMOOTH": "AKICI",
       "SPEECH": "KONUŞMA",
       "SPEED": "HIZ",
       "SPLIT": "BÖL",
+      "SPLIT-RESULTS": "BÖL",
       "STABLE": "STABİL",
       "STRINGS": "YAYLILAR",
       "SYNTH": "SYNTH",
@@ -5231,7 +5251,7 @@
         "action": "Yeniden oturum aç"
       },
       "disconnected": {
-        "text": "Sunucu bağlantısı kesildi, içerik güncel olmayabilir."
+        "text": "Sunucu bağlantısı kesildi. Otomatik olarak yeniden bağlanılıyor, içerik güncel olmayabilir."
       },
       "reload": "Yenile"
     }

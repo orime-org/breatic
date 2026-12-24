@@ -63,8 +63,29 @@ test('a turn that fails before its first word keeps its failure line', async ({ 
   await page.waitForTimeout(PAST_THE_TOAST_MS);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(page.getByTestId('message-bubble-error')).toHaveText(
-    'This reply could not be finished. Try sending it again.',
+    'This reply could not be finished. Send a message to continue.',
   );
+});
+
+test('a turn the content filter ended keeps its words and says why, after a reload too (inner#2472)', async ({ page }) => {
+  await answerWith(page, [
+    { type: 'start-step' },
+    { type: 'text-start', id: 't' },
+    { type: 'text-delta', id: 't', delta: 'Half an answer' },
+    { type: 'text-end', id: 't' },
+    { type: 'finish-step' },
+    { type: 'data-failed', data: { reason: 'content_blocked' } },
+    { type: 'error', errorText: 'The turn could not be run.' },
+  ]);
+  await sendOne(page);
+
+  const line = 'This content did not pass the model\'s review, so this turn stopped and the Agent will not read it again. Rephrase it or switch to another model and try again.';
+  await expect(page.getByTestId('message-bubble-error')).toHaveText(line);
+  await expect(page.getByTestId('markdown-body').last()).toHaveText('Half an answer');
+
+  await page.reload();
+  await expect(page.getByTestId('message-bubble-error')).toHaveText(line, { timeout: 20_000 });
+  await expect(page.getByTestId('markdown-body').last()).toHaveText('Half an answer');
 });
 
 test('a turn that produced nothing says so', async ({ page }) => {

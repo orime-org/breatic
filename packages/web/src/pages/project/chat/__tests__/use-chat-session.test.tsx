@@ -34,7 +34,8 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   return {
     ...actual,
     chatApi: {
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10,
+        composerHistoryMaxMessages: 50, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),
@@ -91,7 +92,7 @@ import { spendCapMessage } from '@web/lib/spend-cap-message';
 const LIMITS = {
   heartbeatIntervalMs: 5000,
   attachmentMaxChars: 200_000,
-  attachmentMaxItems: 10,
+  attachmentMaxItems: 10, composerHistoryMaxMessages: 50,
   spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
   spaceListMaxItems: 200,
   spaceReadTimeoutMs: 20_000,
@@ -144,7 +145,7 @@ function openChatAnswers(
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: [{ id: conversationId }],
     current: {
-      conversation: { id: conversationId, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: conversationId, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages: stored,
       hasMore: false,
     },
@@ -222,7 +223,7 @@ beforeEach(() => {
   wire = stubRunWire();
   openChatAnswers([]);
   vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => ({
-    conversation: { id, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+    conversation: { id, agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
     messages: stored,
     hasMore: false,
   }) as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
@@ -473,7 +474,7 @@ describe('a turn that failed', () => {
     vi.mocked(chatApi.openChat).mockResolvedValue({
       conversations: [{ id: 'c-1' }],
       current: {
-        conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+        conversation: { id: 'c-1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
         messages: stored,
         hasMore: false,
       },
@@ -557,7 +558,7 @@ describe('what the panel says went wrong (inner#1530)', () => {
     }
 
     expect(toastSpy.error.mock.calls.map((call) => call[0])).toEqual([
-      t('canvas.task.failure.content_blocked', { said: 'none' }),
+      t('chat.error.turnContentBlocked', { said: 'none' }),
       t('chat.error.turnTooLong'),
       t('chat.error.turnFailed'),
     ]);
@@ -890,7 +891,7 @@ describe('the wait for the limits before a send (inner#1413)', () => {
 
   it('sends nothing into the conversation the user switched to during the wait', async () => {
     vi.mocked(chatApi.readConversation).mockResolvedValue({
-      conversation: { id: 'c-2', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      conversation: { id: 'c-2', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
       messages: [],
       hasMore: false,
     } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);

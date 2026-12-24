@@ -59,7 +59,9 @@ function isStructural(issue: { code: string; params?: Record<string, unknown> })
 }
 
 /**
- * A request refused because its structure does not fit the route's schema.
+ * A request refused because its structure does not fit the route's schema, or
+ * because it names a choice the deployment has stopped offering since the page
+ * was opened.
  * The error handler marks it with `REQUEST_SHAPE_REASON`, which a page built
  * before a release reads as "reload"; a refused value, and a
  * `ValidationError` a route throws for a well-formed request, stay unmarked.
