@@ -143,7 +143,7 @@ describe('MessageBubble', () => {
     // Found by its own handle rather than by role: the mark is stated, not
     // announced, for the reason the test below pins.
     const mark = screen.getByTestId('message-bubble-error');
-    expect(mark.textContent).toBe('This reply could not be finished. Try sending it again.');
+    expect(mark.textContent).toBe('This reply could not be finished. Send a message to continue.');
   });
 
   it('does not announce a failure that came back with the history', () => {

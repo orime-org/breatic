@@ -73,6 +73,12 @@ Check: render the fragment with `new PgDialect().sqlToQuery(...)`; any `$1` mean
 
 Check: does this decision use one complete membership reading and the current admin, with the counted set's existing lock retained?
 
+### A stopped account consumer says why
+
+**An account consumer's `stop(cause)` tells the user their session ended only for `access_ended`; `interrupted` is this service failing to vouch for the account (shutdown, lost Redis subscription, lease not renewed) and is answered as a temporary failure: 1012 on a collab socket, 503 on an HTTP request.** A restart reported as an ended session tells signed-in users that they signed in elsewhere and closes their page.
+
+Check: does this code answer 401 or 4401? Then the account or session itself was refused.
+
 ### Mutable state reads the current source
 
 **Who owns or administers something is read from `studio_members.role`, never from an audit column such as `studios.created_by_user_id`.** Audit columns record the creator and never change, so after a transfer they still name the previous owner.

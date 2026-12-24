@@ -51,9 +51,10 @@ export function memoryRunRecords(): MemoryRunRecords {
       return record.state === "running" ? { state: "running" } : { state: "done", answer: record.answer };
     },
     keepLease: () => ({ stop: async (): Promise<void> => undefined }),
-    finish: async (ctx: RunContext, owner: string, fingerprint: string, answer: Record<string, unknown>): Promise<void> => {
+    finish: async (ctx: RunContext, owner: string, fingerprint: string, answer: Record<string, unknown>): Promise<boolean> => {
       const record = kept.get(keyOf(ctx));
       if (record?.state === "running" && record.owner === owner) kept.set(keyOf(ctx), { state: "done", fingerprint, answer });
+      return true;
     },
   };
 }

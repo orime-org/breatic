@@ -45,7 +45,7 @@ export interface TurnEnded {
   awaitingCall?: string;
   /** That card's tool. */
   awaitingTool?: string;
-  /** Whether the turn was cut off because the server was shutting down. */
+  /** Whether the server cut the turn off: it was shutting down, or it had lost the account's lease. */
   shutdown?: boolean;
 }
 

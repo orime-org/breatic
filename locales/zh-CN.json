@@ -11,6 +11,7 @@
       "payload_too_large": "请求内容超过 {limit}，请缩短提示词或减少引用的文字。",
       "transfer_invalid": "上传的内容无法使用，请重试。",
       "internal": "服务器内部错误",
+      "unavailable": "服务暂时不可用，请稍后再试。",
       "project_copying": "这个项目正在复制，暂时不能复制。"
     },
     "credit": {
@@ -444,7 +445,7 @@
     },
     "error": {
       "network": "网络错误",
-      "turnFailed": "这条回复没能完成，可以再发送一次。",
+      "turnFailed": "这条回复没能完成，发送消息就能继续。",
       "turnContentBlocked": "内容没有通过模型的审核，这一轮已停止，智能体之后不会再读到这一轮。{said, select, none {} other {模型的原话：「{said}」。}}请换个说法或换一个模型再试。",
       "turnTooLong": "这次要处理的内容太多，没能完成。可以缩小范围再试。"
     },
@@ -5293,7 +5294,7 @@
         "action": "重新登录"
       },
       "disconnected": {
-        "text": "跟服务器的连接断了——你看到的内容可能不是最新的。"
+        "text": "跟服务器的连接断了，正在自动重连——你看到的内容可能不是最新的。"
       },
       "reload": "刷新"
     }

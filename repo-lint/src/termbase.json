@@ -4239,6 +4239,7 @@
     "sense": "message: a chat message to the Agent",
     "keys": [
       "chat.agent.dialog.namePlaceholder",
+      "chat.error.turnFailed",
       "chat.loadEarlier",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",

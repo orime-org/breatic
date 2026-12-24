@@ -415,7 +415,7 @@ export const chatLive = {
         if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
         return;
       }
-      // The run ended before it ran (a shutdown): what it left is in the history.
+      // The run ended before it ran (a shutdown, a failed check, no credits): what it left is in the history.
       await readLatest(conversationId);
     } catch (err) {
       const stands = callAlreadyAnswered(err);
@@ -424,6 +424,8 @@ export const chatLive = {
         return;
       }
       tell({ projectId, conversationId, ...readMishap(err) });
+      // The server may have stored the answer and opened its run before the request broke off.
+      if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
     }
   },
   /**

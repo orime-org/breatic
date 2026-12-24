@@ -6,16 +6,18 @@
  * (inner#1717).
  *
  * A run no longer ends with the request that started it, so a deploy that
- * stops the process stops its runs on purpose: each is recorded as failed
- * with reason `shutdown`, and no run starts once the flag is up. The work that
- * was waiting stays queued for the next instance's sync.
+ * stops the process stops its runs on purpose, and no run starts once the flag
+ * is up. An Agent run is recorded as failed with reason `shutdown`, and the
+ * work that was waiting stays queued for the next instance's sync; a text tool
+ * run is read to its end and charged. An Agent run whose account lease this
+ * server lost ends the same way with the server still up (inner#2057).
  */
 
 /** The reason a run's signal carries when the server stopped it. */
 export class ShutdownAbort extends Error {
   /** Make the reason. */
   constructor() {
-    super("The server is shutting down.");
+    super("The server stopped this run.");
     this.name = "ShutdownAbort";
   }
 }
@@ -53,7 +55,7 @@ export function trackRun(controller: AbortController): () => void {
 }
 
 /**
- * Whether a signal was raised by a shutdown.
+ * Whether a signal was raised by the server and not by the user or the account.
  * @param signal - A run's signal.
  * @returns True when the server stopped it.
  */

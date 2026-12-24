@@ -3,8 +3,19 @@
 
 import { COLLAB_REAUTH_REASONS } from "@breatic/shared";
 import type { Duplex } from "node:stream";
-import type { AccountConsumer, AccountConsumerInput, AccountIdentity } from "@breatic/core";
+import type { AccountConsumer, AccountConsumerInput, AccountIdentity, AccountStopCause } from "@breatic/core";
 import type { FramePeer } from "@collab/infra/frame-assembler.js";
+
+/**
+ * How a socket is closed for each cause. 4401 tells the page its session is
+ * over and it stops dialling; 1012 is the registered "Service Restart", which
+ * the page treats as a lost connection and dials again, and the upgrade then
+ * reads the session afresh.
+ */
+const CLOSE_FOR: Readonly<Record<AccountStopCause, { code: number; reason: string }>> = {
+  access_ended: { code: 4401, reason: COLLAB_REAUTH_REASONS.sessionEnded },
+  interrupted: { code: 1012, reason: "Service restart" },
+};
 
 /** The native transport captured by Hocuspocus before the first document frame. */
 export interface AccountSocketPeer extends FramePeer {
@@ -48,10 +59,13 @@ export async function admitAccountSocket(options: AccountSocketOptions): Promise
     await releasing;
   }
 
-  /** Refuse private data immediately, then confirm the actual transport has closed. */
-  async function stop(): Promise<void> {
+  /**
+   * Close the socket for its cause, then confirm the actual transport has closed.
+   * @param cause - Why the account runtime stopped this consumer.
+   */
+  async function stop(cause: AccountStopCause): Promise<void> {
     if (!closed) {
-      if (peer) peer.close(4401, COLLAB_REAUTH_REASONS.sessionEnded);
+      if (peer) peer.close(CLOSE_FOR[cause].code, CLOSE_FOR[cause].reason);
       else socket.destroy();
     }
     await closedWork;
@@ -66,6 +80,8 @@ export async function admitAccountSocket(options: AccountSocketOptions): Promise
 
   /**
    * Guard every native input and the underlying synchronous Hocuspocus transport.
+   * Frames of an inactive consumer are dropped here; the account runtime, which
+   * knows the cause, stops the consumer and so closes the socket.
    * @param candidate - The native peer whose socket Hocuspocus captured.
    * @returns Whether this frame may reach the protocol implementation.
    */
@@ -75,18 +91,11 @@ export async function admitAccountSocket(options: AccountSocketOptions): Promise
       const transport = candidate.websocket;
       const send = transport.send;
       transport.send = function (...args: unknown[]): void {
-        if (!lease.consumer?.isActive() || closed) {
-          void stop().catch(options.onError);
-          return;
-        }
+        if (closed || !lease.consumer?.isActive()) return;
         Reflect.apply(send, transport, args);
       };
     }
-    if (closed || !lease.consumer?.isActive()) {
-      void stop().catch(options.onError);
-      return false;
-    }
-    return true;
+    return !closed && lease.consumer?.isActive() === true;
   }
   return { guard, release };
 }
