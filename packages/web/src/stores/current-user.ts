@@ -145,11 +145,17 @@ interface CurrentUserState {
   role: UserRole;
   loading: boolean;
   bootstrapped: boolean;
+  /** The boot ping got no answer about the session, so nobody knows yet whether this browser is signed in. */
+  bootFailed: boolean;
   setUser: (user: CurrentUser | null) => void;
   setRole: (role: UserRole) => void;
   setLoading: (loading: boolean) => void;
   setBootstrapped: (bootstrapped: boolean) => void;
   clear: () => void;
+  /** The boot ping failed without saying anything about the session. */
+  failBoot: () => void;
+  /** Ask about the session again; `AuthBootstrap` pings whenever the boot is not done. */
+  retryBoot: () => void;
   /**
    * This page signed in: set the user and tell the other pages of the site,
    * whose own account changed with the shared cookie (inner#2399). Reading
@@ -166,9 +172,11 @@ export const useCurrentUserStore = create<CurrentUserState>()(
     role: null,
     loading: false,
     bootstrapped: false,
+    bootFailed: false,
     setUser: (user) =>
       set((s) => {
         s.user = user;
+        s.bootFailed = false;
         // The persisted mirror of this fact, read on the next cold load before
         // `/auth/me` can answer (design §6.2, the preload gate).
         rememberSession(user !== null);
@@ -193,12 +201,22 @@ export const useCurrentUserStore = create<CurrentUserState>()(
     clear: () =>
       set((s) => {
         s.user = null;
+        s.bootFailed = false;
         s.role = null;
         s.loading = false;
         rememberSession(false);
         Sentry.setUser(null);
         resetUser();
         // bootstrapped intentionally preserved — see store docstring.
+      }),
+    failBoot: () =>
+      set((s) => {
+        s.bootFailed = true;
+      }),
+    retryBoot: () =>
+      set((s) => {
+        s.bootstrapped = false;
+        s.bootFailed = false;
       }),
     signIn: (user) => {
       get().setUser(user);

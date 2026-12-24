@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import ProtectedRoute from '@web/app/ProtectedRoute';
@@ -73,6 +73,7 @@ describe('ProtectedRoute', () => {
       role: null,
       loading: false,
       bootstrapped: false,
+      bootFailed: false,
     });
   });
 
@@ -96,6 +97,24 @@ describe('ProtectedRoute', () => {
     renderAt('/protected', <div data-testid='protected-content' />);
     expect(screen.getByTestId('login-page')).toBeInTheDocument();
     expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
+  });
+
+  it('a failed boot stays on the address and offers a retry instead of the login page', () => {
+    useCurrentUserStore.setState({ user: null, bootstrapped: true, bootFailed: true });
+    renderAt('/protected', <div data-testid='protected-content' />);
+    expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(useCurrentUserStore.getState()).toMatchObject({ bootstrapped: false, bootFailed: false });
+    expect(screen.getByTestId('loading-screen')).toBeInTheDocument();
+  });
+
+  it.each(['clear', 'signOut'] as const)('goes to the login page on %s after signing in past a failed boot', (leave) => {
+    useCurrentUserStore.setState({ user: null, bootstrapped: true, bootFailed: true });
+    useCurrentUserStore.getState().signIn({ id: 'u1', name: 'Alice', email: 'a@b.com', personalStudio: studio, membershipTier: 'base' });
+    useCurrentUserStore.getState()[leave]();
+    renderAt('/protected', <div data-testid='protected-content' />);
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
   });
 
   it('bootstrapped + user + personalStudio populated renders children', () => {

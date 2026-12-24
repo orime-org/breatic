@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 
 import AuthBootstrap from '@web/app/AuthBootstrap';
 import { authApi } from '@web/data/api/auth';
+import { ApiException } from '@web/data/api/types';
 import { useCurrentUserStore } from '@web/stores';
 import { getLocale } from '@breatic/shared';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
@@ -35,6 +36,7 @@ describe('AuthBootstrap', () => {
       role: null,
       loading: false,
       bootstrapped: false,
+      bootFailed: false,
     });
     vi.clearAllMocks();
   });
@@ -130,7 +132,7 @@ describe('AuthBootstrap', () => {
 
   it('401 keeps user=null + flips bootstrapped=true (ProtectedRoute handles bounce)', async () => {
     vi.mocked(authApi.me).mockRejectedValueOnce(
-      Object.assign(new Error('Unauthorized'), { status: 401 }),
+      new ApiException({ status: 401, message: 'Unauthorized', fromServer: true }),
     );
     render(
       <AuthBootstrap>
@@ -141,6 +143,57 @@ describe('AuthBootstrap', () => {
       expect(useCurrentUserStore.getState().bootstrapped).toBe(true),
     );
     expect(useCurrentUserStore.getState().user).toBeNull();
+    expect(useCurrentUserStore.getState().bootFailed).toBe(false);
+  });
+
+  it.each([
+    ['a server error', 500, true],
+    ['a proxy with no server behind it', 502, false],
+    ['a rate limit', 429, true],
+    ['no answer at all', 0, false],
+  ])('%s says nothing about the session: the boot failed and the browser still remembers it', async (_name, status, fromServer) => {
+    localStorage.setItem(STORAGE_KEYS.sessionSeen, '1');
+    vi.mocked(authApi.me).mockRejectedValueOnce(new ApiException({ status, message: 'x', fromServer }));
+    render(<AuthBootstrap><div /></AuthBootstrap>);
+    await waitFor(() => expect(useCurrentUserStore.getState().bootstrapped).toBe(true));
+    expect(useCurrentUserStore.getState().bootFailed).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEYS.sessionSeen)).toBe('1');
+  });
+
+  it('asks again once per retry, and a retry that is answered signs the user in', async () => {
+    vi.mocked(authApi.me)
+      .mockRejectedValueOnce(new ApiException({ status: 500, message: 'x', fromServer: true }))
+      .mockRejectedValueOnce(new ApiException({ status: 500, message: 'x', fromServer: true }))
+      .mockResolvedValueOnce({
+        id: 'u1',
+        email: 'a@b.com',
+        personalStudio: null,
+        membershipTier: 'base',
+        locale: 'en',
+      });
+    render(<AuthBootstrap><div /></AuthBootstrap>);
+    await waitFor(() => expect(useCurrentUserStore.getState().bootFailed).toBe(true));
+    act(() => useCurrentUserStore.getState().retryBoot());
+    expect(useCurrentUserStore.getState().bootstrapped).toBe(false);
+    await waitFor(() => expect(useCurrentUserStore.getState().bootFailed).toBe(true));
+    expect(authApi.me).toHaveBeenCalledTimes(2);
+    act(() => useCurrentUserStore.getState().retryBoot());
+    await waitFor(() => expect(useCurrentUserStore.getState().user?.id).toBe('u1'));
+    expect(useCurrentUserStore.getState().bootstrapped).toBe(true);
+    expect(useCurrentUserStore.getState().bootFailed).toBe(false);
+    expect(authApi.me).toHaveBeenCalledTimes(3);
+  });
+
+  it('a failure that lands after a sign-in does not count as a failed boot', async () => {
+    let reject = (): void => {};
+    vi.mocked(authApi.me).mockReturnValueOnce(new Promise((_resolve, rejectIt) => {
+      reject = (): void => rejectIt(new ApiException({ status: 500, message: 'x', fromServer: true }));
+    }));
+    render(<AuthBootstrap><div /></AuthBootstrap>);
+    useCurrentUserStore.getState().setUser({ id: 'u1', name: 'A', email: 'a@b.com', personalStudio: null, membershipTier: 'base' });
+    reject();
+    await waitFor(() => expect(useCurrentUserStore.getState().bootstrapped).toBe(true));
+    expect(useCurrentUserStore.getState().bootFailed).toBe(false);
   });
 
   it('network error also flips bootstrapped=true so the app doesn\'t hang on the loading shell', async () => {
