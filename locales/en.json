@@ -445,7 +445,7 @@
     },
     "error": {
       "network": "Network error",
-      "turnFailed": "This reply could not be finished. Try sending it again.",
+      "turnFailed": "This reply could not be finished. Send a message to continue.",
       "turnContentBlocked": "This content did not pass the model's review, so this turn stopped and the Agent will not read it again.{said, select, none {} other { The model said: “{said}”}} Rephrase it or switch to another model and try again.",
       "turnTooLong": "This turn had too much to process and could not finish. Try a narrower request."
     },
@@ -5250,7 +5250,7 @@
         "action": "Sign in again"
       },
       "disconnected": {
-        "text": "Connection to the server was lost — content may be out of date."
+        "text": "Connection to the server was lost. Reconnecting automatically — content may be out of date."
       },
       "reload": "Reload"
     }

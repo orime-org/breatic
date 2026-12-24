@@ -30,7 +30,7 @@ const OPENING = [
 const TOO_LONG = 'This turn had too much to process and could not finish. Try a narrower request.';
 
 /** The English line for an ordinary failed turn (`chat.error.turnFailed`). */
-const FAILED = 'This reply could not be finished. Try sending it again.';
+const FAILED = 'This reply could not be finished. Send a message to continue.';
 
 /**
  * Answer the next turn with these chunks, after the server's opening.

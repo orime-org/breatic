@@ -104,6 +104,8 @@ describe('ProtectedRoute', () => {
     renderAt('/protected', <div data-testid='protected-content' />);
     expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
     expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
+    // Centred on the window, where the loading screen it alternates with sits.
+    expect(screen.getByRole('main')).toHaveClass('grid', 'min-h-screen');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(useCurrentUserStore.getState()).toMatchObject({ bootstrapped: false, bootFailed: false });
     expect(screen.getByTestId('loading-screen')).toBeInTheDocument();

@@ -83,7 +83,7 @@ export default function ProtectedRoute({
   }
 
   if (!user && bootFailed) {
-    return <main><ResourceLoadError onRetry={retryBoot} /></main>;
+    return <main className='grid min-h-screen'><ResourceLoadError onRetry={retryBoot} /></main>;
   }
 
   if (!user) {
