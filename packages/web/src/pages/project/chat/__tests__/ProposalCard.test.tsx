@@ -571,6 +571,17 @@ describe('Run', () => {
     expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps: STEPS }, expect.any(String));
   });
 
+  it('places and sends nothing when the catalog no longer has a model it would run', async () => {
+    listModels.mockResolvedValue({ ...CATALOG, image: CATALOG.image.slice(1) });
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    await waitFor(() => expect(fail).toHaveBeenCalledWith(t('canvas.generatePanel.modelUnavailable')));
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+    expect(createRun).not.toHaveBeenCalled();
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
+  });
+
   it('runs a voice-over node with no voice picked in the first listed voice, as its panel would', async () => {
     listModels.mockResolvedValue(CATALOG);
     listVoices.mockResolvedValue({ voices: [{ id: 'Alex', name: 'Alex' }] });

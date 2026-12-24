@@ -1812,6 +1812,7 @@
       "canvas.generatePanel.modelUnavailable",
       "canvas.generatePanel.param.model_seed",
       "canvas.generatePanel.promptNotUsed",
+      "canvas.generatePanel.refuseInsertNoPrompt",
       "canvas.generatePanel.refuseInsertTypeUnused",
       "canvas.generatePanel.relaxedModeration.bodyAdmin",
       "canvas.generatePanel.relaxedModeration.bodySelf",

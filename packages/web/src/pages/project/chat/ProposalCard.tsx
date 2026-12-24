@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LocateFixed, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { formatCredits, generationModeKey, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
+import { currentModelName, formatCredits, generationModeKey, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
 import { sumEstimates } from '@breatic/shared/pricing';
 
 import { Button } from '@web/components/ui/button';
@@ -229,6 +229,12 @@ export const ProposalCard = React.memo(function ProposalCard({
         // The catalog the card drew with may still be loading; the panels read the same query. It is read before the
         // group goes out, so the canvas judges the landing with it (inner#2429).
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
+        // A model gone from the catalog runs as its mode's first one, which this card never named and whose prompt may
+        // be empty, so the press stops here.
+        if (proposal.nodes.some((node) => runsOnRun(node) && node.model !== undefined && entryOf(models, currentModelName(node.model)) === undefined)) {
+          toast.error(t('canvas.generatePanel.modelUnavailable'));
+          return null;
+        }
         const placed = await place('run', canvas);
         if (placed === null) return null;
         // No panel opens on Run to read a model's voices, so they are read here.

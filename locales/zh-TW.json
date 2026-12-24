@@ -982,7 +982,7 @@
       "errorNoDrivingAudio": "先選一段驅動音訊",
       "promptNotUsed": "這個模型不需要提示詞。",
       "optionalParagraphHint": "{name}放入圖片後才會傳送",
-      "refuseInsertNoPrompt": "這個模式沒有提示詞框，無法插入",
+      "refuseInsertNoPrompt": "這個模型沒有提示詞框，無法插入",
       "errorStorageFull": "工作室儲存空間已滿，目前無法生成。",
       "sourceRecording": "原錄音",
       "sourceRecordingTip": "選一個音訊節點，保留它的語氣和節奏，最長 40 秒",

@@ -982,7 +982,7 @@
       "errorNoDrivingAudio": "先选一段驱动音频",
       "promptNotUsed": "这个模型不需要提示词。",
       "optionalParagraphHint": "{name}放入图片后才会发送",
-      "refuseInsertNoPrompt": "这个模式没有提示词框，无法插入",
+      "refuseInsertNoPrompt": "这个模型没有提示词框，无法插入",
       "errorStorageFull": "工作室存储已满，当前无法生成。",
       "sourceRecording": "原录音",
       "sourceRecordingTip": "选一个音频节点，保留它的语气和节奏，最长 40 秒",

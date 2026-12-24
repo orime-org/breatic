@@ -982,7 +982,7 @@
       "errorNoDrivingAudio": "口の動きの元になる音声を選んでください",
       "promptNotUsed": "このモデルにプロンプトは必要ありません。",
       "optionalParagraphHint": "{name}に画像を入れると送信されます",
-      "refuseInsertNoPrompt": "このモードにはプロンプト欄がないため、挿入できません",
+      "refuseInsertNoPrompt": "このモデルにはプロンプト欄がないため、挿入できません",
       "errorStorageFull": "スタジオのストレージがいっぱいです。生成できません。",
       "sourceRecording": "元の録音",
       "sourceRecordingTip": "話し方と間を残す音声ノードを選んでください（最長 40 秒）",
