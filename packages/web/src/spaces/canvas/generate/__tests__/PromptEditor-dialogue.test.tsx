@@ -15,7 +15,7 @@ import * as React from 'react';
 import * as Y from 'yjs';
 
 import en from '@locales/en.json';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { yUndoPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
@@ -334,6 +334,19 @@ describe('an empty dialogue line', () => {
     await user.click(screen.getAllByTestId('dialogue-line-speaker')[0] as HTMLElement);
     await user.click(await screen.findByTestId('dialogue-line-speaker-option-2'));
     await waitFor(() => expect(linePlaceholders()).toEqual([t('canvas.generatePanel.dialogueLinePlaceholder', { name: 'Leo' }), null]));
+  });
+});
+
+describe('the speaker\'s name in an empty line\'s placeholder (inner#2466)', () => {
+  it.each([
+    ['en', 'Leo', 'Leo'],
+    ['en', 'ليلى', '\u2068ليلى\u2069'],
+    ['ar', 'Leo', '\u2068Leo\u2069'],
+  ])('in %s, %s stands in it as %j', async (locale, name, shown) => {
+    setLocale(locale);
+    const editor = await mount(legacyPrompt(['']), [name, 'Ava']);
+    await waitFor(() => expect(linesOf(editor)).toHaveLength(1));
+    await waitFor(() => expect(linePlaceholders()).toEqual([t('canvas.generatePanel.dialogueLinePlaceholder', { name: shown })]));
   });
 });
 

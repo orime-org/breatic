@@ -265,7 +265,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
   };
   return (
     <div className='doc-card-foot space-y-2 pt-2 text-xs' data-testid='doc-card-foot'>
-      <div className='flex items-center gap-2 px-1.5'>
+      <div className='flex flex-wrap items-center gap-2 px-1.5'>
         <span className='w-14 shrink-0 text-muted-foreground'>{t('spaces.document.settings.style')}</span>
         {styleName === '' ? (
           <span className='text-muted-foreground'>{t('spaces.document.settings.noStyle')}</span>
@@ -273,7 +273,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Tag className='bg-status-selected-bg text-status-selected-foreground'><bdi>{styleName}</bdi></Tag>
+                <Tag className='whitespace-normal bg-status-selected-bg text-status-selected-foreground'><bdi>{styleName}</bdi></Tag>
               </TooltipTrigger>
               <TooltipContent dir='auto' className='max-w-xs'>{styleText}</TooltipContent>
             </Tooltip>
@@ -282,10 +282,10 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
         )}
       </div>
       <div className='rounded-content-sm border border-border bg-muted/40 p-2'>
-        <div className='mb-1 flex items-center gap-2 text-muted-foreground'>
+        <div className='mb-1 flex flex-wrap items-center gap-2 text-muted-foreground'>
           <span>{t('spaces.document.settings.prompt')}</span>
           {styleName === '' ? null : (
-            <Tag className='bg-status-selected-bg text-status-selected-foreground'>{withNames(t, 'spaces.document.settings.promptStyle', { style: styleName })}</Tag>
+            <Tag className='whitespace-normal bg-status-selected-bg text-status-selected-foreground'>{withNames(t, 'spaces.document.settings.promptStyle', { style: styleName })}</Tag>
           )}
           <Button variant='ghost' size='compact' className='ms-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
             <Copy className='size-3.5' />

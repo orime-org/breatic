@@ -11,12 +11,17 @@
  * answered with fixed frames; the editor, the panel, the cards and the
  * collaboration underneath are the real ones.
  */
-import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { INTERFACE_LOCALE_CODES, SETTING_KINDS } from '@breatic/shared';
 import { expect, type Locator, type Page, type Route } from 'playwright/test';
 
 import { openFreshDocument, test } from '../helpers/bubble-bar';
 import { inLanguage } from '../helpers/language';
-import { openSmokeProject } from '../helpers/project';
+import { liveModuleUrl, YJS_MANAGER } from '../helpers/live-module';
+import { openSmokeProject, smokeProjectId } from '../helpers/project';
+import { fieldsShown, filledAndEmpty } from '../helpers/setting-fields';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
 
 /**
@@ -303,6 +308,115 @@ async function shownOf(words: Locator): Promise<{ box: number; words: number }> 
   });
 }
 
+/**
+ * The words in a frame that are cut short, broken in two, stand outside it or cover one of its buttons.
+ * @param frame - The frame.
+ * @param buttonId - The button's test id.
+ * @returns What is wrong, a line each.
+ */
+async function wordsAstray(frame: Locator, buttonId: string): Promise<string[]> {
+  return frame.evaluate((el, id) => {
+    const bounds = el.getBoundingClientRect();
+    const button = el.querySelector(`[data-testid="${id}"]`)!;
+    const over = button.getBoundingClientRect();
+    const wrong: string[] = [];
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      const cutters: DOMRect[] = [];
+      for (let holder = text.parentElement!; holder !== el; holder = holder.parentElement!) {
+        if (getComputedStyle(holder).overflowX !== 'visible') cutters.push(holder.getBoundingClientRect());
+      }
+      for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const boxes = [...range.getClientRects()];
+        // Chinese, Japanese, Korean and Thai break inside what has no space in it.
+        if (/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Arabic}]+$/u.test(word[0]) && new Set(boxes.map((box) => Math.round(box.top))).size > 1) wrong.push(`${word[0]} is broken in two`);
+        for (const box of boxes) {
+          if (cutters.some((cutter) => cutter.left - box.left > 1 || box.right - cutter.right > 1)) wrong.push(`${word[0]} is cut short`);
+          const out = Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
+          const across = Math.min(box.right, over.right) - Math.max(box.left, over.left);
+          const down = Math.min(box.bottom, over.bottom) - Math.max(box.top, over.top);
+          if (out > 1) wrong.push(`${word[0]} leaves its frame by ${out.toFixed(1)} px`);
+          if (!button.contains(text) && across > 1 && down > 1) wrong.push(`${word[0]} covers ${across.toFixed(1)} px of ${id}`);
+        }
+      }
+    }
+    return wrong;
+  }, buttonId);
+}
+
+/** A name of 80 characters, the most a user's own style takes. */
+const LONGEST_OWN_STYLE = 'Hand-tinted silent film with scratches, flicker and a warm violet dusk over town';
+
+/**
+ * The film style with the longest name in a language.
+ * @param language - The interface language.
+ * @returns Its id and its name.
+ */
+function longestFilmStyle(language: string): { id: string; name: string } {
+  const catalog = JSON.parse(readFileSync(resolve(__dirname, `../../../../locales/template-styles/${language}.json`), 'utf8')) as {
+    canvas: { template: { styleSet: { 'film-styles': { style: Record<string, { name: string }> } } } };
+  };
+  const styles = Object.entries(catalog.canvas.template.styleSet['film-styles'].style).map(([id, { name }]) => ({ id, name }));
+  return styles.reduce((longest, style) => (style.name.length > longest.name.length ? style : longest));
+}
+
+/**
+ * Give this page's copy of the Project one style, as if collab had sent it,
+ * so the Project itself keeps none.
+ * @param page - The page.
+ * @param style - A film style's id, or the name of a style a user wrote.
+ */
+async function withStyle(page: Page, style: { presetId: string } | { name: string }): Promise<void> {
+  const [managerAt, socketAt] = await Promise.all([liveModuleUrl(page, YJS_MANAGER), liveModuleUrl(page, 'data/yjs/collab-socket.tsx')]);
+  await page.evaluate(async ({ managerAt: manager, socketAt: socket, projectId, entry }) => {
+    const { getDoc, docName } = await import(/* @vite-ignore */ manager);
+    const { readDocProvider } = await import(/* @vite-ignore */ socket);
+    const name = docName.projectMeta(projectId) as string;
+    const provider = readDocProvider(name) as object | null;
+    if (provider === null) throw new Error('The Project meta document has no connection');
+    const doc = getDoc(name);
+    // A change whose origin is the connection is one it received, which it does not send back.
+    // It is another client's, or the server would wait for it before taking this page's next change.
+    const own = doc.clientID as number;
+    doc.clientID = own + 1;
+    doc.transact(() => {
+      const styles = doc.getArray('documentStyles');
+      styles.delete(0, styles.length);
+      styles.push([entry]);
+    }, provider);
+    doc.clientID = own;
+  }, {
+    managerAt,
+    socketAt,
+    projectId: smokeProjectId(),
+    entry: { id: crypto.randomUUID(), presetId: null, name: null, text: 'presetId' in style ? null : 'Scratches and flicker', ...style },
+  });
+}
+
+/**
+ * What is wrong with the extract panel's style button.
+ * @param panel - The panel.
+ * @returns What stands outside the panel or the button, a line each.
+ */
+async function styleButtonWrong(panel: Locator): Promise<string[]> {
+  return panel.evaluate((el) => {
+    const button = el.querySelector('[data-testid="doc-extract-style"]')!;
+    const chevron = button.querySelector('svg')!.getBoundingClientRect();
+    const out = (box: DOMRect, frame: DOMRect): number => Math.max(frame.left - box.left, box.right - frame.right);
+    const wrong: string[] = [];
+    const leaves = out(button.getBoundingClientRect(), el.getBoundingClientRect());
+    if (leaves > 0) wrong.push(`the button leaves the panel by ${leaves.toFixed(1)} px`);
+    if (chevron.width < 12 || out(chevron, button.getBoundingClientRect()) > 0) wrong.push(`the chevron, ${chevron.width.toFixed(1)} px wide, is not whole in the button`);
+    return wrong;
+  });
+}
+
+/** The languages whose cards keep the 64 px label column, 6 px from the value, in a panel of full width. */
+const KEEP_THEIR_COLUMN: readonly string[] = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'];
+
 for (const language of INTERFACE_LOCALE_CODES) {
   test(`the extract panel holds its buttons in its own frame and cuts a long document name, in ${language} (inner#2466)`, async ({ page }) => {
     const name = 'How the women whom we met among the mountains remember that warm May morning';
@@ -312,7 +426,26 @@ for (const language of INTERFACE_LOCALE_CODES) {
       const shown = await shownOf(panel.getByText(name, { exact: true }));
       expect.soft(shown.box, 'the name shows').toBeGreaterThan(0);
       expect.soft(shown.box, `the name is cut short of its ${String(shown.words)} px`).toBeLessThan(shown.words);
-      expect(await buttonsOutside(panel)).toEqual([]);
+      expect.soft(await buttonsOutside(panel)).toEqual([]);
+
+      // Every kind's fields, in the panel at its full width and in the narrowest a window leaves it.
+      // The kind on screen comes last: its button does not extract it again.
+      for (const kind of [...SETTING_KINDS].reverse()) {
+        await answerExtract(page, [filledAndEmpty(kind)]);
+        await visibleSpace(page).getByTestId(`doc-rail-extract-${kind}`).click();
+        const cards = panel.getByTestId('doc-extract-item');
+        await expect(cards.filter({ hasText: 'Empty' })).toHaveCount(1);
+        for (const [window, least, most] of [[1280, 560, 560], [1000, 304, 340]] as const) {
+          await page.setViewportSize({ width: window, height: 950 });
+          await expect.poll(async () => { const { width } = (await panel.boundingBox())!; return width >= least && width <= most; }).toBe(true);
+          for (const [at, which] of ['filled', 'empty'].entries()) {
+            const fields = await fieldsShown(cards.nth(at), language, kind);
+            expect.soft(fields.wrong, `${which} ${kind} in ${String(least)} px`).toEqual([]);
+            if (least === 560 && KEEP_THEIR_COLUMN.includes(language)) expect.soft([...new Set(fields.valueStarts)], `where the values of a ${which} ${kind} start`).toEqual([70]);
+          }
+        }
+        await page.setViewportSize({ width: 1280, height: 950 });
+      }
     });
   });
 
@@ -328,6 +461,8 @@ for (const language of INTERFACE_LOCALE_CODES) {
       await page.mouse.move(handle.x + (language === 'ar' ? -by : by), y, { steps: 10 });
       await page.mouse.up();
 
+      // An extraction opens with the Project's default style, and keeps to none where there was none.
+      await withStyle(page, { name: 'Noir' });
       const panel = await extractOne(page);
       await visibleSpace(page).getByTestId('doc-rail-comments').click();
       await expect(visibleSpace(page).getByTestId('doc-comment-rail')).toBeVisible();
@@ -341,27 +476,33 @@ for (const language of INTERFACE_LOCALE_CODES) {
       expect(shown.words).toBeGreaterThan(0);
       // Less than a pixel short already draws the dots, which the rounded clientWidth and scrollWidth do not show.
       expect.soft(shown.box, `the name shows ${String(shown.box)} of its ${String(shown.words)} px`).toBeGreaterThanOrEqual(shown.words - 0.1);
-      expect(await row.evaluate((el) => {
-        const bounds = el.getBoundingClientRect();
-        const close = el.querySelector('[data-testid="doc-extract-close"]')!.getBoundingClientRect();
-        const wrong: string[] = [];
-        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
-          for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
-            const range = document.createRange();
-            range.setStart(text, word.index);
-            range.setEnd(text, word.index + word[0].length);
-            for (const box of range.getClientRects()) {
-              const out = Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
-              const across = Math.min(box.right, close.right) - Math.max(box.left, close.left);
-              const down = Math.min(box.bottom, close.bottom) - Math.max(box.top, close.top);
-              if (out > 1) wrong.push(`${word[0]} leaves the row by ${out.toFixed(1)} px`);
-              if (across > 1 && down > 1) wrong.push(`${word[0]} covers ${across.toFixed(1)} px of the close button`);
-            }
-          }
+      expect.soft(await wordsAstray(row, 'doc-extract-close')).toEqual([]);
+
+      const film = longestFilmStyle(language);
+      const styleButton = panel.getByTestId('doc-extract-style');
+      for (const called of ['Noir', LONGEST_OWN_STYLE, film.name]) {
+        await withStyle(page, called === film.name ? { presetId: film.id } : { name: called });
+        await expect(styleButton).toContainText(called);
+        expect.soft(await styleButtonWrong(panel), `the button with "${called}"`).toEqual([]);
+        if (called === 'Noir') {
+          const short = await shownOf(styleButton.getByText(called, { exact: true }));
+          expect.soft(short.box, 'a short name shows whole').toBeGreaterThanOrEqual(short.words - 0.1);
         }
-        return wrong;
-      })).toEqual([]);
+      }
+
+      // The card takes the film style's name with it into the body, as narrow as the panel was.
+      await panel.getByTestId('doc-extract-insert').click();
+      await page.getByTestId('doc-extract-insert-here').click();
+      const foot = visibleSpace(page).getByTestId('doc-card-foot');
+      await expect(foot.getByText(film.name, { exact: true })).toHaveCount(2);
+      for (const comments of ['open', 'closed']) {
+        if (comments === 'closed') {
+          await visibleSpace(page).getByTestId('doc-comment-rail-close').click();
+          await expect(visibleSpace(page).getByTestId('doc-comment-rail')).toHaveCount(0);
+        }
+        const footWidth = (await foot.boundingBox())!.width;
+        expect.soft(await wordsAstray(foot, 'doc-card-copy'), `the foot of the card at ${String(footWidth)} px`).toEqual([]);
+      }
     });
   });
 }

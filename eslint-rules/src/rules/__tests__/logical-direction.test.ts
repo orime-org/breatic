@@ -836,6 +836,8 @@ describe("breatic/logical-direction leaves alone, where a user's words stand", (
   it.each([
     ["an element", "const caption = <Label>{row.label}</Label>;", "<p>{caption}</p>"],
     ["the interface's words", "const caption = t('a');", "<p>{caption}</p>"],
+    ["the interface's words, from the translator by its other name", "const caption = translate('a');", "<p>{caption}</p>"],
+    ["a sentence with its names cut", "const caption = cutNames(t, 'x', {});", "<p>{caption}</p>"],
     ["a bdi", "const email = <bdi>{row.email}</bdi>;", "<p>{email}</p>"],
     ["the interface's words or nothing", "const caption = open ? t('a') : undefined;", "<p>{caption}</p>"],
     ["an isolate()", "const email = isolate(row.email, locale);", "<p>{email}</p>"],

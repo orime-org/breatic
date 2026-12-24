@@ -15,6 +15,7 @@
  * collaborator, an undo) is put right as a machine edit.
  */
 
+import { getLocale, isolate } from '@breatic/shared';
 import { Extension, type Editor } from '@tiptap/core';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import type { Node as PmNode } from '@tiptap/pm/model';
@@ -237,7 +238,7 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
         as='p'
         dir='auto'
         className={`min-w-0 flex-1 py-0.5${empty ? ' is-empty' : ''}`}
-        {...(empty ? { 'data-placeholder': t('canvas.generatePanel.dialogueLinePlaceholder', { name: label(speaker) }) } : {})}
+        {...(empty ? { 'data-placeholder': t('canvas.generatePanel.dialogueLinePlaceholder', { name: isolate(label(speaker), getLocale()) }) } : {})}
       />
       {lines > 1 && (
         <Button

@@ -628,6 +628,7 @@ body {
      left to right on a right-to-left page (inner#2466). */
   [dir='auto']:placeholder-shown,
   p[dir='auto']:has(> br:only-child),
+  .dialogue-line > p.is-empty[dir='auto'],
   .bn-inline-content[dir='auto']:has(> br:only-child),
   [data-line-empty] > .bn-inline-content[dir='auto'] {
     direction: inherit;

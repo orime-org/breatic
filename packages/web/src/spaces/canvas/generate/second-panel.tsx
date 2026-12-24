@@ -97,7 +97,7 @@ export function SecondPanelRow({
       aria-expanded={open}
       data-testid={testId}
       className={cn(
-        'group grid w-full grid-cols-[72px_minmax(0,1fr)_16px] items-center gap-2 px-1',
+        'group grid w-full grid-cols-[minmax(72px,max-content)_minmax(0,1fr)_16px] items-center gap-2 px-1',
         open && 'bg-accent',
         className,
       )}

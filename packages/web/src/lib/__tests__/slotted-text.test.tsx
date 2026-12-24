@@ -25,12 +25,11 @@ describe('renderSlottedText', () => {
   });
 });
 
-describe('the placeholders a user, a contract or a model fills (inner#2466)', () => {
+describe('the placeholders a user or a contract fills (inner#2466)', () => {
   const SENTENCES: Array<[string, string, Record<string, string>]> = [
     ['a contract', 'credits.contractReference', { contract: '2024-عقد-7' }],
     ['an address before and after', 'studio.container.settings.slugChangeBody', { oldSlug: '7-north', newSlug: 'south.' }],
     ['a request', 'spaces.webAnimation.titleModifiedFrom', { base: 'Act 1.', request: 'أبطأ 2' }],
-    ['what a model said', 'canvas.task.failure.content_blocked', { said: 'Too dark.' }],
   ];
 
   it.each(SENTENCES)('stand each in a bdi: %s', (_what, key, params) => {
@@ -44,6 +43,14 @@ describe('the placeholders a user, a contract or a model fills (inner#2466)', ()
     const { container } = render(<p className='flex whitespace-pre'>{cutNames(t, key, params)}</p>);
     // The sentence may name them in another order than its parameters.
     expectNamesCut(container, Object.values(params).sort((a, b) => t(key, params).indexOf(a) - t(key, params).indexOf(b)));
+  });
+
+  it.each([['withNames', withNames], ['cutNames', cutNames]])('leave a message that branches on what a model said its branches: %s', (_what, write) => {
+    for (const said of ['none', 'Too dark.']) {
+      const { container, unmount } = render(<p>{write(t, 'canvas.task.failure.content_blocked', { said })}</p>);
+      expect.soft(container.textContent, said).toBe(t('canvas.task.failure.content_blocked', { said }));
+      unmount();
+    }
   });
 });
 

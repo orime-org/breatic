@@ -3,6 +3,8 @@
 
 import { expect, type Page } from 'playwright/test';
 
+import { liveModuleUrl } from './live-module';
+
 /**
  * Switch the interface language through its menu; the account's choice outranks the browser's.
  * @param p - The page.
@@ -29,4 +31,16 @@ export async function inLanguage(page: Page, code: string): Promise<void> {
     const body = (await response.json()) as { data: Record<string, unknown> };
     await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
   });
+}
+
+/**
+ * Change the language of the page as it stands, with whatever is open on it;
+ * the account keeps the one it has.
+ * @param page - The page.
+ * @param code - The language.
+ */
+export async function changeLanguage(page: Page, code: string): Promise<void> {
+  const at = await liveModuleUrl(page, 'i18n/locale-bootstrap.ts');
+  await page.evaluate(async ([url, locale]) => { await (await import(/* @vite-ignore */ url)).changeLocale(locale); }, [at, code] as const);
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
 }

@@ -54,8 +54,11 @@ const CUTS = /^!?(?:truncate|text-ellipsis|line-clamp-(?!none!?$)[^\s]+)!?$/;
 /** The functions whose words are the interface's own. */
 const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich"]);
 
+/** The functions that write a sentence from a message, as the callers name them. */
+const SENTENCES: ReadonlySet<string> = new Set([...OWN_WORDS, "translate"]);
+
 /** Those, and what keeps each part a user wrote in one piece: enough where nothing is cut. */
-const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "renderSlottedText", "valuesLine", "isolate", "bdi"]);
+const WHOLE_WORDS: ReadonlySet<string> = new Set([...SENTENCES, "withNames", "cutNames", "renderSlottedText", "valuesLine", "isolate", "bdi"]);
 
 /** The element that holds a tooltip's words. */
 const TOOLTIP: ReadonlySet<string> = new Set(["TooltipContent"]);
@@ -71,9 +74,6 @@ const USER_WORDS: ReadonlySet<string> = new Set([
 
 /** Those, and the ones that do so only as a property: a variable `name` is as often the interface's. */
 const USER_FIELDS: ReadonlySet<string> = new Set([...USER_WORDS, "name", "request"]);
-
-/** The functions that write a sentence from a message, as the callers name them. */
-const SENTENCES: ReadonlySet<string> = new Set([...OWN_WORDS, "translate"]);
 
 /** What a sentence can take as it is: the interface's words, and what keeps a part in one piece. */
 const PIECES: ReadonlySet<string> = new Set([...SENTENCES, "isolate", "slotMarker"]);

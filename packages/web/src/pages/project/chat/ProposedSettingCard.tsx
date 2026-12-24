@@ -50,7 +50,7 @@ export function ProposedSettingCard({ card, projectId }: ProposedSettingCardProp
           const suggestion = card.item.suggestions.find((one) => one.field === key);
           return (
             <div key={key} className='flex gap-1.5'>
-              <span className='w-16 shrink-0 text-muted-foreground'>{t(`spaces.document.settings.field.${key}`)}</span>
+              <span className='w-min min-w-16 shrink-0 text-muted-foreground'>{t(`spaces.document.settings.field.${key}`)}</span>
               {value.trim() === '' ? (
                 <span className='min-w-0'>
                   <span className='font-medium text-foreground'>{t('spaces.document.settings.notFilled')}</span>
