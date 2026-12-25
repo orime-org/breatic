@@ -395,7 +395,7 @@ Worker 在常规分派前识别 `execute-mini-tool` 的 `executionKind: planned`
 
 **第 4 步之后为什么一律不许抛异常**:厂商那边已经算完并向我们收过钱了,重跑会在第 3 步**再调一次厂商 = 我们再付一次**。所以第 5 步用 `return` 而不是 `throw`,专门掐死重试。
 
-**一次生成要接着调第二个模型**(`followed_by`,现在只有带参考图的 VR 图:Seedream 画图,GPT Image 2.6 修背后的接缝):`runTaskBody` 一律走「一次出多个结果」那条路(`runCells`),只出一张也一样。结果步骤在前 n 位,每个结果的第一次调用是排在它们后面的另一行步骤,两行的 `output` 带 `rollHalfWidth`,第一次的那行多带 `intermediate`。第一次的图经 ingest 存成中间图(授权的 `asset_source` 是 `intermediate`,不进 `studio_assets`、不占存储,开授权的同一事务登记进 `storage_reclaim_queue`),并平移半个宽度,接缝到了正中间;第二次调用拿这张图去画,结果再平移回来、登记成资产。两次调用只要有一次失败,这个结果就失败、不扣积分;都成了按两次花费之和扣。节点、历史、报错里写的都是用户选的那个模型。
+**一次生成要接着调第二个模型**(`followed_by`,现在只有带参考图的 VR 图:Seedream 画图,GPT Image 2.6 修背后的接缝):`runTaskBody` 一律走「一次出多个结果」那条路(`runCells`),只出一张也一样。结果步骤在前 n 位,每个结果的第一次调用是排在它们后面的另一行步骤,两行的 `output` 带 `rollHalfWidth`,第一次的那行多带 `intermediate`。第一次的图经 ingest 存成中间图(授权的 `asset_source` 是 `intermediate`,不进 `studio_assets`、不占存储,开授权的同一事务登记进 `storage_reclaim_queue`),并平移半个宽度,接缝到了正中间;第二次调用拿这张图去画。它会把整张图重画一遍,所以结果那行的 `rollHalfWidth` 写成 `{ repairOf: 第一次的图的 key }`:媒体容器(`packages/ingest/container/seam-join.ts`)只取修过的图背后那一段,沿两张图最一致的位置接进第一次的图,再平移回来、登记成资产,成品跟第一次的图一样大。两次调用只要有一次失败,这个结果就失败、不扣积分;都成了按两次花费之和扣。节点、历史、报错里写的都是用户选的那个模型。
 
 **两笔钱是两回事,别混**(混过一次,写出了「转存失败 → 积分已扣」这种与代码直接矛盾的话):
 
