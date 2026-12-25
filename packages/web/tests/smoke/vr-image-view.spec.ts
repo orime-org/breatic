@@ -11,10 +11,12 @@
  * Needs a running dev stack (`pnpm dev`).
  */
 import { expect, type Locator, type Page } from 'playwright/test';
-import { test } from '../helpers/slot';
-
-import { openSmokeProject } from '../helpers/project';
-import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helpers/space';
+import { dataOf } from '../helpers/api';
+import { credentialsFor } from '../helpers/credentials';
+import { openSmokeProject, smokeProjectId, smokeProjectUrl } from '../helpers/project';
+import { cleanMembership, inviteMember } from '../helpers/project-members';
+import { stateFile, test } from '../helpers/slot';
+import { createSpace, deleteSpace, openSpaceById, visibleSpace, VISIBLE_SPACE } from '../helpers/space';
 
 let page: Page;
 let spaceId = '';
@@ -95,12 +97,13 @@ async function shown(viewer: Locator, x: number, y: number): Promise<string> {
 
 /** Drag the viewer's picture by so much of its width and height. */
 async function drag(viewer: Locator, dx: number, dy: number): Promise<void> {
+  const { mouse } = viewer.page();
   const box = (await viewer.boundingBox())!;
   const from = { x: box.x + box.width * (0.5 - dx / 2), y: box.y + box.height * (0.5 - dy / 2) };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + box.width * dx, from.y + box.height * dy, { steps: 8 });
-  await page.mouse.up();
+  await mouse.move(from.x, from.y);
+  await mouse.down();
+  await mouse.move(from.x + box.width * dx, from.y + box.height * dy, { steps: 8 });
+  await mouse.up();
 }
 
 test('a 2:1 picture is looked around in from its menu, and its views are saved as pictures @needs-ingest @needs-storage', async () => {
@@ -152,4 +155,42 @@ test('a 2:1 picture is looked around in from its menu, and its views are saved a
   await visibleSpace(page).locator('.react-flow__pane').click({ position: { x: 640, y: 60 } });
   await page.keyboard.press('ControlOrMeta+z');
   await expect(nodes).toHaveCount(2);
+});
+
+test('a member who may only read is told when the picture cannot load, and looks around without the save buttons @needs-ingest @needs-storage', async ({ browser, baseURL }) => {
+  test.setTimeout(150_000);
+  await dropMarkedPanorama();
+  await expect(visibleSpace(page).getByTestId('image-node-img')).toHaveAttribute('src', /^https?:/, { timeout: 60_000 });
+  const member = await browser.newContext({ baseURL, storageState: stateFile('B'), viewport: { width: 1680, height: 950 } });
+  const memberId = (await dataOf<{ id: string }>(await member.request.get('/api/v1/auth/me'), 'member identity')).id;
+  try {
+    const theirs = await inviteMember(page, member, smokeProjectId(), credentialsFor('B').email, 'viewer');
+    await theirs.goto(smokeProjectUrl());
+    await openSpaceById(theirs, spaceId);
+    const picture = visibleSpace(theirs).getByTestId('image-node-img');
+    await expect(picture).toBeVisible({ timeout: 30_000 });
+    const look = async (): Promise<void> => {
+      await picture.click({ button: 'right' });
+      await theirs.getByTestId('node-menu-view-panorama').click();
+    };
+    // The viewer reads the stored picture itself; the node on the canvas shows its small preview.
+    const preview = new URL(await picture.evaluate((img) => (img as HTMLImageElement).src)).pathname;
+    const stored = preview.replace(/\.preview\.webp$/, '');
+    const refuse = (url: URL): boolean => url.pathname === stored;
+    await theirs.route(refuse, (route) => route.abort());
+    await look();
+    await expect(theirs.getByTestId('panorama-error')).toBeVisible({ timeout: 30_000 });
+    await theirs.getByTestId('media-fullscreen-close').click();
+    await theirs.unroute(refuse);
+
+    await look();
+    const viewer = theirs.getByTestId('panorama-canvas');
+    await expect.poll(() => shown(viewer, 0.5, 0.5), { timeout: 30_000 }).toBe('front');
+    await drag(viewer, -0.9, 0);
+    await expect.poll(() => shown(viewer, 0.5, 0.5)).toBe('right');
+    await expect(theirs.locator('[data-testid^="panorama-save-"]')).toHaveCount(0);
+  } finally {
+    await cleanMembership(page, smokeProjectId(), memberId);
+    await member.close();
+  }
 });
