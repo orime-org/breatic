@@ -174,6 +174,7 @@ describe("what the guide says", () => {
       "## The top bar",
       "## Spaces",
       "## The chat panel",
+      "## Local Agents",
       "## Making nodes",
       "## Filling a node",
       "## Node menus",
