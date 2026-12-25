@@ -20,8 +20,9 @@ jobs:
     name: Desktop end-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # The same stack as the consent network audit in ci.yml: service
-    # containers, then the server from its build and the web app from vite preview.
+    # The same stack as the consent network audit in ci.yml, with collab for the
+    # Project page: service containers, then the server and collab from their
+    # builds and the web app from vite preview.
     services:
       postgres:
         image: postgres:16-alpine
@@ -41,6 +42,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgres://breatic:breatic@localhost:5432/breatic
+      COLLAB_DATABASE_URL: postgres://breatic_collab:breatic_collab@localhost:5432/breatic
       YJS_DATABASE_URL: postgres://breatic:breatic@localhost:5432/breatic_yjs
       REDIS_URL: redis://localhost:6379/0
       REDIS_QUEUE_URL: redis://localhost:6379/1
@@ -59,8 +61,8 @@ jobs:
       - name: Create the Yjs database
         run: docker exec ${{ job.services.postgres.id }} psql -U breatic -c "CREATE DATABASE breatic_yjs"
 
-      - name: Build the server and the client's libraries
-        run: pnpm turbo run build --filter=@breatic/server... --filter=@breatic/desktop^...
+      - name: Build the services and the client's libraries
+        run: pnpm turbo run build --filter=@breatic/server... --filter=@breatic/collab... --filter=@breatic/desktop^...
 
       - name: Migrate
         run: pnpm db:migrate

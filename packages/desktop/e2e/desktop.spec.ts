@@ -5,7 +5,8 @@
  * The desktop client started for real against a local server (inner#2041): the
  * server the build carries, the splash, signing in by email and staying signed
  * in after a restart, more windows, links handed to the system, "can't reach"
- * in the window that failed, the shell's error reports, and download feedback.
+ * in the window that failed, the shell's error reports, download feedback, and a
+ * local Agent at work.
  *
  * Run with the dev stack up: `pnpm --filter @breatic/desktop test:e2e`. It
  * builds the client with SERVER written in (BREATIC_DEFAULT_SERVER_URL) and a
@@ -16,11 +17,11 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { _electron as electron, chromium, expect, request, test, type ElectronApplication, type Page } from "playwright/test";
 
 const SERVER = process.env.BREATIC_E2E_SERVER ?? "http://localhost:8100";
@@ -713,6 +714,67 @@ test("browser sign-in hands the account to the client through a link on its sche
   await app.close();
 });
 
+
+test("a local Agent works in the Project with the program on this computer, and is still there after a restart", async () => {
+  test.skip(process.platform === "win32", "the stand-in program is a script, which Windows does not start as a program");
+  const { email, password } = await account();
+  // A program found first on the PATH; its sandbox's two tools are looked for on Linux.
+  const bin = mkdtempSync(join(tmpdir(), "breatic-programs-"));
+  copyFileSync(join(import.meta.dirname, "fixtures", "stand-in-claude.mjs"), join(bin, "claude"));
+  for (const name of ["bwrap", "socat"]) writeFileSync(join(bin, name), "#!/bin/sh\n", { mode: 0o755 });
+  // A shell that says nothing leaves the PATH given here in use.
+  const env = { SHELL: "/usr/bin/false", PATH: [bin, process.env.PATH].join(delimiter) };
+  const userData = freshData();
+  const project = `Local ${randomBytes(4).toString("hex")}`;
+  const folder = join(homedir(), "Breatic", project);
+
+  const first = await launch(userData, env);
+  try {
+    const page = await windowWhere(first, (url) => url.startsWith(SERVER));
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("textbox", { name: "Password" }).fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/studio/, { timeout: 30_000 });
+    const projectId = await page.evaluate(async (name) => {
+      const read = async (path: string, init?: RequestInit): Promise<unknown> => ((await (await fetch(`/api/v1${path}`, init)).json()) as { data: unknown }).data;
+      const [studio] = (await read("/studios")) as Array<{ id: string }>;
+      const made = await read("/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+        body: JSON.stringify({ studioId: studio!.id, name, slug: name.toLowerCase().replace(" ", "-"), spaceType: "canvas" }),
+      });
+      return (made as { id: string }).id;
+    }, project);
+    await page.goto(`${SERVER}/project/${projectId}`);
+
+    await page.getByTestId("rail-new").click({ timeout: 60_000 });
+    await page.getByTestId("home-local").click();
+    await page.getByRole("button", { name: "Choose" }).click();
+    const program = page.getByTestId("local-program-claude");
+    await program.getByRole("button", { name: "Use" }).click();
+    await expect(program.getByText("In use")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("dialog-submit").click();
+
+    await page.getByTestId("chat-composer-box").fill("Make a Space for the night scenes");
+    await page.getByTestId("chat-composer-send").click();
+    await expect(page.getByText("The Space is there.")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Created “Night scenes”")).toBeVisible();
+    expect(existsSync(join(folder, "notes.txt"))).toBe(true);
+    await first.close();
+
+    const second = await launch(userData, env);
+    const again = await windowWhere(second, (url) => url.startsWith(SERVER));
+    await again.goto(`${SERVER}/project/${projectId}`);
+    await expect(again.getByText("The Space is there.")).toBeVisible({ timeout: 60_000 });
+    await again.getByTestId("chat-composer-box").fill("Go on");
+    await again.getByTestId("chat-composer-send").click();
+    await expect(again.getByText("Carried on.")).toBeVisible({ timeout: 60_000 });
+    await second.close();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
 
 test.describe("download feedback", () => {
   let files: StandIn;
