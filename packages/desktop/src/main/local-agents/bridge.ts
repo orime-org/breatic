@@ -58,15 +58,16 @@ const Start = z.object({
 
 /**
  * A Project's folder, the default one made when it has none.
- * @param deps - The store, the home folder and the app's name.
+ * @param deps - The store, the home folder, the app's name, and what tells the pages that the folder was made.
  * @param project - The Project.
  * @returns The folder; it may have gone missing since.
  */
-export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName">, project: DesktopProject): string {
+export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName" | "changed">, project: DesktopProject): string {
   const kept = deps.store.folder(project);
   if (kept) return kept;
   const folder = makeDefaultFolder(deps.home, deps.productName, project.name);
   deps.store.setFolder(project, folder);
+  deps.changed();
   return folder;
 }
 

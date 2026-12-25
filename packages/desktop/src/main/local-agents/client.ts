@@ -103,7 +103,7 @@ export function startLocalAgents(options: LocalAgentsOptions): () => void {
     changed,
     log,
   });
-  const folders = { store, home: app.getPath("home"), productName: brand.productName };
+  const folders = { store, home: app.getPath("home"), productName: brand.productName, changed };
   const runs = createRuns({
     store, programs, tools, who,
     folderOf: (project) => folderOf(folders, project),
@@ -122,7 +122,7 @@ export function startLocalAgents(options: LocalAgentsOptions): () => void {
     later: (task, ms) => void setTimeout(task, ms),
   });
   const handlers = localAgentHandlers<IpcMainInvokeEvent>({
-    ...folders, programs, runs, changed,
+    ...folders, programs, runs,
     computerName: hostname().replace(/\.local$/, ""),
     temp: app.getPath("temp"),
     fromServer: options.fromServer,

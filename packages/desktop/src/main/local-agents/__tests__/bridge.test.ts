@@ -44,7 +44,7 @@ function start(): void {
   runs = createRuns({
     store, tools, keepAwake, who: { name: "partner", title: "Partner", version: "1.0.0" },
     programs: { launch: async (id) => launch ?? { command: process.execPath, args: [FAKE, id === "claude" ? "claude" : "acp", script], env: { FAKE_LOG: join(base, "log") } }, signedOut },
-    folderOf: (project) => folderOf({ store, home, productName: "Partner" }, project),
+    folderOf: (project) => folderOf({ store, home, productName: "Partner", changed }, project),
     emit: (runId, event) => events.push({ runId, ...event }),
   });
   handlers = localAgentHandlers<string>({
@@ -129,8 +129,13 @@ describe("this computer", () => {
     await app("choose", "claude");
     const path = join(home, "Partner", "Film");
     expect(await app("folder", PROJECT)).toBeNull();
+    changed.mockClear();
     expect(await app("open-folder", PROJECT)).toBe(true);
     expect(openPath).toHaveBeenCalledWith(path);
+    // Every page showing the folder is told that there is one now, and only when it is made.
+    expect(changed).toHaveBeenCalledOnce();
+    await app("open-folder", PROJECT);
+    expect(changed).toHaveBeenCalledOnce();
     start();
     expect(await app("computer")).toEqual(computer);
     expect(await app("chosen")).toEqual({ id: "claude", name: "Claude Code" });
