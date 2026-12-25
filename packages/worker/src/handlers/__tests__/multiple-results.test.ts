@@ -1628,14 +1628,15 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
   });
 
   it("stores both pictures turned half way round, the first as one that only feeds the second, the second laid into it", async () => {
-    answerCells({ 1: () => done(1, 1), 0: () => done(0, 1) });
+    let held: unknown;
+    answerCells({ 1: () => done(1, 1), 0: () => { held = structuredClone(h.world.steps.find((step) => step.position === 0)!.output.rollHalfWidth); return done(0, 1); } });
 
     await run(panorama(1));
 
     const stores = h.storeOutputsAtIngest.mock.calls.map(([store]) => store as OutputsToStore);
     expect(stores.map((store) => [store.rollHalfWidth, store.kinds[0]!.intermediate])).toEqual([[true, true], [{ repairOf: keyOf(vendorUrl(1)) }, undefined]]);
     // On the step before the second is sent, where a provider-sync child that stores its answer reads it.
-    expect(h.world.steps.find((step) => step.position === 0)!.output).toMatchObject({ rollHalfWidth: { repairOf: keyOf(vendorUrl(1)) } });
+    expect(held).toEqual({ repairOf: keyOf(vendorUrl(1)) });
   });
 
   it("gives the second call the resolution matching the first's, its default included, and the run's route", async () => {
@@ -1684,6 +1685,9 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     await run(job);
 
     expect(sent().map(([cell]) => cell)).toEqual([1, 0]);
+    // A later pickup may have to start the storing again, so it says how the picture is stored each time.
+    const firsts = h.storeOutputsAtIngest.mock.calls.map(([store]) => store as OutputsToStore).filter((store) => store.kinds[0]!.intermediate === true);
+    expect(firsts.map((store) => store.rollHalfWidth)).toEqual([true, true, true]);
   });
 
   it("asks the second again, never the first, when the job is picked up while the second runs", async () => {
@@ -1706,6 +1710,42 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
       { index: 1, status: "failed", reason: VENDOR_REASON },
     ]);
     expect(billed()).toEqual({ credits: 1.5, amounts: [1.5] });
+  });
+
+  it("fails the result whose first call failed, under its own place, and logs nothing for the one that succeeded", async () => {
+    answerCells({ 2: () => done(2, 1), 3: () => vendorFailure(), 0: () => done(0, 0.5) });
+
+    await run(panorama(2));
+
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1.5 },
+      { index: 1, status: "failed", reason: VENDOR_REASON },
+    ]);
+    expect(h.logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ cell: 0 }), "failed_run_costs");
+  });
+
+  it("logs what both calls cost once when the second's answer cannot be stored, whichever process failed it", async () => {
+    const costs = (): unknown[] => h.logger.warn.mock.calls.filter(([, message]) => message === "failed_run_costs").map(([fields]) => fields);
+    answerCells({ 1: () => done(1, 2), 0: () => done(0, 0.5) });
+    const store = h.storeOutputsAtIngest.getMockImplementation()!;
+    h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => (typeof arg.rollHalfWidth === "object" ? (await store(arg), { state: "failed" }) : store(arg)));
+    const both = [{ taskId: TASK, cell: 0, credits: 0.5, pending: [] }, { taskId: TASK, cell: 0, credits: 2, pending: [] }];
+
+    expect(await run(panorama(1))).toMatchObject({ failed: true });
+    expect(costs()).toEqual(both);
+
+    // Its provider-sync child failed the step before this pickup read it.
+    freshWorld();
+    h.logger.warn.mockClear();
+    answerCells({ 1: () => done(1, 2), 0: () => new SyncChildAdded("c0") });
+    const job = panorama(1);
+    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+    const step = h.world.steps.find((one) => one.position === 0)!;
+    const fact = produced(TASK, REPAIR, done(0, 0.5) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
+    await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step: step as never, fact, waiter: { queue: "tasks", jobId: "job-1" } });
+    expect(costs()).toEqual([]);
+    expect(await run(job)).toMatchObject({ failed: true });
+    expect(costs()).toEqual(both);
   });
 
   it("records each call's usage under its own model and upstream on an account's keys", async () => {

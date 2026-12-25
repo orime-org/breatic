@@ -87,12 +87,11 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
-import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, resolveParams, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type ResolvableModel, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
-import { displayNameOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
-import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
+import { displayNameOf, entryOf, type CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
   cellBilledCredits,
@@ -1098,13 +1097,12 @@ interface CellsRun {
  * @param model - The run's model.
  * @param params - The run's params as submitted.
  * @returns The call, or undefined when none follows.
- * @throws {Error} When a text param of the run is longer than its cap or shorter than its least length once cleaned.
+ * @throws {Error} When the catalog has no such model.
  */
 function followedRunOf(modality: CatalogModality, model: string, params: Readonly<Record<string, unknown>>): CellCall | undefined {
   if (provider().followedRun(model, params) === undefined) return undefined;
   // Read off the resolved params: a setting left at its default decides the second call's as one picked does.
-  const [, , resolved] = takePromptAndValidate({ ...params }, model, (name, given) => validateModelParams(modality, name, given));
-  const followed = provider().followedRun(model, resolved);
+  const followed = provider().followedRun(model, resolveParams(entryOf(modality, model) as unknown as ResolvableModel, params));
   return followed === undefined ? undefined : { model: followed.model, params: { ...followed.params, ...(params.route !== undefined && { route: params.route }) } };
 }
 
@@ -1181,6 +1179,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
 
   const ended = standings as Exclude<CellStanding, { state: "waiting" | "children" }>[];
+  await logFailedCellCosts(taskId, ended, requests);
   // Request p's results fill cells p * perRun onwards, in order; the cells it returned no result for fail, and its
   // cost is shared by the cells that got one (inner#2370).
   const { perRun } = cells;
@@ -1233,6 +1232,26 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
 }
 
 /**
+ * Log what each failed cell's answered calls cost, on the pickup the run ends on: a call that failed logged its own
+ * (`cellFailure`), while one the vendor answered holds its cost on its step, whichever process then failed the cell.
+ * @param taskId - The task.
+ * @param ended - Every cell's outcome.
+ * @param requests - How many result steps the run has; a cell's first call sits that many places after its own.
+ * @throws {Error} When the steps cannot be read.
+ */
+async function logFailedCellCosts(taskId: string, ended: readonly CellStanding[], requests: number): Promise<void> {
+  const failed = new Set(ended.flatMap((cell) => (cell.state === "failed" ? [cell.index] : [])));
+  if (failed.size === 0) return;
+  for (const step of await upstreamStepRepo.listSteps(taskId)) {
+    const cell = step.position % requests;
+    const output = step.output as CellOutput;
+    const answered = output.runDone ?? output.pendingRun?.runDone;
+    if (step.output.type !== RESULT_STEP || !failed.has(cell) || answered === undefined) continue;
+    logger.warn({ taskId, cell, credits: answered.credits, pending: answered.pending }, "failed_run_costs");
+  }
+}
+
+/**
  * A run's costs, each known one naming the upstream that served it.
  * @param run - The run's vendor-returned fact.
  * @returns The costs.
@@ -1255,7 +1274,6 @@ function joinedRun(first: RunDone, second: RunDone): RunDone {
     outputs: second.outputs,
     credits: first.credits + second.credits,
     pending: both.flatMap((run) => run.pending.map((cost) => ({ ...cost, model: run.model }))),
-    passedOverCosts: both.flatMap((run) => run.passedOverCosts),
     ...(both.some((run) => run.costs !== undefined) && { costs: both.flatMap((run) => costsServed(run).map((cost) => ({ ...cost, model: run.model }))) }),
   };
 }
@@ -1286,10 +1304,6 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
   if ((step.output as CellOutput).rollHalfWidth === undefined) await upstreamStepRepo.mergeStepOutput(taskId, step.id, laid);
   const second = { ...step, output: { ...step.output, ...laid } };
   const finished = await advanceStep(cells, deadlineAt, second, { model: followed.model, params: { ...followed.params, images: [url] } });
-  if (finished.state === "failed" && step.status !== "failed") {
-    // The second call logged its own; what the first cost is known only here.
-    logger.warn({ taskId, cell: step.position, credits: drawn.runDone.credits, pending: drawn.runDone.pending }, "failed_run_costs");
-  }
   return finished.state === "done" ? { ...finished, runDone: joinedRun(drawn.runDone, finished.runDone) } : finished;
 }
 

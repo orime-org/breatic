@@ -337,7 +337,7 @@ describe("one cell's send in a run asking for several results (inner#2037)", () 
   function cellDepsOf(runner: Partial<MediaRunner>, cellHeld: { sendingAt?: Date | null } = {}): { deps: ProviderSyncDeps; row: Seen; cell: Seen } {
     const { deps, seen: row } = depsOf(runner);
     const cell: Seen = { log: [], sendingAt: cellHeld.sendingAt ?? null };
-    h.steps.push({ id: "step-2", taskId: "task-1", position: 2, status: "pending", output: { type: "generationResult" } });
+    h.steps.push({ id: "step-2", taskId: "task-1", position: 2, status: "pending", output: { type: "generationResult", rollHalfWidth: true, intermediate: true } });
     deps.stepTickets = vi.fn(() => ({
       getProviderTicket: async () => ({ ticket: TICKET as never, sendingAt: cell.sendingAt }),
       storeTicket: vi.fn(async () => true),
@@ -365,7 +365,8 @@ describe("one cell's send in a run asking for several results (inner#2037)", () 
       runEnd: { taskId: "task-1", streamRedis: "stream-redis" },
       taskType: "audio",
       deadlineAt: DATA.deadlineAt,
-      step: expect.objectContaining({ id: "step-2", position: 2 }),
+      // How its picture is stored goes with it.
+      step: expect.objectContaining({ id: "step-2", position: 2, output: expect.objectContaining({ rollHalfWidth: true, intermediate: true }) }),
       fact: expect.objectContaining({ inline: [expect.any(Blob)] }),
       waiter: { queue: "tasks", jobId: "job-1" },
     }));
