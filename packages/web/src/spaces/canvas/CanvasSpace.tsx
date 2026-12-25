@@ -4652,7 +4652,7 @@ function CanvasSpaceInner({
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
   const audioRuntime = useCanvasAudioBindings(videoHost);
   const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
-  // The panorama the menu's node shows, a reader's too (inner#1696); null when it is no such picture, or its size is not read yet.
+  // The panorama the menu's node shows, for whoever may only look too (inner#1696); null when it is no such picture, or its size is not read yet.
   const menuPanorama = React.useMemo(() => {
     const node = nodes.find((item) => item.id === nodeMenu.nodeId);
     const src = downloadableAsset(node);

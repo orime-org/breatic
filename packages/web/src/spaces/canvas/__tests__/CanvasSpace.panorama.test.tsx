@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Opening a panorama from its node's menu (inner#1696): only a 2:1 picture offers it, a reader may look and not save, and
+ * Opening a panorama from its node's menu (inner#1696): only a 2:1 picture offers it, a view-only member may look and not save, and
  * what is saved comes from the node it was opened on.
  */
 
@@ -95,7 +95,7 @@ describe('looking around a panorama from its node', () => {
     expect(saved.calls[0].canEdit()).toBe(false);
   });
 
-  it('lets a reader look around without offering to save', async () => {
+  it('lets a view-only member look around without offering to save', async () => {
     openMenu({ mediaWidth: 4096, mediaHeight: 2048 }, true);
     fireEvent.click(screen.getByTestId('node-menu-view-panorama'));
     expect(await screen.findByTestId('panorama-canvas')).toBeInTheDocument();
