@@ -16,6 +16,7 @@ import {
   META_DOCUMENT_STYLES_DEFAULT,
   getLocale,
   readDocumentStyles,
+  t as translate,
   templateStyleKey,
   type DocumentStyle,
   type SpaceRpcRequest,
@@ -97,6 +98,40 @@ function readMeta(doc: Y.Doc): ReturnType<typeof readDocumentStyles> {
 }
 
 /**
+ * Stored styles as they are shown.
+ * @param stored - The stored entries.
+ * @param words - Whether the film styles' words of the interface language are in.
+ * @param t - Translates.
+ * @returns Each style with its name and text.
+ */
+function shownStyles(stored: readonly DocumentStyle[], words: StyleWordsState, t: (key: string) => string): ShownStyle[] {
+  return stored.map((style) => {
+    const preset = style.presetId;
+    /**
+     * One of the film style's own words, in the interface language.
+     * @param part - Its name or its subject text.
+     * @returns The words, empty for a style the user wrote or before they load.
+     */
+    const own = (part: 'name' | 'subject'): string =>
+      preset === null || words !== 'ready' ? '' : t(templateStyleKey('film-styles', preset, part));
+    return { stored: style, name: style.name ?? own('name'), text: style.text ?? own('subject') };
+  });
+}
+
+/**
+ * The style a setting card is written with now, for a caller with no
+ * component: the Project's default, its words loaded first.
+ * @param doc - The Project's meta document.
+ * @returns It, or null when a film style's words could not be loaded.
+ */
+export async function defaultCardStyle(doc: Y.Doc): Promise<CardStyle | null> {
+  const words: StyleWordsState = (await ensureTemplateStyleMessages(getLocale())) ? 'ready' : 'failed';
+  const { styles, defaultId } = readMeta(doc);
+  const style = cardStyleFor({ styles: shownStyles(styles, words, translate), defaultId, words }, defaultId);
+  return typeof style === 'string' ? null : style;
+}
+
+/**
  * The Project's style settings, kept current.
  * @param projectId - The Project.
  * @returns The styles and the requests that change them.
@@ -137,21 +172,7 @@ export function useDocumentStyles(projectId: string): DocumentStyles {
   const known = loaded[locale];
   const words: StyleWordsState = known === undefined ? 'loading' : known ? 'ready' : 'failed';
 
-  const styles = React.useMemo<readonly ShownStyle[]>(
-    () =>
-      read.styles.map((stored) => {
-        const preset = stored.presetId;
-        /**
-         * One of the film style's own words, in the interface language.
-         * @param part - Its name or its subject text.
-         * @returns The words, empty for a style the user wrote or before they load.
-         */
-        const own = (part: 'name' | 'subject'): string =>
-          preset === null || words !== 'ready' ? '' : t(templateStyleKey('film-styles', preset, part));
-        return { stored, name: stored.name ?? own('name'), text: stored.text ?? own('subject') };
-      }),
-    [read.styles, words, t],
-  );
+  const styles = React.useMemo<readonly ShownStyle[]>(() => shownStyles(read.styles, words, t), [read.styles, words, t]);
 
   const send = React.useMemo(
     () =>

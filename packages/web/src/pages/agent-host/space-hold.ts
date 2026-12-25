@@ -28,10 +28,12 @@ export interface HeldDoc {
 /** The documents a run holds. */
 export interface SpaceHold {
   /**
-   * Have a document to write, connected and with its content.
+   * Have a document, connected and with its content.
+   * @param name - Its name.
+   * @param writes - Whether it is to be written; collab itself judges what is asked of it by message.
    * @throws {ToolRefusal} When it cannot be reached or not be written.
    */
-  open(name: string): Promise<HeldDoc>;
+  open(name: string, writes?: boolean): Promise<HeldDoc>;
   /**
    * Wait until what was written is saved.
    * @throws {ToolRefusal} When it was turned away.
@@ -64,12 +66,12 @@ export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold 
     return next;
   };
   return {
-    open: async (name) => {
+    open: async (name, writes = true) => {
       const one = hold(name);
       if (!(await waitForFirstSync(name, one.provider, syncTimeoutMs))) {
         throw new ToolRefusal('That Space could not be opened, so nothing was done. Trying once more may work.');
       }
-      if (readDocConnection(name)?.writeAccess !== 'granted') {
+      if (writes && readDocConnection(name)?.writeAccess !== 'granted') {
         throw new ToolRefusal('The user may only view this Project now, so nothing in it can be changed.');
       }
       return one;

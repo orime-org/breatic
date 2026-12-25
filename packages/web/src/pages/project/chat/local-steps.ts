@@ -32,3 +32,9 @@ export function localStepKind(name: string): LocalToolKind | null {
   const kind = name.startsWith(PREFIX) ? name.slice(PREFIX.length) : '';
   return kind in KINDS ? (kind as LocalToolKind) : null;
 }
+
+/** Where a change a local Agent made is, as the reply keeps it: the Space, and the nodes when it is on a canvas. */
+export interface LandedStep {
+  spaceId: string;
+  nodeIds?: string[];
+}

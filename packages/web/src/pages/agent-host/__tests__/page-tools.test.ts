@@ -1,0 +1,290 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * What a local Agent's tools do to the Spaces (inner#2487, acceptance 7):
+ * a checked proposal is on the canvas or in the document by the time the
+ * program is answered, a refused one leaves nothing, and an Agent takes back
+ * its own last step and nobody else's.
+ */
+
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { newId, readRecordOf, t, type CanvasProposal, type DocumentProposal } from '@breatic/shared';
+
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
+  const actual = (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal<typeof import('@web/data/yjs/collab-socket')>());
+  const { getDoc } = await import('@web/data/yjs/manager');
+  return { ...actual, readDocConnection: (name: string) => ({ document: getDoc(name), provider: null, writeAccess: 'granted', hasEverSynced: true }) };
+});
+vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await importOriginal<object>()), uploadMedia: vi.fn() }));
+vi.mock('@web/pages/project/chat/space-request-read', async (importOriginal) => ({ ...(await importOriginal<object>()), readRequestedSpaces: vi.fn() }));
+vi.mock('@web/data/yjs/space-rpc-client', async (importOriginal) => ({ ...(await importOriginal<object>()), sendSpaceRpc: vi.fn() }));
+
+import { byokApi } from '@web/data/api/byok';
+import { canvasApi } from '@web/data/api/canvas';
+import { modelsApi } from '@web/data/api';
+import { uploadMedia } from '@web/data/upload/media-upload';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import * as canvasSpace from '@web/data/yjs/canvas-space';
+import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
+import type { SpaceHold } from '@web/pages/agent-host/space-hold';
+import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
+import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
+import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { peekDocumentEditor, _resetDocumentEditorCacheForTests } from '@web/spaces/document/document-editor-cache';
+import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+
+const PID = 'p1';
+const CANVAS = '11111111-1111-4111-8111-111111111111';
+const DOCUMENT = '22222222-2222-4222-8222-222222222222';
+const CATALOG = {
+  image: [{
+    name: 'painter', display_name: 'Painter', modality: 'image', mode: ['t2i'], description: '', guide: '', tier: 'optional',
+    generation_time: 10, takes_prompt: true, params: {}, availability: { upstreams: [{ upstream: 'x', weight: 1, configured: true, envVar: 'X' }] },
+  }],
+  video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1,
+};
+
+type Node = CanvasProposal['nodes'][number];
+
+const callTool = vi.fn();
+const fillFileInput = vi.fn();
+const saved = vi.fn(async () => undefined);
+const hold: SpaceHold = {
+  open: async (name) => ({ name, doc: getDoc(name), provider: fakeCollab.providerFor(name) as never }),
+  saved,
+  release: () => undefined,
+};
+
+/** An Agent that has done nothing yet. */
+function agent(): PageToolDeps {
+  return {
+    conversationId: newId(), runId: 'r1', userId: 'u-9', projectId: PID, hold, url: 'ws://collab', limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 1000 },
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    api: { callTool }, host: { fillFileInput },
+  };
+}
+
+/** Call a tool as the program does. */
+function call(deps: PageToolDeps, name: string, input: unknown): ReturnType<typeof callAgentTool> {
+  return callAgentTool(deps, name, input, new AbortController().signal);
+}
+
+/** Have the server pass a canvas proposal, and call the tool. */
+function propose(deps: PageToolDeps, nodes: Node[], generate = false): ReturnType<typeof callAgentTool> {
+  const existing = nodes.some((node) => node.existing !== undefined);
+  callTool.mockResolvedValueOnce({
+    output: 'It is on the canvas.',
+    proposal: { placed: true, nodes, edges: [], rationale: 'why', ...(existing ? { spaceId: CANVAS, spaceName: 'Board' } : {}) },
+  });
+  return call(deps, 'propose_canvas_action', { space_id: CANVAS, generate, nodes, edges: [], rationale: 'why' });
+}
+
+/** Have the server pass a document proposal, and call the tool. */
+function insert(deps: PageToolDeps, body: string): ReturnType<typeof callAgentTool> {
+  const proposal: DocumentProposal = {
+    proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'insert', blockId: null, body, title: 'Scene', heading: '', original: '', blockType: null, lossy: false,
+  };
+  callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, ...proposal } });
+  return call(deps, 'propose_document_edit', { space_id: DOCUMENT });
+}
+
+const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'painter', takesPrompt: true, params: {}, prompt: [{ text: 'a sky' }] } as Node;
+
+/** The canvas's nodes now: id, name, position and group. */
+function nodesNow(): { id: string; name: unknown; position: unknown; parentId: unknown }[] {
+  return canvasSpace.readCanvasGraph(PID, CANVAS).nodes.map((node) => ({ id: node.id, name: (node.data as { name?: string }).name, position: node.position, parentId: node.parentId }));
+}
+
+/** A node's record as reading the canvas now would keep it. */
+function readNow(id: string): NonNullable<Node['before']> {
+  const readers = pickReaders(CATALOG as never, getDoc(docName.canvasSpace(PID, CANVAS)), () => undefined);
+  const [entry] = snapshotOfPick(canvasSpace.readCanvasGraph(PID, CANVAS), [id], readers)!.nodes;
+  return readRecordOf(nodeFieldsOf(entry!));
+}
+
+/** Put a node on the canvas, as a collaborator would. */
+function seed(over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, type = 'image'): string {
+  const node = createEmptyNode('image', { x: 0, y: 0 }, 'u-1');
+  canvasSpace.addNode(PID, CANVAS, { ...node, type, ...over, data: { name: 'Hero', content: 'https://cdn/hero.png', ...data } } as never);
+  canvasSpace.getCanvasUndoManager(getDoc(docName.canvasSpace(PID, CANVAS)), docName.canvasSpace(PID, CANVAS)).clear();
+  return node.id;
+}
+
+beforeEach(() => {
+  const spaces = getDoc(docName.projectMeta(PID)).getMap<Y.Map<unknown>>('spaces');
+  for (const [id, type, name] of [[CANVAS, 'canvas', 'Board'], [DOCUMENT, 'document', 'Script']] as const) {
+    spaces.set(id, new Y.Map(Object.entries({ id, type, name })));
+  }
+  fakeCollab.caller.userId = 'u-9';
+  vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG as never);
+  vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {} } as never);
+  vi.spyOn(canvasApi, 'createRun').mockResolvedValue({ steps: [] });
+});
+
+afterEach(() => {
+  _resetDocumentEditorCacheForTests();
+  canvasSpace._resetCanvasUndoCacheForTests();
+  _resetForTests();
+  resetRunOnceForTests();
+  fakeCollab.reset();
+  vi.restoreAllMocks();
+  callTool.mockReset();
+  document.body.innerHTML = '';
+});
+
+describe('a canvas proposal', () => {
+  it('is on the canvas and saved when the program is answered, with the ids of its nodes, and generates nothing unasked', async () => {
+    const answer = await propose(agent(), [added]);
+    const [node] = nodesNow();
+    expect(node?.name).toBe('Sky');
+    expect(answer).toEqual({ text: expect.stringContaining(node!.id) as string, shown: { landed: { spaceId: CANVAS, nodeIds: [node!.id] } } });
+    expect(saved).toHaveBeenCalled();
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('generates what it places when asked to', async () => {
+    await propose(agent(), [added], true);
+    const [node] = nodesNow();
+    expect(vi.mocked(canvasApi.createRun).mock.calls[0]?.[0]).toMatchObject({ project_id: PID, space_id: CANVAS, steps: [{ node_id: node!.id }] });
+  });
+
+  it('stays on the canvas and says why when it cannot generate', async () => {
+    const answer = await propose(agent(), [{ ...added, model: 'gone' } as Node], true);
+    expect(nodesNow()).toHaveLength(1);
+    expect(answer.text).toContain(t('canvas.generatePanel.modelUnavailable'));
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when a node it changes is no longer as read, and names it', async () => {
+    const hero = seed({}, { name: 'Renamed' });
+    const before = { ...readNow(hero), name: 'Hero' };
+    const answer = await propose(agent(), [{ existing: hero, role: 'source', type: 'image', name: 'Hero night', before } as Node]);
+    expect(answer).toEqual({ text: expect.stringContaining(hero) as string, error: true });
+    expect(nodesNow()[0]?.name).toBe('Renamed');
+  });
+
+  it('is refused for a Space that is not a canvas, naming the canvases there are', async () => {
+    callTool.mockResolvedValueOnce({ output: 'It is on the canvas.', proposal: { placed: true, nodes: [added], edges: [], rationale: 'why' } });
+    const answer = await call(agent(), 'propose_canvas_action', { space_id: DOCUMENT, generate: false, nodes: [added] });
+    expect(answer).toEqual({ text: expect.stringContaining(CANVAS) as string, error: true });
+  });
+
+  it('hands back what the server refuses, untouched', async () => {
+    callTool.mockResolvedValueOnce({ output: 'That was refused.' });
+    expect(await call(agent(), 'propose_canvas_action', { space_id: CANVAS })).toEqual({ text: 'That was refused.' });
+    callTool.mockResolvedValueOnce({ error: 'No credits left.' });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'No credits left.', error: true });
+  });
+});
+
+describe('a document proposal', () => {
+  it('is in the document when the program is answered, and the Agent can take it back', async () => {
+    const deps = agent();
+    const answer = await insert(deps, 'A new scene.');
+    const editor = peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor;
+    /** The words of the body. */
+    const words = (): string => editor.prosemirrorState.doc.textContent;
+    expect(answer).toEqual({ text: 'It is in the document.', shown: { landed: { spaceId: DOCUMENT } } });
+    expect(words()).toContain('A new scene.');
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).not.toContain('A new scene.');
+  });
+});
+
+describe('reading Spaces', () => {
+  it('gives the program the content alone, and sends what was read with the proposals on it until they change it', async () => {
+    const deps = agent();
+    const hero = seed();
+    const canvas = { spaceId: CANVAS, spaceName: 'Board', nodes: [{ id: hero, type: 'image', name: 'Hero', locked: false, partial: false, cut: [] }], edges: [] };
+    const blocks = [{ id: 'b1', type: 'paragraph', text: 'A line.', heading: '', lossy: false }];
+    vi.mocked(readRequestedSpaces).mockResolvedValue([
+      { id: CANVAS, name: 'Board', kind: 'canvas', state: 'read', content: 'nodes', total_chars: 5, detail: 'full', canvas },
+      { id: DOCUMENT, name: 'Script', kind: 'document', state: 'read', content: 'A line.', total_chars: 7, blocks_total: 1, blocks },
+    ] as never);
+    const read = await call(deps, 'request_space_content', { spaces: [{ id: CANVAS }, { id: DOCUMENT }] });
+    expect(read.text).toContain('A line.');
+    expect(read.text).not.toContain('"blocks":');
+    expect(read.shown).toEqual({ spaces: [{ id: CANVAS, name: 'Board', kind: 'canvas', state: 'read' }, { id: DOCUMENT, name: 'Script', kind: 'document', state: 'read' }] });
+
+    const change = { existing: hero, role: 'source', type: 'image', name: 'Hero night', before: readNow(hero) } as Node;
+    expect(await propose(deps, [change])).toMatchObject({ shown: { landed: { spaceId: CANVAS } } });
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [canvas], read_documents: [] });
+    await propose(deps, [change]);
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [{ ...canvas, nodes: [] }] });
+    await insert(deps, 'More.');
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [], read_documents: [{ spaceId: DOCUMENT, blocks, blocksTotal: 1 }] });
+  });
+});
+
+describe('move_or_rename_nodes', () => {
+  it('moves and renames as one step the Agent can take back', async () => {
+    const deps = agent();
+    const id = seed();
+    await call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, position: { x: 300, y: 40 }, name: 'Lead' }] });
+    expect(nodesNow()).toEqual([{ id, name: 'Lead', position: { x: 300, y: 40 }, parentId: undefined }]);
+    await call(deps, 'undo_last_step', {});
+    expect(nodesNow()).toEqual([{ id, name: 'Hero', position: { x: 0, y: 0 }, parentId: undefined }]);
+  });
+
+  it('changes nothing when one of the nodes is locked or gone, and says which', async () => {
+    const [free, locked] = [seed(), seed({}, { locked: true })];
+    const answer = await call(agent(), 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: free, name: 'A' }, { id: locked, name: 'B' }, { id: 'nobody', name: 'C' }] });
+    expect(answer).toEqual({ text: `Nothing was changed: ${locked} is locked; nobody is not on the canvas.`, error: true });
+    expect(nodesNow().map((node) => node.name)).toEqual(['Hero', 'Hero']);
+  });
+});
+
+describe('undo_last_step', () => {
+  it('takes back nothing once another Agent changed the same canvas since', async () => {
+    const [one, other] = [agent(), agent()];
+    await propose(one, [added]);
+    await propose(other, [{ ...added, name: 'Sea' } as Node]);
+    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
+    expect(nodesNow()).toHaveLength(2);
+    await call(other, 'undo_last_step', {});
+    await call(one, 'undo_last_step', {});
+    expect(nodesNow()).toEqual([]);
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+  });
+});
+
+describe('the other tools of the page', () => {
+  it('uploads a file of the folder and answers its address', async () => {
+    vi.mocked(uploadMedia).mockResolvedValue({ fileUrl: 'https://cdn/x.png' } as never);
+    const file = new File(['x'], 'x.png', { type: 'image/png' });
+    fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
+      Object.defineProperty(document.getElementById(id), 'files', { value: [file] });
+      return true;
+    });
+    expect(JSON.parse((await call(agent(), 'upload_file', { path: 'out/x.png' })).text)).toEqual({ url: 'https://cdn/x.png', name: 'x.png' });
+    expect(vi.mocked(uploadMedia).mock.calls[0]?.slice(0, 2)).toEqual([file, { projectId: PID, derived: true }]);
+    fillFileInput.mockResolvedValueOnce(false);
+    expect((await call(agent(), 'upload_file', { path: '../secret' })).error).toBe(true);
+    expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('replies to a sticky note', async () => {
+    const note = seed({}, { content: 'Fix the sky' }, 'annotation');
+    await call(agent(), 'reply_to_annotation', { space_id: CANVAS, node_id: note, text: 'Done' });
+    expect(fakeCollab.requests.at(-1)).toMatchObject({ type: 'annotation:sticky:reply', payload: { nodeId: note, body: 'Done' } });
+  });
+
+  it('makes a Space and answers its id', async () => {
+    vi.mocked(sendSpaceRpc).mockResolvedValue({ id: 'x', ok: true, result: { spaceId: 's9', type: 'canvas', name: 'Shots' } });
+    const answer = await call(agent(), 'create_space', { type: 'canvas', name: 'Shots' });
+    expect(answer).toEqual({ text: JSON.stringify({ space_id: 's9', type: 'canvas', name: 'Shots' }), shown: { landed: { spaceId: 's9' } } });
+  });
+
+  it('says what is wrong with arguments that do not fit, and describes each tool by its schema', async () => {
+    expect(await call(agent(), 'create_space', { type: '3d', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
+    expect(PAGE_LENT_TOOLS.map((tool) => [tool.name, (tool.inputSchema as { type?: string }).type])).toEqual(
+      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'undo_last_step'].map((name) => [name, 'object']));
+  });
+});
