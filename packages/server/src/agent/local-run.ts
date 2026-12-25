@@ -45,6 +45,7 @@ import { admitAgentAction } from "@server/agent/account-run-access.js";
 import { beatingStream } from "@server/agent/beating-stream.js";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import * as store from "@server/agent/local-run-store.js";
+import { lentTools } from "@server/agent/local-tools.js";
 import type { HeldRun, LocalEnding, LocalRun } from "@server/agent/local-run-store.js";
 import { openableHead } from "@server/agent/run-head.js";
 import { BEAT, frame } from "@server/agent/run-wire.js";
@@ -346,14 +347,12 @@ async function historyBefore(conversationId: string, turnIndex: number): Promise
  * Open a run for the messages it took.
  * @param conversation - The Agent.
  * @param runId - The run that holds the conversation.
- * @param withHistory - Whether the program is told what was said before.
  * @param accessVersion - The account epoch it was admitted under.
  * @returns The run, or null when nothing is left to run.
  */
 async function openTaken(
   conversation: ConversationEntity & { projectId: string; computerId: string },
   runId: string,
-  withHistory: boolean,
   accessVersion: number,
 ): Promise<LocalRunTaken | null> {
   const { id: conversationId, projectId, computerId, userId } = conversation;
@@ -371,7 +370,7 @@ async function openTaken(
   const [memory, projectInstructions, history] = await Promise.all([
     memoryService.buildContext(userId, conversationId, projectId),
     agentInstructionsService.textFor(projectId),
-    withHistory ? historyBefore(conversationId, turnIndex) : undefined,
+    historyBefore(conversationId, turnIndex),
   ]);
   const run: LocalRun = { runId, userId, projectId, conversationId, computerId, messageId: opening.id, turnIndex, replyId: crypto.randomUUID(), spaces: spacesOf([opening, ...also]) ?? [] };
   await store.openRun(run, [{ type: "start", messageId: run.replyId }, ...also.map(userMessageChunk)]);
@@ -382,7 +381,8 @@ async function openTaken(
     turnIndex,
     messages: [opening, ...also].map(forProgram),
     instructions: instructionsText(instructionsForAgentMemory(buildSystemPrompt("local"), memory, projectInstructions, conversation.role, conversation.title)),
-    ...(history === undefined ? {} : { history }),
+    ...(history === "" ? {} : { history }),
+    tools: await lentTools(),
   };
 }
 
@@ -412,11 +412,10 @@ function userMessageChunk(taken: TakenMessage): UIMessageChunk {
  * @param asked - Which Agent, from which computer.
  * @param asked.conversation_id - The Agent.
  * @param asked.computer_id - The computer.
- * @param asked.with_history - Whether the program is told what was said before.
  * @returns The run, or that one goes on already or nothing waits.
  * @throws {AppError} 404 when it is not this user's, 403 when they may not edit its project, 409 when it does not run on that computer.
  */
-export async function takeWork(identity: AccountIdentity, asked: { conversation_id: string; computer_id: string; with_history?: boolean | undefined }): Promise<LocalRunTaken> {
+export async function takeWork(identity: AccountIdentity, asked: { conversation_id: string; computer_id: string }): Promise<LocalRunTaken> {
   const conversation = await localConversation(identity.userId, asked.conversation_id);
   if (conversation.computerId !== asked.computer_id) throw new ConflictError(t("server.error.conflict"));
   await projectService.assertAccess(conversation.projectId, identity.userId, "editor");
@@ -429,7 +428,7 @@ export async function takeWork(identity: AccountIdentity, asked: { conversation_
   if (claimed.status !== "start") return { status: claimed.status === "running" ? "running" : "idle" };
   let opened: LocalRunTaken | null = null;
   try {
-    opened = await openTaken(conversation, claimed.runId, asked.with_history === true, identity.accessVersion);
+    opened = await openTaken(conversation, claimed.runId, identity.accessVersion);
   } finally {
     if (opened === null) {
       await queue.settle(conversation.id, claimed.runId, { kind: "shutdown" });

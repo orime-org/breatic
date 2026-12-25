@@ -177,6 +177,7 @@ export interface TakenRun {
   messages: Array<{ id: string; text: string; files: Array<{ name: string; url: string }> }>;
   instructions: string;
   history?: string;
+  tools: Array<{ name: string; description: string; inputSchema: unknown }>;
 }
 
 /**

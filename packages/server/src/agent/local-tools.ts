@@ -28,7 +28,7 @@ import {
   SMALLEST_CREDIT,
   UNDERSTAND_MEDIA,
 } from "@breatic/domain";
-import { parseCreditDecimal, t, type localToolCallSchema } from "@breatic/shared";
+import { parseCreditDecimal, t, type LocalLentTool, type localToolCallSchema } from "@breatic/shared";
 import { asSchema, InvalidToolInputError } from "ai";
 import type { z } from "zod";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
@@ -64,6 +64,28 @@ const LENT: ReadonlySet<string> = new Set([
  * the output says it is there, so the page hands that on once it has landed it.
  */
 export type LocalToolAnswer = { output: unknown; proposal?: unknown } | { error: string };
+
+/**
+ * Build tools a local Agent is lent.
+ * @param names - Their names.
+ * @returns The tools this deployment can run.
+ */
+async function build(names: string[]): Promise<ReturnType<typeof buildToolSet>> {
+  const storage = await getStorageAdapter();
+  return buildToolSet(names, { runsOn: "local", mediaUrlAllowed: (url) => storage.keyFromUrl(url) !== null, pageUrlFor: async () => undefined });
+}
+
+/**
+ * What a program is told of the tools it is lent.
+ * @returns Each tool this deployment can run.
+ */
+export async function lentTools(): Promise<LocalLentTool[]> {
+  return Promise.all(Object.entries(await build([...LENT])).map(async ([name, tool]) => ({
+    name,
+    description: tool.description as string,
+    inputSchema: await asSchema(tool.inputSchema).jsonSchema,
+  })));
+}
 
 /**
  * Refuse a tool a local Agent is not lent.
@@ -109,8 +131,7 @@ async function charge(run: LocalRun, usage: ReturnType<typeof createUsageRecorde
 export async function callLent(identity: AccountIdentity, run: LocalRun, name: string, call: z.infer<typeof localToolCallSchema>): Promise<LocalToolAnswer> {
   const { input } = call;
   const { userId, projectId, conversationId, turnIndex, runId, spaces } = run;
-  const storage = await getStorageAdapter();
-  const tools = buildToolSet([name], { runsOn: "local", mediaUrlAllowed: (url) => storage.keyFromUrl(url) !== null, pageUrlFor: async () => undefined });
+  const tools = await build([name]);
   const tool = tools[name];
   // Left out of the set where the deployment has nothing to run it on.
   if (tool === undefined) return { error: "This deployment is not set up for this tool. Do without it." };

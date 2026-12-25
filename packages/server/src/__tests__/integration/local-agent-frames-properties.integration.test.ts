@@ -14,6 +14,7 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import fc from "fast-check";
 import postgres from "postgres";
 import { initCore, loadLocales } from "@breatic/core";
+import { initProvider } from "@breatic/domain";
 import type { Hono } from "hono";
 import { attach, seedOwner, send, turnFrames, type Seeded } from "./chat-run-harness.js";
 import { createLocalAgent, finish, frames, prose, started } from "./local-agent-harness.js";
@@ -23,7 +24,9 @@ let app: Hono;
 let owner: Seeded;
 
 beforeAll(async () => {
-  initCore(process.env);
+  // The key is a placeholder: what a run is told of the models needs one, and nothing here calls them.
+  initCore({ ...process.env, WAVESPEED_API_KEY: "unused" });
+  initProvider();
   loadLocales();
   sql = postgres(inject("DATABASE_URL"), { max: 2, prepare: false });
   const { createApp } = await import("@server/app.js");

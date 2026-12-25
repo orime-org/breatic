@@ -70,8 +70,6 @@ export type LocalAgentEvent =
 export const localRunTakeSchema = z.object({
   conversation_id: z.string().uuid(),
   computer_id: localComputerSchema.shape.id,
-  /** Set when the program there has no session that holds what was said so far. */
-  with_history: z.boolean().optional(),
 });
 
 /** One message for the program. */
@@ -83,6 +81,14 @@ export interface LocalRunMessage {
   files: Array<{ name: string; url: string }>;
 }
 
+/** One of the server's tools a run is lent, as its program is told of it. */
+export interface LocalLentTool {
+  name: string;
+  description: string;
+  /** The JSON schema of its arguments. */
+  inputSchema: unknown;
+}
+
 /** What taking work answers. */
 export type LocalRunTaken =
   | {
@@ -92,7 +98,9 @@ export type LocalRunTaken =
     messages: LocalRunMessage[];
     /** Who the Agent is and how it works, as it stands now. */
     instructions: string;
+    /** What was said before this turn, for a program with no session that holds it; absent on the first turn. */
     history?: string;
+    tools: LocalLentTool[];
   }
   | { status: "running" | "idle" };
 

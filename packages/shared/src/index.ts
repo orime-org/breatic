@@ -1656,6 +1656,7 @@ export type {
   LocalAskOption,
   LocalComputer,
   LocalFailureReason,
+  LocalLentTool,
   LocalRunMessage,
   LocalRunState,
   LocalRunTaken,

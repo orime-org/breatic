@@ -27,6 +27,7 @@ import type * as CoreModule from "@breatic/core";
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { getRedis, initCore, loadLocales } from "@breatic/core";
+import { initProvider } from "@breatic/domain";
 import type { Hono } from "hono";
 import { attach, keysOf, listIds, seedOwner, send, stop, sync, takeBack, turnFrames, until } from "./chat-run-harness.js";
 import { ask, createLocalAgent, finish, frames, listen, newComputer, prose, started, take, type Answered, type Listening, type LocalAgent } from "./local-agent-harness.js";
@@ -36,7 +37,9 @@ let app: Hono;
 const open: Listening[] = [];
 
 beforeAll(async () => {
-  initCore(process.env);
+  // The key is a placeholder: what a run is told of the models needs one, and nothing here calls them.
+  initCore({ ...process.env, WAVESPEED_API_KEY: "unused" });
+  initProvider();
   loadLocales();
   sql = postgres(inject("DATABASE_URL"), { max: 4, prepare: false });
   const { createApp } = await import("@server/app.js");
@@ -149,9 +152,22 @@ describe("a run", () => {
     expect(run.turnIndex).toBe(1);
     expect(run.messages.map((m) => m.text)).toEqual(["draw a storyboard"]);
     expect(run.instructions).toContain("You write scripts with a twist.");
+    expect(run).not.toHaveProperty("history");
     expect(await rowsOf(who.conversationId)).toEqual([
       { role: "user", turn_index: 1, parts: [{ type: "text", text: "draw a storyboard" }] },
     ]);
+  });
+
+  it("is told of the tools it is lent, with what each takes, and of none that spends credits on what a program does itself", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    await send(app, who);
+    const { tools } = await started(app, who);
+    const names = tools.map((tool) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(["get_canvas_capabilities", "propose_canvas_action", "propose_document_edit", "read_conversation"]));
+    for (const name of ["web_search", "web_fetch", "save_image", "ask_user"]) expect(names).not.toContain(name);
+    expect(tools.every((tool) => tool.description !== "")).toBe(true);
+    const propose = tools.find((tool) => tool.name === "propose_canvas_action")!;
+    expect((propose.inputSchema as { required: string[] }).required).toEqual(expect.arrayContaining(["space_id", "generate"]));
   });
 
   it("is given the role as it stands when the run starts", async () => {

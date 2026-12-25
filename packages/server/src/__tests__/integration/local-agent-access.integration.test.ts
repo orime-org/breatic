@@ -138,7 +138,7 @@ describe("whose work a computer may take", () => {
 });
 
 describe("moving an Agent to the computer in front of the user", () => {
-  it("lets that computer take its work, and tells it what the program there has not seen", async () => {
+  it("lets that computer take its work, and gives it what was said before", async () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     await send(app, who, { message: "the hero is called Mei" });
     const run = await started(app, who);
@@ -149,7 +149,7 @@ describe("moving an Agent to the computer in front of the user", () => {
     expect(moved.status).toBe(200);
     await send(app, who, { message: "what is she called?" });
     expect((await take(app, who)).status).toBe(409);
-    const taken = await take(app, { ...who, computer: laptop }, { with_history: true });
+    const taken = await take(app, { ...who, computer: laptop });
     expect(taken.json.data.status).toBe("start");
     expect(taken.json.data.history).toContain("the hero is called Mei");
     expect(taken.json.data.history).toContain("Noted: Mei.");
