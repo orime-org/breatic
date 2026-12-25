@@ -1139,6 +1139,12 @@ export const paymentHistoryQuerySchema = creditAmountFormatQuerySchema.extend({
 export type PaymentHistoryQuery = z.infer<typeof paymentHistoryQuerySchema>;
 
 /**
+ * When the quote a purchase was confirmed on was made, in epoch seconds, as
+ * the billing service stamped it (inner#1058). A prepaid purchase has none.
+ */
+const quotedAtSchema = z.number().int().positive();
+
+/**
  * Starting or changing a membership subscription (#106).
  *
  * Separate from {@link checkoutSchema}, which sells credit packs: that one
@@ -1161,10 +1167,11 @@ export const subscriptionPlanSchema = z.object({
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
   return_url: returnUrlSchema,
-  // That the buyer ticked a prepaid purchase's consent (inner#2158), the
-  // field the credit pack's checkout carries; an auto-renewing checkout and a
-  // page from before it send none.
+  // That the buyer ticked the purchase's consent, the field the credit pack's
+  // checkout carries. The billing service refuses a purchase without it
+  // (inner#1058).
   consented: z.literal(true).optional(),
+  quoted_at: quotedAtSchema.optional(),
   // The browser's IANA zone, bounded as the credit purchase's `time_zone`, so
   // the billing service mails a prepaid order's times in the user's local
   // time (inner#2158); a page from before it sends none.
@@ -1186,12 +1193,28 @@ export const subscriptionChangeSchema = z.object({
   // Where a prepaid upgrade's cashier page sends the browser back to
   // (inner#2158); a page from before it sends none.
   return_url: returnUrlSchema.optional(),
-  // That the buyer ticked a prepaid upgrade's consent (inner#2158).
+  // As on the checkout above.
   consented: z.literal(true).optional(),
+  quoted_at: quotedAtSchema.optional(),
+  // The amount due today the quote showed, which the billing service charges
+  // or refuses (inner#1058).
+  due_cents: z.number().int().nonnegative().optional(),
   // The browser's IANA zone, as on the checkout above (inner#2158).
   time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionChangeInput = z.infer<typeof subscriptionChangeSchema>;
+
+/**
+ * Asking what an auto-renewing membership costs, today and every period
+ * after, before it is confirmed (inner#1058). The billing service writes the
+ * dates in the sentences agreed to in `time_zone`.
+ */
+export const subscriptionQuoteSchema = z.object({
+  tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
+  period: z.enum(BILLING_PERIODS),
+  time_zone: z.string().min(1).max(64),
+});
+export type SubscriptionQuoteInput = z.infer<typeof subscriptionQuoteSchema>;
 
 // ── Pagination ───────────────────────────────────────────────────────
 

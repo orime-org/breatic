@@ -222,6 +222,7 @@ export type {
   CardActionInput,
   MembershipCard,
   SubscriptionSummary,
+  SubscriptionQuote,
   TierOffer,
   TierPrice,
   AccountUsage,

@@ -6,8 +6,7 @@
  * Q-consent-control; PD-C2, PD-C3): confirming the renewal dialog starts the checkout with the consent, confirming
  * the upgrade dialog sends the change with it, and an unticked box sends nothing at all.
  *
- * The consent rides as the trailing argument of `startSubscriptionCheckout(offer, returnUrl, key, consented)` and
- * `changeSubscriptionPlan(offer, key, returnUrl, consented)`, the body field the credit pack's request carries.
+ * The consent rides in the confirmation both calls take, as the body field the credit pack's request carries.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,7 +151,7 @@ describe('the prepaid consent reaches the request (PD-C2, PD-C3)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), { consented: true });
   });
 
   it('sends the upgrade change with the consent once the box is ticked (PD-C2)', async () => {
@@ -167,7 +166,7 @@ describe('the prepaid consent reaches the request (PD-C2, PD-C3)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF, true);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true }, HREF);
   });
 
   it('sends nothing while the box is unticked (PD-C3)', async () => {
@@ -216,7 +215,7 @@ describe('a first purchase on a prepaid deployment (inner#2158 §13)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     // A first purchase starts on the month its card quotes.
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), { consented: true });
   });
 });
 

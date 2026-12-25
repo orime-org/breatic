@@ -11,6 +11,7 @@ import {
   type AccountMembership,
   type BillingPeriod,
   type ComparableMembershipTier,
+  type MembershipOffer,
   type MembershipTier,
 } from '@breatic/shared';
 
@@ -21,6 +22,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { formatBytes } from '@web/lib/format-bytes';
 import { QuotaRow } from '@web/features/membership/QuotaRow';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
+import { AutoRenewConfirmDialog } from '@web/features/membership/AutoRenewConfirmDialog';
 import { PrepaidConfirmDialog, type PrepaidPurchase } from '@web/features/membership/PrepaidConfirmDialog';
 import { SubscriptionLines } from '@web/features/membership/SubscriptionLines';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
@@ -148,6 +150,7 @@ export function MembershipContent({
   // A prepaid purchase is confirmed first, behind its consent (inner#2158
   // §13); an auto-renewing one goes straight to the checkout as before.
   const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
+  const [confirmingOffer, setConfirmingOffer] = React.useState<MembershipOffer | null>(null);
   const prepaidHeld = planKind === 'prepaid' && heldPeriod !== null ? subscription : null;
 
   // The table offers every comparable tier, `base` included; only the ones
@@ -158,7 +161,7 @@ export function MembershipContent({
       // here is what lets the offer that travels be a subscribable one.
       if (chosen.tier === 'base') return;
       if (planKind !== 'prepaid') {
-        choose({ tier: chosen.tier, period: chosen.period });
+        setConfirmingOffer({ tier: chosen.tier, period: chosen.period });
         return;
       }
       const kind = prepaidHeld === null ? 'buy' : chosen.tier === prepaidHeld.tier ? 'renew' : 'upgrade';
@@ -167,11 +170,17 @@ export function MembershipContent({
       const period = kind === 'buy' ? 'month' : (heldPeriod ?? chosen.period);
       setConfirming({ kind, tier: chosen.tier, period });
     },
-    [choose, planKind, prepaidHeld, heldPeriod],
+    [planKind, prepaidHeld, heldPeriod],
   );
   const closeConfirming = React.useCallback((open: boolean) => {
-    if (!open) setConfirming(null);
+    if (open) return;
+    setConfirming(null);
+    setConfirmingOffer(null);
   }, []);
+  const heldPlan = React.useMemo(
+    () => (heldPeriod === null || subscription === null ? null : { tier: subscription.tier, period: heldPeriod }),
+    [heldPeriod, subscription],
+  );
   const confirmingPrices = React.useMemo(
     () => catalog.find((offer) => offer.tier === confirming?.tier)?.prices ?? null,
     [catalog, confirming?.tier],
@@ -422,6 +431,13 @@ export function MembershipContent({
                 onChoose={handleChoose}
               />
               <PriceNotes taxIncluded={taxIncluded === true} prepaid={planKind === 'prepaid'} />
+              <AutoRenewConfirmDialog
+                offer={confirmingOffer}
+                held={heldPlan}
+                working={pending?.kind === 'choose'}
+                onConfirm={choose}
+                onOpenChange={closeConfirming}
+              />
               <PrepaidConfirmDialog
                 purchase={confirming}
                 prices={confirmingPrices}
@@ -527,8 +543,8 @@ const TIER_CARD_SKELETONS = [...COMPARABLE_MEMBERSHIP_TIERS, 'enterprise'] as co
  * legs, and a user who assumes a tier comes with generation credits finds
  * out mid-generation; the tax line says the prices include tax where the
  * billing service says so (inner#2158), and otherwise stops at "excluded"
- * because nothing anywhere calculates tax (#170). A prepaid term adds that
- * nothing renews it. The loading frame draws the untaxed lines, before the
+ * because the checkout page adds it. The refund rule is told before a tier is
+ * chosen (inner#1058). A prepaid term adds that nothing renews it. The loading frame draws the untaxed lines, before the
  * answer says otherwise.
  * @param props - What the answer says about the prices.
  * @param props.taxIncluded - Whether the prices include tax.
@@ -547,6 +563,7 @@ function PriceNotes({
     <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
       <li data-testid='membership-no-credits'>{t('membership.noCreditsIncluded')}</li>
       <li data-testid='membership-tax-note'>{t(taxIncluded ? 'membership.taxIncludedNote' : 'membership.taxNote')}</li>
+      <li data-testid='membership-refund-note'>{t(prepaid ? 'membership.prepaid.refundRule' : 'membership.refundRule')}</li>
       {prepaid ? <li data-testid='membership-prepaid-note'>{t('membership.prepaid.noAutoCharge')}</li> : null}
     </ul>
   );

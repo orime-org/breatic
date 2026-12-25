@@ -392,6 +392,8 @@ function iconForType(type: NotificationType): string {
       return initialsFromString('MS');
     case 'membership.expiring':
       return initialsFromString('MX');
+    case 'membership.renewing':
+      return initialsFromString('MR');
     case 'membership.upgrade_incomplete':
       return initialsFromString('UI');
     case 'storage.quota_exceeded':

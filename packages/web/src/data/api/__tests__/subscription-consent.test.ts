@@ -3,8 +3,8 @@
 
 /**
  * The consent a buyer ticks on a prepaid renewal or upgrade travels in the request body as `consented: true`, the
- * way a credit pack's does (inner#2158 §13, §21 Q-consent-control; PD-C1). The calls take it as a trailing optional
- * argument; without it the body carries no `consented` field.
+ * way a credit pack's does (inner#2158 §13, §21 Q-consent-control; PD-C1). Both calls require it, since every
+ * membership purchase is confirmed first (inner#1058).
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,27 +26,18 @@ beforeEach(() => {
 
 describe('startSubscriptionCheckout consent (PD-C1)', () => {
   it('sends consented: true when the buyer ticked the consent', async () => {
-    await startSubscriptionCheckout({ tier: 'pro', period: 'year' }, HREF, 'key-1', true);
+    await startSubscriptionCheckout({ tier: 'pro', period: 'year' }, HREF, 'key-1', { consented: true });
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/checkout',
       { tier: 'pro', period: 'year', return_url: HREF, consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-1' } },
     );
   });
-
-  it('sends no consent field when none is given', async () => {
-    await startSubscriptionCheckout({ tier: 'pro', period: 'month' }, HREF, 'key-2');
-    expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
-      '/account/subscription/checkout',
-      { tier: 'pro', period: 'month', return_url: HREF, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      { headers: { 'Idempotency-Key': 'key-2' } },
-    );
-  });
 });
 
 describe('changeSubscriptionPlan consent (PD-C1)', () => {
   it('sends consented: true with a prepaid upgrade the buyer consented to', async () => {
-    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-3', HREF, true);
+    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-3', { consented: true }, HREF);
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
       { tier: 'team', period: 'month', return_url: HREF, consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },

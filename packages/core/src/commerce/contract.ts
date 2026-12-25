@@ -155,11 +155,25 @@ export const subscriptionFactSchema = z
   .strict();
 export type SubscriptionFact = z.infer<typeof subscriptionFactSchema>;
 
-/** A bell notice written in the same transaction as the fact. */
+/** A bell notice written in the same transaction as the fact; one of a coming charge is mailed too. */
 export const subscriptionNoticeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("membership_upgrade_incomplete"), toTier: z.enum(MEMBERSHIP_TIERS), toPeriod: z.enum(BILLING_PERIODS) }).strict(),
+  // An automatic charge is coming (inner#1111): the amount is what the next invoice comes to, tax included.
+  z
+    .object({
+      type: z.literal("membership_renewal_upcoming"),
+      tier: z.enum(MEMBERSHIP_TIERS),
+      period: z.enum(BILLING_PERIODS),
+      chargeAt: instant,
+      amountCents: cents,
+      // Written out with `Intl`, which throws on anything but three letters.
+      currency: z.string().regex(/^[a-z]{3}$/i),
+    })
+    .strict(),
 ]);
 export type SubscriptionNotice = z.infer<typeof subscriptionNoticeSchema>;
+/** The notice of a coming automatic charge. */
+export type MembershipRenewalNotice = Extract<SubscriptionNotice, { type: "membership_renewal_upcoming" }>;
 
 /** A subscription's first activation, reported after the fact commits. */
 export const subscriptionStartedSchema = z

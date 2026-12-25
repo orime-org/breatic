@@ -16,7 +16,7 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { runOnce } from "@server/middleware/run-once.js";
 import { idempotencyKeyHeaderSchema } from "@server/routes/schemas.js";
-import { paymentConfirmSchema, subscriptionChangeSchema, subscriptionPlanSchema } from "@breatic/shared";
+import { paymentConfirmSchema, subscriptionChangeSchema, subscriptionPlanSchema, subscriptionQuoteSchema } from "@breatic/shared";
 import { readAccountMembership } from "@server/modules/account/membership.service.js";
 import { takeCheckoutSnapshot } from "@server/modules/analytics/checkout-snapshot.js";
 import { userPath } from "@server/modules/commerce/commerce-client.js";
@@ -30,6 +30,18 @@ subscription.use(requireSellingMemberships);
 // Every endpoint below reaches Stripe through the billing service, and
 // Stripe's rate limit belongs to us as a whole.
 subscription.use(rateLimitFor("subscription-write", "user"));
+
+/**
+ * `POST /account/subscription/quote` — what an auto-renewing membership costs
+ * today and every period after, for the purchase to be confirmed on
+ * (inner#1058). A first purchase's quote carries the referral discount, so
+ * the pending binding goes first, as on the checkout.
+ */
+subscription.post("/quote", validate("json", subscriptionQuoteSchema), async (c) => {
+  const userId = c.get("user").id;
+  await sendPendingReferralBinding(userId);
+  return forwardToCommerce(c, { method: "POST", path: userPath(userId, "/subscription/quote"), body: c.req.valid("json") });
+});
 
 /**
  * `POST /account/subscription/checkout` — start paying for a membership. It

@@ -20,8 +20,8 @@
 
 import { getDecisionWindowDays } from "@server/config/limits.js";
 import { renderMail, type MailMessage, type RenderedMail } from "@breatic/domain";
-import { runWithLocale } from "@breatic/core";
-import { t, formatCredits, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, type MembershipTier } from "@breatic/shared";
+import { frontendOrigin, runWithLocale } from "@breatic/core";
+import { t, formatCredits, formatPrice, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, type BillingPeriod, type MembershipTier } from "@breatic/shared";
 import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 /**
@@ -298,6 +298,45 @@ export function buildSubscriptionSettledMail(input: { locale: string; recipientE
       subject: { key: "server.mail.subscription_settled.subject", params: { title: projection.title } },
       body: [{ key: "server.mail.subscription_settled.line", params: { text: projection.body.join(" ") } }],
     });
+  });
+}
+
+/**
+ * Build the email before an automatic membership charge (inner#1111). The
+ * charge is stated in UTC and labelled so, as the other membership mails
+ * state their instants.
+ * @param input - The recipient and the coming charge.
+ * @param input.locale - The recipient's language.
+ * @param input.recipientEmail - Where to send it.
+ * @param input.tier - The tier that renews.
+ * @param input.period - How often it is charged.
+ * @param input.chargeAt - When it is charged, ISO 8601.
+ * @param input.amountCents - How much, tax included, in the currency's smallest unit.
+ * @param input.currency - The amount's ISO 4217 code.
+ * @param input.daysLeft - The days until the charge.
+ * @returns The laid-out mail, with the membership page as its action.
+ */
+export function buildMembershipRenewingMail(input: {
+  locale: string;
+  recipientEmail: string;
+  tier: MembershipTier;
+  period: BillingPeriod;
+  chargeAt: string;
+  amountCents: number;
+  currency: string;
+  daysLeft: number;
+}): Promise<RenderedMail> {
+  const tier = runWithLocale(input.locale, () => t(`membership.tier.${input.tier}`));
+  const date = `${new Date(input.chargeAt).toLocaleString(input.locale, { timeZone: "UTC" })} UTC`;
+  return renderMail(input.locale, {
+    to: input.recipientEmail,
+    subject: { key: "server.mail.membership_renewing.subject", params: { tier, days: input.daysLeft } },
+    body: [
+      { key: "server.mail.membership_renewing.lead", params: { tier, date, amount: formatPrice(input.amountCents, input.currency, input.locale) } },
+      { key: `server.mail.membership_renewing.every_${input.period}` },
+    ],
+    action: { label: { key: "server.mail.membership_renewing.action" }, href: `${frontendOrigin()}/studio?panel=membership` },
+    note: { key: "server.mail.membership_renewing.cancel" },
   });
 }
 

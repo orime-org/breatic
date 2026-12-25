@@ -45,6 +45,7 @@ import type {
 } from '@breatic/shared';
 
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
+import * as subscriptionCalls from '@web/data/api/subscription';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { formatBytes } from '@web/lib/format-bytes';
 
@@ -56,6 +57,25 @@ vi.mock('@web/data/api/account', () => ({
 }));
 
 const GIB = 1024 ** 3;
+
+/**
+ * Press PRO's button and confirm the purchase it opens (inner#1058).
+ * @param user - The user driving the page.
+ */
+async function buyPro(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  vi.spyOn(subscriptionCalls, 'quoteSubscription').mockResolvedValue({
+    kind: 'start',
+    dueNow: { listCents: 1999, discountedCents: null },
+    renewal: { priceCents: 1999, currency: 'usd' },
+    nextChargeAt: '2026-10-18T00:00:00.000Z',
+    texts: { start: 'start', autorenew: 'autorenew', refund: 'refund' },
+    quotedAt: 1_789_000_000,
+  });
+  await user.click(await screen.findByTestId('membership-choose-pro'));
+  await user.click(await screen.findByTestId('membership-consent-start'));
+  await user.click(screen.getByTestId('membership-consent-renew'));
+  await user.click(screen.getByTestId('membership-pay'));
+}
 
 /**
  * One tier's seven ceilings, with the fields a case overrides.
@@ -313,7 +333,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     setup();
 
-    await user.click(await screen.findByTestId('membership-choose-pro'));
+    await buyPro(user);
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
     // 失败之后按钮要还能再点，否则用户连重试都做不到。
@@ -346,7 +366,7 @@ describe('MembershipPanel', () => {
     const pro = await screen.findByTestId('membership-choose-pro');
     const team = screen.getByTestId('membership-choose-team');
     const label = pro.textContent;
-    await user.click(pro);
+    await buyPro(user);
 
     await waitFor(() => {
       expect(pro).toHaveAttribute('aria-busy', 'true');
@@ -381,7 +401,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     const first = setup();
     await user.click(await screen.findByTestId('membership-period-month'));
-    await user.click(screen.getByTestId('membership-choose-pro'));
+    await buyPro(user);
     first.unmount();
 
     setup();
@@ -408,7 +428,7 @@ describe('MembershipPanel', () => {
     setup();
 
     const pro = await screen.findByTestId('membership-choose-pro');
-    await user.click(pro);
+    await buyPro(user);
     await waitFor(() => {
       expect(pro).toHaveAttribute('aria-busy', 'true');
     });
@@ -544,7 +564,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     setup();
 
-    await user.click(await screen.findByTestId('membership-choose-pro'));
+    await buyPro(user);
 
     await waitFor(() =>
       expect(assignSpy).toHaveBeenCalledWith(
@@ -1075,9 +1095,11 @@ describe('MembershipPanel', () => {
     // The website's green for the same line, from the seven-colour palette.
     expect(saveLine.className).toContain('text-status-success-foreground');
     const page = document.body.textContent ?? '';
-    // How a change is prorated, and whether anything is refunded, is not
-    // something this page says a word about.
-    for (const promise of ['prorat', 'refund', 'credit back', 'downgrade']) {
+    // How a change is prorated is not something this page says a word about;
+    // of refunds it says one thing, that a started period has none.
+    expect(screen.getByTestId('membership-refund-note')).toHaveTextContent('is not refunded');
+    expect(page.match(/refund/gi)).toHaveLength(1);
+    for (const promise of ['prorat', 'credit back', 'downgrade']) {
       expect(page.toLowerCase()).not.toContain(promise);
     }
   });

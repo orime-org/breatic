@@ -29,6 +29,7 @@ import {
   startSubscriptionCheckout,
   type CheckoutStart,
   type PlanChange,
+  type PurchaseConfirmation,
 } from '@web/data/api/subscription';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
@@ -46,10 +47,10 @@ export type PendingSubscriptionAction =
 /** What the panel can do about a subscription. */
 export interface SubscriptionActions {
   /**
-   * Take the account to another offer: a tier, a period, or both; `consented`
-   * when the buyer ticked a prepaid purchase's consent (inner#2158).
+   * Take the account to another offer: a tier, a period, or both, as the
+   * buyer confirmed it.
    */
-  choose: (offer: MembershipOffer, consented?: true) => void;
+  choose: (offer: MembershipOffer, confirmation: PurchaseConfirmation) => void;
   /** Stop the membership renewing at the end of the paid period. */
   cancel: () => void;
   /** Take back a scheduled cancellation. */
@@ -122,7 +123,7 @@ export function useSubscriptionActions(
   );
 
   const choose = React.useCallback(
-    (offer: MembershipOffer, consented?: true) => {
+    (offer: MembershipOffer, confirmation: PurchaseConfirmation) => {
       if (ownPending !== null) return;
       const holding = subscription !== null && holdsActionableSubscription(subscription.state);
       // A running prepaid term has no plan to change at Stripe (inner#2158):
@@ -138,18 +139,10 @@ export function useSubscriptionActions(
         scope: 'membership',
         meta: offer,
         prepare: () => ({ offer, returnUrl: window.location.href }),
-        // The consent rides only when given, so an auto-renewing call carries none.
-        send: (key, body: { offer: MembershipOffer; returnUrl: string }) => {
-          const returnUrl = prepaid ? body.returnUrl : undefined;
-          if (changing) {
-            return consented === undefined
-              ? changeSubscriptionPlan(body.offer, key, returnUrl)
-              : changeSubscriptionPlan(body.offer, key, returnUrl, consented);
-          }
-          return consented === undefined
-            ? startSubscriptionCheckout(body.offer, body.returnUrl, key)
-            : startSubscriptionCheckout(body.offer, body.returnUrl, key, consented);
-        },
+        send: (key, body: { offer: MembershipOffer; returnUrl: string }) =>
+          changing
+            ? changeSubscriptionPlan(body.offer, key, confirmation, prepaid ? body.returnUrl : undefined)
+            : startSubscriptionCheckout(body.offer, body.returnUrl, key, confirmation),
         onDone: (answer: PlanChange | CheckoutStart) => {
           if ('url' in answer) {
             window.location.assign(answer.url);

@@ -86,12 +86,12 @@ describe('a running prepaid term', () => {
     const result = setup(summary());
 
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'year' });
+      result.current.choose({ tier: 'pro', period: 'year' }, { consented: true });
     });
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String));
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), { consented: true });
     expect(api.changeSubscriptionPlan).not.toHaveBeenCalled();
   });
 
@@ -100,12 +100,12 @@ describe('a running prepaid term', () => {
     const result = setup(summary());
 
     act(() => {
-      result.current.choose({ tier: 'team', period: 'month' });
+      result.current.choose({ tier: 'team', period: 'month' }, { consented: true });
     });
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true }, HREF);
     expect(api.startSubscriptionCheckout).not.toHaveBeenCalled();
   });
 });
@@ -116,13 +116,14 @@ describe('an auto-renewing subscription (CP-26)', () => {
     const result = setup(summary({ planKind }));
 
     act(() => {
-      result.current.choose({ tier: 'team', period: 'month' });
+      result.current.choose({ tier: 'team', period: 'month' }, { consented: true });
     });
 
     await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
     const call = api.changeSubscriptionPlan.mock.calls[0]!;
     expect(call[0]).toEqual({ tier: 'team', period: 'month' });
-    expect(call[2]).toBeUndefined();
+    expect(call[2]).toEqual({ consented: true });
+    expect(call[3]).toBeUndefined();
     expect(api.startSubscriptionCheckout).not.toHaveBeenCalled();
   });
 });

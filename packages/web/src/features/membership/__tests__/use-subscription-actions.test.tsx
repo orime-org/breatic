@@ -77,7 +77,7 @@ describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)'
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
 
     await waitFor(() => {
@@ -95,7 +95,7 @@ describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)'
     const { result } = setup();
 
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
 
     await waitFor(() => {
@@ -112,7 +112,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
     api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
     const first = setup();
     act(() => {
-      first.result.current.choose({ tier: 'pro', period: 'month' });
+      first.result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
     await waitFor(() => expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1));
 
@@ -123,7 +123,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
       offer: { tier: 'pro', period: 'month' },
     });
     act(() => {
-      reopened.result.current.choose({ tier: 'team', period: 'month' });
+      reopened.result.current.choose({ tier: 'team', period: 'month' }, { consented: true });
     });
     expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
     expect(api.startSubscriptionCheckout.mock.calls[0]?.[2]).toEqual(expect.any(String));
@@ -133,7 +133,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
     api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
     const { result } = setup();
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
     await waitFor(() => expect(result.current.busy).toBe(true));
     act(() => {

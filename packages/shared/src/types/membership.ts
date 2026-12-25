@@ -451,6 +451,61 @@ export interface SubscriptionSummary {
   readonly expiryReminderDays?: number;
 }
 
+/** What every quote states, whatever is being bought. */
+interface SubscriptionQuoteBase {
+  /** What each period after this one costs, before tax. */
+  readonly renewal: TierPrice;
+  /** When the next charge is, ISO 8601. */
+  readonly nextChargeAt: string;
+  /**
+   * The two sentences agreed to and the refund rule, in the user's language
+   * with every value filled in; `**` marks what is written in bold.
+   */
+  readonly texts: {
+    /** That the membership starts at once and a started period is not refunded. */
+    readonly start: string;
+    /** That it renews by itself, for how much and when, until cancelled. */
+    readonly autorenew: string;
+    /** The refund rule. */
+    readonly refund: string;
+  };
+  /** When this quote was made, epoch seconds; the confirmed purchase names it. */
+  readonly quotedAt: number;
+}
+
+/**
+ * What an auto-renewing membership costs, answered by the billing service
+ * before the purchase is confirmed (`POST /account/subscription/quote`,
+ * inner#1058). Every amount is in the smallest unit of `renewal.currency`.
+ */
+export type SubscriptionQuote =
+  | (SubscriptionQuoteBase & {
+    /** A first purchase, paid on the hosted checkout page, which adds the tax. */
+    readonly kind: "start";
+    readonly dueNow: {
+      /** The first period's price, before tax. */
+      readonly listCents: number;
+      /** The same with a referral discount taken off, or null without one. */
+      readonly discountedCents: number | null;
+    };
+  })
+  | (SubscriptionQuoteBase & {
+    /** A move to another offer, charged to the saved payment method on confirming. */
+    readonly kind: "change";
+    readonly dueNow: {
+      /** The prorated difference, tax included. */
+      readonly totalCents: number;
+      /** The tax in it. */
+      readonly taxCents: number;
+      /** What is due after the account's balance; more than the total when an earlier bill left an amount. */
+      readonly dueCents: number;
+      /** Whether that is too small to charge today, so it goes on the next bill. */
+      readonly belowMinimum: boolean;
+    };
+    /** Whether a scheduled cancellation is taken back once the change is paid. */
+    readonly resumesRenewal: boolean;
+  });
+
 /** What one account has spent of the two allowances counted account-wide. */
 export interface AccountUsage {
   /** How many team studios this account currently administers. */

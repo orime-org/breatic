@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { parseCreditDecimal, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, getLocale } from '@breatic/shared';
+import { parseCreditDecimal, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, formatPrice, getLocale } from '@breatic/shared';
 
 import * as React from 'react';
 import { Link } from 'react-router-dom';
@@ -341,6 +341,33 @@ export function notificationHeadline(
         </span>
         <Link to={MEMBERSHIP_PANEL_PATH} className='text-sm underline underline-offset-2'>
           {t('notifications.membershipExpiring.renew')}
+        </Link>
+      </>
+    );
+  }
+  // An automatic charge is coming (inner#1111): when, how much and how often,
+  // and the way to the membership page, where it can be cancelled.
+  if (n.type === 'membership.renewing') {
+    const chargeAt = str(n.payload, 'chargeAt');
+    const amountCents = n.payload.amountCents;
+    const period = str(n.payload, 'period') === 'year' ? 'year' : 'month';
+    return (
+      <>
+        <span className='block'>
+          {t('notifications.headline.membershipRenewing', {
+            tier: tierName(t, str(n.payload, 'tier')),
+            date: chargeAt === ''
+              ? ''
+              : new Date(chargeAt).toLocaleDateString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric' }),
+          })}
+        </span>
+        <span className='block text-xs font-normal text-muted-foreground'>
+          {t(`notifications.membershipRenewing.${period}`, {
+            amount: typeof amountCents === 'number' ? formatPrice(amountCents, str(n.payload, 'currency'), getLocale()) : '',
+          })}
+        </span>
+        <Link to={MEMBERSHIP_PANEL_PATH} className='text-sm underline underline-offset-2'>
+          {t('notifications.membershipRenewing.manage')}
         </Link>
       </>
     );

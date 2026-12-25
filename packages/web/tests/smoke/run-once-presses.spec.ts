@@ -365,8 +365,13 @@ test('a membership checkout keeps its choice waiting after the panel closes @nee
   const choose = page.getByTestId('membership-choose-pro');
   await expect(choose).toBeVisible({ timeout: 20_000 });
   await choose.click();
+  await page.getByTestId('membership-consent-start').click();
+  await page.getByTestId('membership-consent-renew').click();
+  await page.getByTestId('membership-pay').click();
   await sentOnce(held);
 
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('membership-pay')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(choose).toHaveCount(0);
   await openAccountPanel(page, 'Membership');

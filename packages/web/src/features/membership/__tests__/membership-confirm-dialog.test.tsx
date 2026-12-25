@@ -1,0 +1,438 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * An auto-renewing membership is confirmed before anything is charged (inner#1058, acceptance 1-3 and 10): the dialog
+ * shows what is paid today, what is paid every period and when, the refund rule and the two sentences agreed to, all
+ * from the billing service's quote; both boxes start unticked and both are needed; the request names the quote it was
+ * confirmed on. A quote that cannot be read, or that no longer holds, is asked for again.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLocale } from '@breatic/shared';
+import type { AccountMembership, MembershipLimits, SubscriptionQuote, SubscriptionSummary } from '@breatic/shared';
+
+import { ApiException } from '@web/data/api/types';
+import { MembershipPanel } from '@web/features/membership/MembershipPanel';
+import { toast } from '@web/lib/toast';
+import { useCurrentUserStore } from '@web/stores/current-user';
+
+const membershipMock = vi.fn();
+vi.mock('@web/data/api/account', () => ({
+  accountApi: {
+    membership: (): Promise<AccountMembership> => membershipMock(),
+  },
+}));
+
+const api = vi.hoisted(() => ({
+  quoteSubscription: vi.fn(),
+  startSubscriptionCheckout: vi.fn(),
+  changeSubscriptionPlan: vi.fn(),
+  cancelSubscription: vi.fn(),
+  resumeSubscription: vi.fn(),
+  confirmMembershipCheckout: vi.fn(),
+}));
+vi.mock('@web/data/api/subscription', () => api);
+vi.mock('@web/lib/toast', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+
+const HREF = 'https://app.test/s/mine';
+const STRIPE = 'https://checkout.stripe.example/c/pay/abc';
+const QUOTED_AT = 1_798_113_600;
+const TEXTS = {
+  start: '我要求会员立即开始；**已经开始的计费周期不退款**。',
+  autorenew: '我同意会员在 **2027年1月24日** 及此后每个周期自动续订。',
+  refund: '可以随时取消，取消后不再扣费；已经开始的计费周期不退款。',
+};
+
+let assign: ReturnType<typeof vi.fn>;
+let reload: ReturnType<typeof vi.fn>;
+
+/**
+ * One tier's ceilings.
+ * @returns All seven.
+ */
+function limits(): MembershipLimits {
+  return { team_studios: 1, projects_per_studio: 100, concurrent_editors: 6, studio_members: 10, project_members: 12, storage_bytes: 200, running_tasks_per_user: 5 };
+}
+
+/**
+ * The panel's answer on a deployment that sells auto-renewing memberships.
+ * @param subscription - The subscription fields a case changes.
+ * @param tier - The tier in force.
+ * @returns The answer.
+ */
+function answer(subscription: Partial<SubscriptionSummary> = {}, tier: 'base' | 'pro' = 'pro'): AccountMembership {
+  return {
+    tier,
+    limits: limits(),
+    usage: { teamStudios: 0, storageBytes: 1 },
+    storageLimitBytes: 200,
+    catalog: [
+      { tier: 'base', limits: limits(), prices: { month: null, year: null } },
+      { tier: 'pro', limits: limits(), prices: { month: { priceCents: 1999, currency: 'usd' }, year: { priceCents: 19999, currency: 'usd' } } },
+      { tier: 'team', limits: limits(), prices: { month: { priceCents: 7999, currency: 'usd' }, year: { priceCents: 79999, currency: 'usd' } } },
+    ],
+    subscription: {
+      state: 'active',
+      tier: 'pro',
+      period: 'month',
+      currentPeriodEnd: '2027-01-13T12:00:00.000Z',
+      cancelAtPeriodEnd: false,
+      payableInvoiceUrl: null,
+      ...subscription,
+    },
+  };
+}
+
+/** An account that holds no membership. */
+const FIRST_TIME = answer({ state: 'none', tier: 'base', period: null, currentPeriodEnd: null }, 'base');
+
+/** The quote for a first PRO month. */
+const START: SubscriptionQuote = {
+  kind: 'start',
+  dueNow: { listCents: 1999, discountedCents: null },
+  renewal: { priceCents: 1999, currency: 'usd' },
+  nextChargeAt: '2027-01-24T12:00:00.000Z',
+  texts: TEXTS,
+  quotedAt: QUOTED_AT,
+};
+
+/** The quote for PRO monthly moving to Team monthly. */
+const CHANGE: Extract<SubscriptionQuote, { kind: 'change' }> = {
+  kind: 'change',
+  dueNow: { totalCents: 4181, taxCents: 310, dueCents: 4181, belowMinimum: false },
+  renewal: { priceCents: 7999, currency: 'usd' },
+  nextChargeAt: '2027-01-13T12:00:00.000Z',
+  resumesRenewal: false,
+  texts: TEXTS,
+  quotedAt: QUOTED_AT,
+};
+
+/**
+ * Open the panel over one answer and press a tier's button.
+ * @param value - The panel's answer.
+ * @param tier - Whose button.
+ * @param period - The period to look at first, when not the one the panel opens on.
+ * @returns The user driving the page.
+ */
+async function press(value: AccountMembership, tier: 'pro' | 'team', period?: 'month' | 'year'): Promise<ReturnType<typeof userEvent.setup>> {
+  const user = userEvent.setup();
+  membershipMock.mockResolvedValue(value);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MembershipPanel open onOpenChange={() => {}} />
+    </QueryClientProvider>,
+  );
+  if (period !== undefined) await user.click(await screen.findByTestId(`membership-period-${period}`));
+  await user.click(await screen.findByTestId(`membership-choose-${tier}`));
+  return user;
+}
+
+/**
+ * The rows of the open dialog, name to value.
+ * @returns The rows, in order.
+ */
+function rows(): Array<[string, string]> {
+  const names = [...screen.getByTestId('membership-quote').querySelectorAll('dt')].map((e) => e.textContent ?? '');
+  const values = [...screen.getByTestId('membership-quote').querySelectorAll('dd')].map((e) => e.textContent ?? '');
+  return names.map((name, i) => [name, values[i] ?? '']);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const fn of Object.values(api)) fn.mockReset();
+  membershipMock.mockReset();
+  assign = vi.fn();
+  reload = vi.fn();
+  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: HREF, assign, reload } as never);
+  useCurrentUserStore.getState().setUser({ id: 'u-auto', name: 'u', email: 'u@x.test', personalStudio: null, membershipTier: 'pro' });
+  setLocale('zh-CN');
+});
+afterEach(() => {
+  cleanup();
+  setLocale('en');
+  vi.restoreAllMocks();
+  useCurrentUserStore.getState().clear();
+});
+
+describe('a first purchase', () => {
+  it('states the price, the next charge, the refund rule and both sentences before anything is sent', async () => {
+    api.quoteSubscription.mockResolvedValue(START);
+    await press(FIRST_TIME, 'pro', 'month');
+
+    const dialog = await screen.findByRole('dialog', { name: '购买专业版' });
+    await within(dialog).findByTestId('membership-quote');
+    expect(api.quoteSubscription).toHaveBeenCalledWith({ tier: 'pro', period: 'month' });
+    expect(rows()).toEqual([
+      ['会员', '专业版 · 月付'],
+      ['价格', 'US$19.99 / 月'],
+      ['下次扣款', '2027年1月24日'],
+    ]);
+    expect(within(dialog).getByText('标价不含税。结账页面会显示加上当地税额后的最终金额。')).toBeTruthy();
+    expect(within(dialog).getByText(TEXTS.refund)).toBeTruthy();
+    expect(within(dialog).getByTestId('membership-consent-start').closest('label')?.textContent).toBe('我要求会员立即开始；已经开始的计费周期不退款。');
+    expect(within(dialog).getByTestId('membership-consent-renew').closest('label')?.textContent).toBe('我同意会员在 2027年1月24日 及此后每个周期自动续订。');
+    expect(api.startSubscriptionCheckout).not.toHaveBeenCalled();
+  });
+
+  it('writes the discounted first period apart from what follows', async () => {
+    api.quoteSubscription.mockResolvedValue({
+      ...START,
+      dueNow: { listCents: 19999, discountedCents: 17999 },
+      renewal: { priceCents: 19999, currency: 'usd' },
+      nextChargeAt: '2027-12-24T12:00:00.000Z',
+    });
+    await press(FIRST_TIME, 'pro', 'year');
+
+    await screen.findByTestId('membership-quote');
+    expect(rows()).toEqual([
+      ['会员', '专业版 · 年付'],
+      ['首年价格', 'US$179.99（已减 10%）'],
+      ['之后每年', 'US$199.99 / 年'],
+      ['下次扣款', '2027年12月24日'],
+    ]);
+  });
+
+  it.each([
+    ['membership-consent-start', 'membership-consent-renew'],
+    ['membership-consent-renew', 'membership-consent-start'],
+  ])('needs both boxes, %s alone is not enough', async (first, second) => {
+    api.quoteSubscription.mockResolvedValue(START);
+    api.startSubscriptionCheckout.mockResolvedValue({ url: STRIPE });
+    const user = await press(FIRST_TIME, 'pro', 'month');
+
+    const pay = await screen.findByTestId('membership-pay');
+    await screen.findByTestId('membership-quote');
+    expect(screen.getByTestId(first)).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByTestId(second)).toHaveAttribute('data-state', 'unchecked');
+    expect(pay).toBeDisabled();
+    await user.click(screen.getByTestId(first));
+    expect(pay).toBeDisabled();
+    await user.click(screen.getByTestId(second));
+    expect(pay).toBeEnabled();
+    expect(pay.textContent).toBe('去付款');
+    await user.click(pay);
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(STRIPE));
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), { consented: true, quoted_at: QUOTED_AT });
+  });
+
+  it('opens unticked and asks for a new quote every time', async () => {
+    api.quoteSubscription.mockResolvedValue(START);
+    const user = await press(FIRST_TIME, 'pro', 'month');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+
+    await user.click(screen.getByTestId('membership-choose-pro'));
+
+    expect(await screen.findByTestId('membership-consent-start')).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByTestId('membership-consent-renew')).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByTestId('membership-pay')).toBeDisabled();
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a plan change', () => {
+  it('shows what is charged today and sends the amount that was shown', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    const user = await press(answer(), 'team');
+
+    await screen.findByRole('dialog', { name: '升级到团队版' });
+    await screen.findByTestId('membership-quote');
+    expect(rows()).toEqual([
+      ['会员', '专业版 · 月付 → 团队版 · 月付'],
+      ['今天扣款', 'US$41.81'],
+      ['其中税费', 'US$3.10'],
+      ['之后每月', 'US$79.99 / 月'],
+      ['下次扣款', '2027年1月13日'],
+    ]);
+    expect(screen.getByText('今天只补这个周期剩余时间的差价，从你保存的付款方式扣。')).toBeTruthy();
+    expect(screen.queryByText(/你之前安排了取消/)).toBeNull();
+    const pay = screen.getByTestId('membership-pay');
+    expect(pay.textContent).toBe('确认并付款 US$41.81');
+    expect(api.changeSubscriptionPlan).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(pay);
+
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 }, undefined);
+  });
+
+  it('names a move to yearly on the same tier for what it is', async () => {
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, dueNow: { totalCents: 20206, taxCents: 1497, dueCents: 20206, belowMinimum: false }, renewal: { priceCents: 19999, currency: 'usd' }, nextChargeAt: '2027-12-24T12:00:00.000Z' });
+    await press(answer(), 'pro', 'year');
+
+    await screen.findByRole('dialog', { name: '改为年付' });
+    await screen.findByTestId('membership-quote');
+    expect(rows()[0]).toEqual(['会员', '专业版 · 月付 → 专业版 · 年付']);
+    expect(rows()[3]).toEqual(['之后每年', 'US$199.99 / 年']);
+    expect(screen.getByText('这个月没用完的钱已经抵扣，从你保存的付款方式扣。')).toBeTruthy();
+    expect(screen.getByTestId('membership-pay').textContent).toBe('确认并付款 US$202.06');
+  });
+
+  it('says a scheduled cancellation is taken back once the payment succeeds', async () => {
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, resumesRenewal: true });
+    await press(answer({ state: 'cancelling', cancelAtPeriodEnd: true }), 'team');
+
+    await screen.findByTestId('membership-quote');
+    expect(screen.getByText('你之前安排了取消。付款成功后会员恢复自动续费。')).toBeTruthy();
+  });
+
+  it('says a difference below the smallest charge goes on the next bill', async () => {
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, dueNow: { totalCents: 8, taxCents: 0, dueCents: 8, belowMinimum: true } });
+    api.changeSubscriptionPlan.mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    const user = await press(answer(), 'team');
+
+    await screen.findByTestId('membership-quote');
+    expect(rows().slice(1, 3)).toEqual([
+      ['今天扣款', 'US$0.00'],
+      ['加到下一期账单', 'US$0.08'],
+    ]);
+    expect(screen.getByText('差价低于最低扣款额，今天不扣款，US$0.08 加到下一期账单。')).toBeTruthy();
+    const pay = screen.getByTestId('membership-pay');
+    expect(pay.textContent).toBe('确认升级');
+    await user.click(screen.getByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(pay);
+    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
+    expect(api.changeSubscriptionPlan.mock.calls[0]?.[2]).toEqual({ consented: true, quoted_at: QUOTED_AT, due_cents: 8 });
+  });
+
+  it.each([
+    ['takes off what the account holds', { totalCents: 20206, dueCents: 15206 }, ['账号余额抵扣', '-US$50.00'], 'US$152.06'],
+    ['adds what an earlier bill left', { totalCents: 20206, dueCents: 20214 }, ['上次没扣的金额', 'US$0.08'], 'US$202.14'],
+  ])('%s, on a line of its own', async (_case, amounts, line, due) => {
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, dueNow: { ...amounts, taxCents: 1497, belowMinimum: false } });
+    await press(answer(), 'team');
+
+    await screen.findByTestId('membership-quote');
+    expect(rows().slice(1, 5)).toEqual([
+      ['差价和税费', 'US$202.06'],
+      ['其中税费', 'US$14.97'],
+      line,
+      ['今天扣款', due],
+    ]);
+  });
+
+  it('goes to the invoice when the card was declined', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockResolvedValue({ status: 'pendingPayment', payableInvoiceUrl: 'https://invoice.stripe.example/i/1' });
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://invoice.stripe.example/i/1'));
+  });
+});
+
+describe('a quote that is missing or no longer holds', () => {
+  it('holds the payment and shows no box while the quote is on its way', async () => {
+    api.quoteSubscription.mockReturnValue(new Promise(() => {}));
+    await press(answer(), 'team');
+
+    expect(await screen.findByTestId('membership-quote-loading')).toBeTruthy();
+    expect(screen.getByTestId('membership-pay')).toBeDisabled();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('says the amount could not be worked out, and asks again on retry', async () => {
+    api.quoteSubscription.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(CHANGE);
+    const user = await press(answer(), 'team');
+
+    const failed = await screen.findByTestId('membership-quote-failed');
+    expect(failed.textContent).toContain('没能算出今天要扣多少，请重试。');
+    expect(screen.getByTestId('membership-pay')).toBeDisabled();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await user.click(within(failed).getByRole('button', { name: '重试' }));
+
+    await screen.findByTestId('membership-quote');
+    expect(screen.getByTestId('membership-pay').textContent).toBe('确认并付款 US$41.81');
+  });
+
+  it('shows the billing service\'s own reason when it gave one', async () => {
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 409, message: '你已经在这个档位了。', fromServer: true }));
+    await press(answer(), 'team');
+
+    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('你已经在这个档位了。');
+  });
+
+  it('asks for a new quote and clears both boxes when the confirmed one is refused', async () => {
+    const again = { ...CHANGE, dueNow: { ...CHANGE.dueNow, totalCents: 4000, dueCents: 4000 }, quotedAt: QUOTED_AT + 1900 };
+    api.quoteSubscription.mockResolvedValueOnce(CHANGE).mockResolvedValue(again);
+    api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', fromServer: true }));
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(screen.getByTestId('membership-pay').textContent).toBe('确认并付款 US$40.00'));
+    expect(toast.error).toHaveBeenCalledWith('金额已经重新计算，请再确认一次。');
+    expect(screen.getByTestId('membership-consent-start')).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByTestId('membership-consent-renew')).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByTestId('membership-pay')).toBeDisabled();
+  });
+
+  it('keeps the quote and the boxes when the request fails for another reason', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 503, message: 'down', fromServer: true, idempotencyStatus: 'done' }));
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('membership-pay')).toBeEnabled());
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the refund rule beside the prices', () => {
+  it('is stated before a tier is chosen', async () => {
+    membershipMock.mockResolvedValue(FIRST_TIME);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MembershipPanel open onOpenChange={() => {}} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('current-tier-name');
+    expect(screen.getByTestId('membership-refund-note').textContent).toBe('可以随时取消，取消后不再扣费；已经开始的计费周期不退款。');
+  });
+
+  it('is the prepaid rule where terms are prepaid', async () => {
+    membershipMock.mockResolvedValue(answer({ state: 'none', tier: 'base', period: null, currentPeriodEnd: null, planKind: 'prepaid' }, 'base'));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MembershipPanel open onOpenChange={() => {}} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('current-tier-name');
+    expect(screen.getByTestId('membership-refund-note').textContent).toBe('已经开始的会员期不退款。');
+  });
+});
+
+describe('every language', () => {
+  it.each(['en', 'zh-TW', 'ja', 'ko'])('has its own words in %s', async (locale) => {
+    setLocale(locale);
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, resumesRenewal: true, dueNow: { totalCents: 20206, taxCents: 1497, dueCents: 15206, belowMinimum: false } });
+    await press(answer({ state: 'cancelling', cancelAtPeriodEnd: true }), 'team');
+
+    await screen.findByTestId('membership-quote');
+    const text = screen.getAllByRole('dialog').at(-1)?.textContent ?? '';
+    expect(text).toContain('152.06');
+    expect(text).not.toMatch(/membership\.|credits\.|common\./);
+    expect(text).not.toContain('账号余额抵扣');
+  });
+});

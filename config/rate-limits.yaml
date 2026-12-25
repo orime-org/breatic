@@ -170,8 +170,8 @@ payment-cancel: { max: 20, window_seconds: 60 }
 payment-resend: { max: 5, window_seconds: 300 }
 credits-refund: { max: 20, window_seconds: 60 }
 
-# The four subscription actions (#106 §7). Each one reaches Stripe through the
-# billing service: checkout creates a Checkout Session, the other three update
+# The subscription actions and their quote. Each one reaches Stripe through the
+# billing service: checkout creates a Checkout Session, the others preview or update
 # a subscription. Nothing a
 # person does to their own membership needs more than a handful of tries in a
 # minute -- clicking "subscribe" ten times in sixty seconds is already well

@@ -238,6 +238,14 @@
         "one_time": " The membership was bought once and is never charged again automatically.",
         "renew": "To keep using it, renew your membership; the new term continues from the current end date.",
         "action": "Renew"
+      },
+      "membership_renewing": {
+        "subject": "Your Breatic {tier} membership renews automatically in {days, plural, one {# day} other {# days}}",
+        "lead": "Your <b>{tier}</b> membership renews automatically on {date}. We will charge <b>{amount}</b>, including tax, to your saved payment method.",
+        "every_month": "The membership renews every month until you cancel.",
+        "every_year": "The membership renews every year until you cancel.",
+        "cancel": "If you do not want to continue, cancel on the membership page before then. You keep it until the current period ends and are not charged again.",
+        "action": "Manage membership"
       }
     },
     "mini_tool": {
@@ -5268,7 +5276,8 @@
       "annotationMention": "{actor} mentioned you in “{space}”",
       "commentReply": "{actor} replied to a comment in “{space}”",
       "annotationReply": "{actor} replied to an annotation in “{space}”",
-      "membershipExpiring": "Your {tier} membership ends on {date}"
+      "membershipExpiring": "Your {tier} membership ends on {date}",
+      "membershipRenewing": "Your {tier} membership renews automatically on {date}"
     },
     "actorFallback": "Someone",
     "subtitle": {
@@ -5291,6 +5300,11 @@
     "membershipExpiring": {
       "body": "After that you return to Starter; everything you made is kept.",
       "renew": "Renew"
+    },
+    "membershipRenewing": {
+      "month": "{amount} including tax will be charged, once a month.",
+      "year": "{amount} including tax will be charged, once a year.",
+      "manage": "Manage membership"
     }
   },
   "connection": {
@@ -5915,7 +5929,8 @@
       "endedOn": "Your {tier} membership ended on {date}",
       "prorateMonth": "Prorated at the monthly price over the remaining {days, plural, one {# day} other {# days}}",
       "prorateYear": "Prorated at the yearly price over the remaining {days, plural, one {# day} other {# days}}",
-      "noAutoCharge": "Membership is bought once and is never charged again automatically."
+      "noAutoCharge": "Membership is bought once and is never charged again automatically.",
+      "refundRule": "A membership term that has started is not refunded."
     },
     "taxIncludedNote": "Prices include tax.",
     "prepaidDialog": {
@@ -5935,6 +5950,38 @@
       "consent": "I ask for the membership to start now; **a membership term that has started is not refunded**.",
       "pay": "Pay {amount}",
       "payUnquoted": "Pay"
+    },
+    "refundRule": "You can cancel at any time and will not be charged again; a billing period already started is not refunded.",
+    "confirm": {
+      "switchToYearly": "Switch to yearly",
+      "membership": "Membership",
+      "change": "{from} → {to}",
+      "price": "Price",
+      "firstPrice": {
+        "month": "First month",
+        "year": "First year"
+      },
+      "discounted": "{amount} ({percent}% off)",
+      "then": {
+        "month": "Every month after",
+        "year": "Every year after"
+      },
+      "dueToday": "Charged today",
+      "tax": "Tax included",
+      "difference": "Difference and tax",
+      "balanceUsed": "Account balance used",
+      "carriedOver": "Not charged last time",
+      "nextBill": "Added to your next bill",
+      "nextCharge": "Next charge",
+      "tierNote": "Today covers only the difference for the rest of this period, charged to your saved payment method.",
+      "periodNote": "The unused part of this month is already taken off. The amount is charged to your saved payment method.",
+      "resumesNote": "You had scheduled your membership to end. Once the payment goes through, it renews automatically again.",
+      "belowMinimumNote": "The difference is below the smallest amount we can charge, so nothing is charged today; {amount} is added to your next bill.",
+      "pay": "Confirm and pay {amount}",
+      "confirmUpgrade": "Confirm upgrade",
+      "confirmYearly": "Confirm switch to yearly",
+      "quoteFailed": "We could not calculate what is charged today. Try again.",
+      "retry": "Try again"
     }
   },
   "promoter": {
