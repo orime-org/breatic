@@ -712,17 +712,19 @@ export async function updateProfile(id: string, patch: ProfilePatch): Promise<Co
 
 /**
  * A user's live conversations in a project, each with whether a turn was
- * answered after the newest turn the user has seen (inner#2250).
+ * answered after the newest turn the user has seen (inner#2250), and the
+ * computer a local one runs on (inner#2487).
  * @param userId - Their owner
  * @param projectId - The project
- * @returns Each conversation's id and whether it holds a new result
+ * @returns Each conversation's id, whether it holds a new result, and its computer
  * @throws {Error} When the database cannot be read.
  */
-export async function readMarks(userId: string, projectId: string): Promise<Array<{ id: string; unread: boolean }>> {
+export async function readMarks(userId: string, projectId: string): Promise<Array<{ id: string; unread: boolean; computerId: string | null }>> {
   return db
     .select({
       id: conversations.id,
       unread: sql<boolean>`${NEWEST_ANSWERED_TURN} > ${conversations.readTurnIndex}`,
+      computerId: conversations.computerId,
     })
     .from(conversations)
     .where(and(...liveInProject(userId, projectId)));

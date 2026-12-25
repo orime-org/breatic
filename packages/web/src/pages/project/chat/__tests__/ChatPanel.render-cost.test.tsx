@@ -88,7 +88,7 @@ beforeEach(() => {
     hasMore: false,
   } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
   vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
-  vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] });
+  vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], offline_ids: [] });
   wire = stubRunWire();
 });
 

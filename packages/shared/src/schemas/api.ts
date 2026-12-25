@@ -1311,12 +1311,14 @@ export const chatAgentStatusQuerySchema = z.object({
 export const chatAgentStatusAnswerSchema = z.object({
   /** A turn is running. */
   running_ids: z.array(z.string()),
-  /** A turn waits for the user: on a questionnaire, or at a read of Spaces no page of theirs has answered yet. */
+  /** A turn waits for the user: on a questionnaire, on what a local Agent's program asks, or at a read of Spaces no page of theirs has answered yet. */
   awaiting_ids: z.array(z.string()),
   /** A turn finished after the user last looked at the conversation. */
   unread_ids: z.array(z.string()),
   /** A turn is paused at a read of Spaces, for the page to answer (inner#2258). */
   awaiting_read_ids: z.array(z.string()),
+  /** A local Agent whose computer is not connected, whatever else it is (inner#2487). */
+  offline_ids: z.array(z.string()),
 });
 export type ChatAgentStatusAnswer = z.infer<typeof chatAgentStatusAnswerSchema>;
 

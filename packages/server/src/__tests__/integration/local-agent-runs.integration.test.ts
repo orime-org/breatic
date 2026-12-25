@@ -275,6 +275,32 @@ describe("a run", () => {
   });
 });
 
+describe("what the rail shows of a local Agent", () => {
+  /**
+   * Ask for the statuses of a user's Agents.
+   * @param who - An Agent of theirs.
+   * @returns The answer.
+   */
+  const statuses = async (who: LocalAgent): Promise<Record<string, string[]>> =>
+    (await ask(app, who.cookie, "GET", `/chat/agent-status?project_id=${who.projectId}`)).json.data as unknown as Record<string, string[]>;
+
+  it("is that it waits for the user while its program asks, and works again once answered", async () => {
+    const { who, runId } = await working();
+    expect(await statuses(who)).toMatchObject({ running_ids: [who.conversationId], awaiting_ids: [], offline_ids: [] });
+    await frames(app, who.cookie, runId, 1, [{ type: "data-local-ask", id: "q1", data: { title: "Read ~/ref.png", options: ["once", "deny"] } }]);
+    expect(await statuses(who)).toMatchObject({ running_ids: [], awaiting_ids: [who.conversationId] });
+    await ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/answers`, { ask_id: "q1", option: "once" });
+    expect(await statuses(who)).toMatchObject({ running_ids: [who.conversationId], awaiting_ids: [] });
+  });
+
+  it("is that its computer is not connected", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    expect((await statuses(who)).offline_ids).toEqual([who.conversationId]);
+    await online(who);
+    expect((await statuses(who)).offline_ids).toEqual([]);
+  });
+});
+
 describe("asking the user before touching a file outside the folder", () => {
   const ASK = { type: "data-local-ask", id: "q1", data: { title: "Read ~/Pictures/ref.png", options: ["once", "always", "deny"] } };
 

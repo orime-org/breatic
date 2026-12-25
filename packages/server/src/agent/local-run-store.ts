@@ -453,3 +453,31 @@ export async function markOffline(userId: string, computerId: string, connection
 export async function isOnline(userId: string, computerId: string): Promise<boolean> {
   return (await getRedis().exists(computerKey(userId, computerId))) === 1;
 }
+
+/**
+ * Which computers' clients are connected.
+ * @param userId - Whose computers.
+ * @param computerIds - The computers.
+ * @returns Those that are.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function onlineAmong(userId: string, computerIds: readonly string[]): Promise<Set<string>> {
+  const there = await Promise.all(computerIds.map((id) => isOnline(userId, id)));
+  return new Set(computerIds.filter((_, at) => there[at]));
+}
+
+/**
+ * Which conversations' programs wait for an answer of the user's.
+ * @param conversationIds - Local Agents that work.
+ * @returns Those that wait.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function askingAmong(conversationIds: readonly string[]): Promise<Set<string>> {
+  const asking = await Promise.all(conversationIds.map(async (id) => {
+    const runId = await unwrittenRunOf(id);
+    if (runId === null) return false;
+    const fields = await getRedis().hkeys(runKeys(runId).run);
+    return fields.some((field) => field.startsWith("ask:") && !fields.includes(`answer:${field.slice("ask:".length)}`));
+  }));
+  return new Set(conversationIds.filter((_, at) => asking[at]));
+}

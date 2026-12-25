@@ -665,7 +665,7 @@ describe("a run's place in the running list", () => {
     await send(app, who, { message: "first" });
     await until(() => script.count >= 1);
     const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-    expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] } });
+    expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], offline_ids: [] } });
     model.release();
     await untilIdle(who.conversationId);
   });
