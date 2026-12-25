@@ -36,10 +36,10 @@ image:
         Draw a place as a 360-degree panorama to look around in, from a text
         description and, on a model that takes one, an ordinary reference
         image of the place. The result is one warped 2:1 picture: the user
-        looks around in it with View VR image in the node's menu and saves
-        ordinary views out of it, and those views, not the whole picture, are
-        what another image or video generation takes the place from. Drawn over
-        in another mode, its two edges no longer meet.
+        looks around in it from the node's menu and saves ordinary views out
+        of it, and those views, not the whole picture, are what another image
+        or video generation takes the place from. Drawn over in another mode,
+        its two edges no longer meet.
     seam_repair:
       description: >
         Join the two edges of a panorama where they meet behind the camera.
