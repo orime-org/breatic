@@ -188,10 +188,11 @@ export function checkProposal(sent: CanvasProposal, materials: MaterialTable = N
  * @param materials - The registration behind each material address.
  * @param instances - Each template anchored in it, with what its match found.
  * @param existing - The nodes already on the canvas it names (inner#2039); none when not given.
+ * @param atOnce - It lands by itself, with no card to press; false when not given.
  * @returns Whether it stands, and what is missing when it does not.
  * @throws {never} Never.
  */
-function checkResolved(proposal: CanvasProposal, materials: MaterialTable, instances: readonly AnchoredInstance[], existing: ExistingView = NO_EXISTING): ProposalVerdict {
+function checkResolved(proposal: CanvasProposal, materials: MaterialTable, instances: readonly AnchoredInstance[], existing: ExistingView = NO_EXISTING, atOnce = false): ProposalVerdict {
   // Nodes already on the canvas are not placed: they join no group, take no room and need no note.
   const onCanvas = new Set([...existing.kept.keys(), ...existing.removed]);
   for (const [index, node] of proposal.nodes.entries()) {
@@ -213,8 +214,9 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   // in their head. Words with neither are words, and a reply carries those --
   // the user reads them, takes them, and asks for another version in the
   // same breath, where placing, pressing and undoing buys them nothing.
-  // A proposal acting on nodes already there leaves them changed, wired or gone, whatever it generates.
-  if (onCanvas.size === 0 && !proposal.nodes.some((node) => node.role === "generate")) {
+  // A proposal acting on nodes already there leaves them changed, wired or gone, whatever it generates;
+  // one that lands at once has done what the user asked with nothing left to press.
+  if (!atOnce && onCanvas.size === 0 && !proposal.nodes.some((node) => node.role === "generate")) {
     // The second sentence is about words, so it is said only where there are
     // words to say it about. On a group of empty nodes it would send the
     // model off to write copy nobody asked for.
@@ -367,16 +369,17 @@ export function verdictFor(
  * @param materials - The registration behind each material address it names.
  * @param templates - The template registry the tags are read against.
  * @param existing - The nodes already on the canvas it names (inner#2039); none when not given.
+ * @param atOnce - It lands by itself, with no card to press; false when not given.
  * @returns The resolved proposal, or the refusal.
  * @throws {never} Never.
  */
-function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, templates: readonly GenerationTemplate[], existing: ExistingView = NO_EXISTING): Resolved | Refusal {
+function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, templates: readonly GenerationTemplate[], existing: ExistingView = NO_EXISTING, atOnce = false): Resolved | Refusal {
   const resolved = resolveSent(sent, templates);
   if (!("proposal" in resolved)) return resolved;
   // The blanks in words read off the canvas are the user's own.
   const blanks = checkBlanks({ ...resolved.proposal, nodes: resolved.proposal.nodes.map((node, index) => (existing.wordsRead.has(index) ? { ...node, prompt: undefined, shots: undefined, lines: undefined } : node)) });
   if (!blanks.ok) return blanks;
-  const verdict = checkResolved(resolved.proposal, materials, resolved.instances, existing);
+  const verdict = checkResolved(resolved.proposal, materials, resolved.instances, existing, atOnce);
   return verdict.ok ? resolved : verdict;
 }
 
@@ -388,6 +391,7 @@ function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, 
  * @param templates - The template registry the tags are read against.
  * @param keysFor - The keys and route the Studio's payer runs a model on (inner#1953); ours when not given.
  * @param existing - The nodes already on the canvas the proposal names (inner#2039); none when not given.
+ * @param atOnce - It lands by itself, with no card to press; false when not given.
  * @returns The answer the card and the canvas read.
  * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
  */
@@ -397,10 +401,11 @@ export async function checkedAnswerFor(
   templates: readonly GenerationTemplate[] = GENERATION_TEMPLATES,
   keysFor: (purpose: KeyPurpose) => Promise<ProposalKeys> = onOurKeys,
   existing: ExistingView = NO_EXISTING,
+  atOnce = false,
 ): Promise<ProposalAnswer> {
-  const judged = judgeSent(sent, materials, templates, existing);
+  const judged = judgeSent(sent, materials, templates, existing, atOnce);
   if (!("proposal" in judged)) return { placed: false, reason: judged.reason };
-  const answer = answerFor(sent, materials, templates, existing);
+  const answer = answerFor(sent, materials, templates, existing, atOnce);
   if (!answer.placed) return answer;
   // The edges as the answer routes them: one sent with no way named still brings what it brings.
   const proposal = { ...judged.proposal, edges: answer.edges };
@@ -635,6 +640,7 @@ function orderInputEdges(edges: CanvasProposal["edges"], instances: readonly Anc
  * @param materials - The registration behind each material address it names.
  * @param templates - The template registry the tags are read against.
  * @param existing - The nodes already on the canvas the proposal names (inner#2039); none when not given.
+ * @param atOnce - It lands by itself, with no card to press; false when not given.
  * @returns The answer the card and the canvas read.
  * @throws {never} Never.
  */
@@ -643,8 +649,9 @@ export function answerFor(
   materials: MaterialTable = NO_MATERIAL,
   templates: readonly GenerationTemplate[] = GENERATION_TEMPLATES,
   existing: ExistingView = NO_EXISTING,
+  atOnce = false,
 ): ProposalAnswer {
-  const judged = judgeSent(sent, materials, templates, existing);
+  const judged = judgeSent(sent, materials, templates, existing, atOnce);
   if (!("proposal" in judged)) return { placed: false, reason: judged.reason };
   const { space_id: _space, removeEdges, ...resolved } = judged.proposal as CanvasProposal & { space_id?: string };
   const { instances } = judged;
@@ -865,10 +872,11 @@ const proposeCanvasContextSchema: z.ZodType<ProposeCanvasContext> = z.object({
  * @param proposal - What the model sent.
  * @param context - The Studio whose keys a run goes out on, and each canvas this conversation read.
  * @param templates - The templates it may name.
+ * @param atOnce - It lands by itself, with no card to press; false when not given.
  * @returns The proposal as it is placed, or why it was refused.
  * @throws {Error} When it names a node of a canvas that was not read, saying what to read.
  */
-async function answerCanvasProposal(proposal: z.infer<typeof inputSchema>, context: ProposeCanvasContext, templates: readonly GenerationTemplate[]): Promise<ProposalAnswer> {
+async function answerCanvasProposal(proposal: z.infer<typeof inputSchema>, context: ProposeCanvasContext, templates: readonly GenerationTemplate[], atOnce = false): Promise<ProposalAnswer> {
   // Nodes already on the canvas are checked against the canvas as read; a throw is the model's failed call, which tells it what to read (inner#2039).
   const plan = planExisting(proposal, context.readCanvases ?? []);
   if (plan !== undefined && "reason" in plan) return { placed: false, reason: plan.reason };
@@ -878,13 +886,15 @@ async function answerCanvasProposal(proposal: z.infer<typeof inputSchema>, conte
   const urls = proposal.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material]));
   // A proposal with no material asks the ledger nothing.
   const materials = urls.length === 0 ? NO_MATERIAL : await materialFacts(context.studioId, urls);
-  return checkedAnswerFor(plan?.judged ?? proposal, materials, templates, (purpose) => resolveKeys({ studioId: context.studioId }, purpose), plan?.view);
+  return checkedAnswerFor(plan?.judged ?? proposal, materials, templates, (purpose) => resolveKeys({ studioId: context.studioId }, purpose), plan?.view, atOnce);
 }
 
 /** What the tool says of itself where it differs by who presses: the user, on a card, or nobody. */
 interface CanvasProposalWords {
   /** What proposing does. */
   what: string;
+  /** What it takes for something to go on the canvas. */
+  belongs: string;
   /** Material that is not an attachment. */
   saved: string;
   /** How a change to what is there is shown. */
@@ -902,6 +912,10 @@ const ON_A_CARD: CanvasProposalWords = {
     "the user asked for, as a card. The card has two buttons: Place puts the nodes on a canvas the user picks, " +
     "and Run puts them there and then generates every generation on it in upstream-to-downstream order. " +
     "Either way the nodes are there, configured and wired. ",
+  belongs:
+    "Something has to generate here: " +
+    "asked for words and nothing else, write them in your reply instead, " +
+    "where they read them and take them. ",
   saved: `a picture found on the web and saved with ${SAVE_IMAGE}`,
   changes:
     "The card then shows each change against what was there and has " +
@@ -922,6 +936,9 @@ const AT_ONCE: CanvasProposalWords = {
     "Put the canvas nodes for what the user asked for on a canvas, configured and wired. They are there as soon as " +
     "the check passes, for everyone in the Project, and with generate every generation runs in upstream-to-downstream " +
     "order, each result fed into the nodes that take it. ",
+  belongs:
+    "Words and files the user wants on the canvas go there as they are, with nothing generating; words they only " +
+    "asked to read go in your reply. ",
   saved: `a file of the Project's folder put in the Project with ${UPLOAD_FILE}`,
   changes: "What was there can be brought back by undoing your last step. ",
   priced:
@@ -942,9 +959,8 @@ function describeCanvasProposal(words: CanvasProposalWords, templates: readonly 
     "The canvas is where models are run and where the pieces of one job are " +
     "laid out in relation to each other. " +
     words.what +
-    "Something has to generate here: " +
-    "asked for words and nothing else, write them in your reply instead, " +
-    "where they read them and take them. Copy that is one part of a job the " +
+    words.belongs +
+    "Copy that is one part of a job the " +
     "canvas is doing goes with the rest, held with it in one group, rather " +
     "than half in your reply and half on the canvas. You decide the " +
     "shape: an empty node and a generation for a picture; the copy for the " +
@@ -1038,11 +1054,11 @@ export const putOnCanvas: Tool<z.infer<typeof localInputSchema>, ProposalAnswer,
   toModelOutput: async ({ input, output }) => ({
     type: "text",
     value: output.placed
-      ? [`It is on the canvas. ${input.generate ? "It is generating now, upstream first." : "Nothing is generating yet."}`, ...(await costLines(output))].join("\n")
+      ? [`It is on the canvas. ${input.generate && output.nodes.some((node) => node.role === "generate") ? "It is generating now, upstream first." : "Nothing is generating yet."}`, ...(await costLines(output))].join("\n")
       : `That was refused, so nothing is on the canvas. ${output.reason}`,
   }),
   execute: async ({ generate: _generate, space_id: spaceId, ...proposal }, { context }: { context: ProposeCanvasContext }): Promise<ProposalAnswer> => {
     const onExisting = proposal.nodes.some((node) => node.existing !== undefined);
-    return answerCanvasProposal({ ...proposal, ...(onExisting ? { space_id: spaceId } : {}) }, context, GENERATION_TEMPLATES);
+    return answerCanvasProposal({ ...proposal, ...(onExisting ? { space_id: spaceId } : {}) }, context, GENERATION_TEMPLATES, true);
   },
 });

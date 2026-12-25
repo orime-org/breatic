@@ -78,6 +78,16 @@ describe("proposing on a canvas from the user's computer", () => {
     expect(words).not.toMatch(/nothing is generating/i);
   });
 
+  it("puts words on the canvas with nothing generating, whatever generate says", async () => {
+    const words = (name: string): Record<string, unknown> => ({ role: "written", type: "text", name, prompt: [{ text: `${name}.` }] });
+    const scenes = { nodes: [words("Shop at night"), words("Platform at dawn")], edges: [], groupName: "Scenes", rationale: "Two scenes.", space_id: "c1" };
+    for (const generate of [false, true]) {
+      const said = await propose({ ...scenes, generate });
+      expect(said.answer).toMatchObject({ placed: true });
+      expect(said.words).toBe("It is on the canvas. Nothing is generating yet.");
+    }
+  });
+
   it("changes a node it has read, and is told to read one it has not", async () => {
     const change = { ...PROPOSAL, nodes: [{ role: "generate", type: "image", existing: "n-hero", prompt: [{ text: "A tired hero." }] }], space_id: "c1", generate: false };
     expect((await propose(change, [CANVAS])).answer.placed).toBe(true);
@@ -92,6 +102,11 @@ describe("proposing on a canvas from the user's computer", () => {
 });
 
 describe("what a local Agent reads about them", () => {
+  it("is not told that something has to generate on the canvas", () => {
+    expect(lent(PROPOSE_CANVAS_ACTION).description).not.toMatch(/something has to generate/i);
+    expect(buildToolSet([PROPOSE_CANVAS_ACTION], NO_TOOL_CONTEXT)[PROPOSE_CANVAS_ACTION]!.description).toMatch(/something has to generate/i);
+  });
+
   it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT])("%s speaks of no card to press and no picture tool it does not have", (name) => {
     const { description } = lent(name);
     expect(description).not.toMatch(/as a card|the card has|press the card|user presses|save_image/i);
