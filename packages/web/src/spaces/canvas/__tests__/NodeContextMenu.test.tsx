@@ -612,7 +612,7 @@ describe('NodeContextMenu — Replace (inner#2329)', () => {
     expect(screen.queryByTestId('node-menu-replace')).not.toBeInTheDocument();
   });
 
-  it('offers View VR image just above Annotations, to a reader too, and only with its handler (inner#1696)', () => {
+  it('offers View VR image just above Annotations, to someone who may only look too, and only with its handler (inner#1696)', () => {
     const onViewPanorama = vi.fn();
     const { unmount } = setup({ readOnly: true, onAnnotate: () => {}, onViewPanorama });
     expect(screen.getAllByRole('menuitem').map((item) => item.dataset.testid)).toEqual(['node-menu-view-panorama', 'node-menu-annotate']);
