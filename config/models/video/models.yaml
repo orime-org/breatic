@@ -473,7 +473,7 @@ models:
         sample_key: "camera-previews/minimax-h3/static-shot-640.mp4"
     tier: "recommended"
     description: "Top-rated, 2K from mixed refs"
-    guide: "The default for a final clip from references: the highest-rated model in the catalog, at the sharpest single-clip resolution any reference endpoint offers."
+    guide: "The default for a final clip from references: the highest-rated model in the catalog, at up to 2K."
     usage:
       strengths: "MiniMax describes H3 as understanding unified context across text, images, video and audio, generating video with native stereo sound up to 15 seconds at 2K. Voice, sound effects and music are jointly modelled, with native multi-shot modelling. A reference video can supply camera movement, cuts or rhythm, and MiniMax highlights V2V motion transfer."
       limits: "Up to 9 reference images across the image and style slots, 3 videos and 3 audios. Each video or audio clip is 2-15 s, at most 15 s per kind in total. Images must be 256-5760 px, aspect ratio 0.4-2.5. Output is 4-15 s at 768p or 2K. WaveSpeed needs an image or video; audio cannot be sent alone."
@@ -660,7 +660,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "30s from 20 mixed assets"
-    guide: "Mixes reference images, video clips and audio clips in one request for takes of 2 to 30 s, longer than the other reference models' shots."
+    guide: "Mixes reference images, video clips and audio clips in one request for a clip of 2 to 30 s."
     usage:
       strengths: "Freely combines reference images, videos and audio in one request and generates up to 30 s with audio. Alibaba says it replicates characters, props, audio, spatial layouts and styles from references, keeps facial features, hairstyle, clothing, accessories, logos and material details stable, and keeps voices consistent."
       limits: "Up to 10 images, 5 videos and 5 audio clips. Video and audio clips are 1 to 15 s each, at most 15 s in total per type. With video input, input plus output duration must not exceed 30 s; without it, 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
@@ -2333,7 +2333,7 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Native audio, 4K ladder, end frame"
-    guide: "The highest-fidelity short shot: 4K picture with synchronized audio in one pass."
+    guide: "A short clip from a frame, at up to 4K, with synchronized audio in one pass."
     usage:
       strengths: "Brings a still to life as video with synchronized native audio. First-and-last-frame mode generates continuous video between two frames, suited to complex camera orbits, zoom transitions and seamless loops. Renders on-screen text in sync with the visuals. Outputs up to 4K (1080p and 4K are upscaled)."
       limits: "First-and-last-frame interpolation supports 3 to 10 s. Aspect ratios 16:9 and 9:16 only. Negative prompts are not supported; write negatives into the prompt. Only English has been evaluated. Images with certain recognizable people are not supported; images containing minors cannot be uploaded in the EEA, Switzerland or the UK."
@@ -2462,7 +2462,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "2-30s, audio you can switch off"
-    guide: "Takes from a first frame, or first and last frames, of 2 to 30 s with audio you can switch off; longer than Gemini Omni's image shots."
+    guide: "A clip of 2 to 30 s from a first frame, or first and last frames, with audio you can switch off."
     usage:
       strengths: "Generates from a first frame, or from first and last frames, up to 30 s in one pass, with an audio track that can be turned off and natural multilingual voice output. Alibaba cites continuous, unbroken shots. Outputs 480P, 720P or 1080P; the adaptive ratio recommends a ratio from the input."
       limits: "First-frame and first-last modes take no audio or other reference inputs. Duration is an integer from 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
