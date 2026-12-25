@@ -231,10 +231,10 @@ describe("task_upstream_steps", () => {
     const [step] = await upstreamStepRepo.ensureSteps(taskId, [PLAN[0]]);
     await upstreamStepRepo.recordInline(step!.id, { description: "a cat" }, 0);
 
-    await upstreamStepRepo.markFailed(step!.id, "audio too short", { runDone: { credits: 2 } });
+    await upstreamStepRepo.markFailed(step!.id, "audio too short");
 
     const [row] = await upstreamStepRepo.listSteps(taskId);
-    expect(row).toMatchObject({ status: "failed", output: { description: "a cat", runDone: { credits: 2 }, error: "audio too short" } });
+    expect(row).toMatchObject({ status: "failed", output: { description: "a cat", error: "audio too short" } });
   });
 
   // Design 15.1: finishFailedRun calls this once the run settles; a done step

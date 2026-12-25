@@ -361,6 +361,8 @@ describe("one cell's send in a run asking for several results (inner#2037)", () 
     expect(deps.stepTickets).toHaveBeenCalledWith("task-1", "step-2");
     expect(cell.log).toEqual(["mark"]);
     expect(row.log).toEqual([]);
+    // Its cost is logged under the step it was sent on.
+    expect(h.produced.mock.calls[0]![3]).toEqual({ keyId: "row-media", llmKeyId: null, cell: 2 });
     expect(h.handOverCell).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       runEnd: { taskId: "task-1", streamRedis: "stream-redis" },
       taskType: "audio",

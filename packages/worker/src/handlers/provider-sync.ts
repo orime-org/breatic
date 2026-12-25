@@ -174,14 +174,14 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   const runEnd = runContextOf(task, getStreamRedis());
   const tool = miniToolRunOf(runEnd.toolId, runEnd.params)?.outputs;
   const outputCount = tool?.length ?? data.outputCount ?? 1;
-  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId }, data.feature, outputCount, tool);
+  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId, ...(step !== undefined && { cell: step.position }) }, data.feature, outputCount, tool);
   const waiter = { queue: "tasks" as const, jobId: data.parentJobId };
   if (step !== undefined) {
     await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, step, fact: produce.fact!, waiter });
     return { state: "answered" };
   }
   // A settled failure is on the row either way; the tasks job's re-entry replays its closing effects.
-  if ((await endOnOutputMismatch(runEnd, produce)) !== null) return { state: "answered" };
+  if ((await endOnOutputMismatch(runEnd, produce.result)) !== null) return { state: "answered" };
   await handOverReturned({
     runEnd,
     taskType: task.taskType,

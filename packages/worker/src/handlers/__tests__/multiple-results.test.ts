@@ -281,9 +281,9 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       Object.assign(step, { status: "done", output: { ...step.output, ...output } });
       h.world.log.push(`step:${step.position}:markDone`);
     },
-    markFailed: async (stepId: string, reason: string, output: Record<string, unknown> = {}) => {
+    markFailed: async (stepId: string, reason: string) => {
       const step = steps().find((s) => s.id === stepId)!;
-      Object.assign(step, { status: "failed", output: { ...step.output, ...output, error: reason } });
+      Object.assign(step, { status: "failed", output: { ...step.output, error: reason } });
       h.world.log.push(`step:${step.position}:markFailed`);
     },
     // The handover writes compare the step's pendingRun with the one the pickup holds, as the SQL does.
@@ -517,7 +517,10 @@ const historyRuns = (): Array<[unknown, unknown]> =>
 const resultSteps = (): typeof h.world.steps =>
   h.world.steps.filter((s) => s.taskId === TASK && s.output.type === "generationResult").sort((a, b) => a.position - b.position);
 
-/** What was logged as spent upstream on a run's calls no charge covers, in order. */
+/** What each call its vendor answered was logged as costing, in order. */
+const answeredCosts = (): unknown[] => h.logger.info.mock.calls.filter(([, message]) => message === "model_run_answered").map(([fields]) => fields);
+
+/** What each call that ended without an answer was logged as costing, in order. */
 const failedCosts = (): unknown[] => h.logger.warn.mock.calls.filter(([, message]) => message === "failed_run_costs").map(([fields]) => fields);
 
 /** Reset every double to a fresh running task. */
@@ -1170,21 +1173,23 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
   });
 });
 
-describe("what an answered call cost when its run or its result ends without a charge", () => {
+describe("what a call cost upstream, logged when its vendor answers", () => {
   const MODEL = "nano-banana-2";
-  /** Storage that fails before a grant is recorded. */
-  const noGrants = async (): Promise<never> => { throw new Error("grants not opened"); };
+  /** The line of a call that answered. */
+  const line = (credits: number, cell?: number): Record<string, unknown> => ({ taskId: TASK, ...(cell !== undefined && { cell }), model: MODEL, credits, pending: [] });
 
-  it.each([
-    ["its output is refused", async (store: OutputsToStore) => (await store.recordGrants([]), { state: "failed" })],
-    ["its grants cannot be opened", noGrants],
-  ])("logs a run of one when %s", async (_label, store) => {
+  it("logs a run of one, charged or not", async () => {
     answerCells({ 0: () => done(0, 1.5) });
-    h.storeOutputsAtIngest.mockImplementation(store);
+    await pickup(jobOf(1));
+    expect(billed()?.credits).toBe(1.5);
+    expect(answeredCosts()).toEqual([line(1.5)]);
 
+    freshWorld();
+    h.logger.info.mockClear();
+    answerCells({ 0: () => done(0, 1.5) });
+    h.storeOutputsAtIngest.mockRejectedValue(new Error("grants not opened"));
     expect(await pickup(jobOf(1))).toMatchObject({ returned: { failed: true } });
-
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }]);
+    expect(answeredCosts()).toEqual([line(1.5)]);
   });
 
   it("logs a mini-tool's run that made another number of outputs than it has nodes", async () => {
@@ -1192,50 +1197,56 @@ describe("what an answered call cost when its run or its result ends without a c
 
     expect(await pickup(jobOf(1, { source: "mini_tool", targetNodeIds: ["node-1", "node-2"] }))).toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
 
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }]);
+    expect(answeredCosts()).toEqual([line(1.5)]);
   });
 
-  it("logs a result whose grants could not be opened, beside one that is charged", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2) });
-    const store = h.storeOutputsAtIngest.getMockImplementation()!;
-    h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => ((arg.outputs[0] as { url: string }).url === vendorUrl(1) ? noGrants() : store(arg)));
-
-    await pickup(jobOf(2));
-
-    expect(billed()?.credits).toBe(1);
-    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
-  });
-
-  it("logs a failed result once, with the billing commit, however often the job is delivered again before it", async () => {
+  it("logs each result's call once, though one is refused by storage and the billing commit never lands", async () => {
     answerCells({ 0: () => done(0, 1), 1: () => done(1, 2) });
     const store = h.storeOutputsAtIngest.getMockImplementation()!;
     h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => ((arg.outputs[0] as { url: string }).url === vendorUrl(1) ? (await store(arg), { state: "failed" }) : store(arg)));
-    h.world.failBills = 2;
+    h.world.failBills = 3;
     const job = jobOf(2);
 
-    await expect(pickup(job)).rejects.toThrow("billing commit lost");
-    await expect(pickup(job)).rejects.toThrow("billing commit lost");
-    expect(failedCosts()).toEqual([]);
-    await pickup(job);
+    for (let i = 0; i < 3; i++) await expect(pickup(job)).rejects.toThrow("billing commit lost");
 
-    expect(billed()?.credits).toBe(1);
-    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
+    expect(answeredCosts()).toEqual([line(1, 0), line(2, 1)]);
+    expect(failedCosts()).toEqual([]);
   });
 
-  it("logs an answer whose bytes were lost with the process that held them, before the call is sent again", async () => {
-    const lost = { runDone: { outputs: [{ inline: true as const, contentType: "image/png" }], model: MODEL, servedBy: "reseller", credits: 1.5, pending: [], passedOverCosts: [] }, outputGrants: [] };
-    h.settleHandoverOutputs.mockResolvedValue("bytesLost");
-    h.world.row.result = { pendingRun: lost };
-    const settling = { runEnd: runContextOf(jobOf(1).data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, waiter: { queue: "tasks" as const, jobId: "job-1" }, pending: lost, countSyncResend: false };
+  it("names what is still to be billed", async () => {
+    const pending: Cost = { state: "pending", lookup: { upstream: "reseller", predictionId: "late" } };
+    answerCells({ 0: () => ({ ...done(0, 0), costs: [pending] }) });
 
-    expect(await settlePendingRun(settling)).toBe("resend");
-    h.world.steps.push({ id: "step-9", taskId: TASK, position: 1, kind: "generate", endpoint: "", itemIndex: null, status: "pending", predictionId: null, output: { type: "generationResult", pendingRun: lost }, inlineCostUsd: 0 });
-    const step = { id: "step-9", position: 1, output: {} };
-    expect(await settleCellPending({ ...settling, step })).toBe("resend");
-    // Another pickup took it over: that one logs it.
-    expect(await settleCellPending({ ...settling, step })).toBe("superseded");
+    await pickup(jobOf(1));
 
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }, { taskId: TASK, cell: 1, model: MODEL, credits: 1.5, pending: [] }]);
+    expect(answeredCosts()).toEqual([{ ...line(0), pending: [pending] }]);
+  });
+
+  it("logs what a call that is tried again had cost, on a run of one and on a result alike, each naming its model", async () => {
+    const lost: Cost = { state: "known", usd: 3, source: "billing" };
+    /** A throw a further attempt may get past, carrying what the call it lost had cost. */
+    const interrupted = (): Error => Object.assign(passingKeyFailure(), { costs: [lost] });
+
+    answerCells({ 0: (n) => (n === 0 ? interrupted() : done(0, 1)) });
+    await expect(pickup(jobOf(1))).rejects.toThrow();
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [lost] }]);
+
+    freshWorld();
+    h.logger.warn.mockClear();
+    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? interrupted() : done(1, 2)) });
+    const job = jobOf(2);
+    expect("slept" in (await pickup(job))).toBe(true);
+    await pickup(job);
+    expect(billed()?.credits).toBe(3);
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [lost] }]);
+  });
+
+  it("names the model of a call its vendor failed", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => vendorFailure(5) });
+
+    await pickup(jobOf(2));
+
+    expect(failedCosts()).toEqual([expect.objectContaining({ taskId: TASK, cell: 1, model: MODEL, costs: [expect.objectContaining({ usd: 5 })] })]);
   });
 });
 
@@ -1725,8 +1736,8 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ params: { resolution: "2k", route: { mode: "upstream", upstream: "wavespeed" } } });
   });
 
-  it("names the model the user picked in what the second call failed with, charges nothing and logs what the first cost", async () => {
-    answerCells({ 1: () => done(1, 2), 0: () => vendorFailure() });
+  it("names the model the user picked in what the second call failed with, charges nothing and logs what each cost under its own", async () => {
+    answerCells({ 1: () => done(1, 2), 0: () => vendorFailure(5) });
 
     const returned = await run(panorama(1));
 
@@ -1734,7 +1745,8 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ model: REPAIR, displayModel: MODEL });
     expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("displayModel");
     expect(billed()).toBeNull();
-    expect(h.logger.warn).toHaveBeenCalledWith({ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }, "failed_run_costs");
+    expect(answeredCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
+    expect(failedCosts()).toEqual([expect.objectContaining({ taskId: TASK, cell: 0, model: REPAIR })]);
   });
 
   it("fails without the second call when the first failed, and when its picture was refused", async () => {
@@ -1790,7 +1802,7 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(billed()).toEqual({ credits: 1.5, amounts: [1.5] });
   });
 
-  it("fails the result whose first call failed, under its own place, and logs nothing for the one that succeeded", async () => {
+  it("fails the result whose first call failed, under its own place", async () => {
     answerCells({ 2: () => done(2, 1), 3: () => vendorFailure(), 0: () => done(0, 0.5) });
 
     await run(panorama(2));
@@ -1799,30 +1811,6 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
       { index: 0, status: "done", output: storedOutput(0), credits: 1.5 },
       { index: 1, status: "failed", reason: VENDOR_REASON },
     ]);
-    expect(h.logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ cell: 0 }), "failed_run_costs");
-  });
-
-  it("logs what both calls cost once when the second's answer cannot be stored, whichever process failed it", async () => {
-    answerCells({ 1: () => done(1, 2), 0: () => done(0, 0.5) });
-    const store = h.storeOutputsAtIngest.getMockImplementation()!;
-    h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => (typeof arg.rollHalfWidth === "object" ? (await store(arg), { state: "failed" }) : store(arg)));
-    const both = [{ taskId: TASK, cell: 0, model: REPAIR, credits: 0.5, pending: [] }, { taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }];
-
-    expect(await run(panorama(1))).toMatchObject({ failed: true });
-    expect(failedCosts()).toEqual(both);
-
-    // Its provider-sync child failed the step before this pickup read it.
-    freshWorld();
-    h.logger.warn.mockClear();
-    answerCells({ 1: () => done(1, 2), 0: () => new SyncChildAdded("c0") });
-    const job = panorama(1);
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
-    const step = h.world.steps.find((one) => one.position === 0)!;
-    const fact = produced(TASK, REPAIR, done(0, 0.5) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
-    await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step, fact, waiter: { queue: "tasks", jobId: "job-1" } });
-    expect(failedCosts()).toEqual([]);
-    expect(await run(job)).toMatchObject({ failed: true });
-    expect(failedCosts()).toEqual(both);
   });
 
   it("records each call's usage under its own model and upstream on an account's keys", async () => {
