@@ -65,6 +65,26 @@ it("opens a page that crashed or could not be loaded again, once, and ends its r
   expect(gone).toHaveBeenCalledOnce();
 });
 
+it("opens no page while the app is quitting, and opens one again when the user stays", () => {
+  host.quitting(true);
+  host.hostFor("a");
+  expect(opened).toHaveLength(0);
+  host.quitting(false);
+  expect(opened).toHaveLength(1);
+  // The quit closed the page, and then the user chose Stay.
+  opened[0]!.lose();
+  host.quitting(true);
+  opened[0]!.destroy();
+  waits.shift()!();
+  expect(opened).toHaveLength(1);
+  host.quitting(false);
+  expect(opened).toHaveLength(2);
+  expect(host.window()).toBe(opened[1]);
+  // A window kept open without a quit leaves the page alone.
+  host.quitting(false);
+  expect(opened).toHaveLength(2);
+});
+
 it("does not open a lost page again for someone who has signed out", () => {
   host.hostFor("a");
   opened[0]!.lose();

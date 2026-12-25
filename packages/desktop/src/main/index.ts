@@ -22,7 +22,7 @@ import { BUILD } from "@desktop/main/build-info.js";
 import { appImageDesktopEntry, findDeepLink } from "@desktop/main/deep-link.js";
 import { createDownloads, downloadIpcHandlers, type DockWindow, type Downloads } from "@desktop/main/downloads.js";
 import { desktopSentryOptions, keepsIntegration, scrubBreadcrumb, scrubEvent } from "@desktop/main/error-monitoring.js";
-import { startLocalAgents } from "@desktop/main/local-agents/client.js";
+import { startLocalAgents, type LocalAgents } from "@desktop/main/local-agents/client.js";
 import { createLogger } from "@desktop/main/logger.js";
 import { buildDockMenuTemplate, buildMenuTemplate } from "@desktop/main/menu.js";
 import { appCommandDirection, decideNavigation, decideWindowOpen, stepHistory } from "@desktop/main/navigation.js";
@@ -103,8 +103,8 @@ let firstShown = false;
 const stayListeners = new Map<WebContents, () => void>();
 /** This run's downloads; set in start(), once the server is known. */
 let downloads: Downloads | null = null;
-/** Ends the programs of local Agents and closes their hidden page; set in start(). */
-let endLocalAgents: (() => void) | null = null;
+/** The local Agents of this computer; set in start(). */
+let localAgents: LocalAgents | null = null;
 /** Asks before a quit would cancel running downloads (design 7.3.1). */
 const quitGuard = createQuitGuard({ platform: process.platform, running: () => downloads?.running() ?? 0, ask: askToQuitWithDownloads });
 /** A packaged build with an update feed: electron-builder wrote app-update.yml beside the app. */
@@ -144,9 +144,12 @@ app.on("activate", () => showSomeWindow());
 // without this event); during Restart now the updater quits instead.
 app.on("window-all-closed", lastWindowClosed);
 
-app.on("will-quit", () => endLocalAgents?.());
+app.on("will-quit", () => localAgents?.end());
 
-app.on("before-quit", (event) => quitGuard.beforeQuit(event, () => app.quit()));
+app.on("before-quit", (event) => {
+  quitGuard.beforeQuit(event, () => app.quit());
+  if (!event.defaultPrevented) localAgents?.quitting(true);
+});
 
 app.on("web-contents-created", (_event, contents) => attachPolicies(contents));
 
@@ -183,7 +186,7 @@ function start(): void {
   const tracked = downloads;
   session.defaultSession.on("will-download", (_event, item) => tracked.track(item));
   registerIpc(tracked);
-  endLocalAgents = startLocalAgents({
+  localAgents = startLocalAgents({
     brand: BRAND, serverOrigin, fromServer,
     webPreferences: APP_WEB_PREFERENCES,
     appWindows: () => appWindows.filter((window) => !window.isDestroyed()),
@@ -479,7 +482,7 @@ async function closeAllWindows(): Promise<boolean> {
     });
     if (!closed) return false;
   }
-  endLocalAgents?.();
+  localAgents?.end();
   return true;
 }
 
@@ -655,6 +658,7 @@ function attachPolicies(contents: WebContents): void {
     if (choice === 0) event.preventDefault();
     else {
       quitGuard.stayed(owner);
+      localAgents?.quitting(false);
       stayListeners.get(contents)?.();
     }
   });

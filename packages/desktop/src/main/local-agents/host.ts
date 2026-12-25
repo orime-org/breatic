@@ -28,6 +28,12 @@ export interface HostDeps<W extends HostWindow> {
 export interface Host<W extends HostWindow> {
   /** Open it for a user; null closes it. */
   hostFor(userId: string | null): void;
+  /**
+   * The app began to quit, or the user kept it running after all. A quit closes
+   * the windows there are when it begins, so one opened later would keep the
+   * app running unseen.
+   */
+  quitting(on: boolean): void;
   window(): W | null;
 }
 
@@ -42,6 +48,7 @@ const AGAIN_MS = 10_000;
 export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
   let user: string | null = null;
   let window: W | null = null;
+  let quitting = false;
 
   /** Close the page, and end what it runs. */
   const close = (): void => {
@@ -51,8 +58,9 @@ export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
     if (!closing.isDestroyed()) closing.destroy();
     deps.gone();
   };
-  /** Open the page; one that is lost is opened again after a while. */
+  /** Open the page, unless the app is quitting; one that is lost is opened again after a while. */
   const open = (): void => {
+    if (quitting) return;
     const opened = deps.open();
     window = opened;
     let lost = false;
@@ -76,6 +84,13 @@ export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
       user = userId;
       close();
       if (userId !== null) open();
+    },
+    quitting: (on) => {
+      if (on === quitting) return;
+      quitting = on;
+      if (on || user === null) return;
+      close();
+      open();
     },
     window: () => (window && !window.isDestroyed() ? window : null),
   };

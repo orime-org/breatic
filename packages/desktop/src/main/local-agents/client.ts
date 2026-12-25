@@ -6,7 +6,7 @@
  * tool server, the hidden page and the IPC channels together on Electron.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, shell, type IpcMainInvokeEvent, type WebPreferences } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, session, shell, type IpcMainInvokeEvent, type WebPreferences } from "electron";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { httpRequest } from "@breatic/shared";
@@ -31,6 +31,14 @@ export interface LocalAgentsOptions {
   fromServer(event: IpcMainInvokeEvent): boolean;
   appWindows(): readonly BrowserWindow[];
   log(err: unknown, what: string): void;
+}
+
+/** Local Agents, as the client's own life moves them. */
+export interface LocalAgents {
+  /** The app began to quit, or the user kept it running after all. */
+  quitting(on: boolean): void;
+  /** Ends every program and closes the hidden page. */
+  end(): void;
 }
 
 /** The hidden page's window. */
@@ -78,9 +86,9 @@ async function fillFileInput(browser: BrowserWindow, inputId: string, path: stri
 /**
  * Start local Agents: their channels answer from here on.
  * @param options - What they need of the client.
- * @returns Ends every program and closes the hidden page.
+ * @returns What the client tells them.
  */
-export function startLocalAgents(options: LocalAgentsOptions): () => void {
+export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
   const { brand, log } = options;
   const who = { name: brand.id, title: brand.productName, version: app.getVersion() };
   const store = openStore(join(app.getPath("userData"), "local-agents.json"));
@@ -134,7 +142,11 @@ export function startLocalAgents(options: LocalAgentsOptions): () => void {
       return filePaths[0] ?? null;
     },
     openPath: (path) => shell.openPath(path),
-    hostFor: (userId) => host.hostFor(userId),
+    hostFor: (userId) => {
+      // Opening the page while the app quits can lose a sign-in Chromium has not written to disk yet.
+      void session.defaultSession.cookies.flushStore();
+      host.hostFor(userId);
+    },
     fillFileInput: async (inputId, path) => {
       const page = host.window();
       if (page) await fillFileInput(page.browser, inputId, path);
@@ -152,10 +164,13 @@ export function startLocalAgents(options: LocalAgentsOptions): () => void {
       }
     });
   }
-  return () => {
-    host.hostFor(null);
-    runs.stopAll();
-    programs.close();
-    tools.close();
+  return {
+    quitting: (on) => host.quitting(on),
+    end: () => {
+      host.hostFor(null);
+      runs.stopAll();
+      programs.close();
+      tools.close();
+    },
   };
 }

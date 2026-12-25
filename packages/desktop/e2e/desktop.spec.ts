@@ -26,6 +26,8 @@ import { _electron as electron, chromium, expect, request, test, type ElectronAp
 
 const SERVER = process.env.BREATIC_E2E_SERVER ?? "http://localhost:8100";
 const MAIN = join(import.meta.dirname, "..", "dist", "main", "index.cjs");
+/** The page local Agents run in, in a window that is never shown. */
+const HIDDEN_PAGE = "/desktop/agent-host";
 /** Where the e2e build sends its error reports (the DSN in package.json's test:e2e). */
 const SENTRY_PORT = 47_999;
 
@@ -87,17 +89,18 @@ function launchEnv(): Record<string, string> {
  * @returns The page.
  */
 async function windowWhere(app: ElectronApplication, match: (url: string) => boolean): Promise<Page> {
-  await expect.poll(() => app.windows().some((w) => match(w.url())), { timeout: 30_000 }).toBe(true);
-  return app.windows().find((w) => match(w.url()))!;
+  const found = (): Page | undefined => app.windows().find((w) => match(w.url()) && !w.url().endsWith(HIDDEN_PAGE));
+  await expect.poll(() => found() !== undefined, { timeout: 30_000 }).toBe(true);
+  return found()!;
 }
 
 /**
- * The app's windows, the splash left out.
+ * The app's windows, the splash and the hidden page of local Agents left out.
  * @param app - The running app.
  * @returns The pages.
  */
 function appWindows(app: ElectronApplication): Page[] {
-  return app.windows().filter((window) => !window.url().startsWith("file:"));
+  return app.windows().filter((window) => !window.url().startsWith("file:") && !window.url().endsWith(HIDDEN_PAGE));
 }
 
 /**
@@ -254,7 +257,7 @@ test("New Window opens another signed-in window on the Studio at once, from the 
     items.find((item) => item.label === "New Window")?.click();
   });
   // On screen as soon as it exists, before its page has loaded.
-  const visibleAtCreation = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every((window) => window.isVisible()));
+  const visibleAtCreation = await app.evaluate(({ BrowserWindow }, hidden) => BrowserWindow.getAllWindows().every((window) => window.isVisible() || window.webContents.getURL().endsWith(hidden)), HIDDEN_PAGE);
   expect(visibleAtCreation).toBe(true);
   await expect.poll(() => appWindows(app).length).toBe(2);
   for (const window of appWindows(app)) await expect(window).toHaveURL(/\/studio/, { timeout: 30_000 });
