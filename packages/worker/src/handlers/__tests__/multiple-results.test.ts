@@ -59,6 +59,8 @@ const h = vi.hoisted(() => {
     stepSeq: 0,
     /** The cell whose `markDone` throws, or null when none does. */
     failMarkDoneAt: null as number | null,
+    /** How many billing commits fail before one lands. */
+    failBills: 0,
   };
   const isPlain = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date);
@@ -134,6 +136,7 @@ const h = vi.hoisted(() => {
     abandonedCosts,
     runModelTask: vi.fn(),
     storeOutputsAtIngest: vi.fn(),
+    settleHandoverOutputs: vi.fn(),
     moveToDelayed: vi.fn(async () => undefined),
     moveToWaitingChildren: vi.fn(async () => true),
     settleTaskForNode: vi.fn(async () => ({ landed: true })),
@@ -162,6 +165,7 @@ vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => 
 vi.mock("@worker/handlers/aigc/store-outputs.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   storeOutputsAtIngest: h.storeOutputsAtIngest,
+  settleHandoverOutputs: h.settleHandoverOutputs,
 }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -215,6 +219,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       return true;
     },
     markCompletedAndBill: async (_id: string, result: Record<string, unknown>, credits: number, durationMs: number, charge: { amount: number } | null) => {
+      if (h.world.failBills > 0) throw new Error(`billing commit lost, ${h.world.failBills--} to go`);
       if (row().billedAt !== null) return false;
       h.world.log.push("markCompletedAndBill");
       Object.assign(row(), { status: "completed", result: structuredClone(result), billedAt: new Date(NOW), billedCredits: credits, durationMs });
@@ -276,9 +281,9 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       Object.assign(step, { status: "done", output: { ...step.output, ...output } });
       h.world.log.push(`step:${step.position}:markDone`);
     },
-    markFailed: async (stepId: string, reason: string) => {
+    markFailed: async (stepId: string, reason: string, output: Record<string, unknown> = {}) => {
       const step = steps().find((s) => s.id === stepId)!;
-      Object.assign(step, { status: "failed", output: { ...step.output, error: reason } });
+      Object.assign(step, { status: "failed", output: { ...step.output, ...output, error: reason } });
       h.world.log.push(`step:${step.position}:markFailed`);
     },
     // The handover writes compare the step's pendingRun with the one the pickup holds, as the SQL does.
@@ -362,7 +367,7 @@ import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
-import { handOverCell, produced, runContextOf, runTask } from "@worker/handlers/dispatch.js";
+import { handOverCell, produced, runContextOf, runTask, settleCellPending, settlePendingRun } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
@@ -512,6 +517,9 @@ const historyRuns = (): Array<[unknown, unknown]> =>
 const resultSteps = (): typeof h.world.steps =>
   h.world.steps.filter((s) => s.taskId === TASK && s.output.type === "generationResult").sort((a, b) => a.position - b.position);
 
+/** What was logged as spent upstream on a run's calls no charge covers, in order. */
+const failedCosts = (): unknown[] => h.logger.warn.mock.calls.filter(([, message]) => message === "failed_run_costs").map(([fields]) => fields);
+
 /** Reset every double to a fresh running task. */
 function freshWorld(): void {
   h.world.row = {
@@ -536,6 +544,7 @@ function freshWorld(): void {
   h.world.requests.length = 0;
   h.world.stepSeq = 0;
   h.world.failMarkDoneAt = null;
+  h.world.failBills = 0;
   storage.mode = "stored";
 }
 
@@ -1161,6 +1170,75 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
   });
 });
 
+describe("what an answered call cost when its run or its result ends without a charge", () => {
+  const MODEL = "nano-banana-2";
+  /** Storage that fails before a grant is recorded. */
+  const noGrants = async (): Promise<never> => { throw new Error("grants not opened"); };
+
+  it.each([
+    ["its output is refused", async (store: OutputsToStore) => (await store.recordGrants([]), { state: "failed" })],
+    ["its grants cannot be opened", noGrants],
+  ])("logs a run of one when %s", async (_label, store) => {
+    answerCells({ 0: () => done(0, 1.5) });
+    h.storeOutputsAtIngest.mockImplementation(store);
+
+    expect(await pickup(jobOf(1))).toMatchObject({ returned: { failed: true } });
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }]);
+  });
+
+  it("logs a mini-tool's run that made another number of outputs than it has nodes", async () => {
+    answerCells({ 0: () => done(0, 1.5) });
+
+    expect(await pickup(jobOf(1, { source: "mini_tool", targetNodeIds: ["node-1", "node-2"] }))).toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }]);
+  });
+
+  it("logs a result whose grants could not be opened, beside one that is charged", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2) });
+    const store = h.storeOutputsAtIngest.getMockImplementation()!;
+    h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => ((arg.outputs[0] as { url: string }).url === vendorUrl(1) ? noGrants() : store(arg)));
+
+    await pickup(jobOf(2));
+
+    expect(billed()?.credits).toBe(1);
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
+  });
+
+  it("logs a failed result once, with the billing commit, however often the job is delivered again before it", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2) });
+    const store = h.storeOutputsAtIngest.getMockImplementation()!;
+    h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => ((arg.outputs[0] as { url: string }).url === vendorUrl(1) ? (await store(arg), { state: "failed" }) : store(arg)));
+    h.world.failBills = 2;
+    const job = jobOf(2);
+
+    await expect(pickup(job)).rejects.toThrow("billing commit lost");
+    await expect(pickup(job)).rejects.toThrow("billing commit lost");
+    expect(failedCosts()).toEqual([]);
+    await pickup(job);
+
+    expect(billed()?.credits).toBe(1);
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
+  });
+
+  it("logs an answer whose bytes were lost with the process that held them, before the call is sent again", async () => {
+    const lost = { runDone: { outputs: [{ inline: true as const, contentType: "image/png" }], model: MODEL, servedBy: "reseller", credits: 1.5, pending: [], passedOverCosts: [] }, outputGrants: [] };
+    h.settleHandoverOutputs.mockResolvedValue("bytesLost");
+    h.world.row.result = { pendingRun: lost };
+    const settling = { runEnd: runContextOf(jobOf(1).data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, waiter: { queue: "tasks" as const, jobId: "job-1" }, pending: lost, countSyncResend: false };
+
+    expect(await settlePendingRun(settling)).toBe("resend");
+    h.world.steps.push({ id: "step-9", taskId: TASK, position: 1, kind: "generate", endpoint: "", itemIndex: null, status: "pending", predictionId: null, output: { type: "generationResult", pendingRun: lost }, inlineCostUsd: 0 });
+    const step = { id: "step-9", position: 1, output: {} };
+    expect(await settleCellPending({ ...settling, step })).toBe("resend");
+    // Another pickup took it over: that one logs it.
+    expect(await settleCellPending({ ...settling, step })).toBe("superseded");
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, credits: 1.5, pending: [] }, { taskId: TASK, cell: 1, model: MODEL, credits: 1.5, pending: [] }]);
+  });
+});
+
 describe("one cell's step write failing", () => {
   it("lets every other cell's request settle before the pickup rejects", async () => {
     h.world.failMarkDoneAt = 0;
@@ -1656,7 +1734,7 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ model: REPAIR, displayModel: MODEL });
     expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("displayModel");
     expect(billed()).toBeNull();
-    expect(h.logger.warn).toHaveBeenCalledWith({ taskId: TASK, cell: 0, credits: 2, pending: [] }, "failed_run_costs");
+    expect(h.logger.warn).toHaveBeenCalledWith({ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }, "failed_run_costs");
   });
 
   it("fails without the second call when the first failed, and when its picture was refused", async () => {
@@ -1725,14 +1803,13 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
   });
 
   it("logs what both calls cost once when the second's answer cannot be stored, whichever process failed it", async () => {
-    const costs = (): unknown[] => h.logger.warn.mock.calls.filter(([, message]) => message === "failed_run_costs").map(([fields]) => fields);
     answerCells({ 1: () => done(1, 2), 0: () => done(0, 0.5) });
     const store = h.storeOutputsAtIngest.getMockImplementation()!;
     h.storeOutputsAtIngest.mockImplementation(async (arg: OutputsToStore) => (typeof arg.rollHalfWidth === "object" ? (await store(arg), { state: "failed" }) : store(arg)));
-    const both = [{ taskId: TASK, cell: 0, credits: 0.5, pending: [] }, { taskId: TASK, cell: 0, credits: 2, pending: [] }];
+    const both = [{ taskId: TASK, cell: 0, model: REPAIR, credits: 0.5, pending: [] }, { taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }];
 
     expect(await run(panorama(1))).toMatchObject({ failed: true });
-    expect(costs()).toEqual(both);
+    expect(failedCosts()).toEqual(both);
 
     // Its provider-sync child failed the step before this pickup read it.
     freshWorld();
@@ -1743,9 +1820,9 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     const step = h.world.steps.find((one) => one.position === 0)!;
     const fact = produced(TASK, REPAIR, done(0, 0.5) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
     await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step, fact, waiter: { queue: "tasks", jobId: "job-1" } });
-    expect(costs()).toEqual([]);
+    expect(failedCosts()).toEqual([]);
     expect(await run(job)).toMatchObject({ failed: true });
-    expect(costs()).toEqual(both);
+    expect(failedCosts()).toEqual(both);
   });
 
   it("records each call's usage under its own model and upstream on an account's keys", async () => {

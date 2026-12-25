@@ -1036,7 +1036,7 @@ async function runTaskBody(
   // Provider and container paths collapse here so the rest of runTask works
   // with a single `{outputs:[{url,cover_url?,extra?}], extras}` view.
   const unified = toUnifiedOutputs(run.result);
-  const mismatch = await endOnOutputMismatch(runEnd, run.result);
+  const mismatch = await endOnOutputMismatch(runEnd, run);
   if (mismatch !== null) return mismatch;
 
   // ─── Point of no return: record that the provider has returned ───
@@ -1063,7 +1063,7 @@ async function runTaskBody(
   try {
     persistedOutputs = await persistOutputs(unified.outputs, { projectId });
   } catch (err) {
-    return await failStorage(runEnd, deadlineAt, err);
+    return await failStorage(runEnd, deadlineAt, err, unchargedRun(runEnd, run));
   }
   return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
 }
@@ -1179,7 +1179,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
 
   const ended = standings as Exclude<CellStanding, { state: "waiting" | "children" }>[];
-  await logFailedCellCosts(taskId, ended, requests);
+  const uncharged = await failedCellCalls(taskId, ended, requests);
   // Request p's results fill cells p * perRun onwards, in order; the cells it returned no result for fail, and its
   // cost is shared by the cells that got one (inner#2370).
   const { perRun } = cells;
@@ -1199,7 +1199,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     const failed = ended as Extract<CellStanding, { state: "failed" }>[];
     const reason = failed[0]?.reason ?? ("internal" satisfies TaskFailureReason);
     const expired = failed.every((cell) => cell.reason === new DeadlinePassed().message);
-    await finishFailedRun({ ...runEnd, errorMessage: reason, settles: true, outcome: expired ? "expired" : "failed" });
+    await finishFailedRun({ ...runEnd, errorMessage: reason, settles: true, outcome: expired ? "expired" : "failed", uncharged });
     return { failed: true, reason };
   }
   // The run is billed as one: the successful cells' costs together, rounded once, and only theirs.
@@ -1228,27 +1228,47 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     run,
     extras: { model: first.runDone.model ?? model, ...(several && { cells: stored }) },
     outputs: stored.flatMap((cell) => (cell.status === "done" ? [cell.output] : [])),
+    uncharged,
   });
 }
 
+/** A call the vendor answered and no charge covers: the run it belongs to, or its cell, ended without a result. */
+interface UnchargedCall {
+  /** Its step's position, on a run of several steps, as the log of a call that failed names it. */
+  cell?: number;
+  model: string | undefined;
+  credits: number;
+  pending: RunProduce["pending"];
+}
+
 /**
- * Log what each failed cell's answered calls cost, on the pickup the run ends on: a call that failed logged its own
- * (`cellFailure`), while one the vendor answered holds its cost on its step, whichever process then failed the cell.
+ * Log what answered calls no charge covers cost, once nothing can end them another way.
+ * @param taskId - The task.
+ * @param calls - The calls; one that cost nothing is left out.
+ */
+function logUncharged(taskId: string, calls: readonly UnchargedCall[]): void {
+  for (const { cell, model, credits, pending } of calls) {
+    if (credits > 0 || pending.length > 0) logger.warn({ taskId, ...(cell !== undefined && { cell }), model, credits, pending }, "failed_run_costs");
+  }
+}
+
+/**
+ * The calls of a run's failed cells that the vendor answered: a call that failed logged its own cost (`cellFailure`),
+ * while one that was answered holds it on its step, whichever process then failed the cell.
  * @param taskId - The task.
  * @param ended - Every cell's outcome.
  * @param requests - How many result steps the run has; a cell's first call sits that many places after its own.
+ * @returns The calls, in the order of their steps.
  * @throws {Error} When the steps cannot be read.
  */
-async function logFailedCellCosts(taskId: string, ended: readonly CellStanding[], requests: number): Promise<void> {
+async function failedCellCalls(taskId: string, ended: readonly CellStanding[], requests: number): Promise<UnchargedCall[]> {
   const failed = new Set(ended.flatMap((cell) => (cell.state === "failed" ? [cell.index] : [])));
-  if (failed.size === 0) return;
-  for (const step of await upstreamStepRepo.listSteps(taskId)) {
-    const cell = step.position % requests;
-    const output = step.output as CellOutput;
-    const answered = output.runDone ?? output.pendingRun?.runDone;
-    if (step.output.type !== RESULT_STEP || !failed.has(cell) || answered === undefined) continue;
-    logger.warn({ taskId, cell, credits: answered.credits, pending: answered.pending }, "failed_run_costs");
-  }
+  if (failed.size === 0) return [];
+  return (await upstreamStepRepo.listSteps(taskId)).flatMap(({ position, output }) => {
+    const { runDone } = output as CellOutput;
+    if (output.type !== RESULT_STEP || !failed.has(position % requests) || runDone === undefined) return [];
+    return [{ cell: position, model: runDone.model, credits: runDone.credits, pending: runDone.pending }];
+  });
 }
 
 /**
@@ -1393,12 +1413,13 @@ interface CellHandover {
  * End one cell as failed, with no charge.
  * @param step - The cell's result step.
  * @param deadlineAt - The task's deadline.
+ * @param runDone - The cell's vendor-returned fact, kept on the step for what it cost.
  * @returns The cell's standing.
  * @throws {Error} When the step write fails.
  */
-async function storageFailedCell(step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number): Promise<CellStanding> {
+async function storageFailedCell(step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number, runDone: RunDone): Promise<CellStanding> {
   const reason = failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason);
-  await upstreamStepRepo.markFailed(step.id, reason);
+  await upstreamStepRepo.markFailed(step.id, reason, { runDone });
   return { state: "failed", index: step.position, reason };
 }
 
@@ -1418,7 +1439,7 @@ async function cellStandingOf(taskId: string, step: Pick<upstreamStepRepo.Upstre
   const [storedOutput, ...storedMore] = standing.state === "stored" ? standing.outputs : [];
   if (storedOutput === undefined) {
     logger.error({ taskId, cell: step.position }, "persist_failed_no_charge");
-    return await storageFailedCell(step, deadlineAt);
+    return await storageFailedCell(step, deadlineAt, runDone);
   }
   // A draft's reference stays on its own result's step, where a final of that result reads it (inner#2410).
   await upstreamStepRepo.markDone(step.id, {
@@ -1447,7 +1468,7 @@ async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
     });
   } catch (err) {
     logger.error({ err, taskId: runEnd.taskId, cell: step.position }, "persist_failed_no_charge");
-    return await storageFailedCell(step, deadlineAt);
+    return await storageFailedCell(step, deadlineAt, runDone);
   }
   return await cellStandingOf(runEnd.taskId, step, deadlineAt, runDone, standing);
 }
@@ -1489,7 +1510,7 @@ export async function handOverCell(returned: {
     const { held } = handover;
     if (held !== null && !(await upstreamStepRepo.holdsStepPendingRun(taskId, step.id, held))) return superseded;
     logger.error({ err, taskId, cell: step.position }, "persist_failed_no_charge");
-    return await storageFailedCell(step, deadlineAt);
+    return await storageFailedCell(step, deadlineAt, fact.runDone);
   };
   let standing: OutputsStanding;
   try {
@@ -1548,7 +1569,9 @@ export async function settleCellPending(settling: {
   if (reach === "bytesLost") {
     logger.warn({ taskId, cell: step.position }, "aigc_handover_bytes_lost_resending");
     await voidOutputGrants(pending.outputGrants);
-    return (await upstreamStepRepo.dropStepPendingRun(taskId, step.id, pending, countSyncResend)) ? "resend" : "superseded";
+    if (!(await upstreamStepRepo.dropStepPendingRun(taskId, step.id, pending, countSyncResend))) return "superseded";
+    logUncharged(taskId, [{ ...pending.runDone, cell: step.position }]);
+    return "resend";
   }
   return (await upstreamStepRepo.promoteStepPendingRun(taskId, step.id, pending)) ? "done" : "superseded";
 }
@@ -1623,12 +1646,23 @@ interface OutputsHandover {
 type Handover = { ended: Record<string, unknown> } | { standing: Exclude<OutputsStanding, { state: "failed" }> };
 
 /**
+ * What a run of one that ends without its result cost.
+ * @param runEnd - The run.
+ * @param run - What it produced and cost.
+ * @returns Its call.
+ */
+function unchargedRun(runEnd: RunContext, run: RunProduce): UnchargedCall {
+  return { model: (run.result.model as string | undefined) ?? runEnd.model, credits: run.credits, pending: run.pending };
+}
+
+/**
  * End a mini-tool run whose outputs do not match its nodes, before anything is recorded of it.
  * @param runEnd - The run.
- * @param result - What the run produced.
+ * @param run - What the run produced and cost.
  * @returns The failure marker once the run is settled failed, or null when the outputs match.
  */
-export async function endOnOutputMismatch(runEnd: RunContext, result: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+export async function endOnOutputMismatch(runEnd: RunContext, run: RunProduce): Promise<Record<string, unknown> | null> {
+  const { result } = run;
   const { taskId, source, toolId, nodeIds } = runEnd;
   const outputs = toUnifiedOutputs(result).outputs;
   // A node a run matched by track left without an output counts as answered; a run that answered none still fails whole.
@@ -1640,6 +1674,7 @@ export async function endOnOutputMismatch(runEnd: RunContext, result: Record<str
     ...runEnd,
     errorMessage: "no_result" satisfies TaskFailureReason,
     settles: true,
+    uncharged: [unchargedRun(runEnd, run)],
   });
   return { failed: true, reason: "output_count_mismatch" };
 }
@@ -1713,7 +1748,7 @@ export async function handOverReturned(returned: {
   const failed = async (err: unknown): Promise<Handover> => {
     const { held } = handover;
     if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held))) return { ended: { superseded: true } };
-    return { ended: await failStorage(runEnd, deadlineAt, err) };
+    return { ended: await failStorage(runEnd, deadlineAt, err, fact.runDone) };
   };
   let standing: OutputsStanding;
   try {
@@ -1812,7 +1847,9 @@ export async function settlePendingRun(settling: {
   if (reach === "bytesLost") {
     logger.warn({ taskId }, "aigc_handover_bytes_lost_resending");
     await voidOutputGrants(pending.outputGrants);
-    return (await taskRepo.dropPendingRun(taskId, pending, countSyncResend)) ? "resend" : "superseded";
+    if (!(await taskRepo.dropPendingRun(taskId, pending, countSyncResend))) return "superseded";
+    logUncharged(taskId, [pending.runDone]);
+    return "resend";
   }
   if (!(await taskRepo.promotePendingRun(taskId, pending))) return "superseded";
   await recordReturned(taskId, pending.runDone);
@@ -1835,9 +1872,9 @@ async function standOutputs(handover: OutputsHandover): Promise<Handover> {
       recordGrants: (outputGrants) => taskRepo.mergeResult(runEnd.taskId, { outputGrants }),
     });
   } catch (err) {
-    return { ended: await failStorage(runEnd, deadlineAt, err) };
+    return { ended: await failStorage(runEnd, deadlineAt, err, runDone) };
   }
-  if (standing.state === "failed") return { ended: await failStorage(runEnd, deadlineAt, undefined) };
+  if (standing.state === "failed") return { ended: await failStorage(runEnd, deadlineAt, undefined, runDone) };
   return { standing };
 }
 
@@ -1907,9 +1944,10 @@ export function runDoneOf(result: unknown): RunDone | null {
  * @param runEnd - The run.
  * @param deadlineAt - Its deadline.
  * @param err - What broke, when something threw.
+ * @param answered - The call whose outputs they are.
  * @returns The failure marker.
  */
-async function failStorage(runEnd: RunContext, deadlineAt: number, err: unknown): Promise<Record<string, unknown>> {
+async function failStorage(runEnd: RunContext, deadlineAt: number, err: unknown, answered: UnchargedCall): Promise<Record<string, unknown>> {
   logger.error({ err, taskId: runEnd.taskId }, "persist_failed_no_charge");
   const expired = failureOutcome(deadlineAt) === "expired";
   await finishFailedRun({
@@ -1923,6 +1961,7 @@ async function failStorage(runEnd: RunContext, deadlineAt: number, err: unknown)
       : ("internal" satisfies TaskFailureReason),
     settles: true,
     outcome: expired ? "expired" : "failed",
+    uncharged: [answered],
   });
   // Returned, not thrown: the queue must not retry what is never charged.
   return { failed: true, reason: "persist_failed" };
@@ -1939,6 +1978,8 @@ interface StoredRun {
   /** What the run reported beside its outputs: its model, its notice. */
   extras: Record<string, unknown>;
   outputs: PersistedOutput[];
+  /** The answered calls of its failed cells, logged by the attempt that completes the task. */
+  uncharged?: readonly UnchargedCall[];
 }
 
 /**
@@ -1951,7 +1992,7 @@ interface StoredRun {
 async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> {
   const { job, token, runEnd, taskType, run, extras } = stored;
   const { taskId, userId, projectId } = runEnd;
-  const persistedOutputs = stored.outputs;
+  const { outputs: persistedOutputs, uncharged = [] } = stored;
   // Canonical result dict stored on the task row — mirrors the unified
   // outputs schema so downstream consumers (history, audits) see one shape.
   const result: Record<string, unknown> = {
@@ -2011,6 +2052,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
     await creditHoldService.extendHold(taskId, holdUntil(wait, now));
+    if (wasFirst) logUncharged(taskId, uncharged);
     if (wasFirst) await reportFirstGeneration({ taskId, taskType, userId, projectId });
     if (wasFirst) await recordGenerationUsage(runEnd, run, usedModel, servedBy);
     await deliver(runEnd, taskType, { ...delivery, billingPending: true });
@@ -2034,6 +2076,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     provider: servedBy,
     releaseHold: taskId,
   });
+  if (wasFirst) logUncharged(taskId, uncharged);
   if (wasFirst) await reportFirstGeneration({ taskId, taskType, userId, projectId });
   // One line per finished generation, whatever it cost and whether or not a
   // charge follows. Not every modality carries a price yet, and a run whose
@@ -2941,6 +2984,8 @@ export interface FailedRunEnd {
    * recorded, but the outcome has not been reached.
    */
   settles: boolean;
+  /** Its calls the vendor answered, whose cost is logged once the end is written. */
+  uncharged?: readonly UnchargedCall[];
 }
 
 /** A finished run, as the charge for it needs it. */
@@ -3043,6 +3088,7 @@ export async function finishFailedRun(end: FailedRunEnd): Promise<void> {
     logger.warn({ taskId: end.taskId }, "failed_run_left_a_task_waiting_on_its_cost");
     return;
   }
+  logUncharged(end.taskId, end.uncharged ?? []);
   // A retry resumes from the steps; once the run is over, none will run again.
   if (end.settles) await upstreamStepRepo.failOpenSteps(end.taskId, end.errorMessage);
   // The run is over, so what was held for it is free again (inner#1611). A

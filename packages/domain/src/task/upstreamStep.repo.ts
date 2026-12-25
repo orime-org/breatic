@@ -213,12 +213,13 @@ export async function markDone(stepId: string, output: Record<string, unknown>):
  * The columns a failed step is written with: its status, and the reason
  * beside whatever it already learned.
  * @param reason - Why it failed.
+ * @param output - What else the step keeps.
  * @returns The update's set clause.
  */
-function failedWith(reason: string): { status: "failed"; output: SQL } {
+function failedWith(reason: string, output: Record<string, unknown> = {}): { status: "failed"; output: SQL } {
   return {
     status: "failed",
-    output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${JSON.stringify({ error: reason })}::jsonb`,
+    output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${JSON.stringify({ ...output, error: reason })}::jsonb`,
   };
 }
 
@@ -227,12 +228,13 @@ function failedWith(reason: string): { status: "failed"; output: SQL } {
  * redelivered task answers with them rather than retrying the step.
  * @param stepId - The step.
  * @param reason - The upstream's reason.
+ * @param output - What else the step keeps, written with it.
  * @returns Nothing.
  */
-export async function markFailed(stepId: string, reason: string): Promise<void> {
+export async function markFailed(stepId: string, reason: string, output: Record<string, unknown> = {}): Promise<void> {
   await db
     .update(taskUpstreamSteps)
-    .set(failedWith(reason))
+    .set(failedWith(reason, output))
     .where(eq(taskUpstreamSteps.id, stepId));
 }
 

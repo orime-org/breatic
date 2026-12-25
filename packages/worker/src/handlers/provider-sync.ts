@@ -181,7 +181,7 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     return { state: "answered" };
   }
   // A settled failure is on the row either way; the tasks job's re-entry replays its closing effects.
-  if ((await endOnOutputMismatch(runEnd, produce.result)) !== null) return { state: "answered" };
+  if ((await endOnOutputMismatch(runEnd, produce)) !== null) return { state: "answered" };
   await handOverReturned({
     runEnd,
     taskType: task.taskType,
