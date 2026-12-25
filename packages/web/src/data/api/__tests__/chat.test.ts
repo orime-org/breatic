@@ -146,6 +146,13 @@ describe('creating, changing and moving an Agent (inner#2250)', () => {
     expect(apiPost.mock.calls[1]![1]).toEqual({ project_id: 'p-1' });
   });
 
+  it('names the computer of a local Agent (inner#2487)', async () => {
+    const computer = { id: '6b0f2c1e-6a3e-4a55-9b6e-0f6f0b0f6a01', name: 'Studio Mac' };
+    await chatApi.createConversation('p-1', 'key-1', { computer });
+
+    expect(apiPost.mock.calls[0]![1]).toEqual({ project_id: 'p-1', runs_on: 'local', computer });
+  });
+
   it('sends a null emoji to put the default avatar back, and nothing it was not given', async () => {
     await chatApi.updateConversation('c-1', 'p-1', { avatarEmoji: null });
 

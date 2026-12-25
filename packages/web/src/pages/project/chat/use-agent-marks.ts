@@ -3,11 +3,30 @@
 
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ChatAgentStatusAnswer } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { useRunningTurns } from '@web/stores/running-turns';
 
 /** The one mark an Agent's avatar carries (inner#2250, design 3). */
 export type AgentMark = 'running' | 'awaiting' | 'unread';
+
+/**
+ * The cache key of a project's Agent statuses.
+ * @param projectId - The project.
+ * @returns The key.
+ */
+const statusKey = (projectId: string): readonly string[] => ['chat', 'agent-status', projectId];
+
+/**
+ * The local Agents whose computer is not connected (inner#2487), as the answer
+ * `useAgentMarks` last fetched says.
+ * @param projectId - The project whose Agents are on the rail.
+ * @returns Their ids.
+ */
+export function useAgentsAway(projectId: string): ReadonlySet<string> {
+  const { data } = useQuery<ChatAgentStatusAnswer>({ queryKey: statusKey(projectId), enabled: false });
+  return React.useMemo(() => new Set(data?.offline_ids), [data]);
+}
 
 /**
  * What each Agent on the rail is doing (#1394, inner#2250): running, waiting
@@ -44,7 +63,7 @@ export function useAgentMarks(
   shownId: string | undefined,
 ): ReadonlyMap<string, AgentMark> {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ['chat', 'agent-status', projectId] as const, [projectId]);
+  const queryKey = React.useMemo(() => statusKey(projectId), [projectId]);
   // When this open began, set in the same render that sees the rail open, so
   // no render ever pairs a new open with the last open's time.
   const [opening, setOpening] = React.useState(() => ({ open, at: open ? Date.now() : 0 }));

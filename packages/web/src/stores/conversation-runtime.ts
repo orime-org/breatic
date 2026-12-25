@@ -79,20 +79,24 @@ export interface ConversationRuntime {
    */
   agentModel: AgentModelChoice;
   /**
-   * Its avatar, role and colour as an Agent (inner#2250), held here for the
-   * same reason as the name: the header shows it whatever page of the list
-   * is in hand.
+   * Its avatar, role and colour as an Agent (inner#2250), and where it runs
+   * (inner#2487), held here for the same reason as the name: the panel shows
+   * them whatever page of the list is in hand.
    */
-  profile: AgentProfile;
+  profile: HeldProfile;
 }
+
+/** What is held of an Agent beside its conversation: who it is and where it runs. */
+export type HeldProfile = AgentProfile & Pick<ConversationOnTheWire, 'runsOn' | 'computerId' | 'computerName'>;
 
 /**
  * The Agent profile a row carries, and nothing else of it.
  * @param row - A conversation as the server sent it.
- * @returns Its avatar, role, colour and upload flag.
+ * @returns Its avatar, role, colour, upload flag and where it runs.
  */
-function profileOf(row: AgentProfile): AgentProfile {
-  return { avatar: row.avatar, role: row.role, avatarColor: row.avatarColor, uploadingAvatar: row.uploadingAvatar };
+function profileOf(row: HeldProfile): HeldProfile {
+  const { avatar, role, avatarColor, uploadingAvatar, runsOn, computerId, computerName } = row;
+  return { avatar, role, avatarColor, uploadingAvatar, runsOn, computerId, computerName };
 }
 
 /**
@@ -101,7 +105,7 @@ function profileOf(row: AgentProfile): AgentProfile {
  * @param b - The other.
  * @returns True when every field matches.
  */
-function sameProfile(a: AgentProfile, b: AgentProfile): boolean {
+function sameProfile(a: HeldProfile, b: HeldProfile): boolean {
   return JSON.stringify(a) === JSON.stringify(profileOf(b));
 }
 
@@ -1378,7 +1382,7 @@ async function loadMoreConversations(projectId: string): Promise<void> {
 function patchRow(
   projectId: string,
   conversationId: string,
-  change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>,
+  change: Partial<Pick<ConversationOnTheWire, 'title'> & HeldProfile>,
 ): void {
   useStore.setState((s) => {
     const listed = s.listByProject[projectId];
@@ -1399,7 +1403,7 @@ function patchRow(
  * @param change - What changes.
  * @returns Only the avatar, role, colour and upload flag it carries.
  */
-function profileFields(change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>): Partial<AgentProfile> {
+function profileFields(change: Partial<Pick<ConversationOnTheWire, 'title'> & HeldProfile>): Partial<HeldProfile> {
   const { title: _title, ...profile } = change;
   return profile;
 }

@@ -24,6 +24,9 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { conversationRuntime, useStartingNew } from '@web/stores/conversation-runtime';
 import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
+import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
+import { useChosenProgram, useThisComputer } from '@web/features/local-agents/local-agents-query';
+import { AgentHomePicker } from '@web/pages/project/chrome/agent-rail/AgentHomePicker';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
 import { AvatarPicker, randomEmoji } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
 import { AgentRoleEditor, useRoleDraft } from '@web/pages/project/chrome/agent-rail/AgentRoleEditor';
@@ -42,7 +45,8 @@ interface AgentDialogProps {
 
 /**
  * The dialog that creates an Agent from "+" and edits one from its menu
- * (inner#2250, design 3): a name, an avatar and a role. The role is a copy
+ * (inner#2250, design 3): a name, an avatar, where it runs (inner#2487; fixed
+ * once it is made) and a role. The role is a copy
  * of a template in the interface language, which the user may change before
  * creating; editing shows the Agent's own copy.
  *
@@ -65,6 +69,12 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const creating = useStartingNew(projectId);
+  const [local, setLocal] = React.useState(false);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const computer = useThisComputer().data;
+  const program = useChosenProgram().data;
+  // A local Agent is made in the client, once a program is there to run it.
+  const homeless = local && (computer === undefined || !program);
   const filePicker = React.useRef<AvatarFilePickerHandle>(null);
 
   // A held picture is previewed from an object URL, let go when it changes.
@@ -128,6 +138,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
       const made = await conversationRuntime.startNew(projectId, {
         ...(title !== '' && { title }),
         ...(chosen !== null && { role: chosen }),
+        ...(local && computer !== undefined && { computer }),
         ...(avatar?.kind === 'emoji' && { avatarEmoji: avatar.emoji }),
         ...(avatar?.kind === 'image' && { avatarImage: avatar.picture }),
       });
@@ -215,6 +226,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
                 />
               </div>
             </div>
+            {editing ? null : <AgentHomePicker local={local} onChange={setLocal} onSettings={() => setSettingsOpen(true)} />}
             <div className='flex flex-col gap-1.5'>
               <Label>{t('chat.agent.dialog.role')}</Label>
               <AgentRoleEditor draft={role} />
@@ -224,12 +236,13 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
             <Button type='button' variant='outline' onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type='submit' data-testid='dialog-submit' loading={editing ? saving : creating}>
+            <Button type='submit' data-testid='dialog-submit' disabled={homeless} loading={editing ? saving : creating}>
               {editing ? t('chat.agent.dialog.save') : t('chat.agent.dialog.create')}
             </Button>
           </DialogFooter>
         </form>
         <AvatarFilePicker ref={filePicker} onCropped={cropped} />
+        <LocalAgentsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </DialogContent>
     </Dialog>
   );

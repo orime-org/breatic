@@ -707,6 +707,18 @@
         "create": "Create",
         "save": "Save"
       },
+      "home": {
+        "label": "Where it runs",
+        "online": "Online",
+        "onlineDesc": "Always there; thinking takes credits",
+        "local": "Local",
+        "localAway": "Local, not connected",
+        "localDesc": "Runs on your computer, writes code and uses your files; thinking uses your own account",
+        "program": "Runs with {name}",
+        "noProgram": "No program is chosen to run it",
+        "choose": "Choose",
+        "change": "Change"
+      },
       "role": {
         "general": "General",
         "screenwriter": "Screenwriter",

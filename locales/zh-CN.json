@@ -707,6 +707,18 @@
         "create": "创建",
         "save": "保存"
       },
+      "home": {
+        "label": "在哪里运行",
+        "online": "线上",
+        "onlineDesc": "随时能用，思考扣积分",
+        "local": "本地",
+        "localAway": "本地，不在线",
+        "localDesc": "在你的电脑上运行，能写代码、用本机文件，思考用你自己的账号",
+        "program": "由 {name} 运行",
+        "noProgram": "还没选用哪个程序运行",
+        "choose": "去选择",
+        "change": "更换"
+      },
       "role": {
         "general": "通用",
         "screenwriter": "编剧",

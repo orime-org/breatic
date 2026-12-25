@@ -410,6 +410,41 @@ describe('the rail', () => {
   });
 });
 
+/**
+ * The role cards of the open dialog.
+ * @returns Their radio buttons, in order.
+ */
+function roleRadios(): HTMLElement[] {
+  return within(dialog()).getAllByRole('radio').filter((radio) => radio.dataset.testid?.startsWith('role-'));
+}
+
+describe('a local Agent (inner#2487)', () => {
+  /** Two local Agents, one of them on a computer that is away, and an online one. */
+  const LOCAL = [
+    row('c-1', 0, { runsOn: 'local', computerId: 'm-1', computerName: 'Studio Mac' }),
+    row('c-2', 1, { runsOn: 'local', computerId: 'm-2', computerName: 'Laptop' }),
+    row('c-3', 2, { runsOn: 'online', computerId: null, computerName: null }),
+  ];
+
+  it('is badged, faded while its computer is away, and its tooltip says so', async () => {
+    opensWith(LOCAL, 'c-3');
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ ...NOTHING_RUNNING, offline_ids: ['c-2'] });
+    await openRail();
+    await waitFor(() => expect(within(item('c-2')!).getByTestId('local-badge')).toHaveAttribute('data-away', 'true'));
+    expect(within(item('c-1')!).getByTestId('local-badge')).not.toHaveAttribute('data-away');
+    expect(within(item('c-3')!).queryByTestId('local-badge')).toBeNull();
+    expect(await hover('c-2')).toHaveTextContent('Local, not connected');
+  });
+
+  it('keeps what it is doing visible beside the badge', async () => {
+    opensWith(LOCAL, 'c-3');
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ ...NOTHING_RUNNING, awaiting_ids: ['c-1'] });
+    await openRail();
+    await waitFor(() => expect(markOf('c-1')).toBe('awaiting'));
+    expect(within(item('c-1')!).getByTestId('local-badge')).toBeInTheDocument();
+  });
+});
+
 describe('what each Agent is doing', () => {
   it('shows running, waiting for the user and a new result, one mark each, running first', async () => {
     opensWith(FIVE, 'c-1');
@@ -636,7 +671,7 @@ describe('creating an Agent', () => {
     await openRail();
     await user.click(screen.getByTestId('rail-new'));
 
-    const radios = within(dialog()).getAllByRole('radio');
+    const radios = roleRadios();
     expect(radios.map((r) => r.getAttribute('data-testid'))).toEqual([
       'role-general',
       'role-screenwriter',
@@ -650,8 +685,7 @@ describe('creating an Agent', () => {
     await user.click(within(dialog()).getByTestId('role-director'));
     await user.click(within(dialog()).getByTestId('role-art_director'));
 
-    const checked = within(dialog())
-      .getAllByRole('radio')
+    const checked = roleRadios()
       .filter((r) => r.getAttribute('aria-checked') === 'true')
       .map((r) => r.getAttribute('data-testid'));
     expect(checked).toEqual(['role-art_director']);
@@ -794,7 +828,7 @@ describe('creating an Agent', () => {
 
     expect(box).toHaveValue(template('zh-CN', 'general'));
     expect(
-      within(dialog()).getAllByRole('radio').map((r) => r.closest('label')?.textContent ?? ''),
+      roleRadios().map((r) => r.closest('label')?.textContent ?? ''),
     ).toEqual(TEMPLATES.map((key) => expect.stringContaining(t(`chat.agent.role.${key}`)) as unknown as string));
     expect(TEMPLATES.map((key) => t(`chat.agent.role.${key}`))).toEqual(['通用', '编剧', '导演', '美术', '分镜师', '演员']);
     await user.click(within(dialog()).getByTestId('role-storyboard_artist'));
