@@ -32,6 +32,7 @@ import {
 } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
+import { provider } from "@domain/provider/instance.js";
 import type { StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 import { checkParams } from "@domain/agent/tools/proposal-params-check.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
@@ -47,6 +48,8 @@ import { limitWords } from "@domain/agent/tools/upstream-refusal.js";
  */
 export type PricedModelInfo = ModelInfo & {
   price?: CreditEstimate;
+  /** What a run costs once this source param is filled, on a model that then makes a second call (inner#1696). */
+  priceFilled?: { param: string; price: CreditEstimate };
   atParams?: true;
   rejected?: string[];
   lowestAt?: Record<string, unknown>;
@@ -255,9 +258,10 @@ function renderModel(model: PricedModelInfo): string {
   const at = model.atParams ? (model.rejected === undefined ? "at the params given" : "at the params it takes") : undefined;
   const refused = model.rejected === undefined ? "" : ` (${model.rejected.map((name) => `"${name}"`).join(", ")} not priced: not a setting or value it takes)`;
   const notTaken = model.rejected === undefined ? "" : ` (${model.rejected.map((name) => `"${name}"`).join(", ")} not taken: not a setting or value it takes)`;
+  const filled = model.priceFilled === undefined ? "" : `, ${renderPrice(model.priceFilled.price, `with ${model.priceFilled.param} filled`)}`;
   const price = model.onPayerKey
     ? `${PAYER_KEY_WORDS}${notTaken}, `
-    : model.price ? `${renderPrice(model.price, at)}${refused}, ` : "";
+    : model.price ? `${renderPrice(model.price, at)}${filled}${refused}, ` : "";
   const prompt = !model.takesPrompt
     ? " Takes no prompt: its words come from its sources."
     : model.promptWhen === undefined ? "" : ` Takes a prompt only while ${gateWords(model.promptWhen, false)}.`;
@@ -516,6 +520,24 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
 });
 
 /**
+ * What a run costs once the source that brings a second call is filled (inner#1696): the listing prices a run with no
+ * source in it, which on such a model is the first call alone.
+ * @param model - The model.
+ * @param kept - The params it is priced at.
+ * @returns The source param and the price of both calls; undefined on a model no second call follows.
+ */
+async function filledPrice(model: ModelInfo, kept: Record<string, unknown>): Promise<PricedModelInfo["priceFilled"]> {
+  for (const [param, spec] of Object.entries(model.params)) {
+    if (spec.filledBySource !== true) continue;
+    const params = { ...kept, [param]: spec.type === "list" ? ["wired 1"] : "wired" };
+    if (provider().followedRun(model.name, params) === undefined) continue;
+    const price = await estimateModelCredits(model.name, { params });
+    return price && { param, price };
+  }
+  return undefined;
+}
+
+/**
  * A model priced at the params a call gave, or at its defaults when it gave none.
  * @param model - The model.
  * @param lowestAt - Its settings that move the price, each with its cheapest value.
@@ -523,7 +545,8 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
  * @returns The model with its price and what it was priced at.
  */
 async function priceModel(model: ModelInfo, lowestAt: Record<string, unknown>, taken: { kept: Record<string, unknown>; rejected: string[] } | undefined): Promise<PricedModelInfo> {
-  const marked = Object.keys(lowestAt).length === 0 ? model : { ...model, lowestAt };
+  const priceFilled = await filledPrice(model, taken?.kept ?? {});
+  const marked = { ...model, ...(Object.keys(lowestAt).length > 0 && { lowestAt }), ...(priceFilled !== undefined && { priceFilled }) };
   if (taken === undefined) {
     const price = await estimateModelCredits(model.name, { params: {} });
     return price === undefined ? marked : { ...marked, price };
