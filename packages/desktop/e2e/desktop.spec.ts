@@ -17,7 +17,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -720,7 +720,7 @@ test("a local Agent works in the Project with the program on this computer, and 
   const { email, password } = await account();
   // A program found first on the PATH; its sandbox's two tools are looked for on Linux.
   const bin = mkdtempSync(join(tmpdir(), "breatic-programs-"));
-  copyFileSync(join(import.meta.dirname, "fixtures", "stand-in-claude.mjs"), join(bin, "claude"));
+  for (const name of ["claude", "opencode"]) copyFileSync(join(import.meta.dirname, "fixtures", `stand-in-${name}.mjs`), join(bin, name));
   for (const name of ["bwrap", "socat"]) writeFileSync(join(bin, name), "#!/bin/sh\n", { mode: 0o755 });
   // A shell that says nothing leaves the PATH given here in use.
   const env = { SHELL: "/usr/bin/false", PATH: [bin, process.env.PATH].join(delimiter) };
@@ -761,6 +761,15 @@ test("a local Agent works in the Project with the program on this computer, and 
     await expect(page.getByText("The Space is there.")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("Created “Night scenes”")).toBeVisible();
     expect(existsSync(join(folder, "notes.txt"))).toBe(true);
+
+    // A file given with + is copied into the folder.
+    writeFileSync(join(bin, "cast.txt"), "Mei");
+    await page.getByTestId("chat-composer-file-input").setInputFiles(join(bin, "cast.txt"));
+    await page.getByTestId("chat-composer-box").fill("Wait here");
+    await page.getByTestId("chat-composer-send").click();
+    await page.getByTestId("chat-composer-abort").click({ timeout: 30_000 });
+    await expect(page.getByText("Stopped")).toBeVisible({ timeout: 30_000 });
+    expect(readdirSync(join(folder, "assets", "originals"))).toEqual([expect.stringMatching(/^cast-[0-9a-f]{8}\.txt$/)]);
     await first.close();
 
     const second = await launch(userData, env);
@@ -770,6 +779,17 @@ test("a local Agent works in the Project with the program on this computer, and 
     await again.getByTestId("chat-composer-box").fill("Go on");
     await again.getByTestId("chat-composer-send").click();
     await expect(again.getByText("Carried on.")).toBeVisible({ timeout: 60_000 });
+
+    // Another program carries on in the same chat, and asks before it reads outside the folder.
+    await again.getByTestId("local-program").click();
+    await again.getByTestId("local-program-opencode").getByRole("button", { name: "Use" }).click();
+    await again.keyboard.press("Escape");
+    await again.getByTestId("chat-composer-box").fill("Read my notes");
+    await again.getByTestId("chat-composer-send").click();
+    const ask = again.getByTestId("local-ask");
+    await expect(ask).toContainText("/outside/notes.txt", { timeout: 60_000 });
+    await ask.getByRole("button", { name: "Allow once" }).click();
+    await expect(again.getByText("The answer was allow_once.")).toBeVisible({ timeout: 30_000 });
     await second.close();
   } finally {
     rmSync(folder, { recursive: true, force: true });

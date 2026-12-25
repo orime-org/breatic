@@ -5,7 +5,8 @@
 /**
  * Stands in for Claude Code in the local Agent's case (inner#2487): signed in,
  * and in each turn it makes a Space with the tool it is lent, writes a file in
- * the folder it runs in and says what it was told.
+ * the folder it runs in and says what it was told. Told to wait, it never
+ * finishes.
  */
 
 import { writeFileSync } from "node:fs";
@@ -35,6 +36,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   const { uuid, message } = JSON.parse(line);
   say({ type: "system", subtype: "init", session_id: "stand-in" });
   say({ type: "user", isReplay: true, uuid, message });
+  if (JSON.stringify(message).includes("Wait")) return;
   try {
     await call("create_space", { type: "canvas", name: "Night scenes" });
     writeFileSync("notes.txt", "ok");
