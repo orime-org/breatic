@@ -221,6 +221,38 @@ describe("laying a repaired middle into the picture it was repaired from", () =>
       expect(Math.max(...off)).toBeLessThan(2);
     });
 
+    it("bends a slanted edge little where the level lines beside it pull the rows apart", () => {
+      /**
+       * How far from the middle the edge is.
+       * @param y - The row.
+       * @returns The distance.
+       */
+      const edge = (y: number): number => 90 + (y - HEIGHT / 2) * 0.6;
+      /**
+       * A wall, lighter past the edge, with a level line every 70 rows.
+       * @param raised - How far up every other line is drawn.
+       * @returns The picture.
+       */
+      const wall = (raised: number): Rgb =>
+        picture((x, y) => {
+          if (y % 140 < 3 || (y + 70 + raised) % 140 < 3) return 60;
+          return Math.round(120 + Math.max(0, Math.min(1, (x - WIDTH / 2) * side - edge(y) + 0.5)) * 50);
+        });
+
+      const joined = joinRepaired(wall(0), wall(6));
+
+      // How far the edge is off its place by row, but on the lines and past the reach of a cut.
+      const off = Array.from({ length: HEIGHT }, (_, y) => {
+        if (y % 70 < 4 || y % 70 > 61 || edge(y) < 30 || edge(y) > 300) return NaN;
+        // How much of the stretch about the edge is past it says where the edge is.
+        const past = Array.from({ length: 41 }, (_v, i) => (joined.data[(y * WIDTH + out(Math.round(edge(y))) - 20 + i) * 3]! - 120) / 50);
+        return past.reduce((sum, level) => sum + level, 0) - 20.5 + edge(y) - Math.round(edge(y));
+      });
+      const changes = off.slice(8).map((at, i) => Math.abs(at - off[i]!)).filter((change) => !Number.isNaN(change));
+      expect(changes.length).toBeGreaterThan(200);
+      expect(Math.max(...changes)).toBeLessThan(1.3);
+    });
+
     it("joins slanted lines the repair drew further along, none of them stepping at the cut", () => {
       const posts = [70, 138, 206, 274].map((from, i) => ({ from, top: 30 + i * 150 }));
       /**

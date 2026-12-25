@@ -356,7 +356,7 @@ function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
   const rows = side.down.length;
   const [across, down] = [width / Math.min(SEARCH_WIDTH, width), height / rows];
   const step = down / MEET_STEPS;
-  const reach = Math.round((MEET_REACH * down) / step);
+  const reach = Math.round(MEET_REACH * MEET_STEPS);
   const [beside, about] = [Math.round(MEET_BESIDE * across), Math.round(MEET_ABOUT * down)];
   const stride = Math.max(1, Math.round(across / 3));
   /**
@@ -425,7 +425,7 @@ function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
   }
   return side.down.map((whole, row) => {
     const near = moves.slice(Math.max(0, row - 2), row + 3);
-    return whole + ((near.reduce((sum, one) => sum + one, 0) / near.length - reach) * step) / down;
+    return whole + (near.reduce((sum, one) => sum + one, 0) / near.length - reach) / MEET_STEPS;
   });
 }
 
@@ -444,10 +444,10 @@ function joinSide(kept: Searched, repaired: Searched, from: number, to: number):
   const moved = cutSide(kept.small, repaired.small, from, to, across, new Array<number>(rows).fill(down));
   const side = moved.cost < still.cost ? moved : still;
   const met = metDown(kept.lines, repaired.lines, side);
-  // The cut moves on to where the lines now meet, and they are met again where it then runs. Once: every further turn
-  // starts from lines already bent and bends them more.
+  // The cut moves on to where the lines now meet, and they are met again where it then runs, from the side's own even
+  // move: from lines already bent, only what they bend further would be paid for.
   const next = cutSide(kept.small, repaired.small, from, to, side.across, met);
-  return next.cost < side.cost ? { ...next, down: metDown(kept.lines, repaired.lines, next) } : { ...side, down: met };
+  return next.cost < side.cost ? { ...next, down: metDown(kept.lines, repaired.lines, { ...next, down: side.down }) } : { ...side, down: met };
 }
 
 /**
