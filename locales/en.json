@@ -6050,6 +6050,36 @@
       "three_d": "3D"
     }
   },
+  "localAgents": {
+    "heading": "Local Agents",
+    "intro": "Pick a program installed on this computer. Every local Agent on this computer runs with it; thinking uses your own account and takes no credits.",
+    "others": "Other programs",
+    "search": "Search",
+    "noMatch": "Nothing found",
+    "untried": "Untested",
+    "missing": "Not installed",
+    "installing": "Installing",
+    "installingPercent": "Installing {percent}%",
+    "signedOut": "Installed, not signed in",
+    "signingIn": "Finish signing in in your browser",
+    "ready": "Ready",
+    "readyInUse": "Every local Agent uses it",
+    "needsPackages": "Run this in a terminal, then try again:",
+    "installFailed": "Not installed: {message}",
+    "signInFailed": "Not signed in: {message}",
+    "install": "Install",
+    "retry": "Try again",
+    "signIn": "Sign in",
+    "use": "Use",
+    "inUse": "In use",
+    "actionFailed": "That did not work. Try again.",
+    "loadFailed": "The programs could not be read.",
+    "getClient": {
+      "title": "Local Agents work in the client",
+      "body": "They are run by programs on your computer, such as Claude Code and Codex. Install the Breatic client first.",
+      "action": "Get the client"
+    }
+  },
   "credits": {
     "panelTitle": "Credits",
     "close": "Close",

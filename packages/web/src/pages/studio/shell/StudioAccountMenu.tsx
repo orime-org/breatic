@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Cookie, ExternalLink, FileText, KeyRound, LogOut, Megaphone, MonitorSmartphone, Settings, Sparkles, Star } from 'lucide-react';
+import { Cookie, ExternalLink, FileText, KeyRound, Laptop, LogOut, Megaphone, MonitorSmartphone, Settings, Sparkles, Star } from 'lucide-react';
 import { COOKIE_SETTINGS_AVAILABLE, openCookieSettings } from '@web/data/analytics';
 
 import { Button } from '@web/components/ui/button';
@@ -31,6 +31,8 @@ import { CheckoutWaitOverlay } from '@web/features/credits/CheckoutWaitOverlay';
 import { CreditsOverlay } from '@web/features/credits/CreditsOverlay';
 import { useCheckoutReturn } from '@web/features/credits/use-checkout-return';
 import { useCreditOverview } from '@web/features/credits/use-credit-overview';
+import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
+import { useChosenProgram } from '@web/features/local-agents/local-agents-query';
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { MEMBERSHIP_PANEL_PARAM } from '@web/features/membership/membership-query';
 import { PromoterDialog } from '@web/features/referral/PromoterDialog';
@@ -91,7 +93,7 @@ const NOTICE_LINKS = [
 /**
  * Studio account menu — the current-user avatar in the studio top bar, opening
  * the account's own entries: who is signed in, account settings, BYOK
- * settings where the deployment has BYOK on, the promoter program, membership,
+ * settings where the deployment has BYOK on, local Agents, the promoter program, membership,
  * credits, and sign out.
  *
  * A menu rather than a popover. Every entry here either navigates or acts, and
@@ -122,6 +124,9 @@ export function StudioAccountMenu(): React.JSX.Element {
   // BYOK settings open over the page, the way the promoter program does (inner#1953).
   const [byokOpen, setByokOpen] = React.useState(false);
   const openByok = React.useCallback((): void => setByokOpen(true), []);
+  const [localAgentsOpen, setLocalAgentsOpen] = React.useState(false);
+  const openLocalAgents = React.useCallback((): void => setLocalAgentsOpen(true), []);
+  const localProgram = useChosenProgram().data?.name;
   const openLogoutOthers = React.useCallback((): void => setLogoutOthersOpen(true), []);
   const accountButtonRef = React.useRef<HTMLButtonElement>(null);
   const [creditsOpen, setCreditsOpen] = React.useState(false);
@@ -330,6 +335,11 @@ export function StudioAccountMenu(): React.JSX.Element {
               {t('byok.heading')}
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem onSelect={openLocalAgents} data-testid='account-menu-local-agents'>
+            <Laptop className='h-4 w-4' />
+            {t('localAgents.heading')}
+            {localProgram === undefined ? null : <DropdownMenuTrailing><bdi>{localProgram}</bdi></DropdownMenuTrailing>}
+          </DropdownMenuItem>
           {promoter.shown ? (
             <DropdownMenuItem onSelect={promoter.select} data-testid='account-menu-promoter'>
               <Megaphone className='h-4 w-4' />
@@ -415,6 +425,7 @@ export function StudioAccountMenu(): React.JSX.Element {
       />
       <MembershipPanel open={membershipOpen} onOpenChange={setMembershipOpen} />
       <ByokDialog open={byokOpen} onOpenChange={setByokOpen} />
+      <LocalAgentsDialog open={localAgentsOpen} onOpenChange={setLocalAgentsOpen} />
       <PromoterDialog open={promoter.dialogOpen} onOpenChange={promoter.setDialogOpen} />
       <CheckoutWaitOverlay open={back.waiting} onSkip={back.land} />
       <CreditsOverlay
