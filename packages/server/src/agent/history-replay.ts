@@ -30,10 +30,10 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
-import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
+import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest } from "@breatic/domain";
+import type { AgentPicture, AgentPicturePolicy, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
-import { readCanvasSchema, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas } from "@breatic/shared";
+import { readCanvasSchema, readDocumentSchema, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas, type ReadDocument } from "@breatic/shared";
 
 import { UNANSWERED_ASK, UNANSWERED_SPACE_REQUEST } from "@server/agent/ask-result.js";
 import { toModelMessages } from "@server/agent/model-messages.js";

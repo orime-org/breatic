@@ -16,16 +16,19 @@ import * as userRepo from "@server/modules/auth/user.repo.js";
 import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t, wordsForTitle } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
-import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import type {
   AgentModelChoice,
   AgentRole,
   AgentRoleTemplateKey,
+  AgentRunsOn,
   AskUserAnswer,
   ChatConversation,
   ChatAgentStatusAnswer,
   ConversationEntity,
+  LocalComputer,
   MessageData,
+  ReadDocument,
   SharedSpace,
   SpaceRequestAnswer,
   SpaceRequestInput,
@@ -57,18 +60,17 @@ async function validateOwnership(
  *
  * Shared entry point for REST route handlers that need to reject cross-tenant
  * reads (e.g. conversation attachment listings) before doing any work.
- * Discards the returned entity so call sites read as an assertion rather than
- * a fetch.
  * @param conversationId - Conversation UUID from untrusted client input
  * @param userId - Authenticated user UUID from the session
+ * @returns The conversation
  * @throws {NotFoundError} if conversation does not exist
  * @throws {ForbiddenError} if the user does not own the conversation
  */
 export async function assertAccess(
   conversationId: string,
   userId: string,
-): Promise<void> {
-  await validateOwnership(conversationId, userId);
+): Promise<ConversationEntity> {
+  return validateOwnership(conversationId, userId);
 }
 
 /**
@@ -255,6 +257,9 @@ export interface AgentProfileChoice {
   title?: string | undefined;
   avatarEmoji?: string | undefined;
   role?: AgentRole | undefined;
+  /** Where it runs, online when absent; a local one names its computer (inner#2487). */
+  runsOn?: AgentRunsOn | undefined;
+  computer?: LocalComputer | undefined;
 }
 
 /**
@@ -285,10 +290,13 @@ async function createOnTop(
   tx: DbTx,
   fields: AgentProfileChoice & { userId: string; projectId: string; agentModel: string },
 ): Promise<ConversationEntity> {
+  const { computer, ...rest } = fields;
   const [top] = await conversationRepo.lockOrder(tx, fields.userId, fields.projectId);
   return conversationRepo.createConversation(
     {
-      ...fields,
+      ...rest,
+      computerId: computer?.id,
+      computerName: computer?.name,
       // Without a role from the dialog, a copy of the General template.
       role: fields.role ?? copiedRole("general"),
       sortOrder: top === undefined ? 0 : top.sortOrder - 1,

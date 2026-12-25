@@ -47,7 +47,7 @@ const AUTH = { Cookie: "breatic_session=valid-token", "Content-Type": "applicati
 describe("Conversation routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.conversationService.assertAccess.mockResolvedValue(undefined);
+    mocks.conversationService.assertAccess.mockResolvedValue({ runsOn: "online" });
   });
 
   describe("GET /chat/conversations — list", () => {

@@ -43,11 +43,11 @@ describe("the frames of a run", () => {
         batches: fc.constant(batches),
         early: fc.array(fc.array(fc.integer({ min: 1, max: batches.length }), { minLength: 1, maxLength: 3 }), { maxLength: 6 }),
       }));
+    const who = await createLocalAgent(app, owner);
     await fc.assert(
       fc.asyncProperty(scenario, async ({ batches, early }) => {
-        const who = await createLocalAgent(app, owner);
         await send(app, who);
-        const { runId } = await started(app, who);
+        const { runId, turnIndex } = await started(app, who);
         const sent = batches.map((pieces, i) => prose(`s${i}`, ...pieces));
         const push = async (seq: number): Promise<number> => {
           const res = await frames(app, who.cookie, runId, seq, sent[seq - 1]!);
@@ -61,7 +61,7 @@ describe("the frames of a run", () => {
         await finish(app, who.cookie, runId);
         expect(turnFrames((await page).frames).slice(1, -1)).toEqual(sent.flat());
         const [reply] = await sql<{ parts: unknown }[]>`
-          SELECT parts FROM conversation_messages WHERE conversation_id = ${who.conversationId} AND role = 'assistant'
+          SELECT parts FROM conversation_messages WHERE conversation_id = ${who.conversationId} AND role = 'assistant' AND turn_index = ${turnIndex}
         `;
         expect(reply!.parts).toEqual(batches.map((pieces) => ({ type: "text", text: pieces.join("") })));
       }),

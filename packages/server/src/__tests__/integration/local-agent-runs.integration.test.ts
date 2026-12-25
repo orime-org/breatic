@@ -157,7 +157,7 @@ describe("a run", () => {
   it("is given the role as it stands when the run starts", async () => {
     const { who, runId } = await working();
     await finish(app, who.cookie, runId);
-    await ask(app, who.cookie, "PATCH", `/chat/conversations/${who.conversationId}`, { role: { template: "director", prompt: "You direct." } });
+    await ask(app, who.cookie, "PATCH", `/chat/conversations/${who.conversationId}`, { project_id: who.projectId, role: { template: "director", prompt: "You direct." } });
     await send(app, who, { message: "again" });
     expect((await started(app, who)).instructions).toContain("You direct.");
   });
@@ -322,6 +322,37 @@ describe("stopping", () => {
     const late = await frames(app, who.cookie, runId, 2, prose("b", "more"));
     expect([late.status, late.json.error.reason]).toEqual([409, "run_over"]);
     expect(await rowsOf(who.conversationId)).toHaveLength(2);
+  });
+
+  it("is stopped, not cut off, when the client never came back to end it", async () => {
+    lease.ms = 300;
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    await stop(app, who);
+    await until(async () => (await getRedis().exists(keysOf(who.conversationId).active)) === 0);
+    await sync(app, who);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "interrupted" }]);
+  });
+});
+
+describe("a run whose program misbehaves", () => {
+  it("keeps what came before frames that do not follow each other, and lets the conversation go", async () => {
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, [...prose("a", "Fine."), { type: "text-delta", id: "never-opened", delta: "?" }]);
+    expect((await finish(app, who.cookie, runId)).status).toBe(200);
+    expect((await rowsOf(who.conversationId))[1]!.parts[0]).toEqual({ type: "text", text: "Fine." });
+    expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
+  });
+});
+
+describe("deleting an Agent that works", () => {
+  it("ends its run: the program is told by its next batch, and nothing of it is left waiting", async () => {
+    const { who, runId } = await working();
+    await send(app, who);
+    expect((await ask(app, who.cookie, "DELETE", `/chat/conversations/${who.conversationId}`)).status).toBe(200);
+    const late = await frames(app, who.cookie, runId, 1, prose("a", "late"));
+    expect([late.status, late.json.error.reason]).toEqual([409, "run_over"]);
+    expect(await getRedis().exists(keysOf(who.conversationId).active, keysOf(who.conversationId).queue)).toBe(0);
   });
 });
 

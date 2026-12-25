@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { initCore, loadLocales } from "@breatic/core";
+import { initProvider } from "@breatic/domain";
 import type { Hono } from "hono";
 import { seedOwner, send, sync, type Seeded } from "./chat-run-harness.js";
 import { addMember, seedUser } from "./agent-rail-harness.js";
@@ -23,8 +24,9 @@ let app: Hono;
 
 beforeAll(async () => {
   // Placeholders satisfy the config's check; nothing here reaches Stripe.
-  initCore({ ...process.env, PAYMENT_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_unused_by_this_suite", STRIPE_WEBHOOK_SECRET: "whsec_unused_by_this_suite" });
+  initCore({ ...process.env, WAVESPEED_API_KEY: "unused", PAYMENT_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_unused_by_this_suite", STRIPE_WEBHOOK_SECRET: "whsec_unused_by_this_suite" });
   loadLocales();
+  initProvider();
   sql = postgres(inject("DATABASE_URL"), { max: 4, prepare: false });
   const { createApp } = await import("@server/app.js");
   app = createApp();
@@ -190,7 +192,7 @@ describe("what a local Agent costs", () => {
     const run = await started(app, who);
     await frames(app, who.cookie, run.runId, 1, prose("a", "Free."));
     expect((await finish(app, who.cookie, run.runId)).status).toBe(200);
-    const [usage] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM agent_usage_records WHERE user_id = ${who.userId}`;
+    const [usage] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM agent_usage_records WHERE actor_user_id = ${who.userId}`;
     expect(usage!.n).toBe(0);
   });
 });

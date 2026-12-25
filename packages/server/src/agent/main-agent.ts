@@ -27,13 +27,13 @@ import {
   pictureMiddleware,
   PROPOSE_CANVAS_ACTION,
 } from "@breatic/domain";
-import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
+import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import { getAgentConfig, getStorageAdapter } from "@breatic/core";
 import { assetService, creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
 import { runAfterReply } from "@server/utils/after-reply.js";
-import { acceptedAgentUploadSchema, type AcceptedAgentUpload } from "@breatic/shared";
+import { acceptedAgentUploadSchema, type AcceptedAgentUpload, type ReadDocument } from "@breatic/shared";
 import { ACCOUNT_FROZEN_STOP, guardAgentTools } from "@server/agent/account-run-access.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";

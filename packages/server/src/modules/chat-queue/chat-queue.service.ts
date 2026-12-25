@@ -55,7 +55,10 @@ export type RunEnding =
 /** The queue operations, bound to one Redis connection. */
 export interface ChatQueue {
   enqueue(conversationId: string, item: QueueItem): Promise<EnqueueResult>;
-  claim(conversationId: string): Promise<ClaimResult>;
+  /** Queue a message for a run somebody else opens: a local Agent's computer takes its own work (inner#2487). */
+  leave(conversationId: string, item: QueueItem): Promise<EnqueueResult>;
+  /** Open a run for what waits; `lease` is how long it holds the conversation unrenewed, the chat run's when absent. */
+  claim(conversationId: string, lease?: number): Promise<ClaimResult>;
   /** Take the conversation for a card's answer; `awaiting` is the card that was waiting, for `giveBack`. Busy while a run or a dead run's taken messages hold it. */
   resume(conversationId: string, runId: string, identity: AccountIdentity): Promise<{ status: "start"; awaiting: string | null } | { status: "busy" }>;
   /** Hand back a conversation `resume` took for an answer that was then refused: to a new run when messages came meanwhile, otherwise freed with the card waiting again. */
@@ -67,7 +70,7 @@ export interface ChatQueue {
   ack(conversationId: string, runId: string, recorded: readonly string[]): Promise<void>;
   remove(conversationId: string, id: string): Promise<"removed" | "taken" | "gone">;
   settle(conversationId: string, runId: string, ending: RunEnding): Promise<string | null>;
-  renew(conversationId: string, runId: string): Promise<boolean>;
+  renew(conversationId: string, runId: string, lease?: number): Promise<boolean>;
   /** Remove only old accepted messages and the exact old active/card identity. */
   discardBefore(conversationId: string, userId: string, cutoffVersion: number): Promise<void>;
   clear(conversationId: string): Promise<void>;
@@ -104,7 +107,7 @@ local function cardId(raw)
   return raw
 end`;
 
-/** KEYS active, queue, ids, awaiting, identity; ARGV id, item, max, idsTtlMs, newRunId, leaseMs. */
+/** KEYS active, queue, ids, awaiting, identity; ARGV id, item, max, idsTtlMs, newRunId (empty to open none), leaseMs. */
 const ENQUEUE = `${APPEND}
 ${IDENTITY}
 if redis.call('sismember', KEYS[3], ARGV[1]) == 1 then return append({'duplicate', ''}, KEYS[2]) end
@@ -112,7 +115,7 @@ if redis.call('llen', KEYS[2]) >= tonumber(ARGV[3]) then return append({'full', 
 redis.call('rpush', KEYS[2], ARGV[2])
 redis.call('sadd', KEYS[3], ARGV[1])
 redis.call('pexpire', KEYS[3], ARGV[4])
-if redis.call('exists', KEYS[1]) == 1 then return append({'queued', ''}, KEYS[2]) end
+if ARGV[5] == '' or redis.call('exists', KEYS[1]) == 1 then return append({'queued', ''}, KEYS[2]) end
 redis.call('del', KEYS[4])
 redis.call('set', KEYS[1], ARGV[5], 'PX', ARGV[6])
 remember(KEYS[5], ARGV[2], ARGV[5], ARGV[6])
@@ -336,29 +339,38 @@ export function createChatQueue(redis: Redis): ChatQueue {
    * @returns A uuid.
    */
   const newRunId = (): string => crypto.randomUUID();
+  /**
+   * Put a message in the queue.
+   * @param c - The conversation.
+   * @param item - The message.
+   * @param opens - The id of the run it may open, or empty to open none.
+   * @returns What the send did.
+   */
+  const enqueue = async (c: string, item: QueueItem, opens: string): Promise<EnqueueResult> => {
+    const k = chatQueueKeys(c);
+    const cfg = getAgentConfig();
+    const [status, runId, ...queue] = (await redis.eval(
+      ENQUEUE,
+      5,
+      k.active,
+      k.queue,
+      k.ids,
+      k.awaiting,
+      k.identity,
+      item.id,
+      JSON.stringify(item),
+      String(cfg.chat_queue_max),
+      String(cfg.chat_queue_ids_ttl_ms),
+      opens,
+      leaseMs(),
+    )) as string[];
+    if (status === "start") return { status, runId: runId!, queue: items(queue) };
+    return { status: status as "queued" | "duplicate" | "full", queue: items(queue) };
+  };
   return {
-    async enqueue(c, item) {
-      const k = chatQueueKeys(c);
-      const cfg = getAgentConfig();
-      const [status, runId, ...queue] = (await redis.eval(
-        ENQUEUE,
-        5,
-        k.active,
-        k.queue,
-        k.ids,
-        k.awaiting,
-        k.identity,
-        item.id,
-        JSON.stringify(item),
-        String(cfg.chat_queue_max),
-        String(cfg.chat_queue_ids_ttl_ms),
-        newRunId(),
-        leaseMs(),
-      )) as string[];
-      if (status === "start") return { status, runId: runId!, queue: items(queue) };
-      return { status: status as "queued" | "duplicate" | "full", queue: items(queue) };
-    },
-    async claim(c) {
+    enqueue: (c, item) => enqueue(c, item, newRunId()),
+    leave: (c, item) => enqueue(c, item, ""),
+    async claim(c, lease) {
       const k = chatQueueKeys(c);
       const [status, runId] = (await redis.eval(
         CLAIM,
@@ -369,7 +381,7 @@ export function createChatQueue(redis: Redis): ChatQueue {
         k.queue,
         k.identity,
         newRunId(),
-        leaseMs(),
+        lease === undefined ? leaseMs() : String(lease),
       )) as string[];
       if (status === "start") return { status, runId: runId! };
       return { status: status as "running" | "awaiting" | "idle" };
@@ -426,9 +438,9 @@ export function createChatQueue(redis: Redis): ChatQueue {
       const k = chatQueueKeys(c);
       await redis.eval(DISCARD_BEFORE, 5, k.active, k.awaiting, k.queue, k.taken, k.identity, userId, cutoffVersion);
     },
-    async renew(c, runId) {
+    async renew(c, runId, lease) {
       const k = chatQueueKeys(c);
-      return (await redis.eval(RENEW, 2, k.active, k.identity, runId, leaseMs())) === 1;
+      return (await redis.eval(RENEW, 2, k.active, k.identity, runId, lease === undefined ? leaseMs() : String(lease))) === 1;
     },
     async clear(c) {
       const k = chatQueueKeys(c);
