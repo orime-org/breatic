@@ -179,7 +179,7 @@ describe("moving an Agent to the computer in front of the user", () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     const client = await listen(app, who.cookie, { ...who.computer, name: "New name" });
     const state = (await (await sync(app, who)).json()) as { data: { computer: unknown } };
-    expect(state.data.computer).toEqual({ name: "New name", online: true });
+    expect(state.data.computer).toEqual({ id: who.computer.id, name: "New name", online: true });
     await client.quit();
   });
 });
