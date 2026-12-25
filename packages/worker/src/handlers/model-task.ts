@@ -17,7 +17,7 @@ import {
 } from "@breatic/domain";
 import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
-import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
+import { createMediaRunner, ticketState, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
@@ -298,18 +298,20 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
 }
 
 /**
- * What a task's run cost when the task ends on a throw: what its ticket holds and a lookup for every step an upstream
- * accepted. A task holding no ticket cost nothing here.
+ * What a run that threw left on its ticket: what the ticket holds and a lookup for every step an upstream accepted, its
+ * cost should the run end here; and whether its send went out and got no answer, the mark still on. A task holding no
+ * ticket cost nothing here.
  * @param taskId - The task.
  * @param cell - The cell of a generation asking for several results (inner#2037), whose own result step holds its
  *   ticket; the task row's ticket when absent.
- * @returns The costs.
+ * @returns The costs held, and whether a send is unanswered.
  * @throws {Error} When the task has no result step for that cell.
  */
-export async function abandonedCosts(taskId: string, cell?: number): Promise<Cost[]> {
+export async function abandonedCosts(taskId: string, cell?: number): Promise<{ held: Cost[]; unanswered: boolean }> {
   const tickets = cell === undefined ? taskRepo : await cellTickets(taskId, cell);
-  const { ticket } = await tickets.getProviderTicket(taskId);
-  return ticket === null ? [] : mediaRunner().abandon(ticket).costs;
+  const { ticket, sendingAt } = await tickets.getProviderTicket(taskId);
+  if (ticket === null) return { held: [], unanswered: false };
+  return { held: mediaRunner().abandon(ticket).costs, unanswered: sendingAt !== null && ticketState(ticket).phase === "send" };
 }
 
 /**

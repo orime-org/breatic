@@ -2214,8 +2214,8 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 }
 
 /**
- * Log what a failed run cost upstream; the task is not charged for it. A run that ends here on a throw is asked what
- * its ticket held.
+ * Log what a failed run cost upstream; the task is not charged for it. A call that went out and got no answer is logged
+ * as one whose cost is not known, and a run that ends here on a throw is asked what its ticket held.
  * @param call - Which call it is.
  * @param call.taskId - The task.
  * @param call.cell - The place of the step it was sent on, in a run that goes by steps.
@@ -2226,7 +2226,12 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 async function logFailedRunCosts(call: { taskId: string; cell?: number; model: string | undefined }, thrown: unknown, settles: boolean): Promise<void> {
   const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
   // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
-  if (settles && !(thrown instanceof MediaRunFailed)) costs.push(...(await abandonedCosts(call.taskId, call.cell)));
+  if (!(thrown instanceof MediaRunFailed)) {
+    const { held, unanswered } = await abandonedCosts(call.taskId, call.cell);
+    // A lost answer whose cost is known carries it on the error.
+    if (unanswered && costs.length === 0) costs.push({ state: "missing", reason: "no answer came back, so what the call was billed is not known" });
+    if (settles) costs.push(...held);
+  }
   if (costs.length > 0) logger.warn({ ...call, costs }, "failed_run_costs");
 }
 
