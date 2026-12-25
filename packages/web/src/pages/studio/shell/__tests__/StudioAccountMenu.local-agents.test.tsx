@@ -46,6 +46,6 @@ describe('StudioAccountMenu — local Agents (inner#2487)', () => {
   it('opens their settings, which in a browser offer the client', async () => {
     await openMenu();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Local Agents' }));
-    expect(await screen.findByRole('dialog', { name: 'Local Agents' })).toHaveTextContent('Get the client');
+    expect(await screen.findByRole('dialog', { name: 'Local Agents' })).toHaveTextContent('Get the desktop app');
   });
 });
