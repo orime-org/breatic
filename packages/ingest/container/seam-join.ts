@@ -12,9 +12,11 @@
  * is moved to where its things stand in the kept one, what the light changed
  * by as a whole is left out of the comparison, and the cut runs along the path
  * where the two then agree most, so a thing is there once. Lines crossing the
- * cut are then met up or down, height by height: sideways each side stays one
- * move, or upright things would bend. The detail changes
- * over at the cut; what is left of the light there fades out inside it.
+ * cut are then met up or down where it really runs, the whole cut worked out at
+ * once: a line takes its neighbours along and a plain wall follows the lines
+ * about it. Sideways each side stays one move, or upright things would bend.
+ * The detail changes over at the cut; what is left of the light there fades out
+ * inside it.
  */
 
 /** 8-bit RGB pixels, row by row. */
@@ -35,15 +37,25 @@ const REACH_ACROSS = 14;
 const REACH_DOWN = 5;
 /** The most one place says against a move, so a thing only one picture has does not decide it. */
 const MOVE_COST_CAP = 40;
-/** How far up or down the lines crossing a cut are met past that, in cells, and the finest step they are met by. */
-const SETTLE_REACH = 4;
-const SETTLE_STEP = 0.25;
-/** Every how many rows that is looked at, and how far above, below and beside the cut each look goes. */
-const SETTLE_EVERY = 4;
-const SETTLE_AROUND = 12;
-/** How many rows a look counts for, and how sure of its lines it must be to weigh against staying put. */
-const SETTLE_ROWS = 10;
-const SETTLE_SURE = 0.02;
+/** How far up or down the lines crossing a cut are met past that, in cells, and into how many steps a cell is cut. */
+const MEET_REACH = 5;
+const MEET_STEPS = 5.65;
+/** How far beside the cut, and above and below a row, its lines are looked at, in cells. */
+const MEET_BESIDE = 3.5;
+const MEET_ABOUT = 3.3;
+/** How strong the edges of a row are when it counts in full, and the share under which it says nothing. */
+const MEET_EDGE = 6;
+const MEET_LEAST = 0.05;
+/** What it costs to stand elsewhere than the row above, by the step squared, how many steps at most, and to move at all. */
+const BEND_COST = 0.03;
+const BEND_MOST = 4;
+const MOVED_COST = 0.0004;
+/** How many times a cut is run anew along the lines it met. */
+const MEET_TURNS = 4;
+/** The width of the pictures the steps above are one pixel of; a wider one's edges are taken over as much more. */
+const EDGE_WIDTH = 1448;
+/** How little the cost about a place may bend for it to say where between two places the best one lies. */
+const FLAT = 1e-4;
 /** What a difference in edges weighs against one in colour, so a cut keeps off lines that do not meet. */
 const EDGE_WEIGHT = 4;
 /** How many rows up and down the light at a cut is taken over. */
@@ -57,6 +69,19 @@ interface Plane {
   width: number;
   height: number;
   data: ArrayLike<number>;
+}
+
+/** A picture's level lines at its full size, one number a pixel. */
+interface Lines {
+  width: number;
+  height: number;
+  levels: Float32Array;
+}
+
+/** What a side is joined from. */
+interface Searched {
+  small: Plane;
+  lines: Lines;
 }
 
 /** How one side is joined. */
@@ -148,6 +173,18 @@ function median(of: readonly number[]): number {
 }
 
 /**
+ * How far past the best place looked at the best one lies, from the cost of the places either side of it.
+ * @param before - The cost one place before.
+ * @param least - Its own cost.
+ * @param after - The cost one place after.
+ * @returns From -0.5 to 0.5.
+ */
+function pastLeast(before: number, least: number, after: number): number {
+  const bend = before + after - 2 * least;
+  return bend > FLAT ? Math.max(-0.5, Math.min(0.5, (before - after) / (2 * bend))) : 0;
+}
+
+/**
  * Where the repaired picture has what the kept one has between two columns: the move the two agree best at.
  * @param kept - The kept picture, reduced.
  * @param repaired - The repaired one.
@@ -193,19 +230,9 @@ function moveOf(kept: Plane, repaired: Plane, from: number, to: number): [number
   for (let y = -REACH_DOWN; y <= REACH_DOWN; y++) tryMove(across, y);
   const found = across;
   for (let x = Math.max(-REACH_ACROSS, found - 3); x <= Math.min(REACH_ACROSS, found + 3); x++) tryMove(x, down);
-  /**
-   * How far past the best cell the best place lies, from the cells either side of it.
-   * @param before - The cost one cell before.
-   * @param after - The cost one cell after.
-   * @returns From -0.5 to 0.5.
-   */
-  const past = (before: number, after: number): number => {
-    const bend = before + after - 2 * costOf(across, down);
-    return bend > 0 ? (before - after) / (2 * bend) : 0;
-  };
   return [
-    across + (Math.abs(across) < REACH_ACROSS ? past(costOf(across - 1, down), costOf(across + 1, down)) : 0),
-    down + (Math.abs(down) < REACH_DOWN ? past(costOf(across, down - 1), costOf(across, down + 1)) : 0),
+    across + (Math.abs(across) < REACH_ACROSS ? pastLeast(costOf(across - 1, down), costOf(across, down), costOf(across + 1, down)) : 0),
+    down + (Math.abs(down) < REACH_DOWN ? pastLeast(costOf(across, down - 1), costOf(across, down), costOf(across, down + 1)) : 0),
   ];
 }
 
@@ -298,76 +325,129 @@ function cutSide(kept: Plane, repaired: Plane, from: number, to: number, across:
 }
 
 /**
- * Meet the lines crossing a cut up or down, height by height.
- * @param kept - The kept picture, reduced.
- * @param repaired - The repaired one.
+ * How much lighter a picture gets downwards at each place, at its full size: its level lines, whatever its light.
+ * @param picture - The picture.
+ * @returns The level of each pixel; 0 along the picture's own border.
+ */
+function linesOf(picture: Rgb): Lines {
+  const { width, height, data } = picture;
+  const by = Math.max(1, Math.round(width / EDGE_WIDTH));
+  const grey = new Float32Array(width * height);
+  for (let i = 0; i < grey.length; i++) grey[i] = data[i * 3]! * 0.3 + data[i * 3 + 1]! * 0.59 + data[i * 3 + 2]! * 0.11;
+  const levels = new Float32Array(width * height);
+  for (let y = by; y < height - by; y++) {
+    for (let x = by; x < width - by; x++) {
+      let change = 0;
+      for (const beside of [-by, 0, by]) change += grey[(y + by) * width + x + beside]! - grey[(y - by) * width + x + beside]!;
+      levels[y * width + x] = change / 3;
+    }
+  }
+  return { width, height, levels };
+}
+
+/**
+ * Meet the lines crossing a cut up or down, the whole cut at once: the moves that agree best with the lines at each
+ * row while bending least from one row to the next.
+ * @param kept - The kept picture's lines.
+ * @param repaired - The repaired one's.
  * @param side - The side as it is cut.
  * @returns How far down the repaired picture has what the kept one has, by row.
  */
-function settledDown(kept: Plane, repaired: Plane, side: Side): number[] {
-  const looks: { row: number; by: number; sure: number }[] = [];
-  for (let row = 0; row < kept.height; row += SETTLE_EVERY) {
-    /**
-     * How badly the two agree about the cut here, whatever the light changed by.
-     * @param by - How much further down.
-     * @returns The mean over the places looked at.
-     */
-    const costOf = (by: number): number => {
-      let cost = 0;
-      let places = 0;
-      for (let c = 0; c < 3; c++) {
-        const apart: number[] = [];
-        for (let y = Math.max(0, row - SETTLE_AROUND); y <= Math.min(kept.height - 1, row + SETTLE_AROUND); y++) {
-          for (let x = Math.max(0, side.path[y]! - SETTLE_AROUND); x <= Math.min(kept.width - 1, side.path[y]! + SETTLE_AROUND); x++) {
-            apart.push(levelAt(repaired, x + side.across, y + side.down[y]! + by, c) - kept.data[(y * kept.width + x) * 3 + c]!);
-          }
-        }
-        const whole = median(apart);
-        for (const one of apart) cost += Math.min(MOVE_COST_CAP, Math.abs(one - whole));
-        places += apart.length;
-      }
-      return cost / places;
-    };
-    let by = 0;
-    let least = costOf(0);
-    for (let step = 2; step >= SETTLE_STEP; step /= 2) {
-      for (const way of [-step, step]) {
-        for (let cost = costOf(by + way); cost < least && Math.abs(by + way) <= SETTLE_REACH; cost = costOf(by + way)) {
-          by += way;
-          least = cost;
-        }
+function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
+  const { width, height } = kept;
+  const rows = side.down.length;
+  const [across, down] = [width / Math.min(SEARCH_WIDTH, width), height / rows];
+  const step = Math.max(1, down / MEET_STEPS);
+  const reach = Math.round((MEET_REACH * down) / step);
+  const [beside, about] = [Math.round(MEET_BESIDE * across), Math.round(MEET_ABOUT * down)];
+  const stride = Math.max(1, Math.round(across / 3));
+  /**
+   * The lines about a place.
+   * @param of - The picture's.
+   * @param x - Its column.
+   * @param y - Its row.
+   * @returns The levels, 0 past the picture.
+   */
+  const linesAbout = (of: Lines, x: number, y: number): number[] => {
+    const levels: number[] = [];
+    for (let row = y - about; row <= y + about; row++) {
+      for (let column = x - beside; column <= x + beside; column += stride) {
+        levels.push(row < 0 || column < 0 || row >= height || column >= width ? 0 : of.levels[row * width + column]!);
       }
     }
-    // A plain wall agrees as well a cell away, and says nothing of where its lines are.
-    looks.push({ row, by, sure: Math.max(0, Math.min(costOf(by - 1), costOf(by + 1)) - least) });
+    return levels;
+  };
+  const costs = side.path.map((cell, row) => {
+    const x = Math.round((cell + 0.5) * across);
+    const y = Math.round((row + 0.5) * down);
+    const own = linesAbout(kept, x, y);
+    const strength = own.reduce((sum, level) => sum + level * level, 0);
+    const counts = Math.min(1, Math.sqrt(strength / own.length) / MEET_EDGE);
+    return Float64Array.from({ length: 2 * reach + 1 }, (_, move) => {
+      const moved = MOVED_COST * Math.abs(move - reach);
+      if (counts <= MEET_LEAST) return moved;
+      const drawn = linesAbout(repaired, x + Math.round(side.across * across), Math.round(y + side.down[row]! * down + (move - reach) * step));
+      let alike = 0;
+      let drawnStrength = 0;
+      for (let i = 0; i < own.length; i++) {
+        alike += own[i]! * drawn[i]!;
+        drawnStrength += drawn[i]! * drawn[i]!;
+      }
+      // The places counted are added to both, so faint noise is not taken for a line.
+      return moved + counts * (1 - Math.max(0, alike / Math.sqrt((strength + own.length) * (drawnStrength + own.length))));
+    });
+  });
+
+  let total = costs[0]!;
+  const cameFrom: Uint16Array[] = [];
+  for (const cost of costs.slice(1)) {
+    const back = new Uint16Array(cost.length);
+    total = cost.map((own, move) => {
+      let least = Infinity;
+      for (let from = Math.max(0, move - BEND_MOST); from <= Math.min(cost.length - 1, move + BEND_MOST); from++) {
+        const through = total[from]! + BEND_COST * (move - from) ** 2;
+        if (through < least) [least, back[move]] = [through, from];
+      }
+      return own + least;
+    });
+    cameFrom.push(back);
   }
-  return side.down.map((down, y) => {
-    let sum = 0;
-    let weight = SETTLE_SURE;
-    for (const { row, by, sure } of looks) {
-      const counts = sure * Math.exp(-(((row - y) / SETTLE_ROWS) ** 2));
-      sum += counts * by;
-      weight += counts;
-    }
-    return down + sum / weight;
+  const moves = new Array<number>(rows);
+  let move = total.indexOf(Math.min(...total));
+  for (let row = rows - 1; row >= 0; row--) {
+    const cost = costs[row]!;
+    moves[row] = move + (move > 0 && move < cost.length - 1 ? pastLeast(cost[move - 1]!, cost[move]!, cost[move + 1]!) : 0);
+    if (row > 0) move = cameFrom[row - 1]![move]!;
+  }
+  return side.down.map((whole, row) => {
+    const near = moves.slice(Math.max(0, row - 2), row + 3);
+    return whole + ((near.reduce((sum, one) => sum + one, 0) / near.length - reach) * step) / down;
   });
 }
 
 /**
  * Join one side the way the cut runs best: a plain wall says nothing sure of a move, so staying put is tried too.
- * @param kept - The kept picture, reduced.
- * @param repaired - The repaired one.
+ * @param kept - The kept picture, reduced, and its lines.
+ * @param repaired - The repaired one's.
  * @param from - The first column the cut may use.
  * @param to - The column after the last.
  * @returns The side.
  */
-function joinSide(kept: Plane, repaired: Plane, from: number, to: number): Side {
-  const [across, down] = moveOf(kept, repaired, from, to);
-  const still = cutSide(kept, repaired, from, to, 0, new Array<number>(kept.height).fill(0));
-  const moved = cutSide(kept, repaired, from, to, across, new Array<number>(kept.height).fill(down));
-  const best = moved.cost < still.cost ? moved : still;
-  const settled = cutSide(kept, repaired, from, to, best.across, settledDown(kept, repaired, best));
-  return settled.cost < best.cost ? settled : best;
+function joinSide(kept: Searched, repaired: Searched, from: number, to: number): Side {
+  const rows = kept.small.height;
+  const [across, down] = moveOf(kept.small, repaired.small, from, to);
+  const still = cutSide(kept.small, repaired.small, from, to, 0, new Array<number>(rows).fill(0));
+  const moved = cutSide(kept.small, repaired.small, from, to, across, new Array<number>(rows).fill(down));
+  let side = moved.cost < still.cost ? moved : still;
+  let met = metDown(kept.lines, repaired.lines, side);
+  // The cut moves on to where the lines now meet, and they are met again where it then runs.
+  for (let turn = 0; turn < MEET_TURNS; turn++) {
+    const next = cutSide(kept.small, repaired.small, from, to, side.across, met);
+    if (next.cost >= side.cost) break;
+    side = next;
+    met = metDown(kept.lines, repaired.lines, side);
+  }
+  return { ...side, down: met };
 }
 
 /**
@@ -403,11 +483,11 @@ export function joinRepaired(kept: Rgb, repaired: Rgb): Rgb {
   const { width, height } = kept;
   const cellsAcross = Math.min(SEARCH_WIDTH, width);
   const cellsDown = Math.min(SEARCH_HEIGHT, height);
-  const [small, smallRepaired] = [reduced(kept, cellsAcross, cellsDown), reduced(repaired, cellsAcross, cellsDown)];
+  const [own, drawnAnew] = [kept, repaired].map((of) => ({ small: reduced(of, cellsAcross, cellsDown), lines: linesOf(of) })) as [Searched, Searched];
   const [far, near] = [FARTHEST, NEAREST].map((part) => Math.round(part * cellsAcross)) as [number, number];
   const middle = Math.floor(cellsAcross / 2);
-  const start = joinSide(small, smallRepaired, middle - far, middle - near);
-  const end = joinSide(small, smallRepaired, middle + near, middle + far);
+  const start = joinSide(own, drawnAnew, middle - far, middle - near);
+  const end = joinSide(own, drawnAnew, middle + near, middle + far);
 
   const detailBand = Math.max(1, DETAIL_BAND * width);
   const [scale, scaleDown] = [width / cellsAcross, height / cellsDown];

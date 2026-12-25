@@ -134,7 +134,7 @@ describe("laying a repaired middle into the picture it was repaired from", () =>
       const joined = joinRepaired(boards(0), boards(24));
 
       for (const line of [120, 240, 360, 480]) {
-        const levels = Array.from({ length: 280 }, (_, i) => {
+        const levels = Array.from({ length: 290 }, (_, i) => {
           const x = out(330 - i);
           const dark = Array.from({ length: 44 }, (_v, y) => y + line - 18).filter((y) => joined.data[(y * WIDTH + x) * 3]! < 110);
           return dark.reduce((sum, y) => sum + y, 0) / dark.length;
@@ -158,13 +158,39 @@ describe("laying a repaired middle into the picture it was repaired from", () =>
       expect(row(joined, 300).filter((level) => level > 22 && level < 118).length).toBeLessThan(8);
     });
 
+    it("joins lines raised by another amount at every height, none of them stepping at the cut", () => {
+      const lines = [60, 130, 200, 270, 340, 410, 480, 550];
+      const raised = [0, 8, 0, 8, 0, 8, 0, 8];
+      /**
+       * Fine level lines, each drawn by the repair where it likes.
+       * @param at - The height of each.
+       * @returns The picture.
+       */
+      const rails = (at: readonly number[]): Rgb => picture((_x, y) => (at.includes(y) ? 140 : 160));
+
+      const joined = joinRepaired(rails(lines), rails(lines.map((line, i) => line - raised[i]!)));
+
+      for (const line of lines) {
+        const levels = Array.from({ length: 290 }, (_, i) => {
+          // The line's middle, by how dark each place about it is: one between two rows is drawn over both.
+          const dark = Array.from({ length: 41 }, (_v, y) => ({ y: y + line - 20, by: 160 - joined.data[((y + line - 20) * WIDTH + out(330 - i)) * 3]! }));
+          return dark.reduce((sum, { y, by }) => sum + y * by, 0) / dark.reduce((sum, { by }) => sum + by, 0);
+        });
+        expect(biggestStep(levels), `line ${line}`).toBeLessThanOrEqual(1);
+      }
+    });
+
     it("changes the detail over within a few pixels, so what the two draw differently is not there twice", () => {
-      // Fine stripes, half a stripe apart: laid over each other over a wide band they are a plain grey.
-      const joined = joinRepaired(picture((x) => (x % 8 < 4 ? 60 : 180)), picture((x) => ((x + 4) % 8 < 4 ? 60 : 180)));
+      // Fine stripes where the repair drew a plain wall: no move lines the two up, and a wide band shows them fading out.
+      const stripes = picture((x) => (x % 8 < 4 ? 60 : 180));
+      const joined = joinRepaired(stripes, picture(() => 120));
 
       const levels = row(joined, 300);
-      const plain = levels.filter((_level, x) => x > 8 && x < WIDTH - 8 && Math.max(...levels.slice(x - 4, x + 5)) - Math.min(...levels.slice(x - 4, x + 5)) < 80);
-      expect(plain.length).toBeLessThan(20);
+      const between = Array.from({ length: 330 }, (_, i) => out(i)).filter((x) => {
+        const plain = Math.abs(levels[x]! - levels[x - 1]!) <= 2 || Math.abs(levels[x]! - levels[x + 1]!) <= 2;
+        return levels[x] !== row(stripes, 300)[x] && !plain;
+      });
+      expect(between.length).toBeLessThanOrEqual(6);
     });
   });
 });
