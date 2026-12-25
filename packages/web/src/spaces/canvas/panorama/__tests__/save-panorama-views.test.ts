@@ -3,7 +3,7 @@
 
 /** Saving what the panorama viewer shows as pictures on the canvas (inner#1696, design section 7). */
 
-import type { CanvasNodeFields } from '@breatic/shared';
+import { t, type CanvasNodeFields } from '@breatic/shared';
 import type * as Y from 'yjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,10 +99,11 @@ describe('what stops a save', () => {
     expect(h.built).not.toHaveBeenCalled();
   });
 
-  it('writes nothing once the person may no longer edit', async () => {
+  it('writes nothing once the person may no longer edit, and says so', async () => {
     await save(1, [picture()], () => false);
     expect(made()).toEqual([]);
     expect(h.success).not.toHaveBeenCalled();
+    expect(h.warning).toHaveBeenCalledExactlyOnceWith(t('project.editRightLost'));
   });
 
   it('says a locked node is locked', async () => {

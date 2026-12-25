@@ -48,7 +48,10 @@ export async function savePanoramaViews(source: PanoramaSource, pictures: readon
     toast.error(t('canvas.panorama.saveFailed'));
     return;
   }
-  if (!canEdit()) return;
+  if (!canEdit()) {
+    toast.warning(t('project.editRightLost'));
+    return;
+  }
   const gate = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
   if (gate !== null) {
     warnNodeGate(t(gate.toastKey));
