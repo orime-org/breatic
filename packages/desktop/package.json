@@ -1,6 +1,6 @@
 {
   "name": "@breatic/desktop",
-  "version": "0.1.0",
+  "version": "0.0.0-dev",
   "private": true,
   "description": "breatic desktop client for macOS, Windows and Linux",
   "type": "module",
