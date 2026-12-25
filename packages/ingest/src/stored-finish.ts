@@ -85,6 +85,8 @@ export function refusal(code: IngestFailureCode, message: string, status: number
  *   picture upright is held to, or null when the caller named none.
  * @param upload.limits - What a picture with an EXIF orientation is turned
  *   upright under, or null when the caller named none.
+ * @param upload.rollHalfWidth - Store the picture rolled half its width beside
+ *   the bytes as received (inner#1696), where an upright copy goes.
  * @returns The hash, size and type, with the numbers only of a picture turned
  *   upright ({@link measureMedia} reads every other's), or why this could not
  *   finish.
@@ -99,6 +101,7 @@ export async function finishUpload(
     parts: RecordedPart[];
     deadlineAt: number | null;
     limits: MediaLimits | null;
+    rollHalfWidth?: boolean;
   },
 ): Promise<FinishOutcome> {
   const { storageKey, uploadId, parts } = upload;
@@ -132,6 +135,7 @@ export async function finishUpload(
  * @param stored.sizeBytes - Its size.
  * @param stored.deadlineAt - The deadline the upright turn is held to.
  * @param stored.limits - The upright limits.
+ * @param stored.rollHalfWidth - Whether the picture is to be rolled half its width.
  * @returns What the ledger files about the object, or why this could not finish.
  */
 async function finishStored(
@@ -142,6 +146,7 @@ async function finishStored(
     sizeBytes: number;
     deadlineAt: number | null;
     limits: MediaLimits | null;
+    rollHalfWidth?: boolean;
   },
 ): Promise<FinishOutcome> {
   const { storageKey, contentType, sizeBytes, deadlineAt } = stored;
@@ -224,6 +229,7 @@ async function finishStored(
     sizeBytes: sizeBytes,
     deadlineAt,
     limits: stored.limits,
+    ...(stored.rollHalfWidth === true && { rollHalfWidth: true }),
   });
   if (turned.kind === "failed") {
     return refusal("upright_failed", "Could not turn the picture upright", 502);

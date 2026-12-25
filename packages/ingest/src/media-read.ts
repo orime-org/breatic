@@ -147,8 +147,8 @@ const UNFINISHED = Symbol("unfinished");
  * @param about.deadlineAt - When the task this run serves runs out, in epoch
  *   ms (inner#1367). The wait ends then, and every tool in the run is held to
  *   it; nothing here has a figure of its own.
- * @param about.upright - Turn the picture upright first, and the one key the
- *   run may write it back to.
+ * @param about.upright - Turn the picture upright first, or roll it half its
+ *   width, and the one key the run may write it back to.
  * @returns What the container answered, or nothing found with why.
  */
 export async function readMediaAtEdge(
@@ -161,7 +161,7 @@ export async function readMediaAtEdge(
     wantPeaks?: boolean;
     agentPicture?: AgentPictureSpec;
     deadlineAt: number;
-    upright?: { order: UprightOrder; grant: UprightWriteGrant };
+    upright?: { order: UprightOrder; grant: UprightWriteGrant; roll?: boolean };
   },
 ): Promise<MediaRead> {
   return readMediaWith(stubNamed(env.MEDIA, about.storageKey), about);
@@ -189,7 +189,7 @@ export async function readMediaWith(
     wantPeaks: about.wantPeaks === true,
     deadlineAt: about.deadlineAt,
     ...(about.agentPicture !== undefined && { agentPicture: about.agentPicture }),
-    ...(about.upright !== undefined && { upright: about.upright.order }),
+    ...(about.upright !== undefined && { [about.upright.roll === true ? "rolled" : "upright"]: about.upright.order }),
   };
 
   const answered = await Promise.race([

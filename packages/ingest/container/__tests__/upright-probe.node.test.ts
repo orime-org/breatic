@@ -43,8 +43,8 @@ function deps(over: Partial<{ turned: Buffer | null; writeStatus: number }> = {}
       return new ReadableStream<Uint8Array>();
     },
     runTool: async (program: string, args: string[], run: { maxBytes: number }) => {
-      if (program === "vips" && args[0] === "autorot") {
-        record.steps.push(`turn:${run.maxBytes}`);
+      if (program === "vips" && (args[0] === "autorot" || args[0] === "wrap")) {
+        record.steps.push(`${args[0] === "wrap" ? "roll" : "turn"}:${run.maxBytes}`);
         return turned;
       }
       if (program === "ffprobe") {
@@ -98,6 +98,16 @@ describe("turning a picture upright in the container", () => {
       headers: { "x-upright-width": "3000", "x-upright-height": "4000" },
       body: new Uint8Array(Buffer.from("upright-bytes")),
     });
+  });
+
+  it("rolls it half its width instead when that is what was ordered", async () => {
+    const d = deps();
+
+    const ran = await runUpright("http://r2.local/k.jpg", ORDER, { ...AHEAD, roll: true }, AbortSignal.timeout(60_000), d);
+
+    expect(d.steps).toContain(`roll:${ORDER.maxBytes}`);
+    expect(d.steps).not.toContain(`turn:${ORDER.maxBytes}`);
+    expect(ran.outcome).toEqual({ state: "written" });
   });
 
   it("answers a failed turn, and writes nothing", async () => {

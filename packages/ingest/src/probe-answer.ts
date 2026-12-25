@@ -79,6 +79,12 @@ export interface ProbeRequest {
    * pixel size last.
    */
   upright?: UprightOrder;
+  /**
+   * Roll the object half its width instead (inner#1696), carried out as a turn
+   * is. A field of its own: a container released before it reads no order and
+   * answers no outcome, which the Worker takes as a failed run.
+   */
+  rolled?: UprightOrder;
 }
 
 /** What the Worker got back from one container run. */

@@ -339,6 +339,15 @@ describe("creating an ft_ instance for a link", () => {
     });
   });
 
+  it("passes on that the picture is to be rolled, and says it will roll it", async () => {
+    const wf = workflowEnv();
+
+    const { response } = await createFetch(wf.env, { url: "https://a.example/x.png", deadlineAt: Date.now() + 7_200_000, rollHalfWidth: true });
+
+    expect(await response.json()).toMatchObject({ rollHalfWidth: true });
+    expect(wf.fetch.created[0]?.params).toMatchObject({ rollHalfWidth: true });
+  });
+
   it("refuses a body that names no task budget with 400, since the Worker reads no configuration", async () => {
     const wf = workflowEnv();
 

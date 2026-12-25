@@ -51,6 +51,8 @@ export interface FetchParams {
   coverKey?: string;
   /** What a picture with an EXIF orientation is turned upright under. */
   limits: MediaLimits | null;
+  /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
+  rollHalfWidth?: boolean;
   /** An Agent turn's inbox; absent for a canvas paste, which the pull loop registers. */
   waiter?: CompletionWaiter;
   /** The planned tool's model step this pull lands on, written back unchanged into the message. */
@@ -106,6 +108,7 @@ export async function runFetch(
           parts: pulled.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
+          ...(params.rollHalfWidth === true && { rollHalfWidth: true }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey };
         throw outcome.code === "unsupported_type" ? refusedError(outcome.code) : failedError(outcome.code);

@@ -38,13 +38,31 @@ function keyed(secret: string): Record<string, string> {
 }
 
 /**
+ * Create an instance that finishes an object. One that is to roll its picture
+ * half its width (inner#1696) is accepted only by an answer saying it will: a
+ * Worker that cannot reads past the field and would store the picture unrolled.
+ * @param url - The route.
+ * @param init - Method, headers and body.
+ * @param rollHalfWidth - Whether the request asks for the picture rolled.
+ * @returns Nothing, once the instance exists.
+ * @throws {UploadHttpError} When the Worker refused the request, the platform the create, or the answer does not say it will roll.
+ */
+async function startFinishing(url: string, init: RequestInit, rollHalfWidth: boolean | undefined): Promise<void> {
+  // The instance id comes from the storage key: a repeat meets the first one.
+  if (rollHalfWidth !== true) return tellWorker(url, init, { replaySafe: true });
+  const answered = await askWorker<{ rollHalfWidth?: unknown }>(url, init, { replaySafe: true });
+  if (answered.rollHalfWidth !== true) throw new UploadHttpError(501);
+}
+
+/**
  * Ask the ingest Worker to finish an upload: it checks the parts and creates
  * the up_ instance, answering at once (inner#2072).
  * @param baseUrl - The ingest Worker's base address.
  * @param held - The upload id, newest token and part receipts.
  * @param secret - The shared secret.
  * @param run - The finish parameters the instance is created with, and, for a
- *   model run's output, the queue job its messages wake (inner#2072).
+ *   model run's output, the queue job its messages wake (inner#2072), and
+ *   whether to roll it half its width (inner#1696).
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
  *   429/503 when the platform refused the create.
@@ -53,9 +71,9 @@ export async function startUploadFinishAtIngest(
   baseUrl: string,
   held: HeldUpload,
   secret: string,
-  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number; waiter?: CompletionWaiter },
+  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number; waiter?: CompletionWaiter; rollHalfWidth?: boolean },
 ): Promise<void> {
-  await tellWorker(
+  await startFinishing(
     `${baseUrl}/uploads/${held.uploadId}/complete`,
     {
       method: "POST",
@@ -69,10 +87,10 @@ export async function startUploadFinishAtIngest(
         ...(run.deferMediaRead === true && { deferMediaRead: true }),
         ...(run.retentionMs !== undefined && { retentionMs: run.retentionMs }),
         ...(run.waiter !== undefined && { waiter: run.waiter }),
+        ...(run.rollHalfWidth === true && { rollHalfWidth: true }),
       }),
     },
-    // The instance id comes from the storage key: a repeat meets the first one.
-    { replaySafe: true },
+    run.rollHalfWidth,
   );
 }
 
@@ -95,6 +113,8 @@ export interface FetchStart {
   retentionMs?: number;
   /** The planned tool's model step this pull lands on, written back into its message. */
   stepOutput?: ModelStepOutput;
+  /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
+  rollHalfWidth?: boolean;
 }
 
 /**
@@ -107,10 +127,10 @@ export interface FetchStart {
  */
 export async function startFetchAtIngest(baseUrl: string, secret: string, request: FetchStart): Promise<void> {
   const { ticket, storageKey: _named, ...body } = request;
-  await tellWorker(
+  await startFinishing(
     `${baseUrl}/workflows/ft`,
     { method: "POST", headers: { ...keyed(secret), "x-upload-ticket": ticket }, body: JSON.stringify(body) },
-    { replaySafe: true },
+    request.rollHalfWidth,
   );
 }
 

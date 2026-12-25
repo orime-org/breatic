@@ -59,6 +59,8 @@ export interface UploadFinishParams {
   budgetMs: number;
   /** What a picture with an EXIF orientation is turned upright under. */
   limits: MediaLimits | null;
+  /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
+  rollHalfWidth?: boolean;
   /** An avatar or a cover: its numbers are read after the first message. */
   deferMediaRead: boolean;
   /** How long the outbox keeps its messages unacknowledged. */
@@ -107,6 +109,7 @@ export async function runUploadFinish(
           parts: params.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
+          ...(params.rollHalfWidth === true && { rollHalfWidth: true }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey: params.storageKey };
         throw isRefusal(outcome.code) ? refusedError(outcome.code) : failedError(outcome.code);

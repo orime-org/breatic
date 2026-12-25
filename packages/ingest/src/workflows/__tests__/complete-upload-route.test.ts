@@ -113,6 +113,18 @@ describe("finishing an upload creates an up_ instance", () => {
     expect(wf.upload.created[0]?.params).toMatchObject({ waiter });
   });
 
+  // inner#1696: our service refuses an answer without `rollHalfWidth`, which a Worker that cannot roll gives.
+  it("passes on that the picture is to be rolled, and says it will roll it", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+
+    const response = await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, rollHalfWidth: true });
+
+    expect(await response.json()).toEqual({ instanceId: await expectedInstanceId("up", held.storageKey), rollHalfWidth: true });
+    expect(wf.upload.created).toHaveLength(1);
+    expect(wf.upload.created[0]?.params).toMatchObject({ rollHalfWidth: true });
+  });
+
   it("treats an id that already exists (10405) as created and still answers 202", async () => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });

@@ -222,6 +222,27 @@ describe('startFetchAtIngest', () => {
   });
 });
 
+// inner#1696: a Worker released before rolling existed ignores the field and stores the picture with its seam open.
+describe('asking for a picture rolled half its width', () => {
+  const starts = {
+    finish: () => startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, { deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth: true }),
+    fetch: () => startFetchAtIngest(BASE, SECRET, { storageKey: 'k', ticket: 't', url: 'https://example.com/a.png', deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth: true }),
+  };
+
+  it.each(Object.entries(starts))('is accepted by a %s whose Worker says it will roll it', async (_route, start) => {
+    mockedRequest.mockResolvedValueOnce(Response.json({ instanceId: 'x', rollHalfWidth: true }, { status: 202 }));
+
+    await expect(start()).resolves.toBeUndefined();
+    expect(JSON.parse(String((mockedRequest.mock.calls[0]?.[1] as RequestInit).body))).toMatchObject({ rollHalfWidth: true });
+  });
+
+  it.each(Object.entries(starts))('is refused by a %s whose Worker does not say so', async (_route, start) => {
+    mockedRequest.mockResolvedValueOnce(Response.json({ instanceId: 'x' }, { status: 202 }));
+
+    await expect(start()).rejects.toThrow(UploadHttpError);
+  });
+});
+
 // inner#2379: our worker asks for one more read of an asset whose media could not be read.
 describe('startMediaMeasureAtIngest', () => {
   it('posts the object, its cover key, the due time and the budget with the secret', async () => {
