@@ -14,11 +14,11 @@
  * AZURE_SIGNING_PROFILE) sign the installer; AZURE_PUBLISHER_NAME is the
  * certificate's subject, which installed clients require of every update.
  *
- * Updates (design §9.1.2): BREATIC_UPDATE_BASE_URL turns the feed on, under
- * one directory per brand. macOS and Windows get it only when signed, Windows
- * also only with AZURE_PUBLISHER_NAME:
- * Squirrel.Mac cannot install an unsigned update, and an unsigned Windows
- * build has no publisher to check updates against.
+ * Updates (design §9.1.2): BREATIC_UPDATE_BASE_URL turns the feed on in a
+ * release build (BREATIC_RELEASE_BUILD=1), under one directory per brand.
+ * macOS and Windows get it only when signed, Windows also only with
+ * AZURE_PUBLISHER_NAME: Squirrel.Mac cannot install an unsigned update, and
+ * an unsigned Windows build has no publisher to check updates against.
  */
 
 import { join } from "node:path";
@@ -52,7 +52,8 @@ export function builderConfig(env) {
   // Installed clients check an update's signer against this name; without it they could not.
   const windowsFeed = azure && Boolean(env.AZURE_PUBLISHER_NAME?.trim());
   const notarize = Boolean(env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER);
-  const base = env.BREATIC_UPDATE_BASE_URL?.trim().replace(/\/+$/, "");
+  // Only a release has a version updates are published for (scripts/version.mjs).
+  const base = env.BREATIC_RELEASE_BUILD === "1" ? env.BREATIC_UPDATE_BASE_URL?.trim().replace(/\/+$/, "") : undefined;
   const feed = base ? [{ provider: "generic", url: `${base}/${brand.id}/` }] : null;
   const newWindow = (locale) => locale.desktop.menu.newWindow;
   return {
