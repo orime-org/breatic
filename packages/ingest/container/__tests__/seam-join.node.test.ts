@@ -251,6 +251,29 @@ describe("laying a repaired middle into the picture it was repaired from", () =>
       }
     });
 
+    it("joins lines the repair raised by more the nearer the middle they are, as much as they are raised at the cut", () => {
+      /**
+       * Level lines over the whole width.
+       * @param raised - How far up they are 40 pixels from the middle; nothing at 330.
+       * @returns The picture.
+       */
+      const boards = (raised: number): Rgb =>
+        picture((x, y) => ((y + raised * Math.max(0, Math.min(1, (330 - Math.abs(x - WIDTH / 2)) / 290))) % 60 < 6 ? 60 : 160));
+
+      const joined = joinRepaired(boards(0), boards(16));
+
+      for (const line of [120, 240, 360, 480]) {
+        const levels = Array.from({ length: 290 }, (_, i) => {
+          const x = out(330 - i);
+          const dark = Array.from({ length: 50 }, (_v, y) => y + line - 25).map((y) => ({ y, by: 160 - joined.data[(y * WIDTH + x) * 3]! }));
+          return dark.reduce((sum, { y, by }) => sum + y * by, 0) / dark.reduce((sum, { by }) => sum + by, 0);
+        });
+        // Over a few columns, as wide as the two pictures change over in.
+        const steps = levels.slice(8).map((level, i) => Math.abs(level - levels[i]!));
+        expect(Math.max(...steps), `line ${line}`).toBeLessThan(2);
+      }
+    });
+
     it("changes the detail over within a few pixels, so what the two draw differently is not there twice", () => {
       // Fine stripes where the repair drew a plain wall: no move lines the two up, and a wide band shows them fading out.
       const stripes = picture((x) => (x % 8 < 4 ? 60 : 180));
