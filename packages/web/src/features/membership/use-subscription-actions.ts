@@ -13,7 +13,6 @@
 import * as React from 'react';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { serverMessage } from '@web/data/api/server-message';
-import { ApiException } from '@web/data/api/types';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -33,7 +32,7 @@ import {
   type PurchaseConfirmation,
 } from '@web/data/api/subscription';
 import { usePageRestored } from '@web/lib/use-page-restored';
-import { letGo, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
+import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, QUOTE_EXPIRED } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
@@ -60,10 +59,8 @@ export interface SubscriptionActions {
   busy: boolean;
   /** The one that is running, so its own control can say so. */
   pending: PendingSubscriptionAction | null;
-  /** Whether the server is taking money for a change now; one waiting to be sent again is not. */
+  /** Whether a change that charges is on its way, so its confirmation cannot be left. */
   charging: boolean;
-  /** Leave the open confirmation: a change waiting to be sent again is not sent any more. */
-  leave: () => void;
 }
 
 /**
@@ -80,7 +77,7 @@ export interface SubscriptionActions {
  * @param subscription - The account's subscription, or null when this
  *   deployment sells none.
  * @param closeConfirming - Closes the open confirmation.
- * @returns The three actions, whether one is running, which, whether it is charging, and how to leave its confirmation.
+ * @returns The three actions, whether one is running, which, and whether it is charging.
  */
 export function useSubscriptionActions(
   subscription: SubscriptionSummary | null,
@@ -97,9 +94,6 @@ export function useSubscriptionActions(
     null,
   );
   const [charging, setCharging] = React.useState(false);
-  // The change that charges as it is asked for, from its press to its end:
-  // whether the server has it in hand now, and whether it ever got there.
-  const change = React.useRef<{ inHand: boolean; reached: boolean } | null>(null);
   const choosing = useRunning(MEMBERSHIP_INTENT) as MembershipOffer | undefined;
   const pending: PendingSubscriptionAction | null =
     ownPending ?? (choosing === undefined ? null : { kind: 'choose', offer: choosing });
@@ -158,18 +152,11 @@ export function useSubscriptionActions(
       // address to come back to as a checkout does.
       const prepaid = holding && subscription.planKind === 'prepaid';
       const changing = holding && !(prepaid && offer.tier === subscription.tier);
-      // An auto-renewing change charges as it is asked for, so one that is not
-      // refused outright may have gone through: its confirmation closes, and
-      // the panel shows whichever it was.
+      // An auto-renewing change charges as it is asked for, so it is sent once:
+      // the buyer who gets no answer is told so, sees what the account holds
+      // and decides. Pressing again never charges the same change twice.
       const charges = changing && !prepaid;
-      /**
-       * Leave a change nobody can say the outcome of.
-       * @returns Once the account was read again.
-       */
-      const leaveUnknown = (): Promise<void> => {
-        closeConfirming();
-        return rereadMembership(queryClient, userId);
-      };
+      const pressedOn = new URL(window.location.href).pathname;
       // `leaving` once it has sent the browser to another page: the press
       // stays waiting from then on, since a button that comes back to life
       // while the page goes is one a second tap can reach.
@@ -177,22 +164,15 @@ export function useSubscriptionActions(
         scope: 'membership',
         meta: offer,
         prepare: () => ({ offer, returnUrl: window.location.href }),
+        resend: !charges,
         send: async (key, body: { offer: MembershipOffer; returnUrl: string }): Promise<PlanChange | CheckoutStart> => {
           if (!changing) return startSubscriptionCheckout(body.offer, body.returnUrl, key, confirmation);
           if (!charges) return changeSubscriptionPlan(body.offer, key, confirmation, body.returnUrl);
-          const reached = change.current?.reached ?? false;
-          change.current = { inHand: true, reached: true };
           setCharging(true);
-          let inHand = false;
           try {
             return await changeSubscriptionPlan(body.offer, key, confirmation, undefined);
-          } catch (err) {
-            inHand = err instanceof ApiException && err.idempotencyStatus === 'in_progress';
-            // A throttled one was turned away before anything read it.
-            change.current = { inHand, reached: reached || !(err instanceof ApiException && err.status === 429) };
-            throw err;
           } finally {
-            setCharging(inHand);
+            setCharging(false);
           }
         },
         onDone: (answer: PlanChange | CheckoutStart) => {
@@ -210,6 +190,13 @@ export function useSubscriptionActions(
           // Loaded anew with the panel open, so the new tier is what the buyer
           // sees next, in place of the page that showed the old one.
           const here = new URL(window.location.href);
+          if (here.pathname !== pressedOn) {
+            // The buyer went to another page meanwhile, which stays as it is.
+            toast.success(t('membership.changeDone'));
+            closeConfirming();
+            void rereadMembership(queryClient, userId);
+            return undefined;
+          }
           here.searchParams.set(MEMBERSHIP_PANEL_PARAM, 'membership');
           window.location.replace(here.toString());
           return 'leaving';
@@ -217,28 +204,16 @@ export function useSubscriptionActions(
         onFailure: async (err) => {
           setPending({ kind: 'choose', offer });
           await refused(err, charges && isUnknownOutcome(err));
-          if (charges && !isRefusal(err)) await leaveUnknown();
+          if (charges && !isRefusal(err)) {
+            closeConfirming();
+            await rereadMembership(queryClient, userId);
+          }
           setPending(null);
         },
-      }).then((outcome) => {
-        change.current = null;
-        setCharging(false);
-        if (charges && outcome.kind === 'released') void leaveUnknown();
       });
     },
-    [ownPending, subscription, refused, closeConfirming, queryClient, userId],
+    [ownPending, subscription, refused, closeConfirming, queryClient, userId, t],
   );
-
-  // A first purchase goes on after its confirmation is left: it charges
-  // nothing, and its card shows it waiting.
-  const leave = React.useCallback(() => {
-    const waiting = change.current;
-    if (waiting?.inHand) return;
-    closeConfirming();
-    if (waiting === null) return;
-    letGo(MEMBERSHIP_INTENT);
-    if (waiting.reached) toast.error(t('common.runOnce.unknownResult'));
-  }, [closeConfirming, t]);
 
   // Cancel and resume run here; they wait while a checkout is out, which is
   // what `busy` says to their buttons.
@@ -271,5 +246,5 @@ export function useSubscriptionActions(
     });
   }, [runOwn, refreshPanel]);
 
-  return { choose, cancel, resume, busy: pending !== null, pending, charging, leave };
+  return { choose, cancel, resume, busy: pending !== null, pending, charging };
 }

@@ -399,51 +399,78 @@ describe('a plan change', () => {
     expect(screen.getByTestId('membership-choose-pro')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it.each<[string, ConstructorParameters<typeof ApiException>[0], string[][]]>([
-    ['found no connection', { status: 0, message: 'offline', network: true, retryAfterSeconds: 0.2 }, [['无法确认刚才的操作是否完成，请查看结果。']]],
-    ['met a failing gateway', { status: 502, message: 'bad gateway', retryAfterSeconds: 0.2 }, [['无法确认刚才的操作是否完成，请查看结果。']]],
-    ['came too often to be taken', { status: 429, message: 'slow down', fromServer: true, retryAfterSeconds: 0.2 }, []],
-  ])('is never sent again once left while a change that %s waits', async (_name, refusal, said) => {
+  it.each<[string, ConstructorParameters<typeof ApiException>[0]]>([
+    ['found no connection', { status: 0, message: 'offline', network: true, retryAfterSeconds: 0 }],
+    ['met a failing gateway', { status: 502, message: 'bad gateway', retryAfterSeconds: 0 }],
+  ])('is sent once: one that %s closes, says the outcome is unknown and reads the account again', async (_name, failure) => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
-    api.changeSubscriptionPlan.mockRejectedValue(new ApiException(refusal));
-    const user = await agreeAndPay(await press(answer(), 'team'));
+    api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException(failure)).mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    await agreeAndPay(await press(answer(), 'team'));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
-    const sent = api.changeSubscriptionPlan.mock.calls.length;
-    await user.click(screen.getByRole('button', { name: '取消' }));
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(sent);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.error).mock.calls).toEqual(said);
-    // Free again, on what the account holds now.
-    expect(screen.getByTestId('membership-choose-team')).toBeEnabled();
-    expect(membershipMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('still says the outcome is unknown when only the last send was turned away', async () => {
-    api.quoteSubscription.mockResolvedValue(CHANGE);
-    api.changeSubscriptionPlan
-      .mockRejectedValueOnce(new ApiException({ status: 0, message: 'offline', network: true, retryAfterSeconds: 0 }))
-      .mockRejectedValue(new ApiException({ status: 429, message: 'slow down', fromServer: true, retryAfterSeconds: 60 }));
-    const user = await agreeAndPay(await press(answer(), 'team'));
-
-    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
-    await user.click(screen.getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
     expect(vi.mocked(toast.error).mock.calls).toEqual([['无法确认刚才的操作是否完成，请查看结果。']]);
+    expect(membershipMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('membership-choose-team')).toBeEnabled();
   });
 
-  it('cannot be left while the server still works on a change it was asked for before', async () => {
+  it('is sent once: one that came too often to be taken says so and can be confirmed again', async () => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
-    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 409, message: 'running', fromServer: true, idempotencyStatus: 'in_progress', retryAfterSeconds: 60 }));
-    const user = await agreeAndPay(await press(answer(), 'team'));
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 429, message: '请求过于频繁。', fromServer: true, retryAfterSeconds: 0 }));
+    await agreeAndPay(await press(answer(), 'team'));
 
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
-    await user.keyboard('{Escape}');
-    expect(screen.getByTestId('membership-pay')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['请求过于频繁。']]);
+    expect(screen.getByTestId('membership-pay')).toBeEnabled();
+  });
+
+  it.each([
+    ['the page is left by going back', (): void => cleanup()],
+    ['the page comes back from the page cache', (): void => act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))],
+  ])('is not sent again when %s before it was answered', async (_name, leave) => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    let fail: (err: unknown) => void = () => {};
+    api.changeSubscriptionPlan
+      .mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+      .mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    await agreeAndPay(await press(answer(), 'team'));
+    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
+
+    leave();
+    fail(new ApiException({ status: 0, message: 'offline', network: true, retryAfterSeconds: 0 }));
+    await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([['无法确认刚才的操作是否完成，请查看结果。']]));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('opens the panel anew where it was confirmed', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    await agreeAndPay(await press(answer(), 'team'));
+
+    await waitFor(() => expect(replace.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('leaves another page alone when it goes through after the buyer went there, and says so', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    let go: (value: unknown) => void = () => {};
+    api.changeSubscriptionPlan.mockReturnValue(new Promise((resolve) => (go = resolve)));
+    await agreeAndPay(await press(answer(), 'team'));
+    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
+
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: 'https://app.test/project/p1', assign, replace } as never);
+    go({ status: 'applied', payableInvoiceUrl: null });
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['会员更改已完成。']]));
+    expect(replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('membership-choose-team')).toBeEnabled());
   });
 
   it('goes to the invoice when the card was declined', async () => {
@@ -701,21 +728,18 @@ describe('a quote that is missing or no longer holds', () => {
     expect(membershipMock).toHaveBeenCalledTimes(2);
   });
 
-  it('closes and reads the account again when no answer to the change came in time', async () => {
+  it('says a refusal once, though the buyer cancels while the account is read again', async () => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     api.changeSubscriptionPlan.mockImplementation(async () => {
-      const later = Date.now() + 30 * 86_400_000;
-      vi.spyOn(Date, 'now').mockReturnValue(later);
-      throw new ApiException({ status: 0, message: 'offline', network: true });
+      membershipMock.mockReturnValue(new Promise(() => {}));
+      throw new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', reason: 'quote_expired', fromServer: true, idempotencyStatus: 'done' });
     });
-    const user = await press(answer(), 'team');
-    await user.click(await screen.findByTestId('membership-consent-start'));
-    await user.click(screen.getByTestId('membership-consent-renew'));
-    await user.click(screen.getByTestId('membership-pay'));
-
-    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull(), { timeout: 3000 });
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
+    const user = await agreeAndPay(await press(answer(), 'team'));
     await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['金额已经重新计算，请再确认一次。']]);
   });
 });
 

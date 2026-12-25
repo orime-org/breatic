@@ -74,7 +74,7 @@ describe("the plan change carries the return address (PD-9)", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ url: cashier });
     expect(suite.received).toEqual([
-      { method: "POST", path: `/v1/users/${userId}/subscription/change?locale=en`, signer: "product", idempotencyKey: key, body },
+      { method: "POST", path: `/v1/users/${userId}/subscription/change?locale=en`, signer: "product", idempotencyKey: key, body: { ...body, checkoutSnapshot: expect.any(Object) } },
     ]);
   });
 });

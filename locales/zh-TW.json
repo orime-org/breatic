@@ -5887,6 +5887,7 @@
       "reversed": "這筆付款沒有用上，會原路退回。"
     },
     "payNow": "去付款",
+    "changeDone": "會員變更已完成。",
     "actionFailed": "沒有成功，請再試一次。",
     "period": {
       "month": "月付",

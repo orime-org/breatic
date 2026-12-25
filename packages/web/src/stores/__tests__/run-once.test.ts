@@ -24,7 +24,6 @@ import { ApiException, type ApiError } from '@web/data/api/types';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
 import {
   getRunning,
-  letGo,
   resetRunOnceForTests,
   runOnce,
 } from '@web/stores/task-actions-in-flight';
@@ -133,6 +132,21 @@ describe('runOnce', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each([
+    ['no connection', { status: 0, message: 'net', network: true, retryAfterSeconds: 0 }],
+    ['a failing gateway', { status: 502, message: 'bad gateway' }],
+    ['a throttle', { status: 429, message: 'slow down', retryAfterSeconds: 0 }],
+  ])('sends a press that is not to be sent again once, and ends it on %s', async (_name, failure) => {
+    const err = failed(failure);
+    const send = vi.fn().mockRejectedValue(err);
+    const onFailure = vi.fn();
+    await expect(runOnce('membership', { scope: 'membership', resend: false, prepare: () => ({}), send, onFailure })).resolves.toEqual({ kind: 'failed', error: err });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFailure.mock.calls).toEqual([[err]]);
+    expect(getRunning('membership')).toBeUndefined();
   });
 
   it('ends without sending when prepare decides there is nothing to send', async () => {
@@ -382,21 +396,6 @@ describe('runOnce', () => {
 
   // Only a press leaving the page needs to hear about a restore; a listener
   // left on the window otherwise holds this module for the page's life.
-  it('never sends a press again once it was taken back, and leaves one that is navigating away', async () => {
-    const send = vi.fn().mockRejectedValue(failed({ status: 0, message: 'net', network: true }));
-    const taken = runOnce('taken', { scope: 'membership', prepare: () => ({}), send });
-    await vi.advanceTimersByTimeAsync(0);
-    letGo('taken');
-    await expect(taken).resolves.toEqual({ kind: 'released' });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(getRunning('taken')).toBeUndefined();
-
-    await runOnce('gone', { scope: 'membership', prepare: () => ({}), send: async () => 'ok', onDone: () => 'leaving' });
-    letGo('gone');
-    expect(getRunning('gone')).toBe(true);
-  });
-
   it('listens for a page restore only while a press is leaving', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

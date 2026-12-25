@@ -11,8 +11,8 @@
  * own. The run-once presses (inner#1490) — generate, understand, a mini-tool
  * run, a new conversation, membership checkout or change, a new project, a
  * credits checkout — carry one `Idempotency-Key` each, are re-sent with that
- * key and the body fixed at the press until the server answers for good, and
- * are let go when the page leaves, the account changes, or the server would
+ * key and the body fixed at the press until the server answers for good (one
+ * that says `resend: false` is sent once), and are let go when the page leaves, the account changes, or the server would
  * no longer remember them.
  */
 
@@ -142,6 +142,11 @@ export interface RunOnceSpec<B, R> {
    * request.
    */
   prepare: () => B | null | Promise<B | null>;
+  /**
+   * False for a request that charges as it is sent: it goes out once, and no
+   * answer is its final failure. True when omitted.
+   */
+  resend?: boolean;
   /** Sends the request; the only part that is re-sent. */
   send: (key: string, body: B) => Promise<R>;
   /** The final success; `leaving` keeps the button waiting while the page navigates away. */
@@ -351,7 +356,7 @@ async function drive<B, R>(
       return { kind: 'done', result };
     } catch (err) {
       if (!current()) return RELEASED;
-      const ms = resendWait(err, attempt);
+      const ms = spec.resend === false ? null : resendWait(err, attempt);
       if (ms === null) {
         release(intentId, press);
         await spec.onFailure?.(err);
@@ -393,17 +398,6 @@ export function runOnce<B, R>(
   const run = drive(intentId, press, spec);
   press.promise = run;
   return run;
-}
-
-/**
- * Stop asking for a press the user took back: it is never sent again. What a
- * send already out has done is not undone, so call it between sends only.
- * One already navigating away is left alone.
- * @param intentId - The press's intent.
- */
-export function letGo(intentId: string): void {
-  const press = presses.get(intentId);
-  if (press?.phase === 'working') release(intentId, press);
 }
 
 /**

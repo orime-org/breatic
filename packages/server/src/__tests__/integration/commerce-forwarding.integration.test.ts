@@ -63,7 +63,6 @@ const FORWARDED: Array<{ name: string; method: string; web: string; body?: unkno
   { name: "purchase cancel", method: "POST", web: "/payment/cancel", body: { payment_id: paymentId }, billing: "/payment/cancel" },
   { name: "confirmation resend", method: "POST", web: `/payment/${paymentId}/resend-confirmation`, billing: `/payment/${paymentId}/resend-confirmation` },
   { name: "one purchase", method: "GET", web: `/payment/${paymentId}`, billing: `/payment/${paymentId}` },
-  { name: "plan change", method: "POST", web: "/account/subscription/change", body: { tier: "team", period: "year" }, keyed: true, billing: "/subscription/change" },
   { name: "subscription cancel", method: "POST", web: "/account/subscription/cancel", billing: "/subscription/cancel" },
   { name: "subscription resume", method: "POST", web: "/account/subscription/resume", billing: "/subscription/resume" },
   { name: "referral panel", method: "GET", web: "/account/referral", billing: "/referral" },
@@ -98,17 +97,19 @@ describe("forwarded endpoints", () => {
     ]);
   });
 
-  it("adds the checkout snapshot to a credit checkout and carries the user's key", async () => {
+  it.each([
+    ["a credit checkout", "/payment/checkout", "/payment/checkout", { price_cents: 1000, return_url: "https://app.example.test/credits", time_zone: "Asia/Singapore", consented: true }],
+    ["a plan change", "/account/subscription/change", "/subscription/change", { tier: "team", period: "year" }],
+  ])("adds the checkout snapshot to %s and carries the user's key", async (_name, web, billing, body) => {
     const userId = await insertAccount(suite.sql);
     const key = `k-${randomUUID()}`;
-    const body = { price_cents: 1000, return_url: "https://app.example.test/credits", time_zone: "Asia/Singapore", consented: true };
 
-    const res = await send(userId, "POST", "/payment/checkout", body, key);
+    const res = await send(userId, "POST", web, body, key);
 
     expect(res.status).toBe(200);
     expect(suite.received).toEqual([
       expect.objectContaining({
-        path: `/v1/users/${userId}/payment/checkout?locale=en`,
+        path: `/v1/users/${userId}${billing}?locale=en`,
         idempotencyKey: key,
         body: { ...body, checkoutSnapshot: { consent: expect.any(Object), click: null, influencer: "official" } },
       }),

@@ -5887,6 +5887,7 @@
       "reversed": "This payment was not used; it will be returned the way you paid."
     },
     "payNow": "Pay now",
+    "changeDone": "Your membership change is complete.",
     "actionFailed": "That did not go through. Try again.",
     "period": {
       "month": "Monthly",
