@@ -94,7 +94,7 @@ vi.mock("@breatic/domain", async () => ({
   creditHoldService: { extendHold: h.extendHold, releaseHold: h.releaseHold },
   creditsForUsd: (await import("@domain/credit/usage-cost.js")).creditsForUsd,
   toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
-  provider: () => ({ cost: { lookup: h.lookup } }),
+  provider: () => ({ cost: { lookup: h.lookup }, followedRun: () => undefined }),
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: {
     recordGenerationFailure: vi.fn(),

@@ -345,6 +345,8 @@ vi.mock("@breatic/domain", async (importOriginal) => {
   const real = await importOriginal<typeof domainModule>();
   return {
     ...real,
+    // No model here calls another on its own picture (inner#1696).
+    provider: () => ({ followedRun: () => undefined }),
     creditLotService: {
       ...real.creditLotService,
       pendingChargeRequestId: async () => h.world.requests.find((r) => !r.settled)?.id ?? null,

@@ -31,6 +31,8 @@ export interface ModelTask {
   taskId: string;
   modality: CatalogModality;
   model: string;
+  /** The model the user picked, when this run is a second call on another (inner#1696): what a failure names. */
+  displayModel?: string;
   /** The task's params as submitted, the prompt and the route among them. */
   params: Record<string, unknown>;
   /** The project, whose studio keys the clone cache; none leaves the cache alone. */
@@ -126,6 +128,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const own = { ...task.params };
   for (const field of TASK_FIELDS) delete own[field];
   const declared = entryOf(task.modality, task.model);
+  const named = task.displayModel === undefined ? declared : entryOf(task.modality, task.displayModel);
   // A draft's final (a model of mode `final`) names the draft; its reference is read here, on each pickup, and goes to
   // the gateway as `draft`. No other model names a draft: the server refuses one that does, and nothing is read for it.
   if (declared.mode === "final") own.draft = await finalDraftRef(own.draft_of);
@@ -158,7 +161,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     ...(task.cell !== undefined && { idempotencyKey: `${task.taskId}:cell-${task.cell}` }),
     studioId,
     model: entry.name,
-    displayName: declared.display_name ?? declared.name,
+    displayName: named.display_name ?? named.name,
     input,
     route,
     deadlineAt: task.deadlineAt,

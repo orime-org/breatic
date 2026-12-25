@@ -37,7 +37,7 @@ import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } 
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
 import { failureOutcome, gradeFailure, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
-import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
+import { modelCatalog, nodeHistoryService, provider, sceneTaskService } from "@breatic/domain";
 import {
   assetRepo,
   assetService,
@@ -91,7 +91,8 @@ import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, 
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
-import { displayNameOf, type CatalogModality } from "@worker/handlers/model-params.js";
+import { displayNameOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
+import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import {
   billedCredits,
   cellBilledCredits,
@@ -128,6 +129,9 @@ import { takeRunStepJob, type RunStepJob } from "@worker/handlers/run-step.js";
 const MODEL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "audio", "video", "tts", "three_d"]);
 
 
+/** The model a cost's call was made on, when a run made calls on two (inner#1696). */
+type OnModel = { model?: string };
+
 /** What a run produced and what it cost, as the completion reads it. */
 export interface RunProduce {
   /** The outputs and whatever else the run reported. */
@@ -139,13 +143,13 @@ export interface RunProduce {
    * names the results its request landed (`cells`), whose history rows share it evenly (inner#2037, inner#2370);
    * `cell`, one result, is read only on costs recorded before that.
    */
-  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number; cells?: number[] }>;
+  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number; cells?: number[] } & OnModel>;
   /** The upstream that served a model run, which the charge names. */
   servedBy?: string;
   /** How its pending calls are recorded once looked up. */
   recordAs?: RecordAs;
   /** A model run's costs, each saying who paid it, for its usage rows (inner#1953). */
-  costs?: Cost[];
+  costs?: (Cost & OnModel)[];
   /** A model run's vendor-returned fact and the bytes it answered inline, which only this pickup holds. */
   fact?: { runDone: RunDone; inline: (Blob | undefined)[] };
 }
@@ -161,10 +165,10 @@ export interface RunDone {
   notice?: string;
   servedBy: string;
   credits: number;
-  pending: Extract<Cost, { state: "pending" }>[];
+  pending: (Extract<Cost, { state: "pending" }> & OnModel)[];
   /** What the optional steps provider gave up cost; never charged. */
   passedOverCosts: Cost[];
-  costs?: Cost[];
+  costs?: (Cost & OnModel)[];
   recordAs?: RecordAs;
   /** The nodes the run made no output for, each with its reason (inner#2082). */
   missing?: MissingOutput[];
@@ -849,9 +853,14 @@ async function runTaskBody(
   // several results (inner#2370) runs as cells from one request's worth.
   const perRun = model === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), model)?.outputs_per_run;
   const cellCount = outputCountFor(params.output_count, perRun);
-  if (cellCount > 1 && source !== "mini_tool" && OUTPUT_COUNT_TASK_TYPES.includes(taskType)) {
-    if (!model) throw new Error(`a ${taskType} task names no model`);
-    return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, perRun: perRun ?? 1, keyId, llmKeyId });
+  if (source !== "mini_tool" && OUTPUT_COUNT_TASK_TYPES.includes(taskType)) {
+    // A run whose model calls another on its own picture (inner#1696) goes by cells whatever it asks for: its two calls
+    // are two steps of a cell.
+    const followed = model === undefined ? undefined : followedRunOf(taskType as CatalogModality, model, params);
+    if (cellCount > 1 || followed !== undefined) {
+      if (!model) throw new Error(`a ${taskType} task names no model`);
+      return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, perRun: perRun ?? 1, keyId, llmKeyId, ...(followed !== undefined && { followed }) });
+    }
   }
 
   // ─── Stage 1: Run the work ────────────────────────────────────────
@@ -1060,7 +1069,13 @@ async function runTaskBody(
   return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
 }
 
-/** A canvas generation asking for several results, on one pickup. */
+/** One model call of a cell. */
+interface CellCall {
+  model: string;
+  params: Record<string, unknown>;
+}
+
+/** A canvas generation asking for several results, or whose one result takes two calls, on one pickup. */
 interface CellsRun {
   job: Job<TaskJobData>;
   token: string | undefined;
@@ -1073,6 +1088,24 @@ interface CellsRun {
   perRun: number;
   keyId: string | null;
   llmKeyId: string | null;
+  /** The call each cell makes on its first call's picture (inner#1696), its `images` still to be given it. */
+  followed?: CellCall;
+}
+
+/**
+ * The call that follows a run's own on another model of ours (inner#1696).
+ * @param modality - The run's modality.
+ * @param model - The run's model.
+ * @param params - The run's params as submitted.
+ * @returns The call, or undefined when none follows.
+ * @throws {Error} When a text param of the run is longer than its cap or shorter than its least length once cleaned.
+ */
+function followedRunOf(modality: CatalogModality, model: string, params: Readonly<Record<string, unknown>>): CellCall | undefined {
+  if (provider().followedRun(model, params) === undefined) return undefined;
+  // Read off the resolved params: a setting left at its default decides the second call's as one picked does.
+  const [, , resolved] = takePromptAndValidate({ ...params }, model, (name, given) => validateModelParams(modality, name, given));
+  const followed = provider().followedRun(model, resolved);
+  return followed === undefined ? undefined : { model: followed.model, params: { ...followed.params, ...(params.route !== undefined && { route: params.route }) } };
 }
 
 /** Where one request's step stands after this pickup advanced it: its results fill its cells in order. */
@@ -1085,6 +1118,10 @@ type CellStanding =
 
 /** What a result step of a several-result generation holds (inner#2037). */
 interface CellOutput {
+  /** Its picture is stored turned half way round (inner#1696). */
+  rollHalfWidth?: true;
+  /** It is a cell's first call, whose picture only feeds the second and files no asset. */
+  intermediate?: true;
   runDone?: RunDone;
   /** A handover in progress (inner#2287), as `result.pendingRun` is for a run of one. */
   pendingRun?: PendingRun;
@@ -1115,10 +1152,22 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   const { taskId } = runEnd;
   const deadlineAt = await taskDeadline(taskId, cells.startedAt);
   // One result step per request, a request making `perRun` results (inner#2370).
-  const planned = Array.from({ length: requestsFor(cells.cellCount, cells.perRun) }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
+  const requests = requestsFor(cells.cellCount, cells.perRun);
+  /**
+   * One result step per request.
+   * @param output - What each says besides being one.
+   * @returns The steps to plan.
+   */
+  const plan = (output: CellOutput): Parameters<typeof upstreamStepRepo.ensureSteps>[1] =>
+    Array.from({ length: requests }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP, ...output } }));
+  // A run of two calls adds one step per request for the first, after the result steps, so a result step's position
+  // stays its request's place.
+  const planned = cells.followed === undefined ? plan({}) : [...plan({ rollHalfWidth: true }), ...plan({ rollHalfWidth: true, intermediate: true })];
   const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
+  const firsts = steps.filter((step) => (step.output as CellOutput).intermediate === true);
+  const results = steps.filter((step) => (step.output as CellOutput).intermediate !== true);
   // Every cell's request settles before a failed one is answered, so no cell is left mid-send when the pickup ends.
-  const settled = await Promise.allSettled(steps.map((step) => advanceCell(cells, deadlineAt, step)));
+  const settled = await Promise.allSettled(results.map((step, i) => advanceCell(cells, deadlineAt, step, firsts[i])));
   const rejected = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
   if (rejected !== undefined) throw rejected.reason;
   const standings = (settled as PromiseFulfilledResult<CellStanding>[]).map((outcome) => outcome.value);
@@ -1135,6 +1184,8 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   // Request p's results fill cells p * perRun onwards, in order; the cells it returned no result for fail, and its
   // cost is shared by the cells that got one (inner#2370).
   const { perRun } = cells;
+  // A run of one result is delivered and billed as one, whichever steps it took.
+  const several = cells.cellCount > 1;
   const stored: StoredCell[] = ended.flatMap((step) => Array.from({ length: perRun }, (_, k): StoredCell => {
     const index = step.index * perRun + k;
     if (step.state === "failed") return { index, status: "failed", reason: step.reason };
@@ -1160,14 +1211,12 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     // A request's cost billed late is shared by the cells it landed, as its known cost is.
     pending: done.flatMap((step) => {
       const landed = stored.filter((cell) => cell.status === "done" && Math.floor(cell.index / perRun) === step.index).map((cell) => cell.index);
-      return step.runDone.pending.map((cost) => ({ ...cost, cells: landed }));
+      return step.runDone.pending.map((cost) => ({ ...cost, ...(several && { cells: landed }) }));
     }),
     servedBy: first.runDone.servedBy,
     // Each cell's costs name the upstream that served that cell, so a usage row never falls back to the first cell's.
     ...(done.some((cell) => cell.runDone.costs !== undefined) && {
-      costs: done.flatMap((cell) => (cell.runDone.costs ?? []).map((cost) => (
-        cost.state === "pending" || cost.upstream !== undefined ? cost : { ...cost, upstream: cell.runDone.servedBy }
-      ))),
+      costs: done.flatMap((cell) => costsServed(cell.runDone)),
     }),
     ...(first.runDone.recordAs !== undefined && { recordAs: first.runDone.recordAs }),
   };
@@ -1178,21 +1227,77 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     taskType,
     startedAt: cells.startedAt,
     run,
-    extras: { model: first.runDone.model ?? model, cells: stored },
+    extras: { model: first.runDone.model ?? model, ...(several && { cells: stored }) },
     outputs: stored.flatMap((cell) => (cell.status === "done" ? [cell.output] : [])),
   });
 }
 
 /**
- * Move one cell on as far as this pickup can: send its request until the vendor returns, then store its output.
+ * A run's costs, each known one naming the upstream that served it.
+ * @param run - The run's vendor-returned fact.
+ * @returns The costs.
+ */
+function costsServed(run: RunDone): (Cost & OnModel)[] {
+  return (run.costs ?? []).map((cost) => (cost.state === "pending" || cost.upstream !== undefined ? cost : { ...cost, upstream: run.servedBy }));
+}
+
+/**
+ * The two calls of a cell as the one run the user started (inner#1696): the model picked, what both cost, and each
+ * cost's own model.
+ * @param first - The first call's fact.
+ * @param second - The second call's.
+ * @returns The run's fact.
+ */
+function joinedRun(first: RunDone, second: RunDone): RunDone {
+  const both = [first, second];
+  return {
+    ...first,
+    outputs: second.outputs,
+    credits: first.credits + second.credits,
+    pending: both.flatMap((run) => run.pending.map((cost) => ({ ...cost, model: run.model }))),
+    passedOverCosts: both.flatMap((run) => run.passedOverCosts),
+    ...(both.some((run) => run.costs !== undefined) && { costs: both.flatMap((run) => costsServed(run).map((cost) => ({ ...cost, model: run.model }))) }),
+  };
+}
+
+/**
+ * Move one cell on as far as this pickup can. A cell of two calls (inner#1696) finishes the first, whose picture is
+ * stored turned half way round, before the second is sent it; either failing ends the cell.
  * @param cells - The run.
  * @param deadlineAt - The task's deadline.
  * @param step - The cell's result step.
+ * @param first - The step of the cell's first call, when it makes two.
  * @returns Where the cell stands.
  * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
  */
-async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep): Promise<CellStanding> {
-  const { runEnd, taskType, model, job, token } = cells;
+async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, first: upstreamStepRepo.UpstreamStep | undefined): Promise<CellStanding> {
+  const { model, followed } = cells;
+  const { taskId, params } = cells.runEnd;
+  if (first === undefined || followed === undefined) return await advanceStep(cells, deadlineAt, step, { model, params });
+  const drawn = await advanceStep(cells, deadlineAt, first, { model, params });
+  if (drawn.state === "failed") return { ...drawn, index: step.position };
+  if (drawn.state !== "done") return drawn;
+  const finished = await advanceStep(cells, deadlineAt, step, { model: followed.model, params: { ...followed.params, images: [drawn.outputs[0]!.url] } });
+  if (finished.state === "failed" && step.status !== "failed") {
+    // The second call logged its own; what the first cost is known only here.
+    logger.warn({ taskId, cell: step.position, credits: drawn.runDone.credits, pending: drawn.runDone.pending }, "failed_run_costs");
+  }
+  return finished.state === "done" ? { ...finished, runDone: joinedRun(drawn.runDone, finished.runDone) } : finished;
+}
+
+/**
+ * Move one step of a cell on as far as this pickup can: send its request until the vendor returns, then store its
+ * output.
+ * @param cells - The run.
+ * @param deadlineAt - The task's deadline.
+ * @param step - The step.
+ * @param call - The model and params its request goes out with.
+ * @returns Where the step stands.
+ * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
+ */
+async function advanceStep(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, call: CellCall): Promise<CellStanding> {
+  const { runEnd, taskType, job, token } = cells;
+  const { model } = call;
   const { taskId } = runEnd;
   const index = step.position;
   const output = step.output as CellOutput;
@@ -1224,7 +1329,8 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         taskId,
         modality: taskType as CatalogModality,
         model,
-        params: runEnd.params,
+        ...(model !== cells.model && { displayModel: cells.model }),
+        params: call.params,
         projectId: runEnd.projectId,
         outputCount: cells.perRun,
         deadlineAt,
@@ -1240,7 +1346,7 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
       });
       fact = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", cells.perRun).fact!;
     } catch (thrown) {
-      return await cellFailure(cells, deadlineAt, step, thrown);
+      return await cellFailure(cells, deadlineAt, step, model, thrown);
     }
     return await handOverCell({ runEnd, taskType, deadlineAt, step, fact, waiter });
   }
@@ -1253,7 +1359,7 @@ interface CellHandover {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position" | "output">;
   runDone: RunDone;
   /** The output grants the fact goes with. */
   grants: OutputGrant[] | undefined;
@@ -1313,7 +1419,7 @@ async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
   let standing: OutputsStanding;
   try {
     standing = await storeOutputsAtIngest({
-      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone),
+      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone, step),
       grants: handover.grants,
       recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { outputGrants }),
     });
@@ -1343,7 +1449,7 @@ export async function handOverCell(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position" | "output">;
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
 }): Promise<CellStanding> {
@@ -1366,7 +1472,7 @@ export async function handOverCell(returned: {
   let standing: OutputsStanding;
   try {
     standing = await storeOutputsAtIngest({
-      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
+      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone, step),
       grants: undefined,
       recordGrants: async (outputGrants) => {
         const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
@@ -1406,14 +1512,14 @@ export async function settleCellPending(settling: {
   taskType: string;
   deadlineAt: number;
   waiter: CompletionWaiter;
-  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position" | "output">;
   pending: PendingRun;
   countSyncResend: boolean;
 }): Promise<"done" | "resend" | "superseded"> {
   const { runEnd, taskType, deadlineAt, waiter, step, pending, countSyncResend } = settling;
   const { taskId } = runEnd;
   const reach = await settleHandoverOutputs({
-    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
+    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone, step),
     grants: pending.outputGrants,
     recordGrants: async () => undefined,
   });
@@ -1431,12 +1537,13 @@ export async function settleCellPending(settling: {
  * to the queue's allowance, counted on its step.
  * @param cells - The run.
  * @param deadlineAt - The task's deadline.
- * @param step - The cell's result step.
+ * @param step - The cell's step.
+ * @param model - The model its request went out on.
  * @param thrown - What its send threw.
  * @returns Where the cell stands.
  * @throws {Error} When a step write fails.
  */
-async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, thrown: unknown): Promise<CellStanding> {
+async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, model: string, thrown: unknown): Promise<CellStanding> {
   const { taskId } = cells.runEnd;
   const index = step.position;
   // Its send went to a provider-sync child; the cells run waits on every child at once.
@@ -1451,7 +1558,7 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
   const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(cells.keyId ?? cells.llmKeyId);
   const reason = storedFailure(cells.taskType, err, { keyOwner, model: displayNameOf(cells.taskType as CatalogModality, cells.model) });
   const { level, ...why } = gradeFailure(err);
-  logger[level]({ err: thrown, ...why, model: cells.model, taskId, cell: index, error: reason }, "provider_call_failed");
+  logger[level]({ err: thrown, ...why, model, taskId, cell: index, error: reason }, "provider_call_failed");
   const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
   if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
     await upstreamStepRepo.mergeStepOutput(taskId, step.id, { attempts });
@@ -1629,10 +1736,12 @@ async function recordReturned(taskId: string, runDone: RunDone): Promise<void> {
  * @param deadlineAt - Its deadline.
  * @param waiter - The job each completion message wakes.
  * @param runDone - The vendor's answer.
+ * @param step - The step of a cell the outputs are of, which says how they are stored (inner#1696).
  * @returns The outputs to store.
  */
-function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number, waiter: CompletionWaiter, runDone: RunDone): Omit<Parameters<typeof storeOutputsAtIngest>[0], "grants" | "recordGrants"> {
+function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number, waiter: CompletionWaiter, runDone: RunDone, step?: Pick<upstreamStepRepo.UpstreamStep, "output">): Omit<Parameters<typeof storeOutputsAtIngest>[0], "grants" | "recordGrants"> {
   const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
+  const { rollHalfWidth, intermediate } = (step?.output ?? {}) as CellOutput;
   return {
     taskId: runEnd.taskId,
     projectId: runEnd.projectId,
@@ -1640,7 +1749,11 @@ function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number
     deadlineAt,
     waiter,
     outputs: runDone.outputs,
-    kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+    kinds: runDone.outputs.map((output) => ({
+      ...outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined),
+      ...(intermediate === true && { intermediate }),
+    })),
+    ...(rollHalfWidth === true && { rollHalfWidth }),
   };
 }
 
@@ -1869,7 +1982,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     const wait = openWait(run.credits, servedBy, now);
     const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({
       lookup: cost.lookup,
-      ...(run.recordAs !== undefined && { recordAs: run.recordAs }),
+      ...(run.recordAs !== undefined && { recordAs: { ...run.recordAs, ...(cost.model !== undefined && { model: cost.model }) } }),
       ...(cost.cell !== undefined && { cell: cost.cell }),
       ...(cost.cells !== undefined && { cells: cost.cells }),
     }));
@@ -2086,9 +2199,9 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
   if (run.costs === undefined || (recordAs?.feature !== "canvas_generation" && recordAs?.feature !== "mini_tool")) return;
   try {
     const recorders = recordersByRow(end, recordAs.feature);
-    for (const cost of run.costs) {
+    for (const { model: calledOn, ...cost } of run.costs) {
       const upstream = cost.state === "pending" ? cost.lookup.upstream : (cost.upstream ?? servedBy);
-      recorders.of(keyRowOf(recordAs, cost.payer, upstream, cost.part)).recordModelCall({ source: "model", model: model ?? "unknown", upstream, cost, requests: 1 });
+      recorders.of(keyRowOf(recordAs, cost.payer, upstream, cost.part)).recordModelCall({ source: "model", model: calledOn ?? model ?? "unknown", upstream, cost, requests: 1 });
     }
     for (const recorder of recorders.all()) await recorder.settle();
   } catch (err) {

@@ -144,6 +144,10 @@ const h = vi.hoisted(() => {
     releaseHold: vi.fn(async () => undefined),
     failTask: vi.fn(async () => ({ publishFailures: [] })),
     costLookup: vi.fn(),
+    /** The second call a run makes (inner#1696); none by default. */
+    followedRun: vi.fn(),
+    recordModelCall: vi.fn(),
+    recordLookedUpCall: vi.fn(),
     updateGenerationCredits: vi.fn(async () => undefined),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(), trace: vi.fn() },
   };
@@ -340,11 +344,11 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     settleTaskForNode: h.settleTaskForNode,
     materialFacts: async () => new Map(),
     assetService: { ...real.assetService, resolveOwnerStudioId: vi.fn(async () => "studio-1") },
-    createUsageRecorder: vi.fn(() => ({ recordModelCall: vi.fn(), recordLookedUpCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 })),
+    createUsageRecorder: vi.fn(() => ({ recordModelCall: h.recordModelCall, recordLookedUpCall: h.recordLookedUpCall, awaitingLookup: () => [], settle: async () => 0 })),
     keysById: async (id: string | null) => (id === null ? null : { keys: { owner: "account", keyOf: () => "acct-key" } }),
     keyOwnerOf: async (id: string | null) => (id === null ? undefined : "payer-account"),
     // A cost still pending is looked up through provider.
-    provider: () => ({ cost: { lookup: h.costLookup } }),
+    provider: () => ({ cost: { lookup: h.costLookup }, followedRun: h.followedRun }),
     // A dollar is a credit here.
     creditsForUsd: (usd: number) => usd,
     // No model declares an output type, so each output keeps its task type's; Suno makes two songs a request (inner#2370).
@@ -1571,5 +1575,167 @@ describe("a model whose one request makes two results (inner#2370)", () => {
       { index: 1, status: "failed", reason: "no_result" },
     ]);
     expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
+  });
+});
+
+describe("a panorama drawn from a picture, whose seam a second call repairs (inner#1696)", () => {
+  const MODEL = "seedream-v5.5-panorama";
+  const REPAIR = "gpt-image-2.6-sunburst-seam-repair";
+  const PLACE = "https://cdn.ours.test/image/place.png";
+  /** A panorama job asking for `count` results, its picture filled. */
+  const panorama = (count: number, params: Record<string, unknown> = {}, data: Record<string, unknown> = {}): Job =>
+    jobOf(count, { model: MODEL, params: { prompt: "a cabin", images: [PLACE], output_count: count, ...params }, ...data });
+  /** What the vendor answers a call costing `usd` on an account's key. */
+  const billedTo = (i: number, usd: number, servedBy: string): Record<string, unknown> => ({
+    ...done(i, usd), servedBy, costs: [{ state: "known", usd, source: "billing", payer: "account" }],
+  });
+  /** The model and pictures each request went out with, by the step it was sent on, in order. */
+  const sent = (): Array<[number, string, unknown]> =>
+    h.runModelTask.mock.calls.map(([task]) => {
+      const t = task as { cell: number; model: string; params: { images?: unknown } };
+      return [t.cell, t.model, t.params.images];
+    });
+  /** Sleep and wake the job until it returns. */
+  const run = async (job: Job): Promise<Record<string, unknown>> => {
+    for (let i = 0; i < 10; i++) {
+      const outcome = await pickup(job);
+      if ("returned" in outcome) return outcome.returned;
+    }
+    throw new Error("the job never returned");
+  };
+
+  beforeEach(() => {
+    h.followedRun.mockImplementation((model: string, params: { images?: unknown[]; resolution?: string }) =>
+      model === MODEL && (params.images?.length ?? 0) > 0
+        ? { model: REPAIR, params: { aspect_ratio: "2:1", quality: "low", ...(params.resolution !== undefined && { resolution: params.resolution === "1k" ? "1k" : "2k" }), images: params.images } }
+        : undefined);
+  });
+  afterEach(() => {
+    h.followedRun.mockReset();
+  });
+
+  it("draws on the model picked, then repairs on the second with the turned picture, and delivers one plain result billed with both calls", async () => {
+    answerCells({ 1: () => done(1, 2), 0: () => done(0, 0.5) });
+
+    await run(panorama(1));
+
+    expect(sent()).toEqual([[1, MODEL, [PLACE]], [0, REPAIR, [storedOutput(1).url]]]);
+    expect(h.world.row.result).toMatchObject({ model: MODEL, outputs: [storedOutput(0)] });
+    expect(h.world.row.result).not.toHaveProperty("cells");
+    expect(billed()).toEqual({ credits: 2.5, amounts: [2.5] });
+    expect(historyRows()).toEqual([[undefined, nodeResult(0).content]]);
+  });
+
+  it("stores both pictures turned half way round, the first as one that only feeds the second", async () => {
+    answerCells({ 1: () => done(1, 1), 0: () => done(0, 1) });
+
+    await run(panorama(1));
+
+    const stores = h.storeOutputsAtIngest.mock.calls.map(([store]) => store as OutputsToStore);
+    expect(stores.map((store) => [store.rollHalfWidth, store.kinds[0]!.intermediate])).toEqual([[true, true], [true, undefined]]);
+  });
+
+  it("gives the second call the resolution matching the first's, its default included, and the run's route", async () => {
+    answerCells({ 1: () => done(1, 1), 0: () => done(0, 1) });
+
+    await run(panorama(1, { route: { mode: "upstream", upstream: "wavespeed" } }));
+
+    expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ params: { resolution: "2k", route: { mode: "upstream", upstream: "wavespeed" } } });
+  });
+
+  it("names the model the user picked in what the second call failed with, charges nothing and logs what the first cost", async () => {
+    answerCells({ 1: () => done(1, 2), 0: () => vendorFailure() });
+
+    const returned = await run(panorama(1));
+
+    expect(returned).toEqual({ failed: true, reason: VENDOR_REASON });
+    expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ model: REPAIR, displayModel: MODEL });
+    expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("displayModel");
+    expect(billed()).toBeNull();
+    expect(h.logger.warn).toHaveBeenCalledWith({ taskId: TASK, cell: 0, credits: 2, pending: [] }, "failed_run_costs");
+  });
+
+  it("fails without the second call when the first failed, and when its picture was refused", async () => {
+    answerCells({ 1: () => vendorFailure() });
+    expect(await run(panorama(1))).toEqual({ failed: true, reason: VENDOR_REASON });
+    expect(sent()).toHaveLength(1);
+
+    freshWorld();
+    h.runModelTask.mockClear();
+    answerCells({ 1: () => done(1, 1) });
+    h.storeOutputsAtIngest.mockResolvedValueOnce({ state: "failed" });
+    expect(await run(panorama(1))).toEqual({ failed: true, reason: "internal" });
+    expect(sent()).toHaveLength(1);
+    expect(billed()).toBeNull();
+  });
+
+  it("waits for the first picture's storage before the second call, and asks the first of no vendor again on a later pickup", async () => {
+    answerCells({ 1: () => done(1, 1), 0: () => done(0, 1) });
+    const job = panorama(1);
+    storage.mode = "waiting";
+    expect("slept" in (await pickup(job))).toBe(true);
+    expect("slept" in (await pickup(job))).toBe(true);
+    expect(sent()).toHaveLength(1);
+
+    storage.mode = "stored";
+    await run(job);
+
+    expect(sent().map(([cell]) => cell)).toEqual([1, 0]);
+  });
+
+  it("asks the second again, never the first, when the job is picked up while the second runs", async () => {
+    answerCells({ 1: () => done(1, 1), 0: (n) => (n === 0 ? new StillRunning(NOW + 5_000) : done(0, 1)) });
+
+    await run(panorama(1));
+
+    expect(sent().map(([cell]) => cell)).toEqual([1, 0, 0]);
+    expect(billed()?.credits).toBe(2);
+  });
+
+  it("draws each of several results on its own pair of steps, one failing alone", async () => {
+    answerCells({ 2: () => done(2, 1), 3: () => done(3, 1), 0: () => done(0, 0.5), 1: () => vendorFailure() });
+
+    await run(panorama(2));
+
+    expect(sent()).toEqual(expect.arrayContaining([[0, REPAIR, [storedOutput(2).url]], [1, REPAIR, [storedOutput(3).url]]]));
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1.5 },
+      { index: 1, status: "failed", reason: VENDOR_REASON },
+    ]);
+    expect(billed()).toEqual({ credits: 1.5, amounts: [1.5] });
+  });
+
+  it("records each call's usage under its own model and upstream on an account's keys", async () => {
+    h.world.row.keyId = "key-row";
+    answerCells({ 1: () => billedTo(1, 0, "wavespeed"), 0: () => billedTo(0, 0, "openrouter") });
+
+    await run(panorama(1, {}, { keyId: "key-row" }));
+
+    expect(h.recordModelCall.mock.calls.map(([call]) => [(call as { model: string }).model, (call as { upstream: string }).upstream])).toEqual([[MODEL, "wavespeed"], [REPAIR, "openrouter"]]);
+  });
+
+  it("waits on what either call has not been billed yet, then charges both at once under their own models", async () => {
+    h.world.row.keyId = "key-row";
+    const pending = (id: string): Cost => ({ state: "pending", lookup: { upstream: "reseller", predictionId: id } });
+    answerCells({ 1: () => ({ ...done(1, 0), costs: [pending("first")] }), 0: () => ({ ...done(0, 0), costs: [pending("second")] }) });
+    h.costLookup.mockImplementation(async (lookup: { predictionId: string }) => ({ state: "known", usd: lookup.predictionId === "first" ? 2 : 0.5, source: "billing" }));
+    const job = panorama(1, {}, { keyId: "key-row" });
+
+    await pickup(job);
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 1_000);
+    await pickup(job);
+
+    expect(h.world.row.billedCredits).toBe(2.5);
+    expect(h.world.requests.map((request) => request.amount)).toEqual([2.5]);
+    expect(h.recordLookedUpCall.mock.calls.map(([call]) => (call as { model: string }).model)).toEqual([MODEL, REPAIR]);
+  });
+
+  it("runs as one call, on the task row, when no picture is filled", async () => {
+    answerCells({ 0: () => done(0, 1) });
+
+    await run(panorama(1, { images: [] }));
+
+    expect(sent()).toEqual([[undefined, MODEL, []]]);
+    expect(resultSteps()).toEqual([]);
   });
 });

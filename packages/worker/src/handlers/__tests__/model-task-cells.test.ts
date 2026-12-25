@@ -109,7 +109,7 @@ vi.mock("@worker/handlers/provider-sync-wait.js", () => ({ syncPlaceFor: h.syncP
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: vi.fn(), REWRITTEN_MODELS: new Set<string>() }));
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_modality: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => [model, Object.fromEntries(Object.entries(params).filter(([k]) => k === "resolution"))],
-  entryOf: () => ({ name: "nano-banana-2", takes_prompt: true, params: { resolution: { fill: "panel" } } }),
+  entryOf: (_modality: string, model: string) => ({ name: model, display_name: `Shown ${model}`, takes_prompt: true, params: { resolution: { fill: "panel" } } }),
 }));
 
 import type { MediaRunDeps } from "@worker/handlers/media-run.js";
@@ -201,6 +201,13 @@ describe("a cell's ticket", () => {
     expect(new Set(keys).size).toBe(4);
     expect(single.run.idempotencyKey ?? single.run.taskId).toBe("task-1");
     expect(single.deps.tickets).toBe(h.taskTickets);
+  });
+});
+
+describe("what a failure names the model as", () => {
+  it("is the run's own model, or the one the user picked when this run is a second call on another (inner#1696)", async () => {
+    expect((await handed({ ...TASK, cell: 0 })).run).toMatchObject({ model: "nano-banana-2", displayName: "Shown nano-banana-2" });
+    expect((await handed({ ...TASK, cell: 0, displayModel: "picked" })).run).toMatchObject({ model: "nano-banana-2", displayName: "Shown picked" });
   });
 });
 
