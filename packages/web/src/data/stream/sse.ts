@@ -148,6 +148,8 @@ function classify(err: unknown, opened: boolean): Error {
 interface SseOptions<TEvent> {
   /** Endpoint relative to `API_BASE_PATH` (or an absolute URL). */
   url: string;
+  /** How the stream is asked for; `POST` unless told otherwise. */
+  method?: 'GET' | 'POST';
   /** POST body sent with the open request. */
   body?: unknown;
   /**
@@ -164,6 +166,8 @@ interface SseOptions<TEvent> {
   onError?: (err: unknown) => void;
   /** Abort signal for caller-controlled cancellation. */
   signal?: AbortSignal;
+  /** How long the server may say nothing, its heartbeats included, before the stream counts as dropped; no limit when absent. */
+  silentMs?: number;
 }
 
 /**
@@ -172,6 +176,7 @@ interface SseOptions<TEvent> {
  * Used for streaming endpoints:
  *   - `POST /chat/message` — Agent chat token stream
  *   - `POST /mini-tools/text` — text mini-tool token stream
+ *   - `GET /local-agent/events` — what a computer's local Agents are told
  *
  * Both are relative: this wrapper puts them under `API_BASE_PATH`, the same
  * prefix the axios instance uses, so the two transports cannot drift apart.
@@ -187,22 +192,26 @@ interface SseOptions<TEvent> {
  * `signal` — closing the stream when the user clicks Abort.
  * @param root0 - SSE connection options.
  * @param root0.url - Endpoint relative to `API_BASE_PATH`, or an absolute URL.
+ * @param root0.method - How the stream is asked for, `POST` by default.
  * @param root0.body - POST body sent with the open request.
  * @param root0.parseEvent - Parses each `data:` payload, with its frame's event name, into a typed event, or null to skip.
  * @param root0.onEvent - Invoked for every successfully parsed event.
  * @param root0.onClose - Invoked when the stream closes cleanly.
  * @param root0.onError - Invoked on transport / parse / abort error.
  * @param root0.signal - Abort signal for caller-controlled cancellation.
+ * @param root0.silentMs - How long the server may say nothing before the stream counts as dropped.
  * @returns A promise that resolves when the stream closes or is aborted.
  */
 export async function sseStream<TEvent>({
   url,
+  method = 'POST',
   body,
   parseEvent,
   onEvent,
   onClose,
   onError,
   signal,
+  silentMs,
 }: SseOptions<TEvent>): Promise<void> {
   const fullUrl = url.startsWith('http') ? url : `${API_BASE_PATH}${url}`;
 
@@ -225,9 +234,22 @@ export async function sseStream<TEvent>({
   // "never reached the server" from "died on the way".
   let opened = false;
 
+  let silent = false;
+  let watching: ReturnType<typeof setTimeout> | undefined;
+  /** Count the silence from now; a server gone without a word leaves the connection looking open. */
+  const heard = (): void => {
+    if (silentMs === undefined) return;
+    clearTimeout(watching);
+    watching = setTimeout(() => {
+      silent = true;
+      leaving.abort();
+    }, silentMs);
+  };
+
   try {
+    heard();
     await fetchEventSource(fullUrl, {
-      method: 'POST',
+      method,
       headers: {
         'Content-Type': 'application/json',
         // This wrapper does not go through the axios instance, so the header
@@ -242,8 +264,11 @@ export async function sseStream<TEvent>({
       async onopen(response) {
         await readEnvelopeOrOpen(response);
         opened = true;
+        heard();
       },
       onmessage(msg) {
+        // A comment, which is how the server beats, comes here as a message with no data.
+        heard();
         if (!msg.data) return;
         const parsed = parseEvent(msg.data, msg.event || 'message');
         if (parsed) onEvent(parsed);
@@ -260,11 +285,14 @@ export async function sseStream<TEvent>({
         throw err;
       },
     });
+    // The library settles an aborted stream as if it had ended well.
+    if (silent) throw new Error('the server said nothing');
   } catch (err) {
     // An abort is expected, whether the caller gave up or the page left its account — swallow.
-    if (leaving.signal.aborted) return;
+    if (leaving.signal.aborted && !silent) return;
     onError?.(classify(err, opened));
   } finally {
+    clearTimeout(watching);
     stopWatching();
     signal?.removeEventListener('abort', callerGaveUp);
   }
