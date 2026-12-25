@@ -19,7 +19,7 @@ import { chatApi } from '@web/data/api/chat';
 import { chatBody } from '@web/stores/chat-body';
 import { chatAttachments, readyItem } from '@web/stores/chat-attachments';
 import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
-import { chatWaiting } from '@web/stores/chat-waiting';
+import { chatWaiting, useChatWaiting } from '@web/stores/chat-waiting';
 import { composerHistory } from '@web/stores/composer-history';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { noteReadAdvanced, noteTurnRunning } from '@web/stores/running-turns';
@@ -149,13 +149,17 @@ async function syncNow(conversationId: string): Promise<void> {
     if (seen.read_advanced) noteReadAdvanced();
     if (showing !== shown) return;
     shown.intervalMs = seen.next_sync_ms;
+    // A message that waited here and waits no more was read by a run; one that
+    // came and went between two syncs, as a local Agent's can, is in the
+    // history only.
+    const left = useChatWaiting.getState().byConversation[conversationId]?.pending.some((was) => !seen.pending.some((one) => one.id === was.id)) ?? false;
     chatWaiting.fromSync(conversationId, { pending: seen.pending, awaiting: seen.awaiting, blocked: seen.blocked === 'credits', ownKey: seen.own_key ?? null, capNote: capNoteOf(seen), computer: seen.computer });
     for (const watch of syncWatchers) watch({ projectId: shown.projectId, conversationId, running: seen.running, awaiting: seen.awaiting });
     // Shown again with no run holding it: a run that ended while it was away
     // is in the history only. An attach under way reads it before its run and
     // again after; a read of ours landing during that run would replace the
     // reply being drawn.
-    const fresh = shown.fresh;
+    const fresh = shown.fresh || left;
     shown.fresh = false;
     if (seen.running && !isReadingRun(conversationId)) void attach(conversationId);
     else if (fresh && !seen.running && !attaching.has(conversationId)) void readLatest(conversationId);

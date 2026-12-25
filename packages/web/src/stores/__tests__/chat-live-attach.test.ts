@@ -709,6 +709,23 @@ describe('the history on screen when no run is read', () => {
     expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
   });
 
+  it('is read again when a message that waited is gone with no run holding it: one ran between two syncs', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const m2 = { id: 'm2', sentAt: '2026-12-25T08:00:00.000Z', words: 'two', chips: [] };
+    vi.mocked(chatApi.sync).mockResolvedValueOnce({ ...IDLE, pending: [m2] });
+    vi.mocked(chatApi.readConversation)
+      .mockResolvedValueOnce(page([userRow('m1', 1)]))
+      .mockResolvedValue(page([userRow('m1', 1), DONE]));
+    chatLive.show('p1', 'c1');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(messages().map((m) => m.id)).toEqual(['m1']);
+    await vi.advanceTimersByTimeAsync(3_100);
+    expect(messages().map((m) => m.id)).toEqual(['m1', 'a1']);
+    // Nothing waited since, so the later syncs read nothing.
+    await vi.advanceTimersByTimeAsync(6_200);
+    expect(chatApi.readConversation).toHaveBeenCalledTimes(2);
+  });
+
   it('is read again when the run a sync named ended before its stream was asked for', async () => {
     vi.mocked(chatApi.sync).mockResolvedValueOnce(RUNNING);
     vi.mocked(chatApi.readConversation)
