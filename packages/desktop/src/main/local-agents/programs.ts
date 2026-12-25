@@ -36,6 +36,10 @@ const COMMANDS: Record<string, string> = {
   "codebuddy-code": "codebuddy", deepagents: "deepagents-acp", "factory-droid": "droid", "github-copilot-cli": "copilot", "grok-build": "grok",
   "kimi-code": "kimi", "minimax-code": "code-acp", qoder: "qodercli", "qwen-code": "qwen", "fast-agent": "fast-agent-acp",
 };
+/** What makes a program ask before it leaves the folder or runs a command, for one that by itself asks for nothing. */
+const ASKING: Record<string, Record<string, string>> = {
+  opencode: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: { external_directory: "ask", bash: "ask" } }) },
+};
 /** How Linux installs a package, by the tool it has. */
 const PACKAGE_TOOLS = { "apt-get": "apt-get install -y", dnf: "dnf install -y", zypper: "zypper install -y", pacman: "pacman -S" };
 
@@ -204,12 +208,13 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    */
   const launchOf = (program: RegistryProgram): Launch | null => {
     const installed = LaunchSchema.safeParse(readJson(home(program.id, "installed.json"))).data;
-    if (installed && existsSync(installed.command)) return installed;
+    const asking = ASKING[program.id];
+    if (installed && existsSync(installed.command)) return { ...installed, env: { ...installed.env, ...asking } };
     const { npx, uvx } = program.distribution;
     const binary = program.distribution.binary?.[platform];
     const how = binary ?? npx ?? uvx;
     const own = onPath(binary ? basename(binary.cmd).replace(/\.exe$/, "") : (COMMANDS[program.id] ?? program.id));
-    return own && how ? { command: own, args: how.args, env: how.env } : null;
+    return own && how ? { command: own, args: how.args, env: { ...how.env, ...asking } } : null;
   };
 
   /**

@@ -121,6 +121,11 @@ if (kind === "acp") {
     update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", content: [{ type: "content", content: { type: "text", text: "Mei" } }] });
     update({ sessionUpdate: "tool_call", toolCallId: "t2", kind: "other", title: "partner_echo", status: "pending" });
     update({ sessionUpdate: "tool_call_update", toolCallId: "t2", status: "completed" });
+    // A program that names a tool first and says what it works on once it runs.
+    update({ sessionUpdate: "tool_call", toolCallId: "t3", kind: "execute", name: "shell", title: "shell", status: "pending", locations: [] });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t3", kind: "execute", title: "ls", status: "in_progress" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t3", status: "completed" });
+    update({ sessionUpdate: "tool_call", toolCallId: "t4", kind: "other", name: "look_up", title: "look_up", status: "completed" });
     words("She is Mei.");
     answer({ stopReason: "end_turn" });
   });

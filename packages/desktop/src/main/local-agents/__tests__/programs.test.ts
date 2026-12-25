@@ -146,6 +146,14 @@ describe.skipIf(process.platform === "win32")("a program", () => {
     expect(changed).toHaveBeenCalledWith("says");
   });
 
+  it("that asks for nothing by itself is started so that it asks", async () => {
+    answers[REGISTRY] = () => Response.json({ agents: [entry("opencode", "says")] });
+    onPath("opencode-cli", "");
+    const { env = {} } = (await programs.launch("opencode"))!;
+    expect(JSON.parse(env["OPENCODE_CONFIG_CONTENT"]!)).toEqual({ permission: { external_directory: "ask", bash: "ask" } });
+    expect(env["FAKE_LOG"]).toBe(join(base, "log"));
+  });
+
   it("that does not match its checksum is not kept, and can be tried again", async () => {
     answers[REGISTRY] = () => Response.json({ agents: [entry("says", "says", "0".repeat(64))] });
     await programs.prepare("says", "install");

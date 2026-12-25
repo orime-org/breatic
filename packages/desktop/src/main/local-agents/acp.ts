@@ -11,7 +11,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import { z } from "zod";
 import type { LocalAskOption, LocalToolKind } from "@breatic/shared";
-import { ending, failed, openingText, toolEnd, whenItEnds, type Going, type Launch, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
+import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Launch, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { isInside } from "@desktop/main/local-agents/folders.js";
 import { TOOLS_BRIDGE } from "@desktop/main/local-agents/mcp.js";
 import { env, GROUP, lastWords, rpc, RpcError, stopper, type Rpc, type RpcListener } from "@desktop/main/local-agents/process.js";
@@ -103,6 +103,7 @@ export function connect(launch: Launch, cwd: string, who: { name: string; title:
 /** A tool use, as far as it is read here. */
 interface ToolCall {
   toolCallId?: string;
+  name?: string;
   title?: string;
   kind?: string | null;
   status?: string;
@@ -126,6 +127,7 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
   let block = 0;
   let speaking: string | null = null;
   const calls = new Map<string, ToolCall>();
+  const told = new Set<string>();
 
   /**
    * Whether a tool use is of ours, which programs show under names of their own making.
@@ -133,6 +135,17 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
    * @returns True when so.
    */
   const isOwn = (call: ToolCall): boolean => call.kind !== "execute" && turn.toolNames.some((name) => new RegExp(`(^|[^a-z])${name}([^a-z]|$)`).test(call.title ?? ""));
+
+  /**
+   * What a tool use works on: its files, or what the program calls it.
+   * @param call - The tool use.
+   * @returns The words; none when the program says no more than the tool's name.
+   */
+  const detailOf = (call: ToolCall): string => {
+    const tool = KINDS[call.kind ?? ""];
+    if ((tool === "read" || tool === "write") && call.locations?.length) return call.locations.map(({ path }) => shownPath(turn.cwd, resolve(turn.cwd, path))).join("\n");
+    return call.title === undefined || call.title === call.name ? "" : call.title;
+  };
 
   /**
    * Answer its asking to do something.
@@ -180,11 +193,13 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
       if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update") return;
       speaking = null;
       const id = update.toolCallId ?? "";
-      const known = calls.get(id);
-      const call = { ...known, ...update } as ToolCall;
+      const call = { ...calls.get(id), ...update } as ToolCall;
       calls.set(id, call);
       if (isOwn(call)) return;
-      if (!known) on.event({ kind: "tool", id, tool: KINDS[call.kind ?? ""] ?? "other", detail: call.title ?? "" });
+      // What it works on may come only once it runs.
+      if (call.status === "pending") return;
+      if (!told.has(id)) on.event({ kind: "tool", id, tool: KINDS[call.kind ?? ""] ?? "other", detail: detailOf(call) });
+      told.add(id);
       if (update.status === "completed" || update.status === "failed") {
         const output = (call.content ?? []).map((one) => one.content?.text ?? "").filter(Boolean).join("\n");
         on.event(toolEnd(id, output, update.status === "failed"));

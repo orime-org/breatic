@@ -230,7 +230,7 @@ describe("a program of the Agent Client Protocol", () => {
     const { events, sessions } = await ran("acp", "says");
     expect(blocks(events, "thinking")).toEqual(["hm"]);
     expect(blocks(events)).toEqual(["I will read.", "She is Mei."]);
-    expect(tools(events)).toEqual([["read", "Read note.txt", "Mei", false]]);
+    expect(tools(events)).toEqual([["read", "note.txt", "Mei", false], ["command", "ls", "", false], ["other", "", "", false]]);
     expect(events.at(-1)).toEqual({ kind: "done" });
     expect(sessions).toEqual(["s-new"]);
   });
