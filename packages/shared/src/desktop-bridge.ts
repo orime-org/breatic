@@ -7,6 +7,8 @@
  * calls it, so both sides read this one declaration.
  */
 
+import type { LocalAskOption, LocalComputer, LocalFailureReason, LocalLentTool } from "@shared/schemas/local-agent.js";
+
 /** The code the browser handed back, with the verifier the client kept. */
 export interface BrowserSignInResult {
   code: string;
@@ -25,6 +27,113 @@ export type DesktopDownload =
 export interface DesktopDownloadList {
   open: boolean;
   items: DesktopDownload[];
+}
+
+/** What a program does on the computer, in the kinds the chat names. */
+export type LocalToolKind = "command" | "write" | "read" | "web" | "plan" | "other";
+
+/** What the program of a run does, whichever program it is (inner#2487). */
+export type LocalRunEvent =
+  /** More of a piece of the reply or of its thinking. */
+  | { kind: "text" | "thinking"; block: string; text: string }
+  /** It uses a tool of its own: a command, the files it touches, a web address. */
+  | { kind: "tool"; id: string; tool: LocalToolKind; detail: string }
+  | { kind: "tool_end"; id: string; output: string; failed: boolean }
+  /** It asks to touch something outside the Project's folder, and waits. */
+  | { kind: "ask"; id: string; title: string; options: LocalAskOption[] }
+  /** It calls a tool it is lent, and waits. */
+  | { kind: "call"; id: string; name: string; input: unknown }
+  /** It gave the call up. */
+  | { kind: "call_gone"; id: string }
+  | { kind: "done" }
+  | { kind: "failed"; reason: LocalFailureReason; said: string };
+
+/** A program that can run local Agents. */
+export interface DesktopAgentProgram {
+  id: string;
+  name: string;
+  /** Whether we have had it work in a Project. */
+  tried: boolean;
+  /** Whether it is on this computer. */
+  found: boolean;
+}
+
+/** How a program stands on this computer. */
+export type DesktopProgramState =
+  | { state: "missing" }
+  /** `percent` of the download, when its size is known. */
+  | { state: "installing"; percent: number | null }
+  /** `methods` are the ways it offers; none when there is just the one. */
+  | { state: "signed_out"; methods: Array<{ id: string; name: string }> }
+  | { state: "signing_in" }
+  | { state: "ready" }
+  /** Linux lacks packages it needs; `command` installs them. */
+  | { state: "needs_packages"; command: string }
+  /** `step` is what to try again. */
+  | { state: "failed"; said: string; step: "install" | "sign_in" };
+
+/** A Project of the signed-in user, whose folder this computer keeps. */
+export interface DesktopProject {
+  userId: string;
+  projectId: string;
+  name: string;
+}
+
+/** What the app's pages may do about local Agents on this computer. */
+export interface DesktopLocalAgents {
+  computer(): Promise<LocalComputer>;
+  programs(): Promise<DesktopAgentProgram[]>;
+  programState(id: string): Promise<DesktopProgramState>;
+  /** Install a program or sign in to it; how it goes is read with `programState`. */
+  prepare(id: string, step: "install" | "sign_in", method?: string): Promise<void>;
+  cancelPreparing(id: string): Promise<void>;
+  /** The program all local Agents on this computer run with. */
+  chosen(): Promise<{ id: string; name: string } | null>;
+  choose(id: string): Promise<void>;
+  /** Hear that any of the above changed (the notice carries nothing); returns the unsubscribe. */
+  onChanged(listener: () => void): () => void;
+  /** A Project's folder; null before its first work. */
+  folder(project: DesktopProject): Promise<{ path: string; missing: boolean } | null>;
+  /** Show the folder, made now when there is none yet; false when it is missing. */
+  openFolder(project: DesktopProject): Promise<boolean>;
+  /** Have the user pick the folder in the system's dialog. */
+  chooseFolder(project: DesktopProject): Promise<"chosen" | "refused" | "canceled">;
+  /** Take a new default folder in place of a missing one. */
+  newFolder(project: DesktopProject): Promise<void>;
+  /** Copy files the user picked or dropped into the folder; answers with their paths in it. */
+  giveFiles(project: DesktopProject, files: File[]): Promise<string[]>;
+  /** Who is signed in; the hidden page that runs local Agents is open while someone is. */
+  signedIn(userId: string | null): Promise<void>;
+}
+
+/** A turn for the program of a local Agent. */
+export interface LocalRunStart {
+  runId: string;
+  conversationId: string;
+  turnIndex: number;
+  project: DesktopProject;
+  instructions: string;
+  text: string;
+  history?: string;
+  tools: LocalLentTool[];
+}
+
+/** What only the hidden page that runs local Agents may do. */
+export interface DesktopAgentHost {
+  /** The page has loaded: what an earlier one left running is ended. */
+  ready(): Promise<void>;
+  /** Start a program on a turn; answers whether it can be told more while it works. */
+  start(run: LocalRunStart): Promise<{ hears: boolean }>;
+  /** Tell a program more; false when it is too late. */
+  say(runId: string, text: string): Promise<boolean>;
+  stop(runId: string): Promise<void>;
+  answer(runId: string, askId: string, option: LocalAskOption): Promise<void>;
+  toolResult(runId: string, callId: string, result: { text: string; error?: boolean }): Promise<void>;
+  /** Put a file the user attached elsewhere into the Project's folder, a piece at a time; the last answers with its path in it. */
+  giveBytes(project: DesktopProject, file: { id: string; name: string; last: boolean }, bytes: Uint8Array): Promise<string | null>;
+  /** Put a file of the Project's folder into a file input of the page; false when the path is not one. */
+  fillFileInput(runId: string, path: string, inputId: string): Promise<boolean>;
+  onEvent(listener: (runId: string, event: LocalRunEvent) => void): () => void;
 }
 
 /** The desktop client's bridge; absent in a browser. */
@@ -51,6 +160,10 @@ export interface DesktopBridge {
   dismissDownloads(): Promise<void>;
   /** Show a finished download's file in its folder, or mark its row as moved or deleted when the file is gone. */
   revealDownload(id: string): Promise<void>;
+  /** Local Agents (inner#2487); absent from an older client. */
+  readonly localAgents?: DesktopLocalAgents;
+  /** Refused outside the hidden page that runs local Agents. */
+  readonly agentHost?: DesktopAgentHost;
 }
 
 /**

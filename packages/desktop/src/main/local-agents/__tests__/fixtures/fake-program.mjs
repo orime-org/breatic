@@ -1,0 +1,116 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Stands in for Claude Code, Codex or a program of the Agent Client Protocol
+ * in the adapters' tests: `node fake-program.mjs <kind> <script> ...`. It
+ * writes what it was started with and told to FAKE_LOG, and for Claude Code and
+ * Codex plays back an output recorded from the real program.
+ */
+
+import { appendFileSync, readFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+const [, , kind, script, ...args] = process.argv;
+const log = (entry) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(entry)}\n`);
+const say = (message) => process.stdout.write(`${typeof message === "string" ? message : JSON.stringify(message)}\n`);
+const recorded = (name) => readFileSync(new URL(`./${name}.jsonl`, import.meta.url), "utf8").trim().split("\n");
+log({ args, cwd: process.cwd() });
+const told = createInterface({ input: process.stdin });
+
+if (kind === "claude") {
+  const stale = script === "stale" && args.includes("--resume");
+  if (stale) {
+    say(recorded("claude-stale")[0]);
+    process.exit(1);
+  }
+  if (script === "crash") {
+    process.stderr.write("cannot find module x");
+    process.exit(2);
+  }
+  let first = true;
+  told.on("line", (line) => {
+    const message = JSON.parse(line);
+    log({ told: message.message.content });
+    const replay = (text) => text.replaceAll("11111111-1111-4111-8111-111111111111", message.uuid);
+    if (!first) {
+      say({ type: "user", isReplay: true, uuid: message.uuid, message: message.message });
+      say({ type: "assistant", message: { id: "m2", content: [{ type: "tool_use", id: "t9", name: "mcp__partner__echo", input: {} }, { type: "tool_use", id: "t10", name: "Grep", input: { pattern: "cat" } }] } });
+      say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t9", content: "x" }, { type: "tool_result", tool_use_id: "t10", content: [{ type: "text", text: "a" }, { type: "text", text: "b" }], is_error: true }] } });
+      return say({ type: "result", is_error: false, result: "" });
+    }
+    first = false;
+    recorded(script === "stale" || script === "wait" ? "claude" : script).forEach((one) => say(replay(one)));
+  });
+  told.on("close", () => process.exit());
+}
+
+if (kind === "codex") {
+  told.on("line", (line) => {
+    const { id, method, params } = JSON.parse(line);
+    log({ method, params });
+    if (method === "initialize") say({ id, result: {} });
+    if (method === "thread/resume" && script === "stale") say({ id, error: { code: -32600, message: "no rollout found" } });
+    else if (method === "thread/start" || method === "thread/resume") say({ id, result: { thread: { id: params.threadId ?? "thread-new" } } });
+    if (method === "turn/steer") say(script === "late" ? { id, error: { code: -32600, message: "no active turn" } } : { id, result: {} });
+    if (method === "turn/start") {
+      say({ id, result: { turn: { id: "turn" } } });
+      const lines = recorded(script === "stale" || script === "wait" || script === "late" ? "codex" : script).filter((one) => JSON.parse(one).method);
+      const end = lines.findIndex((one) => JSON.parse(one).method === "turn/completed");
+      lines.slice(0, script === "wait" || script === "late" ? end : undefined).forEach(say);
+    }
+  });
+}
+
+if (kind === "acp") {
+  const update = (body) => say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update: body } });
+  const waiting = new Map();
+  let asked = 0;
+  const permission = (toolCall, options = ["allow_once", "allow_always", "reject_once"]) =>
+    new Promise((done) => {
+      const id = `p${++asked}`;
+      waiting.set(id, done);
+      say({ jsonrpc: "2.0", id, method: "session/request_permission", params: { sessionId: "s", toolCall, options: options.map((one) => ({ optionId: `o-${one}`, name: one, kind: one })) } });
+    });
+  told.on("line", async (line) => {
+    const { id, method, params, result } = JSON.parse(line);
+    if (!method) return waiting.get(id)?.(result);
+    log({ method, params });
+    const answer = (body) => say({ jsonrpc: "2.0", id, result: body });
+    if (method === "initialize") answer({ protocolVersion: script === "old" ? 0 : 1, agentCapabilities: script === "plain" ? {} : { loadSession: true, sessionCapabilities: { resume: {}, systemPrompt: {} } }, authMethods: [{ id: "browser", name: "Browser" }] });
+    if (method === "session/new") {
+      if (script === "signed-out") say({ jsonrpc: "2.0", id, error: { code: -32000, message: "Authentication required" } });
+      else answer({ sessionId: "s-new" });
+    }
+    if (method === "session/resume") {
+      update({ sessionUpdate: "agent_message_chunk", messageId: "old", content: { type: "text", text: "played back" } });
+      if (script === "stale") say({ jsonrpc: "2.0", id, error: { code: -32002, message: "not found" } });
+      else answer({});
+    }
+    if (method !== "session/prompt") return;
+    const words = (text, messageId) => update({ sessionUpdate: "agent_message_chunk", ...(messageId ? { messageId } : {}), content: { type: "text", text } });
+    if (script === "asks") {
+      const inside = await permission({ toolCallId: "in", kind: "edit", title: "Write a", locations: [{ path: `${process.cwd()}/a.txt` }] });
+      const beside = await permission({ toolCallId: "beside", kind: "read", title: "Read b", locations: [{ path: `${process.cwd()}/../b.txt` }] });
+      const command = await permission({ toolCallId: "cmd", kind: "execute", title: "Run it", rawInput: { command: ["rm", "x"] }, locations: [{ path: process.cwd() }] }, ["allow_once", "reject_once"]);
+      const own = await permission({ toolCallId: "own", kind: "other", title: "partner_echo (MCP)" });
+      words(JSON.stringify([inside, beside, command, own].map((one) => one.outcome.optionId)));
+      return answer({ stopReason: "end_turn" });
+    }
+    if (script === "crash") {
+      process.stderr.write("out of memory");
+      process.exit(3);
+    }
+    if (script === "refuses") return answer({ stopReason: "refusal" });
+    update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hm" } });
+    words("I will ");
+    words("read.");
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", kind: "read", title: "Read note.txt", status: "pending", locations: [{ path: `${process.cwd()}/note.txt` }] });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "in_progress" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", content: [{ type: "content", content: { type: "text", text: "Mei" } }] });
+    update({ sessionUpdate: "tool_call", toolCallId: "t2", kind: "other", title: "partner_echo", status: "pending" });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t2", status: "completed" });
+    words("She is Mei.");
+    answer({ stopReason: "end_turn" });
+  });
+}

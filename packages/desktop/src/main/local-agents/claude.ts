@@ -1,0 +1,182 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Claude Code as a local Agent's program (inner#2487): `claude -p` with JSON
+ * lines both ways, held to the Project's folder by its own settings.
+ */
+
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
+import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
+import { claudeLimits } from "@desktop/main/local-agents/limits.js";
+import { env, GROUP, lastWords, lines, stopper } from "@desktop/main/local-agents/process.js";
+
+/** What its own tools do; any other goes by its name. */
+const TOOLS: Record<string, LocalToolKind> = {
+  Bash: "command", PowerShell: "command", Write: "write", Edit: "write", MultiEdit: "write", NotebookEdit: "write",
+  Read: "read", Glob: "read", Grep: "read", LS: "read", WebSearch: "web", WebFetch: "web", TodoWrite: "plan",
+};
+
+/** Which of its errors the user mends on their own account. */
+const REASONS: Record<string, LocalFailureReason> = { authentication_failed: "local_signed_out", oauth_org_not_allowed: "local_signed_out", billing_error: "local_quota", rate_limit: "local_quota" };
+
+/** A lent tool may take as long as a video takes to watch. */
+const TOOL_TIMEOUT_MS = 24 * 3600 * 1000;
+
+/** A part of a message. */
+interface Block {
+  type: string;
+  id?: string;
+  name?: string;
+  input?: Record<string, unknown>;
+  text?: string;
+  tool_use_id?: string;
+  content?: string | Array<{ type: string; text?: string }>;
+  is_error?: boolean;
+}
+
+/** One line of its output, as far as it is read here. */
+interface Line {
+  type?: string;
+  subtype?: string;
+  session_id?: string;
+  /** Set on what an agent it started itself says and does. */
+  parent_tool_use_id?: string | null;
+  uuid?: string;
+  isReplay?: boolean;
+  is_error?: boolean;
+  result?: unknown;
+  error?: string;
+  message?: { id?: string; content?: string | Block[] };
+  event?: { type?: string; index?: number; message?: { id?: string }; delta?: { type?: string; text?: string; thinking?: string } };
+}
+
+/**
+ * What a tool use of its own is about, in one line.
+ * @param cwd - The Project's folder.
+ * @param name - The tool.
+ * @param input - Its arguments.
+ * @returns The line.
+ */
+function detailOf(cwd: string, name: string, input: Record<string, unknown>): string {
+  for (const key of ["command", "url", "query", "pattern", "description"]) if (typeof input[key] === "string") return input[key];
+  for (const key of ["file_path", "notebook_path", "path"]) if (typeof input[key] === "string") return shownPath(cwd, input[key]);
+  return name;
+}
+
+/**
+ * Run a turn with Claude Code.
+ * @param turn - The turn.
+ * @param on - Hears of it.
+ * @returns The turn going on.
+ */
+export function runClaude(turn: Turn, on: TurnListener): Going {
+  const args = [
+    ...turn.launch.args,
+    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--replay-user-messages", "--verbose", "--include-partial-messages",
+    "--permission-mode", "acceptEdits",
+    "--mcp-config", JSON.stringify({ mcpServers: { [turn.name]: { type: "http", url: turn.toolsAddress } } }),
+    "--allowedTools", `mcp__${turn.name}`,
+    "--append-system-prompt", turn.instructions,
+    "--settings", claudeLimits(),
+    ...(turn.session ? ["--resume", turn.session] : []),
+  ];
+  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  child.stdin.on("error", () => undefined);
+  const stop = stopper(child);
+  const said = lastWords(child);
+  /** The messages told to it that it has not read yet. */
+  const unread = new Set<string>();
+  /** Our tools' uses, which the tool server tells of. */
+  const own = new Set<string>();
+  let started = false;
+  let over = false;
+  let message = "";
+  let error = "";
+  /** Set when the session was gone and the turn goes on in another. */
+  let instead: Going | undefined;
+
+  const finish = ending(on, stop);
+  /**
+   * Take the end of the turn.
+   * @param event - How it ended.
+   */
+  const end = (event: Parameters<typeof finish>[0]): void => {
+    if (instead) return;
+    over = true;
+    finish(event);
+  };
+  /**
+   * Tell it something.
+   * @param text - The words.
+   */
+  const tell = (text: string): void => {
+    const uuid = randomUUID();
+    unread.add(uuid);
+    child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: text }, uuid })}\n`);
+  };
+
+  /**
+   * Take a line of its output.
+   * @param line - The line.
+   * @returns Nothing.
+   */
+  const read = (line: Line): void => {
+    if (over || instead) return;
+    if (line.type === "system" && line.subtype === "init" && line.session_id) {
+      if (!started) on.session(line.session_id);
+      started = true;
+    }
+    // What an agent it started itself does shows as the one tool use that started it.
+    if (line.parent_tool_use_id) return;
+    if (line.type === "stream_event") {
+      const { type, index, message: opened, delta } = line.event ?? {};
+      if (type === "message_start") message = opened?.id ?? randomUUID();
+      const block = `${message}:${index}`;
+      if (delta?.type === "text_delta" && delta.text) on.event({ kind: "text", block, text: delta.text });
+      if (delta?.type === "thinking_delta" && delta.thinking) on.event({ kind: "thinking", block, text: delta.thinking });
+    }
+    if (line.error) error = line.error;
+    const parts = Array.isArray(line.message?.content) ? line.message.content : [];
+    for (const part of parts) {
+      if (part.type === "tool_use" && part.id && part.name) {
+        if (part.name.startsWith(`mcp__${turn.name}__`)) own.add(part.id);
+        else on.event({ kind: "tool", id: part.id, tool: TOOLS[part.name] ?? "other", detail: detailOf(turn.cwd, part.name, part.input ?? {}) });
+      }
+      if (part.type === "tool_result" && part.tool_use_id && !own.has(part.tool_use_id)) {
+        const output = typeof part.content === "string" ? part.content : (part.content ?? []).map((one) => one.text ?? "").join("");
+        on.event(toolEnd(part.tool_use_id, output, part.is_error === true));
+      }
+    }
+    if (line.type === "user" && line.isReplay && line.uuid) unread.delete(line.uuid);
+    if (line.type === "result") {
+      if (line.is_error) {
+        // A session that is gone ends it before it has begun.
+        if (!started && turn.session) {
+          instead = runClaude({ ...turn, session: undefined, text: openingText(turn), history: undefined }, on);
+          return;
+        }
+        return end(failed(REASONS[error] ?? "local_program_failed", String(line.result ?? (said() || error))));
+      }
+      // What it was told while it wrote the end of its reply it reads right after.
+      if (unread.size === 0) end({ kind: "done" });
+    }
+  };
+  lines(child, read);
+  whenItEnds(child, said, end);
+  tell(turn.session ? turn.text : openingText(turn));
+  return {
+    say: async (text) => {
+      if (instead) return instead.say!(text);
+      if (over || !child.stdin.writable) return false;
+      tell(text);
+      return true;
+    },
+    stop: () => {
+      stop();
+      instead?.stop();
+    },
+  };
+}

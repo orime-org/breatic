@@ -1,0 +1,288 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The three ways a local Agent's program is driven (inner#2487, design 4.5):
+ * whatever it says and does comes out as one kind of event. Claude Code and
+ * Codex are played back from what the real programs wrote.
+ */
+
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LocalAskOption, LocalRunEvent } from "@breatic/shared";
+import { runAcp } from "@desktop/main/local-agents/acp.js";
+import type { Adapter, Going, Turn } from "@desktop/main/local-agents/adapter.js";
+import { runClaude } from "@desktop/main/local-agents/claude.js";
+import { runCodex } from "@desktop/main/local-agents/codex.js";
+
+const FAKE = join(import.meta.dirname, "fixtures", "fake-program.mjs");
+const ADAPTERS = { claude: runClaude, codex: runCodex, acp: runAcp } satisfies Record<string, Adapter>;
+let base = "";
+let cwd = "";
+let going: Going | undefined;
+beforeEach(() => {
+  base = realpathSync(mkdtempSync(join(tmpdir(), "adapters-")));
+  cwd = join(base, "film");
+  mkdirSync(cwd);
+});
+afterEach(() => {
+  going?.stop();
+  rmSync(base, { recursive: true, force: true });
+});
+
+/** What a run did. */
+interface Ran {
+  events: LocalRunEvent[];
+  sessions: string[];
+  asked: Array<{ title: string; options: LocalAskOption[] }>;
+}
+
+/**
+ * Run a turn with the fake program.
+ * @param kind - Which program it stands in for.
+ * @param script - What it plays.
+ * @param over - What differs from a first turn.
+ * @param answers - The user's answers to its asks.
+ * @returns What it did so far, and the end of the run.
+ */
+function begin(kind: keyof typeof ADAPTERS, script: string, over: Partial<Turn> = {}, answers: LocalAskOption[] = []): Ran & { over: Promise<void> } {
+  const ran: Ran = { events: [], sessions: [], asked: [] };
+  const over_ = new Promise<void>((resolve) => {
+    going = ADAPTERS[kind](
+      {
+        launch: { command: process.execPath, args: [FAKE, kind, script], env: { FAKE_LOG: join(base, "log") } },
+        name: "partner",
+        title: "Partner",
+        version: "1.0.0",
+        cwd,
+        instructions: "You direct.",
+        text: "what is she called?",
+        toolsAddress: "http://127.0.0.1:1/mcp/run/secret",
+        toolNames: ["echo"],
+        ...over,
+      },
+      {
+        event: (event) => {
+          ran.events.push(event);
+          if (event.kind === "done" || event.kind === "failed") resolve();
+        },
+        session: (id) => ran.sessions.push(id),
+        ask: async (title, options) => {
+          ran.asked.push({ title, options });
+          return answers.shift() ?? "deny";
+        },
+      },
+    );
+  });
+  return Object.assign(ran, { over: over_ });
+}
+
+/**
+ * Run a turn to its end.
+ * @param args - As `begin` takes them.
+ * @returns What it did.
+ */
+async function ran(...args: Parameters<typeof begin>): Promise<Ran> {
+  const run = begin(...args);
+  await run.over;
+  return run;
+}
+
+/**
+ * What the fake program was started with and told.
+ * @returns The entries.
+ */
+const log = (): Array<{ args?: string[]; cwd?: string; told?: string; method?: string; params?: Record<string, unknown> }> =>
+  readFileSync(join(base, "log"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as object);
+
+/**
+ * The reply a run wrote, a piece a block.
+ * @param events - Its events.
+ * @param kind - The reply, or the thinking.
+ * @returns The pieces.
+ */
+function blocks(events: LocalRunEvent[], kind: "text" | "thinking" = "text"): string[] {
+  const written = new Map<string, string>();
+  for (const event of events) if (event.kind === kind) written.set(event.block, (written.get(event.block) ?? "") + event.text);
+  return [...written.values()];
+}
+
+/**
+ * The tools a run used, each with how it ended.
+ * @param events - Its events.
+ * @returns The tools.
+ */
+const tools = (events: LocalRunEvent[]) =>
+  events.flatMap((event) => {
+    if (event.kind !== "tool") return [];
+    const end = events.find((one) => one.kind === "tool_end" && one.id === event.id);
+    return [[event.tool, event.detail, end?.kind === "tool_end" ? end.output : null, end?.kind === "tool_end" ? end.failed : null]];
+  });
+
+describe("Claude Code", () => {
+  it("has its words, its tools and what they gave told as they come", async () => {
+    const { events, sessions } = await ran("claude", "claude");
+    expect(blocks(events)).toEqual(["I will read, then write.", "The cat is called Mei."]);
+    expect(tools(events)).toEqual([
+      ["command", "cat note.txt", "the cat is called Mei", false],
+      ["command", "cat ../outside/secret.txt", "secret", false],
+      ["write", "/work/film/out.txt", expect.stringContaining("File created"), false],
+    ]);
+    expect(events.at(-1)).toEqual({ kind: "done" });
+    expect(sessions).toEqual(["645a44bc-60d0-4654-ab01-d39849a8245b"]);
+  });
+
+  it("works in the folder with the Agent's role, our tools and the limits", async () => {
+    await ran("claude", "claude");
+    const [{ args, cwd: where }, { told }] = log() as [{ args: string[]; cwd: string }, { told: string }];
+    expect(where).toBe(cwd);
+    expect(args[args.indexOf("--append-system-prompt") + 1]).toBe("You direct.");
+    expect(JSON.parse(args[args.indexOf("--mcp-config") + 1]!)).toEqual({ mcpServers: { partner: { type: "http", url: "http://127.0.0.1:1/mcp/run/secret" } } });
+    expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__partner");
+    expect(args[args.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+    expect(JSON.parse(args[args.indexOf("--settings") + 1]!)).toMatchObject({ permissions: { blockReadsOutsideWorkingDirectories: true } });
+    expect(args).not.toContain("--resume");
+    expect(told).toBe("what is she called?");
+  });
+
+  it("takes its session up, and starts one with what was said before when that is gone", async () => {
+    await ran("claude", "claude", { session: "s-1", history: "user: she is Mei" });
+    expect(log()[0]!.args).toEqual(expect.arrayContaining(["--resume", "s-1"]));
+    expect(log()[1]!.told).toBe("what is she called?");
+    rmSync(join(base, "log"));
+    const { events } = await ran("claude", "stale", { session: "s-1", history: "user: she is Mei" });
+    expect(log().at(-2)!.args).not.toContain("--resume");
+    expect(log().at(-1)!.told).toMatch(/she is Mei[\s\S]*what is she called\?$/);
+    expect(events.at(-1)).toEqual({ kind: "done" });
+  });
+
+  it("is told more while it works, and ends only once it has read it; our own tools are not told twice", async () => {
+    const run = begin("claude", "wait");
+    expect(await going!.say!("and in blue")).toBe(true);
+    await run.over;
+    expect(log().filter((one) => one.told).map((one) => one.told)).toEqual(["what is she called?", "and in blue"]);
+    expect(tools(run.events).slice(3)).toEqual([["read", "cat", "ab", true]]);
+    expect(run.events.filter((event) => event.kind === "done")).toHaveLength(1);
+    expect(await going!.say!("too late")).toBe(false);
+  });
+
+  it("says that it is signed out", async () => {
+    const { events } = await ran("claude", "claude-out");
+    expect(events.at(-1)).toMatchObject({ kind: "failed", reason: "local_signed_out" });
+  });
+
+  it("fails with its own words when it falls over", async () => {
+    expect((await ran("claude", "crash")).events).toEqual([{ kind: "failed", reason: "local_program_failed", said: "cannot find module x" }]);
+  });
+});
+
+describe("Codex", () => {
+  it("has its words, its tools and what they gave told as they come", async () => {
+    const { events, sessions } = await ran("codex", "codex");
+    expect(blocks(events)).toEqual(["I will read, then write.", "The cat is called Mei."]);
+    expect(tools(events)).toEqual([
+      ["command", "cat note.txt", "the cat is called Mei\n", false],
+      ["command", "cat ../outside/secret.txt", "secret\n", false],
+      ["write", "/work/film/out.txt", "", false],
+    ]);
+    expect(events.at(-1)).toEqual({ kind: "done" });
+    expect(sessions).toEqual(["thread-new"]);
+  });
+
+  it("works in the folder with the Agent's role, our tools and the limits, and asks nobody", async () => {
+    await ran("codex", "codex");
+    const [{ args }] = log() as [{ args: string[] }];
+    expect(args[0]).toBe("app-server");
+    expect(args).toContain('mcp_servers.partner.url="http://127.0.0.1:1/mcp/run/secret"');
+    expect(args).toContain('mcp_servers.partner.default_tools_approval_mode="approve"');
+    expect(args).toContain('default_permissions="partner"');
+    expect(log().find((one) => one.method === "thread/start")!.params).toMatchObject({ cwd, approvalPolicy: "never", developerInstructions: "You direct." });
+  });
+
+  it("takes its thread up, and starts one with what was said before when that is gone", async () => {
+    expect((await ran("codex", "codex", { session: "t-1", history: "user: she is Mei" })).sessions).toEqual(["t-1"]);
+    const said = () => (log().findLast((one) => one.method === "turn/start")!.params as { input: [{ text: string }] }).input[0].text;
+    expect(said()).toBe("what is she called?");
+    expect((await ran("codex", "stale", { session: "t-1", history: "user: she is Mei" })).sessions).toEqual(["thread-new"]);
+    expect(said()).toMatch(/she is Mei[\s\S]*what is she called\?$/);
+  });
+
+  it("is told more while it works, and says when it is too late", async () => {
+    for (const [script, taken] of [["wait", true], ["late", false]] as const) {
+      const run = begin("codex", script);
+      await vi.waitFor(() => expect(tools(run.events)).toHaveLength(3));
+      expect(await going!.say!("and in blue")).toBe(taken);
+      going!.stop();
+      await run.over;
+    }
+  });
+
+  it("does not take a try it repeats for the end, and says that it is signed out", async () => {
+    const { events } = await ran("codex", "codex-out");
+    expect(events).toEqual([{ kind: "failed", reason: "local_signed_out", said: expect.stringContaining("401") }]);
+  });
+});
+
+describe("a program of the Agent Client Protocol", () => {
+  it("has its words, its thinking, its tools and what they gave told as they come, ours left out", async () => {
+    const { events, sessions } = await ran("acp", "says");
+    expect(blocks(events, "thinking")).toEqual(["hm"]);
+    expect(blocks(events)).toEqual(["I will read.", "She is Mei."]);
+    expect(tools(events)).toEqual([["read", "Read note.txt", "Mei", false]]);
+    expect(events.at(-1)).toEqual({ kind: "done" });
+    expect(sessions).toEqual(["s-new"]);
+  });
+
+  it("gets the role as its system prompt, or before the message when it takes none, and our tools over stdio", async () => {
+    await ran("acp", "says");
+    expect(log().find((one) => one.method === "session/new")!.params).toMatchObject({
+      cwd,
+      systemPrompt: { content: [{ text: "You direct." }] },
+      mcpServers: [{ name: "partner", env: expect.arrayContaining([{ name: "TOOLS_ADDRESS", value: "http://127.0.0.1:1/mcp/run/secret" }]) }],
+    });
+    await ran("acp", "plain");
+    const prompt = (log().findLast((one) => one.method === "session/prompt")!.params as { prompt: Array<{ text: string }> }).prompt;
+    expect(prompt.map((part) => part.text)).toEqual(["<instructions>\nYou direct.\n</instructions>", "what is she called?"]);
+  });
+
+  it("takes its session up without telling again what it plays back, and starts one when that is gone", async () => {
+    const again = await ran("acp", "says", { session: "s-1", history: "user: she is Mei" });
+    expect(again.sessions).toEqual(["s-1"]);
+    expect(blocks(again.events)).toEqual(["I will read.", "She is Mei."]);
+    const fresh = await ran("acp", "stale", { session: "s-1", history: "user: she is Mei" });
+    expect(fresh.sessions).toEqual(["s-new"]);
+    const prompt = (log().findLast((one) => one.method === "session/prompt")!.params as { prompt: Array<{ text: string }> }).prompt;
+    expect(prompt.at(-1)!.text).toMatch(/she is Mei[\s\S]*what is she called\?$/);
+  });
+
+  it("asks the user only for what lies outside the folder and for commands", async () => {
+    writeFileSync(join(base, "b.txt"), "");
+    const { events, asked } = await ran("acp", "asks", {}, ["always", "deny"]);
+    expect(asked).toEqual([
+      { title: `Read b\n${join(base, "b.txt")}`, options: ["once", "always", "deny"] },
+      { title: `Run it\nrm x`, options: ["once", "deny"] },
+    ]);
+    expect(blocks(events)).toEqual([JSON.stringify(["o-allow_once", "o-allow_always", "o-reject_once", "o-allow_once"])]);
+  });
+
+  it("cannot be told more while it works", () => {
+    begin("acp", "says");
+    expect(going!.say).toBeUndefined();
+  });
+
+  it("fails with a reason the user can act on", async () => {
+    expect((await ran("acp", "signed-out")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_signed_out" });
+    expect((await ran("acp", "crash")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "out of memory" });
+    expect((await ran("acp", "refuses")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "refusal" });
+    expect((await ran("acp", "old")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_program_failed", said: expect.stringContaining("version 0") });
+  });
+});
+
+describe("any of them", () => {
+  it.each(["claude", "codex", "acp"] as const)("%s fails when it is not there, once", async (kind) => {
+    const { events } = await ran(kind, "x", { launch: { command: join(base, "no-such-program"), args: [] } });
+    expect(events).toEqual([{ kind: "failed", reason: "local_program_failed", said: expect.stringContaining("ENOENT") }]);
+  });
+});

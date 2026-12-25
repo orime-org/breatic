@@ -386,9 +386,17 @@ export {
   isDesktopAppScheme,
   parseDesktopSignInReturn,
   type BrowserSignInResult,
+  type DesktopAgentHost,
+  type DesktopAgentProgram,
   type DesktopBridge,
   type DesktopDownload,
   type DesktopDownloadList,
+  type DesktopLocalAgents,
+  type DesktopProgramState,
+  type DesktopProject,
+  type LocalRunEvent,
+  type LocalRunStart,
+  type LocalToolKind,
 } from "@shared/desktop-bridge.js";
 
 // ── API Schemas ─────────────────────────────────────────────────────

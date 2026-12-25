@@ -11,7 +11,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants, createReadStream, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { copyFile, cp, mkdir, rename, stat } from "node:fs/promises";
-import { join, parse, resolve } from "node:path";
+import { dirname, join, parse, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 
 /** Where the files the user gives are kept in the folder. */
@@ -72,6 +72,19 @@ function real(path: string): string | null {
 export function isUsableFolder(path: string, home: string): boolean {
   const folder = real(path);
   return folder !== null && statSync(folder).isDirectory() && !under(real(home) ?? home, folder);
+}
+
+/**
+ * Whether a path lies in a folder, once links are followed; what is not there
+ * yet is judged by where it would go.
+ * @param folder - The folder.
+ * @param path - The path, in full.
+ * @returns True when it does.
+ */
+export function isInside(folder: string, path: string): boolean {
+  let there = path;
+  while (real(there) === null && dirname(there) !== there) there = dirname(there);
+  return under(real(there) ?? there, real(folder) ?? folder);
 }
 
 /**

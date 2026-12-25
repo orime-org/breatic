@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fileInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
+import { fileInside, isInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
 
 let base = "";
 let project = "";
@@ -81,6 +81,14 @@ describe("a file the program names for upload", () => {
   it("is refused when it is missing or is a folder", () => {
     mkdirSync(join(project, "sub"));
     for (const path of ["gone.png", "sub", "", "."]) expect(fileInside(project, path)).toBeNull();
+  });
+});
+
+describe("a path a program asks to touch", () => {
+  it("is judged by where links lead, also when nothing is there yet", () => {
+    symlinkSync(base, join(project, "up"), "junction");
+    for (const path of [project, join(project, "cat.png"), join(project, "new", "a.txt")]) expect(isInside(project, path)).toBe(true);
+    for (const path of [base, join(project, "up", "new.txt"), join(base, "Film 2")]) expect(isInside(project, path)).toBe(false);
   });
 });
 
