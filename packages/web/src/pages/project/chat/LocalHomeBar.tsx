@@ -27,9 +27,9 @@ export function LocalHomeBar({ home }: { home: LocalHome }): React.JSX.Element {
   return (
     <div data-testid='local-home' className='flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs'>
       <Laptop className='size-3.5 shrink-0' aria-hidden='true' />
-      <span className='min-w-0 truncate' dir='auto'>{home.computerName}</span>
+      <span className='max-w-[30%] shrink-0 truncate' dir='auto'>{home.computerName}</span>
       {home.online === false ? <span className='shrink-0 text-muted-foreground'>{t('chat.local.away')}</span> : null}
-      {home.program ? <span className='min-w-0 truncate text-muted-foreground' dir='auto'>{home.program.name}</span> : null}
+      {home.program ? <span className='max-w-[30%] shrink-0 truncate text-muted-foreground' dir='auto'>{home.program.name}</span> : null}
       {home.here ? <FolderMenu home={home} /> : null}
     </div>
   );
