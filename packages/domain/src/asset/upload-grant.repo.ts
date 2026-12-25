@@ -24,11 +24,23 @@ import { db, uploadGrants, type DbTx } from "@breatic/core";
 import type { StudioAssetEntity } from "@breatic/shared";
 
 /**
- * What a grant says its upload is: an asset source, or `"transfer"` for a
- * request body moved through storage (inner#1006), which never becomes an
- * asset row.
+ * The uploads that never become an asset row: `"transfer"`, a request body
+ * moved through storage (inner#1006), and `"intermediate"`, a picture a
+ * generation makes only to hand to its next call (inner#1696).
  */
-export type GrantAssetSource = StudioAssetEntity["source"] | "transfer";
+const UNFILED_SOURCES = ["transfer", "intermediate"] as const;
+
+/** What a grant says its upload is: an asset source, or one that files no asset row. */
+export type GrantAssetSource = StudioAssetEntity["source"] | (typeof UNFILED_SOURCES)[number];
+
+/**
+ * Whether an upload never becomes an asset row.
+ * @param source - What its grant says it is.
+ * @returns True for a transfer and for an intermediate.
+ */
+export function isUnfiled(source: GrantAssetSource | null): source is (typeof UNFILED_SOURCES)[number] {
+  return (UNFILED_SOURCES as readonly (string | null)[]).includes(source);
+}
 
 /** The Space type whose document holds an upload's placeholder (inner#1709). */
 export type SpaceUploadTarget = "document" | "timeline";
@@ -95,7 +107,7 @@ export interface UploadGrant {
   filename: string | null;
   /**
    * What the asset this grant produces is, in the ledger's own values (see
-   * `StudioAssetEntity["source"]`), or `"transfer"`. Null means an ordinary
+   * `StudioAssetEntity["source"]`), `"transfer"` or `"intermediate"`. Null means an ordinary
    * upload.
    */
   assetSource: GrantAssetSource | null;
@@ -369,24 +381,25 @@ export async function consumeGrant(params: {
 }
 
 /**
- * Mark a transfer grant complete (inner#1006): its bytes are stored and may
- * be referenced, and no asset row stands behind it, so `asset_id` stays null.
+ * Mark a transfer's (inner#1006) or an intermediate's (inner#1696) grant
+ * complete: its bytes are stored and may be referenced, and no asset row
+ * stands behind it, so `asset_id` stays null.
  *
  * Safe to run again: a grant already complete keeps its first `consumed_at`
  * and still answers true, so a rerun of the finish job changes nothing. A
- * voided grant, or one that is not a transfer, is left alone.
- * @param storageKey - The transfer's key.
+ * voided grant, or one whose upload is filed as an asset, is left alone.
+ * @param storageKey - The upload's key.
  * @returns True when the grant is complete after this call; false when it is
- *   voided, not a transfer, or not there.
+ *   voided, filed as an asset, or not there.
  */
-export async function completeTransferGrant(storageKey: string): Promise<boolean> {
+export async function completeUnfiledGrant(storageKey: string): Promise<boolean> {
   const rows = await db
     .update(uploadGrants)
     .set({ consumedAt: sql`coalesce(${uploadGrants.consumedAt}, now())` })
     .where(
       and(
         eq(uploadGrants.storageKey, storageKey),
-        eq(uploadGrants.assetSource, "transfer"),
+        inArray(uploadGrants.assetSource, UNFILED_SOURCES),
         isNull(uploadGrants.voidedAt),
       ),
     )

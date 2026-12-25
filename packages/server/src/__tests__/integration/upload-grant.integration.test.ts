@@ -55,8 +55,9 @@ vi.mock("ai", async (importOriginal) => ({
 import crypto from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import postgres from "postgres";
-import { initCore } from "@breatic/core";
-import { uploadGrantRepo } from "@breatic/domain";
+import { getStorageAdapter, initCore } from "@breatic/core";
+import { aigcOutputState, openAigcOutputs, settleMeasuredUpload, uploadGrantRepo } from "@breatic/domain";
+import { uprightKeyFor } from "@breatic/shared";
 
 const { issueGrant, consumeGrant, claimFinalize } = uploadGrantRepo;
 
@@ -446,7 +447,7 @@ async function stateOf(storageKey: string): Promise<
   return rows[0];
 }
 
-describe("T36: completeTransferGrant completes only a live transfer grant (inner#1006 §4.3)", () => {
+describe("T36: completeUnfiledGrant completes only a live transfer grant (inner#1006 §4.3)", () => {
   /**
    * A transfer key in the design's format.
    * @returns A fresh key under `transfer/`.
@@ -467,7 +468,7 @@ describe("T36: completeTransferGrant completes only a live transfer grant (inner
     expect(await uploadGrantRepo.voidGrant(storageKey, "unsupported_type")).toBe(true);
     const before = await stateOf(storageKey);
 
-    expect(await uploadGrantRepo.completeTransferGrant(storageKey)).toBe(false);
+    expect(await uploadGrantRepo.completeUnfiledGrant(storageKey)).toBe(false);
 
     expect(await stateOf(storageKey)).toEqual(before);
     expect(before!.consumed_at).toBeNull();
@@ -481,7 +482,7 @@ describe("T36: completeTransferGrant completes only a live transfer grant (inner
     await claimFinalize({ storageKey, uploadId: "upload-t36b" });
     const before = await stateOf(storageKey);
 
-    expect(await uploadGrantRepo.completeTransferGrant(storageKey)).toBe(false);
+    expect(await uploadGrantRepo.completeUnfiledGrant(storageKey)).toBe(false);
 
     expect(await stateOf(storageKey)).toEqual(before);
     expect(before!.consumed_at).toBeNull();
@@ -490,9 +491,67 @@ describe("T36: completeTransferGrant completes only a live transfer grant (inner
   it("(c) answers failure for a key never issued and writes no row", async () => {
     const storageKey = transferKey();
 
-    expect(await uploadGrantRepo.completeTransferGrant(storageKey)).toBe(false);
+    expect(await uploadGrantRepo.completeUnfiledGrant(storageKey)).toBe(false);
 
     expect(await stateOf(storageKey)).toBeUndefined();
+  });
+});
+
+describe("an intermediate picture's grant (inner#1696)", () => {
+  /**
+   * What the ledger and the reclaim queue hold of a key.
+   * @param key - The storage key.
+   * @returns How many asset rows name it, and the queued keys starting with its name.
+   */
+  async function trailOf(key: string): Promise<{ assets: number; queued: string[] }> {
+    const [assets] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM studio_assets WHERE storage_key IN (${key}, ${uprightKeyFor(key)})`;
+    const queued = await sql<{ storage_key: string; kind: string }[]>`
+      SELECT storage_key, kind FROM storage_reclaim_queue WHERE storage_key LIKE ${`${key.slice(0, key.lastIndexOf("."))}%`} ORDER BY storage_key`;
+    expect(queued.every((row) => row.kind === "derived")).toBe(true);
+    return { assets: assets!.n, queued: queued.map((row) => row.storage_key) };
+  }
+
+  /**
+   * Open one picture of a run on a fresh project.
+   * @param intermediate - Whether it only feeds the next call.
+   * @returns Its key.
+   */
+  async function opened(intermediate: boolean): Promise<string> {
+    const userId = await insertUser();
+    const studioId = await insertStudio(userId);
+    const [project] = await sql<{ id: string }[]>`
+      INSERT INTO projects (studio_id, created_by_user_id, slug, name)
+      VALUES (${studioId}, ${userId}, ${`pano-${crypto.randomUUID().slice(0, 8)}`}, 'Panorama') RETURNING id`;
+    const [task] = await sql<{ id: string }[]>`
+      INSERT INTO tasks (user_id, project_id, space_id, task_type, mode, status)
+      VALUES (${userId}, ${project!.id}, ${crypto.randomUUID()}, 'image', 'overwrite', 'running') RETURNING id`;
+    const [output] = await openAigcOutputs({
+      projectId: project!.id, actingUserId: userId, taskId: task!.id, deadlineAt: Date.now() + 600_000,
+      outputs: [{ taskType: "image", ext: ".png", contentType: "image/png", ...(intermediate && { intermediate }) }],
+    });
+    return output!.storageKey;
+  }
+
+  it("completes with no asset row, reads as its turned copy, and everything under its key is queued for reclaim", async () => {
+    const key = await opened(true);
+    const turned = uprightKeyFor(key);
+
+    expect(await aigcOutputState(key)).toEqual({ state: "pending" });
+    const settled = await settleMeasuredUpload({
+      storageKey: key, status: "done", fromLink: true,
+      report: {
+        storageKey: key, sha256: "a".repeat(64), sizeBytes: 100, contentType: "image/png", width: 2688, height: 1344,
+        durationSeconds: null, cover: null, upright: { storageKey: turned, sizeBytes: 90, width: 2688, height: 1344 },
+      },
+    });
+
+    expect(settled.outcome).toEqual({ status: "transferred" });
+    expect(await aigcOutputState(key)).toEqual({ state: "intermediate", url: (await getStorageAdapter()).publicUrl(turned) });
+    expect(await trailOf(key)).toEqual({ assets: 0, queued: [key, `${key}.preview.webp`, turned, `${turned}.preview.webp`].sort() });
+  });
+
+  it("queues nothing for a picture the user keeps", async () => {
+    expect(await trailOf(await opened(false))).toEqual({ assets: 0, queued: [] });
   });
 });
 

@@ -30,6 +30,8 @@ const h = vi.hoisted(() => ({
   startFetchAtIngest: vi.fn(),
   startUploadFinishAtIngest: vi.fn(),
   resolveOwnerStudioId: vi.fn(),
+  transaction: vi.fn(),
+  queueDerived: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -40,8 +42,13 @@ vi.mock("@breatic/core", () => ({
     ingest: { ticket_expires_seconds: 3_600 },
   }),
   idleSocketDispatcher: h.idleSocketDispatcher,
+  db: { transaction: h.transaction },
+  getStorageAdapter: async () => ({ publicUrl: (key: string) => `https://cdn/${key}` }),
 }));
+vi.mock("@domain/asset/storage-reclaim.repo.js", () => ({ queueDerived: h.queueDerived }));
 vi.mock("@breatic/shared", () => ({
+  uprightKeyFor: (key: string) => key.replace(/(\.\w+)$/, "_upright$1"),
+  previewKeyFor: (key: string) => `${key}.preview.webp`,
   sendBytesToIngest: h.sendBytesToIngest,
   startFetchAtIngest: h.startFetchAtIngest,
   startUploadFinishAtIngest: h.startUploadFinishAtIngest,
@@ -82,6 +89,7 @@ const VIDEO_ROW = {
 beforeEach(() => {
   vi.resetAllMocks();
   h.findCoverUrlOf.mockResolvedValue(null);
+  h.transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) => work("tx"));
   let n = 0;
   h.issueUploadGrant.mockImplementation(async ({ ext }: { ext: string }) => {
     n += 1;
@@ -130,7 +138,48 @@ describe("openAigcOutputs", () => {
   });
 });
 
+// inner#1696: the first of a panorama's two pictures, which only feeds the second call.
+describe("openAigcOutputs for an intermediate picture", () => {
+  const PICTURE = { taskType: "image", ext: ".png", contentType: "image/png", intermediate: true };
+
+  it("opens a grant that files no asset and queues everything stored under its key for reclaim, in one commit", async () => {
+    const opened = await openAigcOutputs({ ...RUN, outputs: [PICTURE] });
+
+    expect(opened).toEqual([{ storageKey: "out/1.png", contentType: "image/png" }]);
+    expect(h.issueUploadGrant).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ context: { assetSource: "intermediate", generationTaskId: "t1", derived: true } }),
+      "tx",
+    );
+    expect(h.queueDerived).toHaveBeenCalledExactlyOnceWith([
+      { storageKey: "out/1.png", canonicalKey: null },
+      { storageKey: "out/1_upright.png", canonicalKey: null },
+      { storageKey: "out/1.png.preview.webp", canonicalKey: null },
+      { storageKey: "out/1_upright.png.preview.webp", canonicalKey: null },
+    ], "tx");
+  });
+
+  it("queues nothing for a picture the user keeps", async () => {
+    await openAigcOutputs({ ...RUN, outputs: [{ taskType: "image", ext: ".png", contentType: "image/png" }] });
+
+    expect(h.queueDerived).not.toHaveBeenCalled();
+  });
+});
+
 describe("aigcOutputState", () => {
+  it("reads a stored intermediate as the address of its turned copy, with no asset row looked for", async () => {
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, assetSource: "intermediate", consumedAt: new Date() });
+
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "intermediate", url: "https://cdn/out/1_upright.png" });
+    expect(h.findLiveInStudio).not.toHaveBeenCalled();
+  });
+
+  it("reads an intermediate still on its way as pending, and one refused as voided", async () => {
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, assetSource: "intermediate" });
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "pending" });
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, assetSource: "intermediate", voidedAt: new Date() });
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "voided" });
+  });
+
   it("reads a grant nothing registered yet as pending, and a voided or missing one as voided", async () => {
     h.findGrantByKey.mockResolvedValueOnce(GRANT);
     expect(await aigcOutputState("out/1.png")).toEqual({ state: "pending" });
@@ -221,6 +270,25 @@ describe("handing an output to storage", () => {
       waiter: STORE.waiter,
       coverKey: "out/1.png.cover.png",
     }));
+  });
+});
+
+describe("handing over a picture to turn half way round (inner#1696)", () => {
+  const STORE = { storageKey: "out/1.png", contentType: "image/png", waiter: { queue: "tasks", jobId: "job-1" }, deadlineAt: RUN.deadlineAt };
+
+  beforeEach(() => {
+    h.findGrantByKey.mockResolvedValue(GRANT);
+  });
+
+  it.each([[true], [undefined]])("asks both ways of storing to roll it: %s", async (rollHalfWidth) => {
+    const store = { ...STORE, ...(rollHalfWidth !== undefined && { rollHalfWidth }) };
+    await startAigcOutputFetch(store, "https://vendor.example/out.png");
+    await startAigcOutputUpload(store, new Blob([new Uint8Array(10)]));
+
+    const fetched = h.startFetchAtIngest.mock.calls[0]![2] as { rollHalfWidth?: boolean };
+    const finished = h.startUploadFinishAtIngest.mock.calls[0]![3] as { rollHalfWidth?: boolean };
+    expect([fetched.rollHalfWidth, finished.rollHalfWidth]).toEqual([rollHalfWidth, rollHalfWidth]);
+    expect("rollHalfWidth" in fetched).toBe(rollHalfWidth === true);
   });
 });
 
