@@ -114,11 +114,12 @@ describe("turning a picture upright in the container", () => {
   // inner#1696: the model that closed the seam redrew the whole picture, so only its middle is taken.
   it("lays a repaired picture into the one it was repaired from before rolling it", async () => {
     /**
-     * A plain picture as vips hands it over.
-     * @param level - Its grey.
+     * A grey wall as vips hands it over.
+     * @param post - The level of what stands in the middle of it.
      * @returns The PPM.
      */
-    const plain = (level: number): Buffer => writePpm({ width: 400, height: 200, data: new Uint8Array(400 * 200 * 3).fill(level) });
+    const wall = (post: number): Buffer =>
+      writePpm({ width: 400, height: 200, data: Uint8Array.from({ length: 400 * 200 * 3 }, (_, i) => (Math.abs((Math.floor(i / 3) % 400) - 200) < 5 ? post : 100)) });
     const d = deps();
     const opened: string[] = [];
     const runs: { args: string[]; input: unknown }[] = [];
@@ -131,7 +132,7 @@ describe("turning a picture upright in the container", () => {
       runs.push({ args, input: run.input });
       if (args[2] !== ".ppm") return runTool(program, args, run);
       // The picture it was repaired from is read first, at its own size.
-      return args.includes("force") ? plain(110) : plain(100);
+      return args.includes("force") ? wall(20) : wall(100);
     };
 
     const ran = await runUpright("http://r2.local/repaired.png", ORDER, { ...AHEAD, roll: { repairOf: "http://r2.local/first.png" } }, AbortSignal.timeout(60_000), d);
@@ -141,7 +142,7 @@ describe("turning a picture upright in the container", () => {
     expect(runs[1]!.args).toEqual(expect.arrayContaining(["400", "200", "force"]));
     const rolled = readPpm(runs.find(({ args }) => args[0] === "wrap")!.input as Buffer)!;
     const middleRow = rolled.data.subarray(100 * 400 * 3, 101 * 400 * 3);
-    expect([middleRow[0], middleRow[200 * 3], middleRow[399 * 3]]).toEqual([100, 110, 100]);
+    expect([middleRow[0], middleRow[200 * 3], middleRow[399 * 3]]).toEqual([100, 20, 100]);
   });
 
   it.each([
