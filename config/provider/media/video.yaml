@@ -739,6 +739,7 @@ models:
             field: resolution
         # Only our gateway turns a 480p run into a draft (inner#2425).
         drops:
+          shots: "*"
           draft:
             - false
         # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included; /model/price charged 95% of
@@ -768,6 +769,7 @@ models:
           end_image:
             field: last_image
         drops:
+          shots: "*"
           draft:
             - false
         # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included; /model/price charged 95% of
@@ -792,6 +794,8 @@ models:
             field: aspect_ratio
           duration:
             field: duration
+        drops:
+          shots: "*"
         rejects:
           - when: $length(prompt) > 10000
             limit: { field: prompt, measure: characters, max: 10000 }
@@ -812,6 +816,8 @@ models:
             field: aspect_ratio
           duration:
             field: duration
+        drops:
+          shots: "*"
         fixed:
           provider.only:
             - meta
@@ -840,6 +846,8 @@ models:
             field: duration
           image:
             field: image
+        drops:
+          shots: "*"
         rejects:
           - when: $length(prompt) > 9900
             limit: { field: prompt, measure: characters, max: 9900 }
@@ -887,6 +895,7 @@ models:
             field: reference_audios
         # WaveSpeed takes no reference video.
         drops:
+          shots: "*"
           videos: []
         # Meta's tags are case-sensitive: @Image1, @Audio1.
         mentions:
@@ -932,6 +941,8 @@ models:
             item_fixed:
               type: video_url
             append: true
+        drops:
+          shots: "*"
         mentions:
           images: "@Image{n}"
           audios: "@Audio{n}"
@@ -965,6 +976,8 @@ models:
             field: resolution
           generate_audio:
             field: generate_audio
+        drops:
+          shots: "*"
         rejects:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
@@ -994,6 +1007,8 @@ models:
             field: resolution
           generate_audio:
             field: generate_audio
+        drops:
+          shots: "*"
         rejects:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
@@ -2145,7 +2160,6 @@ models:
             field: resolution
         drops:
           style_images: "*"
-          shots: "*"
         mentions:
           images: "[Image {n}]"
         pricing:
@@ -2172,7 +2186,6 @@ models:
             field: resolution
         drops:
           style_images: "*"
-          shots: "*"
         fixed:
           provider.only:
             - alibaba
@@ -2699,6 +2712,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         pricing:
           kind: formula
           base_price: 100000
@@ -2720,6 +2735,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         fixed:
           provider.only:
             - alibaba
@@ -2754,6 +2771,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         pricing:
           kind: formula
           base_price: 100000
@@ -2792,6 +2811,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         fixed:
           provider.only:
             - alibaba
@@ -2836,6 +2857,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         mentions:
           images: <Image {n}>
           videos: <Video {n}>
@@ -2879,6 +2902,8 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          shots: "*"
         fixed:
           task: generate
           provider.only:
