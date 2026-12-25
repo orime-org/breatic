@@ -551,6 +551,12 @@ export const conversations = pgTable(
     sortOrder: integer("sort_order").default(0).notNull(),
     // The newest turn the user has seen; a newer answered turn is a new result.
     readTurnIndex: integer("read_turn_index").default(0).notNull(),
+    // Where the Agent runs (0167, inner#2487): "online", or "local" on one of
+    // the user's computers, which a local one always names. The CHECKs live
+    // in the migration.
+    runsOn: varchar("runs_on", { length: 16 }).default("online").notNull(),
+    computerId: uuid("computer_id"),
+    computerName: varchar("computer_name", { length: 255 }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -560,6 +566,9 @@ export const conversations = pgTable(
     index("conversations_user_project_sort_idx")
       .on(table.userId, table.projectId, table.sortOrder)
       .where(sql`${table.deletedAt} IS NULL`),
+    index("conversations_user_computer_idx")
+      .on(table.userId, table.computerId)
+      .where(sql`${table.computerId} IS NOT NULL AND ${table.deletedAt} IS NULL`),
   ],
 );
 

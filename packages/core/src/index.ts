@@ -204,6 +204,7 @@ export {
   cookieDomainHost,
   type RevokeOutcome,
 } from "@core/infra/session-store.js";
+export { hasLocalRun, holdLocalRun, releaseLocalRun, type LocalRunHold } from "@core/infra/local-run-hold.js";
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
 export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
 export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";

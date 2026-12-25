@@ -19,6 +19,7 @@ import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
 import { draftInfoSchema } from "@shared/draft.js";
 import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
+import { AGENT_RUNS_ON, localComputerSchema } from "@shared/schemas/local-agent.js";
 import {
   BILLING_PERIODS,
   SUBSCRIBABLE_MEMBERSHIP_TIERS,
@@ -1259,14 +1260,22 @@ const conversationTitleSchema = (): z.ZodString => z.string().trim().min(1).max(
 /**
  * Body for starting a conversation on purpose: a new Agent from the "+" on
  * the icon rail (inner#2250), with the name, emoji and role chosen in its
- * dialog, each of which may be left out.
+ * dialog, each of which may be left out, and where it runs, online when left
+ * out; a local one names the user's computer (inner#2487).
  */
-export const chatCreateConversationSchema = z.object({
-  project_id: z.string().uuid(),
-  title: conversationTitleSchema().optional(),
-  avatar_emoji: agentAvatarEmojiSchema.optional(),
-  role: agentRoleSchema.optional(),
-});
+export const chatCreateConversationSchema = z
+  .object({
+    project_id: z.string().uuid(),
+    title: conversationTitleSchema().optional(),
+    avatar_emoji: agentAvatarEmojiSchema.optional(),
+    role: agentRoleSchema.optional(),
+    runs_on: z.enum(AGENT_RUNS_ON).optional(),
+    computer: localComputerSchema.optional(),
+  })
+  .refine((b) => (b.runs_on === "local") === (b.computer !== undefined), {
+    message: "A local Agent names its computer, and only a local one does",
+    path: ["computer"],
+  });
 export type ChatCreateConversationInput = z.infer<typeof chatCreateConversationSchema>;
 
 /**
@@ -1358,6 +1367,8 @@ export interface ChatSyncAnswer {
   next_sync_ms: number;
   /** This sync marked a finished turn as seen, so the rail's statuses are worth reading again (inner#2250). */
   read_advanced: boolean;
+  /** For a local Agent: its computer, and whether the client there is connected (inner#2487). */
+  computer?: { name: string; online: boolean };
 }
 
 /** What `POST /chat/stop` answers: whether a run was there to stop (inner#1717). */

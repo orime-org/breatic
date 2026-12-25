@@ -22,7 +22,7 @@
 import { and, eq, lt, asc, desc, isNull, inArray, sql, type SQL } from "drizzle-orm";
 import { db, conversations, studioAssets, type ActivityCursor, type DbTx } from "@breatic/core";
 import { CONVERSATION_TITLE_MAX_CHARS } from "@breatic/shared";
-import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRoleTemplateKey, ConversationEntity } from "@breatic/shared";
+import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRoleTemplateKey, AgentRunsOn, ConversationEntity, LocalComputer } from "@breatic/shared";
 
 type ConversationRow = typeof conversations.$inferSelect;
 
@@ -72,6 +72,9 @@ function toEntity(row: ConversationRow, pictureUrl: string | null = null): Conve
     // The migration's CHECK keeps the column inside the palette.
     avatarColor: row.avatarColor as AgentAvatarColor,
     uploadingAvatar: row.avatarPendingKey !== null,
+    runsOn: row.runsOn as AgentRunsOn,
+    computerId: row.computerId,
+    computerName: row.computerName,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
@@ -104,6 +107,10 @@ export interface NewConversation {
   avatarEmoji?: string | undefined;
   /** The role it starts with: the template it was copied from and the text copied. */
   role: AgentRole;
+  /** Where it runs, online when absent; a local one names its computer (inner#2487). */
+  runsOn?: AgentRunsOn | undefined;
+  computerId?: string | undefined;
+  computerName?: string | undefined;
 }
 
 /**
@@ -245,6 +252,52 @@ export async function setAgentModel(
         ifStill === undefined ? undefined : sql`${conversations.agentModel} IS NOT DISTINCT FROM ${ifStill.agentModel}`,
       ),
     );
+}
+
+/**
+ * The live local Agents a user has on one computer (inner#2487).
+ * @param userId - Their owner.
+ * @param computerId - The computer.
+ * @returns Each one's id and project.
+ * @throws {Error} When the database cannot be read.
+ */
+export async function listOnComputer(userId: string, computerId: string): Promise<Array<{ id: string; projectId: string }>> {
+  const rows = await db
+    .select({ id: conversations.id, projectId: conversations.projectId })
+    .from(conversations)
+    .where(and(eq(conversations.userId, userId), eq(conversations.computerId, computerId), isNull(conversations.deletedAt)));
+  return rows.flatMap((r) => (r.projectId === null ? [] : [{ id: r.id, projectId: r.projectId }]));
+}
+
+/**
+ * Write a computer's name on the Agents that run on it, where it changed.
+ * @param userId - Their owner.
+ * @param computer - The computer, as it calls itself now.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function renameComputer(userId: string, computer: LocalComputer): Promise<void> {
+  await db
+    .update(conversations)
+    .set({ computerName: computer.name, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(
+      eq(conversations.userId, userId),
+      eq(conversations.computerId, computer.id),
+      isNull(conversations.deletedAt),
+      sql`${conversations.computerName} <> ${computer.name}`,
+    ));
+}
+
+/**
+ * Move a local Agent to another computer (inner#2487).
+ * @param id - The conversation.
+ * @param computer - Where it runs from now on.
+ * @throws {Error} When the database rejects the write; an online Agent fails the table's CHECK.
+ */
+export async function moveToComputer(id: string, computer: LocalComputer): Promise<void> {
+  await db
+    .update(conversations)
+    .set({ computerId: computer.id, computerName: computer.name, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)));
 }
 
 /**

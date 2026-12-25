@@ -561,7 +561,9 @@ export type { DocKind, ParsedDocName } from "@shared/yjs-doc-names.js";
 export { COLLAB_DOCUMENT_TOO_LARGE_REASON, COLLAB_REAUTH_REASONS, isReauthCloseReason } from "@shared/collab-close-reasons.js";
 export { DOC_SIZE_ACK_PARAM, DOC_SIZE_EVENT_BYTES, DocSizeSeenSchema, DocSizeStatusSchema } from "@shared/doc-size.js";
 export type { DocSizeSeen, DocSizeStatus } from "@shared/doc-size.js";
-export { READ_ONLY_COLLAB_TOKEN } from "@shared/collab-read-only-token.js";
+export { LOCAL_AGENT_COLLAB_TOKEN, READ_ONLY_COLLAB_TOKEN } from "@shared/collab-tokens.js";
+export { readDocumentSchema, type ReadDocument } from "@shared/types/read-document.js";
+export { localToolCallSchema } from "@shared/schemas/local-tool-call.js";
 export { FOLLOWING_TABLE, followingDeclarationSchema, followingEntrySchema } from "@shared/following-table.js";
 export type { FollowingDeclaration, FollowingEntry } from "@shared/following-table.js";
 export { COLLAB_CHUNK_ACK, COLLAB_FRAME_MAX_BYTES, collabChunkHeaderSchema, sendInChunks } from "@shared/collab-frame-chunks.js";
@@ -1631,3 +1633,30 @@ export { annotationRights, type AnnotationRights, type RightsInput } from "@shar
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
 export { AGENT_REPLIES_KEY, annotationChipSnapshotSchema, assignmentRecord, assignmentRecordKey, type AnnotationChipSnapshot, type AssignmentMark, type AssignmentReplyKind } from "@shared/annotation-assignment.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";
+export {
+  AGENT_RUNS_ON,
+  LOCAL_ANSWER_DATA_PART,
+  LOCAL_ASK_DATA_PART,
+  LOCAL_ASK_OPTIONS,
+  LOCAL_FAILURE_REASONS,
+  localAskSchema,
+  localComputerBodySchema,
+  localComputerSchema,
+  localEventsQuerySchema,
+  localRunAnswerSchema,
+  localRunFinishSchema,
+  localRunFramesSchema,
+  localRunTakeSchema,
+} from "@shared/schemas/local-agent.js";
+export type {
+  AgentRunsOn,
+  LocalAgentEvent,
+  LocalAnswer,
+  LocalAsk,
+  LocalAskOption,
+  LocalComputer,
+  LocalFailureReason,
+  LocalRunMessage,
+  LocalRunState,
+  LocalRunTaken,
+} from "@shared/schemas/local-agent.js";

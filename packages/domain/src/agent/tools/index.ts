@@ -6,7 +6,7 @@
  */
 import type { Tool } from "ai";
 import { withRedactedErrors } from "@domain/agent/tools/redacted-errors.js";
-import { UNDERSTAND_MODEL } from "@breatic/shared";
+import { UNDERSTAND_MODEL, type AgentRunsOn } from "@breatic/shared";
 import type { KeySet } from "@breatic/provider";
 import type { KeyHolder } from "@domain/agent/tools/failure.js";
 import { provider } from "@domain/provider/instance.js";
@@ -55,13 +55,16 @@ import { modelUsageTool } from "@domain/agent/tools/model-usage.js";
 import { getGenerationTemplate } from "@domain/agent/tools/get-generation-template.js";
 import { makeGetSkill } from "@domain/agent/tools/get-skill.js";
 import { productGuide } from "@domain/agent/tools/product-guide.js";
-import { proposeCanvasAction } from "@domain/agent/tools/propose-canvas-action.js";
+import { proposeCanvasAction, putOnCanvas } from "@domain/agent/tools/propose-canvas-action.js";
 import { makeProposeDocumentEdit } from "@domain/agent/tools/propose-document-edit.js";
 import { makeProposeSceneGeneration } from "@domain/agent/tools/propose-scene-generation.js";
 import { makeJudgeLikelihood } from "@domain/agent/tools/judge-likelihood.js";
 
 /** The document proposal tool; it holds nothing between calls. */
 const proposeDocumentEdit = makeProposeDocumentEdit();
+
+/** The same, for a local Agent (inner#2487). */
+const editDocument = makeProposeDocumentEdit("local");
 
 /** The 3D generation proposal tool; it holds nothing between calls. */
 const proposeSceneGeneration = makeProposeSceneGeneration();
@@ -85,6 +88,8 @@ export type ToolContext = AskUserContext & ToolPictureContext & RequestSpaceCont
    * tool is offered is judged on it, and every call the tool makes goes out on it; the deployment's when absent.
    */
   keys?: KeySet;
+  /** Where the Agent runs; a local one's proposals land without a card (inner#2487). Online when absent. */
+  runsOn?: AgentRunsOn;
   /** Whose key `keys` is to the user the turn answers (inner#1953), so a tool's key failure says whose key it was. */
   keyHolder?: KeyHolder;
 };
@@ -136,9 +141,9 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   // Built each turn from the skills loadSkills read once and keeps; a skills/ that does not load fails the turn's tool set.
   [GET_SKILL]: () => makeGetSkill(),
   // Holds nothing between calls, so one object serves every turn.
-  [PROPOSE_CANVAS_ACTION]: () => proposeCanvasAction,
+  [PROPOSE_CANVAS_ACTION]: (context = NO_TOOL_CONTEXT) => context.runsOn === "local" ? putOnCanvas : proposeCanvasAction,
   // Holds nothing between calls, so one object serves every turn.
-  [PROPOSE_DOCUMENT_EDIT]: () => proposeDocumentEdit,
+  [PROPOSE_DOCUMENT_EDIT]: (context = NO_TOOL_CONTEXT) => context.runsOn === "local" ? editDocument : proposeDocumentEdit,
   // Holds nothing between calls, so one object serves every turn.
   [PROPOSE_SCENE_GENERATION]: () => proposeSceneGeneration,
   // Built per turn: it holds whether a save is running, so one turn saves one
@@ -214,6 +219,7 @@ export {
   GET_GENERATION_TEMPLATE,
   GET_PRODUCT_GUIDE,
   GET_MODEL_USAGE,
+  GET_SKILL,
   JUDGE_LIKELIHOOD,
   LIST_GENERATION_MODELS,
   PROPOSE_CANVAS_ACTION,
