@@ -25,6 +25,7 @@ import { billedCost } from "@provider/media/adapter.js";
 import { mediaAdapter } from "@provider/media/adapters.js";
 import {
   estimateCost,
+  followedRun,
   inForce,
   inputRefusal,
   inputRefusals,
@@ -72,6 +73,14 @@ export interface Provider {
    * one (inner#2339), beside each reseller's, which an account's own keys are priced by.
    */
   pricingRules(model: string): PricingRules;
+  /**
+   * The second call a run makes on another model of ours (`followed_by`, inner#1696), which the caller runs once the
+   * first call's picture is ready.
+   * @param model - Our model id.
+   * @param params - The run's params.
+   * @returns The second call's model and params, its `images` to be given the first call's picture; undefined when none follows.
+   */
+  followedRun(model: string, params: Readonly<Record<string, unknown>>): { model: string; params: Record<string, unknown> } | undefined;
   /** The model vendor's input limits that state their count and hold now, in the order its rejects list them. */
   inputLimits(model: string): InputLimit[];
   /** The estimate of the upstream the route would choose on the key set; null when it reaches none. */
@@ -138,7 +147,7 @@ export function createProvider(options: ProviderOptions): Provider {
    */
   const gatewayPricingOf = (model: string): UpstreamPricing | undefined => {
     const binding = exclusive === undefined ? undefined : bindingOn(config, model, exclusive);
-    const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
+    const pricing = binding === undefined ? undefined : prices?.ruleOf(binding.model_id);
     if (binding === undefined || pricing === undefined) return undefined;
     // A switched model the gateway has published no price for leaves its runs unpriced, as an unpriced model's are.
     const rules = Object.fromEntries(Object.entries(binding.model_id_by ?? {}).map(([value, id]) => [value, prices?.ruleOf(id) ?? null]));
@@ -163,10 +172,12 @@ export function createProvider(options: ProviderOptions): Provider {
   // The model name may come from a request: read only the records' own keys, never an Object.prototype member.
   const pricingRules = (model: string): PricingRules => {
     const gateway = gatewayPricingOf(model);
+    const followed = Object.hasOwn(config.followedBy, model) ? config.followedBy[model] : undefined;
     return {
       model,
       ...(Object.hasOwn(config.rejects, model) ? { rejects: config.rejects[model] } : {}),
       upstreams: [...(Object.hasOwn(config.models, model) ? config.models[model]!.map(pricingOf) : []), ...(gateway === undefined ? [] : [gateway])],
+      ...(followed === undefined ? {} : { followed_by: { ...followed, rules: pricingRules(followed.model) } }),
     };
   };
   return {
@@ -175,6 +186,7 @@ export function createProvider(options: ProviderOptions): Provider {
     availability,
     assertBindsCatalog: (catalog) => assertBindsCatalog(config, catalog),
     pricingRules,
+    followedRun: (model, params) => followedRun(Object.hasOwn(config.followedBy, model) ? config.followedBy[model] : undefined, params),
     inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined || !inForce(reject) ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),

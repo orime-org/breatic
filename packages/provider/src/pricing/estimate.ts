@@ -160,12 +160,57 @@ export function withFee(estimate: Estimate, fee: number | undefined): Estimate {
   return fee === undefined || fee <= 0 ? estimate : { ...estimate, usd: estimate.usd * (1 + fee) };
 }
 
+/**
+ * A second call a model's run makes on another model of ours once `param` is filled (inner#1696): the first call's
+ * picture goes on as that model's `images`, beside `params` as they are and, for each of the run's own params in
+ * `values`, the value listed for the run's. One run is both calls: it goes only where both can be made, and costs both.
+ */
+export const followedBySchema = z.strictObject({
+  param: z.string().min(1),
+  model: z.string().min(1),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+  values: z.record(z.string(), z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))),
+});
+
+/** A second call a model's run makes on another model of ours. */
+export type FollowedBy = z.infer<typeof followedBySchema>;
+
+/**
+ * The key a table of values answers a run's value with: the value itself, or `"*"`, which stands for any value there is.
+ * @param table - The table: the models a switch lists, or their pricing rules.
+ * @param value - The run's value; it comes from a request, so only the table's own keys are read.
+ * @returns The key, or undefined when the table lists nothing for the value.
+ */
+export function chosenKey(table: Readonly<Record<string, unknown>>, value: unknown): string | undefined {
+  if (!isPresent(value)) return undefined;
+  if (Object.hasOwn(table, "*")) return "*";
+  return Object.hasOwn(table, String(value)) ? String(value) : undefined;
+}
+
+/**
+ * The call that follows a run's own.
+ * @param followed - The model's `followed_by`, when it has one.
+ * @param params - The run's params.
+ * @returns The model and params of the second call, its `images` standing at the run's own until the first call's
+ *   picture is there; undefined when nothing follows.
+ */
+export function followedRun(followed: FollowedBy | undefined, params: Readonly<Record<string, unknown>>): { model: string; params: Record<string, unknown> } | undefined {
+  if (followed === undefined || !isPresent(params[followed.param])) return undefined;
+  const carried = Object.entries(followed.values).flatMap(([param, table]) => {
+    const key = chosenKey(table, params[param]);
+    return key === undefined ? [] : [[param, table[key]]];
+  });
+  return { model: followed.model, params: { ...followed.params, ...Object.fromEntries(carried), images: params[followed.param] } };
+}
+
 /** A model's pricing on each of its upstreams; opaque to the caller, sent to the browser with the model list. */
 export interface PricingRules {
   readonly model: string;
   /** The model vendor's own input limits, read in our param names, which no upstream takes a run past. */
   readonly rejects?: readonly Reject[];
   readonly upstreams: readonly unknown[];
+  /** The second call a run makes once a param is filled, with that model's own rules. */
+  readonly followed_by?: FollowedBy & { readonly rules: PricingRules };
 }
 
 /**
@@ -288,7 +333,8 @@ const upstreamPricingSchema = z.looseObject({
 export type UpstreamPricing = z.infer<typeof upstreamPricingSchema>;
 
 /** A model's pricing rules as the browser reads them back. */
-const pricingRulesSchema = z.looseObject({ model: z.string(), rejects: z.array(rejectSchema).optional(), upstreams: z.array(upstreamPricingSchema) });
+const ownRulesSchema = z.looseObject({ model: z.string(), rejects: z.array(rejectSchema).optional(), upstreams: z.array(upstreamPricingSchema) });
+const pricingRulesSchema = ownRulesSchema.extend({ followed_by: followedBySchema.extend({ rules: ownRulesSchema }).optional() });
 
 const SAMPLE_TEXT = "x".repeat(1000);
 
@@ -533,7 +579,7 @@ function ruleOf(rules: PricingRules, upstream: string): UpstreamPricing | undefi
 export function parsePricingRules(raw: unknown): PricingRules {
   const parsed = pricingRulesSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`Not a model's pricing rules: ${z.prettifyError(parsed.error)}`);
-  return { model: parsed.data.model, ...(parsed.data.rejects === undefined ? {} : { rejects: parsed.data.rejects }), upstreams: parsed.data.upstreams };
+  return parsed.data;
 }
 
 /**
@@ -594,11 +640,8 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
  */
 function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>): UpstreamPricing | undefined {
   const by = rule.pricing_by;
-  const value = by === undefined ? undefined : params[by.param];
-  if (by === undefined || value === undefined || value === null) return rule;
-  // The value comes from a request: read only the rules' own keys.
-  const key = String(value);
-  if (!Object.hasOwn(by.rules, key)) return rule;
+  const key = by === undefined ? undefined : chosenKey(by.rules, params[by.param]);
+  if (by === undefined || key === undefined) return rule;
   const chosen = by.rules[key];
   return chosen === null ? undefined : { ...rule, pricing: chosen! };
 }
@@ -610,6 +653,7 @@ function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>
  * to evaluate, or its price cannot be computed), which keeps this upstream out with the evaluator's message and leaves
  * every other upstream to its own rules. A param the run leaves out or empty is always taken, and is not there for a
  * condition to read; neither is an empty prompt. The prompt is read as the upstream is sent it, each reference written its way.
+ * A run another call follows (`followed_by`) is both: the upstream takes it only when it takes both, for both prices.
  * @param rules - The model's pricing rules, whose entries carry each upstream's input limits.
  * @param upstream - The upstream.
  * @param input - The prepared run, with the caller's live clones when it knows them.
@@ -617,6 +661,25 @@ function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>
  *   evaluation error), the first one first; or the estimate; undefined when the rules list no such upstream.
  */
 export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<Assessment | undefined> {
+  const own = await assessOwn(rules, upstream, input);
+  const next = followedRun(rules.followed_by, input.params);
+  if (own === undefined || next === undefined) return own;
+  const then = await assessOwn(rules.followed_by!.rules, upstream, { ...input, params: next.params, prompt: "" });
+  if (then === undefined) return undefined;
+  if ("refusals" in own) return "refusals" in then ? { refusals: [...own.refusals, ...then.refusals] } : own;
+  if ("refusals" in then) return then;
+  const bound = own.estimate.bound === "exact" ? then.estimate.bound : own.estimate.bound;
+  return { estimate: { ...own.estimate, usd: own.estimate.usd + then.estimate.usd, bound } };
+}
+
+/**
+ * {@link assess} for the model's own call alone.
+ * @param rules - The model's pricing rules.
+ * @param upstream - The upstream.
+ * @param input - The prepared run.
+ * @returns The refusals or the estimate; undefined when the rules list no price for it.
+ */
+async function assessOwn(rules: PricingRules, upstream: string, input: EstimateInput): Promise<Assessment | undefined> {
   const listed = ruleOf(rules, upstream);
   const rule = listed === undefined ? undefined : forRun(listed, input.params);
   return rule === undefined ? undefined : assessed(rule, input, rules.rejects ?? []);
