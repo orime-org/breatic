@@ -1274,7 +1274,8 @@
       "download": "다운로드",
       "understand": "내용 읽기",
       "transcribe": "받아쓰기",
-      "openSourceAnimation": "원본 애니메이션 열기"
+      "openSourceAnimation": "원본 애니메이션 열기",
+      "viewPanorama": "VR 이미지 보기"
     },
     "replaceContent": {
       "pickBanner": "같은 유형의 노드를 클릭해 그 내용으로 바꾸기",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "업스케일",
       "VOCALS": "보컬",
       "VOICE": "음성강화",
-      "WOODWINDS": "목관"
+      "WOODWINDS": "목관",
+      "VIEW": "뷰"
+    },
+    "panorama": {
+      "hint": "드래그로 둘러보기, 스크롤로 확대/축소",
+      "saveView": "현재 뷰 저장",
+      "saveAround": "주변 뷰 한 번에 저장",
+      "savedView": "뷰를 캔버스에 추가했습니다",
+      "savedAround": "주변 뷰를 캔버스에 추가했습니다",
+      "saveFailed": "뷰를 저장하지 못했습니다"
     }
   },
   "auth": {

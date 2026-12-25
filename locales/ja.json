@@ -1274,7 +1274,8 @@
       "download": "ダウンロード",
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
-      "openSourceAnimation": "元のアニメーションを開く"
+      "openSourceAnimation": "元のアニメーションを開く",
+      "viewPanorama": "VR 画像を表示"
     },
     "replaceContent": {
       "pickBanner": "同じ種類のノードをクリックして、その内容に置き換え",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "アップスケール",
       "VOCALS": "ボーカル",
       "VOICE": "声の強調",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "ビュー"
+    },
+    "panorama": {
+      "hint": "ドラッグで見回す、スクロールでズーム",
+      "saveView": "今のビューを保存",
+      "saveAround": "周囲のビューをまとめて保存",
+      "savedView": "ビューをキャンバスに追加しました",
+      "savedAround": "周囲のビューをキャンバスに追加しました",
+      "saveFailed": "ビューを保存できませんでした"
     }
   },
   "auth": {

@@ -16,6 +16,7 @@ import {
   Mic,
   Pencil,
   Replace,
+  Rotate3d,
   ScanText,
   SkipBack,
   SkipForward,
@@ -226,7 +227,9 @@ interface NodeContextMenuProps {
   addToAgentDisabled?: boolean;
   /** Open the node's annotations (image, video and audio nodes); absent leaves the item out. */
   onAnnotate?: () => void;
-  /** The person may only read: the menu holds Annotations and nothing else that changes the node. */
+  /** Look around the panorama this node shows (inner#1696); absent leaves the item out. */
+  onViewPanorama?: () => void;
+  /** The person may only read: the menu holds the panorama viewer and Annotations, and nothing that changes the node. */
   readOnly?: boolean;
 }
 
@@ -288,7 +291,8 @@ interface NodeContextMenuProps {
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
  * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
- * @param root0.readOnly - The person may only read: the menu holds Annotations alone.
+ * @param root0.onViewPanorama - Look around the panorama this node shows; absent leaves the item out.
+ * @param root0.readOnly - The person may only read: the menu holds the panorama viewer and Annotations alone.
  * @returns The cursor-anchored node / group action menu.
  */
 export const NodeContextMenu = React.memo(function NodeContextMenu({
@@ -328,6 +332,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onAddToAgent,
   addToAgentDisabled = false,
   onAnnotate,
+  onViewPanorama,
   readOnly = false,
 }: NodeContextMenuProps): React.JSX.Element {
   const t = useTranslation();
@@ -359,7 +364,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
         }}
       >
         {/* Someone who may only read is offered what reads and nothing that
-            changes the node: Annotations alone (inner#2222). */}
+            changes the node: the panorama viewer and Annotations (inner#2222). */}
         {!readOnly && !isGroup && onUpload ? (
           <>
             {/* Generate is on the menu of a node kind that generates and
@@ -509,6 +514,12 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             ) : null}
             <DropdownMenuSeparator />
           </>
+        ) : null}
+        {!isGroup && onViewPanorama ? (
+          <DropdownMenuItem data-testid='node-menu-view-panorama' onSelect={onViewPanorama}>
+            <Rotate3d className='me-2 h-4 w-4' aria-hidden='true' />
+            {t('canvas.nodeMenu.viewPanorama')}
+          </DropdownMenuItem>
         ) : null}
         {!isGroup && onAnnotate ? (
           <>

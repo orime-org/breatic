@@ -859,7 +859,8 @@
       "download": "Herunterladen",
       "understand": "Analysieren",
       "transcribe": "Transkribieren",
-      "openSourceAnimation": "Quellanimation öffnen"
+      "openSourceAnimation": "Quellanimation öffnen",
+      "viewPanorama": "VR-Bild ansehen"
     },
     "replaceContent": {
       "pickBanner": "Klicke auf einen Knoten derselben Art, um seinen Inhalt zu verwenden",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "HOCHSKALIERUNG",
       "VOCALS": "GESANG",
       "VOICE": "STIMME",
-      "WOODWINDS": "HOLZBLÄSER"
+      "WOODWINDS": "HOLZBLÄSER",
+      "VIEW": "ANSICHT"
+    },
+    "panorama": {
+      "hint": "Zum Umsehen ziehen, zum Zoomen scrollen",
+      "saveView": "Aktuelle Ansicht speichern",
+      "saveAround": "Rundum-Ansichten speichern",
+      "savedView": "Ansicht zur Arbeitsfläche hinzugefügt",
+      "savedAround": "Rundum-Ansichten zur Arbeitsfläche hinzugefügt",
+      "saveFailed": "Ansicht konnte nicht gespeichert werden"
     }
   },
   "auth": {

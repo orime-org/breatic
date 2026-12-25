@@ -859,7 +859,8 @@
       "download": "Download",
       "understand": "Understand",
       "transcribe": "Transcribe",
-      "openSourceAnimation": "Open source animation"
+      "openSourceAnimation": "Open source animation",
+      "viewPanorama": "View VR image"
     },
     "replaceContent": {
       "pickBanner": "Click a node of the same kind to use its content",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "UPSCALE",
       "VOCALS": "VOCALS",
       "VOICE": "VOICE",
-      "WOODWINDS": "WOODWINDS"
+      "WOODWINDS": "WOODWINDS",
+      "VIEW": "VIEW"
+    },
+    "panorama": {
+      "hint": "Drag to look around, scroll to zoom",
+      "saveView": "Save current view",
+      "saveAround": "Save views all around",
+      "savedView": "View added to the canvas",
+      "savedAround": "Views all around added to the canvas",
+      "saveFailed": "Couldn't save the view"
     }
   },
   "auth": {

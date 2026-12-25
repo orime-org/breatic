@@ -859,7 +859,8 @@
       "download": "تنزيل",
       "understand": "فهم",
       "transcribe": "تفريغ نصي",
-      "openSourceAnimation": "فتح الرسوم المتحركة المصدر"
+      "openSourceAnimation": "فتح الرسوم المتحركة المصدر",
+      "viewPanorama": "عرض صورة VR"
     },
     "replaceContent": {
       "pickBanner": "يرجى النقر على عقدة من النوع نفسه لاستخدام محتواها",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "زيادة الدقة",
       "VOCALS": "غناء",
       "VOICE": "صوت بشري",
-      "WOODWINDS": "خشبيات"
+      "WOODWINDS": "خشبيات",
+      "VIEW": "مشهد"
+    },
+    "panorama": {
+      "hint": "اسحب للنظر حولك، ومرّر للتكبير",
+      "saveView": "حفظ المشهد الحالي",
+      "saveAround": "حفظ المشاهد المحيطة",
+      "savedView": "تمت إضافة المشهد إلى لوحة الرسم",
+      "savedAround": "تمت إضافة المشاهد المحيطة إلى لوحة الرسم",
+      "saveFailed": "تعذّر حفظ المشهد"
     }
   },
   "auth": {

@@ -23,6 +23,8 @@
       "canvas.miniTool.videoUI.addVideoSlot",
       "canvas.miniTool.videoUI.atCursor",
       "canvas.miniTool.videoUI.noCuts",
+      "canvas.panorama.savedAround",
+      "canvas.panorama.savedView",
       "canvas.template.anime-action-climax.input.hero.note",
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.anime-opening-15s.input.second.note",
@@ -813,6 +815,7 @@
     "family": "look",
     "en": "(?:\\blook\\b)|(?:\\blooks?\\b(?= \\d)|\\bmulti-look\\b|\\b(the|more) looks\\b|\\blook node\\b)",
     "except": [
+      "canvas.panorama.hint",
       "decision.loadingBody",
       "spaces.threeD.director.look"
     ],
@@ -2870,6 +2873,9 @@
       "canvas.mediaAnnotation.failed",
       "canvas.miniTool.videoUI.unsupportedDraft",
       "canvas.nodeMenu.snapshot",
+      "canvas.panorama.saveAround",
+      "canvas.panorama.saveFailed",
+      "canvas.panorama.saveView",
       "chat.agent.dialog.save",
       "chat.agent.moveFailed",
       "chat.instructions.save",
@@ -9030,6 +9036,7 @@
     "id": "zoom",
     "sense": "zoom: change the view magnification (canvas, timeline, 3D view)",
     "keys": [
+      "canvas.panorama.hint",
       "canvas.shortcuts.row.zoom",
       "spaces.threeD.helpBody",
       "timeline.edit.zoom",
@@ -14149,6 +14156,7 @@
     "id": "view",
     "sense": "view: open something to look at it (View button, view full screen, viewing a snapshot)",
     "keys": [
+      "canvas.nodeMenu.viewPanorama",
       "canvas.task.action.view",
       "canvas.textFullscreen.view",
       "chat.documentProposal.view",
@@ -30861,6 +30869,79 @@
       "ar": [
         "جانب",
         "جوانب"
+      ]
+    }
+  },
+  {
+    "id": "view-panorama",
+    "family": "view",
+    "sense": "view: what the panorama viewer shows in one direction, saved as a picture on the Canvas",
+    "keys": [
+      "canvas.nodeNamePrefix.VIEW",
+      "canvas.panorama.saveAround",
+      "canvas.panorama.saveFailed",
+      "canvas.panorama.saveView",
+      "canvas.panorama.savedAround",
+      "canvas.panorama.savedView"
+    ],
+    "approved": {
+      "zh-CN": "画面",
+      "zh-TW": "畫面",
+      "ja": "ビュー",
+      "ko": "뷰",
+      "ru": "вид",
+      "uk": "вид",
+      "th": "มุมมอง",
+      "es": "vista",
+      "pt-BR": "vista",
+      "de": "Ansicht",
+      "fr": "vue",
+      "tr": "görünüm",
+      "ar": "مشهد"
+    },
+    "forbidden": {},
+    "accepted": {
+      "ru": [
+        "вида",
+        "виду",
+        "видом",
+        "виде",
+        "виды",
+        "видов",
+        "видам",
+        "видами",
+        "видах"
+      ],
+      "uk": [
+        "види",
+        "виду",
+        "видом",
+        "видів",
+        "видам",
+        "видами",
+        "видах"
+      ],
+      "es": [
+        "vistas"
+      ],
+      "pt-BR": [
+        "vistas"
+      ],
+      "de": [
+        "Ansicht*",
+        "*ansicht",
+        "*ansichten"
+      ],
+      "fr": [
+        "vues"
+      ],
+      "tr": [
+        "görünüm*"
+      ],
+      "ar": [
+        "المشاهد",
+        "مشاهد",
+        "المشهد"
       ]
     }
   }

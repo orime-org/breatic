@@ -859,7 +859,8 @@
       "download": "İndir",
       "understand": "Analiz et",
       "transcribe": "Yazıya dök",
-      "openSourceAnimation": "Kaynak animasyonu aç"
+      "openSourceAnimation": "Kaynak animasyonu aç",
+      "viewPanorama": "VR görselini görüntüle"
     },
     "replaceContent": {
       "pickBanner": "İçeriğini kullanmak için aynı türden bir düğüme tıklayın",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "BÜYÜT",
       "VOCALS": "VOKAL",
       "VOICE": "İNSAN-SESİ",
-      "WOODWINDS": "TAHTA-ÜFLEMELİ"
+      "WOODWINDS": "TAHTA-ÜFLEMELİ",
+      "VIEW": "GÖRÜNÜM"
+    },
+    "panorama": {
+      "hint": "Etrafa bakmak için sürükleyin, yakınlaştırmak için kaydırın",
+      "saveView": "Geçerli görünümü kaydet",
+      "saveAround": "Çevredeki görünümleri kaydet",
+      "savedView": "Görünüm tuvale eklendi",
+      "savedAround": "Çevredeki görünümler tuvale eklendi",
+      "saveFailed": "Görünüm kaydedilemedi"
     }
   },
   "auth": {

@@ -859,7 +859,8 @@
       "download": "Télécharger",
       "understand": "Analyser",
       "transcribe": "Transcrire",
-      "openSourceAnimation": "Ouvrir l’animation source"
+      "openSourceAnimation": "Ouvrir l’animation source",
+      "viewPanorama": "Afficher l’image VR"
     },
     "replaceContent": {
       "pickBanner": "Cliquez sur un nœud du même type pour utiliser son contenu",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "AGRANDISSEMENT",
       "VOCALS": "CHANT",
       "VOICE": "VOIX",
-      "WOODWINDS": "BOIS"
+      "WOODWINDS": "BOIS",
+      "VIEW": "VUE"
+    },
+    "panorama": {
+      "hint": "Faites glisser pour regarder autour, défilez pour zoomer",
+      "saveView": "Enregistrer la vue actuelle",
+      "saveAround": "Enregistrer les vues tout autour",
+      "savedView": "Vue ajoutée au canevas",
+      "savedAround": "Vues tout autour ajoutées au canevas",
+      "saveFailed": "Impossible d’enregistrer la vue"
     }
   },
   "auth": {

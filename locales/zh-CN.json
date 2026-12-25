@@ -1274,7 +1274,8 @@
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
-      "openSourceAnimation": "打开源动画"
+      "openSourceAnimation": "打开源动画",
+      "viewPanorama": "查看 VR 图"
     },
     "replaceContent": {
       "pickBanner": "点击一个同类节点，用它的内容替换",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "放大",
       "VOCALS": "人声",
       "VOICE": "人声增强",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "画面"
+    },
+    "panorama": {
+      "hint": "拖动环顾，滚轮缩放",
+      "saveView": "保存当前画面",
+      "saveAround": "一键保存四周画面",
+      "savedView": "画面已添加到画布",
+      "savedAround": "四周画面已添加到画布",
+      "saveFailed": "画面没有保存成功"
     }
   },
   "auth": {

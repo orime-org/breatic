@@ -859,7 +859,8 @@
       "download": "Baixar",
       "understand": "Analisar",
       "transcribe": "Transcrever",
-      "openSourceAnimation": "Abrir animação de origem"
+      "openSourceAnimation": "Abrir animação de origem",
+      "viewPanorama": "Ver imagem VR"
     },
     "replaceContent": {
       "pickBanner": "Clique em um nó do mesmo tipo para usar o conteúdo dele",
@@ -4026,7 +4027,16 @@
       "UPSCALE": "RESOLUÇÃO",
       "VOCALS": "VOCAL",
       "VOICE": "VOZ",
-      "WOODWINDS": "MADEIRAS"
+      "WOODWINDS": "MADEIRAS",
+      "VIEW": "VISTA"
+    },
+    "panorama": {
+      "hint": "Arraste para olhar ao redor e role para dar zoom",
+      "saveView": "Salvar vista atual",
+      "saveAround": "Salvar vistas ao redor",
+      "savedView": "Vista adicionada ao canvas",
+      "savedAround": "Vistas ao redor adicionadas ao canvas",
+      "saveFailed": "Não foi possível salvar a vista"
     }
   },
   "auth": {
