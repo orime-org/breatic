@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import type { ChatAgentStatusAnswer } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { useRunningTurns } from '@web/stores/running-turns';
@@ -11,11 +11,14 @@ import { useRunningTurns } from '@web/stores/running-turns';
 export type AgentMark = 'running' | 'awaiting' | 'unread';
 
 /**
- * The cache key of a project's Agent statuses.
+ * The query of a project's Agent statuses.
  * @param projectId - The project.
- * @returns The key.
+ * @returns Its key and how it is asked.
  */
-const statusKey = (projectId: string): readonly string[] => ['chat', 'agent-status', projectId];
+const statusQuery = (projectId: string): UseQueryOptions<ChatAgentStatusAnswer> => ({
+  queryKey: ['chat', 'agent-status', projectId],
+  queryFn: ({ signal }) => chatApi.agentStatus(projectId, signal),
+});
 
 /**
  * The local Agents whose computer is not connected (inner#2487), as the answer
@@ -24,7 +27,7 @@ const statusKey = (projectId: string): readonly string[] => ['chat', 'agent-stat
  * @returns Their ids.
  */
 export function useAgentsAway(projectId: string): ReadonlySet<string> {
-  const { data } = useQuery<ChatAgentStatusAnswer>({ queryKey: statusKey(projectId), enabled: false });
+  const { data } = useQuery({ ...statusQuery(projectId), enabled: false });
   return React.useMemo(() => new Set(data?.offline_ids), [data]);
 }
 
@@ -63,7 +66,7 @@ export function useAgentMarks(
   shownId: string | undefined,
 ): ReadonlyMap<string, AgentMark> {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => statusKey(projectId), [projectId]);
+  const queryKey = React.useMemo(() => statusQuery(projectId).queryKey, [projectId]);
   // When this open began, set in the same render that sees the rail open, so
   // no render ever pairs a new open with the last open's time.
   const [opening, setOpening] = React.useState(() => ({ open, at: open ? Date.now() : 0 }));
@@ -93,8 +96,7 @@ export function useAgentMarks(
   const pollMs = config?.runningPollIntervalMs ?? null;
 
   const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => chatApi.agentStatus(projectId, signal),
+    ...statusQuery(projectId),
     enabled: open,
     staleTime: 0,
     retry: false,
