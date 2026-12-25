@@ -27,7 +27,7 @@ function world() {
     const left = waiting.get(conversationId) ?? 0;
     if (left === 0) return { status: 'idle' };
     waiting.set(conversationId, left - 1);
-    return { status: 'start', runId: `${conversationId}-${String(left)}`, turnIndex: 0, messages: [], instructions: '', tools: [] };
+    return { status: 'start', runId: `${conversationId}-${String(left)}`, projectName: 'Film', turnIndex: 0, messages: [], instructions: '', tools: [] };
   });
   const deps: AgentHostDeps = {
     api: {
@@ -124,7 +124,7 @@ describe('listening', () => {
     lines[0]!.drop();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(lines).toHaveLength(1);
-    answer({ status: 'start', runId: 'r9', turnIndex: 0, messages: [], instructions: '', tools: [] });
+    answer({ status: 'start', runId: 'r9', projectName: 'Film', turnIndex: 0, messages: [], instructions: '', tools: [] });
     await settle();
     expect(lines[1]!.runs).toEqual(['r9']);
   });

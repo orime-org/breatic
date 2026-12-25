@@ -94,6 +94,8 @@ export type LocalRunTaken =
   | {
     status: "start";
     runId: string;
+    /** What the Project is called, which its new folder is named after. */
+    projectName: string;
     turnIndex: number;
     messages: LocalRunMessage[];
     /** Who the Agent is and how it works, as it stands now. */

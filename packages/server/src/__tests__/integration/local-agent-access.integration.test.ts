@@ -150,7 +150,8 @@ describe("moving an Agent to the computer in front of the user", () => {
     await send(app, who, { message: "what is she called?" });
     expect((await take(app, who)).status).toBe(409);
     const taken = await take(app, { ...who, computer: laptop });
-    expect(taken.json.data.status).toBe("start");
+    const [project] = await sql<{ name: string }[]>`SELECT name FROM projects WHERE id = ${who.projectId}`;
+    expect(taken.json.data).toMatchObject({ status: "start", projectName: project!.name });
     expect(taken.json.data.history).toContain("the hero is called Mei");
     expect(taken.json.data.history).toContain("Noted: Mei.");
     expect(taken.json.data.history).not.toContain("what is she called?");

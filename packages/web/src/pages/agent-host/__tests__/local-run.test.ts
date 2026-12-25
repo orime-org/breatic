@@ -84,7 +84,7 @@ const begin = (deps: LocalRunDeps, messages: LocalRunMessage[] = [message('hello
   startLocalRun(deps, {
     conversationId: 'c1',
     project: PROJECT,
-    taken: { status: 'start', runId: 'r1', turnIndex: 3, messages, instructions: 'you are', history: 'before', tools: [{ name: 'get_skill', description: 'd', inputSchema: {} }] },
+    taken: { status: 'start', runId: 'r1', projectName: 'Film', turnIndex: 3, messages, instructions: 'you are', history: 'before', tools: [{ name: 'get_skill', description: 'd', inputSchema: {} }] },
   });
 
 /**

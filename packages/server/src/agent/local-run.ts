@@ -367,10 +367,11 @@ async function openTaken(
     { messageId: opening.id },
   )).turnIndex;
   await conversationService.titleForTurn(conversationId, wordsForTitle(opening.chips, opening.message));
-  const [memory, projectInstructions, history] = await Promise.all([
+  const [memory, projectInstructions, history, project] = await Promise.all([
     memoryService.buildContext(userId, conversationId, projectId),
     agentInstructionsService.textFor(projectId),
     historyBefore(conversationId, turnIndex),
+    projectService.get(projectId, userId),
   ]);
   const run: LocalRun = { runId, userId, projectId, conversationId, computerId, messageId: opening.id, turnIndex, replyId: crypto.randomUUID(), spaces: spacesOf([opening, ...also]) ?? [] };
   await store.openRun(run, [{ type: "start", messageId: run.replyId }, ...also.map(userMessageChunk)]);
@@ -378,6 +379,7 @@ async function openTaken(
   return {
     status: "start",
     runId,
+    projectName: project.name,
     turnIndex,
     messages: [opening, ...also].map(forProgram),
     instructions: instructionsText(instructionsForAgentMemory(buildSystemPrompt("local"), memory, projectInstructions, conversation.role, conversation.title)),
