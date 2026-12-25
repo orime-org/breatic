@@ -26,6 +26,7 @@ import { byokApi } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api';
 import { uploadMedia } from '@web/data/upload/media-upload';
+import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -273,6 +274,28 @@ describe('the other tools of the page', () => {
     fillFileInput.mockResolvedValueOnce(false);
     expect((await call(agent(), 'upload_file', { path: '../secret' })).error).toBe(true);
     expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('hears on the Project document that its upload ended, and only while it uploads', async () => {
+    const heard = new Set<(data: { payload: string }) => void>();
+    const provider = { on: (_event: string, listen: never) => heard.add(listen), off: (_event: string, listen: never) => heard.delete(listen) };
+    const opened: string[] = [];
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => {
+      opened.push(name);
+      return { name, doc: getDoc(name), provider: provider as never };
+    } } };
+    vi.mocked(uploadMedia).mockImplementationOnce(async () => {
+      const ending = waitForUploadEnding('uploads/k.png');
+      for (const listen of heard) listen({ payload: JSON.stringify({ t: 'upload:ended', key: 'uploads/k.png', status: { key: 'uploads/k.png', state: 'completed', result: { fileUrl: 'https://cdn/k.png' } } }) });
+      return (await ending as unknown as { result: never }).result;
+    });
+    fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
+      Object.defineProperty(document.getElementById(id), 'files', { value: [new File(['x'], 'k.png')] });
+      return true;
+    });
+    expect((await call(deps, 'upload_file', { path: 'k.png' })).text).toContain('https://cdn/k.png');
+    expect(opened).toEqual([docName.projectMeta(PID)]);
+    expect(heard.size).toBe(0);
   });
 
   it('replies to a sticky note', async () => {

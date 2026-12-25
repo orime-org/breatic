@@ -34,6 +34,7 @@ import { z } from 'zod';
 
 import type { localAgentApi } from '@web/data/api/local-agent';
 import { uploadMedia } from '@web/data/upload/media-upload';
+import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { AnnotationWriteRefused, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { isNodeLocked, readNodes, runCanvasUndoBatch, setNodeName } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -191,12 +192,15 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
       'use that address as a node\'s `material` in propose_canvas_action to put it on a canvas, or in the Markdown of propose_document_edit to put it in a document. ' +
       'Nothing shows in any Space until then. Pictures, video, sound and text files can be brought in; it takes the studio\'s storage.',
     z.object({ path: z.string().min(1) }).strict(),
-    async ({ runId, host, projectId }, { path }, signal) => {
+    async ({ runId, host, projectId, hold }, { path }, signal) => {
+      // How an upload ended is told on the Project's document, which this page holds only while a run needs it.
+      const { provider } = await hold.open(docName.projectMeta(projectId), false);
       const field = document.createElement('input');
       field.type = 'file';
       field.id = `agent-file-${newId()}`;
       field.hidden = true;
       document.body.append(field);
+      const stopHearing = hearUploadEndings(provider);
       try {
         const filled = await host.fillFileInput(runId, path, field.id);
         const file = field.files?.[0];
@@ -204,6 +208,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
         const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal);
         return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
       } finally {
+        stopHearing();
         field.remove();
       }
     },
