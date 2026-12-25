@@ -135,7 +135,7 @@ describe("sending to a local Agent", () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     const client = await online(who);
     const state = async (): Promise<unknown> => ((await (await sync(app, who)).json()) as { data: { computer: unknown } }).data.computer;
-    expect(await state()).toEqual({ name: who.computer.name, online: true });
+    expect(await state()).toEqual({ ...who.computer, online: true });
     await client.quit();
     await until(async () => ((await state()) as { online: boolean }).online === false);
   });

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type * as React from 'react';
+import * as React from 'react';
 import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { withNames } from '@web/lib/slotted-text';
+import { LocalHomeContext } from '@web/pages/project/chat/local-home';
 import { useCurrentUserStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -73,7 +74,8 @@ export function ChatEmpty({
   const greeting = userName
     ? withNames(t, 'chat.empty.greetingWithName', { name: userName })
     : t('chat.empty.greetingDefault');
-  const intro = template === 'general' ? t('chat.empty.capabilities') : t(`chat.empty.role.${template}.intro`);
+  const local = React.useContext(LocalHomeContext) !== null;
+  const intro = template === 'general' ? t(local ? 'chat.local.empty' : 'chat.empty.capabilities') : t(`chat.empty.role.${template}.intro`);
   const actions = template === 'general'
     ? QUICK_ACTIONS.map((qa) => ({ id: qa.id, label: t(`chat.empty.quick.${qa.labelKey}`) }))
     : ROLE_QUICK.map((key) => ({ id: `${template}-${key}`, label: t(`chat.empty.role.${template}.quick.${key}`) }));

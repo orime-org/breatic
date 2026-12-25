@@ -76,12 +76,15 @@ function call(deps: PageToolDeps, name: string, input: unknown): ReturnType<type
   return callAgentTool(deps, name, input, new AbortController().signal);
 }
 
+/** What the server prices a proposal at. */
+const PRICES = [{ index: 0, estimate: { credits: 3, bound: 'exact' } }];
+
 /** Have the server pass a canvas proposal, and call the tool. */
 function propose(deps: PageToolDeps, nodes: Node[], generate = false): ReturnType<typeof callAgentTool> {
   const existing = nodes.some((node) => node.existing !== undefined);
   callTool.mockResolvedValueOnce({
     output: 'It is on the canvas.',
-    proposal: { placed: true, nodes, edges: [], rationale: 'why', ...(existing ? { spaceId: CANVAS, spaceName: 'Board' } : {}) },
+    proposal: { placed: true, nodes, edges: [], rationale: 'why', prices: PRICES, ...(existing ? { spaceId: CANVAS, spaceName: 'Board' } : {}) },
   });
   return call(deps, 'propose_canvas_action', { space_id: CANVAS, generate, nodes, edges: [], rationale: 'why' });
 }
@@ -149,8 +152,9 @@ describe('a canvas proposal', () => {
     expect(canvasApi.createRun).not.toHaveBeenCalled();
   });
 
-  it('generates what it places when asked to', async () => {
-    await propose(agent(), [added], true);
+  it('generates what it places when asked to, and shows what that costs', async () => {
+    const answer = await propose(agent(), [added], true);
+    expect(answer.shown).toMatchObject({ landed: { generating: PRICES } });
     const [node] = nodesNow();
     expect(vi.mocked(canvasApi.createRun).mock.calls[0]?.[0]).toMatchObject({ project_id: PID, space_id: CANVAS, steps: [{ node_id: node!.id }] });
   });
@@ -159,6 +163,7 @@ describe('a canvas proposal', () => {
     const answer = await propose(agent(), [{ ...added, model: 'gone' } as Node], true);
     expect(nodesNow()).toHaveLength(1);
     expect(answer.text).toContain(t('canvas.generatePanel.modelUnavailable'));
+    expect(answer.shown).not.toHaveProperty('landed.generating');
     expect(canvasApi.createRun).not.toHaveBeenCalled();
   });
 

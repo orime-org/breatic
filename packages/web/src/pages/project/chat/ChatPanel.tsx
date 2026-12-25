@@ -17,6 +17,9 @@ import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
+import { LocalAskCard } from '@web/pages/project/chat/LocalAskCard';
+import { LocalElsewhere, LocalHomeBar } from '@web/pages/project/chat/LocalHomeBar';
+import { LocalHomeContext, useLocalHome } from '@web/pages/project/chat/local-home';
 import { MessageList } from '@web/pages/project/chat/MessageList';
 import { useAttachFiles } from '@web/pages/project/chat/use-attach-files';
 import { useChatSession } from '@web/pages/project/chat/use-chat-session';
@@ -38,6 +41,8 @@ const SKELETON_AFTER_MS = 300;
 interface ChatPanelProps {
   /** Project this chat belongs to — the chat is opened against it. */
   projectId: string;
+  /** The Project's name, which its folder on this computer is called after (inner#2487). */
+  projectName: string;
   /**
    * Called when the user picks a quick-action chip in the empty state.
    * Wiring loads the label into the composer draft so the user can edit
@@ -64,6 +69,7 @@ interface ChatPanelProps {
  * history and the reply being streamed are never two different lists.
  * @param root0 - The component props.
  * @param root0.projectId - The project this chat belongs to.
+ * @param root0.projectName - The Project's name.
  * @param root0.onQuickAction - Called with a quick-action label from the empty state.
  * @param root0.activeSpace - The Space whose tab is active, if any.
  * @param root0.spaces - Every Space in the project.
@@ -72,6 +78,7 @@ interface ChatPanelProps {
  */
 export function ChatPanel({
   projectId,
+  projectName,
   onQuickAction,
   activeSpace,
   spaces,
@@ -159,7 +166,9 @@ export function ChatPanel({
     },
     [currentId],
   );
-  const attachFiles = useAttachFiles(projectId);
+  const home = useLocalHome(projectId, projectName, currentId);
+  const attachFiles = useAttachFiles(projectId, home?.here === true ? home.project : undefined);
+  const asks = messages.findLast((m) => m.role === 'assistant')?.localAsks;
 
   /**
    * Send what is in the box.
@@ -217,32 +226,38 @@ export function ChatPanel({
       // off the top, or the composer off the bottom.
       className='flex w-full min-h-0 flex-1 flex-col'
     >
+      {home === null ? null : <LocalHomeBar home={home} />}
       {/* A questionnaire card inside a message answers in the conversation
           this panel holds (inner#1542). */}
       <QuestionnaireAnswerContext.Provider value={answering}>
         <ProposalSurroundingsContext.Provider value={proposalSurroundings}>
-          <MessageList
+          <LocalHomeContext.Provider value={home}>
+            <MessageList
             // The conversation travels as a prop rather than as a key. The list
             // does have to notice a switch -- it is what tells it to follow the
             // bottom again -- but keying it made React tear down the scroller and
             // every bubble to do it, and the scroller it discarded stayed in the
             // document: an empty half-column above the conversation, in every
             // project, from the moment the first one opened.
-            conversationId={currentId}
-            messages={messages}
-            consolidating={consolidating}
-            ready={ready}
-            skeleton={skeleton}
-            sentCount={sentCount}
-            hasEarlier={hasMore}
-            onLoadEarlier={loadEarlier}
-            onQuickAction={quickAction}
-            navigating={navigating}
-            roleTemplate={roleTemplate}
-          />
+              conversationId={currentId}
+              messages={messages}
+              consolidating={consolidating}
+              ready={ready}
+              skeleton={skeleton}
+              sentCount={sentCount}
+              hasEarlier={hasMore}
+              onLoadEarlier={loadEarlier}
+              onQuickAction={quickAction}
+              navigating={navigating}
+              roleTemplate={roleTemplate}
+            />
+          </LocalHomeContext.Provider>
         </ProposalSurroundingsContext.Provider>
       </QuestionnaireAnswerContext.Provider>
+      {home === null ? null : <LocalElsewhere home={home} />}
+      {currentId === undefined ? null : asks?.map((ask) => <LocalAskCard key={ask.id} ask={ask} conversationId={currentId} />)}
       <PendingTray
+        away={home?.online === false}
         items={waiting.pending}
         awaiting={awaitsCard}
         blocked={waiting.blocked}
@@ -254,6 +269,7 @@ export function ChatPanel({
       <ChatComposer
         conversationId={currentId ?? null}
         projectId={projectId}
+        {...(home === null ? {} : { localProgram: home.program?.name ?? '' })}
         draft={draft}
         turnPhase={turnPhase}
         stopping={stopping}

@@ -10,6 +10,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 
+import { LocalEnding } from '@web/pages/project/chat/LocalSteps';
 import type { ChatFailureLine, ChatMessage } from '@web/pages/project/chat/types';
 import { REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
@@ -78,7 +79,8 @@ interface TurnEndingProps {
  * @returns The sentence.
  */
 export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTranslation>, keys: ReturnType<typeof useKeyFailureWords>): string {
-  const { callFailure } = message;
+  const { callFailure, localEnding } = message;
+  if (localEnding !== undefined) return t(`chat.local.ending.${localEnding.reason}`, { name: t('chat.local.itsProgram') });
   // Refused content has a sentence of its own here: the turn is also gone from what the Agent reads (inner#2472).
   if (callFailure?.reason === 'content_blocked') return t('chat.error.turnContentBlocked', { said: callFailure.said === undefined ? 'none' : isolate(callFailure.said, getLocale()) });
   // A turn on the payer's own key says which upstream and whose key failed (inner#1953), as a node's task does.
@@ -110,6 +112,8 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
 
   // Nothing is said about how a turn ended while it is still going.
   if (message.streaming === true) return null;
+
+  if (message.localEnding !== undefined) return <LocalEnding ending={message.localEnding} />;
 
   if (message.failed === true) {
     const tooLong = message.failedReason === 'too_long';
@@ -167,6 +171,7 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     message.documentProposals !== undefined ||
     message.sceneProposals !== undefined ||
     message.questionnaires !== undefined ||
+    message.stepLines?.some((line) => 'mark' in line) === true ||
     // A read of Spaces is a step the turn took and goes on from (inner#2258).
     message.toolCalls?.some((call) => call.name === REQUEST_SPACE_TOOL) === true;
   if (message.content === '' && !producedSomething && message.role === 'assistant') {

@@ -19,7 +19,7 @@ import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
 import { draftInfoSchema } from "@shared/draft.js";
 import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
-import { AGENT_RUNS_ON, localComputerSchema } from "@shared/schemas/local-agent.js";
+import { AGENT_RUNS_ON, localComputerSchema, type LocalComputer } from "@shared/schemas/local-agent.js";
 import {
   BILLING_PERIODS,
   SUBSCRIBABLE_MEMBERSHIP_TIERS,
@@ -1370,7 +1370,7 @@ export interface ChatSyncAnswer {
   /** This sync marked a finished turn as seen, so the rail's statuses are worth reading again (inner#2250). */
   read_advanced: boolean;
   /** For a local Agent: its computer, and whether the client there is connected (inner#2487). */
-  computer?: { name: string; online: boolean };
+  computer?: LocalComputer & { online: boolean };
 }
 
 /** What `POST /chat/stop` answers: whether a run was there to stop (inner#1717). */

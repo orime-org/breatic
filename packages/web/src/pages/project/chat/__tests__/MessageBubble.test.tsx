@@ -401,7 +401,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
           role: 'assistant',
           content: 'Let me look.Carrying on.',
           body: `Let me look.\n\n${failurePlaceholder(0)}\n\nCarrying on.`,
-          failureLines: [searchFailed],
+          stepLines: [searchFailed],
         }}
       />,
     );
@@ -420,7 +420,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
   it('draws its line when the reply has no prose at all', () => {
     render(
       <MessageBubble
-        message={{ id: 'a1', role: 'assistant', content: '', body: failurePlaceholder(0), failureLines: [searchFailed] }}
+        message={{ id: 'a1', role: 'assistant', content: '', body: failurePlaceholder(0), stepLines: [searchFailed] }}
       />,
     );
 
@@ -430,7 +430,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
   it('says how many times when the same line came twice in a row', () => {
     render(
       <MessageBubble
-        message={{ id: 'a1', role: 'assistant', content: '', body: failurePlaceholder(0), failureLines: [{ ...searchFailed, count: 2 }] }}
+        message={{ id: 'a1', role: 'assistant', content: '', body: failurePlaceholder(0), stepLines: [{ ...searchFailed, count: 2 }] }}
       />,
     );
 
@@ -445,7 +445,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
           role: 'assistant',
           content: '',
           body: `A claim[^1].\n\n${failurePlaceholder(0)}\n\n[^1]: The note.`,
-          failureLines: [searchFailed],
+          stepLines: [searchFailed],
         }}
       />,
     );
@@ -461,7 +461,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
           role: 'assistant',
           content: 'Use the `--force flag',
           body: `Use the \`--force flag\n\n${failurePlaceholder(0)}`,
-          failureLines: [searchFailed],
+          stepLines: [searchFailed],
           streaming: true,
         }}
       />,
@@ -480,7 +480,7 @@ describe('MessageBubble — a step that did not finish (inner#1620)', () => {
           role: 'assistant',
           content: '',
           body: failurePlaceholder(0),
-          failureLines: [{ ...searchFailed, step: { key: 'chat.tool.step.webSearch', params: { query: long } } }],
+          stepLines: [{ ...searchFailed, step: { key: 'chat.tool.step.webSearch', params: { query: long } } }],
         }}
       />,
     );

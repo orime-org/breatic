@@ -695,6 +695,69 @@
       "delete": "刪除",
       "listAria": "等待智能體讀取的訊息"
     },
+    "local": {
+      "away": "離線",
+      "folder": "專案資料夾",
+      "openFolder": "開啟資料夾",
+      "changeFolder": "換一個資料夾…",
+      "folderMissing": "找不到專案資料夾，可能已被移走或刪除。",
+      "folderChosen": "之後都用這個資料夾",
+      "folderRefused": "不能用這個資料夾。請不要選使用者主目錄，也不要選包含它的資料夾。",
+      "elsewhere": "在「{name}」上執行",
+      "moveHere": "移到這台電腦",
+      "moved": "之後在這台電腦上執行，訊息都帶過來了",
+      "waitingAway": "等桌面版上線，上線後自動開始。",
+      "placeholder": "讓它做點什麼，或按 + 新增這台電腦的檔案…",
+      "empty": "它能編輯這個專案，也能用專案資料夾裡的檔案。",
+      "giveFailed": "檔案沒能複製到專案資料夾，請重試。",
+      "working": "正在做",
+      "workingOn": "正在做：{detail}",
+      "show": "去看",
+      "goneSpace": "已刪除的空間",
+      "itsProgram": "執行它的程式",
+      "ask": {
+        "heading": "它想用專案資料夾外面的東西",
+        "once": "允許一次",
+        "always": "一律允許",
+        "deny": "不允許"
+      },
+      "answered": {
+        "once": "你允許了一次：{detail}",
+        "always": "你設為一律允許：{detail}",
+        "deny": "你沒有允許：{detail}"
+      },
+      "step": {
+        "command": "執行了 {detail}",
+        "write": "寫了 {detail}",
+        "read": "讀了 {detail}",
+        "web": "查了網頁 {detail}",
+        "plan": "規劃了步驟",
+        "other": "用了 {detail}",
+        "failed": "沒有成功：{detail}",
+        "outside": "用不了 {detail}，它在專案資料夾外面。按 + 新增後，它就能用。",
+        "watched": "看了或聽了媒體",
+        "placed": "在「{space}」放置了 {count} 個節點{generating, select, yes {，並開始生成} other {}}",
+        "document": "編輯了「{space}」",
+        "arranged": "整理了「{space}」裡的 {count} 個節點",
+        "replied": "回覆了「{space}」裡的註解",
+        "space": "建立了「{space}」",
+        "undone": "復原了在「{space}」的上一步",
+        "uploaded": "上傳了 {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name}尚未登入。登入後傳送「繼續」，它會接著做。",
+        "local_quota": "{name}的額度用完了。等額度重置，或者在設定裡換一個程式，訊息會帶過去。",
+        "local_program_failed": "{name}出錯停下了。傳送「繼續」再試一次，或者換一個程式。",
+        "local_folder_missing": "找不到專案資料夾，可能已被移走或刪除。",
+        "client_gone": "桌面版結束或中斷連線了，這次做到這裡中斷。開啟桌面版後傳送「繼續」，它會接著做。"
+      },
+      "remedy": {
+        "local_signed_out": "登入",
+        "local_quota": "換一個程式",
+        "local_program_failed": "換一個程式",
+        "local_folder_missing": "重新選擇資料夾"
+      }
+    },
     "agent": {
       "untitled": "未命名智能體",
       "new": "新增智能體",
@@ -706,6 +769,18 @@
         "role": "角色",
         "create": "建立",
         "save": "儲存"
+      },
+      "home": {
+        "label": "在哪裡執行",
+        "online": "線上",
+        "onlineDesc": "隨時可用，思考會扣點數",
+        "local": "本機",
+        "localAway": "本機，未連線",
+        "localDesc": "在你的電腦上執行，能寫程式碼、用你的檔案，思考用你自己的帳號",
+        "program": "由 {name} 執行",
+        "noProgram": "還沒選擇執行它的程式",
+        "choose": "選擇",
+        "change": "更換"
       },
       "role": {
         "general": "通用",
@@ -6048,6 +6123,36 @@
       "audio": "音訊",
       "tts": "配音",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "本機智能體",
+    "intro": "選一個裝在這台電腦上的程式。這台電腦上的本機智能體都由它執行，思考用你自己的帳號，不扣點數。",
+    "others": "其他程式",
+    "search": "搜尋",
+    "noMatch": "沒有找到",
+    "untried": "沒試過",
+    "missing": "沒有安裝",
+    "installing": "正在安裝",
+    "installingPercent": "正在安裝 {percent}%",
+    "signedOut": "裝好了，還沒登入",
+    "signingIn": "在瀏覽器裡完成登入",
+    "ready": "可以用",
+    "readyInUse": "所有本機智能體都用它",
+    "needsPackages": "在終端機裡執行這條指令，再點重試：",
+    "installFailed": "沒裝上：{message}",
+    "signInFailed": "沒登入：{message}",
+    "install": "安裝",
+    "retry": "重試",
+    "signIn": "登入",
+    "use": "使用",
+    "inUse": "正在使用",
+    "actionFailed": "沒有成功，請重試。",
+    "loadFailed": "沒能載入這台電腦上的程式。",
+    "getClient": {
+      "title": "本機智能體在桌面版裡用",
+      "body": "它由你電腦上的 Claude Code、Codex 等程式執行，要先安裝 Breatic 桌面版。",
+      "action": "下載桌面版"
     }
   },
   "credits": {

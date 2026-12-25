@@ -25,7 +25,8 @@ import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
 import type { AgentDraft, AgentPatch, ChatConversationOnTheWire, ConversationOnTheWire, OpenChatResult } from '@web/data/api/chat';
-import type { AgentModelChoice, AgentProfile } from '@breatic/shared';
+import type { AgentModelChoice, AgentProfile, LocalComputer } from '@breatic/shared';
+import { localAgentApi } from '@web/data/api/local-agent';
 import {
   evictAllChatSessions,
   evictChatSession,
@@ -1429,6 +1430,25 @@ async function updateProfile(projectId: string, conversationId: string, patch: A
 }
 
 /**
+ * Move a local Agent to another computer (inner#2487).
+ * @param projectId - The project the conversation is in.
+ * @param conversationId - The conversation.
+ * @param computer - The computer.
+ * @returns Whether it is moved; when not, a toast has said why.
+ */
+async function moveToComputer(projectId: string, conversationId: string, computer: LocalComputer): Promise<boolean> {
+  const visit = currentVisit(projectId);
+  try {
+    await localAgentApi.moveTo(conversationId, computer);
+  } catch (err) {
+    if (!visit.signal.aborted) toast.error(mishapLine({ projectId, conversationId, ...readMishap(err) }));
+    return false;
+  }
+  if (!visit.signal.aborted) patchRow(projectId, conversationId, { computerId: computer.id, computerName: computer.name });
+  return !visit.signal.aborted;
+}
+
+/**
  * Upload a cropped picture as an Agent's avatar (inner#2250). The avatar
  * shows a spinner meanwhile; the server points the conversation at the
  * picture when the upload registers, and that Agent is read again to show it.
@@ -1853,6 +1873,7 @@ export const conversationRuntime = {
   startNew,
   loadMoreConversations,
   updateProfile,
+  moveToComputer,
   uploadAvatar,
   move,
   remove,

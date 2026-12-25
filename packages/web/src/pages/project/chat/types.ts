@@ -12,6 +12,8 @@ import type {
   AskUserQuestion,
   CanvasProposal,
   ChatAttachedChip,
+  LocalAsk,
+  LocalFailureReason,
   DocumentProposal,
   ProposalPrice,
   SceneGenerationProposal,
@@ -19,6 +21,7 @@ import type {
 } from '@breatic/shared';
 
 import type { CallFailure } from '@web/data/api/call-failure';
+import type { LandedStep } from '@web/pages/project/chat/local-steps';
 
 export type ChatRole = 'user' | 'assistant' | 'system';
 
@@ -136,6 +139,22 @@ export interface ChatFailureLine {
   count: number;
 }
 
+/** What a local Agent did, as its line says it (inner#2487). */
+export interface ChatLocalStep {
+  /** What kind of thing it did, which picks the line's mark. */
+  mark: 'read' | 'run' | 'edit' | 'canvas' | 'no';
+  /** The sentence, as a translation key, and the words of the program's it holds. */
+  key: string;
+  params?: Record<string, string | number>;
+  /** Where the change it made is; the sentence names that Space. */
+  landed?: LandedStep;
+}
+
+/** What a local Agent's program asks and nobody has answered (inner#2487). */
+export interface ChatLocalAsk extends LocalAsk {
+  id: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
@@ -166,8 +185,14 @@ export interface ChatMessage {
    * what the user copies.
    */
   body?: string;
-  /** The tool steps that did not finish, in the order `body` places them. */
-  failureLines?: ChatFailureLine[];
+  /** The tool steps that did not finish and what a local Agent did, in the order `body` places them. */
+  stepLines?: Array<ChatFailureLine | ChatLocalStep>;
+  /** A local Agent wrote it (inner#2487). Only ever `true`. */
+  local?: true;
+  /** What its program asks and waits on. */
+  localAsks?: ChatLocalAsk[];
+  /** Why a local run stopped by itself, and the program's own words: `client_gone` is a client that quit or lost its network. */
+  localEnding?: { reason: LocalFailureReason | 'client_gone'; said?: string };
   /** What the user attached to this message, in order. Absent when nothing. */
   attachments?: ChatAttachedChip[];
   /**

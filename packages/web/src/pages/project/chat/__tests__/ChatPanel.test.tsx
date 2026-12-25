@@ -109,7 +109,7 @@ function renderPanel(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ChatPanel
+      <ChatPanel projectName='P'
         activeSpace={undefined}
         spaces={[]}
         {...props}

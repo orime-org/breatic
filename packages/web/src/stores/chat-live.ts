@@ -149,7 +149,7 @@ async function syncNow(conversationId: string): Promise<void> {
     if (seen.read_advanced) noteReadAdvanced();
     if (showing !== shown) return;
     shown.intervalMs = seen.next_sync_ms;
-    chatWaiting.fromSync(conversationId, { pending: seen.pending, awaiting: seen.awaiting, blocked: seen.blocked === 'credits', ownKey: seen.own_key ?? null, capNote: capNoteOf(seen) });
+    chatWaiting.fromSync(conversationId, { pending: seen.pending, awaiting: seen.awaiting, blocked: seen.blocked === 'credits', ownKey: seen.own_key ?? null, capNote: capNoteOf(seen), computer: seen.computer });
     for (const watch of syncWatchers) watch({ projectId: shown.projectId, conversationId, running: seen.running, awaiting: seen.awaiting });
     // Shown again with no run holding it: a run that ended while it was away
     // is in the history only. An attach under way reads it before its run and
@@ -494,6 +494,14 @@ export const chatLive = {
     showing = { projectId, conversationId, timer: null, intervalMs: null, syncing: false, fresh: true };
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
     void syncNow(conversationId);
+  },
+  /**
+   * Ask again where a conversation stands, when it is the one shown.
+   * @param conversationId - The conversation.
+   * @returns When the answer is taken.
+   */
+  sync(conversationId: string): Promise<void> {
+    return syncNow(conversationId);
   },
   /**
    * Stop showing a conversation: no more syncs, and its stream is let go of.

@@ -153,6 +153,7 @@ export function useChatSession(
 ): ChatSession {
 
   const conversationId = useConversationRuntime((s) => s.currentByProject[projectId]);
+  const local = useConversationRuntime((s) => conversationId !== undefined && s.conversations[conversationId]?.profile.runsOn === 'local');
   const openStatus = useConversationRuntime((s) => s.openStatus[projectId] ?? 'idle');
   // What the store read back when this conversation was opened. It is the
   // starting point for its `Chat`, and after that the `Chat` is where the
@@ -326,9 +327,9 @@ export function useChatSession(
         // A turn that failed is told why, as its reply says it; the model's words stay in the reply, which a toast
         // gone in seconds cannot hold.
         const reply = told.kind === 'turn' && told.conversationId !== null ? latestMessageIn(told.conversationId) : undefined;
-        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(withoutWords(toChatMessage(reply)), t, keys));
+        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(withoutWords(toChatMessage(reply, { local })), t, keys));
       }),
-    [projectId, conversationId, t, keys],
+    [projectId, conversationId, t, keys, local],
   );
 
   // What the panel was handed for each message last time round.
@@ -368,9 +369,9 @@ export function useChatSession(
         before && tail && Boolean(tail.failedJustNow) === justNow && Boolean(tail.streaming) === streaming
           ? before
           : splitAtAnswer(m, { open: streaming }).map((half, i, halves) => {
-            if (i === halves.length - 1) return toChatMessage(half, { failedJustNow: justNow, streaming });
+            if (i === halves.length - 1) return toChatMessage(half, { failedJustNow: justNow, streaming, local });
             const key = `${half.id}#${String(half.parts.length)}`;
-            const view = settledParts.current.get(key) ?? toChatMessage(half);
+            const view = settledParts.current.get(key) ?? toChatMessage(half, { local });
             keptParts.set(key, view);
             return view;
           });
@@ -384,7 +385,7 @@ export function useChatSession(
     rendered.current = kept;
     settledParts.current = keptParts;
     return joinContinued(out);
-  }, [onScreen, status, error]);
+  }, [onScreen, status, error, local]);
 
   return {
     messages,

@@ -695,6 +695,69 @@
       "delete": "删除",
       "listAria": "等待智能体读取的消息"
     },
+    "local": {
+      "away": "不在线",
+      "folder": "项目文件夹",
+      "openFolder": "打开文件夹",
+      "changeFolder": "换一个文件夹…",
+      "folderMissing": "找不到项目文件夹，可能已被移走或删除。",
+      "folderChosen": "以后用这个文件夹",
+      "folderRefused": "不能用这个文件夹。不要选用户主目录，也不要选包含它的文件夹。",
+      "elsewhere": "在「{name}」上运行",
+      "moveHere": "移到这台电脑",
+      "moved": "以后在这台电脑上运行，消息都带过来了",
+      "waitingAway": "等桌面版上线，上线后自动开始。",
+      "placeholder": "让它做点什么，或点 + 添加这台电脑的文件…",
+      "empty": "它能编辑这个项目，也能用项目文件夹里的文件。",
+      "giveFailed": "文件没能复制到项目文件夹，请重试。",
+      "working": "正在做",
+      "workingOn": "正在做：{detail}",
+      "show": "去看",
+      "goneSpace": "已删除的空间",
+      "itsProgram": "运行它的程序",
+      "ask": {
+        "heading": "它想用项目文件夹外面的东西",
+        "once": "允许一次",
+        "always": "一直允许",
+        "deny": "不允许"
+      },
+      "answered": {
+        "once": "你允许了一次：{detail}",
+        "always": "你设为一直允许：{detail}",
+        "deny": "你没有允许：{detail}"
+      },
+      "step": {
+        "command": "运行了 {detail}",
+        "write": "写了 {detail}",
+        "read": "读了 {detail}",
+        "web": "查了网页 {detail}",
+        "plan": "规划了步骤",
+        "other": "用了 {detail}",
+        "failed": "没有成功：{detail}",
+        "outside": "用不了 {detail}，它在项目文件夹外面。点 + 添加后，它就能用。",
+        "watched": "看了或听了媒体",
+        "placed": "在「{space}」放入了 {count} 个节点{generating, select, yes {，并开始生成} other {}}",
+        "document": "编辑了「{space}」",
+        "arranged": "整理了「{space}」里的 {count} 个节点",
+        "replied": "回复了「{space}」里的批注",
+        "space": "创建了「{space}」",
+        "undone": "撤销了在「{space}」的上一步",
+        "uploaded": "上传了 {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name}没有登录。登录后发送「继续」，它会接着做。",
+        "local_quota": "{name}的额度用完了。等额度重置，或者在设置里换一个程序，消息会带过去。",
+        "local_program_failed": "{name}出错停下了。发送「继续」再试一次，或者换一个程序。",
+        "local_folder_missing": "找不到项目文件夹，可能已被移走或删除。",
+        "client_gone": "桌面版关闭或断开连接了，这次做到这里中断。打开桌面版后发送「继续」，它会接着做。"
+      },
+      "remedy": {
+        "local_signed_out": "登录",
+        "local_quota": "换一个程序",
+        "local_program_failed": "换一个程序",
+        "local_folder_missing": "重新选文件夹"
+      }
+    },
     "agent": {
       "untitled": "未命名智能体",
       "new": "新建智能体",
@@ -712,7 +775,7 @@
         "online": "线上",
         "onlineDesc": "随时能用，思考扣积分",
         "local": "本地",
-        "localAway": "本地，不在线",
+        "localAway": "本地，未连接",
         "localDesc": "在你的电脑上运行，能写代码、用本机文件，思考用你自己的账号",
         "program": "由 {name} 运行",
         "noProgram": "还没选用哪个程序运行",
@@ -6085,11 +6148,11 @@
     "use": "使用",
     "inUse": "正在使用",
     "actionFailed": "没有成功，请重试",
-    "loadFailed": "没能读出这台电脑上的程序。",
+    "loadFailed": "没能加载这台电脑上的程序。",
     "getClient": {
-      "title": "本地智能体在客户端里用",
-      "body": "它由你电脑上的 Claude Code、Codex 等程序运行，要先装 Breatic 客户端。",
-      "action": "下载客户端"
+      "title": "本地智能体在桌面版里用",
+      "body": "它由你电脑上的 Claude Code、Codex 等程序运行，要先安装 Breatic 桌面版。",
+      "action": "下载桌面版"
     }
   },
   "credits": {

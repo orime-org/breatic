@@ -131,7 +131,7 @@ describe('in a browser', () => {
   it('offers the client in place of the programs', async () => {
     uninstallLocalAgents();
     open();
-    expect(screen.getByRole('link', { name: 'Get the client' })).toHaveAttribute('href', DOWNLOAD_URL);
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
     expect(screen.queryByPlaceholderText('Search')).toBeNull();
   });
 });

@@ -84,7 +84,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   const running = message.streaming === true;
   // A read of Spaces waits with no turn running while the page reads by
   // itself (inner#2258), and is drawn as the step it is, like a page read.
-  const reading = runningCall?.name === REQUEST_SPACE_TOOL;
+  const reading = runningCall?.name === REQUEST_SPACE_TOOL && message.local !== true;
   // A read this page gave up on waits for the user's next message.
   const gaveUp = React.useSyncExternalStore(
     spaceReadWatcher.onGivenUp,
@@ -169,7 +169,7 @@ export const MessageBubble = React.memo(function MessageBubble({
               onOpen={onThinkingOpen}
             />
           ) : null}
-          {message.content || message.failureLines || message.streaming ? (
+          {message.content || message.stepLines || message.streaming ? (
             <div data-testid='message-bubble-content'>
               {/* What the user typed means the characters they typed: markdown
                 is what the model writes in, not what the composer accepts. */}
@@ -187,7 +187,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                   content={message.body ?? message.content}
                   streaming={message.streaming === true}
                   {...(message.citations ? { citations: message.citations } : {})}
-                  {...(message.failureLines ? { failureLines: message.failureLines } : {})}
+                  {...(message.stepLines ? { stepLines: message.stepLines } : {})}
                 />
               ) : null}
               {/* One mark for the whole turn, after everything said so far. It
@@ -207,7 +207,11 @@ export const MessageBubble = React.memo(function MessageBubble({
             assembled (A5). A read of Spaces the turn paused at (inner#2258)
             stays as its step until it is answered, or becomes the ending
             line if this page gave up on it. */}
-          {gaveUp ? <ReadGaveUpLine /> : (running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
+          {gaveUp ? (
+            <ReadGaveUpLine />
+          ) : (running || reading) && runningCall !== undefined && message.localAsks === undefined ? (
+            <ToolRunLine call={runningCall} {...(message.local ? { local: true } : {})} />
+          ) : null}
           {/* What the turn found, before where it came from: these are the
             thing itself, and the sources are the account of it. */}
           {running || message.assets === undefined ? null : (

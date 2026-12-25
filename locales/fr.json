@@ -695,6 +695,69 @@
       "delete": "Supprimer",
       "listAria": "Messages en attente de l’agent"
     },
+    "local": {
+      "away": "Hors ligne",
+      "folder": "Dossier du projet",
+      "openFolder": "Ouvrir le dossier",
+      "changeFolder": "Utiliser un autre dossier…",
+      "folderMissing": "Le dossier du projet est introuvable. Il a peut-être été déplacé ou supprimé.",
+      "folderChosen": "Ce dossier sera utilisé désormais",
+      "folderRefused": "Ce dossier ne peut pas être utilisé. Choisissez-en un autre que votre dossier personnel ou un dossier qui le contient.",
+      "elsewhere": "S’exécute sur « {name} »",
+      "moveHere": "Déplacer sur cet ordinateur",
+      "moved": "Il s’exécute désormais sur cet ordinateur, avec tous ses messages",
+      "waitingAway": "En attente de la connexion de l’application de bureau. Le travail commencera ensuite tout seul.",
+      "placeholder": "Donnez-lui une tâche, ou ajoutez des fichiers de cet ordinateur avec +…",
+      "empty": "Il peut modifier ce projet et utiliser les fichiers du dossier du projet.",
+      "giveFailed": "Les fichiers n’ont pas pu être copiés dans le dossier du projet. Réessayez.",
+      "working": "En cours",
+      "workingOn": "En cours : {detail}",
+      "show": "Voir",
+      "goneSpace": "un espace supprimé",
+      "itsProgram": "Le programme qui l’exécute",
+      "ask": {
+        "heading": "Il veut utiliser un élément hors du dossier du projet",
+        "once": "Autoriser une fois",
+        "always": "Toujours autoriser",
+        "deny": "Ne pas autoriser"
+      },
+      "answered": {
+        "once": "Autorisé une fois : {detail}",
+        "always": "Toujours autorisé : {detail}",
+        "deny": "Non autorisé : {detail}"
+      },
+      "step": {
+        "command": "Exécuté : {detail}",
+        "write": "Écrit : {detail}",
+        "read": "Lu : {detail}",
+        "web": "Recherché : {detail}",
+        "plan": "Étapes planifiées",
+        "other": "Utilisé : {detail}",
+        "failed": "Échec : {detail}",
+        "outside": "Impossible d’utiliser {detail}, qui est hors du dossier du projet. Ajoutez-le avec + pour qu’il puisse l’utiliser.",
+        "watched": "Média regardé ou écouté",
+        "placed": "{count, plural, one {# nœud placé} many {# de nœuds placés} other {# nœuds placés}} dans « {space} »{generating, select, yes {, génération lancée} other {}}",
+        "document": "« {space} » modifié",
+        "arranged": "{count, plural, one {# nœud réorganisé} many {# de nœuds réorganisés} other {# nœuds réorganisés}} dans « {space} »",
+        "replied": "Réponse à une annotation dans « {space} »",
+        "space": "« {space} » créé",
+        "undone": "Dernière étape annulée dans « {space} »",
+        "uploaded": "Importé : {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} n’est pas connecté. Connectez-vous, puis envoyez « poursuis » pour reprendre ici.",
+        "local_quota": "{name} a épuisé son quota. Attendez qu’il soit réinitialisé, ou changez de programme dans les paramètres ; les messages sont conservés.",
+        "local_program_failed": "{name} s’est arrêté sur une erreur. Envoyez « poursuis » pour réessayer, ou changez de programme.",
+        "local_folder_missing": "Le dossier du projet est introuvable. Il a peut-être été déplacé ou supprimé.",
+        "client_gone": "L’application de bureau s’est fermée ou a perdu la connexion, le travail s’est donc arrêté ici. Ouvrez-la, puis envoyez « poursuis » pour reprendre."
+      },
+      "remedy": {
+        "local_signed_out": "Se connecter",
+        "local_quota": "Changer de programme",
+        "local_program_failed": "Changer de programme",
+        "local_folder_missing": "Choisir le dossier"
+      }
+    },
     "agent": {
       "untitled": "Sans nom",
       "new": "Nouvel agent",
@@ -706,6 +769,18 @@
         "role": "Rôle",
         "create": "Créer",
         "save": "Enregistrer"
+      },
+      "home": {
+        "label": "Où il s’exécute",
+        "online": "En ligne",
+        "onlineDesc": "Toujours disponible ; la réflexion consomme des crédits",
+        "local": "Local",
+        "localAway": "Local, non connecté",
+        "localDesc": "S’exécute sur votre ordinateur, écrit du code et utilise vos fichiers ; la réflexion passe par votre propre compte",
+        "program": "S’exécute avec {name}",
+        "noProgram": "Aucun programme n’est choisi pour l’exécuter",
+        "choose": "Choisir",
+        "change": "Changer"
       },
       "role": {
         "general": "Généraliste",
@@ -6048,6 +6123,36 @@
       "audio": "Audio",
       "tts": "Voix off",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Agents locaux",
+    "intro": "Choisissez un programme installé sur cet ordinateur. Tous les agents locaux de cet ordinateur s’exécutent avec lui ; la réflexion passe par votre propre compte et ne consomme pas de crédits.",
+    "others": "Autres programmes",
+    "search": "Rechercher",
+    "noMatch": "Aucun résultat",
+    "untried": "Non testé",
+    "missing": "Non installé",
+    "installing": "Installation en cours",
+    "installingPercent": "Installation en cours : {percent} %",
+    "signedOut": "Installé, non connecté",
+    "signingIn": "Terminez la connexion dans votre navigateur",
+    "ready": "Prêt",
+    "readyInUse": "Tous les agents locaux l’utilisent",
+    "needsPackages": "Exécutez cette commande dans un terminal, puis réessayez :",
+    "installFailed": "Non installé : {message}",
+    "signInFailed": "Non connecté : {message}",
+    "install": "Installer",
+    "retry": "Réessayer",
+    "signIn": "Se connecter",
+    "use": "Utiliser",
+    "inUse": "Utilisé",
+    "actionFailed": "L’opération a échoué. Réessayez.",
+    "loadFailed": "Les programmes n’ont pas pu être chargés.",
+    "getClient": {
+      "title": "Les agents locaux s’utilisent dans l’application de bureau",
+      "body": "Ils sont exécutés par des programmes de votre ordinateur, comme Claude Code et Codex. Installez d’abord l’application de bureau Breatic.",
+      "action": "Obtenir l’application de bureau"
     }
   },
   "credits": {

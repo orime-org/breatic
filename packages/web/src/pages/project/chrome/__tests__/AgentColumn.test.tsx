@@ -69,7 +69,7 @@ function renderColumn(): ReturnType<typeof render> {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <AgentColumn projectId={PROJECT} activeSpace={undefined} spaces={[]} />
+        <AgentColumn projectName='P' projectId={PROJECT} activeSpace={undefined} spaces={[]} />
       </TooltipProvider>
     </QueryClientProvider>,
   );

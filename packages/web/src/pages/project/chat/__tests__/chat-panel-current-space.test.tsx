@@ -74,7 +74,7 @@ function renderPanel(activeSpace: ProjectSpace | undefined): ReturnType<typeof r
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <ChatPanel
+        <ChatPanel projectName='P'
           projectId='p1'
           activeSpace={activeSpace}
           spaces={SPACES}

@@ -562,10 +562,10 @@ export async function drop(runId: string): Promise<void> {
  * @param conversation - The Agent.
  * @returns The computer, or undefined for an online Agent.
  */
-export async function computerOf(conversation: ConversationEntity): Promise<{ name: string; online: boolean } | undefined> {
+export async function computerOf(conversation: ConversationEntity): Promise<(LocalComputer & { online: boolean }) | undefined> {
   const { userId, computerId, computerName } = conversation;
   if (computerId === null || computerName === null) return undefined;
-  return { name: computerName, online: await store.isOnline(userId, computerId) };
+  return { id: computerId, name: computerName, online: await store.isOnline(userId, computerId) };
 }
 
 /**

@@ -695,6 +695,69 @@
       "delete": "Eliminar",
       "listAria": "Mensajes en espera del agente"
     },
+    "local": {
+      "away": "Sin conexión",
+      "folder": "Carpeta del proyecto",
+      "openFolder": "Abrir la carpeta",
+      "changeFolder": "Usar otra carpeta…",
+      "folderMissing": "No se encuentra la carpeta del proyecto. Puede que se haya movido o eliminado.",
+      "folderChosen": "A partir de ahora se usa esta carpeta",
+      "folderRefused": "No se puede usar esta carpeta. Elige una que no sea tu carpeta personal ni la contenga.",
+      "elsewhere": "Se ejecuta en “{name}”",
+      "moveHere": "Mover a este ordenador",
+      "moved": "A partir de ahora se ejecuta en este ordenador, con todos sus mensajes",
+      "waitingAway": "Esperando a que la aplicación de escritorio se conecte. Empezará solo en ese momento.",
+      "placeholder": "Pídele algo o añade archivos de este ordenador con +…",
+      "empty": "Puede editar este proyecto y usar los archivos de la carpeta del proyecto.",
+      "giveFailed": "No se pudieron copiar los archivos a la carpeta del proyecto. Inténtalo de nuevo.",
+      "working": "Trabajando",
+      "workingOn": "Trabajando en {detail}",
+      "show": "Ver",
+      "goneSpace": "un espacio eliminado",
+      "itsProgram": "El programa que lo ejecuta",
+      "ask": {
+        "heading": "Quiere usar algo que está fuera de la carpeta del proyecto",
+        "once": "Permitir una vez",
+        "always": "Permitir siempre",
+        "deny": "No permitir"
+      },
+      "answered": {
+        "once": "Permitido una vez: {detail}",
+        "always": "Permitido siempre: {detail}",
+        "deny": "No permitido: {detail}"
+      },
+      "step": {
+        "command": "Ejecutó {detail}",
+        "write": "Escribió {detail}",
+        "read": "Leyó {detail}",
+        "web": "Consultó {detail}",
+        "plan": "Planificó los pasos",
+        "other": "Usó {detail}",
+        "failed": "No funcionó: {detail}",
+        "outside": "No puede usar {detail} porque está fuera de la carpeta del proyecto. Añádelo con + y podrá usarlo.",
+        "watched": "Vio o escuchó el contenido multimedia",
+        "placed": "Colocó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”{generating, select, yes { y empezó a generar} other {}}",
+        "document": "Editó “{space}”",
+        "arranged": "Organizó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”",
+        "replied": "Respondió a una nota en “{space}”",
+        "space": "Creó “{space}”",
+        "undone": "Deshizo su último paso en “{space}”",
+        "uploaded": "Subió {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} no tiene la sesión iniciada. Inicia sesión y envía “continúa” para seguir desde aquí.",
+        "local_quota": "{name} ha agotado su cuota. Espera a que se restablezca o cambia de programa en la configuración; los mensajes se conservan.",
+        "local_program_failed": "{name} se detuvo por un error. Envía “continúa” para volver a intentarlo o cambia de programa.",
+        "local_folder_missing": "No se encuentra la carpeta del proyecto. Puede que se haya movido o eliminado.",
+        "client_gone": "La aplicación de escritorio se cerró o perdió la conexión, así que el trabajo se detuvo aquí. Ábrela y envía “continúa” para seguir."
+      },
+      "remedy": {
+        "local_signed_out": "Iniciar sesión",
+        "local_quota": "Cambiar de programa",
+        "local_program_failed": "Cambiar de programa",
+        "local_folder_missing": "Elegir la carpeta"
+      }
+    },
     "agent": {
       "untitled": "Sin nombre",
       "new": "Nuevo agente",
@@ -706,6 +769,18 @@
         "role": "Rol",
         "create": "Crear",
         "save": "Guardar"
+      },
+      "home": {
+        "label": "Dónde se ejecuta",
+        "online": "En línea",
+        "onlineDesc": "Siempre disponible; pensar consume créditos",
+        "local": "Local",
+        "localAway": "Local, no conectado",
+        "localDesc": "Se ejecuta en tu ordenador, escribe código y usa tus archivos; para pensar usa tu propia cuenta",
+        "program": "Se ejecuta con {name}",
+        "noProgram": "No se ha elegido ningún programa para ejecutarlo",
+        "choose": "Elegir",
+        "change": "Cambiar"
       },
       "role": {
         "general": "General",
@@ -6048,6 +6123,36 @@
       "audio": "Audio",
       "tts": "Voz en off",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Agentes locales",
+    "intro": "Elige un programa instalado en este ordenador. Todos los agentes locales de este ordenador se ejecutan con él; para pensar usan tu propia cuenta y no consumen créditos.",
+    "others": "Otros programas",
+    "search": "Buscar",
+    "noMatch": "Sin resultados",
+    "untried": "Sin probar",
+    "missing": "No instalado",
+    "installing": "Instalando",
+    "installingPercent": "Instalando {percent} %",
+    "signedOut": "Instalado, sin iniciar sesión",
+    "signingIn": "Termina de iniciar sesión en el navegador",
+    "ready": "Listo",
+    "readyInUse": "Todos los agentes locales lo usan",
+    "needsPackages": "Ejecuta este comando en un terminal y vuelve a intentarlo:",
+    "installFailed": "No se instaló: {message}",
+    "signInFailed": "No se inició sesión: {message}",
+    "install": "Instalar",
+    "retry": "Reintentar",
+    "signIn": "Iniciar sesión",
+    "use": "Usar",
+    "inUse": "En uso",
+    "actionFailed": "No funcionó. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar los programas.",
+    "getClient": {
+      "title": "Los agentes locales funcionan en la aplicación de escritorio",
+      "body": "Los ejecutan programas de tu ordenador, como Claude Code y Codex. Instala primero la aplicación de escritorio de Breatic.",
+      "action": "Obtener la aplicación de escritorio"
     }
   },
   "credits": {

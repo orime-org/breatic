@@ -7,7 +7,9 @@
  * for one of them.
  */
 
-import type { LocalToolKind } from '@breatic/shared';
+import type { LocalAskOption, LocalToolKind, ProposalPrice } from '@breatic/shared';
+
+import type { ChatLocalStep } from '@web/pages/project/chat/types';
 
 const PREFIX = 'local_';
 
@@ -37,4 +39,83 @@ export function localStepKind(name: string): LocalToolKind | null {
 export interface LandedStep {
   spaceId: string;
   nodeIds?: string[];
+  /** The nodes generate, at these estimates. */
+  generating?: ProposalPrice[];
+}
+
+/** What each kind of step reads as. */
+const STEPS: Readonly<Record<LocalToolKind, Pick<ChatLocalStep, 'mark' | 'key'>>> = {
+  command: { mark: 'run', key: 'chat.local.step.command' },
+  write: { mark: 'edit', key: 'chat.local.step.write' },
+  read: { mark: 'read', key: 'chat.local.step.read' },
+  web: { mark: 'read', key: 'chat.local.step.web' },
+  plan: { mark: 'edit', key: 'chat.local.step.plan' },
+  other: { mark: 'run', key: 'chat.local.step.other' },
+};
+
+/** What each tool of ours that changes a Space reads as. */
+const CHANGES: Readonly<Record<string, Pick<ChatLocalStep, 'mark' | 'key'>>> = {
+  propose_canvas_action: { mark: 'canvas', key: 'chat.local.step.placed' },
+  propose_document_edit: { mark: 'edit', key: 'chat.local.step.document' },
+  move_or_rename_nodes: { mark: 'canvas', key: 'chat.local.step.arranged' },
+  reply_to_annotation: { mark: 'edit', key: 'chat.local.step.replied' },
+  create_space: { mark: 'edit', key: 'chat.local.step.space' },
+  undo_last_step: { mark: 'edit', key: 'chat.local.step.undone' },
+};
+
+/** A path outside the folder; the client writes the ones inside from the folder. */
+const OUTSIDE = /^(?:[/~\\]|\.\.|[a-z]:)/i;
+
+/**
+ * What a step was about, on one line.
+ * @param input - What it was called with.
+ * @returns The words, or an empty string.
+ */
+export function detailOf(input: unknown): string {
+  const detail = (input as { detail?: unknown } | null | undefined)?.detail;
+  return typeof detail === 'string' ? detail.trim().replaceAll(/\s*\n\s*/g, ', ') : '';
+}
+
+/**
+ * The line a finished call of a local Agent's is drawn with. What only the
+ * program needs to know draws none: looking up models or guides, and a call
+ * of ours that was refused, which it reads and tries again.
+ * @param name - The tool.
+ * @param call - The call.
+ * @param call.input - What it was called with.
+ * @param call.output - What it answered; undefined when it failed.
+ * @param call.failed - Whether it failed.
+ * @returns The line, or null.
+ */
+export function localStepLine(name: string, { input, output, failed }: { input: unknown; output: unknown; failed: boolean }): ChatLocalStep | null {
+  const kind = localStepKind(name);
+  if (kind !== null) {
+    const detail = detailOf(input);
+    if (!failed) return detail === '' && kind !== 'plan' ? null : { ...STEPS[kind], params: { detail } };
+    if (detail === '') return null;
+    const outside = (kind === 'read' || kind === 'write') && OUTSIDE.test(detail);
+    return { mark: 'no', key: outside ? 'chat.local.step.outside' : 'chat.local.step.failed', params: { detail } };
+  }
+  if (failed) return null;
+  if (name === 'understand_media') return { mark: 'read', key: 'chat.local.step.watched' };
+  if (output === null || typeof output !== 'object') return null;
+  const { landed, spaces, file } = output as { landed?: LandedStep; spaces?: Array<{ name?: string }>; file?: string };
+  if (landed !== undefined && CHANGES[name] !== undefined) {
+    return { ...CHANGES[name], params: { count: landed.nodeIds?.length ?? 0, generating: landed.generating === undefined ? 'no' : 'yes' }, landed };
+  }
+  if (Array.isArray(spaces)) {
+    const names = spaces.flatMap((space) => (typeof space.name === 'string' ? [space.name] : []));
+    return names.length === 0 ? null : { mark: 'read', key: 'chat.local.step.read', params: { detail: names.join(', ') } };
+  }
+  return typeof file === 'string' ? { mark: 'edit', key: 'chat.local.step.uploaded', params: { detail: file } } : null;
+}
+
+/**
+ * The line of a question the user answered.
+ * @param title - What was asked.
+ * @param option - The answer.
+ * @returns The line.
+ */
+export function answeredLine(title: string, option: LocalAskOption): ChatLocalStep {
+  return { mark: option === 'deny' ? 'no' : 'read', key: `chat.local.answered.${option}`, params: { detail: title } };
 }

@@ -72,7 +72,7 @@ describe('where a new Agent runs', () => {
   it('offers the client in a browser, where a local one cannot be made', async () => {
     open();
     await userEvent.click(screen.getByTestId('home-local'));
-    expect(screen.getByRole('link', { name: 'Get the client' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
     expect(create()).toBeDisabled();
     await userEvent.click(screen.getByTestId('home-online'));
     expect(create()).toBeEnabled();

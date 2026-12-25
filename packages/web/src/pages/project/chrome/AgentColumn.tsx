@@ -13,6 +13,8 @@ import { AgentColHeader } from '@web/pages/project/chrome/agent-header/AgentColH
 import { AgentRail } from '@web/pages/project/chrome/agent-rail/AgentRail';
 
 interface AgentColumnProps {
+  /** The Project's name. */
+  projectName: string;
   /** Project whose chat this column shows. */
   projectId: string;
   /** The Space whose tab is active, if any. */
@@ -29,11 +31,12 @@ interface AgentColumnProps {
  * which one is on screen -- so they are assembled here rather than in the page.
  * @param root0 - The component props.
  * @param root0.projectId - Project whose chat this column shows.
+ * @param root0.projectName - Its name.
  * @param root0.activeSpace - The Space whose tab is active, if any.
  * @param root0.spaces - Every Space in the project.
  * @returns The column.
  */
-export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps): React.JSX.Element {
+export function AgentColumn({ projectId, projectName, activeSpace, spaces }: AgentColumnProps): React.JSX.Element {
   const t = useTranslation();
 
   const status = useConversationRuntime((s) => s.openStatus[projectId] ?? 'idle');
@@ -111,7 +114,7 @@ export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps
             conversationNamePlaceholder={arrived ? t('chat.agent.untitled') : ''}
             onRenameConversation={renameCurrent}
           />
-          <ChatPanel projectId={projectId} activeSpace={activeSpace} spaces={spaces} roleTemplate={currentProfile?.role.template} />
+          <ChatPanel projectId={projectId} projectName={projectName} activeSpace={activeSpace} spaces={spaces} roleTemplate={currentProfile?.role.template} />
         </div>
       </div>
       {unreachable ? <ChatUnreachable onReload={reload} reason={why} /> : null}

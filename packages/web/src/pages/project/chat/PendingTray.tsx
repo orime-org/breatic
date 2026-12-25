@@ -22,6 +22,8 @@ interface PendingTrayProps {
   items: readonly ChatPendingItem[];
   /** A card waits for the user's answer, and these go after it. */
   awaiting: boolean;
+  /** They are for a local Agent whose client is not connected (inner#2487). */
+  away?: boolean;
   /** The balance cannot pay for the run these would open. */
   blocked: boolean;
   /** Beside `blocked`: whose own key runs the model, so the balance pays for the Agent's paid tools; null on our keys. */
@@ -78,6 +80,7 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
  * @param root0 - Props.
  * @param root0.items - The messages waiting.
  * @param root0.awaiting - A card waits for an answer first.
+ * @param root0.away - A local Agent's client is not connected.
  * @param root0.blocked - The balance cannot pay.
  * @param root0.ownKey - Whose own key runs the model, so the balance pays for the paid tools; null on our keys.
  * @param root0.capNote - A spend limit stopped the run: what says so.
@@ -85,11 +88,11 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
  * @param root0.onTakeBack - Take one back or delete it.
  * @returns The area, or nothing while nothing waits.
  */
-function PendingTrayInner({ items, awaiting, blocked, ownKey = null, capNote, busy, onTakeBack }: PendingTrayProps): React.JSX.Element | null {
+function PendingTrayInner({ items, awaiting, away = false, blocked, ownKey = null, capNote, busy, onTakeBack }: PendingTrayProps): React.JSX.Element | null {
   const t = useTranslation();
   if (items.length === 0) return null;
   const short = ownKey === null ? t('chat.waiting.blocked') : t('server.credit.agent_tools_need_credits', { refusal: t('chat.waiting.blocked'), whose: ownKey });
-  const note = capNote ?? (blocked ? short : awaiting ? t('chat.waiting.awaitingCard') : null);
+  const note = capNote ?? (blocked ? short : awaiting ? t('chat.waiting.awaitingCard') : away ? t('chat.local.waitingAway') : null);
   return (
     <div data-testid='chat-waiting-tray' className='mx-[var(--space-5)] -mb-[var(--space-3)] rounded-chrome border border-border bg-card'>
       <div className='px-2.5 pb-1 pt-2 text-xs'>

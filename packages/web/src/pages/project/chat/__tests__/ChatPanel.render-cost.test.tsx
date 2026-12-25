@@ -112,7 +112,7 @@ describe('the project meta being re-read (inner#1413)', () => {
       ];
       return (
         <QueryClientProvider client={client}>
-          <ChatPanel
+          <ChatPanel projectName='P'
             projectId='p1'
             activeSpace={spaces[1]}
             spaces={spaces}
@@ -143,7 +143,7 @@ describe('a reply arriving piece by piece', () => {
     vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: true, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ChatPanel projectId='p1' activeSpace={undefined} spaces={[]} />
+        <ChatPanel projectName='P' projectId='p1' activeSpace={undefined} spaces={[]} />
       </QueryClientProvider>,
     );
     await waitFor(() => expect(chatApi.openChat).toHaveBeenCalled());

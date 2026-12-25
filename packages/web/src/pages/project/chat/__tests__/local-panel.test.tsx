@@ -1,0 +1,152 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/** What the chat panel shows and offers for a local Agent (inner#2487, design 5). */
+
+import * as React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { localAgentApi } from '@web/data/api/local-agent';
+import { LocalAskCard } from '@web/pages/project/chat/LocalAskCard';
+import { LocalElsewhere, LocalHomeBar } from '@web/pages/project/chat/LocalHomeBar';
+import { LocalEnding, LocalStepLine } from '@web/pages/project/chat/LocalSteps';
+import { LocalHomeContext, type LocalHome } from '@web/pages/project/chat/local-home';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
+import { runNamedIn } from '@web/stores/chat-sessions';
+import { conversationRuntime } from '@web/stores/conversation-runtime';
+import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
+import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { installLocalAgents, THIS_COMPUTER, uninstallLocalAgents } from '@web/test-utils/local-agents-bridge';
+
+vi.mock('@web/stores/chat-sessions', async (original) => ({ ...(await original<typeof import('@web/stores/chat-sessions')>()), runNamedIn: vi.fn() }));
+
+const HOME: LocalHome = {
+  conversationId: 'c1',
+  project: { userId: 'u1', projectId: 'p1', name: 'Film' },
+  computerName: THIS_COMPUTER.name,
+  online: true,
+  here: true,
+  elsewhereFrom: undefined,
+  program: { id: 'claude', name: 'Claude Code' },
+};
+
+const SPACES = [{ id: 's1', name: 'Board', type: 'canvas' }, { id: 's2', name: 'Script', type: 'document' }] as React.ContextType<typeof ProposalSurroundingsContext>['spaces'];
+
+/** Draw something of the panel's, for a home. */
+function draw(what: React.JSX.Element, home: LocalHome | null = HOME): void {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProposalSurroundingsContext.Provider value={{ projectId: 'p1', spaces: SPACES, activeSpaceId: null }}>
+        <LocalHomeContext.Provider value={home}>{what}</LocalHomeContext.Provider>
+      </ProposalSurroundingsContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+let agents: ReturnType<typeof installLocalAgents>;
+beforeEach(() => {
+  agents = installLocalAgents();
+});
+afterEach(() => {
+  uninstallLocalAgents();
+  vi.restoreAllMocks();
+  useSpaceOpenRequestStore.getState().dispatch({ type: 'reset' });
+});
+
+describe('the line over the messages', () => {
+  it('names the computer and the program, with the folder there', () => {
+    draw(<LocalHomeBar home={HOME} />);
+    expect(screen.getByTestId('local-home')).toHaveTextContent(`${THIS_COMPUTER.name}Claude Code`);
+    expect(screen.getByTestId('local-folder')).toBeInTheDocument();
+  });
+
+  it('says the computer is offline and offers no folder elsewhere', () => {
+    draw(<LocalHomeBar home={{ ...HOME, here: false, online: false, program: undefined }} />);
+    expect(screen.getByTestId('local-home')).toHaveTextContent('Offline');
+    expect(screen.queryByTestId('local-folder')).toBeNull();
+  });
+});
+
+describe('moving it here', () => {
+  it('is offered in a client on another computer only', async () => {
+    const move = vi.spyOn(conversationRuntime, 'moveToComputer').mockResolvedValue(true);
+    draw(<LocalElsewhere home={{ ...HOME, here: false, computerName: 'Studio Mac', elsewhereFrom: THIS_COMPUTER }} />);
+    expect(screen.getByTestId('local-elsewhere')).toHaveTextContent('Studio Mac');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to this computer' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith('p1', 'c1', THIS_COMPUTER));
+  });
+
+  it('is not offered on its own computer or in a browser', () => {
+    draw(<LocalElsewhere home={HOME} />);
+    expect(screen.queryByTestId('local-elsewhere')).toBeNull();
+  });
+});
+
+describe('what its program asks', () => {
+  const ask = { id: 'k1', title: '~/Desktop/a.png', options: ['once', 'deny'] as Array<'once' | 'deny'> };
+
+  it('is answered for the run that asks, once', async () => {
+    vi.mocked(runNamedIn).mockReturnValue('r1');
+    const answer = vi.spyOn(localAgentApi, 'answer').mockResolvedValue({});
+    draw(<LocalAskCard ask={ask} conversationId='c1' />);
+    expect(screen.getByTestId('local-ask')).toHaveTextContent('~/Desktop/a.png');
+    expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith('r1', 'k1', 'once'));
+    expect(screen.getByRole('button', { name: 'Don’t allow' })).toBeDisabled();
+  });
+
+  it('can be answered again when the answer did not get through', async () => {
+    vi.mocked(runNamedIn).mockReturnValue('r1');
+    vi.spyOn(localAgentApi, 'answer').mockRejectedValue(new Error('offline'));
+    draw(<LocalAskCard ask={ask} conversationId='c1' />);
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Don’t allow' })).toBeEnabled());
+  });
+});
+
+describe('a step it took', () => {
+  it('leads to the node it placed', () => {
+    draw(<LocalStepLine step={{ mark: 'canvas', key: 'chat.local.step.placed', params: { count: 2, generating: 'yes' }, landed: { spaceId: 's1', nodeIds: ['n1', 'n2'] } }} />);
+    expect(screen.getByTestId('local-step')).toHaveTextContent('Placed 2 nodes on “Board” and started generating');
+    const reveal = vi.spyOn(useCanvasRevealStore.getState(), 'reveal');
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ status: 'requesting', request: { type: 'canvas', spaceId: 's1' } });
+    expect(reveal).toHaveBeenCalledWith('s1', 'n1');
+  });
+
+  it('leads to a document', () => {
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.document', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: 'document', spaceId: 's2' } });
+  });
+
+  it('leads nowhere once the Space is deleted', () => {
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.document', landed: { spaceId: 'gone' } }} />);
+    expect(screen.getByTestId('local-step')).toHaveTextContent('Edited “a deleted Space”');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('why it stopped', () => {
+  it('offers the way out on its own computer', async () => {
+    draw(<LocalEnding ending={{ reason: 'local_folder_missing' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the folder' }));
+    await waitFor(() => expect(agents.bridge.chooseFolder).toHaveBeenCalledWith(HOME.project));
+  });
+
+  it('opens the settings to sign in or switch', async () => {
+    draw(<LocalEnding ending={{ reason: 'local_signed_out' }} />);
+    expect(screen.getByTestId('local-ending')).toHaveTextContent('Claude Code is not signed in');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByTestId('local-agents-dialog')).toBeInTheDocument();
+  });
+
+  it('only says so elsewhere', () => {
+    draw(<LocalEnding ending={{ reason: 'local_quota', said: 'limit reached' }} />, { ...HOME, here: false, program: undefined });
+    expect(screen.getByTestId('local-ending')).toHaveTextContent('limit reached');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
