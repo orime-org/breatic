@@ -136,7 +136,6 @@ const h = vi.hoisted(() => {
     abandonedCosts,
     runModelTask: vi.fn(),
     storeOutputsAtIngest: vi.fn(),
-    settleHandoverOutputs: vi.fn(),
     moveToDelayed: vi.fn(async () => undefined),
     moveToWaitingChildren: vi.fn(async () => true),
     settleTaskForNode: vi.fn(async () => ({ landed: true })),
@@ -165,7 +164,6 @@ vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => 
 vi.mock("@worker/handlers/aigc/store-outputs.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   storeOutputsAtIngest: h.storeOutputsAtIngest,
-  settleHandoverOutputs: h.settleHandoverOutputs,
 }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -367,7 +365,7 @@ import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
-import { handOverCell, produced, runContextOf, runTask, settleCellPending, settlePendingRun } from "@worker/handlers/dispatch.js";
+import { handOverCell, produced, runContextOf, runTask } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";

@@ -2216,7 +2216,10 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 /**
  * Log what a failed run cost upstream; the task is not charged for it. A run that ends here on a throw is asked what
  * its ticket held.
- * @param call - The task, the step the call was sent on when the run goes by steps, and its model.
+ * @param call - Which call it is.
+ * @param call.taskId - The task.
+ * @param call.cell - The place of the step it was sent on, in a run that goes by steps.
+ * @param call.model - The model, when one was picked.
  * @param thrown - What ended the attempt.
  * @param settles - Whether this attempt ends the run.
  */
