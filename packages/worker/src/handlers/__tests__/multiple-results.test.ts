@@ -144,7 +144,7 @@ const h = vi.hoisted(() => {
     upsertGenerationSucceeded: vi.fn(async () => ({ id: "activity-1" })),
     insertGenerationFailedIfAbsent: vi.fn(async () => null),
     releaseHold: vi.fn(async () => undefined),
-    failTask: vi.fn(async () => ({ publishFailures: [] })),
+    failTask: vi.fn(async () => ({ failed: true, publishFailures: [] })),
     costLookup: vi.fn(),
     /** The second call a run makes (inner#1696); none by default. */
     followedRun: vi.fn(),
@@ -365,7 +365,7 @@ import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
-import { handOverCell, produced, runContextOf, runTask } from "@worker/handlers/dispatch.js";
+import { handOverCell, produced, runContextOf, runTask, type TaskJobData } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
@@ -1133,9 +1133,15 @@ describe("the history rows of an N-result run add up to what it was charged (cre
   });
 });
 
+/** The cost cell 1's own ticket held when it was given up. */
+const ABANDONED = { state: "known", usd: 0.7, source: "billing" };
+
+/** Leave that ticket on every result step, whatever became of it. */
+const ticketEveryStep = (): void => {
+  for (const step of resultSteps()) step.output = { ...step.output, providerTicket: { id: "cell-ticket-1" } };
+};
+
 describe("what a cell that ends without a failed answer cost upstream", () => {
-  /** The cost cell 1's own ticket held when it was given up. */
-  const ABANDONED = { state: "known", usd: 0.7, source: "billing" };
   /** Put cell 1's own ticket on its result step, as the cell's ticket store does when its request is sent. */
   const ticketCell1 = (): void => {
     const step = resultSteps().find((s) => s.position === 1)!;
@@ -1156,7 +1162,7 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
     await pickup(job);
 
     expect((h.world.row.result?.cells as Array<Record<string, unknown>>)[1]).toMatchObject({ index: 1, status: "failed" });
-    expect(loggedCell1Costs()).toContainEqual(ABANDONED);
+    expect(loggedCell1Costs()).toEqual([ABANDONED]);
   });
 
   it("logs the cell ticket's abandoned costs when the cell ends on a throw that is not a failed answer", async () => {
@@ -1167,14 +1173,15 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
     for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
 
     expect((h.world.row.result?.cells as Array<Record<string, unknown>>)[1]).toMatchObject({ index: 1, status: "failed" });
-    expect(loggedCell1Costs()).toContainEqual(ABANDONED);
+    expect(loggedCell1Costs()).toEqual([ABANDONED]);
   });
 });
 
 describe("what a call cost upstream, logged when its vendor answers", () => {
   const MODEL = "nano-banana-2";
   /** The line of a call that answered. */
-  const line = (credits: number, cell?: number): Record<string, unknown> => ({ taskId: TASK, ...(cell !== undefined && { cell }), model: MODEL, credits, pending: [] });
+  const line = (credits: number, cell?: number): Record<string, unknown> =>
+    ({ taskId: TASK, ...(cell !== undefined && { cell }), model: MODEL, credits, costs: [{ state: "known", usd: credits, source: "billing" }] });
 
   it("logs a run of one, charged or not", async () => {
     answerCells({ 0: () => done(0, 1.5) });
@@ -1211,13 +1218,16 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(failedCosts()).toEqual([]);
   });
 
-  it("names what is still to be billed", async () => {
-    const pending: Cost = { state: "pending", lookup: { upstream: "reseller", predictionId: "late" } };
-    answerCells({ 0: () => ({ ...done(0, 0), costs: [pending] }) });
+  it.each<[string, Cost]>([
+    ["still to be billed", { state: "pending", lookup: { upstream: "reseller", predictionId: "late" } }],
+    ["never to be known", { state: "missing", reason: "the vendor named no price" }],
+    ["paid on the account's own key", { state: "known", usd: 2, source: "billing", payer: "account" }],
+  ])("names a cost %s, which its credits say nothing of", async (_what, cost) => {
+    answerCells({ 0: () => ({ ...done(0, 0), costs: [cost] }) });
 
     await pickup(jobOf(1));
 
-    expect(answeredCosts()).toEqual([{ ...line(0), pending: [pending] }]);
+    expect(answeredCosts()).toEqual([{ ...line(0), costs: [cost] }]);
   });
 
   it("logs what a call that is tried again had cost, on a run of one and on a result alike, each naming its model", async () => {
@@ -1245,6 +1255,80 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     await pickup(jobOf(2));
 
     expect(failedCosts()).toEqual([expect.objectContaining({ taskId: TASK, cell: 1, model: MODEL, costs: [expect.objectContaining({ usd: 5 })] })]);
+  });
+
+  it("names the tool's own model of a mini-tool's call its vendor failed, which its job does not", async () => {
+    answerCells({ 0: () => vendorFailure(5) });
+
+    await pickup(jobOf(1, { source: "mini_tool", toolId: "image.remove-bg", model: undefined }));
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: "bria-remove-background", costs: [{ state: "known", usd: 5, source: "billing" }] }]);
+  });
+});
+
+describe("what the calls of a run that died with its worker cost upstream", () => {
+  const MODEL = "nano-banana-2";
+  const HELD: Cost = { state: "pending", lookup: { upstream: "reseller", predictionId: "lost" } };
+  /** The queue gives the run up, its worker gone. */
+  const giveUp = async (job: Job): Promise<void> => {
+    await cleanupFailedJobNodes({} as never, { data: job.data as TaskJobData, name: "image", finishedOn: NOW }, "worker died");
+  };
+
+  it("logs a run of one its vendor had taken and not answered", async () => {
+    h.abandonedCosts.mockResolvedValueOnce([HELD] as never);
+
+    await giveUp(jobOf(1));
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [HELD] }]);
+  });
+
+  it("logs each result's call with no answer yet, none that answered or failed", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => new StillRunning(NOW + 5_000), 2: () => new StillRunning(NOW + 5_000), 3: () => vendorFailure(5) });
+    const job = jobOf(4);
+    await pickup(job);
+    h.logger.warn.mockClear();
+    ticketEveryStep();
+
+    await giveUp(job);
+
+    expect(failedCosts()).toEqual([
+      { taskId: TASK, cell: 1, model: MODEL, costs: [ABANDONED] },
+      { taskId: TASK, cell: 2, model: MODEL, costs: [ABANDONED] },
+    ]);
+  });
+
+  it.each(["runDone", "pendingRun"])("logs no call again whose answer the worker died storing (%s)", async (answer) => {
+    h.world.row.result = { [answer]: {} };
+    await giveUp(jobOf(1));
+    expect(h.failTask).toHaveBeenCalledOnce();
+    expect(h.abandonedCosts).not.toHaveBeenCalled();
+
+    freshWorld();
+    answerCells({ 0: () => new StillRunning(NOW + 5_000), 1: () => new StillRunning(NOW + 5_000) });
+    const job = jobOf(2);
+    await pickup(job);
+    ticketEveryStep();
+    const [first] = resultSteps();
+    first!.output = { ...first!.output, [answer]: {} };
+    await giveUp(job);
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [ABANDONED] }]);
+  });
+
+  it("logs nothing of a run that had ended by itself", async () => {
+    h.failTask.mockResolvedValueOnce({ failed: false, publishFailures: [] });
+
+    await giveUp(jobOf(1));
+
+    expect(h.failTask).toHaveBeenCalledOnce();
+    expect(h.abandonedCosts).not.toHaveBeenCalled();
+  });
+
+  it("ends the run's nodes though the costs cannot be read", async () => {
+    h.abandonedCosts.mockRejectedValueOnce(new Error("database gone"));
+
+    await giveUp(jobOf(1));
+
+    expect(h.logger.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: TASK }), "crash_net_costs_log_failed");
   });
 });
 
@@ -1714,6 +1798,17 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(historyRows()).toEqual([[undefined, nodeResult(0).content]]);
   });
 
+  it("logs what the second call had cost under its own model when the run dies with its worker", async () => {
+    answerCells({ 1: () => done(1, 2), 0: () => new StillRunning(NOW + 5_000) });
+    const job = panorama(1);
+    for (let i = 0; i < 6 && sent().length < 2; i++) await pickup(job);
+    ticketEveryStep();
+
+    await cleanupFailedJobNodes({} as never, { data: job.data as TaskJobData, name: "image", finishedOn: NOW }, "worker died");
+
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 0, model: REPAIR, costs: [ABANDONED] }]);
+  });
+
   it("stores both pictures turned half way round, the first as one that only feeds the second, the second laid into it", async () => {
     let held: unknown;
     answerCells({ 1: () => done(1, 1), 0: () => { held = structuredClone(h.world.steps.find((step) => step.position === 0)!.output.rollHalfWidth); return done(0, 1); } });
@@ -1743,7 +1838,7 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ model: REPAIR, displayModel: MODEL });
     expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("displayModel");
     expect(billed()).toBeNull();
-    expect(answeredCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, pending: [] }]);
+    expect(answeredCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, credits: 2, costs: [{ state: "known", usd: 2, source: "billing" }] }]);
     expect(failedCosts()).toEqual([expect.objectContaining({ taskId: TASK, cell: 0, model: REPAIR })]);
   });
 

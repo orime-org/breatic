@@ -312,7 +312,7 @@ export function produced(
   const drafted = draftRef === undefined ? {} : { draftRef };
   const { credits, pending } = pricedCosts(taskId, done.costs);
   // Said as the vendor answers, so however the run ends what it cost is known beside what the task was charged.
-  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, pending }, "model_run_answered");
+  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, costs: done.costs }, "model_run_answered");
   const produce: RunProduce = {
     result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     credits,
@@ -2228,6 +2228,28 @@ async function logFailedRunCosts(call: { taskId: string; cell?: number; model: s
   // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
   if (settles && !(thrown instanceof MediaRunFailed)) costs.push(...(await abandonedCosts(call.taskId, call.cell)));
   if (costs.length > 0) logger.warn({ ...call, costs }, "failed_run_costs");
+}
+
+/**
+ * Log what the calls of a run cost upstream that ended without its own job (its worker died): each one no vendor had
+ * answered, under the model it went out on. One that answered was logged then, and a failed step as it failed.
+ * @param data - The run's job.
+ * @param result - The task's result as its row holds it.
+ * @throws {Error} When a step or a ticket cannot be read.
+ */
+export async function logLostRunCosts(data: TaskJobData, result: unknown): Promise<void> {
+  const { taskId, params } = data;
+  const ran = modelRunIn(data);
+  if (runDoneOf(result) === null && pendingRunOf(result) === null) await logFailedRunCosts({ taskId, model: ran?.model }, undefined, true);
+  const steps = (await upstreamStepRepo.listSteps(taskId)).filter((step) => step.output.type === RESULT_STEP);
+  // A run of two calls has a step for each, the second on a model of its own (inner#1696).
+  const twoCalls = steps.some((step) => (step.output as CellOutput).intermediate === true);
+  const followed = twoCalls && ran !== undefined ? followedRunOf(ran.modality, ran.model, params) : undefined;
+  for (const step of steps) {
+    const { runDone, pendingRun, intermediate } = step.output as CellOutput;
+    if (step.status === "failed" || runDone !== undefined || pendingRun !== undefined) continue;
+    await logFailedRunCosts({ taskId, cell: step.position, model: intermediate === true ? ran?.model : (followed ?? ran)?.model }, undefined, true);
+  }
 }
 
 /**
