@@ -233,14 +233,14 @@ describe("/probe", () => {
 
   it("lays a repaired picture into the one it was repaired from, at that one's size, and rolls the two back", async () => {
     /**
-     * Encode a plain picture.
-     * @param grey - Its colour.
+     * Encode a grey picture.
      * @param size - Its pixel size.
+     * @param drawn - What is drawn on it.
      * @returns The PNG.
      */
-    const plain = (grey: string, size: string): Buffer => {
-      const path = join(dir, `plain-${size}.png`);
-      execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", `color=c=${grey}:s=${size}`, "-frames:v", "1", path]);
+    const grey = (size: string, drawn = "null"): Buffer => {
+      const path = join(dir, `grey-${size}.png`);
+      execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", `color=c=0x787878:s=${size},${drawn}`, "-frames:v", "1", path]);
       return readFileSync(path);
     };
     /**
@@ -252,7 +252,7 @@ describe("/probe", () => {
       const pixels = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "png_pipe", "-i", "-", "-vf", "scale=400:200", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: png });
       return [0, 200, 399].map((x) => pixels[(100 * 400 + x) * 3]);
     };
-    const [repaired, kept] = [plain("0x787878", "200x100"), plain("0x646464", "400x200")];
+    const [repaired, kept] = [grey("200x100", "drawbox=x=96:w=8:color=black:t=fill"), grey("400x200")];
     const parts: Buffer[] = [];
     const store = await listen((request, response) => {
       request.on("data", (part: Buffer) => parts.push(part)).on("end", () => response.end());
@@ -264,9 +264,9 @@ describe("/probe", () => {
 
     expect(answer.upright).toEqual({ state: "written" });
     expect(answer.report.streams[0]).toMatchObject({ width: 400, height: 200 });
-    // Rolled back, the repaired strip is at the two edges and the picture kept is the front.
-    expect(across(Buffer.concat(parts))).toEqual([across(repaired)[0], across(kept)[0], across(repaired)[0]]);
-    expect(across(repaired)[0]).not.toBe(across(kept)[0]);
+    // Rolled back, what the repair drew at the back is at the two edges and the picture kept is the front.
+    expect(across(Buffer.concat(parts))).toEqual([across(repaired)[1], across(kept)[1], across(repaired)[1]]);
+    expect(across(repaired)[1]).not.toBe(across(kept)[1]);
   });
 
   it("answers 200 with an empty report for a file nothing can read", async () => {
