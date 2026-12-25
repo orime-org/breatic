@@ -44,15 +44,18 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
   return (
     <div data-testid='local-step' className='mt-[0.85em] flex items-start gap-2 text-xs text-muted-foreground'>
       <Icon className='mt-0.5 size-3.5 shrink-0' aria-hidden='true' />
-      <span dir='auto' className='line-clamp-3 min-w-0 break-words'>
-        {withNames(t, step.key, { ...step.params, ...(landed === undefined ? {} : { space: space?.name ?? t('chat.local.goneSpace') }) })}
-      </span>
-      {total === null ? null : <CreditLine text={total} testId='local-step-cost' className='shrink-0' />}
-      {space === undefined ? null : (
-        <Button type='button' variant='link' size={null} className='shrink-0 text-xs font-medium text-foreground underline underline-offset-2' onClick={show}>
-          {t('chat.local.show')}
-        </Button>
-      )}
+      {/* What it cost and the way there move to a line of their own when the words need the width. */}
+      <div className='flex min-w-0 flex-wrap items-start gap-x-2 gap-y-0.5'>
+        <span dir='auto' className='line-clamp-3 min-w-0 break-words'>
+          {withNames(t, step.key, { ...step.params, ...(landed === undefined ? {} : { space: space?.name ?? t('chat.local.goneSpace') }) })}
+        </span>
+        {total === null ? null : <CreditLine text={total} testId='local-step-cost' className='shrink-0' />}
+        {space === undefined ? null : (
+          <Button type='button' variant='link' size={null} className='shrink-0 text-xs font-medium text-foreground underline underline-offset-2' onClick={show}>
+            {t('chat.local.show')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
