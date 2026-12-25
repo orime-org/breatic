@@ -41,7 +41,7 @@ if (kind === "claude") {
     const replay = (text) => text.replaceAll("11111111-1111-4111-8111-111111111111", message.uuid);
     if (!first) {
       say({ type: "user", isReplay: true, uuid: message.uuid, message: message.message });
-      say({ type: "assistant", message: { id: "m2", content: [{ type: "tool_use", id: "t9", name: "mcp__partner__echo", input: {} }, { type: "tool_use", id: "t10", name: "Grep", input: { pattern: "cat" } }] } });
+      say({ type: "assistant", message: { id: "m2", content: [{ type: "tool_use", id: "t9", name: "mcp__partner__echo", input: {} }, { type: "tool_use", id: "t8", name: "ToolSearch", input: { query: "select:mcp__partner__echo" } }, { type: "tool_use", id: "t10", name: "Grep", input: { pattern: "cat" } }] } });
       say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t9", content: "x" }, { type: "tool_result", tool_use_id: "t10", content: [{ type: "text", text: "a" }, { type: "text", text: "b" }], is_error: true }] } });
       return say({ type: "result", is_error: false, result: "" });
     }

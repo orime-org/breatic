@@ -89,8 +89,8 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
   const said = lastWords(child);
   /** The messages told to it that it has not read yet. */
   const unread = new Set<string>();
-  /** Our tools' uses, which the tool server tells of. */
-  const own = new Set<string>();
+  /** The uses that are not told: our tools', which the tool server tells of, and its looking tools up. */
+  const untold = new Set<string>();
   let started = false;
   let over = false;
   let message = "";
@@ -142,10 +142,11 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     const parts = Array.isArray(line.message?.content) ? line.message.content : [];
     for (const part of parts) {
       if (part.type === "tool_use" && part.id && part.name) {
-        if (part.name.startsWith(`mcp__${turn.name}__`)) own.add(part.id);
+        // Looking up how one of its tools is called is no work of its own.
+        if (part.name.startsWith(`mcp__${turn.name}__`) || part.name === "ToolSearch") untold.add(part.id);
         else on.event({ kind: "tool", id: part.id, tool: TOOLS[part.name] ?? "other", detail: detailOf(turn.cwd, part.name, part.input ?? {}) });
       }
-      if (part.type === "tool_result" && part.tool_use_id && !own.has(part.tool_use_id)) {
+      if (part.type === "tool_result" && part.tool_use_id && !untold.has(part.tool_use_id)) {
         const output = typeof part.content === "string" ? part.content : (part.content ?? []).map((one) => one.text ?? "").join("");
         on.event(toolEnd(part.tool_use_id, output, part.is_error === true));
       }
