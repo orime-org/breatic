@@ -1,0 +1,114 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A Project's folder on this computer and the files that go into it
+ * (inner#2487, design 4.7 and 4.9). The page never names a path: a folder is
+ * the default one or picked in the system's dialog, and a file its program
+ * names has to lie in the folder once links are followed.
+ */
+
+import { createHash, randomUUID } from "node:crypto";
+import { constants, createReadStream, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { copyFile, cp, mkdir, rename, stat } from "node:fs/promises";
+import { join, parse, resolve } from "node:path";
+import { under } from "@desktop/main/local-agents/limits.js";
+
+/** Where the files the user gives are kept in the folder. */
+const GIVEN = join("assets", "originals");
+
+/**
+ * A name as every system takes it for a folder.
+ * @param name - The Project's name.
+ * @returns The folder's name.
+ */
+function folderName(name: string): string {
+  // eslint-disable-next-line no-control-regex -- control characters are among what a folder cannot be called
+  const safe = [...name.replace(/[\u0000-\u001f/\\:*?"<>|]/g, "-").replace(/^[. ]+/, "")].slice(0, 60).join("").replace(/[. ]+$/, "");
+  // Windows keeps these names for devices, whatever follows a dot.
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe) ? `-${safe}` : safe || "Project";
+}
+
+/**
+ * Make the folder a Project gets by itself: under the app's name in the user's
+ * home folder, with a number when the name is taken.
+ * @param home - The home folder.
+ * @param productName - The app's name.
+ * @param projectName - The Project's name.
+ * @returns The folder.
+ */
+export function makeDefaultFolder(home: string, productName: string, projectName: string): string {
+  const parent = join(home, folderName(productName));
+  mkdirSync(parent, { recursive: true });
+  const name = folderName(projectName);
+  for (let n = 1; ; n++) {
+    const path = join(parent, n === 1 ? name : `${name} ${n}`);
+    if (existsSync(path)) continue;
+    mkdirSync(path);
+    return path;
+  }
+}
+
+/**
+ * A path with its links followed and its name as the disk has it.
+ * @param path - The path.
+ * @returns The real path; null when nothing is there.
+ */
+function real(path: string): string | null {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a folder the user picked can be a Project's: an Agent may do
+ * anything in it, so not the home folder nor anything that holds it.
+ * @param path - The folder.
+ * @param home - The home folder.
+ * @returns True when it can.
+ */
+export function isUsableFolder(path: string, home: string): boolean {
+  const folder = real(path);
+  return folder !== null && statSync(folder).isDirectory() && !under(real(home) ?? home, folder);
+}
+
+/**
+ * A file in a Project's folder, as its program names it.
+ * @param folder - The Project's folder.
+ * @param path - The path, from the folder or in full.
+ * @returns The file's real path; null when it is not a file in the folder.
+ */
+export function fileInside(folder: string, path: string): string | null {
+  const [root, file] = [real(folder), real(resolve(folder, path))];
+  return root && file && under(file, root) && statSync(file).isFile() ? file : null;
+}
+
+/**
+ * Keep a file or folder the user gave in the Project's folder, named after
+ * what is in it so the same file is kept once; a folder is told apart by where
+ * it was and when it changed. On a disk that can, the copy shares the
+ * original's space.
+ * @param folder - The Project's folder.
+ * @param name - What it is called.
+ * @param from - Where it is.
+ * @returns Where it is kept.
+ */
+export async function takeFile(folder: string, name: string, from: string): Promise<string> {
+  if (under(from, folder)) return from;
+  const hash = createHash("sha256");
+  const info = await stat(from);
+  if (info.isDirectory()) hash.update(`${from}\n${info.mtimeMs}`);
+  else for await (const chunk of createReadStream(from)) hash.update(chunk as Buffer);
+  const { name: stem, ext } = parse(folderName(name));
+  const path = join(folder, GIVEN, `${stem}-${hash.digest("hex").slice(0, 8)}${ext}`);
+  if (existsSync(path)) return path;
+  await mkdir(join(folder, GIVEN), { recursive: true });
+  // Written under another name first, so a copy cut short is never taken for the file.
+  const part = join(folder, GIVEN, `.${randomUUID()}`);
+  if (info.isDirectory()) await cp(from, part, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  else await copyFile(from, part, constants.COPYFILE_FICLONE);
+  await rename(part, path);
+  return path;
+}

@@ -1,0 +1,111 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/** A Project's folder on this computer and the files that go into it (inner#2487, design 4.7 and 4.9). */
+
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, parse } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fileInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
+
+let base = "";
+let project = "";
+beforeEach(() => {
+  base = realpathSync(mkdtempSync(join(tmpdir(), "folders-")));
+  project = join(base, "Film");
+  mkdirSync(project);
+  writeFileSync(join(project, "cat.png"), "cat");
+  writeFileSync(join(base, "secret.txt"), "secret");
+});
+afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+describe("the folder a Project gets by itself", () => {
+  it("lies in the home folder under the app's name and carries the Project's name", () => {
+    expect(makeDefaultFolder(base, "Partner", "My film")).toBe(join(base, "Partner", "My film"));
+    expect(readdirSync(join(base, "Partner"))).toEqual(["My film"]);
+  });
+
+  it("gets a number when another folder has the name", () => {
+    makeDefaultFolder(base, "Partner", "My film");
+    expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 2");
+    expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 3");
+  });
+
+  it.each([
+    ["a/b\\c: d?", "a-b-c- d-"],
+    ["../../etc", "-..-etc"],
+    ["..", "Project"],
+    ["  . ", "Project"],
+    ["CON", "-CON"],
+    ["nul.txt", "-nul.txt"],
+    ["\u98de\u5929\u732b", "\u98de\u5929\u732b"],
+    ["x".repeat(300), "x".repeat(60)],
+  ])("turns the name %j into one every system takes", (name, folder) => {
+    const made = makeDefaultFolder(base, "Partner", name);
+    expect(basename(made)).toBe(folder);
+    expect(parse(made).dir).toBe(join(base, "Partner"));
+  });
+});
+
+describe("a folder the user picks", () => {
+  it("may be any folder but the system's root, the home folder and what holds it", () => {
+    expect(isUsableFolder(project, base)).toBe(true);
+    for (const path of [base, parse(base).root, parse(base).dir]) expect(isUsableFolder(path, base)).toBe(false);
+  });
+
+  it("is judged by where a link leads", () => {
+    symlinkSync(base, join(project, "home"), "junction");
+    expect(isUsableFolder(join(project, "home"), base)).toBe(false);
+  });
+
+  it("has to be there and be a folder", () => {
+    expect(isUsableFolder(join(base, "gone"), base)).toBe(false);
+    expect(isUsableFolder(join(base, "secret.txt"), base)).toBe(false);
+  });
+});
+
+describe("a file the program names for upload", () => {
+  it("is found by its path in the folder or its full path", () => {
+    expect(fileInside(project, "cat.png")).toBe(join(project, "cat.png"));
+    expect(fileInside(project, join(project, "cat.png"))).toBe(join(project, "cat.png"));
+  });
+
+  it("is refused outside the folder, however it is named", () => {
+    symlinkSync(join(base, "secret.txt"), join(project, "link.txt"));
+    mkdirSync(join(base, "Film 2"));
+    writeFileSync(join(base, "Film 2", "x.png"), "x");
+    for (const path of ["../secret.txt", join(base, "secret.txt"), "link.txt", "../Film 2/x.png"]) expect(fileInside(project, path)).toBeNull();
+  });
+
+  it("is refused when it is missing or is a folder", () => {
+    mkdirSync(join(project, "sub"));
+    for (const path of ["gone.png", "sub", "", "."]) expect(fileInside(project, path)).toBeNull();
+  });
+});
+
+describe("a file the user gives", () => {
+  it("is copied into assets/originals under its name and what is in it, once", async () => {
+    const first = await takeFile(project, "secret.txt", join(base, "secret.txt"));
+    expect(first).toMatch(/assets[/\\]originals[/\\]secret-[0-9a-f]{8}\.txt$/);
+    expect(readFileSync(first, "utf8")).toBe("secret");
+    expect(await takeFile(project, "secret.txt", join(base, "secret.txt"))).toBe(first);
+    expect(readdirSync(join(project, "assets", "originals"))).toHaveLength(1);
+  });
+
+  it("stays where it is when it already lies in the folder", async () => {
+    expect(await takeFile(project, "cat.png", join(project, "cat.png"))).toBe(join(project, "cat.png"));
+  });
+
+  it("cannot name its way out of the folder", async () => {
+    const path = await takeFile(project, "../../out.txt", join(base, "secret.txt"));
+    expect(parse(path).dir).toBe(join(project, "assets", "originals"));
+  });
+
+  it("may be a folder", async () => {
+    mkdirSync(join(base, "shots"));
+    writeFileSync(join(base, "shots", "1.png"), "1");
+    const path = await takeFile(project, "shots", join(base, "shots"));
+    expect(readFileSync(join(path, "1.png"), "utf8")).toBe("1");
+  });
+});

@@ -1,0 +1,78 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * What a local Agent's program can reach (inner#2487, design 4.6): the network,
+ * and of the user's own files only the Project's folder.
+ */
+
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { claudeLimits, codexLimits, codexPaths } from "@desktop/main/local-agents/limits.js";
+
+let home = "";
+afterEach(() => {
+  if (home) rmSync(home, { recursive: true, force: true });
+  home = "";
+});
+
+/**
+ * A home folder with a Project's folder in it.
+ * @param extra - How many more files lie in it.
+ * @returns The Project's folder.
+ */
+function homeWith(extra: number): string {
+  home = realpathSync(mkdtempSync(join(tmpdir(), "limits-home-")));
+  for (const dir of ["Desktop", ".ssh", "app/film", "app/other"]) mkdirSync(join(home, dir), { recursive: true });
+  for (let i = 0; i < extra; i++) writeFileSync(join(home, `file ${i}`), "");
+  return join(home, "app", "film");
+}
+
+describe.skipIf(process.platform === "win32")("what the commands of Codex can touch", () => {
+  it("is the Project's folder, and nothing beside the way to it", () => {
+    const paths = codexPaths(homeWith(0), home);
+    expect(paths).toMatchObject({ ":workspace_roots": "write", [join(home, "app/other")]: "deny", [join(home, "Desktop")]: "deny", [join(home, ".ssh")]: "deny" });
+    for (const open of [home, join(home, "app"), join(home, "app/film")]) expect(paths).not.toHaveProperty([open]);
+  });
+
+  it("closes a very full home folder as one", () => {
+    expect(codexPaths(homeWith(301), home)).toMatchObject({ [home]: "deny", ":workspace_roots": "write" });
+  });
+
+  it("takes the signs of a pattern in a name for what they are", () => {
+    const project = homeWith(0);
+    mkdirSync(join(home, "a [1]"));
+    expect(codexPaths(project, home)).toMatchObject({ [join(home, "a [[]1[]]")]: "deny", [join(home, "a [[]1[]]/**")]: "deny" });
+  });
+});
+
+describe("Codex", () => {
+  it("is started with a permission profile named after the build, with the network on", () => {
+    const args = codexLimits("partner", homeWith(0));
+    expect(args).toContain('default_permissions="partner"');
+    expect(args).toContain('permissions.partner.extends=":workspace"');
+    expect(args).toContain("permissions.partner.network.enabled=true");
+  });
+});
+
+describe("Claude Code", () => {
+  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(platform)) as Record<string, Record<string, unknown>>;
+
+  it("keeps its file tools to the folder on every system, and asks nobody about commands or the web", () => {
+    for (const platform of ["darwin", "linux", "win32"] as const) {
+      expect(limits(platform)["permissions"]).toMatchObject({ blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true });
+      expect(limits(platform)["permissions"]?.["allow"]).toEqual(expect.arrayContaining(["Bash", "WebSearch", "WebFetch"]));
+    }
+  });
+
+  it("runs commands in its sandbox, which they cannot ask to leave; Windows has none", () => {
+    expect(limits("darwin")["sandbox"]).toMatchObject({ enabled: true, allowUnsandboxedCommands: false, network: { allowedDomains: ["*"] } });
+    expect(limits("win32")).not.toHaveProperty("sandbox");
+  });
+
+  it("does not start on Linux without the packages its sandbox needs", () => {
+    expect(limits("linux")["sandbox"]).toMatchObject({ failIfUnavailable: true });
+  });
+});
