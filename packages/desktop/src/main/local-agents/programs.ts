@@ -387,7 +387,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
       });
       return [
         ...(Object.keys(MAKERS) as Maker[]).map((id) => ({ id, name: MAKERS[id].name, tried: true, found: onPath(id) !== null })),
-        ...others.map((one) => ({ id: one.id, name: one.name, tried: false, found: launchOf(one) !== null })).sort((a, b) => a.name.localeCompare(b.name, "en")),
+        ...others.map((one) => ({ id: one.id, name: one.name, tried: one.id === "opencode", found: launchOf(one) !== null })).sort((a, b) => a.name.localeCompare(b.name, "en")),
       ];
     },
     state: async (id) => {
