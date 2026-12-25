@@ -43,12 +43,13 @@ export function LocalAskCard({ ask, conversationId }: { ask: ChatLocalAsk; conve
     <div data-testid='local-ask' className='mx-[var(--space-5)] mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover p-3 text-xs'>
       <span className='font-medium'>{t('chat.local.ask.heading')}</span>
       <code dir='auto' className='max-h-24 overflow-hidden break-all rounded-chrome-sm bg-muted px-2 py-1'>{ask.title}</code>
-      <div className='flex flex-wrap gap-2'>
+      <div className='flex flex-wrap gap-1.5'>
         {ask.options.map((option, at) => (
           <Button
             key={option}
             type='button'
             size='sm'
+            className='px-2'
             variant={at === 0 ? 'default' : 'outline'}
             loading={sent === option}
             disabled={sent !== null}

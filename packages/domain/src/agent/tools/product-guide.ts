@@ -960,8 +960,8 @@ export function renderProductGuide(): string {
       "project's folder, made by itself for each project: click it for " +
       `${quoted(t("chat.local.openFolder"))} and ${quoted(t("chat.local.changeFolder"))}. The Agent reads and writes ` +
       "freely inside that folder. Files outside it are out of its reach until the user gives them: the plus sign of the " +
-      "message box copies them into the folder. With some programs a card above the message box says " +
-      `${quoted(t("chat.local.ask.heading"))} instead, with ${quoted(t("chat.local.ask.once"))}, ` +
+      "message box copies them into the folder. Some programs ask instead, for a file outside the folder or a command: a card above the message box says " +
+      `${quoted(t("chat.local.ask.heading"))}, with ${quoted(t("chat.local.ask.once"))}, ` +
       `${quoted(t("chat.local.ask.always"))} where the program supports it, and ${quoted(t("chat.local.ask.deny"))}. The ` +
       "message box shows the program's name where an online Agent has its model picker, on the Agent's own computer; click " +
       `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,

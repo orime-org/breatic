@@ -717,7 +717,7 @@
       "chooseProgram": "Programm wählen",
       "itsProgram": "Das ausführende Programm",
       "ask": {
-        "heading": "Er möchte etwas außerhalb des Projektordners verwenden",
+        "heading": "Hierfür braucht er deine Erlaubnis",
         "once": "Einmal erlauben",
         "always": "Immer erlauben",
         "deny": "Nicht erlauben"

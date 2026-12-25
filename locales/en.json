@@ -717,7 +717,7 @@
       "chooseProgram": "Choose a program",
       "itsProgram": "The program that runs it",
       "ask": {
-        "heading": "It wants to use something outside the project folder",
+        "heading": "It needs your OK to do this",
         "once": "Allow once",
         "always": "Always allow",
         "deny": "Don’t allow"

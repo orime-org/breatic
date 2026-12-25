@@ -717,7 +717,7 @@
       "chooseProgram": "选择程序",
       "itsProgram": "运行它的程序",
       "ask": {
-        "heading": "它想用项目文件夹外面的东西",
+        "heading": "这一步要你同意",
         "once": "允许一次",
         "always": "一直允许",
         "deny": "不允许"

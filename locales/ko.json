@@ -717,7 +717,7 @@
       "chooseProgram": "프로그램 선택",
       "itsProgram": "실행 중인 프로그램",
       "ask": {
-        "heading": "프로젝트 폴더 밖에 있는 것을 사용하려고 합니다",
+        "heading": "이 작업을 하려면 허용이 필요합니다",
         "once": "한 번 허용",
         "always": "항상 허용",
         "deny": "허용 안 함"

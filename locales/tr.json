@@ -717,7 +717,7 @@
       "chooseProgram": "Program seç",
       "itsProgram": "Onu çalıştıran program",
       "ask": {
-        "heading": "Proje klasörü dışındaki bir şeyi kullanmak istiyor",
+        "heading": "Bunun için izniniz gerekiyor",
         "once": "Bir kez izin ver",
         "always": "Her zaman izin ver",
         "deny": "İzin verme"

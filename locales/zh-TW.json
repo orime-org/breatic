@@ -717,7 +717,7 @@
       "chooseProgram": "選擇程式",
       "itsProgram": "執行它的程式",
       "ask": {
-        "heading": "它想用專案資料夾外面的東西",
+        "heading": "這一步需要你同意",
         "once": "允許一次",
         "always": "一律允許",
         "deny": "不允許"

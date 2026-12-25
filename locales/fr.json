@@ -717,7 +717,7 @@
       "chooseProgram": "Choisir un programme",
       "itsProgram": "Le programme qui l’exécute",
       "ask": {
-        "heading": "Il veut utiliser un élément hors du dossier du projet",
+        "heading": "Il a besoin de votre accord pour faire cela",
         "once": "Autoriser une fois",
         "always": "Toujours autoriser",
         "deny": "Ne pas autoriser"

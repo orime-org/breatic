@@ -717,7 +717,7 @@
       "chooseProgram": "Escolher programa",
       "itsProgram": "O programa que o executa",
       "ask": {
-        "heading": "Ele quer usar algo fora da pasta do projeto",
+        "heading": "Ele precisa da sua permissão para isto",
         "once": "Permitir uma vez",
         "always": "Permitir sempre",
         "deny": "Não permitir"
