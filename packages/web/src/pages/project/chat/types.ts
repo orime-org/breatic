@@ -191,8 +191,8 @@ export interface ChatMessage {
   local?: true;
   /** What its program asks and waits on. */
   localAsks?: ChatLocalAsk[];
-  /** Why a local run stopped by itself, and the program's own words: `client_gone` is a client that quit or lost its network. */
-  localEnding?: { reason: LocalFailureReason | 'client_gone'; said?: string };
+  /** Why a local run stopped by itself, the program's own words and its name: `client_gone` is a client that quit or lost its network. */
+  localEnding?: { reason: LocalFailureReason | 'client_gone'; said?: string; program?: string };
   /** What the user attached to this message, in order. Absent when nothing. */
   attachments?: ChatAttachedChip[];
   /**

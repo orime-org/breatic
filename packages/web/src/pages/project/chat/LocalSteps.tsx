@@ -77,7 +77,7 @@ const REMEDIES = {
  * @param root0.ending - Why it stopped.
  * @returns The card.
  */
-export function LocalEnding({ ending: { reason, said } }: { ending: NonNullable<ChatMessage['localEnding']> }): React.JSX.Element {
+export function LocalEnding({ ending: { reason, said, program } }: { ending: NonNullable<ChatMessage['localEnding']> }): React.JSX.Element {
   const t = useTranslation();
   const home = React.useContext(LocalHomeContext);
   const [settings, setSettings] = React.useState(false);
@@ -85,7 +85,7 @@ export function LocalEnding({ ending: { reason, said } }: { ending: NonNullable<
   return (
     <div data-testid='local-ending' data-reason={reason} className='mt-[0.85em] flex flex-col items-start gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5 text-xs'>
       <span className='min-w-0 break-words'>
-        {withNames(t, `chat.local.ending.${reason}`, { name: home?.program?.name ?? t('chat.local.itsProgram') })}
+        {withNames(t, `chat.local.ending.${reason}`, { name: program ?? t('chat.local.itsProgram') })}
       </span>
       {said === undefined ? null : <span dir='auto' className='line-clamp-3 min-w-0 break-words text-muted-foreground'>{said}</span>}
       {remedy === null || home?.here !== true ? null : (

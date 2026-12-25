@@ -139,11 +139,17 @@ const KEY_REFUSALS: ReadonlySet<string> = new Set(ACCOUNT_KEY_FAILURE_REASONS);
  * @returns The stored part.
  */
 function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> {
-  const { reason, upstream, keyReason, keyOwner, said } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown };
+  const { reason, upstream, keyReason, keyOwner, said, program } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown; program?: unknown };
   if (typeof reason !== "string" || !STORED_FAILURE_REASONS.has(reason)) return { type: "failed" };
   const kept = { type: "failed", reason } as Extract<MessagePart, { type: "failed" }>;
   if (reason === "too_long" || reason === "shutdown") return kept;
-  if (SAID_WITH.has(reason)) return { ...kept, ...(typeof said === "string" && said !== "" ? { said } : {}) };
+  if (SAID_WITH.has(reason)) {
+    return {
+      ...kept,
+      ...(typeof said === "string" && said !== "" ? { said } : {}),
+      ...(typeof program === "string" && program !== "" ? { program } : {}),
+    };
+  }
   return {
     ...kept,
     ...(typeof upstream === "string" && upstream !== "" ? { upstream } : {}),

@@ -159,9 +159,9 @@ function lastFrames(ending: LocalEnding): UIMessageChunk[] {
     case "lost":
       return [{ type: INTERRUPTED_DATA_PART, data: { reason: "client_gone" } }, { type: "finish" }];
     case "failed": {
-      const { reason, said } = ending;
+      const { reason, said, program } = ending;
       return [
-        { type: FAILED_DATA_PART, data: { reason, ...(said === undefined ? {} : { said }) } },
+        { type: FAILED_DATA_PART, data: { reason, ...(said === undefined ? {} : { said }), ...(program === undefined ? {} : { program }) } },
         { type: "error", errorText: "The local Agent could not go on." },
       ];
     }

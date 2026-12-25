@@ -100,7 +100,7 @@ describe('what its program asks', () => {
 
 describe('why it stopped', () => {
   it('keeps the reason the client gave and the program\'s words', () => {
-    expect(view([{ type: 'data-failed', data: { reason: 'local_quota', said: 'limit reached' } }]).localEnding).toEqual({ reason: 'local_quota', said: 'limit reached' });
+    expect(view([{ type: 'data-failed', data: { reason: 'local_quota', said: 'limit reached', program: 'Codex' } }]).localEnding).toEqual({ reason: 'local_quota', said: 'limit reached', program: 'Codex' });
   });
 
   it('tells a client that went away from a user who pressed stop', () => {

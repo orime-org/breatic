@@ -46,7 +46,8 @@ export type LocalRunEvent =
   /** It gave the call up. */
   | { kind: "call_gone"; id: string }
   | { kind: "done" }
-  | { kind: "failed"; reason: LocalFailureReason; said: string };
+  /** `program` is the name of the program that ran it, if one was chosen. */
+  | { kind: "failed"; reason: LocalFailureReason; said: string; program?: string };
 
 /** A program that can run local Agents. */
 export interface DesktopAgentProgram {

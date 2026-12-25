@@ -96,6 +96,7 @@ export function createRuns(deps: RunsDeps): Runs {
     const run: Run = { folder, asks: new Map(), calls: new Map() };
     if (runs.size === 0) deps.keepAwake(true);
     runs.set(runId, run);
+    const program = deps.store.program();
     /**
      * Tell the page what the run does, until it is over.
      * @param event - What it does.
@@ -103,10 +104,9 @@ export function createRuns(deps: RunsDeps): Runs {
     const emit = (event: LocalRunEvent): void => {
       if (runs.get(runId) !== run) return;
       if (event.kind === "done" || event.kind === "failed") over(runId, run);
-      deps.emit(runId, event);
+      deps.emit(runId, event.kind === "failed" && program ? { ...event, program: program.name } : event);
     };
 
-    const program = deps.store.program();
     if (!existsSync(folder)) {
       emit(failed("local_folder_missing", folder));
       return { hears: false };

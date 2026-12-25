@@ -406,10 +406,10 @@ describe("a run that cannot go on", () => {
       const waiting = crypto.randomUUID();
       await send(app, who, { id: waiting });
       await frames(app, who.cookie, runId, 1, prose("a", "Half"));
-      expect((await finish(app, who.cookie, runId, { exit: "failed", reason, said: "the program's words" })).status).toBe(200);
+      expect((await finish(app, who.cookie, runId, { exit: "failed", reason, said: "the program's words", program: "Codex" })).status).toBe(200);
       expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([
         { type: "text", text: "Half" },
-        { type: "failed", reason, said: "the program's words" },
+        { type: "failed", reason, said: "the program's words", program: "Codex" },
       ]);
       expect(await listIds(keysOf(who.conversationId).queue)).toEqual([waiting]);
     },

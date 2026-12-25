@@ -138,6 +138,8 @@ export const localRunFinishSchema = z.discriminatedUnion("exit", [
     reason: z.enum(LOCAL_FAILURE_REASONS),
     /** The program's own words. */
     said: z.string().max(2000).optional(),
+    /** The program's name: another may be chosen by the time this is read. */
+    program: z.string().max(200).optional(),
   }),
 ]);
 

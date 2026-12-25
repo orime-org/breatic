@@ -280,7 +280,7 @@ describe("a run", () => {
     script = "signed-out";
     events = [];
     await begin();
-    expect(await heard("failed")).toMatchObject({ reason: "local_signed_out" });
+    expect(await heard("failed")).toMatchObject({ reason: "local_signed_out", program: "Other" });
     expect(signedOut).toHaveBeenCalledWith("other");
     rmSync(join(home, "Partner", "Film"), { recursive: true });
     events = [];

@@ -236,8 +236,8 @@ describe('ending', () => {
   it('passes on why the program failed', async () => {
     const { deps, endings } = world();
     const run = begin(deps);
-    await hear(run, { kind: 'failed', reason: 'local_quota', said: 'limit reached' });
-    expect(endings).toEqual([{ exit: 'failed', reason: 'local_quota', said: 'limit reached' }]);
+    await hear(run, { kind: 'failed', reason: 'local_quota', said: 'limit reached', program: 'Codex' });
+    expect(endings).toEqual([{ exit: 'failed', reason: 'local_quota', said: 'limit reached', program: 'Codex' }]);
   });
 
   it('stops the program when the user stopped the run', async () => {

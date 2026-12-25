@@ -156,8 +156,8 @@ describe('why it stopped', () => {
   });
 
   it('opens the settings to sign in or switch', async () => {
-    draw(<LocalEnding ending={{ reason: 'local_signed_out' }} />);
-    expect(screen.getByTestId('local-ending')).toHaveTextContent('Claude Code is not signed in');
+    draw(<LocalEnding ending={{ reason: 'local_signed_out', program: 'Codex' }} />);
+    expect(screen.getByTestId('local-ending')).toHaveTextContent('Codex is not signed in');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByTestId('local-agents-dialog')).toBeInTheDocument();
   });

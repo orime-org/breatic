@@ -80,7 +80,7 @@ interface TurnEndingProps {
  */
 export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTranslation>, keys: ReturnType<typeof useKeyFailureWords>): string {
   const { callFailure, localEnding } = message;
-  if (localEnding !== undefined) return t(`chat.local.ending.${localEnding.reason}`, { name: t('chat.local.itsProgram') });
+  if (localEnding !== undefined) return t(`chat.local.ending.${localEnding.reason}`, { name: localEnding.program ?? t('chat.local.itsProgram') });
   // Refused content has a sentence of its own here: the turn is also gone from what the Agent reads (inner#2472).
   if (callFailure?.reason === 'content_blocked') return t('chat.error.turnContentBlocked', { said: callFailure.said === undefined ? 'none' : isolate(callFailure.said, getLocale()) });
   // A turn on the payer's own key says which upstream and whose key failed (inner#1953), as a node's task does.

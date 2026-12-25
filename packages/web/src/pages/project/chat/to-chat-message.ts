@@ -647,9 +647,9 @@ export function toChatMessage(
       // A turn whose request could not be made to fit (inner#1567).
       if ((part as { data?: { reason?: unknown } | null }).data?.reason === 'too_long') tooLong = true;
       callFailure = readCallFailure((part as { data?: unknown }).data);
-      const { reason, said } = ((part as { data?: { reason?: unknown; said?: unknown } | null }).data ?? {});
+      const { reason, said, program } = ((part as { data?: { reason?: unknown; said?: unknown; program?: unknown } | null }).data ?? {});
       const known = LOCAL_FAILURE_REASONS.find((one) => one === reason);
-      if (known !== undefined) localEnding = { reason: known, ...(typeof said === 'string' ? { said } : {}) };
+      if (known !== undefined) localEnding = { reason: known, ...(typeof said === 'string' ? { said } : {}), ...(typeof program === 'string' ? { program } : {}) };
     }
     else if (part.type === TRUNCATED_DATA_PART) truncated = true;
     else if (part.type === BLOCKED_DATA_PART) blocked = true;

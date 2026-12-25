@@ -371,7 +371,7 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
           void done();
           break;
         case 'failed':
-          end({ exit: 'failed', reason: event.reason, said: event.said });
+          end({ exit: 'failed', reason: event.reason, said: event.said, ...(event.program === undefined ? {} : { program: event.program }) });
           break;
         default:
           show(frames.of(event));

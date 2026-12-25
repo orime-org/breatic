@@ -30,7 +30,7 @@ export type LocalEnding =
   | { exit: "completed" | "stopped" }
   /** Its client went away without ending it. */
   | { exit: "lost" }
-  | { exit: "failed"; reason: LocalFailureReason; said?: string };
+  | { exit: "failed"; reason: LocalFailureReason; said?: string; program?: string };
 
 /** Whose run it is, and what its reply is written under. */
 export interface LocalRun {

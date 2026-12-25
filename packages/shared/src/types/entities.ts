@@ -283,6 +283,8 @@ export type MessagePart =
     keyOwner?: string;
     /** The model's own words about the content it refused, for `content_blocked`, or the program's, for a `local_` reason. */
     said?: string;
+    /** The name of the program that ran it, for a `local_` reason. */
+    program?: string;
   }
   /**
    * A message the user sent while this turn ran, taken in at the step
