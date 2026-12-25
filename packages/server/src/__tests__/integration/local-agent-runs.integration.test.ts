@@ -1,0 +1,400 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A local Agent's runs through the routes, on a real Redis and database
+ * (inner#2487 design 4.1 and 6.1, one case for each row of the state table).
+ *
+ * The program that does the work is on the user's computer. The server queues
+ * what the user sends, hands it to that computer's client, keeps the frames
+ * the client sends so any page can read them, and writes the reply down. It
+ * never waits for the program: a client that is gone is found out when it
+ * reconnects without the run, or when the run's lease ends.
+ */
+import { describe, it, expect, beforeAll, afterAll, afterEach, inject, vi } from "vitest";
+
+const lease = vi.hoisted(() => ({ ms: undefined as number | undefined }));
+
+vi.mock("@breatic/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof CoreModule>();
+  return {
+    ...actual,
+    getAgentConfig: () => ({ ...actual.getAgentConfig(), ...(lease.ms === undefined ? {} : { local_run_lease_ms: lease.ms }) }),
+  };
+});
+
+import type * as CoreModule from "@breatic/core";
+import crypto from "node:crypto";
+import postgres from "postgres";
+import { getRedis, initCore, loadLocales } from "@breatic/core";
+import type { Hono } from "hono";
+import { attach, keysOf, listIds, seedOwner, send, stop, sync, takeBack, turnFrames, until } from "./chat-run-harness.js";
+import { ask, createLocalAgent, finish, frames, listen, newComputer, prose, started, take, type Answered, type Listening, type LocalAgent } from "./local-agent-harness.js";
+
+let sql: ReturnType<typeof postgres>;
+let app: Hono;
+const open: Listening[] = [];
+
+beforeAll(async () => {
+  initCore(process.env);
+  loadLocales();
+  sql = postgres(inject("DATABASE_URL"), { max: 4, prepare: false });
+  const { createApp } = await import("@server/app.js");
+  app = createApp();
+});
+
+afterAll(async () => {
+  await sql?.end({ timeout: 1 });
+});
+
+afterEach(async () => {
+  lease.ms = undefined;
+  await Promise.all(open.splice(0).map((client) => client.quit()));
+});
+
+/**
+ * Open an Agent's computer; it is closed after the case.
+ * @param who - The Agent.
+ * @param runs - The runs its programs still work on.
+ * @returns The client.
+ */
+async function online(who: LocalAgent, runs: string[] = []): Promise<Listening> {
+  const client = await listen(app, who.cookie, who.computer, runs);
+  open.push(client);
+  return client;
+}
+
+/**
+ * The stored rows of a conversation.
+ * @param c - The conversation.
+ * @returns Each row's role, turn and parts, in order.
+ */
+async function rowsOf(c: string): Promise<Array<{ role: string; turn_index: number; parts: Array<Record<string, unknown>> }>> {
+  const rows = await sql<Array<{ role: string; turn_index: number; parts: Array<Record<string, unknown>> }>>`
+    SELECT role, turn_index, parts FROM conversation_messages
+    WHERE conversation_id = ${c} AND deleted_at IS NULL ORDER BY turn_index, seq
+  `;
+  return [...rows];
+}
+
+/**
+ * An Agent whose computer is online and works on the user's first message.
+ * @returns The Agent, its client and its run.
+ */
+async function working(): Promise<{ who: LocalAgent; client: Listening; runId: string }> {
+  const who = await createLocalAgent(app, await seedOwner(sql, app));
+  const client = await online(who);
+  await send(app, who, { message: "draw a storyboard" });
+  await client.next("work");
+  const { runId } = await started(app, who);
+  return { who, client, runId };
+}
+
+describe("sending to a local Agent", () => {
+  it("queues the message for its computer and tells that computer only", async () => {
+    const owner = await seedOwner(sql, app);
+    const who = await createLocalAgent(app, owner);
+    const other = await createLocalAgent(app, owner, newComputer("Laptop"));
+    const [mine, theirs] = [await online(who), await online(other)];
+    const id = crypto.randomUUID();
+    const res = await send(app, who, { id, message: "draw a storyboard" });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: { status: string; running: boolean } }).data).toMatchObject({ status: "queued", running: false });
+    expect(await mine.next("work")).toEqual({ type: "work", conversationId: who.conversationId, projectId: who.projectId });
+    expect(theirs.heard).toEqual([]);
+    expect(await listIds(keysOf(who.conversationId).queue)).toEqual([id]);
+    expect(await rowsOf(who.conversationId)).toEqual([]);
+  });
+
+  it("waits for a computer that is offline, says so, and is handed over when it comes online", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    const id = crypto.randomUUID();
+    await send(app, who, { id, message: "later" });
+    const waiting = (await (await sync(app, who)).json()) as { data: Record<string, unknown> };
+    expect(waiting.data).toMatchObject({ running: false, computer: { name: who.computer.name, online: false } });
+    expect((waiting.data.pending as Array<{ id: string }>).map((p) => p.id)).toEqual([id]);
+    const client = await online(who);
+    expect(await client.next("work")).toMatchObject({ conversationId: who.conversationId });
+    expect((await started(app, who)).messages.map((m) => m.text)).toEqual(["later"]);
+  });
+
+  it("lets the user take back a message its computer has not started", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    const id = crypto.randomUUID();
+    await send(app, who, { id });
+    expect(await (await takeBack(app, who, id)).json()).toEqual({ data: { status: "removed" } });
+    await online(who);
+    expect((await take(app, who)).json.data).toEqual({ status: "idle" });
+    expect(await rowsOf(who.conversationId)).toEqual([]);
+  });
+
+  it("says the computer is offline once its client has gone", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    const client = await online(who);
+    const state = async (): Promise<unknown> => ((await (await sync(app, who)).json()) as { data: { computer: unknown } }).data.computer;
+    expect(await state()).toEqual({ name: who.computer.name, online: true });
+    await client.quit();
+    await until(async () => ((await state()) as { online: boolean }).online === false);
+  });
+});
+
+describe("a run", () => {
+  it("writes the user's message down and gives the program its words and the Agent's role", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app), newComputer(), {
+      role: { template: "screenwriter", prompt: "You write scripts with a twist." },
+    });
+    await online(who);
+    await send(app, who, { message: "draw a storyboard" });
+    const run = await started(app, who);
+    expect(run.turnIndex).toBe(1);
+    expect(run.messages.map((m) => m.text)).toEqual(["draw a storyboard"]);
+    expect(run.instructions).toContain("You write scripts with a twist.");
+    expect(await rowsOf(who.conversationId)).toEqual([
+      { role: "user", turn_index: 1, parts: [{ type: "text", text: "draw a storyboard" }] },
+    ]);
+  });
+
+  it("is given the role as it stands when the run starts", async () => {
+    const { who, runId } = await working();
+    await finish(app, who.cookie, runId);
+    await ask(app, who.cookie, "PATCH", `/chat/conversations/${who.conversationId}`, { role: { template: "director", prompt: "You direct." } });
+    await send(app, who, { message: "again" });
+    expect((await started(app, who)).instructions).toContain("You direct.");
+  });
+
+  it("starts once however many times the computer asks", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    await online(who);
+    await send(app, who);
+    const answers = await Promise.all([take(app, who), take(app, who), take(app, who)]);
+    expect(answers.map((a) => a.json.data.status).sort()).toEqual(["running", "running", "start"]);
+  });
+
+  it("shows every page its frames from the first, whenever the page opens", async () => {
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Hello", " there"));
+    const early = attach(app, who);
+    await frames(app, who.cookie, runId, 2, prose("b", "Done."));
+    const late = attach(app, who);
+    await finish(app, who.cookie, runId);
+    const [first, second] = await Promise.all([early, late]);
+    const said = [...prose("a", "Hello", " there"), ...prose("b", "Done.")];
+    for (const page of [first, second]) {
+      expect(page.status).toBe(200);
+      expect(page.frames.find((f) => f.type === "data-run")).toMatchObject({ data: { runId } });
+      expect(turnFrames(page.frames)).toEqual([{ type: "start", messageId: expect.any(String) }, ...said, { type: "finish" }]);
+    }
+    expect(turnFrames(first.frames)).toEqual(turnFrames(second.frames));
+  });
+
+  it("keeps one copy of a batch sent twice and asks for the one it is missing", async () => {
+    const { who, runId } = await working();
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "one"))).json.data.next).toBe(2);
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "one"))).json.data.next).toBe(2);
+    expect((await frames(app, who.cookie, runId, 3, prose("c", "three"))).json.data.next).toBe(2);
+    expect((await frames(app, who.cookie, runId, 2, prose("b", "two"))).json.data.next).toBe(3);
+    await finish(app, who.cookie, runId);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "one" }, { type: "text", text: "two" }]);
+  });
+
+  it("refuses frames that are not the reply's own", async () => {
+    const { who, runId } = await working();
+    for (const chunk of [{ type: "start", messageId: "x" }, { type: "finish" }, { type: "data-next-run", data: {} }, { type: "nonsense" }, { type: "text-delta", id: "a" }]) {
+      expect((await frames(app, who.cookie, runId, 1, [chunk])).status, JSON.stringify(chunk)).toBe(400);
+    }
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "fine"))).status).toBe(200);
+  });
+
+  it("stores the reply when it ends and lets the conversation go", async () => {
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, [
+      { type: "reasoning-start", id: "r" },
+      { type: "reasoning-delta", id: "r", delta: "thinking" },
+      { type: "reasoning-end", id: "r" },
+      { type: "tool-input-available", toolCallId: "t1", toolName: "shell", input: { command: "ls" }, dynamic: true },
+      { type: "tool-output-available", toolCallId: "t1", output: "a.png", dynamic: true },
+      ...prose("a", "All drawn."),
+    ]);
+    expect((await finish(app, who.cookie, runId)).status).toBe(200);
+    const [, reply] = await rowsOf(who.conversationId);
+    expect(reply).toMatchObject({
+      role: "assistant",
+      turn_index: 1,
+      parts: [
+        { type: "reasoning", text: "thinking" },
+        { type: "tool", toolCallId: "t1", toolName: "shell", input: { command: "ls" }, status: "success", output: "a.png" },
+        { type: "text", text: "All drawn." },
+      ],
+    });
+    expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
+    expect((await finish(app, who.cookie, runId)).status).toBe(409);
+    expect(await rowsOf(who.conversationId)).toHaveLength(2);
+  });
+
+  it("starts the next waiting message once it ends", async () => {
+    const { who, client, runId } = await working();
+    const id = crypto.randomUUID();
+    await send(app, who, { id, message: "and colour it" });
+    await finish(app, who.cookie, runId);
+    await client.next("work");
+    expect((await started(app, who)).messages.map((m) => m.id)).toEqual([id]);
+  });
+
+  it("hands its program a message sent while it works", async () => {
+    const { who, client, runId } = await working();
+    const id = crypto.randomUUID();
+    await send(app, who, { id, message: "make it blue" });
+    expect(await client.next("signal")).toMatchObject({ runId });
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "Drawing."))).json.data.waiting).toBe(1);
+    const got = await ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/messages`);
+    expect(got.json.data.messages).toMatchObject([{ id, text: "make it blue" }]);
+    await frames(app, who.cookie, runId, 2, prose("b", "Blue now."));
+    await finish(app, who.cookie, runId);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toMatchObject([
+      { type: "text", text: "Drawing." },
+      { type: "user-message", id, parts: [{ type: "text", text: "make it blue" }] },
+      { type: "text", text: "Blue now." },
+    ]);
+    expect((await take(app, who)).json.data).toEqual({ status: "idle" });
+  });
+});
+
+describe("asking the user before touching a file outside the folder", () => {
+  const ASK = { type: "data-local-ask", id: "q1", data: { title: "Read ~/Pictures/ref.png", options: ["once", "always", "deny"] } };
+
+  it("reaches the program from any page, and stays until the program has it", async () => {
+    const { who, client, runId } = await working();
+    await frames(app, who.cookie, runId, 1, [ASK]);
+    const answered = await ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/answers`, { ask_id: "q1", option: "once" });
+    expect(answered.status).toBe(200);
+    expect(await client.next("signal")).toMatchObject({ runId });
+    const waiting = [{ askId: "q1", option: "once" }];
+    expect((await frames(app, who.cookie, runId, 2, [])).json.data.answers).toEqual(waiting);
+    expect((await frames(app, who.cookie, runId, 3, [])).json.data.answers).toEqual(waiting);
+    expect((await frames(app, who.cookie, runId, 4, [], ["q1"])).json.data.answers).toEqual([]);
+  });
+
+  it("is told an answer given while its computer was away", async () => {
+    const { who, client, runId } = await working();
+    await frames(app, who.cookie, runId, 1, [ASK]);
+    await client.quit();
+    await ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/answers`, { ask_id: "q1", option: "deny" });
+    const back = await online(who, [runId]);
+    expect(await back.next("signal")).toMatchObject({ runId });
+    expect((await frames(app, who.cookie, runId, 2, [])).json.data.answers).toEqual([{ askId: "q1", option: "deny" }]);
+  });
+
+  it("takes the first answer and shows it on every page", async () => {
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, [ASK]);
+    const page = attach(app, who);
+    const answer = (option: string): Promise<Answered> =>
+      ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/answers`, { ask_id: "q1", option });
+    expect((await answer("once")).status).toBe(200);
+    expect((await answer("deny")).status).toBe(409);
+    expect((await ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/answers`, { ask_id: "nope", option: "once" })).status).toBe(404);
+    await finish(app, who.cookie, runId);
+    expect((await page).frames.filter((f) => f.type === "data-local-answer")).toMatchObject([{ data: { askId: "q1", option: "once" } }]);
+  });
+});
+
+describe("stopping", () => {
+  it("tells the program, which ends the run as stopped", async () => {
+    const { who, client, runId } = await working();
+    expect(await (await stop(app, who)).json()).toEqual({ data: { stopped: true } });
+    expect(await client.next("signal")).toMatchObject({ runId });
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "Half"))).json.data.stop).toBe(true);
+    await finish(app, who.cookie, runId, { exit: "stopped" });
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "interrupted" }]);
+  });
+
+  it("ends the run by itself when the computer is offline, and refuses what comes later", async () => {
+    const { who, client, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    const next = crypto.randomUUID();
+    await send(app, who, { id: next });
+    await client.quit();
+    await until(async () => ((await (await sync(app, who)).json()) as { data: { computer: { online: boolean } } }).data.computer.online === false);
+    await stop(app, who);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "interrupted" }]);
+    expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
+    expect(await listIds(keysOf(who.conversationId).queue)).toEqual([next]);
+    const late = await frames(app, who.cookie, runId, 2, prose("b", "more"));
+    expect([late.status, late.json.error.reason]).toEqual([409, "run_over"]);
+    expect(await rowsOf(who.conversationId)).toHaveLength(2);
+  });
+});
+
+describe("a run that cannot go on", () => {
+  it.each(["local_quota", "local_signed_out", "local_folder_missing", "local_program_failed"])(
+    "ends for %s with the reason in the reply, and keeps what waits",
+    async (reason) => {
+      const { who, runId } = await working();
+      const waiting = crypto.randomUUID();
+      await send(app, who, { id: waiting });
+      await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+      expect((await finish(app, who.cookie, runId, { exit: "failed", reason, said: "the program's words" })).status).toBe(200);
+      expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([
+        { type: "text", text: "Half" },
+        { type: "failed", reason, said: "the program's words" },
+      ]);
+      expect(await listIds(keysOf(who.conversationId).queue)).toEqual([waiting]);
+    },
+  );
+});
+
+describe("a client that went away", () => {
+  const CUT_OFF = [{ type: "text", text: "Half" }, { type: "interrupted", reason: "client_gone" }];
+
+  it("goes on with a run it still has when it reconnects", async () => {
+    const { who, client, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    await client.quit();
+    const back = await online(who, [runId]);
+    expect((await frames(app, who.cookie, runId, 2, prose("b", "whole"))).status).toBe(200);
+    await finish(app, who.cookie, runId);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "text", text: "whole" }]);
+    expect(back.heard.filter((e) => e.type === "work")).toEqual([]);
+  });
+
+  it("ends a run it no longer has as soon as it reconnects, then is handed what waits", async () => {
+    const { who, client, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    const waiting = crypto.randomUUID();
+    await send(app, who, { id: waiting });
+    await client.quit();
+    const back = await online(who);
+    expect((await rowsOf(who.conversationId))[1]!.parts).toEqual(CUT_OFF);
+    await back.next("work");
+    expect((await started(app, who)).messages.map((m) => m.id)).toEqual([waiting]);
+  });
+
+  it("does not end the runs of the user's other computer", async () => {
+    const { who, runId } = await working();
+    const other = await createLocalAgent(app, who, newComputer("Laptop"));
+    await online(other);
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "still here"))).status).toBe(200);
+  });
+
+  it("is over when its lease ends, stored once for whoever looks next, and not run again", async () => {
+    lease.ms = 300;
+    const { who, runId } = await working();
+    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    await until(async () => (await getRedis().exists(keysOf(who.conversationId).active)) === 0);
+    await Promise.all([sync(app, who), sync(app, who)]);
+    const rows = await rowsOf(who.conversationId);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.parts).toEqual(CUT_OFF);
+    expect((await frames(app, who.cookie, runId, 2, prose("b", "late"))).status).toBe(409);
+    expect((await take(app, who)).json.data).toEqual({ status: "idle" });
+  });
+
+  it("keeps the lease for as long as frames come", async () => {
+    lease.ms = 600;
+    const { who, runId } = await working();
+    for (let seq = 1; seq <= 5; seq++) {
+      await new Promise((r) => setTimeout(r, 250));
+      expect((await frames(app, who.cookie, runId, seq, [])).status).toBe(200);
+    }
+  });
+});
