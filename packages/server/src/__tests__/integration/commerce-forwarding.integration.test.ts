@@ -26,10 +26,12 @@ const logged = vi.hoisted(() => {
   const record = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(), trace: vi.fn() };
   return { ...record, child: () => record };
 });
-vi.mock("@breatic/core", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  logger: logged,
-}));
+/** The time limits the cases run under, short enough to wait past. */
+const limits = vi.hoisted((): Record<string, number> => ({}));
+vi.mock("@breatic/core", async (importOriginal) => {
+  const core = await importOriginal<{ getCommerceConfig: () => Record<string, unknown> }>();
+  return { ...core, getCommerceConfig: () => ({ ...core.getCommerceConfig(), ...limits }), logger: logged };
+});
 
 import { initCore } from "@breatic/core";
 import { initSellingCore, insertAccount, loginCookie, useCommerceApp } from "./commerce-harness.js";
@@ -148,6 +150,24 @@ describe("forwarded endpoints", () => {
 
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: { code: 503, reason: "billing_unavailable", message: expect.not.stringMatching(/^server\./) } });
+  });
+
+  it.each([
+    ["waits for a plan change past the usual limit", "/account/subscription/change", 200],
+    ["gives a cancellation up at the usual limit", "/account/subscription/cancel", 503],
+  ])("%s", async (_name, web, status) => {
+    const userId = await insertAccount(suite.sql);
+    Object.assign(limits, { call_timeout_ms: 300, change_call_timeout_ms: 5000 });
+    suite.reply = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return { status: 200, body: { data: {} } };
+    };
+    try {
+      const res = await send(userId, "POST", web, { tier: "team", period: "year" }, `k-${randomUUID()}`);
+      expect(res.status).toBe(status);
+    } finally {
+      for (const name of Object.keys(limits)) delete limits[name];
+    }
   });
 
   it("passes on a 503 the billing service answers because the product could not take its call", async () => {

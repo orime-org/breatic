@@ -114,11 +114,11 @@ export function MembershipContent({
     setConfirming(null);
     setConfirmingOffer(null);
   }, []);
-  const changeConfirming = React.useCallback((open: boolean) => {
-    if (!open) closeConfirming();
-  }, [closeConfirming]);
-  const { choose, cancel, resume, busy, pending, charging } =
+  const { choose, cancel, resume, busy, pending, charging, leave } =
     useSubscriptionActions(subscription, closeConfirming);
+  const changeConfirming = React.useCallback((open: boolean) => {
+    if (!open) leave();
+  }, [leave]);
   // What this account may do, decided on the same rule the server enforces.
   // Both ends asking their own version is what drew a resume button the
   // server always refused, and an upgrade entrance during the retry window

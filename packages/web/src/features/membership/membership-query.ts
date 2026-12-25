@@ -37,6 +37,9 @@ export const MEMBERSHIP_PANEL_PARAM = 'panel';
 /** The billing service's reason for a purchase whose amount or day is no longer the one confirmed. */
 export const QUOTE_EXPIRED = 'quote_expired';
 
+/** The billing service's reason for a change that went through and is not on the account yet. */
+const CHANGE_WENT_THROUGH = 'product_unavailable';
+
 /**
  * Reads again what the account holds, for the panel and the account menu. A
  * quote lives under the same root and is left alone: it is asked for once
@@ -60,4 +63,14 @@ export async function rereadMembership(client: QueryClient, userId: string | nul
  */
 export function isRefusal(err: unknown): err is ApiException {
   return err instanceof ApiException && err.status >= 400 && err.status < 500;
+}
+
+/**
+ * Whether a change that charges as it is asked for ended without anyone
+ * knowing if it did.
+ * @param err - What the request rejected with.
+ * @returns False for a refusal and for one known to have gone through.
+ */
+export function isUnknownOutcome(err: unknown): boolean {
+  return !isRefusal(err) && !(err instanceof ApiException && err.reason === CHANGE_WENT_THROUGH);
 }

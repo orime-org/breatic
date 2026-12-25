@@ -24,6 +24,7 @@ import { ApiException, type ApiError } from '@web/data/api/types';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
 import {
   getRunning,
+  letGo,
   resetRunOnceForTests,
   runOnce,
 } from '@web/stores/task-actions-in-flight';
@@ -381,6 +382,21 @@ describe('runOnce', () => {
 
   // Only a press leaving the page needs to hear about a restore; a listener
   // left on the window otherwise holds this module for the page's life.
+  it('never sends a press again once it was taken back, and leaves one that is navigating away', async () => {
+    const send = vi.fn().mockRejectedValue(failed({ status: 0, message: 'net', network: true }));
+    const taken = runOnce('taken', { scope: 'membership', prepare: () => ({}), send });
+    await vi.advanceTimersByTimeAsync(0);
+    letGo('taken');
+    await expect(taken).resolves.toEqual({ kind: 'released' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(getRunning('taken')).toBeUndefined();
+
+    await runOnce('gone', { scope: 'membership', prepare: () => ({}), send: async () => 'ok', onDone: () => 'leaving' });
+    letGo('gone');
+    expect(getRunning('gone')).toBe(true);
+  });
+
   it('listens for a page restore only while a press is leaving', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

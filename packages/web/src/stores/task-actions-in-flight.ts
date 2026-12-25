@@ -396,6 +396,17 @@ export function runOnce<B, R>(
 }
 
 /**
+ * Stop asking for a press the user took back: it is never sent again. What a
+ * send already out has done is not undone, so call it between sends only.
+ * One already navigating away is left alone.
+ * @param intentId - The press's intent.
+ */
+export function letGo(intentId: string): void {
+  const press = presses.get(intentId);
+  if (press?.phase === 'working') release(intentId, press);
+}
+
+/**
  * What a waiting press shows, outside React.
  * @param intentId - The press's intent.
  * @returns Its meta (or `true`) while it waits; undefined when idle.

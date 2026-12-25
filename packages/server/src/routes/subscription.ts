@@ -85,6 +85,7 @@ subscription.post(
       method: "POST",
       path: userPath(userId, "/subscription/change"),
       body: body.consented === true ? { ...body, checkoutSnapshot: await takeCheckoutSnapshot(userId) } : body,
+      change: true,
       ...idempotencyKeyOf(c.req.valid("header")),
     });
   },

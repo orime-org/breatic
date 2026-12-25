@@ -31,6 +31,8 @@ export interface CommerceCall {
   idempotencyKey?: string;
   /** A read a page waits on, held to `quick_call_timeout_ms`. */
   quick?: boolean;
+  /** A membership change, held to `change_call_timeout_ms`: it may wait for the account's previous one first. */
+  change?: boolean;
 }
 
 /**
@@ -59,13 +61,13 @@ export function userPath(userId: string, sub: string): string {
  * @throws {SignedCallError} When it answers otherwise or not at all.
  */
 export function callCommerce(call: CommerceCall): Promise<SignedCallResult> {
-  const config = getCommerceConfig();
+  const { call_timeout_ms: usual, quick_call_timeout_ms: quick, change_call_timeout_ms: change } = getCommerceConfig();
   return signedCall(commerceTarget(), {
     method: call.method,
     path: `/v1${call.path}`,
     ...(call.body === undefined ? {} : { body: call.body }),
     ...(call.idempotencyKey === undefined ? {} : { idempotencyKey: call.idempotencyKey }),
-    timeoutMs: call.quick === true ? config.quick_call_timeout_ms : config.call_timeout_ms,
+    timeoutMs: call.quick === true ? quick : call.change === true ? change : usual,
   });
 }
 

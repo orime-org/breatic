@@ -35,9 +35,11 @@ vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
+import type { SubscriptionSummary } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
+import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 
 /** The rendered hook and the client it reads through. */
 interface Rendered {
@@ -47,9 +49,11 @@ interface Rendered {
 
 /**
  * Renders the hook inside a query client of its own.
+ * @param subscription - The account's subscription.
+ * @param closeConfirming - Closes the open confirmation.
  * @returns The hook result and the query client.
  */
-function setup(): Rendered {
+function setup(subscription: SubscriptionSummary | null = null, closeConfirming: () => void = () => {}): Rendered {
   const client = new QueryClient();
   /**
    * Provides the client to the hook.
@@ -60,7 +64,7 @@ function setup(): Rendered {
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  const { result } = renderHook(() => useSubscriptionActions(null, () => {}), { wrapper: Wrapper });
+  const { result } = renderHook(() => useSubscriptionActions(subscription, closeConfirming), { wrapper: Wrapper });
   return { result, client };
 }
 
@@ -140,5 +144,21 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
       result.current.cancel();
     });
     expect(api.cancelSubscription).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSubscriptionActions — leaving a confirmation', () => {
+  it('keeps the confirmation while the server has the change in hand', async () => {
+    resetRunOnceForTests();
+    api.changeSubscriptionPlan.mockReturnValue(new Promise(() => {}));
+    const close = vi.fn();
+    const { result } = setup({ state: 'active', tier: 'pro', period: 'month', currentPeriodEnd: null, cancelAtPeriodEnd: false, payableInvoiceUrl: null }, close);
+    act(() => result.current.choose({ tier: 'team', period: 'month' }, { consented: true }));
+    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
+
+    act(() => result.current.leave());
+    expect(close).not.toHaveBeenCalled();
+    expect(result.current.busy).toBe(true);
+    resetRunOnceForTests();
   });
 });

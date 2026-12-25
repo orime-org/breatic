@@ -11,6 +11,10 @@
 # binding a membership checkout or a later binding sends first).
 call_timeout_ms: 30000
 quick_call_timeout_ms: 3000
+# A membership change may first wait for the account's previous one (20 s) and
+# then takes up to six Stripe calls of 5 s and three deliveries of 3 s; it
+# charges as it goes, so the product waits for its answer to the end.
+change_call_timeout_ms: 60000
 
 # How long the membership panel keeps the prices it read from the billing
 # service; a failed read falls back to them.

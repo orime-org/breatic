@@ -139,6 +139,18 @@ async function press(value: AccountMembership, tier: 'pro' | 'team', period?: 'm
 }
 
 /**
+ * Tick both boxes of the open confirmation and pay.
+ * @param user - The user driving the page.
+ * @returns The same user.
+ */
+async function agreeAndPay(user: ReturnType<typeof userEvent.setup>): Promise<ReturnType<typeof userEvent.setup>> {
+  await user.click(await screen.findByTestId('membership-consent-start'));
+  await user.click(screen.getByTestId('membership-consent-renew'));
+  await user.click(screen.getByTestId('membership-pay'));
+  return user;
+}
+
+/**
  * The rows of the open dialog, name to value.
  * @returns The rows, in order.
  */
@@ -375,26 +387,63 @@ describe('a plan change', () => {
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
   });
 
-  it.each<[string,() => void]>([
-    ['the checkout page of a first purchase is on its way', () => {
-      api.quoteSubscription.mockResolvedValue(START);
-      api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
-    }],
-    ['a change found no connection and waits to be sent again', () => {
-      api.quoteSubscription.mockResolvedValue(CHANGE);
-      api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException({ status: 0, message: 'offline', network: true, retryAfterSeconds: 60 }));
-    }],
-  ])('can be left while %s', async (name, arrange) => {
-    arrange();
-    const user = name.includes('first') ? await press(FIRST_TIME, 'pro', 'month') : await press(answer(), 'team');
-    await user.click(await screen.findByTestId('membership-consent-start'));
-    await user.click(screen.getByTestId('membership-consent-renew'));
-    await user.click(screen.getByTestId('membership-pay'));
+  it('can be left while the checkout page of a first purchase is on its way', async () => {
+    api.quoteSubscription.mockResolvedValue(START);
+    api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
+    const user = await agreeAndPay(await press(FIRST_TIME, 'pro', 'month'));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
     expect(screen.getByTestId('membership-pay')).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('button', { name: '取消' }));
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    // Nothing is charged by it, so the press goes on: its card keeps waiting.
+    expect(screen.getByTestId('membership-choose-pro')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it.each<[string, ConstructorParameters<typeof ApiException>[0], string[][]]>([
+    ['found no connection', { status: 0, message: 'offline', network: true, retryAfterSeconds: 0.2 }, [['无法确认刚才的操作是否完成，请查看结果。']]],
+    ['met a failing gateway', { status: 502, message: 'bad gateway', retryAfterSeconds: 0.2 }, [['无法确认刚才的操作是否完成，请查看结果。']]],
+    ['came too often to be taken', { status: 429, message: 'slow down', fromServer: true, retryAfterSeconds: 0.2 }, []],
+  ])('is never sent again once left while a change that %s waits', async (_name, refusal, said) => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException(refusal));
+    const user = await agreeAndPay(await press(answer(), 'team'));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
+    const sent = api.changeSubscriptionPlan.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(sent);
+    expect(replace).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.error).mock.calls).toEqual(said);
+    // Free again, on what the account holds now.
+    expect(screen.getByTestId('membership-choose-team')).toBeEnabled();
+    expect(membershipMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still says the outcome is unknown when only the last send was turned away', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan
+      .mockRejectedValueOnce(new ApiException({ status: 0, message: 'offline', network: true, retryAfterSeconds: 0 }))
+      .mockRejectedValue(new ApiException({ status: 429, message: 'slow down', fromServer: true, retryAfterSeconds: 60 }));
+    const user = await agreeAndPay(await press(answer(), 'team'));
+
+    await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['无法确认刚才的操作是否完成，请查看结果。']]);
+  });
+
+  it('cannot be left while the server still works on a change it was asked for before', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 409, message: 'running', fromServer: true, idempotencyStatus: 'in_progress', retryAfterSeconds: 60 }));
+    const user = await agreeAndPay(await press(answer(), 'team'));
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('membership-pay')).toBeTruthy();
   });
 
   it('goes to the invoice when the card was declined', async () => {
@@ -628,18 +677,28 @@ describe('a quote that is missing or no longer holds', () => {
     expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
   });
 
-  it.each([500, 503])('closes and reads the account again when a %i leaves open whether the change went through', async (status) => {
+  it.each([
+    ['a billing service that gave no answer', { status: 503, message: '购买和会员服务暂时不可用，请稍后再试。', reason: 'billing_unavailable' }, '无法确认刚才的操作是否完成，请查看结果。'],
+    ['a failure while it was stored', { status: 500, message: 'Internal server error' }, '无法确认刚才的操作是否完成，请查看结果。'],
+    ['a change that went through and shows later', { status: 503, message: '更改已完成，您的会员很快就会显示这项更改。', reason: 'product_unavailable' }, '更改已完成，您的会员很快就会显示这项更改。'],
+  ])('closes, says what is known after %s, and reads the account again', async (_name, failure, said) => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
-    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status, message: '没能确认结果，不要重复操作。', fromServer: true, idempotencyStatus: 'done' }));
-    const user = await press(answer(), 'team');
-    await user.click(await screen.findByTestId('membership-consent-start'));
-    await user.click(screen.getByTestId('membership-consent-renew'));
-    await user.click(screen.getByTestId('membership-pay'));
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ ...failure, fromServer: true, idempotencyStatus: 'done' }));
+    await agreeAndPay(await press(answer(), 'team'));
 
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[said]]);
     await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
     expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, 'quote_expired'])('reads the account again once after a refusal (%s)', async (reason) => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 409, message: 'no', reason, fromServer: true, idempotencyStatus: 'done' }));
+    await agreeAndPay(await press(answer(), 'team'));
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(membershipMock).toHaveBeenCalledTimes(2);
   });
 
   it('closes and reads the account again when no answer to the change came in time', async () => {
