@@ -946,9 +946,9 @@ export function renderProductGuide(): string {
       `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. Its avatar carries a ` +
       "small laptop.",
     "One program runs every local Agent on a computer. It is chosen under " +
-      `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, or ` +
+      `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
       `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
-      "Agent. Each program there has a line saying how it stands and one button: " +
+      "Agent, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
       `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.signIn"))} when nobody ` +
       `is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
       `${quoted(t("localAgents.retry"))} after a failure or once a command it shows has been run in a terminal. The one in ` +
@@ -963,7 +963,8 @@ export function renderProductGuide(): string {
       "message box copies them into the folder. With some programs a card above the message box says " +
       `${quoted(t("chat.local.ask.heading"))} instead, with ${quoted(t("chat.local.ask.once"))}, ` +
       `${quoted(t("chat.local.ask.always"))} where the program supports it, and ${quoted(t("chat.local.ask.deny"))}. The ` +
-      "message box shows the program's name where an online Agent has its model picker.",
+      "message box shows the program's name where an online Agent has its model picker, on the Agent's own computer; click " +
+      `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,
     "While it works, its reply lists each step it takes, such as a command it ran, a file it wrote or nodes it placed; a " +
       `step that changed a space has ${quoted(t("chat.local.show"))}, which goes to it. What it places and edits appears ` +
       "in the space at once, without a card to accept, and undo takes it back; the user can also ask the Agent to undo " +

@@ -18,7 +18,7 @@ import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-su
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
 import { LocalAskCard } from '@web/pages/project/chat/LocalAskCard';
-import { LocalElsewhere, LocalHomeBar } from '@web/pages/project/chat/LocalHomeBar';
+import { LocalElsewhere, LocalHomeBar, LocalProgram } from '@web/pages/project/chat/LocalHomeBar';
 import { LocalHomeContext, useLocalHome } from '@web/pages/project/chat/local-home';
 import { MessageList } from '@web/pages/project/chat/MessageList';
 import { useAttachFiles } from '@web/pages/project/chat/use-attach-files';
@@ -269,7 +269,7 @@ export function ChatPanel({
       <ChatComposer
         conversationId={currentId ?? null}
         projectId={projectId}
-        {...(home === null ? {} : { localProgram: home.program?.name ?? '' })}
+        {...(home === null ? {} : { localProgram: <LocalProgram home={home} /> })}
         draft={draft}
         turnPhase={turnPhase}
         stopping={stopping}

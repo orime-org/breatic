@@ -714,6 +714,7 @@
       "workingOn": "Trabalhando em {detail}",
       "show": "Ver",
       "goneSpace": "um espaço excluído",
+      "chooseProgram": "Escolher programa",
       "itsProgram": "O programa que o executa",
       "ask": {
         "heading": "Ele quer usar algo fora da pasta do projeto",

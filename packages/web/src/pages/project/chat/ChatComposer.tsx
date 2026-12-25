@@ -26,8 +26,8 @@ interface ChatComposerProps {
   conversationId?: string | null;
   /** The Project the conversation is in; with a conversation, the model picker is shown (#1363). */
   projectId?: string;
-  /** The program a local Agent runs with, in the model picker's place; empty while it is not known here. */
-  localProgram?: string;
+  /** The program a local Agent runs with, in the model picker's place. */
+  localProgram?: React.ReactNode;
   draft: string;
   /**
    * How far along the turn is, which decides what stands where Send does.
@@ -278,7 +278,7 @@ function ChatComposerInner({
         </div>
         <div className='flex min-w-0 shrink items-center gap-1'>
           {localProgram !== undefined ? (
-            <span data-testid='local-program' dir='auto' className='min-w-0 truncate px-1.5 text-xs text-muted-foreground'>{localProgram}</span>
+            localProgram
           ) : conversationId !== null && projectId !== undefined ? (
             <ModelPicker conversationId={conversationId} projectId={projectId} />
           ) : null}

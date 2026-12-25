@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { localAgentApi } from '@web/data/api/local-agent';
 import { LocalAskCard } from '@web/pages/project/chat/LocalAskCard';
-import { LocalElsewhere, LocalHomeBar } from '@web/pages/project/chat/LocalHomeBar';
+import { LocalElsewhere, LocalHomeBar, LocalProgram } from '@web/pages/project/chat/LocalHomeBar';
 import { LocalEnding, LocalStepLine } from '@web/pages/project/chat/LocalSteps';
 import { LocalHomeContext, type LocalHome } from '@web/pages/project/chat/local-home';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
@@ -66,6 +66,24 @@ describe('the line over the messages', () => {
     draw(<LocalHomeBar home={{ ...HOME, here: false, online: false, program: undefined }} />);
     expect(screen.getByTestId('local-home')).toHaveTextContent('Offline');
     expect(screen.queryByTestId('local-folder')).toBeNull();
+  });
+});
+
+describe('the program by the send button', () => {
+  it('opens the settings to change it, on its own computer', async () => {
+    draw(<LocalProgram home={HOME} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    expect(await screen.findByTestId('local-agents-dialog')).toBeInTheDocument();
+  });
+
+  it('leads to the settings when none is chosen there', () => {
+    draw(<LocalProgram home={{ ...HOME, program: null }} />);
+    expect(screen.getByRole('button')).toHaveTextContent('Choose a program');
+  });
+
+  it('is not there elsewhere', () => {
+    draw(<LocalProgram home={{ ...HOME, here: false, program: undefined }} />);
+    expect(screen.queryByTestId('local-program')).toBeNull();
   });
 });
 

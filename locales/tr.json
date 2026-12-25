@@ -714,6 +714,7 @@
       "workingOn": "Çalışıyor: {detail}",
       "show": "Göster",
       "goneSpace": "silinmiş bir alan",
+      "chooseProgram": "Program seç",
       "itsProgram": "Onu çalıştıran program",
       "ask": {
         "heading": "Proje klasörü dışındaki bir şeyi kullanmak istiyor",

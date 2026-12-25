@@ -714,6 +714,7 @@
       "workingOn": "Arbeitet: {detail}",
       "show": "Anzeigen",
       "goneSpace": "einen gelöschten Bereich",
+      "chooseProgram": "Programm wählen",
       "itsProgram": "Das ausführende Programm",
       "ask": {
         "heading": "Er möchte etwas außerhalb des Projektordners verwenden",

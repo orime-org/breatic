@@ -714,6 +714,7 @@
       "workingOn": "作業中：{detail}",
       "show": "表示",
       "goneSpace": "削除されたスペース",
+      "chooseProgram": "プログラムを選択",
       "itsProgram": "実行しているプログラム",
       "ask": {
         "heading": "プロジェクトフォルダーの外にあるものを使おうとしています",

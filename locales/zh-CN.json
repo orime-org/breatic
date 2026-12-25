@@ -714,6 +714,7 @@
       "workingOn": "正在做：{detail}",
       "show": "去看",
       "goneSpace": "已删除的空间",
+      "chooseProgram": "选择程序",
       "itsProgram": "运行它的程序",
       "ask": {
         "heading": "它想用项目文件夹外面的东西",

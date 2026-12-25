@@ -714,6 +714,7 @@
       "workingOn": "En cours : {detail}",
       "show": "Voir",
       "goneSpace": "un espace supprimé",
+      "chooseProgram": "Choisir un programme",
       "itsProgram": "Le programme qui l’exécute",
       "ask": {
         "heading": "Il veut utiliser un élément hors du dossier du projet",

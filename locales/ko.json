@@ -714,6 +714,7 @@
       "workingOn": "작업 중: {detail}",
       "show": "보기",
       "goneSpace": "삭제된 스페이스",
+      "chooseProgram": "프로그램 선택",
       "itsProgram": "실행 중인 프로그램",
       "ask": {
         "heading": "프로젝트 폴더 밖에 있는 것을 사용하려고 합니다",

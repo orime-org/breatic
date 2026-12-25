@@ -6,6 +6,7 @@ import { ChevronDown, Folder, FolderInput, FolderOpen, Laptop } from 'lucide-rea
 
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
+import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
 import { getLocalAgents, useProjectFolder } from '@web/features/local-agents/local-agents-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { withNames } from '@web/lib/slotted-text';
@@ -32,6 +33,35 @@ export function LocalHomeBar({ home }: { home: LocalHome }): React.JSX.Element {
       {home.program ? <span className='max-w-[35%] shrink-0 truncate text-muted-foreground' dir='auto'>{home.program.name}</span> : null}
       {home.here ? <FolderMenu home={home} /> : null}
     </div>
+  );
+}
+
+/**
+ * The program that runs it, in the model picker's place: on its own computer
+ * it opens the settings, where another is chosen.
+ * @param root0 - The component props.
+ * @param root0.home - Where the Agent runs.
+ * @returns The button, or null elsewhere, where the program is not known.
+ */
+export function LocalProgram({ home: { program } }: { home: LocalHome }): React.JSX.Element | null {
+  const t = useTranslation();
+  const [open, setOpen] = React.useState(false);
+  if (program === undefined) return null;
+  return (
+    <>
+      <Button
+        type='button'
+        variant='chrome-ghost'
+        size={null}
+        data-testid='local-program'
+        icon={<ChevronDown className='order-last h-3 w-3 shrink-0' />}
+        className='h-[var(--btn-inline)] min-w-0 max-w-[11rem] shrink gap-1 bg-transparent px-1.5 text-xs'
+        onClick={() => setOpen(true)}
+      >
+        <span dir='auto' className='truncate'>{program?.name ?? t('chat.local.chooseProgram')}</span>
+      </Button>
+      {open ? <LocalAgentsDialog open onOpenChange={setOpen} /> : null}
+    </>
   );
 }
 

@@ -714,6 +714,7 @@
       "workingOn": "Working on {detail}",
       "show": "Show",
       "goneSpace": "a deleted Space",
+      "chooseProgram": "Choose a program",
       "itsProgram": "The program that runs it",
       "ask": {
         "heading": "It wants to use something outside the project folder",
