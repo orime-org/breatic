@@ -68,7 +68,7 @@ const OUTPUT_CHARS = 8000;
  */
 export function openingText(turn: Turn): string {
   if (!turn.history) return turn.text;
-  return `Earlier conversation, held in another session (read_conversation reads what came before it):\n\n${turn.history}\n\nCarry on from there. Now:\n\n${turn.text}`;
+  return `Earlier conversation, held in another session (read_conversation reads what came before it). Another program with other tools and permissions may have held it, so what was refused then may work now:\n\n${turn.history}\n\nCarry on from there. Now:\n\n${turn.text}`;
 }
 
 /**
