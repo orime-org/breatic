@@ -25,6 +25,19 @@ function picture(grey: (x: number, y: number) => number): Rgb {
 }
 
 /**
+ * The grain of a wall, the same at every run.
+ * @param of - Which picture's.
+ * @param x - The column.
+ * @param y - The row.
+ * @returns A level between -2 and 2.
+ */
+function grain(of: number, x: number, y: number): number {
+  let bits = Math.imul(x * 374761393 + y * 668265263 + of * 144665, 1274126177);
+  bits = Math.imul(bits ^ (bits >>> 13), 1274126177);
+  return (((bits ^ (bits >>> 16)) >>> 0) / 2 ** 32 - 0.5) * 4;
+}
+
+/**
  * One row's levels.
  * @param of - The picture.
  * @param y - The row.
@@ -177,6 +190,64 @@ describe("laying a repaired middle into the picture it was repaired from", () =>
           return dark.reduce((sum, { y, by }) => sum + y * by, 0) / dark.reduce((sum, { by }) => sum + by, 0);
         });
         expect(biggestStep(levels), `line ${line}`).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it.each([[0.35, HEIGHT], [0.5, 200]])("keeps an edge slanted by %d on a grainy wall straight, a level line every %i rows", (slant, apart) => {
+      /**
+       * How far from the middle the edge is.
+       * @param y - The row.
+       * @returns The distance.
+       */
+      const edge = (y: number): number => 170 + (y - HEIGHT / 2) * slant;
+      /**
+       * A wall, lighter past the edge, with the level lines on it.
+       * @param of - Which picture's grain it has.
+       * @returns The picture.
+       */
+      const wall = (of: number): Rgb =>
+        picture((x, y) => {
+          const past = Math.max(0, Math.min(1, ((x - WIDTH / 2) * side - edge(y) + 1) / 2));
+          return Math.round(150 + past * 40 - (y % apart < 5 ? 50 : 0) + grain(of, x >> 1, y >> 1));
+        });
+
+      const joined = joinRepaired(wall(5), wall(6));
+
+      const off = Array.from({ length: 520 }, (_, i) => i + 40).filter((y) => y % apart > 16 && y % apart < apart - 12 && edge(y) > 60 && edge(y) < 290).map((y) => {
+        // How much of the stretch about the edge is past it says where the edge is.
+        const past = Array.from({ length: 41 }, (_v, i) => (joined.data[(y * WIDTH + Math.round(out(edge(y))) - 20 + i) * 3]! - 150) / 40);
+        return Math.abs(past.reduce((sum, level) => sum + level, 0) - 20.5);
+      });
+      expect(Math.max(...off)).toBeLessThan(2);
+    });
+
+    it("joins slanted lines the repair drew further along, none of them stepping at the cut", () => {
+      const posts = [70, 138, 206, 274].map((from, i) => ({ from, top: 30 + i * 150 }));
+      /**
+       * Slanted lines and a few posts.
+       * @param moved - How far to the right they are drawn.
+       * @returns The picture.
+       */
+      const rails = (moved: number): Rgb =>
+        picture((x, y) => {
+          const from = side * (x - moved - WIDTH / 2);
+          if (posts.some((post) => Math.abs(from - post.from) < 12 && y >= post.top && y < post.top + 60)) return 40;
+          return (y + from / 2 + HEIGHT) % 100 < 6 ? 100 : 160;
+        });
+
+      const joined = joinRepaired(rails(0), rails(12));
+
+      for (const line of [200, 300, 400, 500, 600]) {
+        // How far each column's middle of the line is off where the first picture has it, but beside a post.
+        const off = Array.from({ length: 270 }, (_, i) => 330 - i).map((from) => {
+          const middle = line + 2.5 - from / 2;
+          if (posts.some((post) => Math.abs(from - post.from) < 50 && middle > post.top - 25 && middle < post.top + 85)) return null;
+          const dark = Array.from({ length: 45 }, (_v, i) => i - 22).map((y) => ({ y, by: Math.max(0, 150 - joined.data[((Math.round(middle) + y) * WIDTH + out(from)) * 3]!) }));
+          return Math.round(middle) - middle + dark.reduce((sum, { y, by }) => sum + y * by, 0) / dark.reduce((sum, { by }) => sum + by, 0);
+        });
+        const steps = off.flatMap((at, i) => (i > 0 && at !== null && off[i - 1] != null ? [Math.abs(at - off[i - 1]!)] : []));
+        expect(steps.length, `line ${line}`).toBeGreaterThan(100);
+        expect(Math.max(...steps), `line ${line}`).toBeLessThanOrEqual(1);
       }
     });
 

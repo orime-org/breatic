@@ -47,12 +47,10 @@ const MEET_ABOUT = 3.3;
 const MEET_EDGE = 6;
 const MEET_LEAST = 0.05;
 /** What it costs to stand elsewhere than the row above, by the step squared, how many steps at most, and to move at all. */
-const BEND_COST = 0.03;
+const BEND_COST = 0.1;
 const BEND_MOST = 4;
 const MOVED_COST = 0.0004;
-/** How many times a cut is run anew along the lines it met. */
-const MEET_TURNS = 4;
-/** The width of the pictures the steps above are one pixel of; a wider one's edges are taken over as much more. */
+/** The width up to which edges are taken over a pixel each way; a wider picture's are taken over as much more. */
 const EDGE_WIDTH = 1448;
 /** How little the cost about a place may bend for it to say where between two places the best one lies. */
 const FLAT = 1e-4;
@@ -357,7 +355,7 @@ function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
   const { width, height } = kept;
   const rows = side.down.length;
   const [across, down] = [width / Math.min(SEARCH_WIDTH, width), height / rows];
-  const step = Math.max(1, down / MEET_STEPS);
+  const step = down / MEET_STEPS;
   const reach = Math.round((MEET_REACH * down) / step);
   const [beside, about] = [Math.round(MEET_BESIDE * across), Math.round(MEET_ABOUT * down)];
   const stride = Math.max(1, Math.round(across / 3));
@@ -365,14 +363,18 @@ function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
    * The lines about a place.
    * @param of - The picture's.
    * @param x - Its column.
-   * @param y - Its row.
+   * @param y - Its row, which may lie between two.
    * @returns The levels, 0 past the picture.
    */
   const linesAbout = (of: Lines, x: number, y: number): number[] => {
     const levels: number[] = [];
-    for (let row = y - about; row <= y + about; row++) {
+    const top = Math.floor(y);
+    const part = y - top;
+    for (let row = top - about; row <= top + about; row++) {
       for (let column = x - beside; column <= x + beside; column += stride) {
-        levels.push(row < 0 || column < 0 || row >= height || column >= width ? 0 : of.levels[row * width + column]!);
+        // The last row holds no lines, so leaving it out loses nothing.
+        const inside = row >= 0 && column >= 0 && row < height - 1 && column < width;
+        levels.push(inside ? of.levels[row * width + column]! * (1 - part) + of.levels[(row + 1) * width + column]! * part : 0);
       }
     }
     return levels;
@@ -386,15 +388,17 @@ function metDown(kept: Lines, repaired: Lines, side: Side): number[] {
     return Float64Array.from({ length: 2 * reach + 1 }, (_, move) => {
       const moved = MOVED_COST * Math.abs(move - reach);
       if (counts <= MEET_LEAST) return moved;
-      const drawn = linesAbout(repaired, x + Math.round(side.across * across), Math.round(y + side.down[row]! * down + (move - reach) * step));
+      const drawn = linesAbout(repaired, x + Math.round(side.across * across), y + side.down[row]! * down + (move - reach) * step);
       let alike = 0;
       let drawnStrength = 0;
       for (let i = 0; i < own.length; i++) {
         alike += own[i]! * drawn[i]!;
         drawnStrength += drawn[i]! * drawn[i]!;
       }
-      // The places counted are added to both, so faint noise is not taken for a line.
-      return moved + counts * (1 - Math.max(0, alike / Math.sqrt((strength + own.length) * (drawnStrength + own.length))));
+      // Squared, so a likeness that is only partly there says little; the places counted are added to both, so faint
+      // noise is not taken for a line.
+      const likeness = Math.max(0, alike / Math.sqrt((strength + own.length) * (drawnStrength + own.length)));
+      return moved + counts * (1 - likeness ** 2);
     });
   });
 
@@ -438,16 +442,12 @@ function joinSide(kept: Searched, repaired: Searched, from: number, to: number):
   const [across, down] = moveOf(kept.small, repaired.small, from, to);
   const still = cutSide(kept.small, repaired.small, from, to, 0, new Array<number>(rows).fill(0));
   const moved = cutSide(kept.small, repaired.small, from, to, across, new Array<number>(rows).fill(down));
-  let side = moved.cost < still.cost ? moved : still;
-  let met = metDown(kept.lines, repaired.lines, side);
-  // The cut moves on to where the lines now meet, and they are met again where it then runs.
-  for (let turn = 0; turn < MEET_TURNS; turn++) {
-    const next = cutSide(kept.small, repaired.small, from, to, side.across, met);
-    if (next.cost >= side.cost) break;
-    side = next;
-    met = metDown(kept.lines, repaired.lines, side);
-  }
-  return { ...side, down: met };
+  const side = moved.cost < still.cost ? moved : still;
+  const met = metDown(kept.lines, repaired.lines, side);
+  // The cut moves on to where the lines now meet, and they are met again where it then runs. Once: every further turn
+  // starts from lines already bent and bends them more.
+  const next = cutSide(kept.small, repaired.small, from, to, side.across, met);
+  return next.cost < side.cost ? { ...next, down: metDown(kept.lines, repaired.lines, next) } : { ...side, down: met };
 }
 
 /**
