@@ -384,11 +384,12 @@ models:
       strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
       limits: "Duration is an integer from 2 to 45 s, set only by the duration setting; a length written in the prompt does not change it."
       inputs: {}
-      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Describe one main action with its setting, camera movement, lighting and atmosphere. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Write one shot, or a sequence of shots in order, giving each its subject, action, camera work and sound. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
       sources:
         - "https://www.alibabacloud.com/help/en/model-studio/happywan"
         - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
         - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide"
         - "https://wavespeed.ai/models/alibaba/happywan/text-to-video"
     generation_time: 900
     icon: "alibaba"
@@ -2004,10 +2005,10 @@ models:
     mode: ["t2v"]
     takes_prompt: true
     tier: "optional"
-    description: "Up to 45s in one take, with sound"
-    guide: "Kling's preview of 4.5: one take of 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
+    description: "Up to 45s, with sound"
+    guide: "Kling's preview of 4.5: 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
     usage:
-      strengths: "Kling 4.5 Preview generates 3 to 45 seconds in one take with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
+      strengths: "Kling 4.5 Preview generates 3 to 45 seconds with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
       limits: "Output is 3-45 s at 480p or 1080p, framed 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16. Audio is always on. The prompt takes up to 52,000 English characters or 22,000 other characters."
       inputs: {}
       prompt: "Describe the subject, action, setting, camera and sound; describe how the action develops for a longer clip, who speaks each line and what sounds belong in the scene. The panel duration and ratio override the prompt."
