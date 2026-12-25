@@ -1,0 +1,438 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The programs local Agents can run with (inner#2487, design 4.5 and 6.3).
+ * One the user already has is used as it is; another is installed from its
+ * maker. Whose account it works on is between the user and the program.
+ */
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, delimiter, join } from "node:path";
+import { z } from "zod";
+import type { DesktopAgentProgram, DesktopProgramState } from "@breatic/shared";
+import { connect, needsSignIn, type AcpConnection } from "@desktop/main/local-agents/acp.js";
+import type { Launch } from "@desktop/main/local-agents/adapter.js";
+import { install, type Get, type Going } from "@desktop/main/local-agents/install.js";
+import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
+import { env, GROUP, rpc, run, stopper } from "@desktop/main/local-agents/process.js";
+import { readRegistry, REGISTRY_URL, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
+
+/** A step of getting a program ready. */
+type Step = "install" | "sign_in";
+
+/** The two programs driven directly, each installed and signed in to in its maker's own way. */
+const MAKERS = {
+  claude: { name: "Claude Code", signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
+  codex: { name: "Codex", signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
+} as const;
+type Maker = keyof typeof MAKERS;
+
+/** What programs published on npm call their own command, when it is not their id. */
+const COMMANDS: Record<string, string> = {
+  "codebuddy-code": "codebuddy", deepagents: "deepagents-acp", "factory-droid": "droid", "github-copilot-cli": "copilot", "grok-build": "grok",
+  "kimi-code": "kimi", "minimax-code": "code-acp", qoder: "qodercli", "qwen-code": "qwen", "fast-agent": "fast-agent-acp",
+};
+/** How Linux installs a package, by the tool it has. */
+const PACKAGE_TOOLS = { "apt-get": "apt-get install -y", dnf: "dnf install -y", zypper: "zypper install -y", pacman: "pacman -S" };
+
+/** A sign-in nobody finishes in the browser would wait for ever. */
+const SIGN_IN_MS = 10 * 60_000;
+/** How long a program may take to answer how it stands. */
+const LOOK_MS = 60_000;
+
+const LaunchSchema = z.object({ command: z.string(), args: z.array(z.string()), env: z.record(z.string(), z.string()) });
+
+/** What the programs need of the client. */
+export interface ProgramsDeps {
+  /** The folder they are kept in. */
+  home: string;
+  platform: NodeJS.Platform;
+  /** How the client introduces itself to them. */
+  who: { name: string; title: string; version: string };
+  get: Get;
+  /** Opens a file with the system's own app; answers with what went wrong. */
+  openPath(path: string): Promise<string>;
+  /** Hears that how a program stands changed. */
+  changed(): void;
+  log(err: unknown, what: string): void;
+}
+
+/** The programs on this computer. */
+export interface Programs {
+  list(): Promise<DesktopAgentProgram[]>;
+  state(id: string): Promise<DesktopProgramState>;
+  /** Install a program or sign in to it; ends when that does, and how it went is read with `state`. */
+  prepare(id: string, step: Step, method?: string): Promise<void>;
+  cancel(id: string): void;
+  /** How a program is started; null when it is not here. */
+  launch(id: string): Promise<Launch | null>;
+  /** A run found nobody signed in: look again. */
+  signedOut(id: string): void;
+  /** End every installation and sign-in. */
+  close(): void;
+}
+
+/**
+ * Whether a program is one of the two driven directly.
+ * @param id - The program.
+ * @returns True when so.
+ */
+export function isMaker(id: string): id is Maker {
+  return Object.hasOwn(MAKERS, id);
+}
+
+/**
+ * Find a command where the user's shell would.
+ * @param command - The command.
+ * @returns Its path; null when it is not there.
+ */
+function onPath(command: string): string | null {
+  for (const dir of (env()["PATH"] ?? "").split(delimiter).filter(Boolean)) {
+    const path = join(dir, process.platform === "win32" ? `${command}.exe` : command);
+    try {
+      accessSync(path, constants.X_OK);
+      if (statSync(path).isFile()) return path;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/**
+ * The maker's own installer, which puts the program in the user's home folder
+ * and needs no administrator.
+ * @param id - The program.
+ * @param platform - The system.
+ * @returns The command that runs it.
+ */
+export function makerInstaller(id: Maker, platform: NodeJS.Platform): { command: string; args: string[] } {
+  const { sh, ps1 } = MAKERS[id];
+  if (platform === "win32") return { command: "powershell.exe", args: ["-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", `$ErrorActionPreference = 'Stop'; irm ${ps1} | iex`] };
+  return { command: "bash", args: ["-c", `set -o pipefail; curl -fsSL ${sh} | bash`] };
+}
+
+/**
+ * Wait for a program to end well.
+ * @param child - The program, started with `GROUP`.
+ * @param signal - Stops it.
+ * @returns Once it has.
+ */
+function ended(child: ChildProcess, signal: AbortSignal): Promise<void> {
+  signal.addEventListener("abort", stopper(child));
+  return new Promise((resolve, reject) => {
+    let said = "";
+    for (const stream of [child.stdout, child.stderr]) stream?.on("data", (chunk: Buffer) => (said = (said + chunk.toString("utf8")).slice(-600)));
+    child.on("error", reject);
+    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(said.trim() || `it ended with ${code}`))));
+  });
+}
+
+/**
+ * A word as a shell takes it literally.
+ * @param word - The word.
+ * @returns The word, quoted.
+ */
+function quoted(word: string): string {
+  return `'${word.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * The programs on this computer.
+ * @param deps - What they need of the client.
+ * @returns The programs.
+ */
+export function createPrograms(deps: ProgramsDeps): Programs {
+  const platform = `${deps.platform === "win32" ? "windows" : deps.platform}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
+  const preparing = new Map<string, { step: Step; percent: number | null; stop: AbortController; done: Promise<void> }>();
+  const failures = new Map<string, { said: string; step: Step }>();
+  const looks = new Map<string, Promise<DesktopProgramState>>();
+  let registry: Promise<RegistryProgram[]> | undefined;
+  /**
+   * A path in the programs' folder.
+   * @param path - The path from there.
+   * @returns The path in full.
+   */
+  const home = (...path: string[]): string => join(deps.home, ...path);
+
+  /**
+   * Read the list as published now; without a network, the one read last.
+   * @returns The programs that can run here.
+   * @throws {Error} when neither can be read.
+   */
+  const readList = async (): Promise<RegistryProgram[]> => {
+    try {
+      const raw: unknown = await (await deps.get(REGISTRY_URL)).json();
+      const list = readRegistry(raw, platform);
+      writeJson(home("registry.json"), raw);
+      return list;
+    } catch (error) {
+      registry = undefined;
+      const raw = readJson(home("registry.json"));
+      if (raw === null) throw error;
+      return readRegistry(raw, platform);
+    }
+  };
+  /**
+   * The list, read once.
+   * @returns The programs that can run here.
+   */
+  const listed = (): Promise<RegistryProgram[]> => (registry ??= readList());
+  /**
+   * A program of the list.
+   * @param id - Its id.
+   * @returns The program.
+   * @throws {Error} when the list has no such program.
+   */
+  const programOf = async (id: string): Promise<RegistryProgram> => {
+    const program = (await listed()).find((one) => one.id === id);
+    if (!program) throw new Error(`${id} is not in the list of programs`);
+    return program;
+  };
+
+  /**
+   * How a program of the list is started: the one installed here, or the user's own.
+   * @param program - The program.
+   * @returns The start; null when it is not here.
+   */
+  const launchOf = (program: RegistryProgram): Launch | null => {
+    const installed = LaunchSchema.safeParse(readJson(home(program.id, "installed.json"))).data;
+    if (installed && existsSync(installed.command)) return installed;
+    const { npx, uvx } = program.distribution;
+    const binary = program.distribution.binary?.[platform];
+    const how = binary ?? npx ?? uvx;
+    const own = onPath(binary ? basename(binary.cmd).replace(/\.exe$/, "") : (COMMANDS[program.id] ?? program.id));
+    return own && how ? { command: own, args: how.args, env: how.env } : null;
+  };
+
+  /**
+   * How a program is started.
+   * @param id - The program.
+   * @returns The start; null when it is not here.
+   */
+  const launch = async (id: string): Promise<Launch | null> => {
+    if (!isMaker(id)) return launchOf(await programOf(id));
+    const command = onPath(id);
+    return command ? { command, args: [] } : null;
+  };
+
+  /**
+   * Start a program of the list and have it say hello, in an empty folder.
+   * @param how - How it is started.
+   * @returns The program, starting.
+   */
+  const greet = (how: Launch): ReturnType<typeof connect> => {
+    mkdirSync(home(".empty"), { recursive: true });
+    return connect(how, home(".empty"), deps.who, { notification: () => undefined });
+  };
+  /**
+   * Where it is noted that a program opened a session. Asking for one leaves an
+   * empty session with some programs, so it is asked once.
+   * @param id - The program.
+   * @returns The file.
+   */
+  const readyFile = (id: string): string => home(id, "ready.json");
+
+  /**
+   * Ask a program of the list how it stands, by asking it for a session.
+   * @param id - The program.
+   * @param how - How it is started.
+   * @returns How it stands.
+   */
+  const askAcp = async (id: string, how: Launch): Promise<DesktopProgramState> => {
+    if (existsSync(readyFile(id))) return { state: "ready" };
+    const { stop, ready } = greet(how);
+    const late = setTimeout(stop, LOOK_MS);
+    let agent: AcpConnection | undefined;
+    try {
+      agent = await ready;
+      await agent.io.request("session/new", { cwd: home(".empty"), mcpServers: [] });
+      writeJson(readyFile(id), {});
+      return { state: "ready" };
+    } catch (error) {
+      if (agent && needsSignIn(error)) return { state: "signed_out", methods: agent.methods.map(({ id: method, name }) => ({ id: method, name })) };
+      return { state: "failed", said: error instanceof Error ? error.message : String(error), step: "install" };
+    } finally {
+      clearTimeout(late);
+      stop();
+    }
+  };
+
+  /**
+   * Whether Codex can work: it is signed in, or its own configuration points it
+   * at a provider with a key of the user's.
+   * @param command - Codex.
+   * @returns True when so.
+   */
+  const codexReady = async (command: string): Promise<boolean> => {
+    const child = spawn(command, ["app-server"], { cwd: homedir(), env: env(), stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+    const stop = stopper(child);
+    const late = setTimeout(stop, LOOK_MS);
+    try {
+      const io = rpc(child, { notification: () => undefined });
+      await io.request("initialize", { clientInfo: deps.who, capabilities: null });
+      io.notify("initialized");
+      const account = await io.request("account/read", {});
+      return account["account"] != null || account["requiresOpenaiAuth"] === false;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(late);
+      stop();
+    }
+  };
+
+  /**
+   * Ask a program how it stands.
+   * @param id - The program.
+   * @returns How it stands.
+   */
+  const look = async (id: string): Promise<DesktopProgramState> => {
+    const how = await launch(id);
+    if (!how) return { state: "missing" };
+    if (!isMaker(id)) return askAcp(id, how);
+    if (id === "claude" && deps.platform === "linux" && !(onPath("bwrap") && onPath("socat"))) {
+      const tool = Object.entries(PACKAGE_TOOLS).find(([name]) => onPath(name)) ?? ["", PACKAGE_TOOLS["apt-get"]];
+      return { state: "needs_packages", command: `sudo ${tool[1]} bubblewrap socat` };
+    }
+    const signedIn = id === "codex" ? await codexReady(how.command) : /"loggedIn":\s*true/.test((await run(how.command, ["auth", "status"], { env: env() })).out);
+    return signedIn ? { state: "ready" } : { state: "signed_out", methods: [] };
+  };
+
+  /**
+   * Sign in to a program of the list the way the user picked: it opens the
+   * browser itself, or asks its questions in a terminal window.
+   * @param id - The program.
+   * @param methodId - The way.
+   * @param signal - Stops it.
+   * @throws {Error} when it offers no way or the sign-in fails.
+   */
+  const signIn = async (id: string, methodId: string | undefined, signal: AbortSignal): Promise<void> => {
+    const how = await launch(id);
+    if (!how) throw new Error(`${id} is not installed`);
+    const { stop, ready } = greet(how);
+    signal.addEventListener("abort", stop);
+    try {
+      const agent = await ready;
+      const method = agent.methods.find((one) => one.id === methodId) ?? agent.methods[0];
+      if (!method) throw new Error("the program offers no way to sign in from here; sign in to it in a terminal");
+      if (method.type === "terminal") await inTerminal({ command: how.command, args: [...how.args, ...method.args], env: { ...how.env, ...method.env } }, signal);
+      else await agent.io.request("authenticate", { methodId: method.id });
+    } finally {
+      stop();
+    }
+  };
+
+  /**
+   * Run a program in a terminal window until it ends (macOS).
+   * @param how - How it is started.
+   * @param signal - Stops waiting for it.
+   * @throws {Error} when the window cannot be opened or the program fails.
+   */
+  const inTerminal = async (how: Launch, signal: AbortSignal): Promise<void> => {
+    const script = home(`.sign-in-${randomUUID()}.command`);
+    const result = `${script}.exit`;
+    const words = [...Object.entries(how.env ?? {}).map(([name, value]) => `${name}=${value}`), how.command, ...how.args].map(quoted).join(" ");
+    writeFileSync(script, `#!/bin/zsh -il\ncd ~\nenv ${words}\necho $? > ${quoted(result)}\nexit\n`, { mode: 0o700 });
+    try {
+      const why = await deps.openPath(script);
+      if (why) throw new Error(why);
+      while (!existsSync(result) || !readFileSync(result, "utf8").trim()) {
+        signal.throwIfAborted();
+        await new Promise((next) => setTimeout(next, 500));
+      }
+      const code = readFileSync(result, "utf8").trim();
+      if (code !== "0") throw new Error(`the sign-in in the terminal ended with ${code}`);
+    } finally {
+      rmSync(script, { force: true });
+      rmSync(result, { force: true });
+    }
+  };
+
+  /**
+   * Take a step of getting a program ready.
+   * @param id - The program.
+   * @param step - The step.
+   * @param method - The way to sign in.
+   * @param by - The step going on.
+   * @returns Once it is taken.
+   */
+  const take = async (id: string, step: Step, method: string | undefined, by: Going): Promise<void> => {
+    if (isMaker(id)) {
+      const { command, args } = step === "install" ? makerInstaller(id, deps.platform) : { command: onPath(id) ?? id, args: [...MAKERS[id].signIn] };
+      return ended(spawn(command, args, { cwd: homedir(), env: { ...env(), CODEX_NON_INTERACTIVE: "1" }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), by.signal);
+    }
+    if (step === "install") writeJson(home(id, "installed.json"), await install({ home: deps.home, platform, get: deps.get }, await programOf(id), by));
+    else await signIn(id, method, by.signal);
+    rmSync(readyFile(id), { force: true });
+  };
+
+  return {
+    list: async () => {
+      const others = await listed().catch((err: unknown) => {
+        deps.log(err, "local_agent_registry_unread");
+        return [];
+      });
+      return [
+        ...(Object.keys(MAKERS) as Maker[]).map((id) => ({ id, name: MAKERS[id].name, tried: true, found: onPath(id) !== null })),
+        ...others.map((one) => ({ id: one.id, name: one.name, tried: false, found: launchOf(one) !== null })).sort((a, b) => a.name.localeCompare(b.name, "en")),
+      ];
+    },
+    state: async (id) => {
+      const now = preparing.get(id);
+      if (now) return now.step === "install" ? { state: "installing", percent: now.percent } : { state: "signing_in" };
+      let going = looks.get(id);
+      if (!going) looks.set(id, (going = look(id).finally(() => looks.delete(id))));
+      const state = await going;
+      const failure = failures.get(id);
+      // What failed before matters no more once the user got it ready another way.
+      if (state.state === "ready") failures.delete(id);
+      else if (failure) return { state: "failed", ...failure };
+      return state;
+    },
+    prepare: (id, step, method) => {
+      const already = preparing.get(id);
+      if (already) return already.done;
+      const stop = new AbortController();
+      const limit = step === "sign_in" ? setTimeout(() => stop.abort(new Error("nobody finished the sign-in")), SIGN_IN_MS) : undefined;
+      failures.delete(id);
+      const now = { step, percent: null as number | null, stop, done: Promise.resolve() };
+      preparing.set(id, now);
+      now.done = take(id, step, method, {
+        signal: stop.signal,
+        percent: (value) => {
+          if (value === now.percent) return;
+          now.percent = value;
+          deps.changed();
+        },
+      })
+        .catch((err: unknown) => {
+          // The user leaving it is no failure.
+          if (stop.signal.aborted && stop.signal.reason === "canceled") return;
+          const why: unknown = stop.signal.aborted ? stop.signal.reason : err;
+          deps.log(why, `local_agent_program_${step}_failed`);
+          failures.set(id, { said: why instanceof Error ? why.message : String(why), step });
+        })
+        .finally(() => {
+          clearTimeout(limit);
+          preparing.delete(id);
+          deps.changed();
+        });
+      deps.changed();
+      return now.done;
+    },
+    cancel: (id) => preparing.get(id)?.stop.abort("canceled"),
+    launch,
+    signedOut: (id) => {
+      if (!isMaker(id)) rmSync(readyFile(id), { force: true });
+      deps.changed();
+    },
+    close: () => {
+      for (const { stop } of preparing.values()) stop.abort("canceled");
+    },
+  };
+}

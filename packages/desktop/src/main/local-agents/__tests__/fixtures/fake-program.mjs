@@ -8,7 +8,7 @@
  * Codex plays back an output recorded from the real program.
  */
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const [, , kind, script, ...args] = process.argv;
@@ -17,6 +17,12 @@ const say = (message) => process.stdout.write(`${typeof message === "string" ? m
 const recorded = (name) => readFileSync(new URL(`./${name}.jsonl`, import.meta.url), "utf8").trim().split("\n");
 log({ args, cwd: process.cwd() });
 const told = createInterface({ input: process.stdin });
+/** Where signing in leaves its mark. */
+const mark = `${process.env.FAKE_LOG}.signed-in`;
+if (args.includes("--sign-in")) {
+  writeFileSync(mark, "");
+  process.exit(0);
+}
 
 if (kind === "claude") {
   const stale = script === "stale" && args.includes("--resume");
@@ -77,9 +83,14 @@ if (kind === "acp") {
     if (!method) return waiting.get(id)?.(result);
     log({ method, params });
     const answer = (body) => say({ jsonrpc: "2.0", id, result: body });
-    if (method === "initialize") answer({ protocolVersion: script === "old" ? 0 : 1, agentCapabilities: script === "plain" ? {} : { loadSession: true, sessionCapabilities: { resume: {}, systemPrompt: {} } }, authMethods: [{ id: "browser", name: "Browser" }] });
+    if (method === "initialize") answer({ protocolVersion: script === "old" ? 0 : 1, agentCapabilities: script === "plain" ? {} : { loadSession: true, sessionCapabilities: { resume: {}, systemPrompt: {} } }, authMethods: [{ id: "browser", name: "Browser" }, { id: "screen", name: "Terminal", type: "terminal", args: ["--sign-in"] }] });
+    if (method === "authenticate") {
+      if (script === "slow") return;
+      writeFileSync(mark, "");
+      answer({});
+    }
     if (method === "session/new") {
-      if (script === "signed-out") say({ jsonrpc: "2.0", id, error: { code: -32000, message: "Authentication required" } });
+      if ((script === "signed-out" || script === "slow") && !existsSync(mark)) say({ jsonrpc: "2.0", id, error: { code: -32000, message: "Authentication required" } });
       else answer({ sessionId: "s-new" });
     }
     if (method === "session/resume") {

@@ -14,7 +14,10 @@ import { delimiter, join } from "node:path";
 import { z } from "zod";
 
 /** Where the programs' installers put them; added to the PATH the user's shell gives. */
-const EXTRA_PATH = [join(homedir(), ".local", "bin"), ...(process.platform === "win32" ? [] : ["/opt/homebrew/bin", "/usr/local/bin"])];
+const EXTRA_PATH = [
+  join(homedir(), ".local", "bin"),
+  ...(process.platform === "win32" ? [join(homedir(), "AppData", "Local", "Programs", "OpenAI", "Codex", "bin")] : ["/opt/homebrew/bin", "/usr/local/bin"]),
+];
 /** How long the user's shell may take to say what its environment is. */
 const SHELL_MS = 10_000;
 /** How long a question to a program, such as its version, may take. */
