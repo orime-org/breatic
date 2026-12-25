@@ -48,6 +48,12 @@ export const LONG_MEDIA_PROBE_PATH = "/long-media/probe";
 /** The container endpoint that encodes and registers one source-time segment. */
 export const LONG_MEDIA_SEGMENT_PATH = "/long-media/segment";
 
+/** What the container is told to roll. */
+export interface RollOrder extends UprightOrder {
+  /** Where to read the rolled picture the object is a repair of; the object is laid into it, then rolled. */
+  repairOf?: string;
+}
+
 /** What one run is asked to do. */
 export interface ProbeRequest {
   /** Static JPEG to generate independently of the display preview. */
@@ -84,7 +90,7 @@ export interface ProbeRequest {
    * is. A field of its own: a container released before it reads no order and
    * answers no outcome, which the Worker takes as a failed run.
    */
-  rolled?: UprightOrder;
+  rolled?: RollOrder;
 }
 
 /** What the Worker got back from one container run. */

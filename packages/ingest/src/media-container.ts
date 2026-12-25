@@ -32,6 +32,7 @@ import { preparePresentation, VideoPresentationStore, type VideoPresentationAdmi
   type PresentationChunkUnit, type PresentationContainerPort, type PresentationJobIdentity, type PresentationJobRef, type PresentationReport, type PresentationView,
 } from '@ingest/video-presentation-store.js';
 import { MEDIA_OBJECT_HOST, mediaObjectUrl, serveOneObject } from "@ingest/media-object-route.js";
+import { askedKey } from "@ingest/object-url.js";
 import { createPresentationContainerPort } from '@ingest/presentation-container-port.js';
 import { PRESENTATION_RUN_PATH, type PresentationRunRequest } from '@ingest/presentation-run-contract.js';
 import { storeUprightWrite } from "@ingest/upright-write.js";
@@ -40,7 +41,7 @@ import { PROBE_PORT } from "@ingest/probe-answer.js";
 import {
   SERVE_OBJECT,
   type MediaEnv,
-  type ServeOneKey,
+  type ServeKeys,
 } from "@ingest/media-read.js";
 import type { AgentPictureSpec } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
@@ -213,7 +214,7 @@ export class MediaContainer extends Container<MediaEnv> {
      * @throws {Error} When the container is unreachable or refuses.
      */
     const send = async (storageKey: string, body: PresentationRunRequest): Promise<unknown> => {
-      const authorised: ServeOneKey = { key: storageKey };
+      const authorised: ServeKeys = { key: storageKey };
       await this.setOutboundByHost(MEDIA_OBJECT_HOST, SERVE_OBJECT, authorised);
       const answer = await this.containerFetch(new Request(`http://media${PRESENTATION_RUN_PATH}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
       if (!answer.ok) throw new Error(`The presentation container answered ${answer.status}`);
@@ -357,18 +358,20 @@ export interface MediaReadStart extends ReadStart {
 }
 
 /**
- * Answer the container's reads, for the one key its run is about.
+ * Answer the container's reads, for the one key its run is about, or the
+ * picture that one is a repair of.
  * @param request - What the container asked for.
  * @param env - The Worker's bindings, which is where the bucket is.
- * @param ctx - The instance's context, carrying the key it was started for.
+ * @param ctx - The instance's context, carrying the keys it was started for.
  * @returns The object, a range of it, or a refusal.
  */
-function serveObject(
+export function serveObject(
   request: Request,
   env: MediaEnv,
-  ctx: OutboundHandlerContext<ServeOneKey>,
+  ctx: OutboundHandlerContext<ServeKeys>,
 ): Promise<Response> {
-  return serveOneObject(request, cloudflareObjectStore(env.BUCKET), ctx.params.key);
+  const { key, repairOf } = ctx.params;
+  return serveOneObject(request, cloudflareObjectStore(env.BUCKET), repairOf !== undefined && askedKey(request) === repairOf ? repairOf : key);
 }
 
 /**

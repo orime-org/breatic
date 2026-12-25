@@ -19,6 +19,7 @@
 
 import {
   completionWaiterSchema,
+  halfWidthRollSchema,
   modelStepOutputSchema,
   verifyUploadTicket,
   workflowInstanceId,
@@ -148,6 +149,9 @@ export async function startFetchInstance(
   const stepOutput = body.stepOutput === undefined ? undefined : modelStepOutputSchema.safeParse(body.stepOutput);
   if (stepOutput !== undefined && !stepOutput.success) return new Response("Bad stepOutput", { status: 400 });
 
+  const rollHalfWidth = body.rollHalfWidth === undefined ? undefined : halfWidthRollSchema.safeParse(body.rollHalfWidth);
+  if (rollHalfWidth !== undefined && !rollHalfWidth.success) return new Response("Bad rollHalfWidth", { status: 400 });
+
   const storageKey = verified.payload.storageKey;
   const instanceId = await workflowInstanceId("ft", storageKey);
   const params = {
@@ -159,7 +163,7 @@ export async function startFetchInstance(
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(waiter?.success === true && { waiter: waiter.data }),
     ...(stepOutput?.success === true && { stepOutput: stepOutput.data }),
-    ...(body.rollHalfWidth === true && { rollHalfWidth: true }),
+    ...(rollHalfWidth?.success === true && { rollHalfWidth: rollHalfWidth.data }),
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
   };
   try {
@@ -167,7 +171,7 @@ export async function startFetchInstance(
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
   }
-  return started(instanceId, body.rollHalfWidth === true);
+  return started(instanceId, rollHalfWidth !== undefined);
 }
 
 /**

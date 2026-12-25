@@ -19,7 +19,7 @@
 
 import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
-import type { CompletionWaiter, MediaLimits, ModelStepOutput, UploadTicketPayload } from "@breatic/shared";
+import type { CompletionWaiter, HalfWidthRoll, MediaLimits, ModelStepOutput, UploadTicketPayload } from "@breatic/shared";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
 import { finishUpload } from "@ingest/stored-finish.js";
 import {
@@ -52,7 +52,7 @@ export interface FetchParams {
   /** What a picture with an EXIF orientation is turned upright under. */
   limits: MediaLimits | null;
   /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
-  rollHalfWidth?: boolean;
+  rollHalfWidth?: HalfWidthRoll;
   /** An Agent turn's inbox; absent for a canvas paste, which the pull loop registers. */
   waiter?: CompletionWaiter;
   /** The planned tool's model step this pull lands on, written back unchanged into the message. */
@@ -108,7 +108,7 @@ export async function runFetch(
           parts: pulled.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
-          ...(params.rollHalfWidth === true && { rollHalfWidth: true }),
+          ...(params.rollHalfWidth !== undefined && { rollHalfWidth: params.rollHalfWidth }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey };
         throw outcome.code === "unsupported_type" ? refusedError(outcome.code) : failedError(outcome.code);

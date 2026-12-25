@@ -20,7 +20,7 @@
 
 import { stubNamed } from "@ingest/durable-stub.js";
 import { mediaObjectUrl, MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
-import type { AgentPictureSpec } from "@breatic/shared";
+import type { AgentPictureSpec, HalfWidthRoll } from "@breatic/shared";
 import {
   PROBE_PATH,
   readProbeAnswer,
@@ -52,9 +52,12 @@ export interface MediaReader {
   fetch(request: Request): Promise<Response>;
 }
 
-/** Which key one instance may read, handed to its outbound handler. */
-export interface ServeOneKey {
+/** Which keys one instance may read, handed to its outbound handler. */
+export interface ServeKeys {
+  /** The object the run is about. */
   key: string;
+  /** The rolled picture that object is a repair of (inner#1696), when it is one. */
+  repairOf?: string;
 }
 
 /** The name the instance refers to that handler by. */
@@ -138,7 +141,7 @@ const UNFINISHED = Symbol("unfinished");
  * @param env - The Worker's bindings.
  * @param about - The object to read.
  * @param about.storageKey - Its key, which is also the only key this run may
- *   read.
+ *   read, but for the picture a repaired one is laid into.
  * @param about.contentType - What the stored bytes read as, which says whether
  *   ffmpeg has anything to say about it.
  * @param about.wantCover - Whether to ask for a frame as well.
@@ -161,7 +164,7 @@ export async function readMediaAtEdge(
     wantPeaks?: boolean;
     agentPicture?: AgentPictureSpec;
     deadlineAt: number;
-    upright?: { order: UprightOrder; grant: UprightWriteGrant; roll?: boolean };
+    upright?: { order: UprightOrder; grant: UprightWriteGrant; roll?: HalfWidthRoll };
   },
 ): Promise<MediaRead> {
   return readMediaWith(stubNamed(env.MEDIA, about.storageKey), about);
@@ -182,6 +185,9 @@ export async function readMediaWith(
   if (!isMedia(about.contentType)) return { ...UNREAD_ANSWER, missed: "not_media" };
   const left = about.deadlineAt - Date.now();
   if (left <= 0) return { ...UNREAD_ANSWER, missed: "unfinished" };
+  const order = about.upright?.order;
+  const roll = about.upright?.roll;
+  const repairOf = typeof roll === "object" ? roll.repairOf : undefined;
   const asked: ProbeRequest = {
     objectUrl: mediaObjectUrl(about.storageKey),
     wantCover: about.wantCover,
@@ -189,7 +195,9 @@ export async function readMediaWith(
     wantPeaks: about.wantPeaks === true,
     deadlineAt: about.deadlineAt,
     ...(about.agentPicture !== undefined && { agentPicture: about.agentPicture }),
-    ...(about.upright !== undefined && { [about.upright.roll === true ? "rolled" : "upright"]: about.upright.order }),
+    ...(order !== undefined && (roll === undefined
+      ? { upright: order }
+      : { rolled: { ...order, ...(repairOf !== undefined && { repairOf: mediaObjectUrl(repairOf) }) } })),
   };
 
   const answered = await Promise.race([
@@ -197,7 +205,7 @@ export async function readMediaWith(
       // What arrives as `ctx.params` in the container's handler. The stub is
       // reached over RPC, whose types carry no generic through, so the link
       // between what is sent and what is read is stated here.
-      const authorised: ServeOneKey = { key: about.storageKey };
+      const authorised: ServeKeys = { key: about.storageKey, ...(repairOf !== undefined && { repairOf }) };
       await instance.setOutboundByHost(
         MEDIA_OBJECT_HOST,
         SERVE_OBJECT,

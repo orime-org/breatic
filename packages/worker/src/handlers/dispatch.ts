@@ -24,7 +24,7 @@ import { runMiniToolExecutionTask } from "@worker/handlers/mini-tool/run-executi
 import { runMiniToolContainerAnalysis } from "@worker/handlers/mini-tool/run-container-analysis.js";
 import { runMiniToolDeliveryJob } from "@worker/handlers/mini-tool/delivery-worker.js";
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType, type CompletionWaiter } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType, type CompletionWaiter, type HalfWidthRoll } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { SyncChildAdded, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
@@ -1118,8 +1118,8 @@ type CellStanding =
 
 /** What a result step of a several-result generation holds (inner#2037). */
 interface CellOutput {
-  /** Its picture is stored turned half way round (inner#1696). */
-  rollHalfWidth?: true;
+  /** Its picture is stored turned half way round (inner#1696), a second call's laid into the first's. */
+  rollHalfWidth?: HalfWidthRoll;
   /** It is a cell's first call, whose picture only feeds the second and files no asset. */
   intermediate?: true;
   runDone?: RunDone;
@@ -1162,7 +1162,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     Array.from({ length: requests }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP, ...output } }));
   // A run of two calls adds one step per request for the first, after the result steps, so a result step's position
   // stays its request's place.
-  const planned = cells.followed === undefined ? plan({}) : [...plan({ rollHalfWidth: true }), ...plan({ rollHalfWidth: true, intermediate: true })];
+  const planned = cells.followed === undefined ? plan({}) : [...plan({}), ...plan({ rollHalfWidth: true, intermediate: true })];
   const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
   const firsts = steps.filter((step) => (step.output as CellOutput).intermediate === true);
   const results = steps.filter((step) => (step.output as CellOutput).intermediate !== true);
@@ -1262,13 +1262,14 @@ function joinedRun(first: RunDone, second: RunDone): RunDone {
 
 /**
  * Move one cell on as far as this pickup can. A cell of two calls (inner#1696) finishes the first, whose picture is
- * stored turned half way round, before the second is sent it; either failing ends the cell.
+ * stored turned half way round, before the second is sent it; the second's is laid into it and turned back. Either
+ * failing ends the cell.
  * @param cells - The run.
  * @param deadlineAt - The task's deadline.
  * @param step - The cell's result step.
  * @param first - The step of the cell's first call, when it makes two.
  * @returns Where the cell stands.
- * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
+ * @throws {Error} When a step write fails or the first picture is not in our storage; nothing of the cell is lost, and the queue delivers the job again.
  */
 async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, first: upstreamStepRepo.UpstreamStep | undefined): Promise<CellStanding> {
   const { model, followed } = cells;
@@ -1277,7 +1278,14 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
   const drawn = await advanceStep(cells, deadlineAt, first, { model, params });
   if (drawn.state === "failed") return { ...drawn, index: step.position };
   if (drawn.state !== "done") return drawn;
-  const finished = await advanceStep(cells, deadlineAt, step, { model: followed.model, params: { ...followed.params, images: [drawn.outputs[0]!.url] } });
+  const url = drawn.outputs[0]?.url;
+  const repairOf = url === undefined ? null : (await getStorageAdapter()).keyFromUrl(url);
+  if (repairOf === null) throw new Error(`a first call's picture is not in our storage: ${url}`);
+  const laid = { rollHalfWidth: { repairOf } } satisfies CellOutput;
+  // Written before the send: a provider-sync child reads it off the step when it stores the answer.
+  if ((step.output as CellOutput).rollHalfWidth === undefined) await upstreamStepRepo.mergeStepOutput(taskId, step.id, laid);
+  const second = { ...step, output: { ...step.output, ...laid } };
+  const finished = await advanceStep(cells, deadlineAt, second, { model: followed.model, params: { ...followed.params, images: [url] } });
   if (finished.state === "failed" && step.status !== "failed") {
     // The second call logged its own; what the first cost is known only here.
     logger.warn({ taskId, cell: step.position, credits: drawn.runDone.credits, pending: drawn.runDone.pending }, "failed_run_costs");
@@ -1753,7 +1761,7 @@ function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number
       ...outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined),
       ...(intermediate === true && { intermediate }),
     })),
-    ...(rollHalfWidth === true && { rollHalfWidth }),
+    ...(rollHalfWidth !== undefined && { rollHalfWidth }),
   };
 }
 

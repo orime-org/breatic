@@ -15,7 +15,7 @@
  * one that cannot be rolled fails.
  */
 
-import { previewKeyFor, uprightKeyFor, type MediaLimits, type UprightCopy } from "@breatic/shared";
+import { previewKeyFor, uprightKeyFor, type HalfWidthRoll, type MediaLimits, type UprightCopy } from "@breatic/shared";
 import { readImageOrientation, type RangeReader } from "@ingest/image-orientation.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
 import type { ObjectStore } from "@ingest/platform/types.js";
@@ -45,8 +45,8 @@ export interface StoredPicture {
   deadlineAt: number | null;
   /** What to turn it under, or null when the request named none. */
   limits: MediaLimits | null;
-  /** Roll it half its width, so its left and right edges meet in the middle. */
-  rollHalfWidth?: boolean;
+  /** Roll it half its width, so its left and right edges meet in the middle, or back. */
+  rollHalfWidth?: HalfWidthRoll;
 }
 
 /** What the step decided. */
@@ -150,8 +150,8 @@ async function decide(
   about: StoredPicture,
 ): Promise<UprightStep> {
   const { storageKey, contentType } = about;
-  const roll = about.rollHalfWidth === true;
-  if (!contentType.startsWith("image/")) return roll ? { kind: "failed", reason: "not_rollable" } : { kind: "as_is" };
+  const roll = about.rollHalfWidth;
+  if (!contentType.startsWith("image/")) return roll !== undefined ? { kind: "failed", reason: "not_rollable" } : { kind: "as_is" };
 
   const header = await readImageOrientation(
     rangeReaderOf(env.store, storageKey),
@@ -165,8 +165,8 @@ async function decide(
     noteFailure("ingest_orientation_out_of_bounds", { storageKey }, undefined, { userInput: true });
   }
   // No model writes a tagged or animated picture: one run does one of the two, and vips reads one frame.
-  if (roll && (header.orientation !== 1 || header.animated)) return { kind: "failed", reason: "not_rollable" };
-  if (!roll && (header.orientation === 1 || header.animated)) return { kind: "as_is" };
+  if (roll !== undefined && (header.orientation !== 1 || header.animated)) return { kind: "failed", reason: "not_rollable" };
+  if (roll === undefined && (header.orientation === 1 || header.animated)) return { kind: "as_is" };
 
   // An earlier delivery of this finish already turned it.
   const uprightKey = uprightKeyFor(storageKey);
@@ -192,7 +192,7 @@ async function decide(
         maxBytes: limits.uprightMaxBytes,
       },
       grant: { key: uprightKey, contentType, maxBytes: limits.uprightMaxBytes },
-      roll,
+      ...(roll !== undefined && { roll }),
     },
   });
   if (read.missed === "unfinished" || read.missed === "start_failed" || read.missed === "refused") {

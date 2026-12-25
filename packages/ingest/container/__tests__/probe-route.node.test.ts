@@ -231,6 +231,44 @@ describe("/probe", () => {
     expect(pixels(await roll(once)).equals(original)).toBe(true);
   });
 
+  it("lays a repaired picture into the one it was repaired from, at that one's size, and rolls the two back", async () => {
+    /**
+     * Encode a plain picture.
+     * @param grey - Its colour.
+     * @param size - Its pixel size.
+     * @returns The PNG.
+     */
+    const plain = (grey: string, size: string): Buffer => {
+      const path = join(dir, `plain-${size}.png`);
+      execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", `color=c=${grey}:s=${size}`, "-frames:v", "1", path]);
+      return readFileSync(path);
+    };
+    /**
+     * Read one picture's middle row at its two edges and its middle.
+     * @param png - The picture.
+     * @returns The three levels.
+     */
+    const across = (png: Buffer): (number | undefined)[] => {
+      const pixels = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "png_pipe", "-i", "-", "-vf", "scale=400:200", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: png });
+      return [0, 200, 399].map((x) => pixels[(100 * 400 + x) * 3]);
+    };
+    const [repaired, kept] = [plain("0x787878", "200x100"), plain("0x646464", "400x200")];
+    const parts: Buffer[] = [];
+    const store = await listen((request, response) => {
+      request.on("data", (part: Buffer) => parts.push(part)).on("end", () => response.end());
+    });
+
+    const answer = await readProbeAnswer(await probe(await objectUrl(repaired), {
+      rolled: { writeUrl: `${store}/rolled.png`, contentType: "image/png", lossless: false, quality: 90, maxBytes: 1 << 20, repairOf: await objectUrl(kept) },
+    }));
+
+    expect(answer.upright).toEqual({ state: "written" });
+    expect(answer.report.streams[0]).toMatchObject({ width: 400, height: 200 });
+    // Rolled back, the repaired strip is at the two edges and the picture kept is the front.
+    expect(across(Buffer.concat(parts))).toEqual([across(repaired)[0], across(kept)[0], across(repaired)[0]]);
+    expect(across(repaired)[0]).not.toBe(across(kept)[0]);
+  });
+
   it("answers 200 with an empty report for a file nothing can read", async () => {
     const answer = await probe(await objectUrl(Buffer.alloc(4_096, 7)));
 

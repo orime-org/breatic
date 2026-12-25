@@ -15,6 +15,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { HalfWidthRoll } from "@breatic/shared";
 
 const IDLE = vi.hoisted(() => ({ name: "idle-socket" }));
 const HELD = vi.hoisted(() => ({ uploadId: "upl-1", token: "tok-2", parts: [{ partNumber: 1, etag: "e1" }] }));
@@ -280,15 +281,15 @@ describe("handing over a picture to turn half way round (inner#1696)", () => {
     h.findGrantByKey.mockResolvedValue(GRANT);
   });
 
-  it.each([[true], [undefined]])("asks both ways of storing to roll it: %s", async (rollHalfWidth) => {
+  it.each([[true], [{ repairOf: "image/1_upright.png" }], [undefined]])("asks both ways of storing to roll it: %j", async (rollHalfWidth) => {
     const store = { ...STORE, ...(rollHalfWidth !== undefined && { rollHalfWidth }) };
     await startAigcOutputFetch(store, "https://vendor.example/out.png");
     await startAigcOutputUpload(store, new Blob([new Uint8Array(10)]));
 
-    const fetched = h.startFetchAtIngest.mock.calls[0]![2] as { rollHalfWidth?: boolean };
-    const finished = h.startUploadFinishAtIngest.mock.calls[0]![3] as { rollHalfWidth?: boolean };
+    const fetched = h.startFetchAtIngest.mock.calls[0]![2] as { rollHalfWidth?: HalfWidthRoll };
+    const finished = h.startUploadFinishAtIngest.mock.calls[0]![3] as { rollHalfWidth?: HalfWidthRoll };
     expect([fetched.rollHalfWidth, finished.rollHalfWidth]).toEqual([rollHalfWidth, rollHalfWidth]);
-    expect("rollHalfWidth" in fetched).toBe(rollHalfWidth === true);
+    expect("rollHalfWidth" in fetched).toBe(rollHalfWidth !== undefined);
   });
 });
 

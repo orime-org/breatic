@@ -122,6 +122,16 @@ export const modelStepOutputSchema = z.strictObject({
 export type ModelStepOutput = z.infer<typeof modelStepOutputSchema>;
 
 /**
+ * How a picture is stored rolled half its width (inner#1696): `true` for the
+ * picture as it is; `repairOf` for one a model repaired, naming the key of the
+ * rolled picture it repaired, which keeps all but the strip about its middle.
+ */
+export const halfWidthRollSchema = z.union([z.literal(true), z.strictObject({ repairOf: z.string().min(1) })]);
+
+/** How a picture is stored rolled half its width. */
+export type HalfWidthRoll = z.infer<typeof halfWidthRollSchema>;
+
+/**
  * Check a storage message: a stored object carries its report, a refusal or
  * failure carries its reason.
  * @param body - The parsed message.

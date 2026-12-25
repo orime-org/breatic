@@ -20,7 +20,7 @@
 
 import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
-import type { CompletionWaiter, MediaLimits } from "@breatic/shared";
+import type { CompletionWaiter, HalfWidthRoll, MediaLimits } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { finishUpload, measureMedia } from "@ingest/stored-finish.js";
 import type { RecordedPart } from "@ingest/stored-object.js";
@@ -60,7 +60,7 @@ export interface UploadFinishParams {
   /** What a picture with an EXIF orientation is turned upright under. */
   limits: MediaLimits | null;
   /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
-  rollHalfWidth?: boolean;
+  rollHalfWidth?: HalfWidthRoll;
   /** An avatar or a cover: its numbers are read after the first message. */
   deferMediaRead: boolean;
   /** How long the outbox keeps its messages unacknowledged. */
@@ -109,7 +109,7 @@ export async function runUploadFinish(
           parts: params.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
-          ...(params.rollHalfWidth === true && { rollHalfWidth: true }),
+          ...(params.rollHalfWidth !== undefined && { rollHalfWidth: params.rollHalfWidth }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey: params.storageKey };
         throw isRefusal(outcome.code) ? refusedError(outcome.code) : failedError(outcome.code);

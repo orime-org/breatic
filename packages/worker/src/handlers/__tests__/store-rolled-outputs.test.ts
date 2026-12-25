@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as domainModule from "@breatic/domain";
+import type { HalfWidthRoll } from "@breatic/shared";
 
 const h = vi.hoisted(() => ({
   aigcOutputState: vi.fn(),
@@ -42,12 +43,12 @@ beforeEach(() => {
 });
 
 describe("storing a picture turned half way round", () => {
-  it("asks for the roll of a link and of inline bytes", async () => {
-    await storeOutputsAtIngest({ ...STORE, rollHalfWidth: true });
-    await storeOutputsAtIngest({ ...STORE, rollHalfWidth: true, outputs: [{ inline: true, contentType: "image/png" }], inline: [new Blob(["x"])] });
+  it.each<[HalfWidthRoll]>([[true], [{ repairOf: "image/0_upright.png" }]])("asks for the roll of a link and of inline bytes: %j", async (rollHalfWidth) => {
+    await storeOutputsAtIngest({ ...STORE, rollHalfWidth });
+    await storeOutputsAtIngest({ ...STORE, rollHalfWidth, outputs: [{ inline: true, contentType: "image/png" }], inline: [new Blob(["x"])] });
 
-    expect(h.startAigcOutputFetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rollHalfWidth: true }), "https://vendor.example/out.png");
-    expect(h.startAigcOutputUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rollHalfWidth: true }), expect.any(Blob));
+    expect(h.startAigcOutputFetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rollHalfWidth }), "https://vendor.example/out.png");
+    expect(h.startAigcOutputUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rollHalfWidth }), expect.any(Blob));
   });
 
   it("asks for no roll of any other output", async () => {

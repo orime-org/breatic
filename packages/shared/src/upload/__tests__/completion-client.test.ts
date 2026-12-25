@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { httpRequest } from '@shared/http/request.js';
 import { INGEST_FAILURE_HEADER } from '@shared/upload/ingest-failure.js';
 import { UploadHttpError, tellWorker } from '@shared/upload/ingest-client.js';
+import type { HalfWidthRoll } from '@shared/upload/completion.js';
 import * as completionClient from '@shared/upload/completion-client.js';
 import {
   ackCompletionsAtIngest,
@@ -225,8 +226,8 @@ describe('startFetchAtIngest', () => {
 // inner#1696: a Worker released before rolling existed ignores the field and stores the picture with its seam open.
 describe('asking for a picture rolled half its width', () => {
   const starts = {
-    finish: () => startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, { deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth: true }),
-    fetch: () => startFetchAtIngest(BASE, SECRET, { storageKey: 'k', ticket: 't', url: 'https://example.com/a.png', deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth: true }),
+    finish: (rollHalfWidth: HalfWidthRoll = true) => startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, { deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth }),
+    fetch: (rollHalfWidth: HalfWidthRoll = true) => startFetchAtIngest(BASE, SECRET, { storageKey: 'k', ticket: 't', url: 'https://example.com/a.png', deadlineAt: DEADLINE, budgetMs: 7_200_000, rollHalfWidth }),
   };
 
   it.each(Object.entries(starts))('is accepted by a %s whose Worker says it will roll it', async (_route, start) => {
@@ -234,6 +235,14 @@ describe('asking for a picture rolled half its width', () => {
 
     await expect(start()).resolves.toBeUndefined();
     expect(JSON.parse(String((mockedRequest.mock.calls[0]?.[1] as RequestInit).body))).toMatchObject({ rollHalfWidth: true });
+  });
+
+  it.each(Object.entries(starts))('says in a %s which picture a repaired one is laid into', async (_route, start) => {
+    mockedRequest.mockResolvedValueOnce(Response.json({ instanceId: 'x', rollHalfWidth: true }, { status: 202 }));
+
+    await start({ repairOf: 'image/1_upright.png' });
+
+    expect(JSON.parse(String((mockedRequest.mock.calls[0]?.[1] as RequestInit).body))).toMatchObject({ rollHalfWidth: { repairOf: 'image/1_upright.png' } });
   });
 
   it.each(Object.entries(starts))('is refused by a %s whose Worker does not say so', async (_route, start) => {

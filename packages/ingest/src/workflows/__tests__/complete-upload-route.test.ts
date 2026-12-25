@@ -114,15 +114,25 @@ describe("finishing an upload creates an up_ instance", () => {
   });
 
   // inner#1696: our service refuses an answer without `rollHalfWidth`, which a Worker that cannot roll gives.
-  it("passes on that the picture is to be rolled, and says it will roll it", async () => {
+  it.each([[true], [{ repairOf: "image/1_upright.png" }]])("passes on that the picture is to be rolled as %j, and says it will roll it", async (rollHalfWidth) => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
 
-    const response = await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, rollHalfWidth: true });
+    const response = await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, rollHalfWidth });
 
     expect(await response.json()).toEqual({ instanceId: await expectedInstanceId("up", held.storageKey), rollHalfWidth: true });
     expect(wf.upload.created).toHaveLength(1);
-    expect(wf.upload.created[0]?.params).toMatchObject({ rollHalfWidth: true });
+    expect(wf.upload.created[0]?.params).toMatchObject({ rollHalfWidth });
+  });
+
+  it("refuses a roll it cannot read with 400", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+
+    const response = await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, rollHalfWidth: "yes" });
+
+    expect(response.status).toBe(400);
+    expect(wf.upload.created).toEqual([]);
   });
 
   it("treats an id that already exists (10405) as created and still answers 202", async () => {

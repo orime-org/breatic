@@ -1704,7 +1704,7 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Repairs the seam of a VR image"
-    guide: "Redraws a strip down the middle of a panorama turned half way round, where its two edges meet, and leaves the rest."
+    guide: "Redraws a panorama turned half way round so its two edges meet; only the strip about the middle is taken from it."
     usage:
       strengths: "OpenAI's GPT Image 2.6 model for precise edits, with even greater image consistency across edits."
       limits: "Results can drift over repeated edits: OpenAI advises restating critical constraints."

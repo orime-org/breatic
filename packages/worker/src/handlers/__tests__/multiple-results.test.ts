@@ -177,6 +177,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
     claimFirstMilestone: vi.fn(async () => false),
     projectsRepo: { ...real.projectsRepo, findOwnerStudioId: vi.fn(async () => "studio-1") },
     getStreamRedis: () => ({}),
+    getStorageAdapter: async () => ({ keyFromUrl: (url: string) => (url.startsWith(OURS) ? url.slice(OURS.length) : null) }),
     getWorkerConfig: () => ({ poll_interval: 3_000, lock_duration_ms: 30_000 }),
     getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
     getUnderstandConfig: () => ({}),
@@ -1626,13 +1627,15 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     expect(historyRows()).toEqual([[undefined, nodeResult(0).content]]);
   });
 
-  it("stores both pictures turned half way round, the first as one that only feeds the second", async () => {
+  it("stores both pictures turned half way round, the first as one that only feeds the second, the second laid into it", async () => {
     answerCells({ 1: () => done(1, 1), 0: () => done(0, 1) });
 
     await run(panorama(1));
 
     const stores = h.storeOutputsAtIngest.mock.calls.map(([store]) => store as OutputsToStore);
-    expect(stores.map((store) => [store.rollHalfWidth, store.kinds[0]!.intermediate])).toEqual([[true, true], [true, undefined]]);
+    expect(stores.map((store) => [store.rollHalfWidth, store.kinds[0]!.intermediate])).toEqual([[true, true], [{ repairOf: keyOf(vendorUrl(1)) }, undefined]]);
+    // On the step before the second is sent, where a provider-sync child that stores its answer reads it.
+    expect(h.world.steps.find((step) => step.position === 0)!.output).toMatchObject({ rollHalfWidth: { repairOf: keyOf(vendorUrl(1)) } });
   });
 
   it("gives the second call the resolution matching the first's, its default included, and the run's route", async () => {

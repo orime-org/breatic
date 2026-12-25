@@ -339,13 +339,22 @@ describe("creating an ft_ instance for a link", () => {
     });
   });
 
-  it("passes on that the picture is to be rolled, and says it will roll it", async () => {
+  it.each([[true], [{ repairOf: "image/1_upright.png" }]])("passes on that the picture is to be rolled as %j, and says it will roll it", async (rollHalfWidth) => {
     const wf = workflowEnv();
 
-    const { response } = await createFetch(wf.env, { url: "https://a.example/x.png", deadlineAt: Date.now() + 7_200_000, rollHalfWidth: true });
+    const { response } = await createFetch(wf.env, { url: "https://a.example/x.png", deadlineAt: Date.now() + 7_200_000, rollHalfWidth });
 
     expect(await response.json()).toMatchObject({ rollHalfWidth: true });
-    expect(wf.fetch.created[0]?.params).toMatchObject({ rollHalfWidth: true });
+    expect(wf.fetch.created[0]?.params).toMatchObject({ rollHalfWidth });
+  });
+
+  it("refuses a roll it cannot read with 400", async () => {
+    const wf = workflowEnv();
+
+    const { response } = await createFetch(wf.env, { url: "https://a.example/x.png", deadlineAt: Date.now() + 7_200_000, rollHalfWidth: { repairOf: "" } });
+
+    expect(response.status).toBe(400);
+    expect(wf.fetch.created).toEqual([]);
   });
 
   it("refuses a body that names no task budget with 400, since the Worker reads no configuration", async () => {

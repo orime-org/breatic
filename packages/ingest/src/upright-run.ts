@@ -96,6 +96,19 @@ export function uprightArgs(order: Pick<UprightOrder, "contentType" | "lossless"
 }
 
 /**
+ * The vips arguments that read a picture as 8-bit sRGB pixels: stdin to a PPM
+ * on stdout.
+ * @param size - The size to bring it to, its own when left out.
+ * @param size.width - That width.
+ * @param size.height - That height.
+ * @returns The argument list, without the program name.
+ */
+export function ppmArgs(size?: { width: number; height: number }): string[] {
+  const [width, height, fit] = size === undefined ? ["16383", "16383", "down"] : [String(size.width), String(size.height), "force"];
+  return ["thumbnail_source", "[descriptor=0]", ".ppm", width, "--height", height, "--size", fit, "--output-profile", "srgb"];
+}
+
+/**
  * The output format string for one picture.
  * @param order - What is being turned.
  * @param order.contentType - What the stored bytes read as.

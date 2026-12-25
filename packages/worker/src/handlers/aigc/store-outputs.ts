@@ -34,6 +34,7 @@ import {
   UploadHttpError,
   workflowInstanceId,
   type CompletionWaiter,
+  type HalfWidthRoll,
 } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
@@ -66,7 +67,7 @@ export interface OutputsToStore {
   /** Record the grants once opened (`result.outputGrants`). */
   recordGrants: (grants: OutputGrant[]) => Promise<unknown>;
   /** Store each output turned half way round (inner#1696). */
-  rollHalfWidth?: boolean;
+  rollHalfWidth?: HalfWidthRoll;
   /** The bytes each inline output answered: held only by the pickup the vendor answered in. */
   inline?: readonly (Blob | undefined)[];
 }
@@ -165,7 +166,7 @@ async function create(store: OutputsToStore, output: FactOutput, grant: NonNulla
     contentType: grant.contentType,
     waiter: store.waiter,
     deadlineAt: store.deadlineAt,
-    ...(store.rollHalfWidth === true && { rollHalfWidth: true }),
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
   };
   try {
     if ("url" in output) await startAigcOutputFetch(to, output.url);

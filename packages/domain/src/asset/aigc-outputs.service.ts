@@ -21,6 +21,7 @@ import {
   startUploadFinishAtIngest,
   uprightKeyFor,
   type CompletionWaiter,
+  type HalfWidthRoll,
   type ModelStepOutput,
 } from "@breatic/shared";
 
@@ -83,7 +84,7 @@ export interface AigcOutputStore {
   /** The planned tool's model step the output is staged on (a removal's product), written back into the ft_'s message. */
   stepOutput?: ModelStepOutput;
   /** Store the picture turned half way round (inner#1696), filed as its turned copy. */
-  rollHalfWidth?: boolean;
+  rollHalfWidth?: HalfWidthRoll;
 }
 
 /**
@@ -143,7 +144,7 @@ export async function startAigcOutputFetch(store: AigcOutputStore, url: string):
     waiter: store.waiter,
     deadlineAt: store.deadlineAt,
     ...(store.stepOutput !== undefined && { stepOutput: store.stepOutput }),
-    ...(store.rollHalfWidth === true && { rollHalfWidth: true }),
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
   });
 }
 
@@ -205,6 +206,6 @@ export async function startAigcOutputUpload(store: AigcOutputStore, bytes: Blob)
     ...instanceRunFor(store.storageKey),
     deadlineAt: store.deadlineAt,
     waiter: store.waiter,
-    ...(store.rollHalfWidth === true && { rollHalfWidth: true }),
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
   });
 }

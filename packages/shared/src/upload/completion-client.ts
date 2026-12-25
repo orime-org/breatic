@@ -16,6 +16,7 @@ import {
   type CompletionAckRequest,
   type CompletionPullRequest,
   type LeasedCompletion,
+  type HalfWidthRoll,
   type ModelStepOutput,
 } from "@shared/upload/completion.js";
 import type { CompletionWaiter } from "@shared/upload/completion-waiter.js";
@@ -43,13 +44,13 @@ function keyed(secret: string): Record<string, string> {
  * Worker that cannot reads past the field and would store the picture unrolled.
  * @param url - The route.
  * @param init - Method, headers and body.
- * @param rollHalfWidth - Whether the request asks for the picture rolled.
+ * @param rollHalfWidth - How the request asks for the picture rolled, when it does.
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} When the Worker refused the request, the platform the create, or the answer does not say it will roll.
  */
-async function startFinishing(url: string, init: RequestInit, rollHalfWidth: boolean | undefined): Promise<void> {
+async function startFinishing(url: string, init: RequestInit, rollHalfWidth: HalfWidthRoll | undefined): Promise<void> {
   // The instance id comes from the storage key: a repeat meets the first one.
-  if (rollHalfWidth !== true) return tellWorker(url, init, { replaySafe: true });
+  if (rollHalfWidth === undefined) return tellWorker(url, init, { replaySafe: true });
   const answered = await askWorker<{ rollHalfWidth?: unknown }>(url, init, { replaySafe: true });
   if (answered.rollHalfWidth !== true) throw new UploadHttpError(501);
 }
@@ -62,7 +63,7 @@ async function startFinishing(url: string, init: RequestInit, rollHalfWidth: boo
  * @param secret - The shared secret.
  * @param run - The finish parameters the instance is created with, and, for a
  *   model run's output, the queue job its messages wake (inner#2072), and
- *   whether to roll it half its width (inner#1696).
+ *   how to roll it half its width (inner#1696).
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
  *   429/503 when the platform refused the create.
@@ -71,7 +72,7 @@ export async function startUploadFinishAtIngest(
   baseUrl: string,
   held: HeldUpload,
   secret: string,
-  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number; waiter?: CompletionWaiter; rollHalfWidth?: boolean },
+  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number; waiter?: CompletionWaiter; rollHalfWidth?: HalfWidthRoll },
 ): Promise<void> {
   await startFinishing(
     `${baseUrl}/uploads/${held.uploadId}/complete`,
@@ -87,7 +88,7 @@ export async function startUploadFinishAtIngest(
         ...(run.deferMediaRead === true && { deferMediaRead: true }),
         ...(run.retentionMs !== undefined && { retentionMs: run.retentionMs }),
         ...(run.waiter !== undefined && { waiter: run.waiter }),
-        ...(run.rollHalfWidth === true && { rollHalfWidth: true }),
+        ...(run.rollHalfWidth !== undefined && { rollHalfWidth: run.rollHalfWidth }),
       }),
     },
     run.rollHalfWidth,
@@ -114,7 +115,7 @@ export interface FetchStart {
   /** The planned tool's model step this pull lands on, written back into its message. */
   stepOutput?: ModelStepOutput;
   /** Store the picture rolled half its width, where an upright copy goes (inner#1696). */
-  rollHalfWidth?: boolean;
+  rollHalfWidth?: HalfWidthRoll;
 }
 
 /**

@@ -22,11 +22,13 @@ import {
   previewKeyFor,
   signUploadTicket,
   uprightKeyFor,
+  type HalfWidthRoll,
   type IngestMeasurements,
   type UploadTicketPayload,
 } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
-import { writeUpright } from "@ingest/media-container.js";
+import { serveObject, writeUpright } from "@ingest/media-container.js";
+import type { ServeKeys } from "@ingest/media-read.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
 import { limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
@@ -143,6 +145,8 @@ interface UprightRun {
   asked: ProbeRequest | null;
   /** The grant the write-back handler was set up with. */
   writeGrant: { key: string; contentType: string; maxBytes: number } | null;
+  /** The keys the read handler was set up with. */
+  readGrant: ServeKeys | null;
 }
 
 /**
@@ -160,12 +164,13 @@ function uprightContainer(
   report: ProbeReport = PORTRAIT,
   preview: Uint8Array | null = new Uint8Array([0x52, 0x49, 0x46, 0x46]),
 ): UprightRun {
-  const run: UprightRun = { media: null as unknown as Env["MEDIA"], asked: null, writeGrant: null };
+  const run: UprightRun = { media: null as unknown as Env["MEDIA"], asked: null, writeGrant: null, readGrant: null };
   run.media = {
     idFromName: (name: string) => name,
     get: () => ({
       setOutboundByHost: (host: string, _handler: string, params: unknown): Promise<void> => {
         if (host === UPRIGHT_OBJECT_HOST) run.writeGrant = params as UprightRun["writeGrant"];
+        else run.readGrant = params as ServeKeys;
         return Promise.resolve();
       },
       fetch: async (request: Request): Promise<Response> => {
@@ -239,7 +244,7 @@ function brokenContainer(answer: "throws" | number): Env["MEDIA"] {
  * @param run.bucket - The bucket.
  * @param run.limits - The limits as sent; LIMITS when left out.
  * @param run.deadlineAt - The deadline the finish names; null for none.
- * @param run.rollHalfWidth - Whether the finish asks for the picture rolled half its width.
+ * @param run.rollHalfWidth - How the finish asks for the picture rolled half its width.
  * @returns How the finish ended.
  */
 async function finish(
@@ -249,7 +254,7 @@ async function finish(
     bucket?: Env["BUCKET"];
     limits?: unknown;
     deadlineAt?: number | null;
-    rollHalfWidth?: boolean;
+    rollHalfWidth?: HalfWidthRoll;
   } = {},
 ): Promise<FinishOutcome> {
   return finishAndMeasure(
@@ -267,7 +272,7 @@ async function finish(
       coverKey: held.storageKey.replace(/\.jpg$/, "_cover.png"),
       deadlineAt: run.deadlineAt === undefined ? DEADLINE_AT : run.deadlineAt,
       limits: limitsOf("limits" in run ? run.limits : LIMITS),
-      ...(run.rollHalfWidth === true && { rollHalfWidth: true }),
+      ...(run.rollHalfWidth !== undefined && { rollHalfWidth: run.rollHalfWidth }),
     },
   );
 }
@@ -562,6 +567,32 @@ describe("a picture asked for rolled half its width", () => {
 
     expect(run.asked?.upright).toBeUndefined();
     expect(run.asked?.rolled).toMatchObject({ contentType: "image/jpeg", lossless: false, quality: LIMITS.uprightJpegQuality });
+  });
+
+  // inner#1696: a repaired picture is laid into the one it was repaired from, which the run has to read as well.
+  it("lets the run read the picture it was repaired from, and nothing else", async () => {
+    const held = await uploaded(jpeg(1));
+    const first = jpeg(1);
+    await env.BUCKET.put("image/first_upright.png", first);
+    const run = uprightContainer(jpeg(1));
+
+    const outcome = await finish(held, { media: run.media, rollHalfWidth: { repairOf: "image/first_upright.png" } });
+
+    expect(outcome.ok).toBe(true);
+    const { repairOf } = run.asked!.rolled!;
+    /**
+     * Ask the read handler for an address as the container does.
+     * @param url - The address.
+     * @returns The answer's status.
+     */
+    const statusOf = async (url: string): Promise<number> => {
+      const answer = await serveObject(new Request(url), env, { params: run.readGrant! } as never);
+      await answer.body?.cancel();
+      return answer.status;
+    };
+    expect(await statusOf(repairOf!)).toBe(200);
+    expect(await statusOf(run.asked!.objectUrl)).toBe(200);
+    expect(await statusOf("http://r2.local/image/another.png")).toBe(403);
   });
 
   it("answers a re-delivery from the rolled copy already standing, without a run", async () => {
