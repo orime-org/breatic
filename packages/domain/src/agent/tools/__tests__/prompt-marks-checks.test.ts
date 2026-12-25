@@ -228,7 +228,7 @@ describe("where each wired node goes, said on its edge", () => {
           type: "video",
           name: "Clip",
           mode: "ref",
-          model: "happyhorse-1.1-reference-to-video",
+          model: "wan-3.0-reference-to-video",
           params: { duration: 5 },
           shots: [
             { prompt: [note, ...marks(6), { text: " meet" }], duration: 3 },
