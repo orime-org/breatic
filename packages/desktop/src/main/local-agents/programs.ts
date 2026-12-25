@@ -56,8 +56,11 @@ export interface ProgramsDeps {
   get: Get;
   /** Opens a file with the system's own app; answers with what went wrong. */
   openPath(path: string): Promise<string>;
-  /** Hears that how a program stands changed. */
-  changed(): void;
+  /**
+   * Hears that how a program stands changed.
+   * @param id - The program.
+   */
+  changed(id: string): void;
   log(err: unknown, what: string): void;
 }
 
@@ -407,7 +410,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
         percent: (value) => {
           if (value === now.percent) return;
           now.percent = value;
-          deps.changed();
+          deps.changed(id);
         },
       })
         .catch((err: unknown) => {
@@ -420,16 +423,16 @@ export function createPrograms(deps: ProgramsDeps): Programs {
         .finally(() => {
           clearTimeout(limit);
           preparing.delete(id);
-          deps.changed();
+          deps.changed(id);
         });
-      deps.changed();
+      deps.changed(id);
       return now.done;
     },
     cancel: (id) => preparing.get(id)?.stop.abort("canceled"),
     launch,
     signedOut: (id) => {
       if (!isMaker(id)) rmSync(readyFile(id), { force: true });
-      deps.changed();
+      deps.changed(id);
     },
     close: () => {
       for (const { stop } of preparing.values()) stop.abort("canceled");

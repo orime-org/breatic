@@ -90,8 +90,8 @@ export interface DesktopLocalAgents {
   /** The program all local Agents on this computer run with. */
   chosen(): Promise<{ id: string; name: string } | null>;
   choose(id: string): Promise<void>;
-  /** Hear that any of the above changed (the notice carries nothing); returns the unsubscribe. */
-  onChanged(listener: () => void): () => void;
+  /** Hear that any of the above changed, with the program when it is how one stands; returns the unsubscribe. */
+  onChanged(listener: (program?: string) => void): () => void;
   /** A Project's folder; null before its first work. */
   folder(project: DesktopProject): Promise<{ path: string; missing: boolean } | null>;
   /** Show the folder, made now when there is none yet; false when it is missing. */

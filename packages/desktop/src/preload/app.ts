@@ -41,7 +41,7 @@ const localAgents: DesktopLocalAgents = {
   cancelPreparing: (id) => ipcRenderer.invoke("local-agents:cancel-preparing", id),
   chosen: () => ipcRenderer.invoke("local-agents:chosen"),
   choose: (id) => ipcRenderer.invoke("local-agents:choose", id),
-  onChanged: (listener) => on("local-agents:changed", () => listener()),
+  onChanged: (listener) => on("local-agents:changed", (program) => listener(program as string | undefined)),
   folder: (project) => ipcRenderer.invoke("local-agents:folder", project),
   openFolder: (project) => ipcRenderer.invoke("local-agents:open-folder", project),
   chooseFolder: (project) => ipcRenderer.invoke("local-agents:choose-folder", project),

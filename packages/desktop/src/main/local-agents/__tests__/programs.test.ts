@@ -143,7 +143,7 @@ describe.skipIf(process.platform === "win32")("a program", () => {
     await programs.prepare("says", "install");
     expect(await programs.state("says")).toEqual({ state: "ready" });
     expect(await programs.launch("says")).toEqual({ command: join(base, "programs", "says", "1.2.3", "says-cli"), args: ["acp", "says"], env: { FAKE_LOG: join(base, "log") } });
-    expect(changed).toHaveBeenCalled();
+    expect(changed).toHaveBeenCalledWith("says");
   });
 
   it("that does not match its checksum is not kept, and can be tried again", async () => {

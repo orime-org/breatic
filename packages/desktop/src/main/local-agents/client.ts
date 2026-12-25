@@ -87,9 +87,12 @@ export function startLocalAgents(options: LocalAgentsOptions): () => void {
   const shellRead = readShellEnv();
   const tools = createToolServer(brand.id);
   let awake: number | null = null;
-  /** Tell every page that something about local Agents changed. */
-  const changed = (): void => {
-    for (const window of [...options.appWindows(), host.window()?.browser]) window?.webContents.send("local-agents:changed");
+  /**
+   * Tell every page that something about local Agents changed.
+   * @param program - The program whose state changed, when that is what did.
+   */
+  const changed = (program?: string): void => {
+    for (const window of [...options.appWindows(), host.window()?.browser]) window?.webContents.send("local-agents:changed", program);
   };
   const programs = createPrograms({
     home: join(app.getPath("userData"), "agent-programs"),
