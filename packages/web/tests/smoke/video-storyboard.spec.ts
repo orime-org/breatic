@@ -198,6 +198,41 @@ test('keeps each mode\'s prompt, and sends the shots in place of it', async () =
   expect(params).not.toHaveProperty('shots');
 });
 
+test('keeps moving seconds while a shot\'s minus is held, and takes the whole hold back in one undo', async () => {
+  const nodeId = await seedVideoNode(page);
+  await openGenerate(page, nodeId);
+  await writeTwoShots(page, 'pixverse-v7-text-to-video');
+  await page.getByTestId('generate-video-params-trigger').click();
+  await pickVideoDuration(page, 60);
+  await page.keyboard.press('Escape');
+  const first = page.getByTestId('generate-storyboard-shot-1-seconds');
+  const second = page.getByTestId('generate-storyboard-shot-2-seconds');
+  /**
+   * Both shots' seconds as the cards show them.
+   * @returns The two numbers.
+   */
+  const seconds = async (): Promise<number[]> =>
+    [await first.innerText(), await second.innerText()].map((text) => Number.parseInt(text, 10));
+  const before = await seconds();
+  expect(before[0]! + before[1]!).toBe(60);
+
+  const minus = page.getByTestId('generate-storyboard-shot-2-less');
+  await minus.click();
+  await expect.poll(seconds).toEqual([before[0]! + 1, before[1]! - 1]);
+
+  await minus.hover();
+  await page.mouse.down();
+  await expect.poll(async () => (await seconds())[1], { intervals: [100] }).toBeLessThan(before[1]! - 8);
+  await page.mouse.up();
+  const held = await seconds();
+  expect(held[0]! + held[1]!).toBe(60);
+  await page.waitForTimeout(500);
+  expect(await seconds()).toEqual(held);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(seconds).toEqual([before[0]! + 1, before[1]! - 1]);
+});
+
 test('shows the main prompt again on Single shot, keeping the shots for next time', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
