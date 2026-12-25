@@ -1,6 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { QueryClient } from '@tanstack/react-query';
+
+import { ApiException } from '@web/data/api/types';
+import { refreshCurrentUser } from '@web/stores/current-user';
+
 /**
  * What every account's membership answer is cached under. Invalidating it
  * refreshes the panel whichever account is signed in.
@@ -28,3 +33,28 @@ export function membershipQueryKey(
  * entrance, in the bell and in the mail, leads there.
  */
 export const MEMBERSHIP_PANEL_PARAM = 'panel';
+
+/**
+ * Reads again what the account holds, for the panel and the account menu. A
+ * quote lives under the same root and is left alone: it is asked for once
+ * what it is judged against is known.
+ * @param client - The query client.
+ * @param userId - The signed-in account.
+ * @returns Once both have answered.
+ */
+export async function rereadMembership(client: QueryClient, userId: string | null): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: membershipQueryKey(userId), exact: true }),
+    refreshCurrentUser(),
+  ]);
+}
+
+/**
+ * Whether a request was turned down, as against one that failed and may have
+ * taken effect all the same.
+ * @param err - What the request rejected with.
+ * @returns True for a 4xx.
+ */
+export function isRefusal(err: unknown): err is ApiException {
+  return err instanceof ApiException && err.status >= 400 && err.status < 500;
+}

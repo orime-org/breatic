@@ -36,7 +36,7 @@ vi.mock('@web/lib/toast', () => ({
 }));
 
 import { ApiException } from '@web/data/api/types';
-import { MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
+import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
 
 /** The rendered hook and the client it reads through. */
@@ -60,7 +60,7 @@ function setup(): Rendered {
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  const { result } = renderHook(() => useSubscriptionActions(null), { wrapper: Wrapper });
+  const { result } = renderHook(() => useSubscriptionActions(null, () => {}), { wrapper: Wrapper });
   return { result, client };
 }
 
@@ -83,7 +83,7 @@ describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)'
     await waitFor(() => {
       expect(refreshCurrentUser).toHaveBeenCalled();
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: MEMBERSHIP_QUERY_ROOT });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: membershipQueryKey(null), exact: true });
   });
 
   it('leaves the account alone when a checkout fails for any other reason', async () => {

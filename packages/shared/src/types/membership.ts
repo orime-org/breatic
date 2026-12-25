@@ -492,6 +492,8 @@ export type SubscriptionQuote =
   | (SubscriptionQuoteBase & {
     /** A move to another offer, charged to the saved payment method on confirming. */
     readonly kind: "change";
+    /** The offer moved from, as the billing service has it. */
+    readonly from: MembershipOffer;
     readonly dueNow: {
       /** The prorated difference, tax included. */
       readonly totalCents: number;

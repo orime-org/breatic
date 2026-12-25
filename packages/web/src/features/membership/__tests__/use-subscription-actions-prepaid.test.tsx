@@ -68,7 +68,7 @@ function setup(subscription: SubscriptionSummary): { current: ReturnType<typeof 
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  return renderHook(() => useSubscriptionActions(subscription), { wrapper: Wrapper }).result;
+  return renderHook(() => useSubscriptionActions(subscription, () => {}), { wrapper: Wrapper }).result;
 }
 
 beforeEach(() => {

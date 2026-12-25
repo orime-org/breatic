@@ -425,6 +425,25 @@ describe('the confirmation before paying', () => {
     }
   });
 
+  it('closes when the buyer comes back from Stripe through the page cache, so it is ticked again', async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    vi.stubGlobal('location', { assign, href: 'https://app.test/s/mine' });
+    try {
+      renderBuy();
+      const packs = await screen.findAllByTestId('credit-pack');
+      await user.click(within(packs[0]).getByRole('button'));
+      await user.click(await screen.findByTestId('confirm-consent'));
+      await user.click(screen.getByTestId('confirm-pay'));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+
+      act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await waitFor(() => expect(screen.queryByTestId('confirm-pay')).toBeNull());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sends the buyer time zone along, since nothing later knows it', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('location', { assign: vi.fn(), href: 'https://app.test/s/mine' });

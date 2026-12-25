@@ -14,7 +14,7 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { serverMessage } from '@web/data/api/server-message';
 import { toast } from '@web/lib/toast';
-import { refreshCurrentUser } from '@web/stores/current-user';
+import { useCurrentUserStore } from '@web/stores/current-user';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
   holdsActionableSubscription,
@@ -32,8 +32,7 @@ import {
   type PurchaseConfirmation,
 } from '@web/data/api/subscription';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
-import { ApiException } from '@web/data/api/types';
-import { MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
+import { isRefusal, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -74,16 +73,20 @@ export interface SubscriptionActions {
  * panel's own query and leave the user where they were.
  * @param subscription - The account's subscription, or null when this
  *   deployment sells none.
+ * @param closeConfirming - Closes the open confirmation.
  * @returns The three actions, whether one is running, and which.
  */
 export function useSubscriptionActions(
   subscription: SubscriptionSummary | null,
+  closeConfirming: () => void,
 ): SubscriptionActions {
   const t = useTranslation();
   const queryClient = useQueryClient();
+  const userId = useCurrentUserStore((s) => s.user?.id ?? null);
   // Cancel and resume are this panel's own; a checkout or a plan change is
   // one press of the account, held in the run-once registry so a reopened
-  // panel finds it still waiting (inner#1490).
+  // panel finds it still waiting (inner#1490), and then here while its
+  // failure has the account read again.
   const [ownPending, setPending] = React.useState<PendingSubscriptionAction | null>(
     null,
   );
@@ -115,11 +118,12 @@ export function useSubscriptionActions(
       // Before refusing a checkout the server may have asked Stripe and
       // stored a subscription it found still live, so the panel and the
       // avatar menu re-read rather than keep offering what it refused.
-      if (err instanceof ApiException && err.status === 409) {
-        await Promise.all([refreshPanel(), refreshCurrentUser()]);
-      }
+      if (!isRefusal(err) || err.status !== 409) return;
+      await rereadMembership(queryClient, userId);
+      // Only then what is worked out from it: an open confirmation's quote and the referral view.
+      void refreshPanel();
     },
-    [t, refreshPanel],
+    [t, queryClient, userId, refreshPanel],
   );
 
   const choose = React.useCallback(
@@ -132,6 +136,18 @@ export function useSubscriptionActions(
       // address to come back to as a checkout does.
       const prepaid = holding && subscription.planKind === 'prepaid';
       const changing = holding && !(prepaid && offer.tier === subscription.tier);
+      // An auto-renewing change charges as it is asked for, so one that is not
+      // refused outright may have gone through: its confirmation closes, and
+      // the panel shows whichever it was.
+      const charging = changing && !prepaid;
+      /**
+       * Leave a change nobody can say the outcome of.
+       * @returns Once the account was read again.
+       */
+      const leaveUnknown = (): Promise<void> => {
+        closeConfirming();
+        return rereadMembership(queryClient, userId);
+      };
       // `leaving` once it has sent the browser to another page: the press
       // stays waiting from then on, since a button that comes back to life
       // while the page goes is one a second tap can reach.
@@ -161,12 +177,17 @@ export function useSubscriptionActions(
           window.location.assign(here.toString());
           return 'leaving';
         },
-        onFailure: (err) => {
-          void refused(err);
+        onFailure: async (err) => {
+          setPending({ kind: 'choose', offer });
+          await refused(err);
+          if (charging && !isRefusal(err)) await leaveUnknown();
+          setPending(null);
         },
+      }).then((outcome) => {
+        if (charging && outcome.kind === 'released') void leaveUnknown();
       });
     },
-    [ownPending, subscription, refused],
+    [ownPending, subscription, refused, closeConfirming, queryClient, userId],
   );
 
   // Cancel and resume run here; they wait while a checkout is out, which is

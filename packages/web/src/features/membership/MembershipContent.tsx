@@ -32,6 +32,7 @@ import { SectionHeading } from '@web/features/membership/SectionHeading';
 import { ReferralCodeSection } from '@web/features/referral/ReferralCodeSection';
 import { TierComparison, TierComparisonSkeleton } from '@web/features/membership/TierComparison';
 import { useTranslation } from '@web/i18n/use-translation';
+import { usePageRestored } from '@web/lib/use-page-restored';
 
 /** What a tier's card offers while each prepaid purchase can still be made. */
 const PREPAID_ACTION = { buy: 'choose', renew: 'renew', upgrade: 'upgrade' } as const;
@@ -106,8 +107,21 @@ export function MembershipContent({
   // selling, so a first purchase is confirmed behind its consent too (inner#2158 §13).
   const planKind = subscription?.planKind === 'prepaid' ? 'prepaid' : (membership.planKind ?? subscription?.planKind);
   const onPriceList = isComparableMembershipTier(tier);
+  // Every purchase is confirmed first, behind its consent (inner#1058): a
+  // prepaid one in `confirming`, an auto-renewing one in `confirmingOffer`.
+  const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
+  const [confirmingOffer, setConfirmingOffer] = React.useState<MembershipOffer | null>(null);
+  const closeConfirming = React.useCallback(() => {
+    setConfirming(null);
+    setConfirmingOffer(null);
+  }, []);
+  const changeConfirming = React.useCallback((open: boolean) => {
+    if (!open) closeConfirming();
+  }, [closeConfirming]);
+  // Back from the payment page, a purchase is confirmed anew.
+  usePageRestored(closeConfirming);
   const { choose, cancel, resume, busy, pending } =
-    useSubscriptionActions(subscription);
+    useSubscriptionActions(subscription, closeConfirming);
   // What this account may do, decided on the same rule the server enforces.
   // Both ends asking their own version is what drew a resume button the
   // server always refused, and an upgrade entrance during the retry window
@@ -151,10 +165,6 @@ export function MembershipContent({
     pending?.kind === 'choose' ? pending.offer.period : (boughtPeriod ?? 'year'),
   );
 
-  // Every purchase is confirmed first, behind its consent (inner#1058): a
-  // prepaid one in `confirming`, an auto-renewing one in `confirmingOffer`.
-  const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
-  const [confirmingOffer, setConfirmingOffer] = React.useState<MembershipOffer | null>(null);
   const prepaidHeld = planKind === 'prepaid' && heldPeriod !== null ? subscription : null;
 
   // The table offers every comparable tier, `base` included; only the ones
@@ -176,11 +186,6 @@ export function MembershipContent({
     },
     [planKind, prepaidHeld, heldPeriod],
   );
-  const closeConfirming = React.useCallback((open: boolean) => {
-    if (open) return;
-    setConfirming(null);
-    setConfirmingOffer(null);
-  }, []);
   // An open confirmation closes once its card no longer offers it: the account
   // may have moved in another window, which a refused purchase finds out.
   const asked = confirming ?? confirmingOffer;
@@ -196,7 +201,7 @@ export function MembershipContent({
       planKind,
       heldTier: prepaidHeld !== null && isComparableMembershipTier(prepaidHeld.tier) ? prepaidHeld.tier : undefined,
     });
-    if (confirming === null ? offered !== 'choose' && offered !== 'move' : offered !== PREPAID_ACTION[confirming.kind]) closeConfirming(false);
+    if (confirming === null ? offered !== 'choose' && offered !== 'move' : offered !== PREPAID_ACTION[confirming.kind]) closeConfirming();
   }
   const heldPlan = React.useMemo(
     () => (heldPeriod === null || subscription === null ? null : { tier: subscription.tier, period: heldPeriod }),
@@ -457,7 +462,7 @@ export function MembershipContent({
                 held={heldPlan}
                 working={pending?.kind === 'choose'}
                 onConfirm={choose}
-                onOpenChange={closeConfirming}
+                onOpenChange={changeConfirming}
               />
               <PrepaidConfirmDialog
                 purchase={confirming}
@@ -467,7 +472,7 @@ export function MembershipContent({
                 quote={confirming === null || confirming.kind !== 'upgrade' ? null : (upgradeQuotes?.[confirming.tier] ?? null)}
                 working={pending?.kind === 'choose'}
                 onConfirm={choose}
-                onOpenChange={closeConfirming}
+                onOpenChange={changeConfirming}
               />
             </section>
           ) : null}

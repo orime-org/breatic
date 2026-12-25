@@ -5960,6 +5960,7 @@
       "membership.confirm.confirmUpgrade",
       "membership.confirm.confirmYearly",
       "membership.confirm.pay",
+      "membership.confirm.resumesUnchargedNote",
       "studio.container.settings.slugChangeMovesYou",
       "timeline.errors.permission_changed",
       "timeline.material.description"

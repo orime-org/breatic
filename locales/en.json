@@ -5976,6 +5976,7 @@
       "tierNote": "Today covers only the difference for the rest of this period, charged to your saved payment method.",
       "periodNote": "The unused part of this month is already taken off. The amount is charged to your saved payment method.",
       "resumesNote": "You had scheduled your membership to end. Once the payment goes through, it renews automatically again.",
+      "resumesUnchargedNote": "You had scheduled your membership to end. Once you confirm, it renews automatically again.",
       "belowMinimumNote": "The amount due is below the smallest amount we can charge, so nothing is charged today; {amount} is added to your next bill.",
       "pay": "Confirm and pay {amount}",
       "confirmUpgrade": "Confirm upgrade",

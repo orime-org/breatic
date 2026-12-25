@@ -18,10 +18,10 @@ import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { quoteSubscription, type PurchaseConfirmation } from '@web/data/api/subscription';
 import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
-import { MEMBERSHIP_QUERY_ROOT, membershipQueryKey } from '@web/features/membership/membership-query';
+import { isRefusal, MEMBERSHIP_QUERY_ROOT, rereadMembership } from '@web/features/membership/membership-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
-import { refreshCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
+import { useCurrentUserStore } from '@web/stores/current-user';
 
 /** What the confirmation shows and reports. */
 interface AutoRenewConfirmDialogProps {
@@ -45,11 +45,10 @@ const NO_CONSENTS: ReadonlyArray<never> = [];
  * charged today, what every period after costs and when, the refund rule, and
  * the two sentences agreed to, all from the billing service's quote. The quote
  * is asked for each time the dialog opens, and again when the purchase is
- * refused for no longer matching it: the refusal re-reads everything under
- * {@link MEMBERSHIP_QUERY_ROOT} (`use-subscription-actions.ts`). A quote that
- * is refused with a conflict, or that is for a first purchase where the panel
- * shows a membership or the reverse, means the account moved elsewhere: the
- * panel's membership is read again, and no amount shows until the two agree.
+ * refused as a conflict (`use-subscription-actions.ts`). A quote that is
+ * refused as one, or that moves from another offer than the panel shows held,
+ * means the account moved elsewhere: the panel's membership is read again, and
+ * no amount shows until the two agree.
  * @param props - The offer and what the account holds.
  * @param props.offer - The offer being confirmed, or null when closed.
  * @param props.held - What the account holds, or null.
@@ -81,8 +80,9 @@ export function AutoRenewConfirmDialog({
     refetchOnReconnect: false,
   });
   const { refetch } = query;
-  const refusal = query.error instanceof ApiException && query.error.status >= 400 && query.error.status < 500 ? query.error : null;
-  const disagrees = query.data !== undefined && (query.data.kind === 'start') !== (held === null);
+  const refusal = isRefusal(query.error) ? query.error : null;
+  const from = query.data?.kind === 'change' ? query.data.from : null;
+  const disagrees = query.data !== undefined && (from?.tier !== held?.tier || from?.period !== held?.period);
   // The answer that says the panel is out of date.
   let outdatedBy: unknown = null;
   if (offer !== null && !query.isFetching) {
@@ -95,9 +95,7 @@ export function AutoRenewConfirmDialog({
     // The dialog closes itself once its card stops offering this, so the reason is said outside it.
     if (outdatedBy instanceof ApiException) toast.error(serverMessage(outdatedBy, t('membership.confirm.quoteFailed')));
     void (async () => {
-      // Only the panel's own answer: the quote lives under the same root and would be asked for again, without end.
-      await queryClient.invalidateQueries({ queryKey: membershipQueryKey(userId), exact: true });
-      await refreshCurrentUser();
+      await rereadMembership(queryClient, userId);
       setRereadFor(outdatedBy);
     })();
   }, [outdatedBy, queryClient, userId, t]);
@@ -267,7 +265,7 @@ function QuoteFacts({
     rows.push([t(`membership.confirm.then.${period}`), everyPeriod]);
     // Moving to another period starts a new one today, whichever the tier.
     if (charged > 0) notes.push(t(held?.period === period ? 'membership.confirm.tierNote' : 'membership.confirm.periodNote'));
-    if (quote.resumesRenewal) notes.push(t('membership.confirm.resumesNote'));
+    if (quote.resumesRenewal) notes.push(t(charged > 0 ? 'membership.confirm.resumesNote' : 'membership.confirm.resumesUnchargedNote'));
   }
   rows.push([
     t('membership.confirm.nextCharge'),
