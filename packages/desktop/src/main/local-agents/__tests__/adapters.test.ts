@@ -275,6 +275,8 @@ describe("a program of the Agent Client Protocol", () => {
   it("fails with a reason the user can act on", async () => {
     expect((await ran("acp", "signed-out")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_signed_out" });
     expect((await ran("acp", "crash")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "out of memory" });
+    // A program that ends its turn because the user did not allow something has not failed.
+    expect((await ran("acp", "declined")).events.at(-1)).toEqual({ kind: "done" });
     expect((await ran("acp", "refuses")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "refusal" });
     expect((await ran("acp", "old")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_program_failed", said: expect.stringContaining("version 0") });
   });

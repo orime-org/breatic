@@ -113,6 +113,7 @@ if (kind === "acp") {
       process.exit(3);
     }
     if (script === "refuses") return answer({ stopReason: "refusal" });
+    if (script === "declined") return answer({ stopReason: "cancelled" });
     update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hm" } });
     words("I will ");
     words("read.");

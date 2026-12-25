@@ -230,7 +230,8 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
     // A program that takes no system prompt gets the role with every turn.
     const role = can.systemPrompt ? [] : [{ type: "text", text: `<instructions>\n${turn.instructions}\n</instructions>` }];
     const { stopReason } = await io.request("session/prompt", { sessionId, prompt: [...role, { type: "text", text: resumed ? turn.text : openingText(turn) }] });
-    end(stopReason === "end_turn" ? { kind: "done" } : failed("local_program_failed", String(stopReason)));
+    // Some end the turn as cancelled when the user does not allow something.
+    end(stopReason === "end_turn" || stopReason === "cancelled" ? { kind: "done" } : failed("local_program_failed", String(stopReason)));
   })().catch((error: unknown) => end(failed(needsSignIn(error) ? "local_signed_out" : "local_program_failed", error instanceof Error ? error.message : String(error))));
 
   return { stop: agent.stop };
