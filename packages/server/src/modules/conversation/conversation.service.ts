@@ -13,7 +13,7 @@ import { softDeleteConversation } from "@server/modules/conversation/conversatio
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t, wordsForTitle } from "@breatic/shared";
+import { agentAvatarColorAbove, answersMismatch, canvasesRead, documentsRead, readQuestionnaire, spaceRequestInputSchema, spacesForModel, t, wordsForTitle } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
@@ -28,12 +28,9 @@ import type {
   ConversationEntity,
   LocalComputer,
   MessageData,
-  ReadDocument,
-  SharedSpace,
   SpaceRequestAnswer,
-  SpaceRequestInput,
 } from "@breatic/shared";
-import { askResultForModel, cardOutputOf, spacesForModel, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import { askResultForModel, cardOutputOf, type SpaceRequestResult } from "@server/agent/ask-result.js";
 import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
 import { awaitingReadConversationIds, runningConversationIds } from "@server/modules/conversation/running-turns.service.js";
 
@@ -683,28 +680,6 @@ export async function answerAsk(
 }
 
 /**
- * The documents a read showed, as a document proposal is checked against
- * them: each read document with its blocks, numbered from the range's start,
- * and how many blocks the whole document has when the page said so.
- * @param spaces - The Spaces as the page read them.
- * @param asked - The request they answer.
- * @returns The documents.
- */
-function readDocumentsInAnswer(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
-  return spaces.flatMap((space): ReadDocument[] => {
-    if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
-    const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
-    return [{
-      spaceId: space.id,
-      spaceName: space.name,
-      blocks: space.blocks,
-      ...(from > 1 ? { first: from } : {}),
-      ...(space.blocks_total === undefined ? {} : { blocksTotal: space.blocks_total }),
-    }];
-  });
-}
-
-/**
  * Take the page's answer to the request to read Spaces the agent is waiting
  * on (inner#1552), once.
  *
@@ -733,8 +708,8 @@ export async function answerSpaceRequest(
     return {
       output: cardOutputOf(result),
       forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
-      readDocuments: readDocumentsInAnswer(answer.spaces, asked.data),
-      readCanvases: answer.spaces.flatMap((space) => (space.state === "read" && space.canvas !== undefined ? [space.canvas] : [])),
+      readDocuments: documentsRead(answer.spaces, asked.data),
+      readCanvases: canvasesRead(answer.spaces),
     };
   }, actor);
 }

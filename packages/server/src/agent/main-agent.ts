@@ -44,7 +44,7 @@ import { readPagesFor } from "@server/agent/read-pages.js";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
 import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ReadCanvas, ToolFailure } from "@breatic/shared";
-import { FAILURE_LINES, toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
+import { FAILURE_LINES, toolFailureOf, wireLineOf, withCanvasReads, withoutProposed, wordsForTitle } from "@breatic/shared";
 import { continuationMessageForModel } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -57,7 +57,7 @@ import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted,
 import { logger } from "@breatic/core";
 import { noteFailedCall, readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { failureFrame } from "@server/agent/failure-frame.js";
-import { canvasReadsOfChips, endedRefused, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed, withoutRefusedTurns } from "@server/agent/history-replay.js";
+import { canvasReadsOfChips, endedRefused, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withoutRefusedTurns } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
