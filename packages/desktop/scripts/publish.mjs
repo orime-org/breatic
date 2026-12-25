@@ -19,6 +19,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentBrand } from "../brand.mjs";
+import { tagVersion } from "./version.mjs";
 
 /** What a release publishes: installers and what updates them. Build logs and folders stay home. */
 const PUBLISHED = /\.(dmg|zip|exe|AppImage|deb|blockmap|yml)$/;
@@ -28,15 +29,14 @@ const MANIFEST = /^latest.*\.yml$/;
 /**
  * The version a release tag publishes.
  * @param {string} tag - The tag, `desktop-v{version}`.
- * @param {string} packageVersion - packages/desktop/package.json's version.
+ * @param {string} packedVersion - The version the packed app carries.
  * @returns {string} The version.
  * @throws {Error} when the tag is not a desktop release tag or names another version.
  */
-export function releaseVersion(tag, packageVersion) {
-  const match = /^desktop-v(.+)$/.exec(tag);
-  if (!match) throw new Error(`publish runs on a desktop-v{version} tag, not ${JSON.stringify(tag)}`);
-  if (match[1] !== packageVersion) throw new Error(`tag ${tag} names ${match[1]} but packages/desktop/package.json is ${packageVersion}`);
-  return packageVersion;
+export function releaseVersion(tag, packedVersion) {
+  const version = tagVersion(tag);
+  if (version !== packedVersion) throw new Error(`tag ${tag} names ${version} but the packed app is ${packedVersion}; pack it with BREATIC_RELEASE_BUILD=1 on this tag`);
+  return version;
 }
 
 /**
@@ -64,7 +64,7 @@ export function missingPublishSettings(env) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const env = process.env;
-  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(root, "build", "app", "package.json"), "utf8"));
   releaseVersion(env.GITHUB_REF_NAME ?? "", manifest.version);
   const missing = missingPublishSettings(env);
   if (missing.length > 0) throw new Error(`publish needs ${missing.join(", ")}`);
