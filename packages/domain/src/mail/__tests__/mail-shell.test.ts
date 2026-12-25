@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe("the marketing-site links of a mail", () => {
-  it.each(["es", "pt-BR", "de", "fr", "ar", "ru", "uk", "tr", "th"])(
+  it.each(["xx", "it", "zh-cn", "pt-br"])(
     "go to the English pages at the root for %s, which the site has no pages in",
     async (locale) => {
       expect(await siteLinks(locale)).toEqual(pagesUnder(SITE));
@@ -74,6 +74,15 @@ describe("the marketing-site links of a mail", () => {
     ["zh-TW", `${SITE}/zh-TW`],
     ["ja", `${SITE}/ja`],
     ["ko", `${SITE}/ko`],
+    ["es", `${SITE}/es`],
+    ["pt-BR", `${SITE}/pt-BR`],
+    ["de", `${SITE}/de`],
+    ["fr", `${SITE}/fr`],
+    ["ar", `${SITE}/ar`],
+    ["ru", `${SITE}/ru`],
+    ["uk", `${SITE}/uk`],
+    ["tr", `${SITE}/tr`],
+    ["th", `${SITE}/th`],
   ])("go to the recipient's own pages for %s", async (locale, base) => {
     expect(await siteLinks(locale)).toEqual(pagesUnder(base));
   });

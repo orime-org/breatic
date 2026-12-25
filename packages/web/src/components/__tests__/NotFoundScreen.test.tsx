@@ -8,6 +8,12 @@ import type { DesktopBridge } from '@breatic/shared';
 
 import { NotFoundScreen } from '@web/components/NotFoundScreen';
 
+/** The website's home page for each of its 14 languages: English at the root, every other under /<code>/. */
+const WEBSITE_HOME: Record<string, string> = {
+  en: '/', 'zh-CN': '/zh-CN/', 'zh-TW': '/zh-TW/', ja: '/ja/', ko: '/ko/', es: '/es/', 'pt-BR': '/pt-BR/',
+  de: '/de/', fr: '/fr/', ar: '/ar/', ru: '/ru/', uk: '/uk/', tr: '/tr/', th: '/th/',
+};
+
 const locale = vi.hoisted(() => ({ value: 'en' }));
 
 vi.mock('@breatic/shared', async (importOriginal) => ({
@@ -34,13 +40,13 @@ describe('NotFoundScreen', () => {
     expect(screen.getAllByRole('link')[1]).toHaveAttribute('href', '/zh-CN/');
   });
 
-  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('links a browser in %s to the home page the website has in it', (tag) => {
+  it.each(Object.entries(WEBSITE_HOME))('links a browser in %s to the home page the website has in it', (tag, href) => {
     locale.value = tag;
     render(<NotFoundScreen />);
-    expect(screen.getByRole('link')).toHaveAttribute('href', `/${tag}/`);
+    expect(screen.getByRole('link')).toHaveAttribute('href', href);
   });
 
-  it.each(['es', 'pt-BR', 'de', 'fr', 'ar', 'ru', 'uk', 'tr', 'th'])('links a browser in %s, which the website has no pages in, to the English home page', (tag) => {
+  it.each(['xx', 'it', '../private', 'https://evil.example', 'zh-cn', ''])('links a browser in unsupported locale %j to the English home page', (tag) => {
     locale.value = tag;
     render(<NotFoundScreen />);
     expect(screen.getByRole('link')).toHaveAttribute('href', '/');
