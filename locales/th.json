@@ -738,7 +738,7 @@
         "outside": "ใช้ {detail} ไม่ได้ เพราะอยู่นอกโฟลเดอร์โปรเจกต์ เพิ่มด้วย + แล้วจะใช้ได้",
         "watched": "ดูหรือฟังสื่อแล้ว",
         "placed": "จัดวาง {count} โหนดบน “{space}” แล้ว{generating, select, yes { และเริ่มสร้างแล้ว} other {}}",
-        "document": "แก้ไข “{space}” แล้ว",
+        "edited": "แก้ไข “{space}” แล้ว{generating, select, yes { และเริ่มสร้างแล้ว} other {}}",
         "arranged": "จัด {count} โหนดบน “{space}” แล้ว",
         "replied": "ตอบกลับโน้ตใน “{space}” แล้ว",
         "space": "สร้าง “{space}” แล้ว",

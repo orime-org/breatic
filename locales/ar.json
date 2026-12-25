@@ -738,7 +738,7 @@
         "outside": "لا يمكنه استخدام {detail} لأنه خارج مجلد المشروع. أضفه باستخدام + ليتمكن من استخدامه.",
         "watched": "شاهد الوسائط أو استمع إليها",
         "placed": "وضع {count, plural, zero {# عقدة} one {عقدة واحدة} two {عقدتين} few {# عقد} many {# عقدة} other {# عقدة}} في «{space}»{generating, select, yes { وبدأ التوليد} other {}}",
-        "document": "جرى تعديل «{space}»",
+        "edited": "جرى تعديل «{space}»{generating, select, yes { وبدأ التوليد} other {}}",
         "arranged": "رتّب {count, plural, zero {# عقدة} one {عقدة واحدة} two {عقدتين} few {# عقد} many {# عقدة} other {# عقدة}} في «{space}»",
         "replied": "ردّ على ملاحظة في «{space}»",
         "space": "أنشأ «{space}»",

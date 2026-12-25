@@ -738,7 +738,7 @@
         "outside": "{detail} kullanılamıyor çünkü proje klasörünün dışında. + ile ekleyin, o zaman kullanabilir.",
         "watched": "Medya izlendi veya dinlendi",
         "placed": "\"{space}\" alanına {count} düğüm yerleştirildi{generating, select, yes { ve üretim başladı} other {}}",
-        "document": "\"{space}\" düzenlendi",
+        "edited": "\"{space}\" düzenlendi{generating, select, yes { ve üretim başladı} other {}}",
         "arranged": "\"{space}\" alanında {count} düğüm yeniden yerleştirildi",
         "replied": "\"{space}\" alanındaki bir nota yanıt verildi",
         "space": "\"{space}\" oluşturuldu",

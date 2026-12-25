@@ -738,7 +738,7 @@
         "outside": "Impossible d’utiliser {detail}, qui est hors du dossier du projet. Ajoutez-le avec + pour qu’il puisse l’utiliser.",
         "watched": "Média regardé ou écouté",
         "placed": "{count, plural, one {# nœud placé} many {# de nœuds placés} other {# nœuds placés}} dans « {space} »{generating, select, yes {, génération lancée} other {}}",
-        "document": "« {space} » modifié",
+        "edited": "« {space} » modifié{generating, select, yes {, génération lancée} other {}}",
         "arranged": "{count, plural, one {# nœud réorganisé} many {# de nœuds réorganisés} other {# nœuds réorganisés}} dans « {space} »",
         "replied": "Réponse à une annotation dans « {space} »",
         "space": "« {space} » créé",

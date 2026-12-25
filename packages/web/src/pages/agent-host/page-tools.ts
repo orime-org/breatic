@@ -155,11 +155,13 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   }
   const { space_id: spaceId, generate = false } = landingInput.parse(input);
   await assertCanvas(deps, spaceId);
-  const { nodeIds, notRunning } = await landOnCanvas(deps, spaceId, canvasProposalSchema.parse(answer.proposal), generate);
+  const proposal = canvasProposalSchema.parse(answer.proposal);
+  const { nodeIds, notRunning } = await landOnCanvas(deps, spaceId, proposal, generate);
+  const placed = proposal.nodes.filter((node) => node.existing === undefined).length;
   const generating = generate && notRunning === undefined ? { generating: (answer.proposal as { prices?: ProposalPrice[] }).prices ?? [] } : {};
   reads.canvases = withoutProposed(reads.canvases, answer.proposal);
   const nodes = `The ids of its nodes, in the order you gave them: ${nodeIds.join(', ')}.`;
-  return changed(notRunning === undefined ? `${answer.output}\n${nodes}` : `It is on the canvas, and it is not generating: ${notRunning}\n${nodes}`, { spaceId, nodeIds, ...generating });
+  return changed(notRunning === undefined ? `${answer.output}\n${nodes}` : `It is on the canvas, and it is not generating: ${notRunning}\n${nodes}`, { spaceId, nodeIds, placed, ...generating });
 }
 
 /**

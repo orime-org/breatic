@@ -738,7 +738,7 @@
         "outside": "{detail}: 프로젝트 폴더 밖에 있어 사용할 수 없습니다. +로 추가하면 사용할 수 있습니다.",
         "watched": "미디어를 보거나 들음",
         "placed": "‘{space}’에 노드 {count}개를 배치함{generating, select, yes {, 생성 시작됨} other {}}",
-        "document": "‘{space}’ 편집함",
+        "edited": "‘{space}’ 편집함{generating, select, yes {, 생성 시작됨} other {}}",
         "arranged": "‘{space}’의 노드 {count}개를 정리함",
         "replied": "‘{space}’의 주석에 답글을 남김",
         "space": "‘{space}’ 만듦",

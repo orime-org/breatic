@@ -1495,7 +1495,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.local.step.other": { described: /its reply lists each step it takes/ },
   "chat.local.step.watched": { described: /its reply lists each step it takes/ },
   "chat.local.step.placed": { described: /its reply lists each step it takes/ },
-  "chat.local.step.document": { described: /its reply lists each step it takes/ },
+  "chat.local.step.edited": { described: /its reply lists each step it takes/ },
   "chat.local.step.arranged": { described: /its reply lists each step it takes/ },
   "chat.local.step.replied": { described: /its reply lists each step it takes/ },
   "chat.local.step.space": { described: /its reply lists each step it takes/ },

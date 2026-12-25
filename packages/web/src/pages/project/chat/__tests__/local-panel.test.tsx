@@ -136,13 +136,13 @@ describe('a step it took', () => {
   });
 
   it('leads to a document', () => {
-    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.document', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: 'document', spaceId: 's2' } });
   });
 
   it('leads nowhere once the Space is deleted', () => {
-    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.document', landed: { spaceId: 'gone' } }} />);
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { generating: 'no' }, landed: { spaceId: 'gone' } }} />);
     expect(screen.getByTestId('local-step')).toHaveTextContent('Edited “a deleted Space”');
     expect(screen.queryByRole('button')).toBeNull();
   });

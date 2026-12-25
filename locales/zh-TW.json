@@ -738,7 +738,7 @@
         "outside": "用不了 {detail}，它在專案資料夾外面。按 + 新增後，它就能用。",
         "watched": "看了或聽了媒體",
         "placed": "在「{space}」放置了 {count} 個節點{generating, select, yes {，並開始生成} other {}}",
-        "document": "編輯了「{space}」",
+        "edited": "編輯了「{space}」{generating, select, yes {，並開始生成} other {}}",
         "arranged": "整理了「{space}」裡的 {count} 個節點",
         "replied": "回覆了「{space}」裡的註解",
         "space": "建立了「{space}」",

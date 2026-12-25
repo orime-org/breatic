@@ -10921,7 +10921,7 @@
       "chat.empty.capabilities",
       "chat.instructions.lastEdited",
       "chat.local.empty",
-      "chat.local.step.document",
+      "chat.local.step.edited",
       "chat.proposal.conflict.changed",
       "chat.tool.failure.noPermission",
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",

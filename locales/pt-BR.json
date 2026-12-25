@@ -738,7 +738,7 @@
         "outside": "Não pode usar {detail}, que está fora da pasta do projeto. Adicione com + para que ele possa usar.",
         "watched": "Assistiu ou ouviu a mídia",
         "placed": "Colocou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”{generating, select, yes { e começou a gerar} other {}}",
-        "document": "Editou “{space}”",
+        "edited": "Editou “{space}”{generating, select, yes { e começou a gerar} other {}}",
         "arranged": "Organizou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”",
         "replied": "Respondeu a uma anotação em “{space}”",
         "space": "Criou “{space}”",

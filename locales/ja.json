@@ -738,7 +738,7 @@
         "outside": "{detail} はプロジェクトフォルダーの外にあるため使えません。＋で追加すると使えます。",
         "watched": "メディアを視聴しました",
         "placed": "「{space}」に {count} 個のノードを配置しました{generating, select, yes {。生成を開始しました} other {}}",
-        "document": "「{space}」を編集しました",
+        "edited": "「{space}」を編集しました{generating, select, yes {。生成を開始しました} other {}}",
         "arranged": "「{space}」の {count} 個のノードを整理しました",
         "replied": "「{space}」の注釈に返信しました",
         "space": "「{space}」を作成しました",

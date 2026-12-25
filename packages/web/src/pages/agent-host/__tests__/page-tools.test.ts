@@ -148,7 +148,7 @@ describe('a canvas proposal', () => {
     const answer = await propose(agent(), [added]);
     const [node] = nodesNow();
     expect(node?.name).toBe('Sky');
-    expect(answer).toEqual({ text: expect.stringContaining(node!.id) as string, shown: { landed: { spaceId: CANVAS, nodeIds: [node!.id] } } });
+    expect(answer).toEqual({ text: expect.stringContaining(node!.id) as string, shown: { landed: { spaceId: CANVAS, nodeIds: [node!.id], placed: 1 } } });
     expect(saved).toHaveBeenCalled();
     expect(canvasApi.createRun).not.toHaveBeenCalled();
   });

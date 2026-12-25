@@ -33,6 +33,17 @@ describe('what a local Agent did', () => {
     expect(message.content.indexOf('First.')).toBeLessThan(message.content.indexOf('Then.'));
   });
 
+  it('says it edited the canvas when what it changed was already there', () => {
+    const lines = view([
+      done('propose_canvas_action', {}, { landed: { spaceId: 's1', nodeIds: ['a'], placed: 0, generating: [] } }),
+      done('propose_canvas_action', {}, { landed: { spaceId: 's1', nodeIds: ['a', 'b'], placed: 1 } }),
+    ]).stepLines;
+    expect(lines).toMatchObject([
+      { mark: 'canvas', key: 'chat.local.step.edited', params: { generating: 'yes' } },
+      { mark: 'canvas', key: 'chat.local.step.placed', params: { count: 1, generating: 'no' } },
+    ]);
+  });
+
   it('keeps the same step done twice as two lines', () => {
     expect(view([done('local_command', { detail: 'ls' }), done('local_command', { detail: 'ls' })]).stepLines).toHaveLength(2);
   });
@@ -57,7 +68,7 @@ describe('what a local Agent did', () => {
   it('offers no card for what it has already done', () => {
     const message = view([done('propose_document_edit', {}, { landed: { spaceId: 's2' } })]);
     expect(message.documentProposals).toBeUndefined();
-    expect(message.stepLines).toMatchObject([{ key: 'chat.local.step.document', landed: { spaceId: 's2' } }]);
+    expect(message.stepLines).toMatchObject([{ key: 'chat.local.step.edited', landed: { spaceId: 's2' } }]);
   });
 
   it('names the Spaces it read and the file it uploaded', () => {

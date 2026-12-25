@@ -39,6 +39,8 @@ export function localStepKind(name: string): LocalToolKind | null {
 export interface LandedStep {
   spaceId: string;
   nodeIds?: string[];
+  /** How many of them were not on the canvas before. */
+  placed?: number;
   /** The nodes generate, at these estimates. */
   generating?: ProposalPrice[];
 }
@@ -56,7 +58,7 @@ const STEPS: Readonly<Record<LocalToolKind, Pick<ChatLocalStep, 'mark' | 'key'>>
 /** What each tool of ours that changes a Space reads as. */
 const CHANGES: Readonly<Record<string, Pick<ChatLocalStep, 'mark' | 'key'>>> = {
   propose_canvas_action: { mark: 'canvas', key: 'chat.local.step.placed' },
-  propose_document_edit: { mark: 'edit', key: 'chat.local.step.document' },
+  propose_document_edit: { mark: 'edit', key: 'chat.local.step.edited' },
   move_or_rename_nodes: { mark: 'canvas', key: 'chat.local.step.arranged' },
   reply_to_annotation: { mark: 'edit', key: 'chat.local.step.replied' },
   create_space: { mark: 'edit', key: 'chat.local.step.space' },
@@ -101,7 +103,8 @@ export function localStepLine(name: string, { input, output, failed }: { input: 
   if (output === null || typeof output !== 'object') return null;
   const { landed, spaces, file } = output as { landed?: LandedStep; spaces?: Array<{ name?: string }>; file?: string };
   if (landed !== undefined && CHANGES[name] !== undefined) {
-    return { ...CHANGES[name], params: { count: landed.nodeIds?.length ?? 0, generating: landed.generating === undefined ? 'no' : 'yes' }, landed };
+    const step = landed.placed === 0 ? { mark: 'canvas' as const, key: 'chat.local.step.edited' } : CHANGES[name];
+    return { ...step, params: { count: landed.placed ?? landed.nodeIds?.length ?? 0, generating: landed.generating === undefined ? 'no' : 'yes' }, landed };
   }
   if (Array.isArray(spaces)) {
     const names = spaces.flatMap((space) => (typeof space.name === 'string' ? [space.name] : []));

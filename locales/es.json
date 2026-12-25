@@ -738,7 +738,7 @@
         "outside": "No puede usar {detail} porque está fuera de la carpeta del proyecto. Añádelo con + y podrá usarlo.",
         "watched": "Vio o escuchó el contenido multimedia",
         "placed": "Colocó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”{generating, select, yes { y empezó a generar} other {}}",
-        "document": "Editó “{space}”",
+        "edited": "Editó “{space}”{generating, select, yes { y empezó a generar} other {}}",
         "arranged": "Organizó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”",
         "replied": "Respondió a una nota en “{space}”",
         "space": "Creó “{space}”",
