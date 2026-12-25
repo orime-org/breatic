@@ -270,7 +270,7 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Top-ranked; synced audio up to 4K"
-    guide: "The default for a final prompt-only shot: the highest-rated model on both independent boards, a short shot that arrives with its own soundtrack."
+    guide: "The default for a final prompt-only clip: the highest-rated model on both independent boards, a short clip that arrives with its own soundtrack."
     usage:
       strengths: "Generates video with synchronized native audio. Its world knowledge means prompts need not be as prescriptive as with Veo. Renders on-screen text accurately and in sync with the visuals. Follows camera directions such as push in, dolly zoom or a static shot. By default it composes a few different shots. Outputs 360p, 720p, 1080p or 4K."
       limits: "Aspect ratios are 16:9 and 9:16 only. 1080p and 4K are upscaled. Negative prompts are not supported; write negatives into the prompt ('Do not do X'). Only English has been evaluated; other languages may work but results can vary. Every output carries SynthID watermarking."
@@ -378,7 +378,7 @@ models:
     mode: "t2v"
     takes_prompt: true
     tier: "optional"
-    description: "45s takes with audio, Prime for speed"
+    description: "45s with audio, Prime for speed"
     guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     usage:
       strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
@@ -473,7 +473,7 @@ models:
         sample_key: "camera-previews/minimax-h3/static-shot-640.mp4"
     tier: "recommended"
     description: "Top-rated, 2K from mixed refs"
-    guide: "The default for a final reference shot: the highest-rated model in the catalog, at the sharpest single-clip resolution any reference endpoint offers."
+    guide: "The default for a final clip from references: the highest-rated model in the catalog, at the sharpest single-clip resolution any reference endpoint offers."
     usage:
       strengths: "MiniMax describes H3 as understanding unified context across text, images, video and audio, generating video with native stereo sound up to 15 seconds at 2K. Voice, sound effects and music are jointly modelled, with native multi-shot modelling. A reference video can supply camera movement, cuts or rhythm, and MiniMax highlights V2V motion transfer."
       limits: "Up to 9 reference images across the image and style slots, 3 videos and 3 audios. Each video or audio clip is 2-15 s, at most 15 s per kind in total. Images must be 256-5760 px, aspect ratio 0.4-2.5. Output is 4-15 s at 768p or 2K. WaveSpeed needs an image or video; audio cannot be sent alone."
@@ -659,7 +659,7 @@ models:
     mode: ["ref"]
     takes_prompt: true
     tier: "optional"
-    description: "30s takes from 20 mixed assets"
+    description: "30s from 20 mixed assets"
     guide: "Mixes reference images, video clips and audio clips in one request for takes of 2 to 30 s, longer than the other reference models' shots."
     usage:
       strengths: "Freely combines reference images, videos and audio in one request and generates up to 30 s with audio. Alibaba says it replicates characters, props, audio, spatial layouts and styles from references, keeps facial features, hairstyle, clothing, accessories, logos and material details stable, and keeps voices consistent."
@@ -863,7 +863,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "720p from pictures, clips and voices"
-    guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p shot of 4-30 seconds with synchronized sound."
+    guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p clip of 4-30 seconds with synchronized sound."
     usage:
       strengths: "The model keeps characters, products, places and a style consistent from up to 20 reference pictures, edits, restyles or copies the camera move of up to 5 video clips, and reuses a voice or a song from up to 5 audio clips, in a 720p clip of 4 to 30 seconds."
       limits: "At least one reference of any kind is required. A reference video must be MP4 or MOV, exactly one of the output sizes (such as 1280x720 or 720x1280), exactly 24 fps and without rotation metadata, each clip at least 4 seconds and all of them at most 30 seconds. References keep a character consistent but not always exactly; only the first 30 seconds of each audio clip are used. Output is 4-30 s at 720p only, with audio always on."
@@ -2126,7 +2126,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Cinematic 720p scenes with dialogue"
-    guide: "Meta's Muse Video 2: a cinematic 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    guide: "Meta's Muse Video 2: a cinematic 720p clip of 4-30 seconds with synchronized dialogue, sound effects and music."
     usage:
       strengths: "Meta trains the model for cinematic scenes: synchronized dialogue and sound effects in 720p clips of 4 to 30 seconds, framed 16:9, 9:16, 4:3, 3:4, 1:1 or 21:9."
       limits: "Output is 4-30 s at 720p only, 24 fps, with an audio track that is always on. Famous people and iconic characters are blocked. Melody and voice can change from one clip to the next."
@@ -3033,7 +3033,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "720p scenes from a first frame"
-    guide: "Meta's Muse Video 2 from a first frame: a 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    guide: "Meta's Muse Video 2 from a first frame: a 720p clip of 4-30 seconds with synchronized dialogue, sound effects and music."
     usage:
       strengths: "The model animates a first frame into a 720p clip of 4 to 30 seconds with synchronized dialogue, sound effects and music."
       limits: "Output is 4-30 s at 720p only, with audio always on. Without a chosen ratio the video takes the supported ratio closest to the frame. Famous people and iconic characters are blocked."
