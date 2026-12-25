@@ -6,6 +6,7 @@ import * as React from 'react';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
+import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { GetClientCard } from '@web/features/local-agents/GetClientCard';
 import { getLocalAgents, useChosenProgram, useLocalPrograms } from '@web/features/local-agents/local-agents-query';
@@ -38,7 +39,9 @@ export function LocalAgentsDialog({ open, onOpenChange }: LocalAgentsDialogProps
         <DialogHeader>
           <DialogTitle>{t('localAgents.heading')}</DialogTitle>
         </DialogHeader>
-        <DialogBody>{getLocalAgents() === null ? <GetClientCard /> : <Programs />}</DialogBody>
+        <ScrollArea viewportClassName='max-h-[calc(100dvh-200px)]'>
+          <DialogBody>{getLocalAgents() === null ? <GetClientCard /> : <Programs />}</DialogBody>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
