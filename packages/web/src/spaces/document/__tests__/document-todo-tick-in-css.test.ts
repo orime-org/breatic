@@ -76,7 +76,7 @@ describe('the box a to-do carries', () => {
     );
     // The tick is placed from the HOLDER's edge while the box sits at its own
     // start margin inside it, so moving one moves the two apart.
-    expect(px(mark, 'left')).toBe(
+    expect(px(mark, 'inset-inline-start')).toBe(
       px(box, 'margin-inline') + (px(box, 'width') - px(mark, 'width')) / 2,
     );
     // Vertically the two are tied by one property, and the reported defect was
@@ -113,6 +113,6 @@ describe('what the stylesheet says about the space below the last block', () => 
     // decision rather than a substitution that happened to fail.
     expect(
       ruleBody('.bn-block-group .bn-block-outer::before'),
-    ).toContain('border-left: none');
+    ).toContain('border-inline: none');
   });
 });

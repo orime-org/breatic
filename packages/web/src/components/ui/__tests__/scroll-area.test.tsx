@@ -5,7 +5,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 // own). Product code never imports the primitive directly.
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea, ScrollBar } from '@web/components/ui/scroll-area';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 describe('ScrollArea', () => {
   it('renders root container with overflow-hidden + relative', () => {
@@ -659,6 +664,63 @@ describe('ScrollArea — what a rail answers to, and what a drag on it does', ()
     railWidth = 400;
     fireEvent(rail, new PointerEvent('pointermove', { clientX: 160 }));
     expect(grabAt(160)).toBeCloseTo(grabBefore, 5);
+  });
+});
+
+// Chrome counts `scrollLeft` from the start of the line: right to left it is 0
+// at the right edge, where the thumb rests, and negative towards the left.
+describe('ScrollArea — a drag on the horizontal thumb of a page laid out right to left', () => {
+  /** 800px of content over a rail whose 40px thumb has 158px to travel. */
+  const MAX_SCROLL = 800;
+  const TRAVEL = 158;
+
+  /**
+   * Renders a horizontal scroller in a region of the page and gives it a layout.
+   * @param dir - The direction of the region.
+   * @returns The rail, and the scroll position as the browser keeps it.
+   */
+  function scrollerIn(dir: 'ltr' | 'rtl'): { rail: HTMLElement; scrollLeft: () => number } {
+    turnPageRightToLeft();
+    const { container } = render(
+      <RightToLeftRoot><DirectionRegion dir={dir}><ScrollArea scrollbars='horizontal'><p>x</p></ScrollArea></DirectionRegion></RightToLeftRoot>,
+    );
+    const rail = container.querySelector('[data-orientation="horizontal"]') as HTMLElement;
+    const thumb = rail.firstElementChild as HTMLElement;
+    const viewport = container.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement;
+    let left = 0;
+    const [low, high] = dir === 'rtl' ? [-MAX_SCROLL, 0] : [0, MAX_SCROLL];
+    Object.defineProperty(viewport, 'scrollLeft', { configurable: true, get: () => left, set: (next: number) => { left = Math.min(high, Math.max(low, next)); } });
+    for (const [element, name, value] of [
+      [rail, 'clientWidth', 200], [rail, 'offsetWidth', 200], [thumb, 'offsetWidth', 40], [viewport, 'scrollWidth', 1000], [viewport, 'clientWidth', 200],
+    ] as const) Object.defineProperty(element, name, { configurable: true, value });
+    rail.getBoundingClientRect = () => new DOMRect(0, 0, 200, 8);
+    thumb.getBoundingClientRect = () => new DOMRect((dir === 'rtl' ? 1 + TRAVEL : 1) + left * (TRAVEL / MAX_SCROLL), 0, 40, 8);
+    return { rail, scrollLeft: () => left };
+  }
+
+  it('follows the pointer from the right edge to the left and back', () => {
+    const { rail, scrollLeft } = scrollerIn('rtl');
+    fireEvent.pointerDown(rail, { button: 0, pointerId: 1, clientX: 179 });
+    expect(scrollLeft()).toBeCloseTo(0, 5);
+    fireEvent(rail, new PointerEvent('pointermove', { clientX: 179 - TRAVEL / 2 }));
+    expect(scrollLeft()).toBeCloseTo(-MAX_SCROLL / 2, 5);
+    fireEvent(rail, new PointerEvent('pointermove', { clientX: 179 - TRAVEL }));
+    expect(scrollLeft()).toBeCloseTo(-MAX_SCROLL, 5);
+    fireEvent(rail, new PointerEvent('pointermove', { clientX: 179 }));
+    expect(scrollLeft()).toBeCloseTo(0, 5);
+  });
+
+  it('a press on the track brings the thumb under the pointer', () => {
+    const { rail, scrollLeft } = scrollerIn('rtl');
+    fireEvent.pointerDown(rail, { button: 0, pointerId: 1, clientX: 179 - TRAVEL / 2 });
+    expect(scrollLeft()).toBeCloseTo(-MAX_SCROLL / 2, 5);
+  });
+
+  it('runs from the left in a region that stays left to right', () => {
+    const { rail, scrollLeft } = scrollerIn('ltr');
+    fireEvent.pointerDown(rail, { button: 0, pointerId: 1, clientX: 21 });
+    fireEvent(rail, new PointerEvent('pointermove', { clientX: 21 + TRAVEL / 2 }));
+    expect(scrollLeft()).toBeCloseTo(MAX_SCROLL / 2, 5);
   });
 });
 

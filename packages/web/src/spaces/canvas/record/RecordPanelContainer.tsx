@@ -12,6 +12,7 @@ import { Loader2, Mic, MicOff, Pause, Play, RotateCcw, Square } from 'lucide-rea
 import * as React from 'react';
 import { useStore } from 'zustand';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
@@ -115,9 +116,9 @@ const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, val
   const current = microphones.findIndex((microphone) => microphone.id === value);
   return (
     <Select value={microphones[current]?.id ?? ''} disabled={disabled} onValueChange={onPick} onOpenChange={setOpen}>
-      <SelectTrigger data-testid='record-microphone' aria-label={t('canvas.record.microphone')} className='h-8 gap-2 px-2 text-xs data-[placeholder]:text-muted-foreground'>
+      <SelectTrigger data-testid='record-microphone' aria-label={t('canvas.record.microphone')} className='h-8 gap-2 px-2 text-start text-xs data-[placeholder]:text-muted-foreground'>
         <Mic className='size-3.5 shrink-0 text-muted-foreground' aria-hidden='true' />
-        <span className='min-w-0 flex-1 truncate text-left'>
+        <span dir='auto' className='min-w-0 flex-1 truncate'>
           <SelectValue placeholder={t('canvas.record.microphone')}>{openName || (current < 0 ? undefined : nameOf(current))}</SelectValue>
         </span>
       </SelectTrigger>
@@ -130,7 +131,7 @@ const MicrophonePicker = React.memo(function MicrophonePicker({ microphones, val
             // The list reports only a change, yet a click on the one in use, which may stand in for the user's choice, chooses it. Radix cancels the release of the press that opened the list.
             onPointerUp={(event) => { if (microphone.id === value && !event.defaultPrevented) onPick(microphone.id); }}
           >
-            {nameOf(at)}
+            <bdi>{nameOf(at)}</bdi>
           </SelectItem>
         ))}
       </SelectContent>
@@ -161,14 +162,15 @@ const TakePlayer = React.memo(function TakePlayer({ take, url, disabled }: TakeP
     if (disabled) ref.current?.pause();
   }, [disabled]);
   return (
-    <>
+    // A recording runs left to right in every language, as media controls do.
+    <DirectionRegion dir='ltr' className='flex flex-col gap-2.5'>
       {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the user's own recording, just made. */}
       <audio ref={ref} src={url} preload='metadata' data-testid='media-element' className='sr-only' />
       <div className={WAVE_BOX}>
         <div className='absolute inset-x-2 inset-y-0'>
           <AudioWaveform src={url} peaks={take.peaks} duration={take.duration} asRecorded />
           {/* What is still to be played is faded. */}
-          <div className='absolute inset-y-0 right-0 bg-muted/65' style={{ left: `${player.progress * 100}%` }} />
+          <div className='absolute inset-y-0 end-0 bg-muted/65' style={{ left: `${player.progress * 100}%` }} />
         </div>
       </div>
       <div className='flex items-center gap-2.5'>
@@ -186,7 +188,7 @@ const TakePlayer = React.memo(function TakePlayer({ take, url, disabled }: TakeP
         <Slider min={0} max={100} step={0.1} value={[player.progress * 100]} disabled={disabled} onValueChange={([at = 0]) => player.seekFraction(at / 100)} className='nokey min-w-0 flex-1' />
         <span className='shrink-0 text-xs tabular-nums text-muted-foreground'>{formatSeconds(player.currentTime)} / {formatSeconds(player.duration)}</span>
       </div>
-    </>
+    </DirectionRegion>
   );
 });
 
@@ -289,8 +291,10 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
             {live ? (
               <>
                 <span className={cn('size-2 shrink-0 rounded-full', phase === 'recording' ? 'animate-pulse bg-status-error' : 'bg-muted-foreground')} />
-                <span data-testid='record-time' className='text-sm font-medium tabular-nums text-foreground'>{formatSeconds(recording.elapsed)}</span>
-                {maxSeconds === null ? null : <span className='tabular-nums'>/ {formatSeconds(maxSeconds)}</span>}
+                <span dir='ltr' className='flex items-center gap-1.5'>
+                  <span data-testid='record-time' className='text-sm font-medium tabular-nums text-foreground'>{formatSeconds(recording.elapsed)}</span>
+                  {maxSeconds === null ? null : <span className='tabular-nums'>/ {formatSeconds(maxSeconds)}</span>}
+                </span>
               </>
             ) : null}
             {setup && minutes !== null ? t('canvas.record.maxLength', { minutes }) : null}

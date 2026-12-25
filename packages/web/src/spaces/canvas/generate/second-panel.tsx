@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import * as React from 'react';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { cn } from '@web/lib/utils';
 
@@ -16,11 +17,11 @@ const WINDOW_SHARE = 0.88;
 /**
  * Which side a popover's second panel opens on (#2156 design §16.1, #2254).
  *
- * The second panel opens to the right of the first; when the first sits near
- * the right edge and there is no room there, it opens to the left instead,
- * rather than being cut off by the window. The side is measured each time a
- * different second panel opens, because the first panel follows the canvas
- * and can have moved since the last one.
+ * The second panel opens on the side the interface reads towards, the right of
+ * the first or the left in a right-to-left language; when there is room only
+ * on the other side it opens there, rather than being cut off by the window.
+ * The side is measured each time a different second panel opens, because the
+ * first panel follows the canvas and can have moved since the last one.
  * @param openKey - Which second panel is open, or null when none is.
  * @param maxWidth - The second panel's widest width in pixels, as given to `SecondPanelFrame`.
  * @returns A ref for the first panel, and whether the second opens on the left.
@@ -30,14 +31,17 @@ export function useSecondPanelSide(
   maxWidth: number,
 ): [React.RefObject<HTMLDivElement | null>, boolean] {
   const firstPanelRef = React.useRef<HTMLDivElement>(null);
-  const [onLeft, setOnLeft] = React.useState(false);
+  const rtl = useInterfaceDirection() === 'rtl';
+  const [onLeft, setOnLeft] = React.useState(rtl);
   React.useLayoutEffect(() => {
     const el = firstPanelRef.current;
     if (openKey === null || !el) return;
     const box = el.getBoundingClientRect();
     const span = Math.min(maxWidth, window.innerWidth * WINDOW_SHARE) + GAP_PX;
-    setOnLeft(box.right + span > window.innerWidth && box.left >= span);
-  }, [openKey, maxWidth]);
+    const left = box.left >= span;
+    const right = box.right + span <= window.innerWidth;
+    setOnLeft(rtl ? left || !right : left && !right);
+  }, [openKey, maxWidth, rtl]);
   return [firstPanelRef, onLeft];
 }
 
@@ -93,7 +97,7 @@ export function SecondPanelRow({
       aria-expanded={open}
       data-testid={testId}
       className={cn(
-        'group grid w-full grid-cols-[72px_minmax(0,1fr)_16px] items-center gap-2 px-1',
+        'group grid w-full grid-cols-[minmax(72px,max-content)_minmax(0,1fr)_16px] items-center gap-2 px-1',
         open && 'bg-accent',
         className,
       )}
@@ -103,15 +107,16 @@ export function SecondPanelRow({
           dark theme, under the 4.5:1 floor; on the fill it reads in full. */}
       <span
         className={cn(
-          'truncate text-left text-xs font-medium',
+          'truncate text-start text-xs font-medium',
           open ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
         )}
       >
-        {label}
+        {label}{/* direction:allow -- the interface's own words */}
       </span>
       <span
+        dir='auto'
         className={cn(
-          'truncate text-right text-xs',
+          'max-w-full justify-self-end truncate text-xs',
           valueMuted && !open && 'text-muted-foreground group-hover:text-foreground',
         )}
       >
@@ -159,7 +164,7 @@ export function SecondPanelFrame({
       style={{ width: `min(${maxWidth}px, ${WINDOW_SHARE * 100}vw)` }}
       className={cn(
         'absolute bottom-0 rounded-overlay border border-border bg-popover text-popover-foreground shadow-md',
-        onLeft ? 'right-full mr-2' : 'left-full ml-2',
+        onLeft ? 'right-full mr-2' : 'left-full ml-2', // direction:allow -- the side was measured on the window
         className,
       )}
     >

@@ -33,7 +33,7 @@ vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => (
 }));
 vi.mock('@web/spaces/canvas/mini-tool/FilmStrip', () => ({ FilmStrip: () => null }));
 
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import { fingerprintMiniToolAnalysisInput, miniToolChargeTo, projectMiniToolAnalysisInput, type MiniToolAnalysisRecord, type VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
@@ -77,15 +77,16 @@ const WIDE = lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 0.5,
  * @param over - The dialogue's start and the duration mode, when not 0 s cut off.
  * @param over.startTime - The start.
  * @param over.syncMode - The mode.
+ * @param over.audioSeconds - How long the audio is, 3 s when left out.
  * @returns Nothing.
  */
-async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cut_off' | 'loop' } = {}): Promise<void> {
+async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cut_off' | 'loop'; audioSeconds?: number } = {}): Promise<void> {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
   const initial = createVideoToolDraft('video.lip-sync', source, presentationRef);
   const draft: VideoToolDraftById['video.lip-sync'] = {
     ...initial,
-    inputs: [{ inputId: audioId, url: 'https://assets.example.test/voice.m4a', mediaInfo: { duration: 3, mimeType: 'audio/mp4' } }],
+    inputs: [{ inputId: audioId, url: 'https://assets.example.test/voice.m4a', mediaInfo: { duration: over.audioSeconds ?? 3, mimeType: 'audio/mp4' } }],
     params: { ...initial.params, ...(modelId === undefined ? {} : { modelId }), dialogues: [{ ...initial.params.dialogues[0]!, personId: 'person-a', analysisRunId: runId, audioInputId: audioId, startTime: over.startTime ?? 0 }], ...(over.syncMode === undefined ? {} : { syncMode: over.syncMode }) },
   };
   commitVideoToolDraft(doc, nodeId, 'video.lip-sync', draft);
@@ -111,15 +112,16 @@ async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cu
  * @param onRunVideo - The execution entry.
  * @param modelId - The model an old draft names, absent for a draft that names none.
  * @param over - The dialogue's start and the duration mode.
+ * @param shown - The selected version, on the 25 fps grid when left out.
  * @returns The Run button.
  */
-async function mount(lipSync: CanvasLipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string, over?: Parameters<typeof seed>[1]): Promise<HTMLElement> {
+async function mount(lipSync: CanvasLipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string, over?: Parameters<typeof seed>[1], shown = presentation): Promise<HTMLElement> {
   await seed(modelId, over);
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   const proposed: object = { lipSync, nodes: [node] };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.lip-sync' node={node} presentation={presentation} onRunVideo={onRunVideo} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.lip-sync' node={node} presentation={shown} onRunVideo={onRunVideo} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
   // The row shows its person once the accepted people analysis is selected for this draft.
-  await screen.findByText('Person 1');
+  await screen.findByText(t('canvas.miniTool.videoUI.personNumber', { number: 1 }));
   return screen.getByTestId('mini-tool-run');
 }
 
@@ -197,6 +199,27 @@ describe('lip-sync Run follows the model and tracking seconds (§13.3, §13.4)',
     act(() => run.click());
     expect(toast.warning).not.toHaveBeenCalled();
     expect(onRunVideo).toHaveBeenCalledOnce();
+  });
+});
+
+// inner#2466: 41 frames at 24 fps last 1.7083333333333333 s, and a German reads 1.708 as thousands.
+describe('the seconds a refusal names', () => {
+  const FRAMES_41 = 41 / 24;
+  const at24: VideoToolPresentation = { ...presentation, grid: { fps: { numerator: 24, denominator: 1 }, frameCount: 120 } };
+
+  it.each([
+    ['the result', 'de', lipSyncConfig({ minSeconds: 2.5, maxSeconds: 60 }, { minSeconds: 0.5, maxSeconds: 10 }), ['2,5', '60', '1,708']],
+    ['the result', 'en', lipSyncConfig({ minSeconds: 2.5, maxSeconds: 60 }, { minSeconds: 0.5, maxSeconds: 10 }), ['2.5', '60', '1.708']],
+    ['the tracked range', 'de', lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 2.5, maxSeconds: 60 }), ['2,5', '60', '1,708']],
+    ['the tracked range', 'en', lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 2.5, maxSeconds: 60 }), ['2.5', '60', '1.708']],
+  ])('of %s have at most three decimals, as %s writes them', async (_of, locale, limits, numbers) => {
+    act(() => { setLocale(locale); });
+    const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
+    const run = await mount(limits, onRunVideo, undefined, { audioSeconds: FRAMES_41 }, at24);
+    act(() => run.click());
+    expect(onRunVideo).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(String(vi.mocked(toast.warning).mock.calls[0]![0]).match(/\d+(?:[.,]\d+)*/g)).toEqual(numbers);
   });
 });
 

@@ -2049,6 +2049,7 @@
         "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
         "timelineSlotHint": "動画を 1 つ選ぶと、現在の動画とトランジションでつながります。",
         "clipDuration": "クリップの長さ",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
         "transitionDurationInvalid": "{min}〜{max} 秒の値を入力してください。",
         "selectedClip": "選択中のクリップ",
@@ -4338,7 +4339,7 @@
         "deleteLocked": "ロックされたスペースは削除できません",
         "deleteLastSpace": "プロジェクトにはスペースが少なくとも 1 つ必要です",
         "deleteConfirmTitle": "スペース「{name}」を削除しますか？",
-        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーはプロジェクトメッセージチャンネルから復元できます。",
+        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーは「プロジェクトアクティビティ」から復元できます。",
         "lockFail": "ロックに失敗しました",
         "unlockFail": "ロック解除に失敗しました",
         "deleteFail": "削除に失敗しました"
@@ -4716,7 +4717,7 @@
         "styles": "スタイル設定"
       },
       "extract": {
-        "read": "ドキュメント「{document}」全文を読みました",
+        "read": "「{document}」の全文を読みました",
         "applyStyle": "スタイル",
         "noStyle": "スタイルなし",
         "stylesGroup": "スタイル設定のスタイル",

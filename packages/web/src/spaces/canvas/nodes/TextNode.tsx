@@ -304,6 +304,7 @@ export const TextNode = React.memo(function TextNode({
               <div
                 ref={displayRef}
                 data-testid='text-node-body'
+                dir='auto'
                 onDoubleClick={startEdit}
                 // Box metrics come from the editor's own constant, so the two
                 // states cannot drift apart. What is added here is display-only:
@@ -311,7 +312,7 @@ export const TextNode = React.memo(function TextNode({
                 // `break-spaces` — ProseMirror sets that on its editable element
                 // and the two differ on whether a run of spaces at a line end
                 // takes up room, so this declares the value the editor computes.
-                className={`${TEXT_BODY_MAX_HEIGHT} ${TEXT_BODY_BOX} overflow-hidden whitespace-break-spaces`}
+                className={`${TEXT_BODY_MAX_HEIGHT} ${TEXT_BODY_BOX} [unicode-bidi:plaintext] overflow-hidden whitespace-break-spaces`}
               >
                 {text}
               </div>

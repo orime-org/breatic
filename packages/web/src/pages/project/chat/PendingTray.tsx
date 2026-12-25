@@ -68,7 +68,7 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
           className='size-[var(--btn-compact)] shrink-0'
         />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }
@@ -98,14 +98,14 @@ function PendingTrayInner({ items, awaiting, blocked, ownKey = null, capNote, bu
           <span className='min-w-0 truncate'>{t('chat.waiting.title', { count: items.length })}</span>
         </div>
         {/* Indented by the clock and the gap, so it starts under the title's words. */}
-        {note === null ? null : <p data-testid='chat-waiting-note' className='mt-0.5 pl-5 text-foreground'>{note}</p>}
+        {note === null ? null : <p data-testid='chat-waiting-note' className='mt-0.5 ps-5 text-foreground'>{note}</p>}
       </div>
       <ul aria-label={t('chat.waiting.listAria')}>
         {items.map((item) => {
           const pressed = busy[item.id];
           return (
             <li key={item.id} data-testid='chat-waiting-item' className='flex items-start gap-1 border-t border-border px-2.5 py-1.5'>
-              <div className='flex min-w-0 flex-1 flex-col gap-1 pr-1'>
+              <div className='flex min-w-0 flex-1 flex-col gap-1 pe-1'>
                 {item.chips.length > 0 ? (
                   <div className='flex flex-wrap gap-1'>
                     {item.chips.map((chip) => (
@@ -113,11 +113,11 @@ function PendingTrayInner({ items, awaiting, blocked, ownKey = null, capNote, bu
                     ))}
                   </div>
                 ) : null}
-                <div className='line-clamp-2 break-words text-sm'>{item.words}</div>
+                <div dir='auto' className='line-clamp-2 break-words text-sm'>{item.words}</div>
               </div>
               <TrayButton
                 label={t('chat.waiting.retract')}
-                icon={<Undo2 className='h-3.5 w-3.5' />}
+                icon={<Undo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />}
                 busy={pressed === 'retract'}
                 onPress={() => {
                   if (pressed === undefined) onTakeBack(item, 'retract');

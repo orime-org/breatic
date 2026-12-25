@@ -156,7 +156,7 @@ function CreditsIndex({
 
   return (
     <ScrollArea
-      className='w-max min-w-36 max-w-56 shrink-0 border-r border-border'
+      className='w-max min-w-36 max-w-56 shrink-0 border-e border-border'
       viewportClassName='px-2 py-4'
     >
       <div
@@ -193,7 +193,7 @@ function CreditsIndex({
                   onClick={() => onSelect(section.id)}
                   onKeyDown={handleKeyDown}
                   className={cn(
-                    'flex items-center justify-start gap-2 whitespace-nowrap rounded-chrome px-2 py-1.5 text-left text-sm font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                    'flex items-center justify-start gap-2 whitespace-nowrap rounded-chrome px-2 py-1.5 text-start text-sm font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                     selected &&
                       'bg-accent-strong font-semibold text-foreground hover:bg-accent-strong',
                   )}

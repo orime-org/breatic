@@ -11,13 +11,15 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
-import { t, type PendingProjectInvitationSummary, type StudioMemberSummary } from '@breatic/shared';
+import { setLocale, t, type PendingProjectInvitationSummary, type StudioMemberSummary } from '@breatic/shared';
 
 import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores';
 import { ApiException } from '@web/data/api/types';
 import type { Member } from '@web/data/api/members';
+import { expectOnlyValueCut } from '@web/test-utils/__tests__/one-piece';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const PID = '11111111-1111-4111-8111-111111111111';
 const SLUG = 'lumen';
@@ -98,6 +100,12 @@ describe('ShareDialog — Studio member list', () => {
     }
   });
 
+  it('cuts a long name and address at their end (inner#2466)', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    for (const words of [ZHOU.name, ZHOU.email]) expectCutAtItsEnd(within(row(ZHOU.userId)).getByText(words));
+  });
+
   it('marks Project members and invited people and does not let them be picked', async () => {
     const user = userEvent.setup();
     setup();
@@ -136,7 +144,7 @@ describe('ShareDialog — Studio member list', () => {
     for (const key of ['u-owner', 'u-editor', 'u-invited']) {
       expect(within(row(key)).queryByRole('checkbox', { hidden: true })).toBeNull();
       const badge = within(row(key)).getByTestId('share-row-state');
-      expect(badge.className).toContain('ml-auto');
+      expect(badge.className).toContain('ms-auto');
     }
   });
 
@@ -368,6 +376,21 @@ describe('ShareDialog — Studio member list', () => {
     expect(within(outside).getByText('guest@outside.test')).toHaveClass('font-semibold');
     const invitation = await screen.findByTestId('share-invitation-inv-later@outside.test');
     expect(within(invitation).getByTestId('share-address-avatar')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', /^Invite\s*guest@outside\.test$/],
+    ['ar', /^دعوة\s*guest@outside\.test$/],
+    ['ja', /^guest@outside\.test\s*を招待$/],
+  ])('cuts only the address of an outside row, the words around it in the language\'s order (%s, inner#2466)', async (locale, line) => {
+    setLocale(locale);
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    const outside = row('email:guest@outside.test');
+    expect(outside.textContent).toMatch(line);
+    expectOnlyValueCut(outside, 'guest@outside.test', 'ltr');
   });
 
   it('gives the outside address row the whole row width', async () => {

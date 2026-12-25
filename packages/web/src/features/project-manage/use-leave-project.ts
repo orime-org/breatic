@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidateProjectListings, projectsApi } from '@web/data/api';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toastFailure } from '@web/features/project-manage/toast-failure';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 /** Leaving one project, and whether the request is in flight. */
@@ -44,7 +45,7 @@ export function useLeaveProject(projectId: string, name: string, onLeft?: () => 
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['project', projectId] });
       await invalidateProjectListings(queryClient, projectId);
-      toast.success(t('project.leave.done', { name }));
+      toast.success(withNames(t, 'project.leave.done', { name }));
       onLeft?.();
     },
     onError: toastFailure(t('project.leave.failed')),

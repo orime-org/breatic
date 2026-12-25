@@ -3,7 +3,7 @@
 
 import type * as MockModule0 from '@web/data/api/auth';
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -14,6 +14,8 @@ import RecoveryCodePage from '@web/pages/auth/RecoveryCodePage';
 import { authApi } from '@web/data/api/auth';
 import { ApiException } from '@web/data/api/types';
 import { useCurrentUserStore } from '@web/stores';
+import { setLocale, t } from '@breatic/shared';
+import { RightToLeftRoot, directionAt } from '@web/test-utils/right-to-left';
 
 // Mock only the network-touching calls; keep types + deriveDisplayName real.
 // inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
@@ -33,7 +35,7 @@ vi.mock('@web/data/api/auth', async () => {
 const USER = { id: 'u1', email: 'foo@bar.com', personalStudio: null, membershipTier: 'base', locale: 'en' } as const;
 const CODE_SENT = { status: 'code_sent', expiresInSeconds: 600, resendAfterSeconds: 60 } as const;
 
-function setup() {
+function setup(wrapper?: React.ComponentType<{ children: React.ReactNode }>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -49,6 +51,7 @@ function setup() {
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
+    { wrapper },
   );
 }
 
@@ -213,6 +216,22 @@ describe('RegisterPage with email (code step, #287)', () => {
     expect(screen.queryByText(/recovery code/i)).not.toBeInTheDocument();
   });
 
+  // inner#2466: the number row of an Arabic layout types these, and the boxes stayed empty without a word.
+  it.each([
+    ['typed', async (user: ReturnType<typeof userEvent.setup>, box: HTMLElement) => user.type(box, '١٢٣٤٥٦')],
+    ['pasted', async (user: ReturnType<typeof userEvent.setup>, box: HTMLElement) => { box.focus(); await user.paste('١٢٣٤٥٦'); }],
+  ] as const)('checks a code %s in Arabic digits as the mailed one', async (_how, enter) => {
+    // An answer nobody asked for would be the next test's.
+    onTestFinished(() => { vi.mocked(authApi.verifySignupCode).mockReset(); });
+    vi.mocked(authApi.register).mockResolvedValueOnce(CODE_SENT);
+    vi.mocked(authApi.verifySignupCode).mockResolvedValueOnce({ user: USER });
+    const user = userEvent.setup();
+    setup();
+    await submitForm(user);
+    await enter(user, await screen.findByLabelText('Verification code'));
+    await waitFor(() => expect(authApi.verifySignupCode).toHaveBeenCalledExactlyOnceWith({ code: '123456' }));
+  });
+
   it('clears the boxes and shows why after a wrong code, and a later code is sent again (A3)', async () => {
     vi.mocked(authApi.register).mockResolvedValueOnce(CODE_SENT);
     vi.mocked(authApi.verifySignupCode)
@@ -251,6 +270,22 @@ describe('RegisterPage with email (code step, #287)', () => {
     await user.type(input, '2');
     expect(slots().every((s) => !s.hasAttribute('aria-invalid'))).toBe(true);
     expect(screen.getByText('That code is incorrect.')).toBeInTheDocument();
+  });
+
+  // inner#2466: the mail shows 123456, and boxes filled from the right would show 654321.
+  it('fills the boxes from left to right in an Arabic interface', async () => {
+    vi.mocked(authApi.register).mockResolvedValueOnce(CODE_SENT);
+    const user = userEvent.setup();
+    const { container } = setup(RightToLeftRoot);
+    await submitForm(user);
+    act(() => { setLocale('ar'); });
+    await user.type(await screen.findByLabelText(t('auth.register.code.codeLabel')), '123');
+
+    const slots = [...container.querySelectorAll('[data-slot="input-otp-slot"]')];
+    expect(slots.map((slot) => slot.textContent)).toEqual(['1', '2', '3', '', '', '']);
+    const [row, ...others] = new Set(slots.map((slot) => slot.parentElement!));
+    expect(others).toEqual([]);
+    expect(directionAt(row!)).toBe('ltr');
   });
 
   it('keeps the message line in place before any message, so the boxes do not move', async () => {

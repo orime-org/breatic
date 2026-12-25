@@ -13,6 +13,7 @@ import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import type { UploadContext } from '@web/data/upload/ingest-upload';
 import { planSceneCommand } from '@web/data/yjs/scene-document';
 import { peekSceneSession, type SceneSession } from '@web/data/yjs/scene-session';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { uploadFailureMessageKey } from '@web/spaces/canvas/upload-failure';
@@ -435,7 +436,7 @@ let pageUploads: SceneLookUploads | null = null;
 export function pageSceneLookUploads(queryClient: QueryClient): SceneLookUploads {
   pageUploads ??= createSceneLookUploads({
     upload: (file, context, onProgress, signal) => uploadMedia(file, context, onProgress, signal),
-    notify: ({ key, params, severity }) => { toast[severity](t(key, params)); },
+    notify: ({ key, params, severity }) => { toast[severity](withNames(t, key, params)); },
     register: (spaceId, operationId) => useSpaceOperationsStore.getState().register(spaceId, operationId),
     unregister: (spaceId, operationId) => useSpaceOperationsStore.getState().unregister(spaceId, operationId),
     invalidateImages: (projectId) => { void queryClient.invalidateQueries({ queryKey: projectImagesQueryKey(projectId) }); },

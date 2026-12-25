@@ -38,6 +38,9 @@ import {
   nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
+import { secondsText } from '@web/lib/seconds-text';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -294,10 +297,10 @@ const SizeTierGroup = React.memo(function SizeTierGroup({
             className={SIZE_TIER_CLASS}
           >
             <span>{option.label}</span>
-            <span className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
+            <bdi className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
               {/* The model settles the exact size on its own rounding. */}
               ≈{option.width}×{option.height}
-            </span>
+            </bdi>
           </Button>
         ))}
       </div>
@@ -331,7 +334,7 @@ function ReferencePreview({
     <div className='flex flex-1 flex-col gap-1.5'>
       <div className='flex items-center justify-between gap-2 text-xs font-medium'>
         <span className='shrink-0 whitespace-nowrap text-muted-foreground'>{title}</span>
-        <span className='truncate text-foreground'>{source}</span>
+        <span dir='auto' className='truncate text-foreground'>{source}</span>
       </div>
       <div className='relative aspect-[4/3] flex-1 overflow-hidden rounded-chrome border border-border bg-muted'>
         <img
@@ -362,10 +365,10 @@ function clock(seconds: number): string {
  * Seconds as a join's lines read them: to the tenth, as the crossfade slider
  * reads its own value.
  * @param seconds - The time.
- * @returns The number as text.
+ * @returns The rounded number.
  */
-function joinSeconds(seconds: number): string {
-  return String(Math.round(seconds * 10) / 10);
+function joinSeconds(seconds: number): number {
+  return Math.round(seconds * 10) / 10;
 }
 
 /** A point's step on the source, in seconds, and how far it stays off either end. */
@@ -408,9 +411,9 @@ function PointBand({
   return (
     <div className='flex flex-col gap-1.5'>
       <span className='text-xs font-medium text-muted-foreground'>{label}</span>
-      <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
+      <DirectionRegion dir='ltr' data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
         {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
-        <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left }} />
+        <div data-part='after' className='absolute inset-y-0 inset-e-0 bg-background/70' style={{ left }} />
         <Slider
           data-testid='mini-tool-point'
           aria-label={label}
@@ -426,7 +429,7 @@ function PointBand({
           thumbClassName='relative h-9 w-px rounded-none shadow-none hover:scale-100'
           thumbChildren={<span data-part='mark' className='absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current' />}
         />
-      </div>
+      </DirectionRegion>
       <div data-testid='mini-tool-point-reading' className='text-xs tabular-nums text-muted-foreground'>
         <span className='text-foreground'>{clock(at)}</span> / {clock(duration)}
       </div>
@@ -628,7 +631,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       </div>
     );
   // A model tool's slots, main prompt, sizes and controls: the whole panel, or
-  // its right column; without columns every control is on the right.
+  // its second column; without columns every control is in it.
   const pointBands = pointParamKeys(spec).map((key) => (
     <PointBand key={key} name={key} label={t(paramLabelKey(key))} value={params[key]} source={props.source} onParams={onParams} />
   ));
@@ -847,12 +850,14 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
  */
 function numberReading(value: number, param: NumberParam, t: (key: string, values?: Record<string, number>) => string): string {
   if (param.format === 'signed') return signedReading(value);
-  if (param.format === 'denoiseDb') return `${denoiseReductionDb(value)} dB`;
+  if (param.format === 'denoiseDb') return `${formatDecimal(denoiseReductionDb(value))} dB`;
   if (param.format === 'balance') {
     if (value === 0) return t('canvas.miniTool.audio.pan.center');
     return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
   }
-  return param.unit === undefined ? String(value) : `${value}${param.unit}`;
+  if (param.unit === 's') return secondsText(formatDecimal(value));
+  if (param.unit === '%') return formatPercent(value / 100);
+  return `${formatDecimal(value)}${param.unit ?? ''}`;
 }
 
 /**
@@ -891,6 +896,8 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
           className={undefined}
           // A value that runs both ways fills from its neutral point.
           origin={param.format === 'signed' || param.format === 'balance' ? 0 : undefined}
+          // The left ear is on the left in every language.
+          leftToRight={param.format === 'balance'}
         />
       );
       // A join's clips holding the crossfade under the tool's own maximum say so under it.
@@ -1012,10 +1019,10 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
       return (
         <div className='flex flex-col gap-1.5'>
           {/* The height cuts a row in half, which says the list goes on below.
-              The scroller runs into the panel's right gutter, so the rows end
+              The scroller runs into the panel's end gutter, so the rows end
               where Reset and the other tools' controls do and the bar shows
               in the gutter. */}
-          <ScrollArea className='-mr-3' viewportClassName='max-h-72 pr-3'>
+          <ScrollArea className='-me-3' viewportClassName='max-h-72 pe-3'>
             <div className='flex flex-col gap-3'>
               {ADJUST_GROUPS.map((group) => (
                 <section key={group.id} data-testid={`mini-tool-adjust-group-${group.id}`} className='flex flex-col gap-2'>
@@ -1032,7 +1039,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
                       step={1}
                       origin={0}
                       value={value[field]}
-                      format={String}
+                      format={formatDecimal}
                       // Each step goes into the session draft as the thumb moves,
                       // so the node's picture follows it (A2); nothing here is in
                       // the document, so no step becomes an undo entry.
@@ -1052,7 +1059,8 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
     case 'orient': {
       const held = (params[param.key] as typeof UPRIGHT | undefined) ?? UPRIGHT;
       // Each button is one value the orientation can take: a turn named by its
-      // angle, a flip by its axis in the interface language.
+      // angle, a flip by its axis in the interface language. The turns stand over
+      // the flips.
       const buttons = [
         { id: 'left', Icon: RotateCcw, label: '−90°', next: { ...held, turns: (held.turns + 3) % 4 } },
         { id: 'right', Icon: RotateCw, label: '90°', next: { ...held, turns: (held.turns + 1) % 4 } },
@@ -1060,7 +1068,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
         { id: 'flipY', Icon: FlipVertical2, label: t('canvas.miniTool.image.rotate.flipY'), next: { ...held, flipY: !held.flipY } },
       ] as const;
       return (
-        <div className='grid grid-cols-4 gap-1.5'>
+        <div className='grid grid-cols-2 gap-1.5'>
           {buttons.map((button) => (
             <Button
               key={button.id}
@@ -1070,10 +1078,10 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
               data-testid={`mini-tool-orient-${button.id}`}
               aria-pressed={button.id === 'flipX' ? held.flipX : button.id === 'flipY' ? held.flipY : undefined}
               onClick={() => onParams({ [param.key]: button.next })}
-              className='min-w-0 gap-1 text-xs aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
+              className='min-w-0 gap-1 px-2 text-xs aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
             >
               <button.Icon className='h-3.5 w-3.5' aria-hidden='true' />
-              {button.label}
+              <bdi>{button.label}</bdi>
             </Button>
           ))}
         </div>
@@ -1097,7 +1105,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
             variant='outline'
             size='sm'
             data-testid='mini-tool-grid-pick-all'
-            className='ml-auto text-xs'
+            className='ms-auto text-xs'
             onClick={() =>
               onParams({ [param.key]: all ? Array.from({ length: total }, (_, index) => index) : [] })
             }

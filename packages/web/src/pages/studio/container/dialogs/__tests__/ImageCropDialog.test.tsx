@@ -15,6 +15,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 import { ImageCropDialog } from '@web/pages/studio/container/dialogs/ImageCropDialog';
+import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/i18n/use-translation', () => ({
   useTranslation: () => (key: string) => key,
@@ -256,7 +260,7 @@ describe('ImageCropDialog — object URL lifetime', () => {
   });
 });
 
-describe('ImageCropDialog — a gesture interrupted by the dialog closing', () => {
+describe('ImageCropDialog — with the picture laid out', () => {
   /**
    * Give the image and its frame real layout boxes. jsdom reports every
    * element as 0x0, and the dialog deliberately refuses to draw a selection it
@@ -287,7 +291,23 @@ describe('ImageCropDialog — a gesture interrupted by the dialog closing', () =
     });
   }
 
-  it('does not resume that gesture on the next image', async () => {
+  // The selection, its corners and the dimming around it are placed from the picture's left edge.
+  it('keeps the picture and its selection left to right in a right-to-left dialog', async () => {
+    turnPageRightToLeft();
+    render(<ImageCropDialog variant='avatar' file={pickedFile()} uploading={false} error={null} onCancel={vi.fn()} onConfirm={vi.fn()} />);
+    const img = document.querySelector('img')!;
+    giveLayout(img);
+    fireEvent.load(img);
+    const selection = await screen.findByTestId('image-crop-selection');
+    expect({
+      picture: directionAt(img),
+      selection: directionAt(selection),
+      title: directionAt(screen.getByRole('heading')),
+      buttons: directionAt(screen.getByTestId('image-crop-confirm')),
+    }).toEqual({ picture: 'ltr', selection: 'ltr', title: 'rtl', buttons: 'rtl' });
+  });
+
+  it('does not resume a gesture the dialog closed on, on the next image', async () => {
     // Closing mid-drag unmounts the element holding pointer capture, so the
     // pointerup never reaches its handler and the gesture cannot end itself.
     // Carried into the next file, merely moving the pointer would drag the

@@ -25,9 +25,11 @@
 
 ---
 
-Brief’i, sahneleri ve medyayı tek bir Project içinde toplayın. Document Spaces’te yazın, Canvas Spaces’te içerik üretip geliştirin; yapay zekâ temsilcisi ve ekip arkadaşlarınızla üretimin bağlamını koruyarak çalışın.
+Brief’i, sahneleri ve medyayı tek bir proje içinde toplayın. Belge alanlarında yazın, tuval alanlarında içerik üretip geliştirin; yapay zekâ ajanı ve ekip arkadaşlarınızla üretimin bağlamını koruyarak çalışın.
 
-Barındırılan hizmet ücretsiz bir Starter planı sunar. Yapay zekâ üretim kredileri ayrıca satın alınır ve üyeliklere dahil değildir. [Fiyatları ve kredileri][hosted-pricing] inceleyin.
+Barındırılan hizmet ücretsiz bir Başlangıç planı sunar. Yapay zekâ üretim kredileri ayrıca satın alınır ve üyeliklere dahil değildir. [Fiyatları ve kredileri][hosted-pricing] inceleyin.
+
+Arayüz 14 dilde kullanılabilir: English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, العربية, Русский, Українська, Türkçe ve ไทย.
 
 ## Tek proje, dört ortak yaratım alanı
 
@@ -41,11 +43,11 @@ Breatic’te çalışırken senaryoyu gözden geçirebilir, farklı görseller d
 | **Ortak zaman çizelgesi** | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | 3D ön görselleştirme | ✅ | ✅ | ✅ | ✅ | ✗ | ✗ |
 | Zaman çizelgesinde kurgu | ✅ | ✗ | ✅ | ✅ | ✗ | ✅ |
-| Proje temsilcisi | ✅ | ✅ | ✅ | ✅ | ✅ | ✗ |
+| Proje ajanı | ✅ | ✅ | ✅ | ✅ | ✅ | ✗ |
 | Metin önerilerini inceleme | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Ekiple paylaşım | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-Ortak çalışma, birden fazla kişinin aynı çalışma alanını gerçek zamanlı olarak düzenleyebilmesi demektir. Temsilcinin önerdiği metin değişikliğini, özgün metne uygulayıp uygulamayacağınıza karar vermeden önce inceleyebilirsiniz. Bu karşılaştırma 18 Kasım 2026 itibarıyla kamuya açık ürün bilgilerine dayanır. ✅ desteğin doğrulandığını, ✗ ise kamuya açık bilgilerden doğrulanamadığını gösterir.
+Ortak çalışma, birden fazla kişinin aynı çalışma alanını gerçek zamanlı olarak düzenleyebilmesi demektir. Ajanın önerdiği metin değişikliğini, özgün metne uygulayıp uygulamayacağınıza karar vermeden önce inceleyebilirsiniz. Bu karşılaştırma 18 Kasım 2026 itibarıyla kamuya açık ürün bilgilerine dayanır. ✅ desteğin doğrulandığını, ✗ ise kamuya açık bilgilerden doğrulanamadığını gösterir.
 
 ![Breatic tuvalindeki kafe görseli seçenekleri ve proje sohbeti; İngilizce arayüz](docs/images/readme/workspace-en.png)
 
@@ -53,20 +55,20 @@ Ortak çalışma, birden fazla kişinin aynı çalışma alanını gerçek zaman
 
 | Özellik | Kullanım |
 | --- | --- |
-| **Birden çok Space içeren Projects** | Brief’i, sahneleri ve yaratıcı seçenekleri ayrı sekmelerde düzenleyin. |
-| **Document Spaces** | Başlıklar, listeler ve biçimlendirilmiş metinle senaryolar, çekim açıklamaları ve üretim listeleri yazın. |
-| **Canvas Spaces** | Referansları ve medyayı sonsuz tuvale yerleştirin; istemler, modeller ve referanslarla içerik üretip geliştirin. |
-| **3D (DEV)** | Paylaşılan sahneye yerleşik nesneler ekleyin; konum, döndürme ve ölçeklerini düzenleyin. |
-| **Timeline (DEV)** | Project medyasından veya yüklenen yerel dosyalardan video, görsel, ses ve metni ortak izlerde düzenleyin; her iz her türden klibi alır: klipleri taşıyın, kırpın, bölün, çoğaltın ve silin, kendi düzenlemelerinizi geri alın ve diziyi önizleyin. Motion Spaces’teki tamamlanmış Web Animation’ları Timeline saatine göre oynayan klipler olarak ekleyin; her ekleme bağımsız bir kopyadır. Tüm izlerdeki videolar, görseller, metinler ve Web Animation’lar üst üste katmanlar olarak birlikte oynar, video ve ses klipleri her biri kendi ses düzeyiyle karıştırılır; önizlemede bir katman seçip taşıyın, ölçekleyin, gerin veya döndürün ya da konumunu ve boyutunu yazın. Oynatma çubuğunun sonunda kare en-boy oranını yedi seçenekten (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9) seçin; katmanlar karedeki yerlerini korur. |
-| **Motion (DEV)** | Bir Web Animation tarif edip DeepSeek’e oluşturtun, yürütmeleri tamamlanan, süren ve başarısız olarak izleyin, tamamlanan sonuçları oynatıp içinde gezinin, bir sonucu değiştirerek yenisini oluşturun, ekip arkadaşlarınızla anlara açıklama ekleyin, bir sonucu video olarak dışa aktarın ve videoyu bir Canvas’a yerleştirin. Şimdilik web sürümünde yeni bir Motion Space oluşturulamaz; Project’te zaten olan bir Motion Space anlatıldığı gibi çalışır. |
-| **Projede yapay zekâ temsilcisi** | Fikirleri tartışın, belge veya tuval bağlamını sağlayın ve önerileri malzemelerinizle birlikte değerlendirin. |
-| **Gerçek zamanlı iş birliği** | Ekip arkadaşlarınızı davet edin, erişim izinlerini belirleyin ve eşzamanlanan tuval, belge, 3D sahne, Timeline ve Motion Space’lerinde çalışın. |
+| **Birden çok alan içeren projeler** | Brief’i, sahneleri ve yaratıcı seçenekleri ayrı sekmelerde düzenleyin. |
+| **Belge alanları** | Başlıklar, listeler ve biçimlendirilmiş metinle senaryolar, çekim açıklamaları ve üretim listeleri yazın. |
+| **Tuval alanları** | Referansları ve medyayı sonsuz tuvale yerleştirin; istemler, modeller ve referanslarla içerik üretip geliştirin. |
+| **3D (DEV)** | Paylaşılan sahneye yerleşik nesneler, içe aktarılan glTF modelleri ve yapay zekâyla üretilen modeller ekleyin; konum, döndürme ve ölçeklerini düzenleyin. |
+| **Zaman Çizelgesi (DEV)** | Proje medyasından veya yüklenen yerel dosyalardan video, görsel, ses ve metni ortak kanallarda düzenleyin; her kanal her türden klibi alır: klipleri taşıyın, kırpın, bölün, çoğaltın ve silin, kendi düzenlemelerinizi geri alın ve diziyi önizleyin. Animasyon alanlarındaki tamamlanmış web animasyonlarını zaman çizelgesi saatine göre oynayan klipler olarak ekleyin; her ekleme bağımsız bir kopyadır. Tüm kanallardaki videolar, görseller, metinler ve web animasyonları üst üste katmanlar olarak birlikte oynar, video ve ses klipleri her biri kendi ses düzeyiyle karıştırılır; önizlemede bir katman seçip taşıyın, ölçekleyin, gerin veya döndürün ya da konumunu ve boyutunu yazın. Oynatma çubuğunun sonunda kare en-boy oranını yedi seçenekten (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9) seçin; katmanlar karedeki yerlerini korur. |
+| **Animasyon (DEV)** | Bir web animasyonu tarif edip DeepSeek’e oluşturtun, yürütmeleri tamamlanan, süren ve başarısız olarak izleyin, tamamlanan sonuçları oynatıp içinde gezinin, bir sonucu değiştirerek yenisini oluşturun, ekip arkadaşlarınızla anlara not ekleyin, bir sonucu video olarak dışa aktarın ve videoyu bir tuvale yerleştirin. Şimdilik web sürümünde yeni bir animasyon alanı oluşturulamaz; projede zaten olan bir animasyon alanı anlatıldığı gibi çalışır. |
+| **Projede yapay zekâ ajanı** | Fikirleri tartışın, belge veya tuval bağlamını sağlayın ve önerileri malzemelerinizle birlikte değerlendirin. |
+| **Gerçek zamanlı iş birliği** | Ekip arkadaşlarınızı davet edin, erişim izinlerini belirleyin ve eşzamanlanan tuval, belge, 3D sahne, zaman çizelgesi ve animasyon alanlarında çalışın. |
 
-Görseller, video, ses ve 3D varlıklar desteklenir. Üretim olanakları yapılandırılan sağlayıcılara ve model erişimine bağlıdır. Canvas ve Document kullanılabilir; 3D, Timeline ve Motion **DEV** olarak işaretlidir. Timeline şu anda her izde video, görsel, ses, metin ve Web Animation düzenleme ve önizleme sunar; Motion, Web Animation’ları oluşturur, değiştirir ve dışa aktarır; Web Animation yalnızca onu etkinleştiren kurulumlarda kullanılabilir. Timeline video dışa aktarma planlanmaktadır. 3D sahnenin içinde modelle üretim ve açıklama ekleme geliştirilmektedir.
+Görseller, video, ses ve 3D varlıklar desteklenir. Üretim olanakları yapılandırılan sağlayıcılara ve model erişimine bağlıdır. Tuval ve Belge kullanılabilir; 3D ve Zaman Çizelgesi, iki oluşturma girişinde de **DEV** olarak işaretlidir. Zaman çizelgesi şu anda her kanalda video, görsel, ses, metin ve web animasyonu düzenleme ve önizleme sunar; animasyon alanı, web animasyonlarını oluşturur, değiştirir ve dışa aktarır; web animasyonu yalnızca onu etkinleştiren kurulumlarda kullanılabilir. Zaman çizelgesinden video dışa aktarma planlanmaktadır. 3D sahnenin içinde not ekleme geliştirilmektedir.
 
 ## Değişiklikleri birlikte değerlendirin
 
-Kararları çalışmanın yanında tutun. Ekip iki sahne görselini karşılaştırırken bir ekip arkadaşı ortak yaratıcı yönü düzenleyebilir. Temsilci, belgedeki bir bölümü değiştirmeden önce yeniden yazım önerisi sunabilir; neyin korunacağına ekip karar verir.
+Kararları çalışmanın yanında tutun. Ekip iki sahne görselini karşılaştırırken bir ekip arkadaşı ortak yaratıcı yönü düzenleyebilir. Ajan, belgedeki bir bölümü değiştirmeden önce yeniden yazım önerisi sunabilir; neyin korunacağına ekip karar verir.
 
 ![İki sahne görselinin yanında ortak yaratıcı yön; İngilizce arayüz](docs/images/readme/shared-direction.png)
 
@@ -76,14 +78,14 @@ Görüntüler gerçek bir örnek projeden alınmıştır; hikâye ve sahne içer
 
 ## Yaratıcı bir akış: 30 saniyelik kafe videosu
 
-**Studio**, proje ve varlıkları barındırır. **Project**, bir üretimi bir araya getirir; içindeki **Spaces** işi sahneye, teslimata veya yaratıcı yöne göre böler.
+**Stüdyo**, proje ve varlıkları barındırır. **Proje**, bir üretimi bir araya getirir; içindeki **alanlar** işi sahneye, teslimata veya yaratıcı yöne göre böler.
 
-1. **Brief’i yazın:** Document Space’te hikâyeyi, hedef kitleyi, diyaloğu ve görsel yönü belirtin.
-2. **Temsilciyle çalışın:** ilgili bağlamı sohbete ekleyin, çekimleri tartışın ve önerileri inceleyin.
-3. **Her sahneyi geliştirin:** Canvas Spaces’te yapılandırılmış bir model seçin, istem ve referans ekleyin, seçenekleri karşılaştırın.
+1. **Brief’i yazın:** belge alanında hikâyeyi, hedef kitleyi, diyaloğu ve görsel yönü belirtin.
+2. **Ajanla çalışın:** ilgili bağlamı sohbete ekleyin, çekimleri tartışın ve önerileri inceleyin.
+3. **Her sahneyi geliştirin:** tuval alanlarında yapılandırılmış bir model seçin, istem ve referans ekleyin, seçenekleri karşılaştırın.
 4. **İnceleyip teslim edin:** ekiple varlıkları seçin ve üretim için indirin.
 
-Spaces’e “Açılış · 0–10 sn”, “Ana sahne · 10–20 sn” ve “Bitiş · 20–30 sn” gibi adlar verebilirsiniz. Bunlar planlama içindir; klip sürelerini belirlemez ve bitmiş videoyu otomatik oluşturmaz. Düzenleme ve önizleme için Timeline’ı, son işlemler ve dışa aktarma için video düzenleyicinizi kullanın. [Görselli örneğe (İngilizce)](docs/USAGE.md#example-from-a-brief-to-a-visual) bakın.
+Alanlara “Açılış · 0–10 sn”, “Ana sahne · 10–20 sn” ve “Bitiş · 20–30 sn” gibi adlar verebilirsiniz. Bunlar planlama içindir; klip sürelerini belirlemez ve bitmiş videoyu otomatik oluşturmaz. Düzenleme ve önizleme için zaman çizelgesini, son işlemler ve dışa aktarma için video düzenleyicinizi kullanın. [Görselli örneğe (İngilizce)](docs/USAGE.md#example-from-a-brief-to-a-visual) bakın.
 
 <a id="get-started"></a>
 
@@ -93,7 +95,7 @@ Spaces’e “Açılış · 0–10 sn”, “Ana sahne · 10–20 sn” ve “Bi
 - **Kendi kurulumunuz:** [kişisel ve LAN kurulum kılavuzunu (İngilizce)](self-host/LOCAL.md) izleyin.
 - **Geliştirme:** [geliştirme ortamı kurulumuna (İngilizce)](self-host/DEVELOPMENT.md) bakın.
 
-Kişisel Studio’nuzu ayarlayın, bir Project oluşturun ve **+** ile Document, Canvas, 3D veya Timeline Spaces ekleyin. Brief yazarak, referans yükleyerek ya da yerleşik 3D nesneleri düzenleyerek başlayın. [Kullanım kılavuzu (İngilizce)](docs/USAGE.md), [klavye kısayollarını](docs/USAGE.md#keyboard-shortcuts) da içerir.
+Kişisel stüdyonuzu ayarlayın, bir proje oluşturun ve **+** ile belge, tuval, 3D veya zaman çizelgesi alanları ekleyin. Brief yazarak, referans yükleyerek ya da yerleşik 3D nesneleri düzenleyerek başlayın. [Kullanım kılavuzu (İngilizce)](docs/USAGE.md), [klavye kısayollarını](docs/USAGE.md#keyboard-shortcuts) da içerir.
 
 ### Kendi sunucunuzda çalıştırmadan önce
 

@@ -266,6 +266,8 @@ export function SpaceTab({
       />
       {editing ? (
         <input
+          dir='auto'
+          placeholder=''
           autoComplete='off'
           ref={inputRef}
           value={draft}
@@ -290,6 +292,7 @@ export function SpaceTab({
         <span
           onDoubleClick={onNameDoubleClick}
           data-testid={`space-tab-name-${id}`}
+          dir='auto'
           // The name is what gives way when the tab meets its cap: the icon
           // and the close control keep their room, and `min-w-0` is what lets
           // this shrink below its text inside the flex row.
@@ -329,7 +332,7 @@ export function SpaceTab({
             }
           }}
           data-testid={`space-tab-close-${id}`}
-          className='ml-0 inline-flex h-4 w-0 shrink-0 items-center justify-center overflow-hidden rounded-chrome text-muted-foreground opacity-0 transition-[width,margin,opacity] hover:bg-accent hover:text-foreground focus-visible:ml-[2px] focus-visible:w-4 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:ml-[2px] group-hover:w-4 group-hover:opacity-100'
+          className='ms-0 inline-flex h-4 w-0 shrink-0 items-center justify-center overflow-hidden rounded-chrome text-muted-foreground opacity-0 transition-[width,margin,opacity] hover:bg-accent hover:text-foreground focus-visible:ms-[2px] focus-visible:w-4 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:ms-[2px] group-hover:w-4 group-hover:opacity-100'
         >
           <X style={{ width: 12, height: 12 }} />
         </span>
@@ -358,7 +361,7 @@ export function SpaceTab({
           it. */}
       <TooltipTrigger asChild>{tab}</TooltipTrigger>
       <TooltipContent className='flex flex-col gap-1'>
-        <span>{shown}</span>
+        <span><bdi>{shown}</bdi></span>
         {busy ? <span>{t('canvas.task.status.running')}</span> : null}
       </TooltipContent>
     </Tooltip>

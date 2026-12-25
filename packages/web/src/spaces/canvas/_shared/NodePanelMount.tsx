@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { NodeToolbar, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import * as React from 'react';
+
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 
 interface NodePanelMountProps {
   /** The node the panel hangs under. */
@@ -27,8 +29,8 @@ export const NODE_PANEL_GAP_PX = 10;
  */
 export function NodePanelMount({ nodeId, drop = 0, children }: NodePanelMountProps): React.JSX.Element {
   return (
-    <NodeToolbar nodeId={nodeId} isVisible position={Position.Bottom} offset={NODE_PANEL_GAP_PX + drop}>
+    <InterfaceToolbar nodeId={nodeId} isVisible position={Position.Bottom} offset={NODE_PANEL_GAP_PX + drop}>
       {children}
-    </NodeToolbar>
+    </InterfaceToolbar>
   );
 }

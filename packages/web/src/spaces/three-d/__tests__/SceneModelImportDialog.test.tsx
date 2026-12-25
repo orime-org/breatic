@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t } from '@breatic/shared';
 import { SceneModelImportDialog } from '@web/spaces/three-d/SceneModelImportDialog';
@@ -249,6 +249,29 @@ describe('model import dialog controls', () => {
     rerender(<SceneModelImportDialog open onOpenChange={onOpenChange} controller={controller} canEdit maxInputBytes={IMPORT_LIMITS.maxInputBytes} />);
     expect(screen.getByRole('textbox')).toHaveValue('model');
     expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe('model import dialog paths (inner#2466)', () => {
+  it('writes every path left to right by itself', async () => {
+    const failing = idleImport();
+    const [entry, other] = ['scenes/مشهد.gltf', 'scenes/b.gltf'];
+    const [missing, detail] = ['textures/خشب.png', 'images/broken.png'];
+    failing.prepare.mockRejectedValueOnce(new ModelImportError('missing', 'Missing model resources', { detail, info: { entry, entries: [entry, other], paths: [entry, other, 'scenes/mesh.bin'], missing: [missing] } }));
+    render(<SceneModelImportDialog open onOpenChange={vi.fn()} controller={failing.controller} canEdit maxInputBytes={IMPORT_LIMITS.maxInputBytes} />);
+    await act(async () => { await failing.controller.select([{ path: entry, file: new File(['{}'], 'a.gltf') }]); });
+    fireEvent.click(screen.getByRole('button', { name: t('spaces.threeD.importModel.showFiles') }));
+
+    const dialog = screen.getByTestId('model-import-dialog');
+    // The entry stands in the closed list, on its own line and among the files.
+    const places = [[entry, 3], [other, 1], ['scenes/mesh.bin', 1], [missing, 1], [detail, 1]] as const;
+    for (const [path, count] of places) {
+      expect.soft(within(dialog).getAllByText(path).map((one) => one.closest('bdi[dir="ltr"]')?.textContent), path).toEqual(Array.from({ length: count }, () => path));
+    }
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    const list = await screen.findByRole('listbox');
+    for (const path of [entry, other]) expect.soft(within(list).getByText(path).closest('bdi[dir="ltr"]')?.textContent, `${path} in the open list`).toBe(path);
   });
 });
 

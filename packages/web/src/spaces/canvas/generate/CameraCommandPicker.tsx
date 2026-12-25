@@ -196,13 +196,13 @@ export const CameraCommandPicker = React.memo(function CameraCommandPicker({
                         {/* The order number's room is held on both sides whether or
                             not it shows, so a pick neither resizes the popover nor
                             moves the name off centre. */}
-                        <span aria-hidden='true' className='invisible mr-1.5 tabular-nums'>
+                        <span aria-hidden='true' className='invisible me-1.5 tabular-nums'>
                           {CAMERA_COMMANDS_PER_BRACKET}
                         </span>
                         {modelValueName(command.name)}
                         <span
                           data-testid={`generate-video-camera-order-${slug(command.name)}`}
-                          className={`ml-1.5 tabular-nums text-muted-foreground ${order >= 0 ? '' : 'invisible'}`}>
+                          className={`ms-1.5 tabular-nums text-muted-foreground ${order >= 0 ? '' : 'invisible'}`}>
                           {order >= 0 ? order + 1 : CAMERA_COMMANDS_PER_BRACKET}
                         </span>
                       </Button>

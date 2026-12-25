@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocale, SPEND_LIMIT_MAX_CREDITS } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -24,6 +25,9 @@ import { ApiException } from '@web/data/api/types';
 import { usersApi } from '@web/data/api/users';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { parseAmount } from '@web/lib/parse-decimal';
+import { shownNumber, typedNumber, type TypedNumber } from '@web/lib/typed-number';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
@@ -31,7 +35,7 @@ import { StudioAvatar } from '@web/ui/StudioAvatar';
 const KEY = 'studio.container.credits.spendCap';
 
 /** A limit as the admin edits it: none, or an amount still being typed. */
-type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
+type Draft = { kind: 'none' } | { kind: 'amount' } & TypedNumber;
 
 /**
  * The draft a stored limit opens as.
@@ -39,7 +43,7 @@ type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
  * @returns The draft.
  */
 function draftOf(value: string | null): Draft {
-  return value === null ? { kind: 'none' } : { kind: 'amount', text: formatCreditAmount(value).replace(/,/g, '') };
+  return value === null ? { kind: 'none' } : { kind: 'amount', ...typedNumber(formatDecimal(Number(value), 2)) };
 }
 
 /**
@@ -49,13 +53,10 @@ function draftOf(value: string | null): Draft {
  */
 function valueOf(draft: Draft): number | null | undefined {
   if (draft.kind === 'none') return null;
-  const text = draft.text.trim();
-  // Digits with at most two decimals, the cents a limit is kept in, so what
-  // is saved is what the box shows; thousands separators as the page shows
-  // amounts are accepted when they group by three.
-  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(text)) return undefined;
-  const credits = Number(text.replace(/,/g, ''));
-  return credits <= SPEND_LIMIT_MAX_CREDITS ? credits : undefined;
+  // At most two decimals, the cents a limit is kept in, so what is saved is
+  // what the box shows.
+  const credits = parseAmount(draft.text, draft.locale);
+  return credits !== null && credits <= SPEND_LIMIT_MAX_CREDITS ? credits : undefined;
 }
 
 /**
@@ -70,14 +71,14 @@ function valueOf(draft: Draft): number | null | undefined {
 function CapInput({ label, hint, draft, onChange }: { label: string; hint: string; draft: Draft; onChange: (next: Draft) => void }): React.JSX.Element {
   const t = useTranslation();
   const id = React.useId();
-  const amount = draft.kind === 'amount' ? draft.text : '';
+  const amount = draft.kind === 'amount' ? shownNumber(draft, parseAmount) : '';
   return (
     <div className='flex flex-col gap-2'>
       <div className='text-sm font-medium'>{label}</div>
       <div className='text-xs text-muted-foreground'>{hint}</div>
       <RadioGroup
         value={draft.kind}
-        onValueChange={(kind) => onChange(kind === 'none' ? { kind: 'none' } : { kind: 'amount', text: amount === '' ? '0' : amount })}
+        onValueChange={(kind) => onChange(kind === 'none' ? { kind: 'none' } : { kind: 'amount', ...typedNumber(amount === '' ? '0' : amount) })}
         className='gap-2'
         aria-label={label}
       >
@@ -94,7 +95,7 @@ function CapInput({ label, hint, draft, onChange }: { label: string; hint: strin
             autoComplete='off'
             disabled={draft.kind !== 'amount'}
             aria-label={label}
-            onChange={(event) => onChange({ kind: 'amount', text: event.target.value })}
+            onChange={(event) => onChange({ kind: 'amount', ...typedNumber(event.target.value) })}
             className='h-7 w-24 text-sm tabular-nums'
           />
           {t('studio.container.credits.unit')}
@@ -234,13 +235,13 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
           </Button>
         </div>
       </div>
-      <table className='w-full text-left text-sm'>
+      <table className='w-full text-start text-sm'>
         <thead className='whitespace-nowrap text-xs text-muted-foreground'>
           <tr>
             <th className='py-1 font-medium'>{t(`${KEY}.colMember`)}</th>
             <th className='py-1 font-medium'>{t(`${KEY}.colRelation`)}</th>
-            <th className='py-1 text-right font-medium'>{t(`${KEY}.colSpent`)}</th>
-            <th className='py-1 pl-6 font-medium'>{t(`${KEY}.colEffective`)}</th>
+            <th className='py-1 text-end font-medium'>{t(`${KEY}.colSpent`)}</th>
+            <th className='py-1 ps-6 font-medium'>{t(`${KEY}.colEffective`)}</th>
             <th className='py-1' />
           </tr>
         </thead>
@@ -250,19 +251,19 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
             const atCap = !former && member.effective !== null && Number(member.spent) >= Number(member.effective);
             return (
               <tr key={member.userId} className={former ? 'border-t border-border text-muted-foreground' : 'border-t border-border'}>
-                <td className='max-w-40 py-2.5 pr-3'>
+                <td className='max-w-40 py-2.5 pe-3'>
                   <span className='flex min-w-0 items-center gap-2'>
                     <StudioAvatar name={nameOf.get(member.userId) ?? '—'} type='personal' avatarUrl={avatarOf.get(member.userId) ?? null} size='xs' />
                     <Tooltip>
-                      <TooltipTrigger asChild><span className='truncate'>{nameOf.get(member.userId) ?? '—'}</span></TooltipTrigger>
-                      <TooltipContent className='max-w-sm break-words'>{nameOf.get(member.userId) ?? '—'}</TooltipContent>
+                      <TooltipTrigger asChild><span dir='auto' className='truncate'>{nameOf.get(member.userId) ?? '—'}</span></TooltipTrigger>
+                      <TooltipContent dir='auto' className='max-w-sm break-words'>{nameOf.get(member.userId) ?? '—'}</TooltipContent>
                     </Tooltip>
                     {member.userId === selfId ? <span className='shrink-0 text-xs text-muted-foreground'>{t('members.modal.isMe')}</span> : null}
                   </span>
                 </td>
                 <td className='break-keep'>{t(`${KEY}.${member.relation === 'studio_member' ? 'relationStudioMember' : member.relation === 'project_collaborator' ? 'relationProjectCollaborator' : 'relationFormer'}`)}</td>
-                <td className='text-right tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
-                <td className='pl-6'>
+                <td className='text-end tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
+                <td className='ps-6'>
                   {former ? '—' : (
                     <span className='flex items-center gap-1.5 whitespace-nowrap'>
                       <span className='text-xs text-muted-foreground'>{t(`${KEY}.${member.override === null ? 'sourceDefault' : 'sourceOverride'}`)}</span>
@@ -271,7 +272,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
                     </span>
                   )}
                 </td>
-                <td className='text-right'>
+                <td className='text-end'>
                   {former ? null : <Button size='compact' variant='outline' onClick={() => setEditing(member)}>{t(`${KEY}.override`)}</Button>}
                 </td>
               </tr>
@@ -312,9 +313,9 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
   const start = member.effective;
   const own = member.override === null ? null : member.override.monthlyCredits;
   const [mode, setMode] = React.useState<OverrideMode>(member.override === null ? 'default' : own === null ? 'none' : Number(own) === 0 ? 'zero' : 'amount');
-  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? formatCreditAmount(start).replace(/,/g, '') : '');
+  const [typed, setTyped] = React.useState(() => typedNumber(start !== null && Number(start) > 0 ? formatDecimal(Number(start), 2) : ''));
   const [saving, setSaving] = React.useState(false);
-  const amount = valueOf({ kind: 'amount', text });
+  const amount = valueOf({ kind: 'amount', ...typed });
   const credits = mode === 'default' ? null : mode === 'none' ? null : mode === 'zero' ? 0 : amount;
   const saveFailed = t(`${KEY}.saveFailed`);
   const invalidLine = t(`${KEY}.invalidAmount`, { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
@@ -344,7 +345,7 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(`${KEY}.overrideTitle`, { name })}</DialogTitle>
+          <DialogTitle>{withNames(t, `${KEY}.overrideTitle`, { name })}</DialogTitle>
           <DialogDescription>{t(`${KEY}.overrideHint`, { fallback })}</DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -357,12 +358,12 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
               <RadioGroupItem id={`${id}-amount`} value='amount' />
               {t(`${KEY}.perMonth`)}
               <Input
-                value={text}
+                value={shownNumber(typed, parseAmount)}
                 inputMode='decimal'
                 autoComplete='off'
                 disabled={mode !== 'amount'}
                 aria-label={t(`${KEY}.perMonth`)}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => setTyped(typedNumber(event.target.value))}
                 className='h-7 w-24 text-sm tabular-nums'
               />
               {t('studio.container.credits.unit')}

@@ -29,6 +29,7 @@ import type { UploadContext } from '@web/data/upload/ingest-upload';
 import { docName } from '@web/data/yjs/manager';
 import { checkAdd, type SpaceRefusalReason } from '@web/data/yjs/space-write';
 import { reportSpaceTaskFailure } from '@web/data/api/scene';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { resolveUploadFailure } from '@web/spaces/canvas/upload-failure';
@@ -280,7 +281,7 @@ export function getSceneUploads(deps: Omit<SceneUploadDeps, 'run' | 'notify'>): 
       sendToIngest: sendFileAndFinish,
       ...sinks,
     }),
-    notify: ({ toastKey, severity, filename }) => { toast[severity](t(toastKey, { filename })); },
+    notify: ({ toastKey, severity, filename }) => { toast[severity](withNames(t, toastKey, { filename })); },
   });
   return pageUploads;
 }

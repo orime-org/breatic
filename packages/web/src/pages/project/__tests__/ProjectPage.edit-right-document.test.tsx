@@ -36,17 +36,17 @@ const ARCHIVED = '2026-10-01T00:00:00.000Z';
 
 /** The side menu as the strip reads it: the line it points at, and whether it is held there. */
 const side = vi.hoisted(() => {
-  const state = { block: undefined as unknown, frozen: false };
+  const state = { blockId: undefined as string | undefined, frozen: false };
   const listeners = new Set<() => void>();
   return {
     state,
     listeners,
     /**
      * Points the side menu at a line, as the pointer moving onto it does.
-     * @param block - The line.
+     * @param blockId - The line's id.
      */
-    point: (block: unknown): void => {
-      state.block = block;
+    point: (blockId: string): void => {
+      state.blockId = blockId;
       for (const listener of listeners) listener();
     },
     menu: {
@@ -83,7 +83,7 @@ vi.mock('@blocknote/react', async (importOriginal) => {
     useExtensionState: (extension: unknown, options?: { selector?: (state: unknown) => unknown }): unknown => {
       if (extension !== SideMenuExtension) return (actual.useExtensionState as (...args: unknown[]) => unknown)(extension, options);
       // eslint-disable-next-line react-hooks/rules-of-hooks -- the extension a caller passes never changes
-      const state = { block: useSyncExternalStore(subscribe, () => side.state.block) };
+      const state = { blockId: useSyncExternalStore(subscribe, () => side.state.blockId) };
       return options?.selector === undefined ? state : options.selector(state);
     },
   };
@@ -180,7 +180,7 @@ beforeEach(async () => {
   await waitFor(() => expect(result.current).not.toBeNull());
   body.handle = result.current;
   side.state.frozen = false;
-  side.state.block = undefined;
+  side.state.blockId = undefined;
 });
 
 afterEach(() => {
@@ -213,7 +213,7 @@ async function openAsEditor(): Promise<{ readAgain: (readOnly: boolean) => Promi
   act(() => {
     editor.replaceBlocks(editor.document, [{ id: 'line', type: 'paragraph', content: 'alpha bravo' }] as never);
   });
-  act(() => side.point(editor.document[0]));
+  act(() => side.point('line'));
   await screen.findByTestId('doc-block-handle', {}, { timeout: 5000 });
   return {
     readAgain: async (readOnly) => {

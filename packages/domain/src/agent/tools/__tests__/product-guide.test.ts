@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, loadLocales, runWithLocale } from "@breatic/core";
-import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
@@ -591,7 +591,7 @@ describe("what the guide says", () => {
     // The pill falls back to this word when the model has no values to show,
     // so a user with such a model sees it on screen.
     expect(webSource("spaces/canvas/generate/RatioResolutionPicker.tsx")).toContain(
-      ".join(' · ') || t('canvas.generatePanel.imageParams')",
+      ") || t('canvas.generatePanel.imageParams')",
     );
     expect(section("Inside the generation panel")).toContain(
       `On the picture panel a model with no settings shows the pill as "${t("canvas.generatePanel.imageParams")}"`,
@@ -974,19 +974,23 @@ describe("in every language", () => {
   it("never puts punctuation after a quoted message that already ends its sentence", () => {
     // A message carrying its own closing mark, followed by the guide's own
     // full stop or comma, reads as a stray second mark in that language.
-    for (const locale of ["en", "zh-CN", "zh-TW", "ja", "ko"]) {
-      const text = runWithLocale(locale, renderProductGuide);
-      const doubled = text.match(/"[^"\n]*[.。!！?？]"[.。,，;；:：]/g) ?? [];
-      expect(doubled, locale).toEqual([]);
-    }
+    // The dot of an abbreviated word (Вкл., 6 дн., etc.) belongs to the word and ends no sentence.
+    const abbreviated = /(?<!\p{L})(вкл|выкл|дн|мес|міс|etc)\."/iu;
+    const doubled = INTERFACE_LOCALE_CODES.flatMap((locale) =>
+      (runWithLocale(locale, renderProductGuide).match(/"[^"\n]*[.。!！?？؟]"[.。,，;；:：]/g) ?? [])
+        .filter((quote) => !abbreviated.test(quote))
+        .map((quote) => `${locale}: ${quote}`),
+    );
+    expect(doubled).toEqual([]);
   });
 
   it("never runs a quoted message straight into the next sentence", () => {
     // A message with no closing mark of its own, followed by a new sentence,
-    // reads as one sentence in every language.
-    for (const locale of ["en", "zh-CN", "zh-TW", "ja", "ko"]) {
+    // reads as one sentence in every language. Thai is left out: it writes no
+    // mark at the end of a sentence, so no message of its own can carry one.
+    for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== "th")) {
       const text = runWithLocale(locale, renderProductGuide);
-      const joined = text.match(/"[^"\n]*[^.。!！?？\s"]" [A-Z]/g) ?? [];
+      const joined = text.match(/"[^"\n]*[^.。!！?？؟\s"]" [A-Z]/g) ?? [];
       expect(joined, locale).toEqual([]);
     }
   });
@@ -996,7 +1000,7 @@ describe("messages the guide borrows", () => {
   it("quotes the picture placeholder for video and sound because all three read the same", () => {
     // The guide names the three empty media nodes with the picture node's
     // line; that is only true while the video and sound lines match it.
-    for (const locale of ["en", "zh-CN", "zh-TW", "ja", "ko"]) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       runWithLocale(locale, () => {
         expect(t("canvas.nodePlaceholder.video"), locale).toBe(t("canvas.nodePlaceholder.image"));
         expect(t("canvas.nodePlaceholder.audio"), locale).toBe(t("canvas.nodePlaceholder.image"));

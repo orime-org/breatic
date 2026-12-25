@@ -5,11 +5,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 import { NodeHeader } from '@web/spaces/canvas/nodes/_shared/NodeHeader';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('NodeHeader', () => {
   it('shows the name', () => {
     render(<NodeHeader modality='image' name='Hero shot' onRename={() => {}} />);
     expect(screen.getByTestId('node-header')).toHaveTextContent('Hero shot');
+  });
+
+  it('reads the name in the direction of its own words (inner#2466)', () => {
+    render(<NodeHeader modality='image' name='مشهد الميناء' onRename={() => {}} />);
+    expect(ownDirection(screen.getByTestId('node-header'), 'مشهد الميناء')).toEqual({ dir: 'auto', from: 'مشهد الميناء' });
   });
 
   it('falls back to the modality label when the name is blank', () => {
@@ -25,6 +31,12 @@ describe('NodeHeader', () => {
     fireEvent.change(input, { target: { value: 'New name' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onRename).toHaveBeenCalledWith('New name');
+  });
+
+  it('the rename box carries an empty placeholder, so CSS can tell when it is empty (inner#2466)', () => {
+    render(<NodeHeader modality='image' name='Old' onRename={vi.fn()} />);
+    fireEvent.doubleClick(screen.getByTestId('node-header-name'));
+    expect(screen.getByTestId('node-header-input').getAttribute('placeholder')).toBe('');
   });
 
   it('Escape cancels without committing', () => {
@@ -99,15 +111,16 @@ describe('NodeHeader', () => {
   });
 
   // Entering edit must NOT shift the name sideways (the reported bug). The
-  // input keeps `px-1` for the fill's breathing room but adds `-ml-1` to cancel
-  // that left padding's horizontal offset, so the text stays at the same x as
+  // input keeps `px-1` for the fill's breathing room but adds `-mx-1` to cancel
+  // that padding's horizontal offset, so the text stays at the same x as
   // the static span — matching the project-title editor's no-shift behaviour.
-  it('rename input compensates its left padding so the name does not shift', () => {
+  it('rename input compensates its side padding so the name does not shift', () => {
     render(<NodeHeader modality='image' name='Old' onRename={() => {}} />);
     fireEvent.doubleClick(screen.getByTestId('node-header-name'));
     const input = screen.getByTestId('node-header-input');
+    // On both sides: the input reads in the name's own direction, not the row's.
     expect(input.className).toContain('px-1');
-    expect(input.className).toContain('-ml-1');
+    expect(input.className).toContain('-mx-1');
   });
 
   // #1314: the rename input uses the new 2px radius tier (rounded-content-xs),

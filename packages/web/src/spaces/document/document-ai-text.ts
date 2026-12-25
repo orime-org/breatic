@@ -9,9 +9,10 @@
  * code block go out as their code and come back as code.
  *
  * The escaping going out and the decoding coming back are a pair, fitted to
- * BlockNote 0.56's own Markdown exporter and parser (§5.1): the exporter
- * writes words as they are, and the parser decodes no entity, collapses runs
- * of spaces, and puts a space after every hard break.
+ * BlockNote 0.58's own Markdown exporter and parser (§5.1): the exporter
+ * puts a backslash before Markdown's own punctuation and the parser takes it
+ * out; the parser decodes no entity, collapses runs of spaces, and puts a
+ * space after every hard break.
  */
 
 import { blockToNode, inlineContentToNodes, nodeToBlock } from '@blocknote/core';
@@ -59,8 +60,8 @@ const CODE = 'codeBlock';
 /** The list item types, whose answers take no block props (Plate `formatAIOutput`). */
 const LIST_ITEMS = new Set(['bulletListItem', 'numberedListItem', 'checkListItem', 'toggleListItem']);
 
-/** The punctuation BlockNote 0.56's parser takes a backslash before. */
-const BACKSLASHED = /[\\`*_{}[\]()#+\-.!~|>$]/g;
+/** The punctuation in words BlockNote 0.58's exporter leaves for us: a backslash, a pipe outside a table and a formula's `$`. */
+const LEFT_BARE = /[\\|$]/g;
 
 /** One inline piece of a block, loosely typed. */
 interface Inline {
@@ -121,8 +122,8 @@ function isSpace(ch: string): boolean {
 }
 
 /**
- * Escapes words for the request (§5.1): a backslash before the parser's
- * punctuation outside code, `&` and `<` as entities everywhere, and in code
+ * Escapes words for the request (§5.1): `&` and `<` as entities everywhere,
+ * the punctuation the exporter leaves bare outside code, and in code
  * backticks too.
  * @param text - The words.
  * @param code - Whether they are code (inline code or a code block's), where a backslash is kept as written.
@@ -132,12 +133,8 @@ function escapeWords(text: string, code: boolean): string {
   const entities = text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   // A web address the parser would turn into a link stays words: its `:` is
   // spelled as an entity.
-  // A backslash the words hold is spelled as an entity, so every backslash
-  // left after parsing is one the model wrote to escape punctuation.
-  // A `|` is spelled as an entity too: a pipe table escapes its own, and a
-  // second backslash before it would end the cell there.
   // In code a backtick is spelled as an entity: a fence in the code is never taken for the model's own, and a span needs no longer fence.
-  return code ? entities.replace(/`/g, '&#96;') : entities.replace(BACKSLASHED, (c) => (c === '\\' ? '&#92;' : c === '|' ? '&#124;' : `\\${c}`)).replace(/:\/\//g, '&#58;//');
+  return code ? entities.replace(/`/g, '&#96;') : entities.replace(LEFT_BARE, entity).replace(/:\/\//g, '&#58;//');
 }
 
 /** The styles Markdown writes around words, which cannot open or close at a space. */
@@ -290,9 +287,6 @@ function decoded(text: string): string {
 /** A backslash before ASCII punctuation, as Markdown writes it. */
 const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
-/** A backslash before the ASCII punctuation BlockNote 0.56's parser leaves escaped. */
-const LEFT_ESCAPE = /\\(["$%&',/:;<=?@^])/g;
-
 /**
  * What an escaped backslash in an answer (`\\`) is held as while it is
  * parsed: after parsing, a backslash left before punctuation is then always
@@ -330,11 +324,9 @@ function fixedInline(content: readonly Inline[], code = false): Inline[] {
       afterBreak = false;
       continue;
     }
-    // Outside code, a backslash before ASCII punctuation is an escape
-    // (CommonMark 0.31 §2.4); the parser takes out the ones in its own set.
     let text = (piece.text ?? '').replace(/\n /g, '\n').split(RUN_BREAK).join('');
     if (piece.styles?.['code'] === true) text = asCode(text);
-    else if (!unescaped.has(piece)) text = asWords(text.replace(LEFT_ESCAPE, '$1'));
+    else if (!unescaped.has(piece)) text = asWords(text);
     if (afterBreak && text.startsWith(' ')) text = text.slice(1);
     afterBreak = text.endsWith('\n');
     piece.text = decoded(text);

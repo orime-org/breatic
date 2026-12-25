@@ -8,10 +8,12 @@ import {
   SCENE_LOOK_ROTATION_MAX, isSceneLookPartKey, type SceneLook,
   type SceneLookPart,
 } from '@breatic/shared';
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import type { SceneCommand, SceneLookSet } from '@web/data/yjs/scene-document';
 import { useTranslation } from '@web/i18n/use-translation';
+import { parseDecimal } from '@web/lib/parse-decimal';
 import { cn } from '@web/lib/utils';
 import { SceneColorField } from '@web/spaces/three-d/SceneDirectorFields';
 import { SceneField, type SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
@@ -147,7 +149,7 @@ function LookSlider({ label, labelId, value, min = 0, max = 1, step = 0.01, disa
   return <Row label={label} labelId={labelId}>
     <Slider aria-labelledby={labelId} className='w-28' min={min} max={max} step={step} value={[value]} disabled={disabled || !gesture} data-testid={testId}
       onValueChange={([next]) => { if (next !== undefined) onPreview(next); }} onPointerDown={gesture?.begin} onKeyDown={gesture?.stepKey} onPointerUp={gesture?.commit} />
-    <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</span>
+    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'><bdi>{`${formatDecimal(value, digits, digits)}${suffix}`}</bdi></span>
   </Row>;
 }
 
@@ -189,16 +191,16 @@ function LookPair({ label, labelId, value, accepts, disabled, testId, draftKey, 
 }): React.JSX.Element {
   // The shown pair is a new array on every render; its two numbers are what the commits depend on.
   const [x, y] = value;
-  const commits = React.useMemo(() => ([0, 1] as const).map((index) => (text: string): boolean => {
-    const next = Number(text);
-    if (text.trim() === '' || !Number.isFinite(next) || !accepts(next)) return false;
+  const commits = React.useMemo(() => ([0, 1] as const).map((index) => (text: string, locale: string): boolean => {
+    const next = parseDecimal(text, locale);
+    if (next === null || !Number.isFinite(next) || !accepts(next)) return false;
     const pair: [number, number] = [x, y];
     pair[index] = next;
     return onCommit(pair);
   }), [x, y, accepts, onCommit]);
   return <Row label={label} labelId={labelId}>
     {(['X', 'Y'] as const).map((axis, index) => <SceneField key={`${draftKey}:${index}`} label={axis} numeric inline
-      value={String(value[index])} disabled={disabled} spaceId={spaceId} testId={`${testId}-${index}`}
+      value={formatDecimal(value[index]!)} disabled={disabled} spaceId={spaceId} testId={`${testId}-${index}`}
       draftKey={`${draftKey}:${index}`} draft={drafts.get(`${draftKey}:${index}`)} onFieldDraftChange={onFieldDraftChange}
       onCommit={commits[index]!} />)}
   </Row>;
@@ -292,14 +294,14 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
         const uploading = uploadPercentOf?.(part.key);
         return <li key={part.key}>
           <Button variant={null} size={null} data-testid={`scene-look-part-${part.key}`} aria-pressed={active}
-            className={cn('flex h-[var(--btn-inline)] w-full items-center gap-2 rounded-chrome border px-2 text-left text-xs',
+            className={cn('flex h-[var(--btn-inline)] w-full items-center gap-2 rounded-chrome border px-2 text-start text-xs',
               active ? 'border-active-border' : 'border-transparent hover-enabled:bg-accent')}
             onClick={() => onSelectPart(active ? null : part.key)}>
             <span className='size-4 shrink-0 rounded-chrome-sm border border-swatch-border bg-cover bg-center'
               style={picture ? { backgroundImage: `url(${picture})`, backgroundColor: color, backgroundBlendMode: 'multiply' } : { backgroundColor: color }} />
-            <span className='min-w-0 flex-1 truncate'>{labels[index]}</span>
+            <span dir='auto' className='min-w-0 flex-1 truncate'>{labels[index]}</span>
             {uploading !== null && uploading !== undefined
-              ? <span className='shrink-0 tabular-nums text-muted-foreground' data-testid={`scene-look-upload-${part.key}`}>{`${uploading}%`}</span>
+              ? <span className='shrink-0 tabular-nums text-muted-foreground' data-testid={`scene-look-upload-${part.key}`}>{formatPercent(uploading / 100)}</span>
               : Object.keys(fields).length > 0 ? <span className='size-1.5 shrink-0 rounded-full bg-foreground' data-testid={`scene-look-modified-${part.key}`} /> : null}
           </Button>
         </li>;
@@ -320,7 +322,7 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
           : uploadPercent !== null && uploadPercent !== undefined
             ? <>
               <span className='grid h-8 min-w-8 place-items-center rounded-chrome-sm border border-swatch-border px-1 text-2xs tabular-nums text-muted-foreground'
-                data-testid='scene-look-uploading'>{`${uploadPercent}%`}</span>
+                data-testid='scene-look-uploading'>{formatPercent(uploadPercent / 100)}</span>
               <span className='text-xs text-muted-foreground'>{t('spaces.threeD.taskList.running')}</span>
             </>
             : <>

@@ -24,6 +24,7 @@ const render = (
   // wrapper option (not a manual wrap) so a later rerender() keeps the provider
   // — the substituted-text test rerenders the editor, which nests `@` chips.
   baseRender(args[0], { ...args[1], wrapper: TooltipProvider });
+import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -37,6 +38,7 @@ import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-refer
 import { writeProposalPrompt, type ProposalMention } from '@web/spaces/canvas/generate/proposal-prompt';
 import type { ReferenceKind } from '@breatic/shared';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { canvasSessions } from '@web/stores/canvas-session';
 
 /** Reads the empty paragraph's data-placeholder (what the Placeholder ext renders). */
@@ -915,6 +917,19 @@ describe('PromptEditor — the paragraph of an optional input (inner#1811, CAP-9
     expect(String(onTextChange.mock.lastCall?.[0])).toContain('The person looks like');
   });
 
+  it.each([
+    ['Anna', 'Ben', 'Anna · Ben'],
+    ['محمد', '3 clips', '\u2068محمد\u2069 · \u20683 clips\u2069'],
+  ])('holds the names of two missing inputs side by side, each in one piece: %s, %s (inner#2466)', async (first, second, names) => {
+    const fragment = new Y.Doc().getXmlFragment('prompt');
+    const rows = [first, second].map((name, index) => ({ refId: `e${index}`, sourceNodeId: `n${index}`, sourceNodeType: 'image' as const, sourceNodeName: name }));
+    writeProposalPrompt(fragment, [{ ref: 0, optional: true }, { text: ' beside ' }, { ref: 1, optional: true }],
+      (index) => ({ sourceNodeId: `n${index}`, label: rows[index]!.sourceNodeName, kind: 'image' }));
+    render(<PromptEditor fragment={fragment} placeholder='Describe' onTextChange={vi.fn()} onAtMentionsChange={vi.fn()} references={rows} referenceKinds={['image']} mentionEmptyLabel='No references' />);
+    await waitFor(() => expect(heldBack()).toHaveLength(1));
+    expect(heldBack()[0]!.getAttribute('data-prompt-held-back')).toBe(names);
+  });
+
   it('names the missing input after the pointer rests on the greyed paragraph, and not when it only passes over', async () => {
     render(
       <PromptEditor
@@ -960,5 +975,37 @@ describe('PromptEditor — the paragraph of an optional input (inner#1811, CAP-9
     await waitFor(() => expect(document.querySelectorAll('.ProseMirror [data-prompt-held-back]')).toHaveLength(1));
     await waitFor(() => expect(String(onTextChange.mock.lastCall?.[0])).toContain('Lit softly.'));
     expect(String(onTextChange.mock.lastCall?.[0])).not.toContain('The person looks like');
+  });
+});
+
+describe('PromptEditor — the direction of its words (inner#2466)', () => {
+  it('follows each paragraph, and stores the words alone', async () => {
+    const fragment = new Y.Doc().getXmlFragment('prompt');
+    render(
+      <PromptEditor
+        fragment={fragment}
+        placeholder='Describe'
+        onTextChange={vi.fn()}
+        onAtMentionsChange={vi.fn()}
+        references={[]}
+        referenceKinds={[]}
+        mentionEmptyLabel='No references'
+      />,
+    );
+    const box = await waitFor(() => {
+      const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+      if (!dom?.editor) throw new Error('editor not mounted');
+      return dom as HTMLElement & { editor: Editor };
+    });
+    const lines = ['مدينة في الليل', 'wide shot, neon rain'];
+    act(() => {
+      const { view } = box.editor;
+      view.dispatch(view.state.tr.insertText(lines[0]!));
+      view.someProp('handleKeyDown', (press) => press(view, new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+      view.dispatch(view.state.tr.insertText(lines[1]!));
+    });
+    for (const line of lines) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
+    expect(fragment.toString()).toBe(lines.map((line) => `<paragraph>${line}</paragraph>`).join(''));
+    expect(JSON.stringify(box.editor.getJSON())).not.toContain('"dir"');
   });
 });

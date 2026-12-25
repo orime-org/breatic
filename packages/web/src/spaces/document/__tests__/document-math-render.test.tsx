@@ -61,6 +61,17 @@ async function appear(root: HTMLElement, selector: string): Promise<HTMLElement>
   });
 }
 
+describe('a line that starts with a formula (inner#2466)', () => {
+  it('reads the way its words do: the formula says its own direction, left to right', async () => {
+    const { root } = open([{ type: 'paragraph', content: [{ type: 'math', props: { source: 'x^2' } }, ' مقدمة'] }]);
+    const face = await appear(root, '.katex');
+    const line = root.querySelector('.bn-inline-content')!;
+
+    expect(face.closest('[data-formula-host]')!.getAttribute('dir')).toBe('ltr');
+    expect(getComputedStyle(line).direction).toBe('rtl');
+  });
+});
+
 describe('rendering', () => {
   it('draws a formula block in display mode', async () => {
     const { root } = open([{ type: 'mathBlock', props: { source: '\\frac{a}{b}' } }]);

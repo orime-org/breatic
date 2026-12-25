@@ -7,7 +7,7 @@ import { spelledOutKeys } from "#repo-lint/message-keys";
 /**
  * Every locale catalog, translations included.
  *
- * All five rather than English alone, because a key that exists only in a
+ * Every one rather than English alone, because a key that exists only in a
  * translation is invisible to any check that reads the source catalog — and
  * the shape this one is about would be just as broken there.
  */
@@ -55,8 +55,8 @@ const CATALOG = /^locales\/(template-styles\/|agent-roles\/)?[^/]+\.json$/;
  * dead-key check needs something strictly stronger: that `DOTTED_LITERAL`
  * matches the id whole. Having a dot is necessary, not sufficient. The two
  * were further apart until 2026-08-06, when the segment shape was widened to
- * admit a leading digit and `canvas.nodePlaceholder.3d` — in all five
- * catalogs, and until then matchable by neither check — became visible to
+ * admit a leading digit and `canvas.nodePlaceholder.3d` — in every
+ * catalog, and until then matchable by neither check — became visible to
  * both.
  *
  * Three more shapes sit in that same gap and this check sees none of them:

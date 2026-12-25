@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { describe, it, expect } from 'vitest';
 
 import {
@@ -51,14 +52,8 @@ describe('preferences shared core', () => {
   });
 
   describe('SUPPORTED_LANGS', () => {
-    it('covers the five supported locales with glyph + native name', () => {
-      expect(SUPPORTED_LANGS.map((l) => l.code).sort()).toEqual([
-        'en',
-        'ja',
-        'ko',
-        'zh-CN',
-        'zh-TW',
-      ]);
+    it('covers every interface language in order, with glyph + native name', () => {
+      expect(SUPPORTED_LANGS.map((l) => l.code)).toEqual(INTERFACE_LOCALE_CODES);
       SUPPORTED_LANGS.forEach((l) => {
         expect(l.glyph.length).toBeGreaterThan(0);
         expect(l.nativeName.length).toBeGreaterThan(0);

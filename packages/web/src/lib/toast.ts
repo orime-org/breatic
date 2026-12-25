@@ -3,6 +3,8 @@
 
 import { toast as sonnerToast } from 'sonner';
 
+import { plainWords } from '@web/lib/slotted-text';
+
 type ToastMessage = Parameters<typeof sonnerToast.error>[0];
 type ToastOptions = Parameters<typeof sonnerToast.error>[1];
 type ToastId = ReturnType<typeof sonnerToast.error>;
@@ -14,12 +16,12 @@ const generations = new Map<string, number>();
 
 /**
  * Derives the sonner options for a typed toast, keyed by the caller's `id` or,
- * for a string message, by `type + message`. sonner de-duplicates by id, so
+ * for a string or a sentence `withNames` built, by `type + words`. sonner de-duplicates by id, so
  * identical repeats REFRESH the one toast (resetting its timer) instead of
  * stacking a pile of collapsed bars — "new refreshes old" (user 2026-07-18).
  * Two DIFFERENT messages (or the same text at a different severity) get
- * different ids and still stack, so distinct notices are never swallowed. A
- * non-string message (a ReactNode) without an id has no stable key and is
+ * different ids and still stack, so distinct notices are never swallowed. Any
+ * other ReactNode without an id has no stable key and is
  * passed through unchanged.
  * @param type - The semantic toast type — drives both the color and the id prefix.
  * @param message - The toast content.
@@ -31,7 +33,8 @@ function withDedupId(
   message: ToastMessage,
   options?: ToastOptions,
 ): ToastOptions {
-  const key = options?.id !== undefined ? String(options.id) : typeof message === 'string' ? `${type}:${message}` : undefined;
+  const words = typeof message === 'string' ? message : Array.isArray(message) ? plainWords(message) : undefined;
+  const key = options?.id !== undefined ? String(options.id) : words === undefined ? undefined : `${type}:${words}`;
   if (key === undefined) return options;
   // sonner keeps a timed-out or dismissed toast mounted for its exit animation and
   // folds a same-id update into it, so a repeat fired in that window would vanish

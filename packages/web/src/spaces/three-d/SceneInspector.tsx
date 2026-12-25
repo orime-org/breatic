@@ -4,6 +4,9 @@
 import * as React from 'react';
 import { Euler, Quaternion } from 'three';
 import { SceneObjectValuesSchema, isSceneLight, isSceneModelFile, type SceneImportLimits, type SceneLook, type SceneObject } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
+import { parseDecimal } from '@web/lib/parse-decimal';
+import { withNames } from '@web/lib/slotted-text';
 import type { SceneEditorProps } from '@web/spaces/three-d/SceneEditor';
 import type { SceneField, SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
 import type { SceneDirectorFields } from '@web/spaces/three-d/SceneDirectorFields';
@@ -81,7 +84,17 @@ const PoseSection = React.memo(function PoseSection({ objectId, state, mutable, 
  * @throws {never} Never.
  */
 function numberText(value: number): string {
-  return String(Number(value.toFixed(4)));
+  return formatDecimal(value, 4);
+}
+
+/**
+ * Several numbers on one line, a semicolon between them where the interface
+ * language writes its decimals with a comma.
+ * @param values - The numbers.
+ * @returns The line.
+ */
+function listed(values: readonly number[]): string {
+  return values.map(numberText).join(formatDecimal(0.5).includes(',') ? '; ' : ', ');
 }
 
 /**
@@ -142,12 +155,13 @@ export const SceneInspector = React.memo(function SceneInspector({ session, snap
    * @param field - Complete transform property being edited.
    * @param axis - Zero-based X, Y or Z component.
    * @param text - User-entered numeric draft.
+   * @param locale - The language it was written in.
    * @returns Whether the valid complete transform field was applied.
    * @throws {never} Command refusals are returned by the session.
    */
-  const commitNumber = React.useCallback((id: string, field: 'position' | 'rotation' | 'scale', axis: number, text: string): boolean => {
-    const value = Number(text);
-    if (text.trim() === '' || !Number.isFinite(value) || (field === 'scale' && value <= 0)) return false;
+  const commitNumber = React.useCallback((id: string, field: 'position' | 'rotation' | 'scale', axis: number, text: string, locale: string): boolean => {
+    const value = parseDecimal(text, locale);
+    if (value === null || !Number.isFinite(value) || (field === 'scale' && value <= 0)) return false;
     const current = readObjects().find((object) => object.id === id);
     if (!current) return false;
     if (field === 'rotation') {
@@ -178,7 +192,7 @@ export const SceneInspector = React.memo(function SceneInspector({ session, snap
       return objectId !== undefined && session.execute({ type: 'patch', patches: [{ id: objectId, name: next }] }).ok;
     };
     return { name, geometry: (['position', 'rotation', 'scale'] as const).map((field) =>
-      [0, 1, 2].map((axis) => (text: string): boolean => objectId !== undefined && commitNumber(objectId, field, axis, text))) };
+      [0, 1, 2].map((axis) => (text: string, locale: string): boolean => objectId !== undefined && commitNumber(objectId, field, axis, text, locale))) };
   }, [objectId, session, commitNumber]);
   const geometries = selected.map(inspectorGeometry);
   const geometry = object ? geometries[0] : null;
@@ -201,8 +215,8 @@ export const SceneInspector = React.memo(function SceneInspector({ session, snap
         showing={look.pictures.get(object.id)?.shown ?? NO_PICTURES} fieldDrafts={fieldDrafts} onFieldDraftChange={onFieldDraftChange} /> : null}
       {skeleton ? <PoseSection objectId={object.id} state={skeleton} mutable={mutable} session={session}
         jointMode={jointMode} onJointModeChange={onJointModeChange} /> : null}</> : <><p className='text-xs font-medium'>{t('spaces.threeD.selectedCount', { count: selected.length })}</p><p className='text-xs text-muted-foreground'>{t('spaces.threeD.multiTransform')}</p>
-        {(['position', 'rotation', 'scale'] as const).map((field) => <p key={field} className='text-xs'>{geometryLabels[field]}: {geometries.every((item) => JSON.stringify(item[field]) === JSON.stringify(geometries[0]?.[field])) ? geometries[0]?.[field].map(numberText).join(', ') : t('spaces.threeD.mixed')}</p>)}</>}
+        {(['position', 'rotation', 'scale'] as const).map((field) => <p key={field} className='text-xs'>{geometryLabels[field]}: {geometries.every((item) => JSON.stringify(item[field]) === JSON.stringify(geometries[0]?.[field])) ? <bdi>{listed(geometries[0]?.[field] ?? [])}</bdi> : t('spaces.threeD.mixed')}</p>)}</>}
     </>}
-    {namedPeers.map((peer) => <p key={peer.clientId} className={cn('text-xs', peer.selectedIds.length === 0 && 'hidden')} style={{ color: peer.color }}>{t('spaces.threeD.peerSelection', { name: peer.name, count: peer.selectedIds.length })}</p>)}
+    {namedPeers.map((peer) => <p key={peer.clientId} className={cn('text-xs', peer.selectedIds.length === 0 && 'hidden')} style={{ color: peer.color }}>{withNames(t, 'spaces.threeD.peerSelection', { name: peer.name, count: peer.selectedIds.length })}</p>)}
   </div>;
 });

@@ -5,6 +5,9 @@ import * as React from 'react';
 import { ArrowLeftRight, Film } from 'lucide-react';
 import type { FrameRate } from '@breatic/shared';
 import { clampTransitions, clipFrameOnOutput, planVideoTimeline, transitionDurationBounds, transitionOutputSize, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { formatDecimal } from '@web/lib/format-decimal';
+import { secondsText } from '@web/lib/seconds-text';
+import { valuesLine } from '@web/lib/values-line';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -73,7 +76,7 @@ const PLACEMENT = { magnet: false, linkage: false };
  * @throws {never} Never.
  */
 function fpsText(fps: FrameRate): string {
-  return String(Number((fps.numerator / fps.denominator).toFixed(2)));
+  return formatDecimal(fps.numerator / fps.denominator, 2);
 }
 
 /**
@@ -228,25 +231,25 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     }
   }
   const outputFps = first === undefined ? undefined : grids.get(first.inputId)?.fps;
-  const compositionText = [`${format.width} × ${format.height}`, outputFps === undefined ? null : `${fpsText(outputFps)} fps`,
-    value === null ? null : `${gridSeconds(value.timeline, value.timeline.frameCount).toFixed(2)} s`].filter((part) => part !== null).join(' · ');
+  const compositionText = valuesLine([`${format.width} × ${format.height}`, outputFps === undefined ? null : t('canvas.miniTool.videoUI.framesPerSecond', { fps: fpsText(outputFps) }),
+    value === null ? null : secondsText(formatDecimal(gridSeconds(value.timeline, value.timeline.frameCount), 2, 2))]);
   const clipGrid = clip === undefined ? undefined : grids.get(clip.inputId);
   return <div className='grid min-h-0 flex-1 grid-rows-[minmax(240px,1fr)_auto_auto]'>
     <div className='grid min-h-0 grid-cols-[minmax(0,1fr)_232px] border-y border-border'>
       <section className='grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-3 bg-background p-4'>
-        <div className='flex items-center justify-between gap-2'><h3 className='text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineComposition')}</h3><span className='shrink-0 text-xs tabular-nums text-muted-foreground'>{compositionText}</span></div>
+        <div className='flex items-center justify-between gap-2'><h3 className='text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineComposition')}</h3><bdi className='shrink-0 text-xs tabular-nums text-muted-foreground'>{compositionText}</bdi></div>
         {value === null ? <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineEmpty')}</p>
           : props.projectId === undefined ? null : <VideoTimelinePreview projectId={props.projectId} value={value} rates={rateMap} format={format} frame={frame} onFrame={setFrame} seekRef={seekRef} transport={transport} />}
       </section>
-      <aside className='grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-l border-border'>
+      <aside className='grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-s border-border'>
         <h3 className='border-b border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineProperties')}</h3>
         <ScrollArea className='min-h-0'><fieldset disabled={disabled} className='grid min-w-0'>
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>
             <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1} · {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
             {clipGrid === undefined ? null : <div data-testid='video-clip-lengths' className='grid gap-1 text-xs tabular-nums text-muted-foreground'>
-              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: {gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</span>
-              <span>{t('canvas.miniTool.videoUI.clipDuration')}: {gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</span>
-              <span>{gridSeconds(clipGrid, clip.in).toFixed(2)} s → {gridSeconds(clipGrid, clip.out).toFixed(2)} s</span>
+              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: <bdi>{secondsText(formatDecimal(gridSeconds(clipGrid, clipGrid.frameCount), 2, 2))}</bdi></span>
+              <span>{t('canvas.miniTool.videoUI.clipDuration')}: <bdi>{secondsText(formatDecimal(gridSeconds(clipGrid, clip.out - clip.in), 2, 2))}</bdi></span>
+              <span><bdi dir='ltr'>{secondsText(formatDecimal(gridSeconds(clipGrid, clip.in), 2, 2))} → {secondsText(formatDecimal(gridSeconds(clipGrid, clip.out), 2, 2))}</bdi></span>
             </div>}
           </div>}
           <h3 className='border-y border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.transitionBetween')}</h3>
@@ -257,7 +260,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
             }}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{(['cut', 'fade', 'wipeLeft', 'wipeRight'] as const).map((kind) => <SelectItem key={kind} value={kind} aria-disabled={kind !== 'cut' && bounds === null ? true : undefined} className='aria-disabled:opacity-50'>{t(`canvas.miniTool.videoUI.${TRANSITION_KEYS[kind]}`)}</SelectItem>)}</SelectContent></Select></label>
             {junction.transition.kind === 'cut' || bounds === null ? null : <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.transitionDuration')}<VideoNumericInput key={`${junction.clipId}:overlap`} onInvalidChange={invalidChange} value={junction.transition.duration} label={t('canvas.miniTool.videoUI.transitionDuration')} testId={OVERLAP_FIELD} min={bounds.min} max={bounds.max} disabled={disabled} onChange={(duration) => editJunction({ ...junction.transition, duration })} /><span data-testid='video-clip-overlap-message' className={invalidFields.has(OVERLAP_FIELD) ? 'text-status-error-foreground' : 'text-muted-foreground'}>{invalidFields.has(OVERLAP_FIELD)
               ? t('canvas.miniTool.videoUI.transitionDurationInvalid', { min: hundredths(bounds.min, Math.ceil), max: hundredths(bounds.max, Math.floor) })
-              : t('canvas.miniTool.videoUI.overlapLimit', { limit: `${hundredths(bounds.max, Math.floor)} s` })}</span></label>}
+              : t('canvas.miniTool.videoUI.overlapLimit', { limit: secondsText(hundredths(bounds.max, Math.floor)) })}</span></label>}
           </div>}
         </fieldset></ScrollArea>
       </aside>

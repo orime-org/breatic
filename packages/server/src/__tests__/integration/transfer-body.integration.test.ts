@@ -772,7 +772,7 @@ describe("§4.2 refusals and claims", () => {
     expect(await res.json()).toEqual({
       error: {
         code: 413,
-        message: t("server.error.payload_too_large", { limit: formatBytes(Math.min(capSnap(), w.file.length)) }),
+        message: t("server.error.payload_too_large", { limit: formatBytes(Math.min(capSnap(), w.file.length), "en") }),
       },
     });
     await expectClaimed(w.key);
@@ -840,7 +840,7 @@ describe("§4.2 refusals and claims", () => {
     expect(caps.chat_message).toBe(25_165_824);
     expect(a.status).toBe(413);
     expect(await a.json()).toEqual({
-      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(25_165_824) }) },
+      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(25_165_824, "en") }) },
     });
     await expectClaimed(chatKey);
 
@@ -970,7 +970,7 @@ describe("§4.2 refusals and claims", () => {
     const b = await post(app, CHAT, w.a.cookie, ref(bigKey));
     expect(b.status).toBe(413);
     expect(await b.json()).toEqual({
-      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(4_194_304) }) },
+      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(4_194_304, "en") }) },
     });
     await expectClaimed(bigKey);
   });

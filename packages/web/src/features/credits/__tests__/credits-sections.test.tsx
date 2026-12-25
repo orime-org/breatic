@@ -16,12 +16,13 @@ import type {
   StudioCreditSummary,
 } from '@breatic/shared';
 
-import { setLocale } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
 import { CreditsOverlay } from '@web/features/credits/CreditsOverlay';
 import type { CreditsSectionId } from '@web/features/credits/credits-sections';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { expectOnNeighboursSide, pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const fetchCreditOverview = vi.fn();
 const fetchCreditLots = vi.fn();
@@ -513,6 +514,12 @@ describe('the credits overlay, section by section', () => {
       expect(row).toHaveTextContent('-120');
     });
 
+    it('starts who spent, the Studio and the Project on the side of their columns (inner#2466)', async () => {
+      await openOn('ledger');
+      const row = (await panel()).querySelector('tbody tr')!;
+      for (const name of ['Lin', 'Orime Studio', 'Autumn keyvisual']) expectOnNeighboursSide(row, name);
+    });
+
     it('names a repayment for what it is instead of passing it off as a run', async () => {
       // It carries no project and no model. Two dashes there read as a run
       // that came from nowhere; the debt itself is the studio's and sits in
@@ -562,6 +569,28 @@ describe('the credits overlay, section by section', () => {
           expect.objectContaining({ studioId: 's1' }),
         );
       });
+    });
+
+    it.each(['en', 'ar'])('names a deleted Studio in the filter, its name and the mark in one piece each in Arabic (%s, inner#2466)', async (locale) => {
+      setLocale(locale);
+      fetchCreditOverview.mockResolvedValue(overview({ studios: [studio(), studio({ studioId: 's2', studioName: 'Studio 54', deleted: true })] }));
+      const user = await openOn('ledger');
+      await panel();
+      await user.click(screen.getByRole('combobox'));
+      const option = await screen.findByRole('option', { name: /Studio 54/ });
+
+      if (locale === 'en') expect(option.textContent).toBe('Studio 54 · Deleted');
+      else expect(pulledApart(option, ['Studio 54', t('credits.deletedBadge')])).toEqual([]);
+    });
+
+    it('finds a Studio in the filter by typing the start of its name in Arabic (inner#2466)', async () => {
+      setLocale('ar');
+      const user = await openOn('ledger');
+      await panel();
+      await user.click(screen.getByRole('combobox'));
+      const option = await screen.findByRole('option', { name: /Orime Studio/ });
+      await user.keyboard('ori');
+      await waitFor(() => expect(option).toHaveFocus());
     });
 
     it('lists usage even where nothing is charged', async () => {
@@ -802,6 +831,11 @@ describe('the credits overlay, section by section', () => {
       expect(body).toHaveTextContent('owes 120');
       expect(body).toHaveTextContent('spent 1,280');
       expect(body).toHaveTextContent('1 credit pack assigned to it');
+    });
+
+    it('starts a Studio\'s name on the side of the line under it (inner#2466)', async () => {
+      await openOn('studios');
+      expectOnNeighboursSide(await panel(), 'Orime Studio');
     });
 
     it('withholds the debt from a user who no longer administers it', async () => {

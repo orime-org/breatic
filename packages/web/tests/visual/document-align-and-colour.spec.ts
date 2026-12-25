@@ -214,14 +214,11 @@ test('aligns the line the user selected, and draws the row it is on', async () =
   await openFreshDocument(page);
   await typeAndSelect(page, 'a line to move about', ALIGN);
 
-  // `left` is the prop's own default, and BlockNote writes no attribute for a
-  // default — so the block carries no `text-align` and the computed value is
-  // the initial one. Which is left, drawn the same way; what changes is only
-  // what the property reads as.
+  // Each row names a side of the screen, and the line is painted at it.
   for (const [row, painted] of [
     ['center', 'center'],
     ['right', 'right'],
-    ['left', 'start'],
+    ['left', 'left'],
   ] as const) {
     await openSlot(page, ALIGN);
     await page.getByTestId(`${ALIGN}-item-${row}`).click();

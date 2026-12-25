@@ -4,7 +4,7 @@
 import { OFFICIAL_HOME_URL } from '@web/lib/official-home';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { setLocale, type Locale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale } from '@breatic/shared';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -81,7 +81,7 @@ describe('StudioTopBar', () => {
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
   });
 
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as Locale[])('links the brand to the official home page in %s', async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('links the brand to the official home page in %s', async (locale) => {
     setLocale(locale);
     setup();
     await flushInbox();

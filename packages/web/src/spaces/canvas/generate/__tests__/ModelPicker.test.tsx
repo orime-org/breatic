@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, screen, fireEvent } from '@testing-library/react';
+import { act, screen, fireEvent, within } from '@testing-library/react';
 import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
 import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { ownDirection } from '@web/test-utils/own-direction';
 import {
   expectChosenFill,
   expectHoverableSiblingFill,
@@ -57,6 +58,11 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('Seedance 2.0 Fast');
   });
 
+  it('cuts the trigger name at the end of its own words (inner#2466)', () => {
+    render(<ModelPicker models={MODELS} value='nano_banana_pro' onChange={() => {}} />);
+    expect(ownDirection(screen.getByTestId('generate-model-trigger'), 'Nano Banana Pro')).toEqual({ dir: 'auto', from: 'Nano Banana Pro' });
+  });
+
   it('names only the model while a switch that runs another model is on, since that switch is a param', () => {
     const happyWan = { ...model('happywan-text-to-video', 'HappyWan'), params: { prime: { description: '', label: 'Prime', values: [true, false], default: true, switches_model: true } } };
     render(<ModelPicker models={[happyWan]} value={happyWan.name} onChange={() => {}} />);
@@ -98,6 +104,16 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     fireEvent.click(screen.getByTestId('generate-model-trigger'));
     expect(screen.getByText('first')).toHaveClass('text-row-foreground-muted');
     expect(screen.getByText('second')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
+  });
+
+  it('wraps a long description and cuts only a long name (inner#2466)', () => {
+    render(<ModelPicker models={[model('a', 'Alpha', 'What sets this model apart')]} value='a' onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-model-trigger'));
+    const row = within(screen.getByTestId('generate-model-option-a'));
+    const description = row.getByText('What sets this model apart');
+    expect(description).toHaveClass('whitespace-normal');
+    expect(description).not.toHaveClass('truncate');
+    expect(row.getByText('Alpha')).toHaveClass('truncate');
   });
 
   it('keeps its width when the row runs short, so the model name stays readable (inner#2192)', () => {

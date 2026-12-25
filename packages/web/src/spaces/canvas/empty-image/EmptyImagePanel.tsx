@@ -5,6 +5,7 @@ import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
+import { Input } from '@web/components/ui/input';
 import { useTranslation } from '@web/i18n/use-translation';
 import { EmptyImageColorPicker } from '@web/spaces/canvas/empty-image/EmptyImageColorPicker';
 import { CROP_RATIOS } from '@web/lib/crop-math';
@@ -59,9 +60,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
 
   // Focus border matches the shadcn Input standard (`border-active-border`), so
   // the W/H fields highlight the same as every other input in the app.
-  const inputClass =
-    'w-16 rounded-content-sm border border-border bg-transparent px-2 py-1 text-sm ' +
-    'tabular-nums text-popover-foreground transition-colors focus:border-active-border focus:outline-none';
+  const inputClass = 'h-auto w-16 rounded-content-sm px-2 text-sm tabular-nums text-popover-foreground';
 
   return (
     <div className='flex w-[min(340px,92vw)] flex-col gap-3 rounded-overlay border border-border bg-popover p-3 text-popover-foreground shadow-md'>
@@ -121,7 +120,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>
           <label className='flex items-center gap-1'>
             {t('canvas.emptyImage.width')}
-            <input
+            <Input
               autoComplete='off'
               type='text'
               inputMode='numeric'
@@ -143,7 +142,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
           <span aria-hidden='true'>×</span>
           <label className='flex items-center gap-1'>
             {t('canvas.emptyImage.height')}
-            <input
+            <Input
               autoComplete='off'
               type='text'
               inputMode='numeric'
@@ -193,8 +192,9 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
         </div>
       </div>
 
-      {/* Custom colour picker (left, shows the current colour + opens a
-          react-colorful popover that follows the canvas) + Execute (right). */}
+      {/* Custom colour picker (at the start, shows the current colour +
+          opens a react-colorful popover that follows the canvas) + Execute (at
+          the end). */}
       <div className='flex items-center justify-between'>
         <EmptyImageColorPicker value={color} onChange={setColor} />
         <Button

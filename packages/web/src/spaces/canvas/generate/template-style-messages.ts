@@ -11,7 +11,7 @@
  */
 import { captureException } from '@sentry/react';
 
-import { mergeLocaleMessages, type Locale } from '@breatic/shared';
+import { mergeLocaleMessages, type InterfaceLocale, type Locale } from '@breatic/shared';
 
 /** Downloads one locale's style catalog. */
 type StyleCatalogLoader = () => Promise<{ default: unknown }>;
@@ -23,7 +23,16 @@ const LOADERS: Partial<Record<Locale, StyleCatalogLoader>> = {
   'zh-TW': () => import('@locales/template-styles/zh-TW.json'),
   ja: () => import('@locales/template-styles/ja.json'),
   ko: () => import('@locales/template-styles/ko.json'),
-};
+  es: () => import('@locales/template-styles/es.json'),
+  'pt-BR': () => import('@locales/template-styles/pt-BR.json'),
+  de: () => import('@locales/template-styles/de.json'),
+  fr: () => import('@locales/template-styles/fr.json'),
+  ar: () => import('@locales/template-styles/ar.json'),
+  ru: () => import('@locales/template-styles/ru.json'),
+  uk: () => import('@locales/template-styles/uk.json'),
+  tr: () => import('@locales/template-styles/tr.json'),
+  th: () => import('@locales/template-styles/th.json'),
+} satisfies Record<InterfaceLocale, StyleCatalogLoader>;
 
 /**
  * Builds the loader over a table of catalogs.

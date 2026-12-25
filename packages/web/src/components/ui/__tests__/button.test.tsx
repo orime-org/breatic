@@ -89,7 +89,7 @@ describe('Button loading', () => {
     const el = screen.getByRole('button');
     const spinner = el.firstElementChild;
     expect(spinner?.tagName.toLowerCase()).toBe('svg');
-    expect(spinner).toHaveClass('animate-spin', 'mr-2', 'h-3.5', 'w-3.5');
+    expect(spinner).toHaveClass('animate-spin', 'shrink-0', 'me-2', 'h-3.5', 'w-3.5');
     expect(spinner).toHaveAttribute('aria-hidden', 'true');
     expect(el).toHaveTextContent('Save');
   });
@@ -191,8 +191,8 @@ describe('Button loading', () => {
     const el = screen.getByRole('button');
     expect(screen.queryByTestId('send')).toBeNull();
     const spinner = el.firstElementChild;
-    expect(spinner).toHaveClass('animate-spin', 'h-4', 'w-4');
-    expect(spinner).not.toHaveClass('mr-2');
+    expect(spinner).toHaveClass('animate-spin', 'shrink-0', 'h-4', 'w-4');
+    expect(spinner).not.toHaveClass('me-2');
   });
 
   it('replaces the only icon of an icon-only button', () => {

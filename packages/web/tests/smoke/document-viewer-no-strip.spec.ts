@@ -25,7 +25,7 @@
  *
  * WHAT THIS CANNOT ATTRIBUTE. A real viewer's editor is also not editable, and
  * the library declines to answer a pointer on a non-editable editor
- * (`SideMenu.ts:220`) — so for a viewer there are two independent reasons no
+ * (`SideMenu.ts`) — so for a viewer there are two independent reasons no
  * handle appears, and taking our gate away would not turn this case red. What
  * is verified here is the outcome for a real viewer role, end to end; that our
  * own gate is the one holding is the jsdom case's job, and it is mutation-

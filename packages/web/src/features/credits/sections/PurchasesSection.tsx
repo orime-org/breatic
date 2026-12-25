@@ -28,6 +28,7 @@ import { useCreditsPaging } from '@web/features/credits/use-credits-paging';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { paymentHistoryKey } from '@web/features/credits/account-reads';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
@@ -214,7 +215,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
                 them more than nothing does. */}
           {/* Without an online listed price, the source label identifies
                 grant or enterprise funding in the amount cell. */}
-          {purchase.amountCents === null
+          <bdi>{purchase.amountCents === null
             ? creditSourceText(purchase, t)
             : over
               ? t('credits.purchase.notCharged')
@@ -224,13 +225,13 @@ const PurchaseLine = React.memo(function PurchaseLine({
                   ? formatMoney(purchase.amountCents, purchase.currency)
                   : t('credits.purchase.beforeTax', {
                     amount: formatMoney(purchase.amountCents, purchase.currency),
-                  })}{' '}
-            · {formatLocalDay(purchase.createdAt)}
+                  })}</bdi>{' '}
+            · <bdi>{formatLocalDay(purchase.createdAt)}</bdi>
           {statusKey === undefined ? null : (
             <Badge
               data-testid='purchase-status'
               variant='secondary'
-              className='ml-2 align-middle'
+              className='ms-2 align-middle'
             >
               {t(statusKey)}
             </Badge>
@@ -262,7 +263,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
           : REFUND_LIFECYCLES.has(purchase.lifecycle)
             ? t(`credits.lifecycle.${purchase.lifecycle}`)
             : purchase.designatedStudioName !== null
-              ? t('credits.assignedTo', {
+              ? withNames(t, 'credits.assignedTo', {
                 studio: purchase.designatedStudioName,
               })
               : purchase.lifecycle === 'depleted'

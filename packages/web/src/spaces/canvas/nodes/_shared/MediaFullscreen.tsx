@@ -64,7 +64,7 @@ function stopDrop(event: React.DragEvent): void {
 
 /**
  * The one full-screen view for images and videos (inner#1844): the media
- * centred on a dark backdrop, a close button at the viewport's top-right, Esc
+ * centred on a dark backdrop, a close button at the viewport's top end corner, Esc
  * and a press on the backdrop closing it.
  *
  * Hosts mount it only while open (`useMediaFullscreen`), so each opening
@@ -184,7 +184,7 @@ export function MediaFullscreen({
           <DialogClose
             data-testid='media-fullscreen-close'
             aria-label={t('common.mediaViewer.close')}
-            className='fixed right-4 top-4 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white'
+            className='fixed inset-e-4 top-4 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white'
           >
             <X className='h-[18px] w-[18px]' />
           </DialogClose>

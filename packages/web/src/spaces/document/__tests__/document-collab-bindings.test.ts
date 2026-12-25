@@ -15,8 +15,8 @@
  * credential, and a client announcing its own would be announcing something
  * nobody verified. BlockNote's cursor extension writes
  * `awareness.setLocalStateField('user', ...)` unconditionally in its factory
- * body (`YCursorPlugin.ts:72-86`), reached before any `disableExtensions` check
- * (`ExtensionManager/index.ts:154-162`) — so the invariant is kept by never
+ * body (`YCursorPlugin.ts`), reached before any `disableExtensions` check
+ * (`ExtensionManager/index.ts`) — so the invariant is kept by never
  * handing it an awareness, which is a structural answer rather than a race to
  * clear a frame that was already broadcast.
  */
@@ -96,7 +96,7 @@ describe('the plugins the shared layer looks up', () => {
 
 describe('A22 — this client never states who it is', () => {
   it('registers no cursor plugin of BlockNote’s own', () => {
-    // `YCursorPlugin.ts:72-86` writes the user onto awareness in the factory
+    // `YCursorPlugin.ts` writes the user onto awareness in the factory
     // body and registers the plugin from the same block, both guarded by
     // having found an awareness through `options.provider`. No plugin here is
     // therefore the observable half of no write: the two share one condition,

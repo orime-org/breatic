@@ -24,13 +24,13 @@ export function DocumentVersionAreaUnavailable({ versions }: { versions: Documen
   return (
     <>
       <div className='min-w-0 flex-1' />
-      <aside data-testid='doc-version-unavailable' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
+      <aside data-testid='doc-version-unavailable' className='flex flex-none flex-col border-s border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
           <Button
             variant='chrome-ghost'
             size='icon'
-            className='ml-auto size-5.5 shrink-0'
+            className='ms-auto size-5.5 shrink-0'
             aria-label={t('spaces.document.versions.close')}
             data-testid='doc-version-close'
             onClick={versions.closePanel}

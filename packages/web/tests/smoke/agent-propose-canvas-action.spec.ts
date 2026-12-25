@@ -17,6 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { startNewConversation, waitForTurnEnd } from '../helpers/conversation';
@@ -117,9 +118,9 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   ).toBe(2);
 
   // Where the prompt the agent wrote is found: a user new to the canvas does
-  // not know a right-click opens the panel (#289). Matched in any of the five
-  // languages, because the account's language is not this file's to choose.
-  const promptReady = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'].map(
+  // not know a right-click opens the panel (#289). Matched in any interface
+  // language, because the account's language is not this file's to choose.
+  const promptReady = INTERFACE_LOCALE_CODES.map(
     (locale) =>
       (
         JSON.parse(

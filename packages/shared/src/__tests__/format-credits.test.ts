@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { formatCredits } from "@shared/format-credits";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 describe("formatCredits", () => {
   it("keeps part-credits to two decimals", () => {
@@ -51,11 +52,14 @@ describe("exact credit display contract (inner#1411)", () => {
     expect(formatCredits(18_014_398_509.47, "en", 2)).toBe("18,014,398,509.47");
   });
 
-  it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("formats an exact decimal in %s", (locale) => {
-    expect(formatCredits("9007199254.700000", locale, 2)).toBe("9,007,199,254.70");
-    expect(formatCredits("-0.000001", locale, 2)).toBe("-0.01");
+  it.each(INTERFACE_LOCALE_CODES)("formats an exact decimal in %s", (locale) => {
+    // The digits are the same everywhere; the marks between them are the language's own.
+    const marks = Object.fromEntries(new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).formatToParts(-12_345.67).map(({ type, value }) => [type, value]));
+    const written = (english: string): string => english.replace(/[-,.]/g, (mark) => marks[{ "-": "minusSign", ",": "group", ".": "decimal" }[mark]!]!);
+    expect(formatCredits("9007199254.700000", locale, 2)).toBe(written("9,007,199,254.70"));
+    expect(formatCredits("-0.000001", locale, 2)).toBe(written("-0.01"));
     expect(formatCredits("0.000000", locale)).toBe("0");
-    expect(formatCredits("0.000000", locale, 2)).toBe("0.00");
+    expect(formatCredits("0.000000", locale, 2)).toBe(written("0.00"));
   });
 
   it("retains the exact pair aggregate before display rounding", () => {

@@ -11,7 +11,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -123,6 +123,14 @@ describe('TemplateMenu', () => {
       expect(row.textContent, goal).toBe(templates.length > 1 ? `${name}${String(templates.length)}` : `${name}${line(templates[0]?.id ?? '')}`);
     }
     expect(screen.queryByTestId('generate-template-storyboard-grid-25')).toBeNull();
+  });
+
+  it('shows each goal’s whole name, cutting none short (inner#2466)', () => {
+    open('image', EVERY_MODEL);
+    for (const { goal } of templateGoalsFor('image')) {
+      const name = en.canvas.template.goal[goal as keyof typeof en.canvas.template.goal];
+      expect(within(screen.getByTestId(`generate-template-goal-${goal}`)).getByText(name), goal).not.toHaveClass('truncate');
+    }
   });
 
   it('opens a goal on its templates, each a name with a line under it', () => {

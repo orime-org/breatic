@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import * as SliderPrimitive from '@radix-ui/react-slider';
 
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -37,6 +38,7 @@ export function Slider({
   thumbChildren?: ReactNode;
 }): ReactNode {
   const vertical = orientation === 'vertical';
+  const start = useReadingSide('left') ?? 'left';
   const min = props.min ?? 0;
   const span = (props.max ?? 100) - min;
   const at = (value: number): number => ((value - min) / span) * 100;
@@ -73,7 +75,7 @@ export function Slider({
           <span
             data-slot='slider-origin-fill'
             className={cn('absolute rounded-full bg-current', vertical ? 'w-full' : 'h-full')}
-            style={vertical ? { bottom: `${from}%`, height: `${to - from}%` } : { left: `${from}%`, width: `${to - from}%` }}
+            style={vertical ? { bottom: `${from}%`, height: `${to - from}%` } : { [start]: `${from}%`, width: `${to - from}%` }}
           />
         )}
       </SliderPrimitive.Track>

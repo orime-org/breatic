@@ -101,7 +101,7 @@ export const ChatReference = Node.create<ChatReferenceOptions>({
         'data-testid': 'chat-reference',
         class: REFERENCE_BLOCK_CLASS,
       },
-      ['span', { class: 'truncate' }, String(node.attrs[CHAT_REFERENCE_LABEL_ATTR] ?? '')],
+      ['span', { class: 'truncate', dir: 'auto' }, String(node.attrs[CHAT_REFERENCE_LABEL_ATTR] ?? '')],
     ];
   },
 
@@ -146,7 +146,7 @@ function ChatReferenceBlock({ node }: NodeViewProps): React.JSX.Element {
         className={REFERENCE_BLOCK_CLASS}
       >
         {item ? <AttachmentKindIcon type={item.type} /> : null}
-        <span className='truncate'>{label}</span>
+        <span dir='auto' className='truncate'>{label}</span>
       </NodeViewWrapper>
     </AttachmentHover>
   );

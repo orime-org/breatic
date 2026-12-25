@@ -39,7 +39,7 @@ const DASHES = /^---$/;
  * Written as a ProseMirror input rule rather than an entry in a BlockNote
  * extension's `inputRules`: that wrapper replaces the block wholesale and then
  * always puts the caret at the start of the new block
- * (`ExtensionManager/index.ts:565-583`), which is a node selection on a
+ * (`editor/inputRules.ts`), which is a node selection on a
  * divider — the dead end the probe measured (reading 1).
  *
  * The match is on the text BEFORE the caret. What follows the caret on that

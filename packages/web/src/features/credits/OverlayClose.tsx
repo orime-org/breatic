@@ -27,7 +27,7 @@ export function OverlayClose({ label }: OverlayCloseProps): React.JSX.Element {
   return (
     <DialogClose
       aria-label={label}
-      className='absolute right-3 top-3 z-10 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+      className='absolute inset-e-3 top-3 z-10 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
     >
       <X className='h-[18px] w-[18px]' />
     </DialogClose>

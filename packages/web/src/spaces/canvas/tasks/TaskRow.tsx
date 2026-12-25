@@ -182,36 +182,36 @@ export const TaskRow = React.memo(function TaskRow({
         />
         {/* What the task acted on never shrinks and takes its width first, up to
             3rem short of the line (the starter's 40px floor plus the gap); the
-            starter at the right end gives way down to 40px. A shrink weight
+            starter at the end of the line gives way down to 40px. A shrink weight
             would still take a fraction of a pixel from the name and cut it. */}
         <span className='flex min-w-0 flex-1 items-center gap-2'>
           {kind.detail !== null ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className={cn('min-w-0 shrink-0 truncate text-2xs text-foreground-secondary', starter !== null ? 'max-w-[calc(100%-3rem)]' : 'max-w-full')}>
+                <span dir='auto' className={cn('min-w-0 shrink-0 truncate text-2xs text-foreground-secondary', starter !== null ? 'max-w-[calc(100%-3rem)]' : 'max-w-full')}>
                   <span data-testid='task-detail'>{kind.detail}</span>
                 </span>
               </TooltipTrigger>
-              <TooltipContent portal className='max-w-xs break-words'>{kind.detail}</TooltipContent>
+              <TooltipContent portal dir='auto' className='max-w-xs break-words'>{kind.detail}</TooltipContent>
             </Tooltip>
           ) : null}
           {starter !== null ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className='ml-auto min-w-10 max-w-28 truncate text-right text-2xs text-muted-foreground'>{starter}</span>
+                <span className='ms-auto min-w-10 max-w-28 text-end text-2xs text-muted-foreground'><span dir='auto' className='block truncate'>{starter}</span></span>
               </TooltipTrigger>
-              <TooltipContent portal className='max-w-xs break-words'>{starter}</TooltipContent>
+              <TooltipContent portal dir='auto' className='max-w-xs break-words'>{starter}</TooltipContent>
             </Tooltip>
           ) : null}
         </span>
       </div>
 
       {waiting ? (
-        <div data-testid='task-waiting' className='flex flex-col gap-0.5 pl-5 text-2xs text-muted-foreground'>
+        <div data-testid='task-waiting' className='flex flex-col gap-0.5 ps-5 text-2xs text-muted-foreground'>
           <span>{entry.waitsOnUpstream === true ? t('canvas.task.waitUpstream') : waitReason(t, entry.slotWaitLimit, entry.startedByUserId === selfId ? 'own' : 'other')}</span>
         </div>
       ) : entry.status === 'running' ? (
-        <div className='flex items-center gap-3 pl-5 text-2xs tabular-nums text-muted-foreground'>
+        <div className='flex items-center gap-3 ps-5 text-2xs tabular-nums text-muted-foreground'>
           <span data-testid='task-elapsed'>
             {t('canvas.task.elapsed', {
               duration: formatDuration(elapsedMs(entry.startedAt, now)),
@@ -226,7 +226,7 @@ export const TaskRow = React.memo(function TaskRow({
           // way. It outranks the filename above, which only says which of the
           // listed files this row is about.
           className={
-            'pl-5 text-pretty break-words text-sm font-medium ' +
+            'ps-5 text-pretty break-words text-sm font-medium ' +
             (entry.status === 'failed'
               ? 'text-status-error-foreground'
               : 'text-muted-foreground')
@@ -236,8 +236,8 @@ export const TaskRow = React.memo(function TaskRow({
         </span>
       ) : null}
 
-      <div className='flex items-center gap-2 pl-5'>
-        {/* The cell stays when it says nothing, so the buttons keep to the right end. */}
+      <div className='flex items-center gap-2 ps-5'>
+        {/* The cell stays when it says nothing, so the buttons keep to the end of the line. */}
         <span className='flex-1 text-2xs tabular-nums text-muted-foreground'>
           {instant !== null ? (
             <span data-testid='task-instant'>

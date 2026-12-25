@@ -176,6 +176,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.clearSelection": { excluded: REASONS.SCREEN_READER, look: /the round arrow after them in the panel/ },
   "canvas.miniTool.videoUI.timeRange": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.playhead": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.framesPerSecond": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.expandPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.trackingPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.transparentOutput": { described: /keeps the transparent source available for download and downstream tools/ },

@@ -26,34 +26,27 @@
 
 import type { MiddlewareHandler } from "hono";
 import { runWithLocale } from "@breatic/core";
+import { INTERFACE_LOCALE_CODES, matchInterfaceLocale } from "@breatic/shared";
 
 /** Locales for which the server has translation files in `locales/`. */
-export const SUPPORTED = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+export const SUPPORTED = INTERFACE_LOCALE_CODES;
 const DEFAULT_LOCALE = "en";
 
 /**
- * Pick the best supported locale from an Accept-Language header.
- * Exact match wins; if none, fall back to a prefix match
- * (`zh-HK` → `zh-CN`); if still none, return the default.
+ * Pick the best supported locale from an Accept-Language header: the first
+ * tag that asks for an interface language, or the default.
  *
  * Quality factors (`;q=0.8`) are dropped — the order in the header
  * already reflects priority for every browser worth supporting, and
  * a strict q-sort would add weight for negligible accuracy.
  * @param header - The raw `Accept-Language` header value, or `undefined` when absent.
- * @returns The best supported locale (exact then prefix match), or the default locale when none match.
+ * @returns The best supported locale , or the default locale when none match.
  */
 function negotiateLocale(header: string | undefined): string {
   if (!header) return DEFAULT_LOCALE;
-  const requested = header
-    .split(",")
-    .map((s) => s.split(";")[0]?.trim())
-    .filter((s): s is string => Boolean(s));
-  for (const r of requested) {
-    if ((SUPPORTED as ReadonlyArray<string>).includes(r)) return r;
-    const prefix = r.split("-")[0];
-    if (!prefix) continue;
-    const prefixMatch = SUPPORTED.find((s) => s.startsWith(prefix + "-") || s === prefix);
-    if (prefixMatch) return prefixMatch;
+  for (const entry of header.split(",")) {
+    const matched = matchInterfaceLocale((entry.split(";")[0] ?? "").trim());
+    if (matched !== null) return matched;
   }
   return DEFAULT_LOCALE;
 }

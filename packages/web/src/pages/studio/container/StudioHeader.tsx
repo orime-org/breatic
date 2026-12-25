@@ -15,7 +15,7 @@ interface StudioHeaderProps {
 /**
  * The studio header strip ("shead", spec §2.2) shown below the top bar inside
  * the container: studio avatar + name + a personal/team pill, with the slug
- * and (team studios only) the member count aligned right. Brand tint is
+ * and (team studios only) the member count at the end. Brand tint is
  * allowed here (spec §1.2 studio exemption); personal studios hide the member
  * count (single-member).
  * @param props the studio detail to render.
@@ -35,14 +35,14 @@ export function StudioHeader({
         avatarUrl={studio.avatarUrl}
         size='lg'
       />
-      <span className='text-lg font-bold'>{studio.name}</span>
+      <span dir='auto' className='text-lg font-bold'>{studio.name}</span>
       <span className='rounded-full bg-muted px-2 py-0.5 text-2xs font-bold uppercase tracking-wide text-muted-foreground'>
         {isTeam
           ? t('studio.container.header.teamTag')
           : t('studio.container.header.personalTag')}
       </span>
-      <span className='ml-auto flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <span className='font-mono'>{studio.slug}</span>
+      <span className='ms-auto flex items-center gap-1.5 text-xs text-muted-foreground'>
+        <span className='font-mono'><bdi dir='ltr'>{studio.slug}</bdi></span>
         {isTeam ? (
           <>
             <span aria-hidden='true'>·</span>

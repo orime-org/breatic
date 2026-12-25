@@ -19,6 +19,8 @@ import { Switch } from '@web/components/ui/switch';
 import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
+import { formatPercent } from '@web/lib/format-decimal';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { timelineClipKind } from '@web/spaces/timeline/timeline-clip-name';
@@ -193,7 +195,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
   if (readOnly) {
     return <div className='flex flex-col gap-1'>
       <span className={LABEL}>{t('timeline.audio.gain')}</span>
-      <span data-testid='timeline-clip-gain' className='text-sm tabular-nums'>{mute ? t('timeline.audio.mute') : `${storedPercent}%`}</span>
+      <span data-testid='timeline-clip-gain' className='text-sm tabular-nums'>{mute ? t('timeline.audio.mute') : formatPercent(storedPercent / 100)}</span>
     </div>;
   }
   return <>
@@ -202,7 +204,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
       <div data-testid='timeline-clip-gain' className='flex items-center gap-3'>
         <Slider aria-label={t('timeline.audio.gain')} value={value} min={0} max={GAIN_MAX_PERCENT} step={1} disabled={mute}
           onValueChange={change} onValueCommit={commit} className='min-w-0 flex-1' />
-        <span className='w-11 shrink-0 text-right text-xs tabular-nums'>{`${percent.value}%`}</span>
+        <span className='w-11 shrink-0 text-end text-xs tabular-nums'>{formatPercent(percent.value / 100)}</span>
       </div>
     </div>
     <div className='flex items-center gap-2'>
@@ -342,13 +344,13 @@ export function TimelineClipProperties({ spaceId, document, web = EMPTY_TIMELINE
       <div data-testid='timeline-properties-heading' className='flex min-w-0 items-center gap-2'>
         {TIMELINE_KIND_ICON[kind]}
         <Tooltip>
-          <TooltipTrigger asChild><span className='truncate text-sm font-semibold leading-normal'>{name}</span></TooltipTrigger>
-          <TooltipContent portal className='max-w-sm break-all'>{name}</TooltipContent>
+          <TooltipTrigger asChild><span dir='auto' className='truncate text-sm font-semibold leading-normal'>{name}</span></TooltipTrigger>
+          <TooltipContent portal dir='auto' className='max-w-sm break-all'>{name}</TooltipContent>
         </Tooltip>
       </div>
-      {webCopy !== null && webCopy.request !== null && <span data-testid='timeline-clip-request' className='break-words text-xs text-muted-foreground'>{webCopy.request}</span>}
+      {webCopy !== null && webCopy.request !== null && <span dir='auto' data-testid='timeline-clip-request' className='break-words text-xs text-muted-foreground'>{webCopy.request}</span>}
       {webCopy !== null && webCopy.baseRequest !== null && <span data-testid='timeline-web-base-request' className='break-words text-xs text-muted-foreground'>
-        {t('timeline.webAnimation.modifiedFrom', { base: webCopy.baseRequest })}
+        {withNames(t, 'timeline.webAnimation.modifiedFrom', { base: webCopy.baseRequest })}
       </span>}
       {webCopy !== null && webCopy.failure !== null && <span className='flex flex-col items-start gap-1.5'>
         <span data-testid='timeline-web-failure' className='break-words text-xs text-status-error-foreground'>{webCopy.failure}</span>
@@ -382,6 +384,6 @@ export function TimelineClipProperties({ spaceId, document, web = EMPTY_TIMELINE
     {unbounded(clip)
       ? <span data-testid='timeline-clip-source' className='text-xs text-muted-foreground'>{t('timeline.sourceExtent', { kind, frames: 0, fps: 0 })}</span>
       : source !== undefined && (clip.kind === 'video' || clip.kind === 'audio') && <span data-testid='timeline-clip-source' className='text-xs text-muted-foreground'>
-        {t('timeline.sourceExtent', { kind, frames: source.extentFrames, fps: Math.round(fps.num / fps.den * 100) / 100 })}</span>}
+        {t('timeline.sourceExtent', { kind, frames: source.extentFrames, fps: fps.num / fps.den })}</span>}
   </div>;
 }

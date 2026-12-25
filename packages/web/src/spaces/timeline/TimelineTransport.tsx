@@ -12,6 +12,7 @@ import * as React from 'react';
 import type { TimelineFramePreset, TimelineRate } from '@breatic/shared';
 import { Pause, Play } from 'lucide-react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
@@ -98,7 +99,8 @@ export const TimelineTransport = React.memo(function TimelineTransport({ state, 
   const icon = playing ? <Pause className='size-4' /> : <Play className='size-4' />;
   const iconOnly = form >= 2;
   const time = formatTimelineTimecode(frame, fps);
-  return <div data-playback-state={state} className='flex shrink-0 flex-col border-t border-border'>
+  // A transport reads left to right in every language, as its time does.
+  return <DirectionRegion dir='ltr' data-playback-state={state} className='flex shrink-0 flex-col border-t border-border'>
     <div className='px-4 pt-2'>
       <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={onSeek} min={0} max={Math.max(1, duration - 1)} step={1} disabled={duration === 0} className='w-full' />
     </div>
@@ -116,12 +118,12 @@ export const TimelineTransport = React.memo(function TimelineTransport({ state, 
       {/* The buffering text sits above the timecode, out of the flow, so nothing in the row moves when it appears. */}
       {form < 4 && <div data-testid='timeline-timecode' data-transport-part='time' className='relative flex shrink-0'>
         <span className='whitespace-nowrap text-xs tabular-nums'>{form === 3 ? time : `${time} / ${total}`}</span>
-        {waiting && <span className='pointer-events-none absolute bottom-full left-0 mb-0.5 whitespace-nowrap text-2xs leading-none text-muted-foreground'>{t('timeline.transport.waiting')}</span>}
+        {waiting && <span className='pointer-events-none absolute bottom-full inset-s-0 mb-0.5 whitespace-nowrap text-2xs leading-none text-muted-foreground'>{t('timeline.transport.waiting')}</span>}
       </div>}
       <div data-transport-spacer='' className='min-w-3 flex-1' />
-      <span data-transport-part='ratio' className='inline-flex shrink-0'>
+      <DirectionRegion dir='interface' data-transport-part='ratio' className='inline-flex shrink-0'>
         <TimelineFrameRatio width={width} height={height} readOnly={readOnly} form={form >= 5 ? 'icon' : form >= 1 ? 'ratio' : 'full'} onChoose={onChoose} />
-      </span>
+      </DirectionRegion>
     </div>
-  </div>;
+  </DirectionRegion>;
 });

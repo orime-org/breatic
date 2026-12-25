@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { getLocale, type ModelEntry, type Voice } from '@breatic/shared';
 
+import { valuesLine } from '@web/lib/values-line';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import {
@@ -119,7 +120,7 @@ function panelKey(row: SettingsRow): string {
  *
  * Which rows and controls appear comes from the model's declarations
  * (`audio-settings.ts`), never from its name. Every label is a locale key
- * rather than the yaml's English `label`: this panel is read in five languages.
+ * rather than the yaml's English `label`: this panel is read in every interface language.
  * @param root0 - Component props.
  * @param root0.model - The current model.
  * @param root0.mode - The mode the panel is in.
@@ -230,9 +231,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
    */
   const rowValue = (row: SettingsRow): string => {
     if (row.kind === 'speaker') {
-      return [speakerText(row.index, nameField), voiceDisplayName(voice.list.voices, speakerText(row.index, voiceField))]
-        .filter((part) => part !== '')
-        .join(' · ');
+      return valuesLine([speakerText(row.index, nameField), voiceDisplayName(voice.list.voices, speakerText(row.index, voiceField))]);
     }
     if (row.kind === 'voice') {
       return voice.selectedName ?? voice.selectedId ?? t('canvas.generatePanel.voicePlaceholder');
@@ -243,7 +242,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
     }
     const entries = Array.isArray(value[row.name]) ? (value[row.name] as Record<string, unknown>[]) : [];
     return entries
-      .map((entry) => Object.values(entry).filter((v) => typeof v === 'string' && v !== '').join(' · '))
+      .map((entry) => valuesLine(Object.values(entry).filter((v) => typeof v === 'string')))
       .filter((line) => line !== '')
       .join(', ');
   };
@@ -268,23 +267,21 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
 
   // The pill reads in the popover's order: the rows, then the shared speaking
   // controls, then the model's own controls set in place.
-  const summary = [
+  const summary = valuesLine([
     ...layout.rows.map(rowSummary),
     ...shared.map((control) => {
       const shown = asNumber(value[control.name]);
       return shown === undefined ? undefined : formatAudioParam(control.name, shown, t);
     }),
     ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`), inlineOnly),
-  ]
-    .filter((part): part is string => part !== undefined && part !== '')
-    .join(' · ') || t('canvas.generatePanel.audioSettings');
+  ]) || t('canvas.generatePanel.audioSettings');
 
   const hasVoice = voiceParamName(model) !== null;
   const openRow = layout.rows.find((row) => panelKey(row) === panel);
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <ToolTip tip={summary}>
+      <ToolTip tip={summary} dir='auto'>
         <PopoverTrigger asChild>
           <Button
             type='button'
@@ -297,7 +294,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
             {hasVoice ? <Volume2 className='h-4 w-4 shrink-0' aria-hidden='true' /> : null}
             {/* Truncated past 150px: the first words name the voice well enough
                 to recognise, and the rest is one click away (design §16.1). */}
-            <span className='truncate'>{summary}</span>
+            <span dir='auto' className='truncate'>{summary}</span>
             <ChevronDown className='h-3.5 w-3.5 shrink-0 opacity-60' aria-hidden='true' />
           </Button>
         </PopoverTrigger>
@@ -341,7 +338,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
                     {/* The colour its lines carry in the prompt box. */}
                     <span
                       data-testid='generate-audio-speaker-dot'
-                      className='mr-1.5 inline-block size-2 rounded-full align-middle'
+                      className='me-1.5 inline-block size-2 rounded-full align-middle'
                       style={{ background: speakerColour(row.index + 1) }}
                     />
                     {t('canvas.generatePanel.audioSpeakerRow', { n: row.index + 1 })}

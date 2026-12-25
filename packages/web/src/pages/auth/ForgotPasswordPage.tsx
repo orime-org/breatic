@@ -11,6 +11,7 @@ import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { AuthCardButton, AuthCardShell } from '@web/pages/auth/_shared/AuthCardShell';
 import { FieldError } from '@web/components/FieldError';
 import { looksLikeEmail } from '@web/lib/looks-like-email';
@@ -99,7 +100,7 @@ export default function ForgotPasswordPage(): React.JSX.Element {
         footer={<AuthCardButton to='/login'>{t('auth.forgot.backToSignIn')}</AuthCardButton>}
       >
         <p className='text-sm text-muted-foreground'>
-          {t('auth.forgot.sentBody', { email })}
+          {withNames(t, 'auth.forgot.sentBody', { email })}
         </p>
       </AuthCardShell>
     );

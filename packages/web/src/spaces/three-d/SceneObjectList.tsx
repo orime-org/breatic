@@ -42,9 +42,9 @@ export const SceneObjectList = React.memo(function SceneObjectList({ session, sn
   ], [snapshot.objects]);
   return <div className='p-2' data-testid='scene-objects-panel'>
     {items.map((item) => { const Icon = kindIcon(item); return <Button key={item.id} variant={snapshot.selectedIds.includes(item.id) ? 'secondary' : 'ghost'} size={null}
-      className='mb-1 flex w-full items-center gap-2 px-2 py-2 text-left' data-testid={`scene-object-${item.id}`}
+      className='mb-1 flex w-full items-center gap-2 px-2 py-2 text-start' data-testid={`scene-object-${item.id}`}
       onClick={(event) => { session.select(item.id, event.shiftKey); onSelect(); }}>
-      <Icon className='size-4 shrink-0' /><span className='min-w-0 flex-1 truncate text-xs'>{item.name}</span>
+      <Icon className='size-4 shrink-0' /><span dir='auto' className='min-w-0 flex-1 truncate text-xs'>{item.name}</span>
       {item.locked ? <Lock className='size-3 shrink-0' /> : null}
       {modelStates.get(item.id) === 'failed' ? <span className='text-xs text-destructive'>!</span> : null}
     </Button>; })}

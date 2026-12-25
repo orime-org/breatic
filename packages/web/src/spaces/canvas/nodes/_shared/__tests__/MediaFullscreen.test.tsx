@@ -32,7 +32,7 @@ describe('MediaFullscreen', () => {
     expect(img.style.backgroundImage).toContain('repeating-conic-gradient');
     const close = screen.getByTestId('media-fullscreen-close');
     expect(close.className).toContain('fixed');
-    expect(close.className).toContain('right-4');
+    expect(close.className).toContain('inset-e-4');
     expect(close.className).toContain('top-4');
   });
 

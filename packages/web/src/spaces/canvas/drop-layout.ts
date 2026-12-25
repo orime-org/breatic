@@ -39,8 +39,8 @@ const COLUMNS = 4;
 
 /**
  * What a node draws to the right of its own box: the task-count column
- * (`node-task-counts-anchor`, anchored `left-full`), which is what the user
- * watches while an upload runs. Measured at zoom 1 — `pl-2` (8) plus one cell
+ * (`node-task-counts-anchor`, anchored `inset-s-full`), which is what the user
+ * watches while an upload runs. Measured at zoom 1 — `ps-2` (8) plus one cell
  * (`p-1.5` on each side, a `size-3` mark and a 1px border, 26).
  *
  * The column counter-scales with the canvas, so below zoom 1 it covers more

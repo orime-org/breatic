@@ -29,8 +29,8 @@ catalog:
   # BlockNote sits on top of the same ProseMirror and tiptap. Its own packages
   # are MPL-2.0 and are listed in THIRD-PARTY.md; the @blocknote/xl-* packages
   # are GPL-3.0 and are never installed.
-  "@blocknote/core": 0.56.0
-  "@blocknote/react": 0.56.0
+  "@blocknote/core": 0.58.0
+  "@blocknote/react": 0.58.0
   # Optional peers of @blocknote/core used only by its DiffVersioningExtension
   # (document snapshot comparison, loaded lazily). Pre-releases, so pinned
   # exactly; move them with @blocknote/core.
@@ -134,6 +134,9 @@ catalog:
   "@vitest/ui": 4.1.12
 
   # Everything else two or more packages share.
+  # The faces the interface and the exported media set Arabic and Thai in.
+  "@fontsource-variable/noto-sans-arabic": 5.3.1
+  "@fontsource-variable/noto-sans-thai": 5.3.1
   "@hono/node-server": ^2.1.0
   "@hono/zod-validator": ^0.7.6
   "hono": ^4.13.1

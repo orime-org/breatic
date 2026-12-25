@@ -368,9 +368,9 @@ export function CameraAngleControl({
   const onReset = React.useCallback((): void => commit(sphere.reset), [commit, sphere]);
   // How each slider's value reads beside its name: an angle by degrees and the step's name, the distance by name.
   const formats = React.useMemo(
-    (): Record<CameraAngleAxis, (v: number) => string> => ({
-      azimuth: (v) => `${v}° ${optionLabel(specs[params.azimuth] ?? {}, v)}`,
-      elevation: (v) => `${v}° ${optionLabel(specs[params.elevation] ?? {}, v)}`,
+    (): Record<CameraAngleAxis, (v: number) => React.ReactNode> => ({
+      azimuth: (v) => <><bdi>{`${v}°`}</bdi> {optionLabel(specs[params.azimuth] ?? {}, v)}</>,
+      elevation: (v) => <><bdi>{`${v}°`}</bdi> {optionLabel(specs[params.elevation] ?? {}, v)}</>,
       distance: (v) => (params.distance === undefined ? String(v) : optionLabel(specs[params.distance] ?? {}, v)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
@@ -383,13 +383,19 @@ export function CameraAngleControl({
   };
 
   // The camera's sphere sits beside its three sliders; the light's sits above
-  // its two, in the relight panel's left column (inner#1304).
+  // its two, in the relight panel's first column (inner#1304).
   const beside = sphere.marker === 'camera';
   const heading = (
     <div className='mb-1.5 flex items-center justify-between gap-2 text-xs font-medium'>
       <span className='shrink-0 whitespace-nowrap text-muted-foreground'>{t(sphere.titleKey)}</span>
-      <span data-testid='generate-camera-angle-pose' className='truncate text-foreground'>
-        {poseWords.join(' · ')}
+      <span data-testid='generate-camera-angle-pose' className='text-end text-foreground'>
+        {poseWords.map((word, index) => (
+          // A long pose breaks between its words, never inside one (inner#2466).
+          <React.Fragment key={word}>
+            {index > 0 && ' · '}
+            <span className='whitespace-nowrap'>{word}</span>
+          </React.Fragment>
+        ))}
       </span>
     </div>
   );
@@ -444,7 +450,7 @@ export function CameraAngleControl({
           size='compact'
           data-testid='generate-camera-angle-reset'
           onClick={onReset}
-          className='absolute right-1.5 top-1.5 gap-1 text-2xs'
+          className='absolute inset-e-1.5 top-1.5 gap-1 text-2xs'
         >
           <RotateCcw className='h-3 w-3' aria-hidden='true' />
           {t('canvas.generatePanel.cameraAngle.reset')}

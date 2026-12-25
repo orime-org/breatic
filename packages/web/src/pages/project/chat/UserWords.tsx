@@ -29,7 +29,7 @@ interface UserWordsProps {
 export function UserWords({ content, attachments }: UserWordsProps): React.JSX.Element {
   const t = useTranslation();
   return (
-    <span className='whitespace-pre-wrap break-words'>
+    <span dir='auto' className='block [unicode-bidi:plaintext] whitespace-pre-wrap break-words'>
       {resolvedSegments(attachments ?? [], content).map((segment, i) => {
         if (segment.kind !== 'reference') {
           return <React.Fragment key={i}>{segment.kind === 'text' ? segment.text : segment.marker}</React.Fragment>;
@@ -43,9 +43,10 @@ export function UserWords({ content, attachments }: UserWordsProps): React.JSX.E
                 lines of their own in the copied text. */}
             <span
               data-testid='message-reference'
+              dir='auto'
               className={cn(REFERENCE_BLOCK_CLASS, 'inline-block select-text text-ellipsis whitespace-nowrap align-[-4.25px] leading-4')}
             >
-              <span className='mr-1 inline-block align-[-1.5px]'>
+              <span className='me-1 inline-block align-[-1.5px]'>
                 <AttachmentKindIcon type={segment.chip.type} />
               </span>
               {label}

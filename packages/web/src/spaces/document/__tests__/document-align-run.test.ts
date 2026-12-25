@@ -33,6 +33,8 @@ import {
   runAlignment,
 } from '@web/spaces/document/document-align-run';
 
+import { ARABIC, textRuns } from '@web/spaces/document/__tests__/rtl-fixtures';
+
 type DocumentEditor = ReturnType<typeof buildDocumentEditor>;
 
 const mounted: DocumentEditor[] = [];
@@ -93,6 +95,16 @@ function selectAllText(editor: DocumentEditor): void {
 }
 
 /**
+ * Has each line read its own way, as a browser finds from its words and jsdom does not.
+ * @param directions - Which way each reads, in order.
+ */
+function linesRun(...directions: ('ltr' | 'rtl')[]): void {
+  directions.forEach((direction, index) => {
+    textRuns(direction, `.bn-block-outer:nth-child(${String(index + 1)}) .bn-inline-content`);
+  });
+}
+
+/**
  * What every block reads as, in order.
  * @param editor - The editor.
  * @returns One `textAlignment` per block.
@@ -113,7 +125,7 @@ describe('pressing an alignment row', () => {
     expect(alignments(editor)).toEqual(['center']);
   });
 
-  it('takes a centred paragraph back to the left', () => {
+  it('takes a centred paragraph to the left of the screen, which `left` in the document is not', () => {
     const editor = open([
       { type: 'paragraph', props: { textAlignment: 'center' }, content: 'w' },
     ]);
@@ -121,8 +133,26 @@ describe('pressing an alignment row', () => {
 
     runAlignment(editor, 'left');
 
-    expect(alignments(editor)).toEqual(['left']);
+    expect(alignments(editor)).toEqual(['screen-left']);
   });
+
+  it.each([['left', 'screen-left'], ['center', 'center'], ['right', 'right']] as const)(
+    'stores %s as `%s` for lines of either direction, an empty one included (inner#2466)',
+    (row, stored) => {
+      const editor = open([
+        { type: 'paragraph', content: 'words' },
+        { type: 'paragraph', content: ARABIC.lead },
+        { type: 'paragraph' },
+        { type: 'paragraph', content: '2026' },
+      ]);
+      linesRun('ltr', 'rtl', 'ltr', 'ltr');
+      selectAllText(editor);
+
+      runAlignment(editor, row);
+
+      expect(alignments(editor)).toEqual([stored, stored, stored, stored]);
+    },
+  );
 
   it('reaches a heading', () => {
     const editor = open([
@@ -191,6 +221,21 @@ describe('what the alignment slot reads off the selection', () => {
     caretInFirstBlock(editor);
 
     expect(alignFace(editor)).toBe('left');
+  });
+
+  it.each([
+    ['an Arabic line never aligned and one at the right', [ARABIC.lead, 'left', 'rtl'], [ARABIC.below, 'right', 'rtl'], 'right'],
+    ['an English line never aligned and an Arabic one at the left', ['words', 'left', 'ltr'], [ARABIC.lead, 'screen-left', 'rtl'], 'left'],
+    ['an English line never aligned and one at the left', ['words', 'left', 'ltr'], ['more', 'screen-left', 'ltr'], 'left'],
+    ['an Arabic line never aligned and an English one at the right', [ARABIC.lead, 'left', 'rtl'], ['words', 'right', 'ltr'], 'right'],
+    ['lines of both directions never aligned', ['words', 'left', 'ltr'], [ARABIC.lead, 'left', 'rtl'], MIXED_ALIGNMENT],
+    ['lines at the left and at the right', [ARABIC.lead, 'screen-left', 'rtl'], [ARABIC.below, 'right', 'rtl'], MIXED_ALIGNMENT],
+  ] as const)('reads %s by the side each stands at (inner#2466)', (_which, first, second, face) => {
+    const editor = open([first, second].map(([content, textAlignment]) => ({ type: 'paragraph', content, props: { textAlignment } })));
+    linesRun(first[2], second[2]);
+    selectAllText(editor);
+
+    expect(alignFace(editor)).toBe(face);
   });
 
   it('is mixed where the covered blocks disagree', () => {

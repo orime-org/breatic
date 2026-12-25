@@ -177,7 +177,7 @@ describe("i18n-no-missing-keys", () => {
   });
 
   it("resolves a key whose segment starts with a digit", () => {
-    // `canvas.nodePlaceholder.3d` is in all five catalogs. Before the shape
+    // `canvas.nodePlaceholder.3d` is in every catalog. Before the shape
     // was widened this call was invisible here, so a typo in it would have
     // shipped exactly like the one this check was written for.
     expect(

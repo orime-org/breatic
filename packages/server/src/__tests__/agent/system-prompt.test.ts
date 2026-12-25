@@ -23,7 +23,7 @@ import { buildSystemPrompt } from "@server/agent/context.js";
 import { SYSTEM_PROMPT_BEFORE_ROLES } from "@server/__tests__/agent/system-prompt-before-roles.js";
 import { USER_LANGUAGE_REMINDER } from "@server/agent/user-turn.js";
 import { TOOL_MAP, instructionsForAgentMemory, instructionsText, modelCatalog } from "@breatic/domain";
-import { AGENT_ROLE_TEMPLATE_KEYS, SpaceTypeSchema } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, AGENT_ROLE_TEMPLATE_KEYS, SpaceTypeSchema } from "@breatic/shared";
 
 describe("the system prompt", () => {
   // The template is hard-wrapped, so any phrase long enough to be worth
@@ -120,7 +120,7 @@ describe("the system prompt", () => {
     }
   });
 
-  it("names none of the product's tools in any role template, in any of the five languages (inner#2250)", () => {
+  it("names none of the product's tools in any role template, in any language (inner#2250)", () => {
     // Every Agent reads one of these copies after its memory entries, so the
     // rule covers them as it covers the base prompt.
     const AGENT_RUNTIME = new Set(["save_memory", "delete_memory", "read_memory", "search_conversations", "read_conversation"]);
@@ -352,7 +352,7 @@ const section = (heading: string): string => {
 };
 
 /** The interface languages a role template is written in (inner#2250 design 5.4). */
-const ROLE_LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+const ROLE_LOCALES = INTERFACE_LOCALE_CODES;
 
 /** Every role template. */
 const ROLE_KEYS = AGENT_ROLE_TEMPLATE_KEYS;

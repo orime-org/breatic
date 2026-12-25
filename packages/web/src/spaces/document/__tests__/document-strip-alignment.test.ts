@@ -101,7 +101,7 @@ async function placeAt(bodyLeft: number, rowLeft: number, x: number): Promise<un
   const reference = { getBoundingClientRect: (): DOMRect => ({ left: rowLeft }) as DOMRect };
   const state = {
     x,
-    rects: { reference: { x: rowLeft - 300 } },
+    rects: { reference: { x: rowLeft - 300 }, floating: { width: 24 } },
     elements: { reference },
   } as unknown as MiddlewareState;
   const result = await edge.fn(state);

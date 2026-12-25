@@ -21,6 +21,7 @@ import { toast } from '@web/lib/toast';
 import { useDocumentOpen } from '@web/spaces/document/use-document-open';
 
 import { open, settled, unmountAll, type Editor } from './paste-harness';
+import { plainWords } from '@web/lib/slotted-text';
 
 afterEach(() => {
   unmountAll();
@@ -87,7 +88,7 @@ describe('useDocumentOpen with a file that reads into nothing', () => {
     const { result } = renderHook(() => useDocumentOpen({ handle: { editor, undoManager: manager }, writeAccess: 'granted', onLanded: vi.fn() }));
 
     act(() => result.current.onPicked(picked(new File([body], name))));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('spaces.document.open.empty', { file: name })));
+    await waitFor(() => expect(plainWords(vi.mocked(toast.error).mock.calls[0]?.[0] as React.ReactNode)).toBe(t('spaces.document.open.empty', { file: name })));
     await settled();
 
     expect(result.current.waitingName).toBeNull();
@@ -124,7 +125,7 @@ describe('useDocumentOpen notices with a long file name', () => {
     await waitFor(() => expect(result.current.waitingName).toBe(`${LONG}.md`));
     act(() => result.current.replace());
 
-    const notice = vi.mocked(toast.success).mock.calls[0]?.[0] as string;
+    const notice = plainWords(vi.mocked(toast.success).mock.calls[0]?.[0] as React.ReactNode);
     const shown = /\u201c(.*)\u201d/u.exec(notice)?.[1] ?? '';
     expect(shown.startsWith('Q4_campaign_script')).toBe(true);
     expect(shown.endsWith('round_3.md')).toBe(true);
@@ -139,7 +140,7 @@ describe('useDocumentOpen notices with a long file name', () => {
     act(() => result.current.onPicked(picked(new File([' '], `${LONG}.txt`))));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
 
-    const notice = vi.mocked(toast.error).mock.calls[0]?.[0] as string;
+    const notice = plainWords(vi.mocked(toast.error).mock.calls[0]?.[0] as React.ReactNode);
     expect(notice).not.toContain(LONG);
     expect(notice).toContain('round_3.txt');
   });
@@ -152,6 +153,6 @@ describe('useDocumentOpen notices with a long file name', () => {
     await waitFor(() => expect(result.current.waitingName).toBe('outline.md'));
     act(() => result.current.replace());
 
-    expect(toast.success).toHaveBeenCalledWith(t('spaces.document.open.replaced', { file: 'outline.md' }));
+    expect(plainWords(vi.mocked(toast.success).mock.calls[0]?.[0] as React.ReactNode)).toBe(t('spaces.document.open.replaced', { file: 'outline.md' }));
   });
 });

@@ -17,9 +17,13 @@ import type { SpaceType } from '@breatic/shared';
 
 import { SpaceKindPicker } from '@web/spaces/SpaceKindPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 // The row is measured with every card it can show, Motion included (inner#2246 hides it while the web offers no Motion).
 vi.mock('@web/spaces/motion-offered', () => ({ isMotionOffered: () => true }));
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 const ORDER: SpaceType[] = ['canvas', 'document', '3d', 'timeline', 'web_animation'];
 const VIEW = 472;
@@ -43,11 +47,15 @@ afterEach(() => {
  * Render the picker with the row scrolled to a position.
  * @param scrollLeft - Where the row starts.
  * @param value - The selected type.
+ * @param dir - The way the row runs: right to left the first card is at the right edge, and `scrollLeft` is 0 there
+ * and negative towards the left.
  * @returns The viewport, its scrollTo spy and the change handler.
  */
-function laidOut(scrollLeft: number, value: SpaceType = 'canvas'): { viewport: HTMLElement; scrollTo: ReturnType<typeof vi.fn>; onChange: ReturnType<typeof vi.fn> } {
+function laidOut(scrollLeft: number, value: SpaceType = 'canvas', dir: 'ltr' | 'rtl' = 'ltr'): { viewport: HTMLElement; scrollTo: ReturnType<typeof vi.fn>; onChange: ReturnType<typeof vi.fn> } {
   const onChange = vi.fn();
-  render(<SpaceKindPicker value={value} onChange={onChange} />);
+  const picker = <SpaceKindPicker value={value} onChange={onChange} />;
+  if (dir === 'rtl') turnPageRightToLeft();
+  render(dir === 'rtl' ? <RightToLeftRoot>{picker}</RightToLeftRoot> : picker);
   const viewport = screen.getByTestId('space-kind-viewport');
   let left = scrollLeft;
   Object.defineProperty(viewport, 'scrollLeft', { configurable: true, get: () => left, set: (next: number) => { left = next; } });
@@ -56,7 +64,7 @@ function laidOut(scrollLeft: number, value: SpaceType = 'canvas'): { viewport: H
   vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: VIEW, height: 96 }));
   ORDER.forEach((type, index) => {
     const card = screen.getByTestId(`space-kind-${type}`);
-    vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: index * STEP - left, y: 0, width: CARD, height: 96 }));
+    vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: (dir === 'rtl' ? VIEW - CARD - index * STEP : index * STEP) - left, y: 0, width: CARD, height: 96 }));
   });
   const scrollTo = vi.fn();
   viewport.scrollTo = scrollTo as unknown as typeof viewport.scrollTo;
@@ -110,5 +118,44 @@ describe('SpaceKindPicker as a scrolling row', () => {
     const { scrollTo } = laidOut(0);
     await userEvent.setup().click(screen.getByTestId('space-kind-timeline'));
     expect(scrollTo).toHaveBeenCalledWith({ left: 504 - (VIEW - 56), behavior: 'smooth' });
+  });
+});
+
+// Mirrored, the first card is at the right edge, and every position is the left-to-right one with its sign turned.
+describe('SpaceKindPicker as a scrolling row, right to left', () => {
+  it.each([
+    ['the start', 0, { start: false, end: true }],
+    ['the middle', -80, { start: true, end: true }],
+    ['the end', VIEW - CONTENT, { start: true, end: false }],
+  ] as const)('at %s of the row shows an arrow only on a side that can still scroll', (_, scrollLeft, shown) => {
+    laidOut(scrollLeft, 'canvas', 'rtl');
+    expect({
+      start: screen.queryByTestId('space-kind-scroll-start') !== null,
+      end: screen.queryByTestId('space-kind-scroll-end') !== null,
+    }).toEqual(shown);
+  });
+
+  it('lands the next cut-off card against the end fade on the end arrow', async () => {
+    const { scrollTo } = laidOut(0, 'canvas', 'rtl');
+    await userEvent.setup().click(screen.getByTestId('space-kind-scroll-end'));
+    expect(scrollTo).toHaveBeenCalledWith({ left: -(504 - (VIEW - 56)), behavior: 'smooth' });
+  });
+
+  it('lands the last cut-off card against the start fade on the start arrow', async () => {
+    const { scrollTo } = laidOut(VIEW - CONTENT, 'canvas', 'rtl');
+    await userEvent.setup().click(screen.getByTestId('space-kind-scroll-start'));
+    expect(scrollTo).toHaveBeenCalledWith({ left: -(128 - 56), behavior: 'smooth' });
+  });
+
+  it('turns a wheel turned down into a scroll towards the end', () => {
+    const { viewport } = laidOut(0, 'canvas', 'rtl');
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, deltaMode: WheelEvent.DOM_DELTA_PIXEL, bubbles: true, cancelable: true }));
+    expect(viewport.scrollLeft).toBe(-100);
+  });
+
+  it('brings a picked card that is cut off into view, just inside the fade', async () => {
+    const { scrollTo } = laidOut(0, 'canvas', 'rtl');
+    await userEvent.setup().click(screen.getByTestId('space-kind-timeline'));
+    expect(scrollTo).toHaveBeenCalledWith({ left: -(504 - (VIEW - 56)), behavior: 'smooth' });
   });
 });

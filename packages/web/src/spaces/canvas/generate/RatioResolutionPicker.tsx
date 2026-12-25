@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import type { ModelEntry } from '@breatic/shared';
 
+import { valuesLine } from '@web/lib/values-line';
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -122,14 +123,12 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   // A model with none of the shared two still has its own controls to open.
   // The pill reads in the popover's order, top to bottom.
   const label =
-    [
+    valuesLine([
       value.resolution === undefined ? undefined : optionLabel(resolutionSpec, value.resolution),
       value.aspect_ratio === undefined ? undefined : optionLabel({}, value.aspect_ratio),
       ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`)),
       cameraSupported && cameraOn ? t('canvas.generatePanel.camera') : undefined,
-    ]
-      .filter(Boolean)
-      .join(' · ') || t('canvas.generatePanel.imageParams');
+    ]) || t('canvas.generatePanel.imageParams');
   const onSelectRatio = React.useCallback(
     (v: string | number) => onChange({ aspect_ratio: String(v) }),
     [onChange],
@@ -153,7 +152,7 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
                 cap at the sanitize boundary — unbounded, a verbose value would
                 stretch the panel footer row (same class as the ModelPicker
                 display_name fix). */}
-            <span className='truncate'>{label}</span>
+            <span className='truncate'>{label}</span>{/* direction:allow -- short settings, each in one piece */}
             <ChevronDown
               className='h-3.5 w-3.5 shrink-0 opacity-60'
               aria-hidden='true'

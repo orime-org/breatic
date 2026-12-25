@@ -4,7 +4,7 @@
 /**
  * Full screen for a text node (inner#2115): a canvas-level layer with an
  * editor of its own on the node's shared body, opened from a button over the
- * card's top-right corner.
+ * card's end corner.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -22,6 +22,7 @@ import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context'
 import { TextNode } from '@web/spaces/canvas/nodes/TextNode';
 import { TextNodeFullscreen } from '@web/spaces/canvas/nodes/TextNodeFullscreen';
 import type { TextNodeView } from '@web/data/yjs/node-view';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { canvasSessions } from '@web/stores/canvas-session';
 
 vi.mock('sonner', () => ({
@@ -215,5 +216,15 @@ describe('the full-screen layer of a text node', () => {
     expect(session().fullscreenTextNode).toBe(NODE);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', keyCode: 229 });
     expect(session().fullscreenTextNode).toBe(NODE);
+  });
+});
+
+describe('full screen a user may only read', () => {
+  it('follows the direction of each paragraph (inner#2466)', () => {
+    const lines = ['مشهد في الميناء', 'Scene two, the dock.'];
+    writePlainTextIntoBody(getTextBody(PID, SID, NODE) as Y.XmlFragment, lines.join('\n'));
+    renderLayer({}, { readOnly: true });
+    const shown = screen.getByTestId('text-fullscreen-readonly');
+    for (const line of lines) expect(ownDirection(shown, line)).toEqual({ dir: 'auto', from: line });
   });
 });

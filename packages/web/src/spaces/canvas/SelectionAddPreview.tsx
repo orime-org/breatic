@@ -64,7 +64,7 @@ export const SelectionAddPreview = React.memo(function SelectionAddPreview({
       <svg
         data-testid='selection-add-preview'
         aria-hidden='true'
-        className='pointer-events-none absolute left-0 top-0 overflow-visible'
+        className='pointer-events-none absolute inset-s-0 top-0 overflow-visible'
         width={1}
         height={1}
         style={{ zIndex: SELECTION_ADD_PREVIEW_Z }}

@@ -15,12 +15,15 @@ import * as React from 'react';
 import * as Y from 'yjs';
 
 import en from '@locales/en.json';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { yUndoPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
+
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /** The slice of a TipTap editor these cases drive. */
 interface LiveEditor {
@@ -261,6 +264,13 @@ describe('the dialogue lines as the user works them', () => {
     expect(within(second).queryByTestId('dialogue-line-speaker-voice')).toBeNull();
   });
 
+  it('sets each speaker\'s name apart in its menu (inner#2466)', async () => {
+    await mount(legacyPrompt(['محمد: x']), ['محمد', 'Anna K.'], [], ['Kore', 'Puck']);
+    await userEvent.setup().click(await screen.findByTestId('dialogue-line-speaker'));
+    expectOnNeighboursSide(await screen.findByTestId('dialogue-line-speaker-option-1'), 'محمد');
+    expectOnNeighboursSide(screen.getByTestId('dialogue-line-speaker-option-2'), 'Anna K.');
+  });
+
   it('starts a new line said by the other speaker on Enter at the end of a line', async () => {
     const editor = await mount(legacyPrompt(['Ava: x']), NAMES);
     await waitFor(() => expect(linesOf(editor)).toEqual([{ speaker: 1, text: 'x' }]));
@@ -324,6 +334,19 @@ describe('an empty dialogue line', () => {
     await user.click(screen.getAllByTestId('dialogue-line-speaker')[0] as HTMLElement);
     await user.click(await screen.findByTestId('dialogue-line-speaker-option-2'));
     await waitFor(() => expect(linePlaceholders()).toEqual([t('canvas.generatePanel.dialogueLinePlaceholder', { name: 'Leo' }), null]));
+  });
+});
+
+describe('the speaker\'s name in an empty line\'s placeholder (inner#2466)', () => {
+  it.each([
+    ['en', 'Leo', 'Leo'],
+    ['en', 'ليلى', '\u2068ليلى\u2069'],
+    ['ar', 'Leo', '\u2068Leo\u2069'],
+  ])('in %s, %s stands in it as %j', async (locale, name, shown) => {
+    setLocale(locale);
+    const editor = await mount(legacyPrompt(['']), [name, 'Ava']);
+    await waitFor(() => expect(linesOf(editor)).toHaveLength(1));
+    await waitFor(() => expect(linePlaceholders()).toEqual([t('canvas.generatePanel.dialogueLinePlaceholder', { name: shown })]));
   });
 });
 
@@ -488,3 +511,20 @@ function chipsOf(editor: LiveEditor): number {
   });
   return count;
 }
+
+describe('the direction of a dialogue line (inner#2466)', () => {
+  it('follows the line\'s own words, not its speaker\'s name', async () => {
+    const lines = ['أين كنت؟', 'On the roof.'];
+    const fragment = legacyPrompt(lines);
+    await mount(fragment, NAMES);
+    const box = screen.getByTestId('generate-prompt-editor');
+    await waitFor(() => expect(box.querySelectorAll('.dialogue-line')).toHaveLength(2));
+    for (const line of lines) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
+    expect(fragment.toString()).not.toContain('dir=');
+  });
+
+  it('cuts the speaker\'s name at the end of its own words', async () => {
+    await mount(legacyPrompt(['Ava: x']), NAMES);
+    expect(ownDirection(await screen.findByTestId('dialogue-line-speaker'), 'Ava')).toEqual({ dir: 'auto', from: 'Ava' });
+  });
+});

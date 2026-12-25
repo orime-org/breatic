@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The refusal sentences, rendered in all five languages (#2175).
+ * The refusal sentences, rendered in every language (#2175).
  *
  * Each refusal names what it knows about the file, and each thing it did not
  * carry drops its part of the clause. The two select on different things and
@@ -14,7 +14,7 @@
  * others still have to render, or that the values still have to appear.
  *
  * So every arm is rendered in every language here. English alone passing says
- * nothing about the four catalogs the other users open.
+ * nothing about the catalogs the other users open.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';

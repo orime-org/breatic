@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { cn } from '@web/lib/utils';
 import {
   MODALITY_ICONS,
@@ -34,14 +35,14 @@ interface NodeHeaderProps {
  *
  * `full` is for a header with that line to itself: a long name runs on to
  * 256px and truncates there, 32px short of the 288px node. `shared` stops
- * further short, because the resolution badge sits at the same line's right
+ * further short, because the resolution badge sits at the same line's other
  * end and leaves the line when the name takes its room: with the stop, both
  * show at 100% however long the name is.
  *
  * Where it stops comes off the widest badge rather than a guess. Measured in
  * the app's own Inter 12px: `7680×4320` is 75.03px, and a four-digit-square
- * panorama — wider than anything sold — is 85.77px. The badge is flush right
- * on a 288px node, so a 192px name row ends 10px clear of even the panorama.
+ * panorama — wider than anything sold — is 85.77px. The badge is flush with
+ * that end of a 288px node, so a 192px name row ends 10px clear of even the panorama.
  */
 const NAME_WIDTH = {
   full: 'max-w-[16rem]',
@@ -93,7 +94,8 @@ export function NodeHeader({
   });
 
   return (
-    <div
+    <DirectionRegion
+      dir='interface'
       data-testid='node-header'
       // Selected names deepen (light) / brighten (dark) to mark the active node;
       // the icon follows via `currentColor`. Unselected names dim to mid grey so
@@ -108,6 +110,8 @@ export function NodeHeader({
       <Icon className='h-4 w-4 shrink-0 opacity-70' aria-hidden='true' />
       {editing ? (
         <input
+          dir='auto'
+          placeholder=''
           autoComplete='off'
           ref={inputRef}
           data-testid='node-header-input'
@@ -122,20 +126,21 @@ export function NodeHeader({
           // width follows the content length (`field-sizing`) up to the cap.
           // `nodrag` lets a pointer press select text instead of dragging the
           // node (the input only renders while editing, so it's always safe).
-          // `-ml-1` cancels the `px-1` left padding's offset so the text stays
+          // `-mx-1` cancels the offset of the `px-1` padding so the text stays
           // at the same x as the static span — entering edit must not shift the
           // name sideways (the fill still gets its breathing room from px-1).
-          className='nodrag -ml-1 min-w-[3rem] max-w-full rounded-content-xs border-0 bg-muted px-1 text-foreground outline-none [field-sizing:content]'
+          className='nodrag -mx-1 min-w-[3rem] max-w-full rounded-content-xs border-0 bg-muted px-1 text-foreground outline-none [field-sizing:content]'
         />
       ) : (
         <span
           data-testid='node-header-name'
+          dir='auto'
           onDoubleClick={startEdit}
           className='min-w-0 flex-1 truncate'
         >
           {displayName}
         </span>
       )}
-    </div>
+    </DirectionRegion>
   );
 }

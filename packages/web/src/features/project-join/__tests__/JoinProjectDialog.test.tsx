@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { JoinProjectDialog } from '@web/features/project-join/JoinProjectDialog';
 import type { MyJoinRequest } from '@web/data/api/project-join-requests';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const mine = vi.fn<(projectId: string) => Promise<MyJoinRequest>>();
 const request = vi.fn<(projectId: string, message?: string) => Promise<void>>();
@@ -175,6 +176,7 @@ describe('JoinProjectDialog', () => {
 
     expect(await screen.findByText('This project is archived')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Autumn Film' })).toBeInTheDocument();
+    expectOnNeighboursSide(screen.getByTestId('join-project-dialog'), 'Autumn Film');
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'OK' }));

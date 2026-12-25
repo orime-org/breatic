@@ -23,11 +23,11 @@
  *
  * The extension takes the key BlockNote's own undo extension uses. Extensions
  * are de-duplicated by key and the first registration wins
- * (`ExtensionManager/index.ts:178-181`), and a caller's extensions are
+ * (`ExtensionManager/index.ts`), and a caller's extensions are
  * registered ahead of `CollaborationExtension`, so registering this one
  * replaces the built-in. Keeping the key is also what leaves `editor.undo()`
  * working: it looks the extension up by that exact string
- * (`StateManager.ts:226-240`).
+ * (`StateManager.ts`).
  */
 
 import { createExtension, type ExtensionFactoryInstance } from '@blocknote/core';

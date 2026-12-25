@@ -481,7 +481,7 @@ html[data-theme='light'] {
   --color-active-border: var(--color-muted-foreground);
 
   /* ---- Font ---- */
-  --font-sans: 'Inter', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans JP',
+  --font-sans: 'Inter', 'Noto Sans Arabic Variable', 'Noto Sans Thai Variable', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans JP',
     system-ui, -apple-system, sans-serif;
   /* The stack code is set in. No CJK face is listed and none should be: a
      CJK font file runs 5-10MB against a Latin one's ~20KB, so every product

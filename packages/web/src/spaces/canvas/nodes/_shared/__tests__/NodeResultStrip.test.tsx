@@ -186,6 +186,15 @@ describe('NodeResultStrip — the cells', () => {
     expect(failureSentence).toHaveBeenCalledWith(REASON, expect.any(Function), 'video', KEY_WORDS);
   });
 
+  // The model's own words are kept as it said them, English on an Arabic page.
+  it('tells a reason in the direction of its own words, as it was stored (inner#2466)', async () => {
+    mount();
+    await userEvent.hover(screen.getByTestId('node-result-1'));
+    const tip = await screen.findByRole('tooltip');
+    expect(tip.textContent).toBe(REASON);
+    expect(tip.closest('[dir]')).toHaveAttribute('dir', 'auto');
+  });
+
   it('draws its tips through the body, so the next node does not cover them', async () => {
     mount();
     await userEvent.hover(screen.getByTestId('node-result-1'));

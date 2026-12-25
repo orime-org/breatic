@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, it, expect, beforeEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
+import postcss from 'postcss';
 import { toast } from 'sonner';
 
 import { Toaster } from '@web/components/ui/sonner';
@@ -60,5 +64,28 @@ describe('Toaster (sonner)', () => {
     });
     expect(title).toHaveClass('[word-break:auto-phrase]', 'text-pretty');
     expect(title).not.toHaveClass('text-balance');
+  });
+});
+
+// The type icon stands where the toast's line starts, which is the right edge right to left, and the coloured edge
+// belongs with it. jsdom applies no stylesheet, so the rules are read from it.
+describe('the coloured edge of a toast (inner#2466)', () => {
+  const sheet = postcss.parse(readFileSync(resolve(import.meta.dirname, '../../../index.css'), 'utf8'));
+
+  /**
+   * What the sheet draws around the toasts of one type.
+   * @param type - The type.
+   * @returns Each border declaration, `!important` left on.
+   */
+  function edgesOf(type: string): string[] {
+    const found: string[] = [];
+    sheet.walkRules(`[data-sonner-toast][data-type='${type}']`, (rule) => rule.walkDecls(/^border/, (one) => {
+      found.push(`${one.prop}: ${one.value}${one.important ? ' !important' : ''}`);
+    }));
+    return found;
+  }
+
+  it.each(['error', 'warning', 'success', 'info'])('stands where the line starts on a %s toast, beside its icon', (type) => {
+    expect(edgesOf(type)).toEqual([`border-inline-start: 3px solid var(--color-status-${type}) !important`]);
   });
 });

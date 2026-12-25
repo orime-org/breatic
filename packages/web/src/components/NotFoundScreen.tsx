@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type * as React from 'react';
-import { getLocale } from '@breatic/shared';
+import { getLocale, officialSiteLocale } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
@@ -16,7 +16,7 @@ import { getDesktopBridge } from '@web/lib/desktop-bridge';
  */
 export function NotFoundScreen(): React.JSX.Element {
   const t = useTranslation();
-  const locale = getLocale();
+  const locale = officialSiteLocale(getLocale());
   const home = getDesktopBridge() ? '/studio' : locale === 'en' ? '/' : `/${locale}/`;
   return (
     <div data-testid='not-found-page' className='flex min-h-[70vh] flex-col items-center justify-center px-6 py-24 text-center'>

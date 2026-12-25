@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { valuesLine } from '@web/lib/values-line';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import * as React from 'react';
@@ -40,6 +41,7 @@ import { useCreditsPaging } from '@web/features/credits/use-credits-paging';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatLocalDay } from '@web/lib/format-day';
 import { serverMessage } from '@web/data/api/server-message';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 /** Whose purchases, and whether credits are charged here. */
@@ -228,7 +230,7 @@ function AssignRow({
   const designationLine =
     lot.designatedStudioName === null
       ? t('credits.unassigned')
-      : t('credits.assignedTo', { studio: lot.designatedStudioName });
+      : withNames(t, 'credits.assignedTo', { studio: lot.designatedStudioName });
 
   // Granted credits were pointed at their holder's personal studio when they were
   // written and nothing moves them, so this row says where they may go rather
@@ -238,7 +240,7 @@ function AssignRow({
   if (!isPurchased(lot.sourceKind)) {
     return (
       <Row
-        main={`${lead} · ${formatLocalDay(lot.createdAt)}`}
+        main={valuesLine([lead, formatLocalDay(lot.createdAt)])}
         sub={designationLine}
         right={
           <>
@@ -260,7 +262,7 @@ function AssignRow({
 
   return (
     <Row
-      main={`${lead} · ${formatLocalDay(lot.createdAt)}`}
+      main={valuesLine([lead, formatLocalDay(lot.createdAt)])}
       right={
         <>
           <RowBalance

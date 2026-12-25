@@ -327,6 +327,17 @@ describe('writeFinishedReply — the reply', () => {
     expect(h.sent[0].request.payload.body).toBe('My Agent “Untitled Agent” has finished');
   });
 
+  it.each([
+    ['in Arabic', 'ar', 'Scout 2.'],
+    ['in Arabic, one that reads as the sentence does', 'ar', 'المساعد 2'],
+    ['that reads the other way in English', 'en', 'المساعد 2'],
+  ])('keeps the Agent\'s title in one piece %s (inner#2466)', async (_where, locale, title) => {
+    setLocale(locale);
+    nameAgent(title);
+    await finish(fresh(), STICKY);
+    expect(h.sent.map((s) => s.request.payload.body)).toEqual([t('annotation.assign.finishedReply', { name: `\u2068${title}\u2069` })]);
+  });
+
   it('writes one assignment once on this page, however often it is found finished', async () => {
     const messageId = fresh();
     await finish(messageId, STICKY);

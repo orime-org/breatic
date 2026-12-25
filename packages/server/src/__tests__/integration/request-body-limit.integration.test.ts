@@ -131,7 +131,7 @@ function tooLarge(): { error: { code: number; message: string } } {
   return {
     error: {
       code: 413,
-      message: runWithLocale("en", () => t("server.error.payload_too_large", { limit: formatBytes(limit()) })),
+      message: runWithLocale("en", () => t("server.error.payload_too_large", { limit: formatBytes(limit(), "en") })),
     },
   };
 }

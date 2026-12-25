@@ -17,6 +17,7 @@ import {
 } from '@web/data/api/agent-instructions';
 import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
@@ -132,7 +133,7 @@ export function AgentInstructionsEditor({ projectId, onClose }: AgentInstruction
   const atLimit = draft.length >= AGENT_INSTRUCTIONS_MAX_CHARS;
   const lastEdited =
     loaded?.updatedBy && loaded.updatedAt
-      ? t('chat.instructions.lastEdited', {
+      ? withNames(t, 'chat.instructions.lastEdited', {
         name: loaded.updatedBy,
         time: new Date(loaded.updatedAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }),
       })

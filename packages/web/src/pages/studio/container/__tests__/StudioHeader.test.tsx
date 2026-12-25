@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react';
 
 import { StudioHeader } from '@web/pages/studio/container/StudioHeader';
 import type { StudioDetail } from '@web/pages/studio/container/container-types';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const TEAM: StudioDetail = {
   id: 's-acme',
@@ -37,6 +38,11 @@ describe('StudioHeader', () => {
     expect(screen.getByText('acme-studio')).toBeInTheDocument();
     // ICU "{count} members" → "4 members".
     expect(screen.getByText(/4 members/)).toBeInTheDocument();
+  });
+
+  it('writes the slug left to right, whatever the page reads (inner#2466)', () => {
+    const { container } = render(<StudioHeader studio={TEAM} />);
+    expectOnNeighboursSide(container, 'acme-studio', 'ltr');
   });
 
   it('shows the personal pill and hides member count for a personal studio', () => {

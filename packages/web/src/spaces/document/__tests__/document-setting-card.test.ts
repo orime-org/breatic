@@ -13,7 +13,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, addColumnAfter, addRowAfter, mergeCells } from '@tiptap/pm/tables';
 import { ySyncPluginKey } from 'y-prosemirror';
 
-import { documentBodyFragment } from '@breatic/shared';
+import { documentBodyFragment, setLocale } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -21,6 +21,7 @@ import { isSettingCard } from '@web/spaces/document/document-table-nodes';
 import { cardSourceText, readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { newSettingCards, type CardModel } from '@web/spaces/document/document-setting-model';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -334,6 +335,13 @@ describe('where a card says it came from (design 4.2)', () => {
   it('names only the scenes once the document is gone, and nothing when neither is known', () => {
     expect(cardSourceText('2', undefined)).toBe('Scenes 2');
     expect(cardSourceText('', undefined)).toBeNull();
+  });
+
+  it('keeps the document and the scenes in one piece each in Arabic, and a right-to-left name in any language (inner#2466)', () => {
+    expect.soft(cardSourceText('1, 3', 'الحلقة')).toBe('\u2068الحلقة\u2069 · scenes 1, 3');
+    setLocale('ar');
+    expect.soft(pulledApart(cardSourceText('1, 3', 'Episode 1')!, ['Episode 1', '1, 3'])).toEqual([]);
+    expect.soft(pulledApart(cardSourceText('1, 3', undefined)!, ['1, 3'])).toEqual([]);
   });
 });
 

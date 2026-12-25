@@ -15,7 +15,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
@@ -288,6 +288,15 @@ describe('the row of assets', () => {
     expect(screen.getByTestId('asset-box')).toBeInTheDocument();
     expect(screen.getAllByTestId('asset-box-thumb')).toHaveLength(3);
     expect(screen.getAllByTestId('asset-box-thumb')[0]).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('cuts the title of the one shown at the end of its own words (inner#2466)', async () => {
+    render(<MessageBubble message={withImages(1)} />);
+    await userEvent.click(screen.getByTestId('asset-thumb'));
+    const title = within(screen.getByTestId('asset-box')).getByRole('heading', { name: 'Picture 0' });
+    expect(title).toHaveAttribute('dir', 'auto');
+    expect(title).toHaveClass('truncate');
+    expect(title.childElementCount).toBe(0);
   });
 
   it('is the same size whatever the column around it is doing', async () => {

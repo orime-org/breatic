@@ -13,6 +13,7 @@ import {
   type DynamicsValue,
 } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { useTranslation } from '@web/i18n/use-translation';
 import { ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
@@ -21,9 +22,9 @@ import { signedReading } from '@web/spaces/canvas/mini-tool/signed-reading';
 /** How each setting reads beside its slider, in its own unit. */
 const READING: Readonly<Record<DynamicsField, (value: number) => string>> = {
   threshold: (value) => `${signedReading(value)} dB`,
-  ratio: (value) => `${value}:1`,
-  attack: (value) => `${value} ms`,
-  release: (value) => `${value} ms`,
+  ratio: (value) => `${formatDecimal(value)}:1`,
+  attack: (value) => `${formatDecimal(value)} ms`,
+  release: (value) => `${formatDecimal(value)} ms`,
   makeup: (value) => `${signedReading(value)} dB`,
 };
 

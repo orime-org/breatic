@@ -21,6 +21,7 @@ import remarkGfm from 'remark-gfm';
 import { mentionParts } from '@breatic/shared';
 
 import { MentionChip } from '@web/features/annotation-mentions/mention-names';
+import { blockDirectionPlugin } from '@web/lib/block-direction-plugin';
 import { keepUnsupportedAsTyped } from '@web/spaces/canvas/annotation/keep-unsupported-as-typed';
 
 /**
@@ -37,6 +38,8 @@ const DRAWN_TAGS = [
   'ul',
   'ol',
   'li',
+  // A size keeps its order in it (blockDirectionPlugin).
+  'bdi',
 ] as const;
 
 /** The part of a markdown node this file reads and writes. */
@@ -119,6 +122,8 @@ function mentionsInText(): (tree: TextTreeNode) => void {
 
 const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped, mentionsInText];
 
+const DIRECTION: Options['rehypePlugins'] = [blockDirectionPlugin];
+
 const MENTION_SCHEME = 'mention:';
 
 const COMPONENTS: Components = {
@@ -176,6 +181,7 @@ export const AnnotationBody = React.memo(function AnnotationBody({
     <div className='annotation-body text-xs'>
       <Markdown
         remarkPlugins={PLUGINS}
+        rehypePlugins={DIRECTION}
         allowedElements={DRAWN_TAGS as unknown as string[]}
         components={COMPONENTS}
         urlTransform={keepMentions}

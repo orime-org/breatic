@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, type MediaAnnotationAnchor } from '@breatic/shared';
+import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, setLocale, t, type MediaAnnotationAnchor } from '@breatic/shared';
 
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import type { MediaPlaybackState } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
@@ -33,6 +33,7 @@ import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/Media
 import { timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const { SRC, FRAME } = vi.hoisted(() => ({ SRC: 'https://assets.example.test/clip.mp4', FRAME: 120 * 1001 / 30000 }));
 const PROJECT = '11111111-1111-4111-8111-111111111111';
@@ -391,6 +392,15 @@ describe('the row of a sent media note says where it points (A13)', () => {
     });
     expect(entries()).toEqual([expect.objectContaining({ status: 'failed' })]);
     expect(entries()[0]!.text).toContain('Pinned');
+  });
+
+  it('keeps the time and the pin in one piece each in Arabic (inner#2466)', async () => {
+    act(() => { setLocale('ar'); });
+    pictureTakesPins();
+    fireEvent.pointerDown(screen.getByTestId('media-annotation-pin-target'), { button: 0, clientX: 100, clientY: 50 });
+    sendNote('next to the logo');
+    await provider.waitForOnlyRequest();
+    expect(pulledApart(screen.getByTestId('annotation-send-entry'), [timeLabel({ start: 0, end: 0 })!, t('canvas.mediaAnnotation.hasPin')])).toEqual([]);
   });
 
   it('says nothing of a pin or a drawing on a note that has neither', async () => {

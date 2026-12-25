@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SharedModule from '@breatic/shared';
 import type * as BannerModule from '@web/data/analytics/consent-banner';
 
 /**
@@ -50,6 +51,15 @@ const library = vi.hoisted(() => ({
 }));
 
 vi.mock('vanilla-cookieconsent', () => library);
+// The banner is given English, Japanese and Korean; Japanese stands in for a right-to-left language.
+vi.mock('@breatic/shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof SharedModule>();
+  return {
+    ...actual,
+    INTERFACE_LOCALES: actual.INTERFACE_LOCALES.map((locale) => (locale.code === 'ja' ? { ...locale, dir: 'rtl' } : locale)),
+    directionOf: (locale: string) => (locale === 'ja' ? 'rtl' : actual.directionOf(locale)),
+  };
+});
 vi.mock('vanilla-cookieconsent/dist/cookieconsent.css', () => ({}));
 vi.mock('@web/data/analytics/consent-banner.css', () => ({}));
 
@@ -109,7 +119,7 @@ async function startBanner(
   await banner.startConsentBanner({
     cookieDomain: '',
     language: 'en',
-    languages: ['en'],
+    languages: ['en', 'ja', 'ko'],
     text: () => TEXT,
     privacyUrl: '/privacy',
     country: Promise.resolve(country),
@@ -168,6 +178,15 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('the direction of the consent windows', () => {
+  // The library lays both windows out right to left in the languages named here, at the start and after a switch.
+  it('is right to left in the right-to-left languages of the list and in no other', async () => {
+    await startBanner('DE');
+    const language = library.config?.language as unknown as { rtl?: string | string[] };
+    expect([language.rtl ?? []].flat()).toEqual(['ja']);
+  });
+});
 
 describe('consent banner placement', () => {
   it('asks an undecided visitor only on the sign-in and sign-up pages', async () => {

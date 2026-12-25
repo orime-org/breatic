@@ -25,8 +25,10 @@ const glyphs = [
 ];
 
 describe("TIMELINE_TEXT_FONT_FAMILIES (design §2.3)", () => {
-  it("lists Inter, then SC, TC, JP and KR, the order of the page's own font stack", () => {
-    expect([...TIMELINE_TEXT_FONT_FAMILIES]).toEqual(["Inter", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR"]);
+  it("lists Inter, then SC, TC, JP and KR, the order of the page's own font stack, then Thai and Arabic (inner#2466)", () => {
+    expect([...TIMELINE_TEXT_FONT_FAMILIES]).toEqual([
+      "Inter", "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", "Noto Sans Arabic",
+    ]);
   });
 });
 

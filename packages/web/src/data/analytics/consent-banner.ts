@@ -19,6 +19,7 @@ import {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_DAYS,
   CONSENT_REVISION,
+  directionOf,
   parseConsentChoices,
   requiresOptIn,
   revisionInForce,
@@ -325,6 +326,7 @@ async function boot(options: BannerOptions): Promise<void> {
     },
     language: {
       default: currentLanguage,
+      rtl: options.languages.filter((language) => directionOf(language) === 'rtl'),
       // Built when shown, so a language switch reads the new text.
       translations: Object.fromEntries(
         options.languages.map((language) => [language, () => toTranslation(options.text(), options.privacyUrl)]),

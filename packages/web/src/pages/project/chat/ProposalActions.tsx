@@ -14,7 +14,7 @@ import { cn } from '@web/lib/utils';
  * equally; on the Document card the row wraps whole buttons onto a second
  * line when a language's words do not fit side by side (inner#1646). Text led
  * in before the buttons (the Canvas card's Run total, inner#2193) sits at the
- * left with the buttons at the right, both as wide as the wider label, and
+ * start with the buttons at the end, both as wide as the wider label, and
  * takes a line of its own above them when the row has no room; the buttons
  * keep one size however long the text is.
  * @param props - The buttons.
@@ -34,7 +34,7 @@ export const ProposalActions = React.forwardRef<HTMLDivElement, { children: Reac
   }
   return (
     <div ref={ref} data-testid='proposal-actions' className='flex w-full max-w-[270px] flex-wrap items-center justify-end gap-2 self-center'>
-      <div className='mr-auto'>{lead}</div>
+      <div className='me-auto'>{lead}</div>
       <div className='grid grid-cols-2 gap-2'>{children}</div>
     </div>
   );

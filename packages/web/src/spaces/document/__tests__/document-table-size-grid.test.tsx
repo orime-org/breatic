@@ -7,10 +7,22 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as React from 'react';
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@web/components/ui/dropdown-menu';
 import { DocumentTableSizeGrid } from '@web/spaces/document/DocumentTableSizeGrid';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 /**
  * Renders the grid in an open menu.
@@ -101,5 +113,49 @@ describe('the table size grid', () => {
     expect(document.activeElement).toBe(cell(9, 9));
     fireEvent.keyDown(cell(9, 9), { key: 'ArrowRight' });
     expect(document.activeElement).toBe(cell(9, 9));
+  });
+});
+
+// The grid runs with the menu it is in: its first column is at the right.
+describe('the table size grid, right to left', () => {
+  /** Renders the grid in the submenu it is opened from, on a page turned over. */
+  function openSubmenu(): void {
+    turnPageRightToLeft();
+    render(
+      <RightToLeftRoot>
+        <DropdownMenu open>
+          <DropdownMenuTrigger>open</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Table</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent><DocumentTableSizeGrid onPick={vi.fn()} /></DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </RightToLeftRoot>,
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
+  }
+
+  it.each([
+    ['ArrowLeft', [2, 1], [2, 2]],
+    ['ArrowRight', [2, 2], [2, 1]],
+  ] as const)('%s moves the focus to the next cell that way', async (key, from, to) => {
+    openSubmenu();
+    cell(from[0], from[1]).focus();
+
+    await userEvent.setup().keyboard(`{${key}}`);
+
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(`doc-table-size-${to[0]}-${to[1]}`);
+  });
+
+  it('ArrowRight in the first column goes back to the menu', async () => {
+    openSubmenu();
+    cell(2, 1).focus();
+
+    await userEvent.setup().keyboard('{ArrowRight}');
+
+    expect(document.activeElement?.textContent).toBe('Table');
+    expect(screen.queryByTestId('doc-table-size-2-1')).toBeNull();
   });
 });

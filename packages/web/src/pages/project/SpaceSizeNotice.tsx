@@ -4,10 +4,9 @@
 import * as React from 'react';
 import { Info, TriangleAlert } from 'lucide-react';
 
-import { formatBytes } from '@breatic/shared';
-
 import { useDocSize } from '@web/data/yjs/doc-size';
 import { useTranslation } from '@web/i18n/use-translation';
+import { formatBytes } from '@web/lib/format-bytes';
 import { SpaceNoticePill } from '@web/pages/project/SpaceNoticePill';
 
 interface SpaceSizeNoticeProps {

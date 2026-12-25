@@ -24,6 +24,7 @@ vi.mock('@web/spaces/canvas/generate/CameraAngleSphere', () => ({
 }));
 
 import { CameraAngleControl } from '@web/spaces/canvas/generate/CameraAngleControl';
+import { setApart } from '@web/test-utils/own-direction';
 import { stubPrototype } from '@web/test-utils/stub-prototype';
 
 import { CAMERA_PARAMS as PARAMS, CAMERA_SPECS } from './camera-angle-specs';
@@ -89,6 +90,17 @@ describe('CameraAngleControl', () => {
     await draw({ horizontal_angle: 90, vertical_angle: 30, distance: 2 });
     expect(screen.getByTestId('generate-camera-angle-pose')).toHaveTextContent('Right · Elevated · Wide shot');
     expect(sphere.last?.pose).toEqual({ azimuth: 90, elevation: 30, distance: 2 });
+  });
+
+  it('reads the whole pose, breaking a long one only between its words (inner#2466)', async () => {
+    await draw({ horizontal_angle: 90, vertical_angle: 30, distance: 2 });
+    const pose = screen.getByTestId('generate-camera-angle-pose');
+    expect(pose.textContent).toBe('Right · Elevated · Wide shot');
+    expect(pose).not.toHaveClass('truncate');
+    expect(pose).not.toHaveClass('whitespace-nowrap');
+    const words = [...pose.children];
+    expect(words.map((word) => word.textContent)).toEqual(['Right', 'Elevated', 'Wide shot']);
+    for (const word of words) expect(word).toHaveClass('whitespace-nowrap');
   });
 
   it('hands the sphere the first image the model is sent, fetched fresh in CORS mode', async () => {
@@ -455,5 +467,11 @@ describe('CameraAngleControl', () => {
     );
     fireEvent.click(screen.getByTestId('generate-param-distance-stop-0'));
     expect(onChange).toHaveBeenCalledWith({ horizontal_angle: 0, vertical_angle: 0, distance: 0 });
+  });
+
+  it('sets each angle apart from the words that name it (inner#2466)', async () => {
+    await draw({ horizontal_angle: 90, vertical_angle: -30, distance: 1 });
+    expect(screen.getByTestId('generate-param-vertical_angle-value').textContent).toBe('-30° Low angle');
+    expect(setApart(screen.getByTestId('generate-camera-angle-control'))).toEqual(expect.arrayContaining(['90°', '-30°']));
   });
 });

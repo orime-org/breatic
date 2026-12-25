@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
 import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
 const CARD: CommentCardView = {
@@ -42,6 +43,13 @@ function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?
 }
 
 afterEach(cleanup);
+
+describe('the directions on a card (inner#2466)', () => {
+  it('reads the quoted words and each author in their own', () => {
+    const { container } = show({});
+    for (const words of [CARD.quote, 'Ann', 'Bo']) expect.soft(ownDirection(container, words), words).toEqual({ dir: 'auto', from: words });
+  });
+});
 
 describe('editing a comment on its card', () => {
   it('offers the author their own comment and sends the words they rewrite, closing the box at once', () => {

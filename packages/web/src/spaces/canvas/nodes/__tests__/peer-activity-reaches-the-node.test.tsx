@@ -22,6 +22,14 @@ import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { FLOW_NODE_TYPES } from '@web/spaces/canvas/nodes/flow-node-types';
 import { PeerActivityContext } from '@web/spaces/canvas/nodes/_shared/node-peer-activity-context';
 
+/**
+ * Match the element whose own sentence reads as given, a name in it set apart.
+ * @param words - The sentence.
+ * @returns A matcher for the text queries.
+ */
+const saying = (words: string) => (_: string, element: Element | null): boolean =>
+  element?.textContent === words && [...element.children].every((child) => child.textContent !== words);
+
 const ACTIONS = {
   renameNode: () => undefined,
   deleteEdge: () => undefined,
@@ -64,19 +72,19 @@ function renderNode(taskCounts?: typeof NO_TASKS): void {
 describe('someone else’s activity reaching an empty node', () => {
   it('shows on a node with no task counts', () => {
     renderNode();
-    expect(screen.getByText('Bob is uploading')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is uploading'))).toBeInTheDocument();
   });
 
   it('shows on a node whose counts are all zero', () => {
     renderNode(NO_TASKS);
-    expect(screen.getByText('Bob is uploading')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is uploading'))).toBeInTheDocument();
   });
 
   it.each(['running', 'done', 'failed', 'expired'] as const)(
     'stays off a node with a %s task',
     (state) => {
       renderNode({ ...NO_TASKS, [state]: 1 });
-      expect(screen.queryByText('Bob is uploading')).toBeNull();
+      expect(screen.queryByText(saying('Bob is uploading'))).toBeNull();
     },
   );
 });

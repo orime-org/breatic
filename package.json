@@ -71,6 +71,7 @@
       "jsdom"
     ],
     "overrides": {
+      "@radix-ui/react-direction": "1.2.0",
       "ioredis": "5.11.1",
       "katex": "0.19.1",
       "@ai-sdk/provider": "4.0.10",
@@ -94,11 +95,11 @@
       "prosemirror-tables@1.8.5": "patches/prosemirror-tables@1.8.5.patch",
       "prosemirror-view@1.42.6": "patches/prosemirror-view@1.42.6.patch",
       "@hocuspocus/server@4.6.0": "patches/@hocuspocus__server@4.6.0.patch",
-      "@blocknote/core@0.56.0": "patches/@blocknote__core@0.56.0.patch",
       "@tiptap/extension-collaboration-caret@3.31.4": "patches/@tiptap__extension-collaboration-caret@3.31.4.patch",
       "use-smooth-text@0.1.1": "patches/use-smooth-text@0.1.1.patch",
       "resumable-stream@2.2.13": "patches/resumable-stream@2.2.13.patch",
-      "yjs@13.6.33": "patches/yjs@13.6.33.patch"
+      "yjs@13.6.33": "patches/yjs@13.6.33.patch",
+      "@blocknote/core@0.58.0": "patches/@blocknote__core@0.58.0.patch"
     }
   }
 }

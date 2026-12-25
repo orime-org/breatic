@@ -4,6 +4,7 @@
 import * as decoding from 'lib0/decoding';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
@@ -69,7 +70,7 @@ async function recordDialog(page: Page, theme: 'light' | 'dark', locale = 'en'):
 async function localizedRefreshChoices(page: Page): Promise<void> {
   const url = await liveModuleUrl(page, 'i18n/locale-bootstrap.ts');
   try {
-    for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       await page.evaluate(async ({ url: at, locale: next }) => { await (await import(at)).changeLocale(next); }, { url, locale });
       for (const theme of ['light', 'dark'] as const) {
         await setTheme(page, theme);

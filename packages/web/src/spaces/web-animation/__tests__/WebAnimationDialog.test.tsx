@@ -59,7 +59,9 @@ describe('the Modify dialog', () => {
     show(MODIFY, baseRow);
     const card = screen.getByTestId('web-animation-base');
     // The quoted request on its own line, the original-stays note on a muted line below it, with no doubled stop.
-    expect(within(card).getByText(t('spaces.webAnimation.dialog.modifyDescription', { base: 'Gold dot along an arc' }))).toHaveClass('text-foreground');
+    const request = within(card).getByText('Gold dot along an arc').parentElement;
+    expect(request).toHaveTextContent(t('spaces.webAnimation.dialog.modifyDescription', { base: 'Gold dot along an arc' }));
+    expect(request).toHaveClass('text-foreground');
     expect(within(card).getByText(t('spaces.webAnimation.dialog.modifyKeepsOriginal'))).toHaveClass('text-muted-foreground');
     const player = screen.getByTestId('base-player');
     expect(player).toHaveAttribute('data-source', BASE_SOURCE);
@@ -104,6 +106,12 @@ describe('the New dialog', () => {
     expect(onEdit).toHaveBeenLastCalledWith({ durationSeconds: Number.NaN });
   });
 
+  it('takes a length typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const onEdit = show({});
+    fireEvent.change(screen.getByTestId('web-animation-duration'), { target: { value: '١٢' } });
+    expect(onEdit).toHaveBeenLastCalledWith({ durationSeconds: 12 });
+  });
+
   it('has no result to start from', () => {
     show({});
     expect(screen.queryByTestId('web-animation-base')).toBeNull();
@@ -112,7 +120,7 @@ describe('the New dialog', () => {
 });
 
 describe('the dialog copy', () => {
-  it('has the layout notice and the label in all five locales', () => {
+  it('has the layout notice and the label in every locale', () => {
     for (const [tag, catalog] of LOCALE_CATALOGS) {
       for (const key of ['spaces.webAnimation.dialog.relayout', 'spaces.webAnimation.dialog.instruction', 'spaces.webAnimation.dialog.modifyDescription', 'spaces.webAnimation.dialog.modifyKeepsOriginal']) {
         expect(String(readPath(catalog, key) ?? ''), `${tag} ${key}`).not.toBe('');

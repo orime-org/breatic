@@ -11,7 +11,8 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { frameIndexOfMediaTime, frameMidpointSeconds } from '../frame-grid-time';
+import { setLocale } from '@breatic/shared';
+import { frameIndexOfMediaTime, frameMidpointSeconds, hundredths } from '../frame-grid-time';
 
 const RATES = [{ numerator: 24000, denominator: 1001 }, { numerator: 25, denominator: 1 }, { numerator: 30000, denominator: 1001 }, { numerator: 30, denominator: 1 }, { numerator: 60, denominator: 1 }, { numerator: 120, denominator: 1 }];
 
@@ -55,5 +56,13 @@ describe('U02 frame numbers and frame jumps on the grid (§4.3)', () => {
       const presented = Math.floor(frameMidpointSeconds(index, fps) * fps.numerator / fps.denominator) * fps.denominator / fps.numerator;
       expect(frameIndexOfMediaTime(presented, { fps, frameCount })).toBe(index);
     }), { seed: 130604, numRuns: 300 });
+  });
+});
+
+// The two bounds stand in a sentence beside a box that takes the language's own decimal mark (inner#2466).
+describe('a bound in hundredths', () => {
+  it.each([['en', ['0.04', '1.46', '2.00', '0.03']], ['de', ['0,04', '1,46', '2,00', '0,03']]] as const)('is written as %s writes it, rounded into the range', (locale, texts) => {
+    setLocale(locale);
+    expect([hundredths(1 / 30, Math.ceil), hundredths(88 / 60, Math.floor), hundredths(2, Math.ceil), hundredths(1 / 30, Math.floor)]).toEqual(texts);
   });
 });

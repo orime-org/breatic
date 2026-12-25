@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { valuesLine } from '@web/lib/values-line';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import { parseCreditDecimal } from '@breatic/shared';
@@ -48,6 +49,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 type Translate = ReturnType<typeof useTranslation>;
 import { formatLocalDay } from '@web/lib/format-day';
 import { serverMessage } from '@web/data/api/server-message';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
 
@@ -258,15 +260,16 @@ const LotRow = React.memo(function LotRow({
 
   return (
     <Row
-      main={`${
+      main={valuesLine([
         lot.paidCents === null
           ? creditSourceText(lot, t)
-          : formatMoney(lot.paidCents, lot.currency ?? 'usd')
-      } · ${formatLocalDay(lot.createdAt)}`}
+          : formatMoney(lot.paidCents, lot.currency ?? 'usd'),
+        formatLocalDay(lot.createdAt),
+      ])}
       sub={
         lot.designatedStudioName === null
           ? t('credits.unassigned')
-          : t('credits.assignedTo', { studio: lot.designatedStudioName })
+          : withNames(t, 'credits.assignedTo', { studio: lot.designatedStudioName })
       }
       right={
         <>

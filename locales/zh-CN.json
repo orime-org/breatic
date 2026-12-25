@@ -2049,6 +2049,7 @@
         "transitionTooShort": "片段太短，无法添加转场",
         "timelineSlotHint": "选择一个视频，与当前视频组成转场。",
         "clipDuration": "片段时长",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "最长 {limit}，即较短片段时长的一半。",
         "transitionDurationInvalid": "请输入 {min} 到 {max} 秒。",
         "selectedClip": "选中的片段",
@@ -4338,7 +4339,7 @@
         "deleteLocked": "锁定的空间无法删除",
         "deleteLastSpace": "项目至少保留一个空间",
         "deleteConfirmTitle": "删除空间「{name}」？",
-        "deleteConfirmDescription": "此空间及其内容将被软删除。所有者可从项目消息频道恢复。",
+        "deleteConfirmDescription": "此空间及其内容将被软删除。所有者可在“项目活动”中恢复。",
         "lockFail": "锁定失败",
         "unlockFail": "解锁失败",
         "deleteFail": "删除失败"

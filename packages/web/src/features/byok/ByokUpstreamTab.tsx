@@ -116,7 +116,7 @@ const UpstreamList = React.memo(function UpstreamList({
 }): React.JSX.Element {
   const t = useTranslation();
   return (
-    <div className='flex min-h-0 w-60 shrink-0 flex-col border-r border-border'>
+    <div className='flex min-h-0 w-60 shrink-0 flex-col border-e border-border'>
       <ScrollArea className='min-h-0 flex-1'>
         <div className='flex flex-col gap-0.5 p-2'>
           {upstreams.map((u) => {
@@ -135,12 +135,12 @@ const UpstreamList = React.memo(function UpstreamList({
                 aria-current={selected === u.upstream ? 'true' : undefined}
                 onClick={() => onSelect(u.upstream)}
                 className={cn(
-                  'group/row flex w-full items-center gap-2 rounded-chrome px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  'group/row flex w-full items-center gap-2 rounded-chrome px-2 py-1.5 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                   chosen ? 'bg-accent-strong' : 'hover-enabled:bg-accent',
                 )}
               >
                 <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
+                  <span dir='auto' className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
                   {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
                   <span
                     className={cn(
@@ -403,7 +403,7 @@ function UpstreamDetail({
     <div className='flex flex-col gap-5 p-4' data-testid={`byok-detail-${id}`}>
       <div className='flex flex-col gap-3'>
         <div className='flex items-center gap-2'>
-          <span className='text-md font-semibold'>{upstream.name}</span>
+          <span className='text-md font-semibold'><bdi>{upstream.name}</bdi></span>
           {tag === '' ? null : (
             <span className='rounded-chrome-sm bg-chip px-1.5 py-px text-2xs text-muted-foreground' data-testid='byok-tag'>{tag}</span>
           )}
@@ -591,7 +591,7 @@ function SavedKeyActions({
   });
 
   return (
-    <div className='ml-auto flex items-center gap-1.5'>
+    <div className='ms-auto flex items-center gap-1.5'>
       <Button type='button' variant='outline' size='sm' loading={refreshing} onClick={() => check.mutate()}>
         {t('byok.refresh')}
       </Button>
@@ -614,7 +614,7 @@ function SavedKeyActions({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {affected.length > 0 ? (
-            <ul className='list-disc pl-5 text-xs text-muted-foreground'>
+            <ul className='list-disc ps-5 text-xs text-muted-foreground'>
               {affected.map((name) => <li key={name}>{name}</li>)}
             </ul>
           ) : null}

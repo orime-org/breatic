@@ -135,15 +135,16 @@ export function refitFrame(frame: ViewfinderRect, from: ViewfinderRect, to: View
  * Space so none of its buttons is cut off.
  * @param frame - The frame.
  * @param menuWidth - The menu's width.
- * @param stageWidth - The Space's width.
- * @param inset - The gap kept from each side of the Space.
+ * @param stageWidth - Where the free room ends on the right.
+ * @param inset - The gap kept from each side of the free room.
+ * @param left - Where the free room starts on the left: past a panel open there.
  * @returns The menu's horizontal centre.
  */
-export function menuCentre(frame: ViewfinderRect, menuWidth: number, stageWidth: number, inset: number): number {
+export function menuCentre(frame: ViewfinderRect, menuWidth: number, stageWidth: number, inset: number, left = 0): number {
   const half = menuWidth / 2;
-  const low = half + inset;
+  const low = left + half + inset;
   const high = stageWidth - half - inset;
-  if (low > high) return stageWidth / 2;
+  if (low > high) return (left + stageWidth) / 2;
   return Math.min(Math.max(frame.x + frame.width / 2, low), high);
 }
 

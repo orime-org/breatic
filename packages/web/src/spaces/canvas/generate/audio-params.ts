@@ -18,6 +18,7 @@
 
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { rangeStops } from '@web/spaces/canvas/generate/model-controls';
 
 /** The control a parameter's declaration calls for. */
@@ -71,25 +72,25 @@ interface AudioParamSpec {
 export const PARAMS: Readonly<Record<string, AudioParamSpec>> = {
   stability: {
     labelKey: 'canvas.generatePanel.voiceStability',
-    format: (v) => v.toFixed(2),
+    format: (v) => formatDecimal(v, 2, 2),
   },
   similarity: {
     labelKey: 'canvas.generatePanel.voiceSimilarity',
-    format: (v) => v.toFixed(2),
+    format: (v) => formatDecimal(v, 2, 2),
   },
   speed: {
     labelKey: 'canvas.generatePanel.voiceSpeed',
     // A multiplier, and `x` reads as one in every locale we ship.
-    format: (v) => `${v.toFixed(2)}x`,
+    format: (v) => `${formatDecimal(v, 2, 2)}x`,
   },
   volume: {
     labelKey: 'canvas.generatePanel.voiceVolume',
     // A gain multiplier, 1 being unchanged (minimax/speech-2.8-hd).
-    format: (v) => `${v.toFixed(2)}x`,
+    format: (v) => `${formatDecimal(v, 2, 2)}x`,
   },
   duration: {
     labelKey: 'canvas.generatePanel.sfxDuration',
-    // Seconds is a word in four of the five catalogs, so it goes through the
+    // Seconds is a word in most catalogs, so it goes through the
     // translator; the `x` above is translated nowhere, which is what makes it a
     // symbol. The key is this panel's own: a
     // sound effect's length and a video's generated length read alike today

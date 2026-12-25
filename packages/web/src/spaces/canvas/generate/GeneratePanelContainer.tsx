@@ -579,7 +579,7 @@ function GeneratePanelBody({
     }
     if (verdict != null) {
       // Both keys are written out here so the check that every id reaches a
-      // real message in all five catalogs can see them.
+      // real message in every catalog can see them.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;

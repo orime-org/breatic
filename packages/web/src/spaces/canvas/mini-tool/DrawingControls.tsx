@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Circle, Eraser, Paintbrush, Redo2, Square, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Circle, Eraser, Paintbrush, Square, Trash2, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
+import { formatDecimal } from '@web/lib/format-decimal';
+import { MirroredRedo2, MirroredUndo2 } from '@web/components/MirroredIcons';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -45,7 +47,7 @@ export function Tip({ tip, children }: { tip: string; children: React.ReactEleme
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side='top'>{tip}</TooltipContent>
+      <TooltipContent side='top'>{tip}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }
@@ -104,8 +106,8 @@ export function DrawingControls({ kind }: DrawingControlsProps): React.JSX.Eleme
         <span aria-hidden='true' className='mx-1 h-4 w-px bg-border' />
         {(
           [
-            { id: 'undo', Icon: Undo2, can: drawing.steps.length > 0, act: undoDrawing },
-            { id: 'redo', Icon: Redo2, can: drawing.undone.length > 0, act: redoDrawing },
+            { id: 'undo', Icon: MirroredUndo2, can: drawing.steps.length > 0, act: undoDrawing },
+            { id: 'redo', Icon: MirroredRedo2, can: drawing.undone.length > 0, act: redoDrawing },
             { id: 'clear', Icon: Trash2, can: shown, act: () => addDrawingStep({ kind: 'clear' }) },
           ] as const
         ).map(({ id, Icon, can, act }) => (
@@ -133,7 +135,7 @@ export function DrawingControls({ kind }: DrawingControlsProps): React.JSX.Eleme
         max={BRUSH_SIZE.max}
         step={BRUSH_SIZE.step}
         value={drawing.size}
-        format={String}
+        format={formatDecimal}
         onChange={onSize}
         testIdPrefix='mini-tool-draw'
         className={undefined}

@@ -156,7 +156,7 @@ function MentionListInner<T>(
             // justify-start: the Button base centres its content, and these
             // rows read from the left edge.
             className={
-              'flex w-full items-center justify-start gap-2 rounded-overlay px-2 py-1 text-left text-xs ' +
+              'flex w-full items-center justify-start gap-2 rounded-overlay px-2 py-1 text-start text-xs ' +
               (i === selected ? 'bg-accent text-accent-foreground' : 'text-popover-foreground')
             }
           >

@@ -18,7 +18,9 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useCurrentUserStore, useUIStore } from '@web/stores';
 import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { toast } from '@web/lib/toast';
+import { expectSaidApart } from '@web/test-utils/__tests__/one-piece';
 import { ApiException } from '@web/data/api/types';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const { listPending, revoke } = vi.hoisted(() => ({ listPending: vi.fn(), revoke: vi.fn() }));
 vi.mock('@web/data/api/project-invitations', async (importOriginal) => {
@@ -123,6 +125,16 @@ describe('ShareDialog pending invitations', () => {
     expect(screen.getByText(t('share.pendingBadge', { role: t('share.role.view') }))).toBeInTheDocument();
     expect(screen.getByText(t('share.awaitingSignup'), { exact: false })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: t('share.revoke') })).toHaveLength(2);
+  });
+
+  it.each([
+    ['an invited person\'s name', REGISTERED.name],
+    ['an invited person\'s address', REGISTERED.email],
+    ['an address with no account behind it', EMAIL.email],
+  ])('cuts %s at its end (inner#2466)', async (_what, words) => {
+    listPending.mockResolvedValueOnce([REGISTERED, EMAIL]);
+    setup();
+    expectCutAtItsEnd(await screen.findByText(words));
   });
 
   it.each([
@@ -243,10 +255,13 @@ describe('ShareDialog invitation delivery feedback', () => {
     vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValueOnce({ ok: true, pendingSignup });
     const user = userEvent.setup();
     setup();
-    await user.type(screen.getByTestId('share-invite-input'), EMAIL.email);
+    const email = '0501234567@gmail.com';
+    await user.type(screen.getByTestId('share-invite-input'), email);
     await user.click(screen.getByTestId('share-send-invite'));
-    const message = pendingSignup ? t('share.inviteSentPendingSignup', { email: EMAIL.email }) : t('share.inviteSent');
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    const [said] = vi.mocked(toast.success).mock.calls[0]!;
+    if (pendingSignup) expectSaidApart(said, t('share.inviteSentPendingSignup', { email }), [email]);
+    else expect(said).toBe(t('share.inviteSent'));
     expect(useUIStore.getState().shareOpen).toBe(false);
   });
 });

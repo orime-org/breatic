@@ -27,8 +27,10 @@ import type { JSX } from 'react';
 import React from 'react';
 import type { NodeTaskCounts } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
 import { waitReason } from '@web/spaces/canvas/tasks/wait-reason';
@@ -88,6 +90,9 @@ function TaskCount({
 }): JSX.Element {
   const t = useTranslation();
   const Mark = TASK_SHAPE[status];
+  // The column stands right of its node in every language, so a tip opens on
+  // the right: read here, the side cancels the swap the tooltip makes.
+  const side = useReadingSide('right');
   const handleClick = React.useCallback(() => {
     onOpen(isOpen ? null : status);
   }, [isOpen, onOpen, status]);
@@ -129,7 +134,7 @@ function TaskCount({
         </Button>
       </TooltipTrigger>
       {/* On the page, over the nodes: inline it sits in the canvas's transformed layer, under the next node. */}
-      <TooltipContent portal side='right' className='max-w-xs'>
+      <TooltipContent portal side={side} className='max-w-xs'>{/* direction:allow -- always sentences from the catalogs */}
         {status === 'waiting' ? (
           <>
             <span className='block font-medium'>{tip}</span>
@@ -166,7 +171,7 @@ export function TaskCountColumn({ counts, endedShown, openFor, onOpen }: TaskCou
   if (shown.length === 0) return null;
 
   return (
-    <div className='flex flex-col gap-1' data-testid='node-task-counts'>
+    <DirectionRegion dir='interface' className='flex flex-col gap-1' data-testid='node-task-counts'>
       {shown.map((cell) => (
         <TaskCountMemo
           key={cell}
@@ -178,6 +183,6 @@ export function TaskCountColumn({ counts, endedShown, openFor, onOpen }: TaskCou
           {...(cell === 'waiting' && { waitingUpstream: counts.waitingUpstream ?? 0 })}
         />
       ))}
-    </div>
+    </DirectionRegion>
   );
 }

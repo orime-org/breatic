@@ -4,7 +4,9 @@
 import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setLocale } from '@breatic/shared';
 import type * as Thumbnails from '../video/use-video-frame-thumbnails';
+import { setApart } from '@web/test-utils/own-direction';
 import { VideoToolControls } from '../video/VideoToolControls';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
@@ -28,10 +30,26 @@ describe('the single frame preview (§97 G1; canvas design §4)', () => {
     expect(images[0].getAttribute('src')).toBe('blob:selected-frame');
     // Presented at 0.13 s, the shown frame is round(0.13 × 25) = 3, which starts at 3 / 25 = 0.120 s (frames-split §4.3).
     expect(previews.textContent).toContain('0.120');
+    // On an Arabic page the time and its unit keep their order (inner#2466).
+    expect.soft(setApart(previews)).toEqual(['0.120 s']);
     // Full row width: no ancestor between the image and the preview root is a half-width card.
     const chain: Element[] = [];
     for (let node = images[0].parentElement; node !== null && node !== previews; node = node.parentElement) chain.push(node);
     expect(chain.some((node) => node.className.includes('50%'))).toBe(false);
     expect(chain.some((node) => node.classList.contains('w-full'))).toBe(true);
+  });
+
+  it.each([['zh-CN', '0.120 秒'], ['ru', '0,120\u00a0с']])('writes the frame\'s time with the unit %s uses (inner#2466)', (locale, time) => {
+    setLocale(locale);
+    render(<VideoToolControls toolId='video.extract-frames' draft={draft} analyses={[]} grid={grid} disabled={false} onAnalyse={vi.fn()} analysing={false} presentedTime={0.13} onChange={vi.fn()} />);
+    expect(setApart(screen.getByTestId('video-frame-previews'))).toEqual([time]);
+  });
+
+  it('writes the frame\'s time as German does, and keeps the number itself for the page (inner#2466)', () => {
+    setLocale('de');
+    render(<VideoToolControls toolId='video.extract-frames' draft={draft} analyses={[]} grid={grid} disabled={false} onAnalyse={vi.fn()} analysing={false} presentedTime={0.13} onChange={vi.fn()} />);
+    const previews = screen.getByTestId('video-frame-previews');
+    expect(setApart(previews)).toEqual(['0,120\u00a0s']);
+    expect(previews.querySelector('img')).toHaveAttribute('data-frame-time', '0.12');
   });
 });

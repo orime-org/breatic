@@ -53,6 +53,14 @@ interface SpecWithProps {
   readonly config: { readonly propSchema: Record<string, PropDecl> };
 }
 
+/** What a block spec draws, narrowed to the element its text goes in. */
+interface DrawnSpec {
+  readonly config: { readonly content: string };
+  readonly implementation: {
+    readonly render?: (this: unknown, ...args: never[]) => { readonly contentDOM?: HTMLElement };
+  };
+}
+
 /** Marks a block as sitting inside a quote. */
 const QUOTED_PROP: Record<string, PropDecl> = {
   quoted: { default: false },
@@ -113,6 +121,32 @@ function withProps<T extends SpecWithProps>(
 }
 
 /**
+ * Has a block's text read the way its own words do, whatever the page's
+ * direction, and code left to right. The direction is an attribute of the
+ * element the text is drawn in and never of the stored block: BlockNote's
+ * `domAttributes.inlineContent` reaches its own table only (0.58
+ * `defaultBlockHelpers.ts`).
+ * @param spec - The spec.
+ * @returns The spec, drawing its text so; one that holds no text is unchanged.
+ */
+function readingItsOwnWay<T>(spec: T): T {
+  const { config, implementation } = spec as DrawnSpec;
+  const { render } = implementation;
+  if (render === undefined || (config.content !== 'inline' && config.content !== 'plain')) return spec;
+  return {
+    ...spec,
+    implementation: {
+      ...implementation,
+      render(this: unknown, ...args: never[]) {
+        const drawn = render.apply(this, args);
+        drawn.contentDOM?.setAttribute('dir', config.content === 'plain' ? 'ltr' : 'auto');
+        return drawn;
+      },
+    },
+  };
+}
+
+/**
  * Builds the schema: thirteen block types, five added props, the rest turned off.
  * @returns The schema to hand `BlockNoteEditor.create`.
  * @throws {Error} Whatever BlockNote throws while validating the specs.
@@ -160,7 +194,7 @@ export function buildDocumentSchema(): ReturnType<typeof BlockNoteSchema.create>
     // The library's own `---` rule is dropped: its wrapper always ends by
     // putting the caret at the start of the new block, which for a block with
     // no text is a node selection the user cannot type into
-    // (`ExtensionManager/index.ts:565-583`). `documentDividerInputExtension`
+    // (`editor/inputRules.ts`). `documentDividerInputExtension`
     // places the divider and the caret in one transaction instead.
     divider: { ...withProps(enabled.divider, QUOTED_PROP), extensions: [] },
     // Stored tables from before cells held blocks, kept as stored
@@ -184,7 +218,7 @@ export function buildDocumentSchema(): ReturnType<typeof BlockNoteSchema.create>
   };
 
   return BlockNoteSchema.create({
-    blockSpecs,
+    blockSpecs: Object.fromEntries(Object.entries(blockSpecs).map(([type, spec]) => [type, readingItsOwnWay(spec)])),
     inlineContentSpecs: {
       ...defaultInlineContentSpecs,
       // A formula inside a line (inner#1423).

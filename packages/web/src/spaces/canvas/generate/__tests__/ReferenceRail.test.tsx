@@ -79,6 +79,14 @@ describe('ReferenceRail — renders the derived reference rows with a remove con
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each source name in its own direction (inner#2466)', () => {
+    render(
+      <ReferenceRail referenceKinds={['image']} references={REFS} onRemove={() => {}} onInsert={() => {}} />,
+    );
+    for (const name of ['Hero', 'Notes']) expect(screen.getByText(name).closest('.truncate'), name).toHaveAttribute('dir', 'auto');
+  });
+
   it('fires onRemove with the ROW when its ✕ is clicked (identity routing, adversarial R2)', () => {
     const onRemove = vi.fn();
     render(

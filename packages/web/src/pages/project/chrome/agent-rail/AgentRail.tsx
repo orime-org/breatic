@@ -23,6 +23,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { usePendingKeys } from '@web/lib/use-pending-keys';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
@@ -166,7 +167,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   const deletingRow = deleting === null ? undefined : rows?.find((r) => r.id === deleting);
 
   return (
-    <nav data-testid='agent-rail' className='flex h-full w-14 shrink-0 flex-col border-r border-border'>
+    <nav data-testid='agent-rail' className='flex h-full w-14 shrink-0 flex-col border-e border-border'>
       <div className='flex shrink-0 items-center justify-center border-b border-border' style={BAR_BOX}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -226,7 +227,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
         <AlertDialogContent data-testid='delete-dialog'>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t('chat.agent.deleteTitle', { name: deletingRow?.title ?? t('chat.agent.untitled') })}
+              {withNames(t, 'chat.agent.deleteTitle', { name: deletingRow?.title ?? t('chat.agent.untitled') })}
             </AlertDialogTitle>
             <AlertDialogDescription>{t('chat.conversation.deleteBody')}</AlertDialogDescription>
           </AlertDialogHeader>

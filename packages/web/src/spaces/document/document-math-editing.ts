@@ -11,7 +11,7 @@
  * |---|---|
  * | `$$x$$` | the closing `$` lands as text; a `$` that came through `handleTextInput` arms the rule, and the conversion follows in a transaction of its own, its own undo step |
  * | Backspace right after converting | turns it back into the text `$$x$$` |
- * | ArrowLeft or Backspace right after an inline formula, ArrowRight or Delete right before one | opens its box, the caret at the end or the start of its source |
+ * | The arrow that goes back (ArrowLeft, ArrowRight in a right-to-left line) or Backspace right after an inline formula, the other arrow or Delete right before one | opens its box, the caret at the end or the start of its source |
  * | Backspace at the start of the line after a block formula, Delete at the end of the line before one, in reading order, a word or line deletion too | selects the formula whole; the next press deletes it; from an empty line, the line goes first |
  * | Enter on a selected block formula | opens its box |
  *
@@ -32,6 +32,7 @@ import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { arrowGoesBack } from '@web/lib/reading-direction';
 import { MATH_BLOCK, MATH_INLINE, openFormulaAt, removeFormulaBlock } from '@web/spaces/document/document-math';
 import { markOwnUndoStep } from '@web/spaces/document/document-undo-step';
 
@@ -432,8 +433,8 @@ export const documentMathEditingExtension = createExtension(({ editor }: { edito
         }
         : {}),
       Enter: () => openSelected(view().state, view()),
-      ArrowLeft: () => openBeside(view(), true),
-      ArrowRight: () => openBeside(view(), false),
+      ArrowLeft: () => openBeside(view(), arrowGoesBack(view(), 'ArrowLeft')),
+      ArrowRight: () => openBeside(view(), arrowGoesBack(view(), 'ArrowRight')),
     },
   } as never;
 });

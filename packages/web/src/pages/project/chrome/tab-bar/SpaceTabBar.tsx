@@ -42,6 +42,7 @@ import { SpaceDrawer } from '@web/pages/project/chrome/tab-bar/SpaceDrawer';
 import { ProjectActivityButton } from '@web/pages/project/chrome/tab-bar/ProjectActivityButton';
 import { SpaceTab } from '@web/pages/project/chrome/tab-bar/SpaceTab';
 import { resolveListDrop } from '@web/lib/list-drop';
+import { runsRightToLeft, scrollLeftFor, scrollOffset } from '@web/lib/reading-direction';
 import {
   edgeLanding,
   endsAfter,
@@ -67,7 +68,7 @@ const DRAG_START_DISTANCE = 4;
  * dnd-kit's default says to press space and use the arrow keys. Space on a
  * tab switches Space (design §4.5), so that instruction describes an
  * interaction the strip does not have — and it is English in a product that
- * ships five locales.
+ * ships many locales.
  */
 const DND_ACCESSIBILITY = { screenReaderInstructions: { draggable: '' } };
 
@@ -84,11 +85,15 @@ const POINTER_ACTIVATION = {
  * it — so the strip would answer "is this cut off?" about a position the tab
  * only has while a hand is on it, and keep that answer once the gesture ends,
  * since ending one scrolls nothing and resizes nothing.
+ * @param scroller - The viewport the tabs scroll in.
  * @param tab - The tab to place.
- * @returns Its leading and trailing edge.
+ * @returns Its leading and trailing edge, measured from the strip's start.
  */
-function tabSpan(tab: HTMLElement): Span {
-  return { start: tab.offsetLeft, end: tab.offsetLeft + tab.offsetWidth };
+function tabSpan(scroller: HTMLElement, tab: HTMLElement): Span {
+  const start = runsRightToLeft(scroller)
+    ? scroller.clientWidth - tab.offsetLeft - tab.offsetWidth
+    : tab.offsetLeft;
+  return { start, end: start + tab.offsetWidth };
 }
 
 /**
@@ -97,10 +102,8 @@ function tabSpan(tab: HTMLElement): Span {
  * @returns The visible leading and trailing edge.
  */
 function visibleSpan(scroller: HTMLElement): Span {
-  return {
-    start: scroller.scrollLeft,
-    end: scroller.scrollLeft + scroller.clientWidth,
-  };
+  const start = scrollOffset(scroller);
+  return { start, end: start + scroller.clientWidth };
 }
 
 /**
@@ -121,17 +124,17 @@ function scrollTabToEdge(
 ): void {
   scrollStripTo(
     scroller,
-    edgeLanding(tabSpan(tab), visibleSpan(scroller), edge),
+    edgeLanding(tabSpan(scroller, tab), visibleSpan(scroller), edge),
   );
 }
 
 /**
  * Moves the strip, and the strip alone.
  * @param scroller - The viewport the tabs scroll in.
- * @param left - Where it should come to rest.
+ * @param offset - How far from its start it should come to rest.
  */
-function scrollStripTo(scroller: HTMLElement, left: number): void {
-  scroller.scrollTo({ left, behavior: 'smooth' });
+function scrollStripTo(scroller: HTMLElement, offset: number): void {
+  scroller.scrollTo({ left: scrollLeftFor(scroller, offset), behavior: 'smooth' });
 }
 
 /**
@@ -195,9 +198,9 @@ function ArrowButton({
       style={{ height: 'var(--btn-chrome)', width: 'var(--btn-chrome)' }}
     >
       {direction === 'left' ? (
-        <ChevronLeft className='h-3.5 w-3.5' />
+        <ChevronLeft className='h-3.5 w-3.5 rtl:-scale-x-100' />
       ) : (
-        <ChevronRight className='h-3.5 w-3.5' />
+        <ChevronRight className='h-3.5 w-3.5 rtl:-scale-x-100' />
       )}
     </Button>
   );
@@ -364,8 +367,8 @@ export function SpaceTabBar({
     // what clicking it does ("is there a tab left to bring on screen?").
     const visible = visibleSpan(el);
     const tabs = tabsIn(el);
-    const atStart = !tabs.some((t) => startsBefore(tabSpan(t), visible));
-    const atEnd = !tabs.some((t) => endsAfter(tabSpan(t), visible));
+    const atStart = !tabs.some((t) => startsBefore(tabSpan(el, t), visible));
+    const atEnd = !tabs.some((t) => endsAfter(tabSpan(el, t), visible));
     // Something is off an edge exactly when there is somewhere to scroll to,
     // so this is those two answers rather than a third measurement.
     const overflow = !atStart || !atEnd;
@@ -374,7 +377,7 @@ export function SpaceTabBar({
     // having something to do are one question.
     const active = activeTab();
     const activeVisible =
-      active === null || scrollTargetFor(tabSpan(active), visible) === null;
+      active === null || scrollTargetFor(tabSpan(el, active), visible) === null;
     setScrollState((was) =>
       was.overflow === overflow &&
       was.atStart === atStart &&
@@ -423,7 +426,7 @@ export function SpaceTabBar({
     const scroller = scrollerRef.current;
     const tab = activeTab();
     if (!scroller || !tab) return;
-    const target = scrollTargetFor(tabSpan(tab), visibleSpan(scroller));
+    const target = scrollTargetFor(tabSpan(scroller, tab), visibleSpan(scroller));
     if (target !== null) scrollStripTo(scroller, target);
   }, [activeTab]);
 
@@ -441,13 +444,13 @@ export function SpaceTabBar({
    * tabs took 2–3 clicks to fully reveal (PR #140 user report 2026-05-25).
    *
    * Algorithm:
-   *   - **right**: find the first tab whose right edge sits beyond the
-   *     scroller's right edge → snap it flush right.
-   *   - **left**: find the last tab whose left edge sits before the
-   *     scroller's left edge → snap it flush left.
+   *   - **right**: find the first tab whose trailing edge sits beyond the
+   *     scroller's trailing edge → snap it flush with that edge.
+   *   - **left**: find the last tab whose leading edge sits before the
+   *     scroller's leading edge → snap it flush with that edge.
    *
    * A 1-px tolerance absorbs sub-pixel rounding from CSS gap / padding.
-   * @param direction - Which way to scroll: bring the next off-screen tab in from the left or right.
+   * @param direction - Which way to scroll: bring in the next tab hidden past the leading (`left`) or trailing (`right`) edge.
    */
   const scrollOneTab = (direction: 'left' | 'right'): void => {
     const scroller = scrollerRef.current;
@@ -458,8 +461,8 @@ export function SpaceTabBar({
 
     const target =
       direction === 'right'
-        ? tabs.find((tab) => endsAfter(tabSpan(tab), visible))
-        : [...tabs].reverse().find((tab) => startsBefore(tabSpan(tab), visible));
+        ? tabs.find((tab) => endsAfter(tabSpan(scroller, tab), visible))
+        : [...tabs].reverse().find((tab) => startsBefore(tabSpan(scroller, tab), visible));
 
     if (target) {
       scrollTabToEdge(scroller, target, direction === 'right' ? 'end' : 'start');
@@ -481,11 +484,11 @@ export function SpaceTabBar({
       style={BAR_BOX}
     >
       <div
-        className='flex shrink-0 items-center border-r border-border'
+        className='flex shrink-0 items-center border-e border-border'
         style={{
           gap: 'var(--space-2)',
-          paddingRight: 'var(--space-4)',
-          marginRight: 'var(--space-2)',
+          paddingInlineEnd: 'var(--space-4)',
+          marginInlineEnd: 'var(--space-2)',
         }}
         data-testid='space-header-left'
       >
@@ -499,9 +502,9 @@ export function SpaceTabBar({
           style={{ height: 'var(--btn-chrome)', width: 'var(--btn-chrome)' }}
         >
           {agentOpen ? (
-            <PanelLeftClose className='h-[18px] w-[18px]' />
+            <PanelLeftClose className='h-[18px] w-[18px] rtl:-scale-x-100' />
           ) : (
-            <PanelLeftOpen className='h-[18px] w-[18px]' />
+            <PanelLeftOpen className='h-[18px] w-[18px] rtl:-scale-x-100' />
           )}
         </Button>
       </div>
@@ -620,11 +623,11 @@ export function SpaceTabBar({
       </Button>
 
       <div
-        className='flex shrink-0 items-center border-l border-border'
+        className='flex shrink-0 items-center border-s border-border'
         style={{
           gap: 'var(--space-2)',
-          paddingLeft: 'var(--space-4)',
-          marginLeft: 'var(--space-2)',
+          paddingInlineStart: 'var(--space-4)',
+          marginInlineStart: 'var(--space-2)',
         }}
         data-testid='space-header-right'
       >

@@ -9,6 +9,7 @@ import type { ComputeDropPositionContext } from '@blocknote/core/extensions';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { columnAround, landsInPlace, weightsAfterDrop, type ColumnSide } from '@web/spaces/document/document-column-drop';
 import { columnAt } from '@web/spaces/document/document-column-span-selection';
 import { holds, LISTS } from '@web/spaces/document/document-column-entry';
@@ -31,7 +32,8 @@ const SIDE_ZONE = 24;
  * cell or column holding it to within the zone of its visible left edge, or
  * within the zone of its visible right edge and anything further right; the
  * zone is at most a quarter of the visible width. Left of that holder sits
- * the block handle, and a drag straight down from it reorders.
+ * the block handle, and a drag straight down from it reorders. Counted along
+ * the reading direction (`alongReading`), so `left` is the start of the line.
  * @param x - The pointer's x.
  * @param box - The target's visible box.
  * @param holderLeft - The left edge of the body, cell or column holding it.
@@ -135,8 +137,8 @@ interface RowAt {
   readonly id: string;
   /** Its visible horizontal extent. */
   readonly box: VisibleBox;
-  /** The left edge of the body, cell or column holding it. */
-  readonly holderLeft: number;
+  /** The body's, cell's or column's holding it. */
+  readonly holder: VisibleBox;
 }
 
 /**
@@ -236,7 +238,7 @@ function rowAt(view: EditorView, x: number, y: number, beside: number | null, ho
       pos,
       id: String(node.attrs['id']),
       box: { left: rect.left, right: rect.right },
-      holderLeft: holder.getBoundingClientRect().left,
+      holder: holder.getBoundingClientRect(),
     };
   }
   return null;
@@ -257,19 +259,22 @@ export function columnDropHook(next: DropPositionHook, flyingRowId: () => string
     if (draggedId === undefined) return next(context);
     const { view, event } = context;
     // A drag beside the body reaches here re-sent and held to the body's box
-    // (BlockNote `SideMenu/blockDropHandling.ts`): held to its left edge, the
+    // (BlockNote `SideMenu/blockDropHandling.ts`): held to the edge its lines start at, the
     // pointer is out in the gutter; held to its top or bottom edge, it is
     // above or below the body, level with no row.
     const fromMargin = isSynthetic(event);
+    const rtl = runsRightToLeft(view.dom);
+    const x = alongReading(event.clientX, rtl);
     const row = rowAt(view, event.clientX, event.clientY, fromMargin ? 0 : null);
     const group = view.dom.firstElementChild?.getBoundingClientRect();
     const held =
       fromMargin &&
-      (event.clientX <= (row?.holderLeft ?? 0) || (group !== undefined && (event.clientY <= group.top || event.clientY >= group.bottom)));
-    const side = row === null || held ? null : sideOfPointer(event.clientX, row.box, row.holderLeft);
+      ((row !== null && x <= readingExtent(row.holder, rtl).start) || (group !== undefined && (event.clientY <= group.top || event.clientY >= group.bottom)));
+    const box = row === null ? null : readingExtent(row.box, rtl);
+    const side = row === null || box === null || held ? null : sideOfPointer(x, { left: box.start, right: box.end }, readingExtent(row.holder, rtl).start);
     if (row === null || side === null) return next(context);
     if (!sideDropAllowed(view.state.doc, draggedId, row.id, side, view.dom.clientWidth)) return next(context);
     shown = { draggedId, targetId: row.id, side };
-    return { pos: row.pos, orientation: side === 'left' ? 'block-vertical-left' : 'block-vertical-right' };
+    return { pos: row.pos, orientation: (side === 'left') !== rtl ? 'block-vertical-left' : 'block-vertical-right' };
   };
 }

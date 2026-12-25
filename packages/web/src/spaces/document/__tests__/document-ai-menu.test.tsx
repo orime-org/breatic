@@ -15,7 +15,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 
-import { t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 
 const stream = vi.hoisted(() => vi.fn());
 const config = vi.hoisted(() => vi.fn());
@@ -37,6 +37,7 @@ import {
 } from './bubble-bar-harness';
 import { fakeStreams, type FakeStream } from './ai-stream-fake';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 let calls: FakeStream[] = [];
 
@@ -154,7 +155,16 @@ describe('the AI menu over a text selection', () => {
     expect(screen.getByTestId('doc-ai-title').textContent).toContain('日本語');
   });
 
-  it('translate offers the five languages of the contract', async () => {
+  it('titles a translation with the language\'s own name in one piece in Arabic (inner#2466)', async () => {
+    setLocale('ar');
+    await selected('<p>hello world</p>', 0, 5);
+
+    await pressInSecondLevel('translate', 'doc-bubble-ai-translate-item-ja');
+
+    expect(pulledApart(await screen.findByTestId('doc-ai-title'), [t('spaces.document.commands.ai_translate'), '日本語'])).toEqual([]);
+  });
+
+  it('translate offers the interface languages, as the contract does', async () => {
     await selected('<p>hello world</p>', 0, 5);
     const menu = await hoverOpenSlot('doc-bubble-ai');
     act(() => {
@@ -162,13 +172,9 @@ describe('the AI menu over a text selection', () => {
     });
     const panel = await waitFor(() => screen.getByTestId('doc-bubble-ai-translate-menu'));
 
-    expect([...panel.querySelectorAll('[data-testid^="doc-bubble-ai-translate-item-"]')].map((row) => row.getAttribute('data-testid'))).toEqual([
-      'doc-bubble-ai-translate-item-en',
-      'doc-bubble-ai-translate-item-zh-CN',
-      'doc-bubble-ai-translate-item-zh-TW',
-      'doc-bubble-ai-translate-item-ja',
-      'doc-bubble-ai-translate-item-ko',
-    ]);
+    expect([...panel.querySelectorAll('[data-testid^="doc-bubble-ai-translate-item-"]')].map((row) => row.getAttribute('data-testid'))).toEqual(
+      INTERFACE_LOCALE_CODES.map((code) => `doc-bubble-ai-translate-item-${code}`),
+    );
   });
 
   it('change tone opens its five tones, and a tone asks for a rewrite in it', async () => {

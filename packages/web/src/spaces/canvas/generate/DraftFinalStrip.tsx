@@ -127,7 +127,7 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
         </div>
       </div>
       <p data-testid='draft-final-note' className='mt-1.5 text-xs text-muted-foreground'>
-        {noteBefore}<span className='font-medium text-foreground'>{finalModel.display_name ?? finalModel.name}</span>{noteAfter}
+        {noteBefore}<bdi className='font-medium text-foreground'>{finalModel.display_name ?? finalModel.name}</bdi>{noteAfter}
       </p>
     </div>
   );

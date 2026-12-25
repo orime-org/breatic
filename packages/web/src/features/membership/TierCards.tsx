@@ -380,7 +380,7 @@ function TierCard({
           {note}
         </div>
       </div>
-      <ul className='list-disc space-y-1 pl-4 text-sm text-foreground-secondary'>
+      <ul className='list-disc space-y-1 ps-4 text-sm text-foreground-secondary'>
         {lines.map((line) => (
           <li key={line}>{line}</li>
         ))}

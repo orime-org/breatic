@@ -7,6 +7,7 @@
 
 import type { EditorView } from '@tiptap/pm/view';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { COLUMN_DIVIDER_ZONE, columnWeight, MIN_COLUMN_WIDTH } from '@web/spaces/document/document-column-geometry';
 import { rowById } from '@web/spaces/document/document-row-by-id';
 
@@ -71,7 +72,7 @@ export interface DividerEditor {
   readonly isEditable: boolean;
 }
 
-/** A divider drag in progress. */
+/** A divider drag in progress; `left` is the earlier of the two columns, whichever way the body reads. */
 interface DividerDrag extends Omit<DividerStart, 'dx'> {
   readonly startX: number;
   readonly left: HTMLElement;
@@ -111,22 +112,32 @@ export function attachDivider(group: HTMLElement, row: HTMLElement, editor: Divi
   const columns = (): HTMLElement[] => [...row.querySelectorAll<HTMLElement>(':scope > .doc-column')];
 
   /**
+   * The middle of the gap between two columns.
+   * @param before - The earlier column.
+   * @param after - The later one.
+   * @returns Its x on screen.
+   */
+  const middleOf = (before: HTMLElement, after: HTMLElement): number => {
+    const rtl = runsRightToLeft(group);
+    return alongReading((readingExtent(before.getBoundingClientRect(), rtl).end + readingExtent(after.getBoundingClientRect(), rtl).start) / 2, rtl);
+  };
+
+  /**
    * The gap whose middle the pointer is at.
    * @param x - The pointer's x.
-   * @returns The index of the column right of it, or -1.
+   * @returns The index of the column after it, or -1.
    */
   const gapAt = (x: number): number => {
     const all = columns();
-    return all.findIndex((column, index) =>
-      index > 0 && Math.abs(x - (all[index - 1]!.getBoundingClientRect().right + column.getBoundingClientRect().left) / 2) <= COLUMN_DIVIDER_ZONE);
+    return all.findIndex((column, index) => index > 0 && Math.abs(x - middleOf(all[index - 1]!, column)) <= COLUMN_DIVIDER_ZONE);
   };
 
   /**
    * Stands the divider between two columns: in the middle of their gap, from
    * the top of their first blocks' own content, below the space a block
    * keeps above it, to the group's bottom.
-   * @param left - The column left of the gap.
-   * @param right - The column right of it.
+   * @param left - The column before the gap.
+   * @param right - The column after it.
    */
   const standBetween = (left: HTMLElement, right: HTMLElement): void => {
     const box = group.getBoundingClientRect();
@@ -134,7 +145,7 @@ export function attachDivider(group: HTMLElement, row: HTMLElement, editor: Divi
       const first = column.firstElementChild;
       return (first?.querySelector(':scope > .bn-block > .bn-block-content') ?? first ?? column).getBoundingClientRect().top;
     }));
-    divider.style.left = `${String((left.getBoundingClientRect().right + right.getBoundingClientRect().left) / 2 - box.left)}px`;
+    divider.style.left = `${String(middleOf(left, right) - box.left)}px`;
     divider.style.top = `${String(Math.max(0, top - box.top))}px`;
   };
 
@@ -200,7 +211,7 @@ export function attachDivider(group: HTMLElement, row: HTMLElement, editor: Divi
    */
   const onDrag = (event: PointerEvent): void => {
     if (drag === null) return;
-    drag.last = resizedWeights({ ...drag, dx: event.clientX - drag.startX });
+    drag.last = resizedWeights({ ...drag, dx: alongReading(event.clientX - drag.startX, runsRightToLeft(group)) });
     drag.left.style.flexGrow = String(drag.last.left);
     drag.right.style.flexGrow = String(drag.last.right);
     standBetween(drag.left, drag.right);

@@ -5,6 +5,7 @@ import { Check, ChevronRight, Circle } from 'lucide-react';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 export const DropdownMenu = closesWithEditRight(DropdownMenuPrimitive.Root);
@@ -67,15 +68,18 @@ export function DropdownMenuContent({
   rowsClassName,
   viewportRef,
   children,
+  side,
   sideOffset = 6,
   collisionPadding = 8,
   onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content> & MenuSurfaceProps): ReactNode {
   const keepMovedFocus = useKeepMovedFocus(onCloseAutoFocus);
+  const readingSide = useReadingSide(side);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
+        side={readingSide}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
@@ -116,7 +120,7 @@ export function DropdownMenuItem({
 }
 
 /**
- * Checkbox menu item — left check mark when selected.
+ * Checkbox menu item — check mark at the start when selected.
  * @param props - Radix CheckboxItem props (`checked`, …).
  * @returns A checkable dropdown menu item.
  */
@@ -128,11 +132,11 @@ export function DropdownMenuCheckboxItem({
 }: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>): ReactNode {
   return (
     <DropdownMenuPrimitive.CheckboxItem
-      className={cn(menuItemBase, 'pl-8', className)}
+      className={cn(menuItemBase, 'ps-8', className)}
       checked={checked}
       {...props}
     >
-      <span className='absolute left-2 flex size-4 items-center justify-center'>
+      <span className='absolute inset-s-2 flex size-4 items-center justify-center'>
         <DropdownMenuPrimitive.ItemIndicator>
           <Check className='size-4' strokeWidth={3} />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -143,7 +147,7 @@ export function DropdownMenuCheckboxItem({
 }
 
 /**
- * Radio menu item — left dot when selected.
+ * Radio menu item — dot at the start when selected.
  * @param props - Radix RadioItem props (`value`, …).
  * @returns A radio dropdown menu item.
  */
@@ -154,10 +158,10 @@ export function DropdownMenuRadioItem({
 }: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>): ReactNode {
   return (
     <DropdownMenuPrimitive.RadioItem
-      className={cn(menuItemBase, 'pl-8', className)}
+      className={cn(menuItemBase, 'ps-8', className)}
       {...props}
     >
-      <span className='absolute left-2 flex size-4 items-center justify-center'>
+      <span className='absolute inset-s-2 flex size-4 items-center justify-center'>
         <DropdownMenuPrimitive.ItemIndicator>
           <Circle className='size-2 fill-current' />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -202,7 +206,7 @@ export function DropdownMenuSeparator({
 }
 
 /**
- * The mark at the right end of a menu row: a shortcut, a tier, a balance.
+ * The mark at the end of a menu row: a shortcut, a tier, a balance.
  *
  * One place says how quiet that mark is, so a row that carries a figure and a
  * row that carries a key combination read as the same kind of aside.
@@ -218,7 +222,7 @@ export function DropdownMenuTrailing({
     // 4.5:1 in the dark theme, so the mark steps up to the label's colour there.
     <span
       className={cn(
-        'ml-auto text-xs text-muted-foreground in-data-[highlighted]:text-foreground in-aria-expanded:text-foreground',
+        'ms-auto text-xs text-muted-foreground in-data-[highlighted]:text-foreground in-aria-expanded:text-foreground',
         className,
       )}
       {...props}
@@ -233,13 +237,19 @@ export function DropdownMenuTrailing({
  */
 export function DropdownMenuShortcut({
   className,
+  children,
   ...props
 }: ComponentProps<'span'>): ReactNode {
-  return <DropdownMenuTrailing className={cn('tracking-widest', className)} {...props} />;
+  return (
+    <DropdownMenuTrailing className={cn('tracking-widest', className)} {...props}>
+      {/* The keys of a chord read left to right in every language. */}
+      <bdi dir='ltr'>{children}</bdi>
+    </DropdownMenuTrailing>
+  );
 }
 
 /**
- * Submenu trigger — chevron on the right.
+ * Submenu trigger — chevron at the end.
  * @param props - Radix SubTrigger props.
  * @returns A submenu trigger item.
  */
@@ -260,7 +270,7 @@ export function DropdownMenuSubTrigger({
           on a row that already has one. Measured against the menu surface and
           the hover fill, both themes: 4.46:1 to 5.86:1, above the 3:1 WCAG
           2.2 SC 1.4.11 asks of a meaningful graphic. */}
-      <ChevronRight className='ml-auto size-4 text-muted-foreground' />
+      <ChevronRight className='ms-auto size-4 text-muted-foreground rtl:-scale-x-100' />
     </DropdownMenuPrimitive.SubTrigger>
   );
 }

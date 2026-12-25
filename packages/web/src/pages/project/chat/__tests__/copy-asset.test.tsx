@@ -184,10 +184,10 @@ describe('the copy buttons', () => {
 
     await userEvent.click(screen.getAllByTestId('asset-copy')[0] as HTMLElement);
     const first = await screen.findByTestId('copy-answer');
-    expect(first.className).toContain('left-0');
+    expect(first.className).toContain('inset-s-0');
 
     await userEvent.click(screen.getAllByTestId('asset-copy')[1] as HTMLElement);
-    await waitFor(() => expect(screen.getByTestId('copy-answer').className).toContain('right-0'));
+    await waitFor(() => expect(screen.getByTestId('copy-answer').className).toContain('inset-e-0'));
   });
 
   it('says it could not copy and can be pressed again', async () => {

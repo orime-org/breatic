@@ -6,6 +6,7 @@ import { Lock } from 'lucide-react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
@@ -15,6 +16,7 @@ import {
 import { useInlineRename } from '@web/spaces/canvas/nodes/_shared/use-inline-rename';
 import { NodeOccupantsContext } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
 import { NodeOccupantTags } from '@web/spaces/canvas/nodes/_shared/NodeOccupantTags';
+import { ABOVE_CARD } from '@web/spaces/canvas/nodes/_shared/above-card';
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 import type { GroupNodeView } from '@web/data/yjs/node-view';
 
@@ -52,6 +54,7 @@ export const GroupNode = React.memo(function GroupNode({
   onRename,
 }: GroupNodeProps): React.JSX.Element {
   const occupants = React.useContext(NodeOccupantsContext);
+  const direction = useInterfaceDirection();
   // Subscribes to a language switch, so an unnamed group's name follows it.
   const t = useTranslation();
   const display =
@@ -117,51 +120,57 @@ export const GroupNode = React.memo(function GroupNode({
         <div
           aria-hidden='true'
           data-testid='group-lock-indicator'
-          className='absolute right-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
+          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
         >
           <Lock className='h-3 w-3' />
         </div>
       ) : null}
-      {/* Name floats above the group's top-left, counter-scaled by zoom so it
-          stays a constant screen size — mirrors the node name header. */}
-      <ZoomCounterScaled className='absolute bottom-full left-0 origin-bottom-left pb-1'>
+      {/* Name floats above the corner the interface starts from, counter-scaled
+          by zoom so it stays a constant screen size — mirrors the node name
+          header. */}
+      <ZoomCounterScaled className={cn('absolute bottom-full pb-1', ABOVE_CARD[direction].start)}>
         {/* No inset here: the group's name carries no horizontal padding of
             its own, so the tags line up with it at zero. */}
-        <NodeOccupantTags userIds={occupants} indentPx={0} />
-        {editing ? (
-          <input
-            autoComplete='off'
-            ref={inputRef}
-            data-testid='group-name-input'
-            value={draft}
-            maxLength={MAX_NODE_NAME_LEN}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={blur}
-            onKeyDown={onKeyDown}
-            onCompositionEnd={onCompositionEnd}
-            // `nodrag` lets a pointer press select text instead of dragging the
-            // group; the input only renders while editing, so it's always safe.
-            // `-ml-1` cancels the `px-1` left padding so entering edit doesn't
-            // shift the name sideways — the fill still gets its breathing room
-            // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
-            // short / empty name. Both match NodeHeader (the node-name rename).
-            className='nodrag -ml-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
-          />
-        ) : (
-          <div
-            data-testid='group-name'
-            onDoubleClick={startEdit}
-            // Selected groups deepen/brighten their name (same rule as node
-            // names, canvas-nodes design §5.1) so the active group reads at a
-            // glance when its dashed border is zoom-thinned.
-            className={cn(
-              'block max-w-[180px] truncate text-xs',
-              selected ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            {displayName}
-          </div>
-        )}
+        <DirectionRegion dir='interface'>
+          <NodeOccupantTags userIds={occupants} indentPx={0} />
+          {editing ? (
+            <input
+              dir='auto'
+              placeholder=''
+              autoComplete='off'
+              ref={inputRef}
+              data-testid='group-name-input'
+              value={draft}
+              maxLength={MAX_NODE_NAME_LEN}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={blur}
+              onKeyDown={onKeyDown}
+              onCompositionEnd={onCompositionEnd}
+              // `nodrag` lets a pointer press select text instead of dragging the
+              // group; the input only renders while editing, so it's always safe.
+              // `-mx-1` cancels the `px-1` padding so entering edit doesn't
+              // shift the name sideways — the fill still gets its breathing room
+              // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
+              // short / empty name. Both match NodeHeader (the node-name rename).
+              className='nodrag -mx-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
+            />
+          ) : (
+            <div
+              data-testid='group-name'
+              dir='auto'
+              onDoubleClick={startEdit}
+              // Selected groups deepen/brighten their name (same rule as node
+              // names, canvas-nodes design §5.1) so the active group reads at a
+              // glance when its dashed border is zoom-thinned.
+              className={cn(
+                'block max-w-[180px] truncate text-xs',
+                selected ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {displayName}
+            </div>
+          )}
+        </DirectionRegion>
       </ZoomCounterScaled>
     </div>
   );

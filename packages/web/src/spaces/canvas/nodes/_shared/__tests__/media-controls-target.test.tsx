@@ -4,6 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MediaPlayer } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { RightToLeftRoot, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -47,6 +51,25 @@ describe('a document video controls target', () => {
     expect(activity.mock.calls.map(([active]) => active)).toEqual([true, false]);
     unmount(); target.remove();
   });
+
+  // The controls leave the player's element for a target that runs with the
+  // page, so the direction has to travel with the controls.
+  it('seeks from the left in a target on a right-to-left page', () => {
+    turnPageRightToLeft();
+    // jsdom does not work out `direction` from `dir`, as a browser's own stylesheet does.
+    const browser = document.createElement('style');
+    browser.textContent = ':dir(rtl) { direction: rtl; }';
+    const target = document.createElement('div');
+    document.body.append(browser, target);
+    render(<MediaPlayer modality='video' src='/clip.mp4' duration={100} videoControls={{ destination: target, surface: 'popover' }} />, { wrapper: RightToLeftRoot });
+    expect(getComputedStyle(target).direction).toBe('rtl');
+    const seek = screen.getByTestId('seek');
+    vi.spyOn(seek, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 24));
+    fireEvent.pointerDown(seek, { pointerId: 3, clientX: 160, button: 0 });
+    fireEvent.pointerUp(seek, { pointerId: 3, clientX: 160 });
+    expect({ ...sliderRuns(seek), time: screen.getByTestId<HTMLVideoElement>('media-element').currentTime }).toEqual({ dir: 'ltr', from: 'left', time: 30 });
+  });
+
   it('restores the same focused seek after an intermediate parked transfer', () => {
     const first = document.createElement('div');
     const next = document.createElement('div');

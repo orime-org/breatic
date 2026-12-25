@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 import { MentionList, type MentionListRef } from '@web/features/reference-mention/MentionList';
@@ -366,5 +366,15 @@ describe('ReferenceMentionList — the thumbnail shows the stored preview (inner
       />,
     );
     expect(container.querySelector('img')?.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+});
+
+describe('ReferenceMentionList — names', () => {
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each node\'s name in its own direction (inner#2466)', () => {
+    render(
+      <MentionList<ReferenceRailItem> itemKey={referenceKey} renderItem={renderReferenceRow} items={[{ ...row('a'), sourceNodeName: 'Lighthouse, wide angle' }]} command={vi.fn()} emptyLabel='none' query='' />,
+    );
+    expect(screen.getByText('Lighthouse, wide angle').closest('.truncate')).toHaveAttribute('dir', 'auto');
   });
 });

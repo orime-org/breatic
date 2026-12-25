@@ -9,11 +9,12 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import * as sectionModule from '@web/spaces/three-d/SceneLookSection';
 import type { SceneFieldDraft } from '@web/spaces/three-d/SceneField';
+import { setApart } from '@web/test-utils/own-direction';
 
 const fieldRenders = vi.hoisted(() => new Map<string, number>());
 vi.mock('@web/components/ui/input', async (importOriginal) => {
@@ -252,6 +253,27 @@ describe('SceneLookSection', () => {
     expect(screen.getByText(t('spaces.threeD.valueFailed'))).toBeTruthy();
   });
 
+  it('takes a decimal comma for the tiling and the offset in German (inner#2466)', async () => {
+    setLocale('de');
+    const { onCommand } = renderSection({ selectedPart: '0' });
+    await enter('scene-look-repeat-0', '2,5');
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'look', id: ID, part: '0', set: { mapRepeat: [2.5, 4] } });
+    await enter('scene-look-offset-1', '-0,25');
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'look', id: ID, part: '0', set: { mapOffset: [0.5, -0.25] } });
+    expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
+  });
+
+  it('writes no count refused in English when the box is only visited in German (inner#2466)', async () => {
+    const { onCommand } = renderSection({ selectedPart: '0' });
+    await enter('scene-look-repeat-0', '1,920');
+    act(() => setLocale('de'));
+    const box = screen.getByTestId('scene-look-repeat-0');
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(box).toHaveValue('1,920');
+  });
+
   it('keeps a typed count in its box and says it was not applied when the Space refuses the write', async () => {
     const { onCommand } = renderSection({ selectedPart: '0' });
     onCommand.mockReturnValue(false);
@@ -353,6 +375,16 @@ describe('SceneLookSection', () => {
     expect(screen.getByText(t('spaces.threeD.look.emissionIntensity'))).toBeTruthy();
   });
 
+  it('writes the slider values and opens the tiling boxes as German does (inner#2466)', () => {
+    setLocale('de');
+    const parts = [{ ...PARTS[0]!, metalness: 1, roughness: 0.15, mapRepeat: [2.34567, 4] }, ...PARTS.slice(1)] as unknown as typeof PARTS;
+    renderSection({ selectedPart: '0', gesture: OPEN_GESTURE, parts });
+    const value = (testId: string): string | null | undefined => screen.getByTestId(testId).parentElement?.lastElementChild?.textContent;
+    expect.soft(['scene-look-gloss', 'scene-look-metalness', 'scene-look-transmission', 'scene-look-rotation'].map(value)).toEqual(['0,85', '1,00', '0,00', '30°']);
+    // The box holds the count as stored, however fine, so leaving it untouched moves nothing.
+    expect.soft(['scene-look-repeat-0', 'scene-look-repeat-1', 'scene-look-offset-0'].map((id) => screen.getByTestId<HTMLInputElement>(id).value)).toEqual(['2,34567', '4', '0,5']);
+  });
+
   it('writes the colour and glow values beside their swatches', () => {
     renderSection({ selectedPart: '1', gesture: OPEN_GESTURE, look: { 1: { color: '#3a7bd5' } } });
     const fields = screen.getByTestId('scene-look-part-fields');
@@ -364,6 +396,12 @@ describe('SceneLookSection', () => {
     renderSection({ selectedPart: '1', uploadPercentOf: (part) => (part === '1' ? 100 : null) });
     expect(screen.getByTestId('scene-look-uploading').textContent).toBe('100%');
     expect(screen.getByTestId('scene-look-uploading').parentElement?.textContent).toContain(t('spaces.threeD.taskList.running'));
+  });
+
+  it.each([['tr', '%40'], ['de', '40 %']])('writes an upload\'s percent as %s writes one, on its row and in its fields (inner#2466)', (locale, text) => {
+    setLocale(locale);
+    renderSection({ selectedPart: '1', uploadPercentOf: (part) => (part === '1' ? 40 : null) });
+    for (const id of ['scene-look-upload-1', 'scene-look-uploading']) expect.soft(screen.getByTestId(id).textContent!.replace(/[\u00a0\u202f]/u, ' '), id).toBe(text);
   });
 
   it('tints the part row\'s picture with the part\'s colour, as the scene does', () => {
@@ -379,5 +417,10 @@ describe('SceneLookSection', () => {
     renderSection({ uploadPercentOf: (part) => (part === '1' ? 40 : null) });
     expect(screen.getByTestId('scene-look-upload-1').textContent).toBe('40%');
     expect(screen.queryByTestId('scene-look-upload-0')).toBeNull();
+  });
+
+  it('sets a slider\'s reading apart, minus sign and unit included (inner#2466)', () => {
+    renderSection({ selectedPart: '0', look: { 0: { mapRotation: -30 } } });
+    expect(setApart(screen.getByTestId('scene-look-rotation').parentElement!)).toEqual(['-30°']);
   });
 });

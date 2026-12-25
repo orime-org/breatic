@@ -266,7 +266,7 @@ describe("search_images: what comes back", () => {
     // so dropping it here falls the panel back to `chat.tool.running`, which
     // prints the tool's own identifier where the sentence would have been --
     // the user is told the turn is calling `search_images`, in a sentence
-    // their language does translate, while these five translations sit unused.
+    // their language does translate, while this line's translations sit unused.
     expect(imageSearch.metadata).toEqual({ runningLine: "chat.tool.searchingImages" });
   });
 

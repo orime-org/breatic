@@ -5,7 +5,7 @@ description: Use before changing a TipTap / ProseMirror editor in packages/web â
 
 # TipTap, ProseMirror and BlockNote traps
 
-Each entry says when it breaks and what to do instead. Paths are relative to `packages/web/src/`. Versions referred to: `@tiptap/core` 3.31.4, `@blocknote/core` 0.56.0 (see `pnpm-workspace.yaml`).
+Each entry says when it breaks and what to do instead. Paths are relative to `packages/web/src/`. Versions referred to: `@tiptap/core` 3.31.4, `@blocknote/core` 0.58.0 (see `pnpm-workspace.yaml`).
 
 ## Reference chips and mention suggestions
 
@@ -15,7 +15,7 @@ Each entry says when it breaks and what to do instead. Paths are relative to `pa
 
 ### Chip whitespace and the cursor model
 
-**Every chip has a real U+0020 space on each side, and the cursor only rests on the side of an owned space away from its chip.** A caret next to an inline atom with no adjacent text node loses caret affinity at soft wraps, has no IME host, and the pointer mis-hits the gap; a real space fixes all three, where an `img` or zero-width-space anchor cannot. `features/reference-mention/reference-mention-whitespace.ts` holds the pure planners (`planWhitespaceInsertions` only adds, idempotently; neighbours share one space), and `reference-mention-caret.ts` wires them: arrows cross a chip and its spaces in one press (`findNextStoppable`, `isStoppable`; a shared space stops on the left only), `handleClick` snaps to the nearest stoppable position, and `normalizeSelection` catches programmatic landings.
+**Every chip has a real U+0020 space on each side, and the cursor only rests on the side of an owned space away from its chip.** A caret next to an inline atom with no adjacent text node loses caret affinity at soft wraps, has no IME host, and the pointer mis-hits the gap; a real space fixes all three, where an `img` or zero-width-space anchor cannot. `features/reference-mention/reference-mention-whitespace.ts` holds the pure planners (`planWhitespaceInsertions` only adds, idempotently; neighbours share one space), and `reference-mention-caret.ts` wires them: arrows cross a chip and its spaces in one press (`findNextStoppable`, `isStoppable`; a shared space stops only on the side before it in the text), `handleClick` snaps to the nearest stoppable position, and `normalizeSelection` catches programmatic landings.
 
 **Deletion follows the direction of the key and takes a chip with its owned spaces as one unit (`resolveDeletionUnit`).** With two chips sharing spaces, one shared space is absorbed and the cascade is judged on the merged run's ends, or a double space reaches the backend prompt. The node-selection delete branch runs before the modifier-key gate. Test any rule that depends on a neighbour being a chip with runs of two or more and with separated groups.
 
@@ -111,7 +111,7 @@ y-prosemirror hands the pre-edit selection over on `stack-item-popped`, which yj
 
 ### BlockNote keeps a collaborator's ids
 
-**`patches/@blocknote__core@0.56.0.patch` makes BlockNote's `UniqueID` leave the ids in a collaborator's change alone (y-sync meta with `isChangeOrigin` true and not an undo or redo), as Tiptap's own `UniqueID` does; local edits, undo, redo and redraws from Yjs still renew a repeated id.** Unpatched, a move that briefly holds a block twice gives the copy a new id on every receiving editor and not on the sender, and the ids drift apart. Test it with two real `Y.Doc`s (`spaces/document/__tests__/document-column-collab.test.ts`).
+**`patches/@blocknote__core@0.58.0.patch` makes BlockNote's `UniqueID` leave the ids in a collaborator's change alone (y-sync meta with `isChangeOrigin` true and not an undo or redo), as Tiptap's own `UniqueID` does; local edits, undo, redo and redraws from Yjs still renew a repeated id.** Unpatched, a move that briefly holds a block twice gives the copy a new id on every receiving editor and not on the sender, and the ids drift apart. Test it with two real `Y.Doc`s (`spaces/document/__tests__/document-column-collab.test.ts`).
 
 ## Drag and drop
 
@@ -139,7 +139,7 @@ y-prosemirror hands the pre-edit selection over on `stack-item-popped`, which yj
 
 ### Safari IME and position relative
 
-WebKit's contenteditable deletes an element that becomes empty during a composition when it has `position: relative`; BlockNote sets that on `.bn-block-group .bn-block-group > .bn-block-outer`, so only indented rows split into two while typing with an input method in Safari. Upstream does not fix it, and the document editor installs `prosemirror-safari-ime-span` once per editor through `spaces/document/document-safari-ime.ts`. Check: an IME oddity in Safari that affects only some rows? Look at which selector gives those elements `position: relative`.
+WebKit's contenteditable deletes an element that becomes empty during a composition when it has `position: relative`; BlockNote sets that on `.bn-block-group .bn-block-group .bn-block-outer`, so only indented rows split into two while typing with an input method in Safari. Upstream does not fix it, and the document editor installs `prosemirror-safari-ime-span` once per editor through `spaces/document/document-safari-ime.ts`. Check: an IME oddity in Safari that affects only some rows? Look at which selector gives those elements `position: relative`.
 
 ### Content inserted outside a paste keeps its block ids
 
@@ -147,7 +147,7 @@ WebKit's contenteditable deletes an element that becomes empty during a composit
 
 ### Moving a mounted editor moves its portal
 
-**When a mounted BlockNote editor is moved to another container, `editor.portalElement` moves with its surface.** `BlockNoteEditor.mount()` appends the portal to the parent only once, so after a Space switch the side-menu handles render outside the page with no error. `adoptDocumentEditor` (`spaces/document/document-editor-cache.ts`) moves both; after the first mount the container's children are `[surface, portal]`.
+**When a mounted BlockNote editor moves to another container, move its surface and never mount it again; the floating UI goes with the surface.** BlockNote portals the floating UI into the element wrapping the editor's DOM (`usePortalElement`), which sits inside the surface, so the surface has to be in its container before the first `mount()`. `adoptDocumentEditor` (`spaces/document/document-editor-cache.ts`) appends the surface, then mounts once.
 
 ### Hide a container, do not unmount it
 
@@ -161,7 +161,7 @@ WebKit's contenteditable deletes an element that becomes empty during a composit
 
 ### Document body CSS layer
 
-**Every `.doc-body` rule in `index.css` lives in `@layer components`, except the five `::selection` rules and the gap-cursor colour (`.doc-body .ProseMirror-gapcursor::after`).** Those face the unlayered stylesheet `@tiptap/core` injects into `<head>`, and a layered rule never beats an unlayered one (the gap cursor would stay a black line in dark mode). Two rules without `.doc-body` must sit in the same layer as the body rules, because the body's overrides of them depend on in-layer specificity and order: the collaborator selection band (`.collaboration-carets__selection:not(:has(.reference-mention))`) and the link panel's selection stand-in (`[data-show-selection]`). `spaces/document/__tests__/document-body-layer-css.test.ts` enforces the layering with postcss; it does not check properties shared with utility classes.
+**Every `.doc-body` rule in `index.css` lives in `@layer components`, except the aligned-line rules (`.doc-body [data-text-alignment=â€¦]`) in `@layer base`, and the five `::selection` rules and the gap-cursor colour (`.doc-body .ProseMirror-gapcursor::after`) outside every layer.** The aligned-line rules override BlockNote's `!important` ones, and among `!important` rules the earlier layer wins. The unlayered ones face the unlayered stylesheet `@tiptap/core` injects into `<head>`, and a layered rule never beats an unlayered one (the gap cursor would stay a black line in dark mode). Two rules without `.doc-body` must sit in the same layer as the body rules, because the body's overrides of them depend on in-layer specificity and order: the collaborator selection band (`.collaboration-carets__selection:not(:has(.reference-mention))`) and the link panel's selection stand-in (`[data-show-selection]`). `spaces/document/__tests__/document-body-layer-css.test.ts` enforces the layering with postcss; it does not check properties shared with utility classes.
 
 ## Tests and verification limits
 

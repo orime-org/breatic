@@ -12,6 +12,8 @@ import type { useTranslation } from '@web/i18n/use-translation';
 import { formatCredits, setLocale, t as sharedT } from '@breatic/shared';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import type { LocaleTag } from '@web/test-utils/locale-catalogs';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
+import { rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 /** A fake `t()` that interpolates `{name}` placeholders from a template map. */
 function fakeT(
@@ -80,6 +82,25 @@ describe('notificationHeadline', () => {
     expect(actorLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(projLink).toHaveAttribute('target', '_blank');
     expect(projLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  // A side class on an element with a direction of its own follows that direction: in Arabic the space went to the handle's far side.
+  it('keeps the space between a name and its handle on the row, not on the handle (inner#2466)', () => {
+    const n = makeNotification({ type: 'studio.invite_request', payload: { inviterUserId: 'u-bo', studioId: 's-design' } });
+    const resolved = {
+      users: { 'u-bo': { slug: 'bo-h', name: 'Bo', deleted: false } },
+      studios: { 's-design': { slug: 'design-team', name: 'Design Team', deleted: false } },
+      projects: {},
+    };
+    render(<MemoryRouter>{notificationHeadline(n, resolved, t)}</MemoryRouter>);
+
+    const link = screen.getByRole('link', { name: /Bo/ });
+    expect.soft(sidesTurnedByWords(link)).toEqual([]);
+    expect.soft(ownDirection(link, 'Bo').from).toBe('Bo');
+    const handle = [...link.querySelectorAll<HTMLElement>('[dir=\'ltr\']')].find((one) => one.textContent === '@bo-h');
+    expect(handle, 'the handle reads left to right').toBeDefined();
+    const spaced = rowBoxWith(handle!, /^(?:ms|ps|gap|gap-x)-/) ?? [...link.children].find((one) => rowBoxWith(one, /^(?:me|pe)-/) !== null);
+    expect(spaced, 'a space between the two').toBeDefined();
   });
 
   it('renders the studio entity link for a studio invite', () => {
@@ -296,6 +317,42 @@ describe('notificationHeadline', () => {
       completed: '{credits} 크레딧 환불이 완료되었습니다',
       rejected: '{credits} 크레딧 환불 신청이 승인되지 않았습니다',
     },
+    ru: {
+      completed: 'Возврат за кредиты завершен. Кредитов: {credits}',
+      rejected: 'Запрос на возврат за кредиты не одобрен. Кредитов: {credits}',
+    },
+    uk: {
+      completed: 'Повернення коштів завершено. Кредитів: {credits}',
+      rejected: 'Ваш запит на повернення коштів не схвалено. Кредитів: {credits}',
+    },
+    th: {
+      completed: 'คืนเงินค่า {credits} เครดิตให้คุณเรียบร้อยแล้ว',
+      rejected: 'คำขอคืนเงินค่า {credits} เครดิตของคุณไม่ได้รับอนุมัติ',
+    },
+    es: {
+      completed: 'Reembolso completado. Créditos: {credits}',
+      rejected: 'No se aprobó tu solicitud de reembolso. Créditos: {credits}',
+    },
+    'pt-BR': {
+      completed: 'Seu reembolso foi concluído. Créditos: {credits}',
+      rejected: 'Sua solicitação de reembolso não foi aprovada. Créditos: {credits}',
+    },
+    de: {
+      completed: 'Deine Erstattung für {credits} Credits ist abgeschlossen',
+      rejected: 'Dein Antrag auf Erstattung von {credits} Credits wurde nicht genehmigt',
+    },
+    fr: {
+      completed: 'Votre remboursement est terminé (crédits\u00a0: {credits})',
+      rejected: 'Votre demande de remboursement n’a pas été approuvée (crédits\u00a0: {credits})',
+    },
+    ar: {
+      completed: 'اكتمل استرداد قيمة {credits} من النقاط',
+      rejected: 'لم تتم الموافقة على طلب استرداد قيمة {credits} من النقاط',
+    },
+    tr: {
+      completed: '{credits} kredilik para iadeniz tamamlandı',
+      rejected: '{credits} kredilik para iadesi isteğiniz onaylanmadı',
+    },
   };
 
   /**
@@ -366,8 +423,8 @@ describe('notificationHeadline', () => {
 
   // inner#1410 v9 §8: `credit.refund_restored`, key
   // `notifications.headline.creditRefundRestored`. The design fixes the en and
-  // zh-CN sentences; zh-TW, ja and ko follow the same structure, so for those
-  // three this asserts the slot, the formatted amount and that the locale has
+  // zh-CN sentences; the others follow the same structure, so for those this
+  // asserts the slot, the formatted amount and that the locale has
   // its own sentence rather than English.
   describe('credit.refund_restored in every shipped language', () => {
     const KEY = 'notifications.headline.creditRefundRestored';
@@ -471,5 +528,44 @@ describe('a membership notice names the tier as the membership page does (inner#
     } finally {
       setLocale('en');
     }
+  });
+});
+
+describe('the names in a notice', () => {
+  it.each([
+    [
+      'a person and a Project',
+      { type: 'access.role_upgrade_request', projectId: 'p', payload: { requesterUserId: 'u', projectId: 'p' } },
+      ['ليلى', 'فيلم الميناء'],
+    ],
+    [
+      'a person and a Space',
+      { type: 'annotation.mention', payload: { fromUserId: 'u', space: { name: 'لوحة القصة' }, target: { surface: 'canvas' } } },
+      ['ليلى', 'لوحة القصة'],
+    ],
+  ] as const)('are set apart from the words around them: %s (inner#2466)', (_, over, names) => {
+    const resolved = {
+      users: { u: { slug: 'layla', name: 'ليلى', deleted: true } },
+      studios: {},
+      projects: { p: { slug: 'harbour', name: 'فيلم الميناء', deleted: false } },
+    };
+    const { container } = render(<MemoryRouter>{notificationHeadline(makeNotification(over), resolved, sharedT)}</MemoryRouter>);
+    for (const name of names) expect(container).toHaveTextContent(name);
+    expect(setApart(container)).toEqual(names);
+  });
+});
+
+describe('the handle in a notice', () => {
+  it('is written left to right with its @ at the front (inner#2466)', () => {
+    const resolved = {
+      users: { u: { slug: 'layla', name: 'ليلى', deleted: false } },
+      studios: {},
+      projects: { p: { slug: 'harbour', name: 'فيلم الميناء', deleted: false } },
+    };
+    const notice = makeNotification({ type: 'access.role_upgrade_request', projectId: 'p', payload: { requesterUserId: 'u', projectId: 'p' } });
+    const { container } = render(<MemoryRouter>{notificationHeadline(notice, resolved, sharedT)}</MemoryRouter>);
+    expect([...container.querySelectorAll('[dir="ltr"]')].map((one) => one.textContent)).toEqual(['@layla']);
+    // The name beside it keeps its own direction.
+    expect(setApart(container)).toEqual(expect.arrayContaining(['ليلى', 'فيلم الميناء']));
   });
 });

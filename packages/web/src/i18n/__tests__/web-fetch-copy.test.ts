@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The copy `web_fetch` puts on screen, in all five locales (inner#1664).
+ * The copy `web_fetch` puts on screen, in every locale (inner#1664).
  *
  * The running line is an ICU plural over `count`: 0 is a sentence naming no
  * site (the arguments have not arrived), 1 names the site by `{host}`, and
- * more say how many pages with `#`. Chinese, Japanese and Korean have no
+ * more say how many pages with `#`. Chinese, Japanese, Korean and Thai have no
  * `one` plural category, so a count of 1 there is only told apart by an
  * exact branch; the checks below ask what each locale renders, not which
  * branch name it used.
@@ -49,8 +49,8 @@ describe('the reading-pages line', () => {
     expect(message as string).toMatch(/\{\s*count\s*,\s*plural\s*,/);
     expect(message as string).toMatch(/=0\s*\{/);
     expect(message as string).toMatch(/\bother\s*\{[^{}]*#/);
-    // English selects `one` for 1; the other four select `other` unless an
-    // exact `=1` branch catches it first.
+    // Chinese, Japanese, Korean and Thai select `other` for 1 unless an exact
+    // `=1` branch catches it first; the rest select `one`.
     expect(message as string).toMatch(/(\bone|=1)\s*\{[^{}]*\{host\}/);
   });
 

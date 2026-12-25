@@ -922,6 +922,31 @@ describe("section 7: lifecycle hooks (design 4.3)", () => {
     expect(rec(CV)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
   });
 
+  it("L-01e leaves a document whose Arabic line is aligned right as it was stored, so opening it is no edit (inner#2466)", async () => {
+    await boot();
+    collabRedis.set.mockImplementation(async () => "OK");
+    const src = rightAlignedArabicDoc();
+    (documentBodyFragment(src).get(0) as Y.XmlElement).delete(1, 1);
+    const doc = stored(DOC, src);
+    const before = Buffer.from(Y.encodeStateAsUpdate(doc));
+    await runLoadHook(doc);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(Buffer.from(Y.encodeStateAsUpdate(doc)).equals(before)).toBe(true);
+    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
+  });
+
+  it("L-01f converts a stored table and keeps every line's own alignment, a right-aligned Arabic one's too (inner#2466)", async () => {
+    await boot();
+    collabRedis.set.mockImplementation(async () => "OK");
+    const doc = stored(DOC, rightAlignedArabicDoc());
+    await runLoadHook(doc);
+    expect(logger.error).not.toHaveBeenCalled();
+    const lines = [...documentBodyFragment(doc).createTreeWalker((node) => node instanceof Y.XmlElement && node.nodeName === "paragraph")] as Y.XmlElement[];
+    // The paragraph, and the line of the table converted in the same load.
+    expect(lines.map((line) => line.getAttribute("textAlignment"))).toEqual(["right", "right"]);
+    expect([...doc.share.keys()].filter((root) => root !== "content")).toEqual([]);
+  });
+
   it("L-02 afterLoadDocument installs both transaction listeners; after afterUnloadDocument a transaction measures nothing and does not throw", async () => {
     await boot();
     const doc = stored(CV);
@@ -1568,6 +1593,31 @@ function storedTableDoc(): Y.Doc {
   const group = new Y.XmlElement("blockGroup");
   group.insert(0, [container]);
   documentBodyFragment(doc).insert(0, [group]);
+  return doc;
+}
+
+/**
+ * An Arabic paragraph aligned right, and a stored table (pre inner#1619) whose cell is.
+ * @returns The document.
+ */
+function rightAlignedArabicDoc(): Y.Doc {
+  const doc = storedTableDoc();
+  const group = documentBodyFragment(doc).get(0) as Y.XmlElement;
+  const cell = (((group.get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement;
+  cell.setAttribute("textAlignment", "right");
+  (cell.get(0) as Y.XmlElement).delete(0, 1);
+  const inCell = new Y.XmlText();
+  inCell.insert(0, "خلية");
+  (cell.get(0) as Y.XmlElement).insert(0, [inCell]);
+  const container = new Y.XmlElement("blockContainer");
+  container.setAttribute("id", "b0");
+  const paragraph = new Y.XmlElement("paragraph");
+  paragraph.setAttribute("textAlignment", "right");
+  const text = new Y.XmlText();
+  text.insert(0, "مرحبا");
+  paragraph.insert(0, [text]);
+  container.insert(0, [paragraph]);
+  group.insert(0, [container]);
   return doc;
 }
 

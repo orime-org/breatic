@@ -202,7 +202,7 @@ const agentConfigSchema = z.object({
    * reads it from `GET /chat/stream-config`.
    */
   attachment_max_items: z.number().int().positive().default(10),
-  product_guide_max_chars_per_call: z.number().int().positive().default(48000),
+  product_guide_max_chars_per_call: z.number().int().positive().default(54000),
   /**
    * How long everything one request to read Spaces reads may be, in
    * characters, all its Spaces together (inner#2258). The browser cuts what

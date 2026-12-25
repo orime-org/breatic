@@ -14,6 +14,7 @@ import {
 } from '@web/components/ui/alert-dialog';
 import { useAccountState } from '@web/data/session/account-switch';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { reloadForUpdate, useUpdatePending } from '@web/stores/reload-for-update';
 
 /**
@@ -56,7 +57,7 @@ export function AccountSwitchDialog(): React.JSX.Element | null {
               an address of any length breaks inside the dialog, and Japanese and
               Korean break between phrases. */}
           <AlertDialogDescription className='text-balance wrap-anywhere [word-break:auto-phrase] [&:lang(ko)]:break-keep'>
-            {state.kind === 'switched' ? t(`${key}.description`, { email: state.email }) : t(`${key}.description`)}
+            {state.kind === 'switched' ? withNames(t, `${key}.description`, { email: state.email }) : t(`${key}.description`)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

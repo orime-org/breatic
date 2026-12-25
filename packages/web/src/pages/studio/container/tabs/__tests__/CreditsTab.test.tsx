@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import type { StudioCreditsView } from '@breatic/shared';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const fetchStudioCredits = vi.fn();
 vi.mock('@web/data/api/credits', () => ({
@@ -116,6 +117,14 @@ describe('CreditsTab', () => {
     expect(row).toHaveTextContent('夏季广告片');
     expect(row).toHaveTextContent('seedance-1.5-pro');
     expect(row).toHaveTextContent('-42.5');
+  });
+
+  it('starts the buyer, who spent and the Project on the side of what stands beside them (inner#2466)', async () => {
+    fetchStudioCredits.mockResolvedValue(credits());
+    renderTab(<CreditsTab slug='acme' />);
+
+    expectOnNeighboursSide(await screen.findByTestId('studio-lot-lot-1'), '张伟');
+    for (const name of ['李静', '夏季广告片']) expectOnNeighboursSide(screen.getByTestId('studio-ledger-e1'), name);
   });
 
   it('一分都没有时说清是没指定，不是空表格', async () => {

@@ -17,7 +17,7 @@ import * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import type { MiniToolAnalysisRecord, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
@@ -85,6 +85,14 @@ describe('one dialogue row (tools design §2 item 3)', () => {
     const line = screen.getByTestId(`video-dialogue-${ROW}`);
     for (const part of [`video-person-${ROW}`, `video-audio-${ROW}`, `video-start-${ROW}`]) expect(line.contains(screen.getByTestId(part)), part).toBe(true);
     expect(screen.getByTestId(`video-start-${ROW}`)).toHaveValue('0');
+  });
+
+  it.each([['zh-CN', '秒'], ['ru', 'с']])('writes the unit %s uses after the start time (inner#2466)', (locale, unit) => {
+    setLocale(locale);
+    mount(draftWith([fresh]));
+    const line = within(screen.getByTestId(`video-dialogue-${ROW}`));
+    expect(line.getByText(unit)).toBeInTheDocument();
+    expect(line.queryByText('s')).toBeNull();
   });
 
   it.each(['-1', 'abc', 'Infinity'])('keeps the start time %s visible, marks it invalid and commits nothing', (text) => {
@@ -159,7 +167,7 @@ describe('the person choice shows faces and lines up its names', () => {
     expect([...trigger.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([face('person-b')]);
     const name = within(trigger).getByText('Person 2').closest('.truncate')!;
     expect(name.classList.contains('flex-1')).toBe(true);
-    expect(name.classList.contains('text-left')).toBe(true);
+    expect(name.classList.contains('text-start')).toBe(true);
   });
 
   it('draws an unchosen person muted, as the unchosen audio beside it', () => {

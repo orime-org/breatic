@@ -10,8 +10,10 @@
 import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setLocale } from '@breatic/shared';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
+import { setApart } from '@web/test-utils/own-direction';
 import { VideoToolControls } from '../video/VideoToolControls';
 
 const CURRENT = '60000000-0000-4000-8000-000000000001'; const PICKED = '60000000-0000-4000-8000-000000000002';
@@ -52,6 +54,27 @@ describe('the transitions panel\'s clips', () => {
     mount();
     const box = screen.getAllByTestId('video-timeline-clip-summary')[0]!.firstElementChild!;
     for (const name of ['h-8', 'w-14']) expect(box.classList.contains(name), name).toBe(true);
+  });
+
+  it('sets each clip\'s length apart with its unit (inner#2466)', () => {
+    const grid = { fps: { numerator: 30, denominator: 1 }, frameCount: 180 };
+    mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
+    // A name beside it may be set apart too; the length is the last part of its row.
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['6.00 s', '5.00 s']);
+  });
+
+  it('writes each clip\'s length as German does (inner#2466)', () => {
+    setLocale('de');
+    const grid = { fps: { numerator: 24, denominator: 1 }, frameCount: 180 };
+    mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['7,50\u00a0s', '6,25\u00a0s']);
+  });
+
+  it.each([['zh-CN', ['6.00 秒', '5.00 秒']], ['ru', ['6,00\u00a0с', '5,00\u00a0с']]])('writes each clip\'s length with the unit %s uses (inner#2466)', (locale, lengths) => {
+    setLocale(locale);
+    const grid = { fps: { numerator: 30, denominator: 1 }, frameCount: 180 };
+    mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(lengths);
   });
 
   it('names the picked video in its row and not in the slot', () => {

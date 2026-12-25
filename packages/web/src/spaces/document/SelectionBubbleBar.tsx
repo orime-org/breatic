@@ -25,7 +25,8 @@
  *   anything smaller to one of its own two ends — see {@link pickAnchorLine}.
  * - **The alignment.** `'top-start'`, because floating-ui only aligns to an
  *   edge when the placement carries `-start` or `-end` (`@floating-ui/core`
- *   `:49-51`) and the ruling asks for the bar's left edge on the selection's.
+ *   `:49-51`) and the ruling asks for the bar's left edge on the selection's
+ *   (the right ones right to left).
  * - **Which box decides "it does not fit".** The body's own visible area,
  *   named explicitly. `flip`'s default is the clipping ancestors (floating-ui
  *   `detectOverflow`) — measured 2026-08-22 those come out identical to the
@@ -59,6 +60,7 @@
 import * as React from 'react';
 import { posToDOMRect } from '@tiptap/core';
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import {
   domElementOf,
   viewOf,
@@ -163,7 +165,7 @@ interface BubbleGroup {
  * The controls this carrier shows, in six groups split by five separators:
  * block type | alignment | bold italic strike underline | link inline-code
  * colour | add to Agent, AI | comment (user 2026-11-08: comment stands alone
- * at the far right, and the two that hand the words to a model sit together).
+ * at the far end, and the two that hand the words to a model sit together).
  *
  * Four groups hold a slot that opens a menu on hover; the three block commands
  * that used to sit flat in the first group live inside the block type menu,
@@ -296,14 +298,14 @@ function selectionBox(view: EditorView): DOMRect {
  * anchor says the same thing in a form flip can see, and it says it on both
  * sides at once, so the gap comes out right whichever way the bar ends up.
  *
- * Zero width is not a shortcut: under `top-start` the floating x works out to
- * the reference's own left edge — the width terms cancel
- * (`@floating-ui/core@1.8.0` `computeCoordsFromPlacement`) — so a right edge
- * would change no position. It would change one other thing: `flip` compares
+ * Zero width is not a shortcut: under `top-start` the floating x works out from
+ * one edge of the reference — its left one, its right one right to left; the
+ * width terms cancel (`@floating-ui/core@1.8.0` `computeCoordsFromPlacement`)
+ * — so the caller gives that edge and the other would change no position. It would change one other thing: `flip` compares
  * reference and floating widths when picking which side to try first. `shift`
  * reads neither — it only clamps the floating element, and its implementation
  * never touches `rects.reference`.
- * @param left - Left edge of the selection, in viewport coordinates.
+ * @param left - The edge of the selection the bar lines up by, in viewport coordinates.
  * @param line - The anchored line's vertical extent, in viewport coordinates.
  * @param line.top - Its top edge.
  * @param line.bottom - Its bottom edge.
@@ -372,7 +374,7 @@ export function pinnedScreenPoint(
  * Where the bar's anchor sits, as one rectangle.
  *
  * Exported because this is the whole anchoring decision in one place: which
- * line the bar hangs against, where its left edge goes, and the gap above it.
+ * line the bar hangs against, where the edge it lines up by goes, and the gap above it.
  * Tests call it rather than reaching into whatever positions the bar, so
  * changing the positioning engine does not take the anchoring coverage with it.
  * @param view - The editor view to measure against.
@@ -391,12 +393,14 @@ export function bubbleAnchorRect(
   if (pinned) return anchorRect(pinned.x, { top: pinned.y, bottom: pinned.y });
   // The two axes come from different places, and they have to. Vertically the
   // bar belongs to ONE line — the anchor. Horizontally the ruling asks for the
-  // selection's left edge, which is the left of the box it occupies: the
+  // selection's left edge (its right one where the page runs right to left),
+  // which is an edge of the box it occupies: the
   // anchor's own x is no such thing, and neither is `posToDOMRect`, which
   // samples only the two endpoints and so misses the block edge a middle line
   // starts at.
   const line = pickAnchorLine(view, viewportBox);
-  return anchorRect(selectionBox(view).left, line);
+  const box = selectionBox(view);
+  return anchorRect(runsRightToLeft(view.dom) ? box.right : box.left, line);
 }
 
 /**

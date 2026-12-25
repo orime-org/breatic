@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * English is bundled into the entry; zh-CN, zh-TW, ja and ko are downloaded as
- * their own chunks at startup or on a switch (breatic#1374).
+ * English is bundled into the entry; every other language is downloaded as
+ * its own chunk at startup or on a switch (breatic#1374).
  *
  * Each case starts from a fresh module registry, so `@breatic/shared`, the
  * bootstrap module and the mocked chunks are imported together and share one
@@ -18,8 +18,13 @@ import type * as SharedModule from '@breatic/shared';
 import en from '@locales/en.json';
 import type * as BootstrapModule from '@web/i18n/locale-bootstrap';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 
-const h = vi.hoisted(() => ({ captureException: vi.fn() }));
+const h = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  /** The locales a case has written right to left, whichever the list says are. */
+  rightToLeft: new Set<string>(),
+}));
 
 vi.mock('@sentry/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/react')>()),
@@ -27,7 +32,7 @@ vi.mock('@sentry/react', async (importOriginal) => ({
 }));
 
 /** The locales downloaded as chunks of their own. */
-const DOWNLOADED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
+const DOWNLOADED = INTERFACE_LOCALE_CODES.filter((code) => code !== 'en');
 
 /** What a chunk download waits on before it hands its catalog over. */
 type ChunkWait = () => Promise<void>;
@@ -82,6 +87,11 @@ beforeEach(async () => {
       return { ...(await importOriginal<Record<string, unknown>>()) };
     });
   }
+  vi.doMock('@breatic/shared', async (importOriginal) => ({
+    ...(await importOriginal<Shared>()),
+    directionOf: (locale: string) => (h.rightToLeft.has(locale) ? 'rtl' : 'ltr'),
+  }));
+  h.rightToLeft.clear();
   h.captureException.mockClear();
   window.localStorage.clear();
   shared = await import('@breatic/shared');
@@ -126,6 +136,86 @@ describe('bootstrapLocale', () => {
       expect.anything(),
       expect.objectContaining({ tags: expect.objectContaining({ error_boundary: 'locale-chunk' }) }),
     );
+  });
+});
+
+// inner#2466 design 3.3: a first visit opens in the first language the browser
+// lists that the interface has, matched as the server matches Accept-Language.
+describe('the language of a first visit', () => {
+  /**
+   * Make the browser prefer these languages.
+   * @param languages - What `navigator.languages` reports, most wanted first.
+   */
+  function browserPrefers(languages: readonly string[]): void {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('offers the interface languages, in their order', () => {
+    expect(boot.getSupportedLocales()).toEqual(shared.INTERFACE_LOCALE_CODES);
+  });
+
+  it.each([
+    ['ko-KR', 'ko'],
+    ['ja-JP', 'ja'],
+    ['en-GB', 'en'],
+    ['zh-HK', 'zh-TW'],
+    ['zh-MO', 'zh-TW'],
+    ['zh-Hant', 'zh-TW'],
+    ['zh-Hant-HK', 'zh-TW'],
+    ['zh-Hans-HK', 'zh-CN'],
+    ['zh', 'zh-CN'],
+    ['KO', 'ko'],
+    ['ZH-tw', 'zh-TW'],
+    ['ru-RU', 'ru'],
+    ['uk-UA', 'uk'],
+    ['th-TH', 'th'],
+    ['es-MX', 'es'],
+    ['pt-PT', 'pt-BR'],
+    ['de-AT', 'de'],
+    ['fr-CA', 'fr'],
+    ['ar-EG', 'ar'],
+    ['tr-TR', 'tr'],
+  ])('opens for a browser set to %s in %s', async (preferred, locale) => {
+    browserPrefers([preferred]);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe(locale);
+  });
+
+  it.each([
+    [['ko-KR', 'ja', 'en'], 'ko'],
+    [['zh-Hant', 'zh-CN'], 'zh-TW'],
+    [['nl', 'sv-SE', 'ja-JP', 'en'], 'ja'],
+    // Konkani is not Korean.
+    [['kok-IN', 'ja'], 'ja'],
+  ])('walks %j in order and opens in %s', async (preferred, locale) => {
+    browserPrefers(preferred);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe(locale);
+  });
+
+  it('opens in English when no preferred language is an interface language', async () => {
+    browserPrefers(['nl', 'kok', '']);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe('en');
+  });
+
+  it('opens in the stored choice whatever the browser prefers', async () => {
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    browserPrefers(['ko-KR', 'ko']);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe('ja');
   });
 });
 
@@ -202,7 +292,7 @@ describe('changeLocale', () => {
 declare const __EVERY_LOCALE_MESSAGES__: Record<string, unknown>;
 
 describe('__EVERY_LOCALE_MESSAGES__', () => {
-  it('holds the reference wording of all five locales, as each locale file writes it', () => {
+  it('holds the reference wording of every locale, as each locale file writes it', () => {
     const expected = Object.fromEntries(
       LOCALE_CATALOGS.map(([tag, catalog]) => [
         tag,
@@ -222,7 +312,7 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
     document.documentElement.lang = 'xx';
   });
 
-  it.each(['en', 'ja', 'ko', 'zh-CN', 'zh-TW'] as const)('LB-01 bootstrap declares the stored locale %s on <html>', async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('LB-01 bootstrap declares the stored locale %s on <html>', async (locale) => {
     window.localStorage.setItem(STORAGE_KEY, locale);
 
     await boot.bootstrapLocale();
@@ -259,7 +349,7 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
   it('LB-05 an unsupported locale leaves the page language alone', async () => {
     await boot.bootstrapLocale();
 
-    await expect(boot.changeLocale('fr' as never)).resolves.toBe('failed');
+    await expect(boot.changeLocale('nl' as never)).resolves.toBe('failed');
 
     expect(document.documentElement.lang).toBe('en');
   });
@@ -274,5 +364,101 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
 
     await expect(first).resolves.toBe('superseded');
     expect(document.documentElement.lang).toBe('en');
+  });
+});
+
+// inner#2466 design 5.1: the page declares its text direction with its
+// language, or an Arabic interface lays out left to right. `<html>` starts
+// each case on a value neither direction has, as above.
+describe('the page direction', () => {
+  beforeEach(() => {
+    document.documentElement.lang = 'xx';
+    document.documentElement.setAttribute('dir', 'xx');
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('dir');
+  });
+
+  /**
+   * What the page declares about its text.
+   * @returns The language and the direction on `<html>`.
+   */
+  function declared(): readonly [string | null, string | null] {
+    return [document.documentElement.getAttribute('lang'), document.documentElement.getAttribute('dir')];
+  }
+
+  it.each([
+    ['ja', 'rtl'],
+    ['ko', 'ltr'],
+  ] as const)('startup in %s declares %s', async (locale, dir) => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, locale);
+
+    await boot.bootstrapLocale();
+
+    expect(declared()).toEqual([locale, dir]);
+  });
+
+  it('startup declares left to right when a right-to-left language fails to download', async () => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    failChunk('ja', new Error('chunk download failed'));
+
+    await boot.bootstrapLocale();
+
+    expect(declared()).toEqual(['en', 'ltr']);
+  });
+
+  it('every switch turns the page over, to right to left and back', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    expect(declared()).toEqual(['en', 'ltr']);
+
+    await expect(boot.changeLocale('ja')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ja', 'rtl']);
+
+    await expect(boot.changeLocale('ko')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ko', 'ltr']);
+
+    await expect(boot.changeLocale('ja')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('the page keeps its direction until the new language has downloaded', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    const ja = hold('ja');
+
+    const switching = boot.changeLocale('ja');
+    expect(declared()).toEqual(['en', 'ltr']);
+
+    ja.open();
+    await switching;
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('a switch that fails leaves the page right to left', async () => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    await boot.bootstrapLocale();
+    failChunk('ko', new Error('chunk download failed'));
+
+    await expect(boot.changeLocale('ko')).resolves.toBe('failed');
+
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('a switch superseded by a later one leaves the later direction', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    const ja = hold('ja');
+
+    const first = boot.changeLocale('ja');
+    await expect(boot.changeLocale('ko')).resolves.toBe('switched');
+    ja.open();
+
+    await expect(first).resolves.toBe('superseded');
+    expect(declared()).toEqual(['ko', 'ltr']);
   });
 });

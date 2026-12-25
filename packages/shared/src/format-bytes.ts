@@ -11,6 +11,8 @@
  * binary, and the browser and the server must print it alike.
  */
 
+import { isolate } from "@shared/i18n/text-direction.js";
+
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
 
 /**
@@ -19,11 +21,13 @@ const UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
  * Binary units and not decimal ones, because the configured values are
  * binary: `5 GiB` in the file is `5 * 1024³`, and calling that "5.4 GB" would
  * print a number nobody wrote. A whole value stays whole (`200 GiB`); a
- * measured one, which usage always is, keeps one decimal (`38.4 GiB`).
+ * measured one, which usage always is, keeps one decimal (`38.4 GiB`, in
+ * German `38,4 GiB`).
  * @param bytes - A non-negative byte count.
+ * @param locale - The language it is read in.
  * @returns The count with its unit, for example `200 GiB` or `38.4 GiB`.
  */
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale: string): string {
   let index = 0;
   let value = bytes;
   while (value >= 1024 && index < UNITS.length - 1) {
@@ -41,5 +45,6 @@ export function formatBytes(bytes: number): string {
     shown = 1;
     index += 1;
   }
-  return `${shown} ${UNITS[index]}`;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(shown);
+  return isolate(`${number} ${UNITS[index]}`, locale);
 }

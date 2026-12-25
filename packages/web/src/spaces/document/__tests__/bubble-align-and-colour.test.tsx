@@ -143,7 +143,7 @@ describe('the alignment slot, wired', () => {
 
     await press('doc-bubble-align-item-left');
 
-    expect(blocks(editor)[0]?.props['textAlignment']).toBe('left');
+    expect(blocks(editor)[0]?.props['textAlignment']).toBe('screen-left');
   });
 
   it('draws the row the selection is on, not always the left one', async () => {

@@ -6,11 +6,17 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { TitleEditable } from '@web/pages/project/chrome/top-bar/TitleEditable';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('TitleEditable', () => {
   it('renders the title in static mode by default', () => {
     render(<TitleEditable maxLength={255} value='My project' onChange={vi.fn()} />);
     expect(screen.getByTestId('title-display')).toHaveTextContent('My project');
+  });
+
+  it.each([true, false])('reads the title in the direction of its own words (editable: %s, inner#2466)', (editable) => {
+    const { container } = render(<TitleEditable maxLength={255} value='فيلم الميناء' onChange={vi.fn()} editable={editable} />);
+    expect(ownDirection(container, 'فيلم الميناء')).toEqual({ dir: 'auto', from: 'فيلم الميناء' });
   });
 
   it('double-click enters edit mode when editable (default)', async () => {

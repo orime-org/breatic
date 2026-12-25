@@ -1,6 +1,8 @@
 import * as React from 'react';
+import { useDirection } from '@radix-ui/react-direction';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -39,10 +41,12 @@ const TooltipContent = React.forwardRef<
     /** Render through Tooltip.Portal (to body). Default false = inline. */
     portal?: boolean;
   }
->(({ className, sideOffset = 4, portal = false, ...props }, ref) => {
+>(({ className, side, sideOffset = 4, portal = false, ...props }, ref) => {
   const content = (
     <TooltipPrimitive.Content
+      dir={useDirection()}
       ref={ref}
+      side={useReadingSide(side)}
       sideOffset={sideOffset}
       className={cn(
         'z-50 overflow-hidden rounded-sm bg-primary px-3 py-1.5 text-xs text-primary-foreground',

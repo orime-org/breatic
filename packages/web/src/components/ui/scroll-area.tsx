@@ -1,6 +1,7 @@
 import * as React from 'react';
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -285,6 +286,10 @@ const ScrollBar = React.forwardRef<
     // whose model is jump-to-point in screen space and which writes body and
     // viewport styles behind this component's back.
     e.stopPropagation();
+    // Where `scrollLeft` stands with the thumb at the rail's left end: 0, or
+    // the whole travel below 0 where the scroller runs right to left.
+    const leftEnd = (maxScroll: number): number =>
+      runsRightToLeft(viewport) ? 0 - maxScroll : 0;
     // Input-state contract (user-ratified 2026-07-15): interacting with a
     // scrollbar must never move focus, collapse a selection, or interrupt an
     // IME composition — exactly like a native scrollbar. Cancelling the
@@ -334,7 +339,7 @@ const ScrollBar = React.forwardRef<
     const setScroll = (next: number, maxScroll: number): void => {
       const clamped = Math.max(0, Math.min(maxScroll, next));
       if (vertical) viewport.scrollTop = clamped;
-      else viewport.scrollLeft = clamped;
+      else viewport.scrollLeft = leftEnd(maxScroll) + clamped;
     };
     const pointer = vertical ? e.clientY : e.clientX;
     const thumbRect = thumb.getBoundingClientRect();
@@ -360,7 +365,7 @@ const ScrollBar = React.forwardRef<
     const start = geometry();
     const grab =
       (pointer - start.railStart) / start.scale -
-      (vertical ? viewport.scrollTop : viewport.scrollLeft) / start.ratio;
+      (vertical ? viewport.scrollTop : viewport.scrollLeft - leftEnd(start.maxScroll)) / start.ratio;
     /**
      * Puts the thumb where the pointer is holding it, against today's geometry.
      * @param screenPos - The pointer's position on this axis, in screen px.

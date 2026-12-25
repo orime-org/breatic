@@ -20,6 +20,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
+import { setLocale } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 
 /**
@@ -140,6 +141,18 @@ describe('StudioAvatar — initials fallback', () => {
       />,
     );
     expect(screen.getByText(artist)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['tr', 'istanbul', 'İ'],
+    ['tr', 'ısparta', 'I'],
+    ['en', 'istanbul', 'I'],
+  ])('upper-cases the initial as the interface language %s does: %s', (locale, name, initial) => {
+    setLocale(locale);
+    render(
+      <StudioAvatar name={name} type='personal' avatarUrl={null} size='md' data-testid='avatar' />,
+    );
+    expect(screen.getByTestId('avatar').textContent).toBe(initial);
   });
 
   it('skips leading whitespace', () => {

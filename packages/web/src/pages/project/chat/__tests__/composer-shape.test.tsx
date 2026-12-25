@@ -16,6 +16,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
+import { ownDirection } from '@web/test-utils/own-direction';
 import type { TrayItem } from '@web/stores/chat-attachments';
 
 /** What the composer needs to render at all. */
@@ -126,6 +127,14 @@ describe('the box the user types in', () => {
 
     expect(written.every((top) => top === 120)).toBe(true);
     expect(box.querySelectorAll('p')).toHaveLength(3);
+  });
+});
+
+describe('the direction of what the user types (inner#2466)', () => {
+  it('follows each paragraph', () => {
+    render(<ChatComposer {...BASICS} draft={'اكتب مشهدا\nin a harbour'} />);
+    const box = screen.getByTestId('chat-composer-box');
+    for (const line of ['اكتب مشهدا', 'in a harbour']) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
   });
 });
 

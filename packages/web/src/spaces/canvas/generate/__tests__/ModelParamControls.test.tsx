@@ -5,7 +5,7 @@
  * The controls only one model has, as a params popover draws them (#2156).
  */
 
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -403,6 +403,12 @@ describe('a range shown as a percentage', () => {
     );
     expect(screen.getByTestId('generate-param-strength-value')).toHaveTextContent('55%');
   });
+
+  it.each([['tr', '%85'], ['de', '85 %']])('writes it as %s writes a percentage (inner#2466)', (locale, text) => {
+    setLocale(locale);
+    render(<ModelParamControls mode='enhance' model={enhance} controls={controls} value={{ strength: 0.85 }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-param-strength-value').textContent!.replace(/[\u00a0\u202f]/u, ' ')).toBe(text);
+  });
 });
 
 // inner#2370: Suno's title, style and vocal gender belong to composing from the user's own lyrics.
@@ -446,4 +452,16 @@ describe('a range around zero, and a factor', () => {
     );
     expect(screen.getByTestId('generate-param-upscale_factor-value')).toHaveTextContent('2.5x');
   });
+});
+
+// inner#2466: an integer box wrote an Arabic keyboard's digits as words, which its rule then refused.
+it('writes an integer typed with an Arabic keyboard\'s digits as that number', () => {
+  const onChange = vi.fn();
+  render(
+    <TooltipProvider>
+      <ModelParamControls model={model({ seed: { description: '', default: null, type: 'integer', fill: 'panel' } })} mode='' value={{ seed: null }} onChange={onChange} controls={[{ kind: 'integer', name: 'seed' }]} />
+    </TooltipProvider>,
+  );
+  fireEvent.change(screen.getByTestId('generate-param-seed-input'), { target: { value: '٤٢' } });
+  expect(onChange).toHaveBeenLastCalledWith({ seed: 42 });
 });

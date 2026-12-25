@@ -1171,8 +1171,8 @@ function ProjectWorkspace({
                       <div className='relative flex flex-1 flex-col overflow-hidden'>
                         <FollowBar spaceType={activeSpace?.type ?? null} />
                         <div className='relative min-h-0 flex-1'>
-                          {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
-                          <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
+                          {/* The desktop Downloads panel's default place: past the canvas's floating menu (52px at --space-5). */}
+                          <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'inset-s-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
                           {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}

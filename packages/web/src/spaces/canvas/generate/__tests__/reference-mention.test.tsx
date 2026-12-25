@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import type * as React from 'react';
 import { Editor } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
@@ -14,6 +14,7 @@ import { EditorContent, ReactRenderer, useEditor } from '@tiptap/react';
 import { SuggestionPluginKey } from '@tiptap/suggestion';
 import * as Y from 'yjs';
 
+import { setLocale } from '@breatic/shared';
 import {
   MENTION_KIND_ATTR,
   MENTION_THUMBNAIL_ATTR,
@@ -32,6 +33,9 @@ import {
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { resetPreviewRecords } from '@web/lib/preview-src';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 /**
  * Mounts a bare editor carrying the ReferenceMention extension configured with
@@ -146,6 +150,17 @@ describe('ReferenceMention — @ suggestion wiring', () => {
       }) => { refId: string }[]
     )({ query: '' });
     expect(items.map((i) => i.refId)).toEqual(['e1', 'e2']);
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', (locale, typed, found) => {
+    setLocale(locale);
+    const pool = CASE_NAMES.map((name) => ({ refId: name, sourceNodeId: name, sourceNodeType: 'text', sourceNodeName: name }));
+    const suggestion = makeReferenceSuggestion({
+      getPool: () => pool as unknown as ReferenceRailItem[],
+      emptyLabel: 'No references',
+    });
+    const items = (suggestion.items as unknown as (input: { query: string }) => ReferenceRailItem[])({ query: typed });
+    expect(items.map((i) => i.refId)).toEqual(found);
   });
 
   // t2i ignores source images, so the `@` picker must not offer image refs
@@ -1222,37 +1237,38 @@ describe('ReferenceMention chip — the thumbnail shows the stored preview (inne
     resetPreviewRecords();
   });
 
+  const stored =
+    'https://resource-dev.breatic.cc/image/2026-09-30/1_18f58aed-b802-4243-a8ea-02d377de9679.png';
+  /**
+   * Mounts the editor under EditorContent, which is what renders the chip's NodeView.
+   * @returns The editor host.
+   */
+  function Host(): React.JSX.Element {
+    const e = useEditor({
+      extensions: [Document, Paragraph, Text, ReferenceMention],
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              referenceMentionContent({
+                refId: 'a->me',
+                sourceNodeId: 'a',
+                sourceNodeType: 'image',
+                sourceNodeName: 'Hero',
+                thumbnail: stored,
+              }),
+            ],
+          },
+        ],
+      },
+      immediatelyRender: true,
+    });
+    return <EditorContent editor={e} />;
+  }
+
   it('a stored image chip renders its preview address in the chip thumbnail', async () => {
-    const stored =
-      'https://resource-dev.breatic.cc/image/2026-09-30/1_18f58aed-b802-4243-a8ea-02d377de9679.png';
-    /**
-     * Mounts the editor under EditorContent, which is what renders the chip's NodeView.
-     * @returns The editor host.
-     */
-    function Host(): React.JSX.Element {
-      const e = useEditor({
-        extensions: [Document, Paragraph, Text, ReferenceMention],
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                referenceMentionContent({
-                  refId: 'a->me',
-                  sourceNodeId: 'a',
-                  sourceNodeType: 'image',
-                  sourceNodeName: 'Hero',
-                  thumbnail: stored,
-                }),
-              ],
-            },
-          ],
-        },
-        immediatelyRender: true,
-      });
-      return <EditorContent editor={e} />;
-    }
     render(<Host />);
     const img = await waitFor(() => {
       const found = document.querySelector('.reference-mention img');
@@ -1260,6 +1276,29 @@ describe('ReferenceMention chip — the thumbnail shows the stored preview (inne
       return found!;
     });
     expect(img.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+
+  it('cuts the chip\'s name at the end of its own words (inner#2466)', async () => {
+    render(<Host />);
+    const chip = await waitFor(() => {
+      const found = document.querySelector('.reference-mention');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(ownDirection(chip, 'Hero')).toEqual({ dir: 'auto', from: 'Hero' });
+  });
+
+  // On the label itself the space follows the label's script, and the words touched the chip's border.
+  it('keeps the space at the end of the chip on the chip (inner#2466)', async () => {
+    render(<Host />);
+    const chip = await waitFor(() => {
+      const found = document.querySelector('.reference-mention');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect.soft(sidesTurnedByWords(chip)).toEqual([]);
+    const spaced = rowBoxWith(within(chip as HTMLElement).getByText('Hero'), /^p[ex]-/);
+    expect(spaced !== null && chip.contains(spaced), 'a space at the end of the chip').toBe(true);
   });
 });
 

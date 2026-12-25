@@ -97,6 +97,14 @@ describe('the model picker', () => {
     expect(trigger()).toHaveTextContent('Claude Opus 5.6');
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts the model\'s name in its own direction (inner#2466)', async () => {
+    conversations({ 'c-1': SONNET });
+    renderPicker('c-1');
+    await waitFor(() => expect(trigger()).toBeEnabled());
+    expect(screen.getByText('Claude Sonnet 5.6').closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   it('lists every model the user can pick, the current one filled the way the language menu fills it', async () => {
     conversations({ 'c-1': SONNET });
     const user = userEvent.setup();

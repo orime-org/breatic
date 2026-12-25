@@ -40,7 +40,7 @@ import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { LOCALE_CATALOGS, readPath, type LocaleTag } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { TimelineSpace } from '@web/spaces/timeline/TimelineSpace';
 import { MAIN, clip as videoClip, seededDoc, timeline, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
@@ -900,7 +900,7 @@ describe('web animation copy in every locale', () => {
     'timeline.errors.source_unresolved',
   ];
 
-  it.each(KEYS)('has %s in all five locales', (key) => {
+  it.each(KEYS)('has %s in every locale', (key) => {
     for (const [tag, catalog] of LOCALE_CATALOGS) {
       const sentence = readPath(catalog, key);
       expect(typeof sentence, `${tag} ${key}`).toBe('string');
@@ -915,8 +915,8 @@ describe('web animation copy in every locale', () => {
   });
 
   it('writes the short duration as seconds with the unit of each language', () => {
-    const expected: Record<string, string> = { en: '{seconds} s', 'zh-CN': '{seconds} 秒', 'zh-TW': '{seconds} 秒', ja: '{seconds} 秒', ko: '{seconds}초' };
-    for (const [tag, catalog] of LOCALE_CATALOGS) expect(readPath(catalog, 'timeline.webAnimation.durationShort'), tag).toBe(expected[tag]);
+    const expected: Record<LocaleTag, string> = { en: '{seconds} s', 'zh-CN': '{seconds} 秒', 'zh-TW': '{seconds} 秒', ja: '{seconds} 秒', ko: '{seconds}초', ru: '{seconds} с', uk: '{seconds} с', th: '{seconds} วินาที', es: '{seconds} s', 'pt-BR': '{seconds} s', de: '{seconds} s', fr: '{seconds} s', ar: '{seconds} ث', tr: '{seconds} sn' };
+    for (const [tag, catalog] of LOCALE_CATALOGS) expect(String(readPath(catalog, 'timeline.webAnimation.durationShort')).replace('\u00a0', ' '), tag).toBe(expected[tag]);
   });
 
   it('has the agreed English sentences for failures and preview notes', () => {

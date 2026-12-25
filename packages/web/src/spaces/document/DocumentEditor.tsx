@@ -122,8 +122,8 @@ const LANDED_MARK_FADE = {
   '--tw-animation-duration': `${String(LANDED_FADE_MS)}ms`,
 } as React.CSSProperties;
 
-/** The body's left gutter, where the strips stand. */
-const GUTTER_START: React.CSSProperties = { paddingLeft: BODY_GUTTER_START };
+/** The gutter before the body, where the strips stand. */
+const GUTTER_START: React.CSSProperties = { paddingInlineStart: BODY_GUTTER_START };
 
 /** A block the body itself just wrote (an opened file, inner#2351), marked as a landed proposal is. */
 interface BodyMark {
@@ -163,7 +163,7 @@ function cutTo(box: DOMRect, frame: DOMRect): DOMRect {
 
 /**
  * The document editor's chrome: the scrolling body, the whole-document command
- * entry at its top right, and the selection bubble bar.
+ * entry at its top end corner, and the selection bubble bar.
  *
  * Takes the editor rather than creating it, so the container owns the
  * collaborative wiring and this stays a presentation component.
@@ -518,13 +518,13 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           The top and bottom breathing room does not: it belongs to the
           editable surface itself, or the strip of it below the last block
           answers no clicks (see `index.css`, `.doc-body-editor .ProseMirror`).
-          The right gutter is where the whole-document entry stands, which
-          sizes it (`--doc-body-gutter`); the left one is where a table's own
+          The gutter after the body is where the whole-document entry stands, which
+          sizes it (`--doc-body-gutter`); the one before it is where a table's own
           strip stands, past its first column's (`BODY_GUTTER_START`). */}
       {/* One scroller over both columns, so the scrollbar sits at the far
-          right of the Space rather than between the text and the panel, and a
+          end of the Space rather than between the text and the panel, and a
           wheel anywhere in here moves both sides together. The heading outline
-          stands left of it, outside the scroller, so it stays put while the
+          stands before it, outside the scroller, so it stays put while the
           body scrolls (inner#1149). */}
       <div className={`${BODY_ROW_CLASS} flex min-h-0 flex-1`} style={BODY_ROW_VARS}>
         {/* It lists the body's headings. Behind the snapshot panel, and under a
@@ -570,7 +570,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
               data-testid='document-body-column'
               className={panelOpen
                 ? 'pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden'
-                : 'flex min-w-0 flex-1 flex-col pr-[var(--doc-body-gutter)]'}
+                : 'flex min-w-0 flex-1 flex-col pe-[var(--doc-body-gutter)]'}
               style={GUTTER_START}
             >
               <DocumentBodyTop

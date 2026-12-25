@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
-import { deriveId, getLocale, type DocumentVersion } from '@breatic/shared';
+import { deriveId, getLocale, setLocale, t, type DocumentVersion } from '@breatic/shared';
 
 import { documentsApi } from '@web/data/api/documents';
 import { ApiException } from '@web/data/api/types';
@@ -21,6 +21,7 @@ import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName } from '@web/data/yjs/manager';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
+import { expectNamesCut, pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { selectThreads } from '@web/spaces/document/document-comment-selection';
@@ -61,6 +62,17 @@ const rows = new Map<string, Record<string, unknown>>();
 function row(id: string, name: string | null, minutes: number): DocumentVersion {
   const at = new Date(Date.UTC(2026, 10, 10, 8, minutes)).toISOString();
   return { id, projectId: 'p', spaceId: 's', name, schemaVersion: 'x', createdAt: at, updatedAt: at, createdBy: { id: 'u1', name: 'Mia' } };
+}
+
+/**
+ * The words of a banner start from their own width: from none at all, there is always room for the buttons beside them
+ * and the row never breaks.
+ * @param banner - The banner, showing the snapshot named "First draft".
+ */
+function expectWordsAskForTheirRoom(banner: HTMLElement): void {
+  const words = within(banner).getByText('First draft').parentElement;
+  expect.soft(words, 'the words').toHaveClass('flex-auto');
+  expect.soft(words, 'the words').not.toHaveClass('flex-1');
 }
 
 describe('the snapshot panel', () => {
@@ -232,6 +244,67 @@ describe('the snapshot panel', () => {
 
     await user.click(named);
     await waitFor(() => expect(screen.getByTestId('doc-version-banner')).toHaveTextContent(`First draft · Mia · ${when}`));
+  });
+
+  // An Arabic line put the day of the date on one side of a Latin name and its month and year on the other.
+  it('keeps who saved a snapshot and when in one piece each in its Arabic banner (inner#2466)', async () => {
+    setLocale('ar');
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    const banner = await screen.findByTestId('doc-version-banner');
+    const when = new Date(Date.UTC(2026, 10, 10, 8, 0)).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
+    expect(pulledApart(banner, ['First draft', 'Mia', when])).toEqual([]);
+  });
+
+  it('cuts the snapshots\' names in its banner at their own ends, whether one is viewed or two compared (inner#2466)', async () => {
+    const user = userEvent.setup();
+    api.list.mockResolvedValue({ versions: [row('v1', 'مسودة أولى', 0)], nextCursor: null });
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    expectNamesCut(await screen.findByTestId('doc-version-banner'), ['مسودة أولى']);
+
+    await user.click(screen.getByTestId('doc-version-compare-current'));
+    await screen.findByTestId('doc-version-exit-compare');
+    const current = t('spaces.document.versions.current');
+    expectNamesCut(screen.getByTestId('doc-version-banner'), ['مسودة أولى', current]);
+    expect(screen.getByTestId('doc-version-banner')).toHaveTextContent(t('spaces.document.versions.comparing', { from: 'مسودة أولى', to: current }));
+  });
+
+  // jsdom lays nothing out: what these name is what lets the row break before the buttons and share its room.
+  it('lets the banner of a snapshot break before its buttons, and cuts its author and time by themselves (inner#2466)', async () => {
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    const banner = await screen.findByTestId('doc-version-banner');
+    const detail = `Mia · ${new Date(Date.UTC(2026, 10, 10, 8, 0)).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`;
+    const buttons = ['doc-version-compare-current', 'doc-version-restore', 'doc-version-exit-preview'].map((id) => screen.getByTestId(id));
+
+    expect(banner.textContent).toBe(`${t('spaces.document.versions.viewing', { name: 'First draft' })} · ${detail}${buttons.map((one) => one.textContent).join('')}`);
+    expect.soft(banner).toHaveClass('flex-wrap');
+    expectWordsAskForTheirRoom(banner);
+    expect.soft([...buttons[0]!.parentElement!.children], 'what stands with the buttons').toEqual(buttons);
+    const cut = [...banner.querySelectorAll('.truncate[dir="auto"]')].filter((one) => one.textContent === detail);
+    expect.soft(cut, 'the author and time, without the dot before them').toHaveLength(1);
+    expect.soft(cut[0]?.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'max-w-max']));
+  });
+
+  it('lets the banner of a comparison break before its legend and button (inner#2466)', async () => {
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    await user.click(await screen.findByTestId('doc-version-compare-current'));
+    const exit = await screen.findByTestId('doc-version-exit-compare');
+    const banner = screen.getByTestId('doc-version-banner');
+
+    expect.soft(banner).toHaveClass('flex-wrap');
+    expectWordsAskForTheirRoom(banner);
+    const legend = ['legendInsert', 'legendDelete', 'legendFormat'].map((key) => t(`spaces.document.versions.${key}`)).join('');
+    expect(exit.parentElement!.textContent).toBe(`${legend}${exit.textContent}`);
   });
 
   it('gives a viewer no way to restore, rename or delete', async () => {
@@ -538,13 +611,13 @@ describe('the snapshot panel', () => {
       if (refreshes === 3) await new Promise<void>((resolve) => { answer = resolve; });
       return { versions: [row('v1', 'First draft', 0)], nextCursor: null };
     });
-    api.rename.mockResolvedValue(undefined);
+    api.remove.mockRejectedValueOnce(new ApiException({ status: 404, message: 'gone', fromServer: true }));
     show();
     await openPanel(user);
+    // A snapshot found gone refreshes the list.
     await user.click(await screen.findByTestId('doc-version-row-menu-v1'));
-    await user.click(await screen.findByTestId('doc-version-rename'));
-    await user.type(await screen.findByTestId('doc-snapshot-name-input'), ' again');
-    await user.click(screen.getByTestId('doc-snapshot-name-submit'));
+    await user.click(await screen.findByTestId('doc-version-delete'));
+    await user.click(within(await screen.findByTestId('doc-version-delete-dialog')).getByTestId('doc-version-delete-confirm'));
     const failedRow = await screen.findByTestId('doc-version-load-failed');
 
     await user.click(within(failedRow).getByRole('button'));
@@ -636,16 +709,15 @@ describe('the snapshot panel', () => {
     api.list.mockImplementation(async (_scope, cursor) => (cursor === undefined
       ? { versions: [row('v1', 'First draft', 1)], nextCursor: 'c1' }
       : { versions: [row('v2', 'Second page', 0)], nextCursor: null }));
-    api.rename.mockResolvedValue(undefined);
+    api.remove.mockRejectedValueOnce(new ApiException({ status: 404, message: 'gone', fromServer: true }));
     await openPanel(user);
     await user.click(await screen.findByTestId('doc-version-load-more'));
     await user.click(await screen.findByTestId('doc-version-row-v2'));
     await waitFor(() => expect(screen.getByTestId('doc-version-banner')).toHaveTextContent('Second page'));
 
     await user.click(screen.getByTestId('doc-version-row-menu-v1'));
-    await user.click(await screen.findByTestId('doc-version-rename'));
-    await user.type(await screen.findByTestId('doc-snapshot-name-input'), ' again');
-    await user.click(screen.getByTestId('doc-snapshot-name-submit'));
+    await user.click(await screen.findByTestId('doc-version-delete'));
+    await user.click(within(await screen.findByTestId('doc-version-delete-dialog')).getByTestId('doc-version-delete-confirm'));
     await waitFor(() => expect(screen.queryByTestId('doc-version-row-v2')).toBeNull());
 
     expect(screen.getByTestId('doc-version-banner')).toHaveTextContent('Second page');

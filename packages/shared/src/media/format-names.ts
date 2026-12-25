@@ -72,7 +72,7 @@ export function formatNameOf(
  * Several format names as one phrase, for a sentence that names them.
  *
  * Joined with a separator rather than a word: a phrase strung together with
- * an English "and" reads as a mistake inside the four other languages this
+ * an English "and" reads as a mistake inside the other languages this
  * product ships.
  * @param names - The format names.
  * @returns The phrase, e.g. `MP3 / WAV`.

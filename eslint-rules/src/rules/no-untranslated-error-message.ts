@@ -26,7 +26,7 @@ const MESSAGE_INDEX: Readonly<Record<string, number>> = { AppError: 1 };
  *
  * `errorHandler` puts an `AppError`'s message on the wire verbatim — that is
  * the thrower's sentence, not the handler's — so a literal written here is a
- * literal the user reads. In a product that ships five languages, a user who
+ * literal the user reads. In a product that ships many languages, a user who
  * picked Japanese then reads an English sentence, and the language they chose
  * stops meaning anything at the first failure that matters.
  *
@@ -61,7 +61,7 @@ export const noUntranslatedErrorMessage = createRule<[], "untranslatedMessage">(
       schema: [],
       messages: {
         untranslatedMessage:
-          "This message goes to the client exactly as written, so an English literal is what a user reads whatever language they picked. Build it with `t(\"server.…\")` and add the key to all five catalogs in locales/.",
+          "This message goes to the client exactly as written, so an English literal is what a user reads whatever language they picked. Build it with `t(\"server.…\")` and add the key to every catalog in locales/.",
       },
     },
     defaultOptions: [],

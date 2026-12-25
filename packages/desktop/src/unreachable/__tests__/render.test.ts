@@ -3,8 +3,20 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { runInNewContext } from "node:vm";
+import { describe, it, expect, vi } from "vitest";
+import type * as SharedModule from "@breatic/shared";
 import { unreachableScript } from "@desktop/unreachable/render.js";
+
+// Arabic is put in whatever the list holds, matched and looked up as the list's own languages are.
+vi.mock("@breatic/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof SharedModule>();
+  return {
+    ...actual,
+    matchInterfaceLocale: (tag: string) => (new Intl.Locale(tag).language === "ar" ? "ar" : actual.matchInterfaceLocale(tag)),
+    directionOf: (locale: string) => (locale === "ar" ? "rtl" : actual.directionOf(locale)),
+  };
+});
 
 const TOKENS = readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "web", "src", "theme", "tokens.css"), "utf8");
 const DARK_START = TOKENS.indexOf("html[data-theme='dark'] {");
@@ -34,7 +46,48 @@ function pageColours(dark: boolean): Record<string, string> {
   return Object.fromEntries([...(block ?? "").matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
 }
 
+/** An element of the stand-in page, which keeps what is set on it and takes any child. */
+class PageElement {
+  [property: string]: unknown;
+  /** Take children. */
+  append(): void {}
+  /** Take new children. */
+  replaceChildren(): void {}
+  /** Take an attribute. */
+  setAttribute(): void {}
+  /** Take a listener. */
+  addEventListener(): void {}
+}
+
+/**
+ * Run the page's script in a stand-in document, as Electron runs it in the error entry.
+ * @param locale - The operating system's language, `app.getLocale()`.
+ * @returns What the script declared on `<html>`.
+ */
+function declaredOnPage(locale: string): { lang: unknown; dir: unknown } {
+  const html = new PageElement();
+  runInNewContext(unreachableScript({ lang: locale, title: "t", address: "a", reason: "r", retry: "Retry", retrying: "s", busy: false }), {
+    document: { documentElement: html, head: new PageElement(), body: new PageElement(), querySelector: () => null, createElement: () => new PageElement() },
+    window: new PageElement(),
+    CSSStyleSheet: class {
+      /** Take the page's rules. */
+      replaceSync(): void {}
+    },
+  });
+  return { lang: html.lang, dir: html.dir };
+}
+
 describe("the can't-reach page", () => {
+  // The system names its language with a region, and one the product does not ship gets the English words.
+  it.each([
+    ["en-US", "ltr"],
+    ["ar", "rtl"],
+    ["ar-SA", "rtl"],
+    ["he-IL", "ltr"],
+  ])("runs in the direction of the words it shows on a system in %s: %s", (locale, dir) => {
+    expect(declaredOnPage(locale)).toEqual({ lang: locale, dir });
+  });
+
   it.each([false, true])("draws in the web app's colours (dark: %s), so recovering into the app does not change the surface", (dark) => {
     const page = pageColours(dark);
     expect(page["--bg"]).toBe(token("--color-background", dark));

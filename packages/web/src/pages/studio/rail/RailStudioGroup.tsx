@@ -37,10 +37,10 @@ interface RailStudioGroupProps {
  * The group heading: a quiet label, one step below the rows it names. It sits
  * at the top level's indent, taken from there rather than typed again.
  */
-const HEADING = `flex h-7 items-center ${RAIL_INDENT_TOP} pr-1`;
+const HEADING = `flex h-7 items-center ${RAIL_INDENT_TOP} pe-1`;
 
 /** The heading's text — 11px with wider tracking, so studio names stay loudest. */
-const HEADING_TEXT = 'flex-1 truncate text-left text-2xs font-semibold tracking-wider';
+const HEADING_TEXT = 'flex-1 truncate text-start text-2xs font-semibold tracking-wider';
 
 /**
  * The heading's one control: title and chevron together, so the group opens
@@ -81,7 +81,6 @@ export function RailStudioGroup({
   section,
 }: RailStudioGroupProps): React.JSX.Element {
   const { collapsed, toggle } = useRailCollapse(section);
-  const Chevron = collapsed ? ChevronRight : ChevronDown;
   const listId = React.useId();
   return (
     <div className='flex flex-col'>
@@ -107,7 +106,7 @@ export function RailStudioGroup({
         >
           <span className={HEADING_TEXT}>{title}</span>
           <span className={CHEVRON_SLOT}>
-            <Chevron className='h-3 w-3' />
+            {collapsed ? <ChevronRight className='h-3 w-3 rtl:-scale-x-100' /> : <ChevronDown className='h-3 w-3' />}
           </span>
         </Button>
       </div>
@@ -115,7 +114,7 @@ export function RailStudioGroup({
         <div id={listId}>
           {studios.length === 0 ? (
             <p
-              className={`py-1.5 ${RAIL_INDENT_NESTED} pr-2 text-xs text-muted-foreground`}
+              className={`py-1.5 ${RAIL_INDENT_NESTED} pe-2 text-xs text-muted-foreground`}
             >
               {emptyText}
             </p>
@@ -141,7 +140,7 @@ export function RailStudioGroup({
                       avatarUrl={studio.avatarUrl}
                       size='xs'
                     />
-                    <span className='flex-1 truncate'>{studio.name}</span>
+                    <span dir='auto' className='flex-1 truncate'>{studio.name}</span>
                   </Link>
                 </li>
               ))}

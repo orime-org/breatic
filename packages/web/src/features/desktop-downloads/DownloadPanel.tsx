@@ -4,8 +4,9 @@
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, Check, ChevronDown, ChevronUp, CircleAlert, Minus, X } from 'lucide-react';
-import { formatBytes, type DesktopDownload, type DesktopDownloadList } from '@breatic/shared';
+import type { DesktopDownload, DesktopDownloadList } from '@breatic/shared';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Progress } from '@web/components/ui/progress';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -13,9 +14,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { useTranslation } from '@web/i18n/use-translation';
 import { useDownloadPanelAnchorLeft } from '@web/features/desktop-downloads/DownloadPanelAnchor';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
+import { formatBytes } from '@web/lib/format-bytes';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { cn } from '@web/lib/utils';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
 
 /** The panel's width (`w-[320px]`), which keeps it inside the window. */
 const PANEL_WIDTH = 320;
@@ -46,9 +49,10 @@ function insideWindow(position: PanelPosition, height: number): PanelPosition {
  * @param props - The text and its classes.
  * @param props.text - The whole text.
  * @param props.className - Classes of the span, including `truncate`.
+ * @param props.dir - Its direction: its own words', or `ltr` for a path.
  * @returns The span.
  */
-function CutText({ text, className }: { text: string; className: string }): React.JSX.Element {
+function CutText({ text, className, dir = 'auto' }: { text: string; className: string; dir?: 'auto' | 'ltr' }): React.JSX.Element {
   const ref = React.useRef<HTMLSpanElement>(null);
   const [tip, setTip] = React.useState(false);
   const openTip = React.useCallback((open: boolean) => {
@@ -58,11 +62,11 @@ function CutText({ text, className }: { text: string; className: string }): Reac
   return (
     <Tooltip open={tip} onOpenChange={openTip}>
       <TooltipTrigger asChild>
-        <span ref={ref} className={className}>
+        <span ref={ref} dir={dir} className={className}>
           {text}
         </span>
       </TooltipTrigger>
-      <TooltipContent className='max-w-sm break-all'>{text}</TooltipContent>
+      <TooltipContent dir={dir} className='max-w-sm break-all'>{text}</TooltipContent>
     </Tooltip>
   );
 }
@@ -101,7 +105,7 @@ const DownloadRow = React.memo(function DownloadRow({
         <span className='flex w-4 shrink-0 justify-center'>{icon}</span>
         <CutText text={item.name} className={cn('min-w-0 flex-1 truncate', item.state === 'missing' && 'text-muted-foreground')} />
       </div>
-      <div className='pl-6 text-xs'>
+      <div className='ps-6 text-xs'>
         {item.state === 'progressing' && (
           <>
             <Progress className='mt-1.5' value={item.total > 0 ? Math.min(100, (item.received / item.total) * 100) : null} />
@@ -114,7 +118,10 @@ const DownloadRow = React.memo(function DownloadRow({
         )}
         {item.state === 'completed' && (
           <div className='mt-1 flex items-center gap-2'>
-            <CutText text={t('desktopDownloads.savedIn', { folder: item.folder })} className='min-w-0 flex-1 truncate text-muted-foreground' />
+            {/* The words around it keep their spaces and their width; the folder gives way. */}
+            <span className='flex min-w-0 flex-1 whitespace-pre text-muted-foreground'>
+              {renderSlottedText(t('desktopDownloads.savedIn', { folder: slotMarker('folder') }), { folder: <CutText text={item.folder} dir='ltr' className='min-w-0 truncate' /> })}
+            </span>
             <Button size='compact' variant='outline' className='shrink-0' onClick={() => onReveal(item.id)}>
               {revealLabel}
             </Button>
@@ -131,8 +138,8 @@ const DownloadRow = React.memo(function DownloadRow({
  * The desktop client's Downloads panel (inner#2041, design §7.3.1): the list
  * the client keeps for this run, read again after every notice, newest row
  * only until the user expands it. It sits where the page's
- * `DownloadPanelAnchor` is (12px from the window's bottom-left corner on a page
- * without one) until the user drags it by its title bar; the dragged place is
+ * `DownloadPanelAnchor` is (12px from the window's bottom start corner on a
+ * page without one) until the user drags it by its title bar; the dragged place is
  * kept per account, as the Agent column's width is, and held inside the window.
  * Renders nothing in a browser.
  * @returns The panel, or nothing.
@@ -221,7 +228,10 @@ export function DownloadPanel(): React.JSX.Element | null {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  const position = insideWindow(dragged ?? { left: anchorLeft ?? EDGE_GAP, bottom: EDGE_GAP }, height);
+  // The anchor is the start side's edge the panel lines up with; right to left it is the panel's right edge.
+  const rtl = useInterfaceDirection() === 'rtl';
+  const left = rtl ? (anchorLeft ?? window.innerWidth - EDGE_GAP) - PANEL_WIDTH : anchorLeft ?? EDGE_GAP;
+  const position = insideWindow(dragged ?? { left, bottom: EDGE_GAP }, height);
 
   // The drag in progress: where the pointer went down, the place it started from, and where it has moved to.
   const drag = React.useRef<{ x: number; y: number; from: PanelPosition; moved: PanelPosition | null } | null>(null);

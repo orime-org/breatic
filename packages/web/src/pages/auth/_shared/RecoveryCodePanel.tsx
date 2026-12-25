@@ -58,7 +58,7 @@ export function RecoveryCodePanel({
 
   return (
     <div className='flex flex-col gap-3'>
-      <div className='rounded-md border border-border bg-muted p-4 text-center font-mono text-lg tracking-wider select-all'>
+      <div dir='ltr' className='rounded-md border border-border bg-muted p-4 text-center font-mono text-lg tracking-wider select-all'>
         {code}
       </div>
 
@@ -70,7 +70,7 @@ export function RecoveryCodePanel({
           className='flex-1'
           onClick={copyToClipboard}
         >
-          <Copy className='mr-2 h-4 w-4' aria-hidden />
+          <Copy className='me-2 h-4 w-4' aria-hidden />
           {t('auth.recovery.copy')}
         </Button>
         <Button
@@ -80,7 +80,7 @@ export function RecoveryCodePanel({
           className='flex-1'
           onClick={downloadAsFile}
         >
-          <Download className='mr-2 h-4 w-4' aria-hidden />
+          <Download className='me-2 h-4 w-4' aria-hidden />
           {t('auth.recovery.download')}
         </Button>
       </div>

@@ -5,7 +5,8 @@ import * as React from 'react';
 import * as Sentry from '@sentry/react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setLocale, type Locale } from '@breatic/shared';
+import { setLocale } from '@breatic/shared';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { AppErrorBoundary } from '../AppErrorBoundary';
 import { ApplicationErrorPage } from '../../components/ApplicationErrorPage';
 
@@ -46,14 +47,10 @@ describe('application recovery', () => {
     expect(screen.queryByText(/^Error reference:/)).not.toBeInTheDocument();
   });
 
-  it.each<[Locale, string, string]>([
-    ['en', 'Something went wrong', 'Reload page'],
-    ['zh-CN', '页面出现了问题', '刷新页面'],
-    ['zh-TW', '頁面發生了問題', '重新整理頁面'],
-    ['ja', '問題が発生しました', 'ページを再読み込み'],
-    ['ko', '문제가 발생했습니다', '페이지 새로 고침'],
-  ])('localizes recovery in %s', (locale, title, reload) => {
+  it.each(LOCALE_CATALOGS)('localizes recovery in %s', (locale, catalog) => {
     setLocale(locale);
+    const title = String(readPath(catalog, 'applicationError.title'));
+    const reload = String(readPath(catalog, 'applicationError.reload'));
     render(<ApplicationErrorPage />);
     expect(screen.getByRole('heading', { name: title })).toBeVisible();
     expect(screen.getByRole('button', { name: reload })).toBeEnabled();

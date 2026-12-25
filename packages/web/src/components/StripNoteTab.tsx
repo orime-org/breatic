@@ -53,7 +53,7 @@ export function StripNoteTab(props: StripNoteTabProps): React.JSX.Element {
           )} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent portal={props.portal} data-testid={props.tipTestId} className='line-clamp-3 max-w-64'>{props.tip}</TooltipContent>
+      <TooltipContent portal={props.portal} data-testid={props.tipTestId} dir='auto' className='line-clamp-3 max-w-64'>{props.tip}</TooltipContent>
     </Tooltip>
   );
 }

@@ -30,7 +30,7 @@ The package rules (every visible scroller is `ScrollArea`, scroll a container wi
 
 ## Overlay and dialog sizing
 
-- **Overlays anchored to the chrome sit 4px below the chrome row and 4px from the screen edge.** A popover from a full-height chrome button (`--btn-chrome`, 32px in a 40px row) gets this from `PopoverContent`'s default `sideOffset={8}`; a shorter trigger needs a larger `sideOffset` so the popover top still lands 4px below the row. Floating sheets use `side='right-floating'` or `'left-floating'` from `components/ui/sheet.tsx`; do not override their top/inset with classes.
+- **Overlays anchored to the chrome sit 4px below the chrome row and 4px from the screen edge.** A popover from a full-height chrome button (`--btn-chrome`, 32px in a 40px row) gets this from `PopoverContent`'s default `sideOffset={8}`; a shorter trigger needs a larger `sideOffset` so the popover top still lands 4px below the row. Floating sheets use `side='right-floating'` from `components/ui/sheet.tsx`; do not override their top/inset with classes.
 - **Size a modal from its content density, not from a habitual desktop width.** Measure the longest row, add the horizontal padding and about 10%; `components/ui/dialog.tsx` defaults to `max-w-[520px]`, which fits a short form plus a member list.
 
 ## Measuring geometry

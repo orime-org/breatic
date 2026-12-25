@@ -28,6 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cutNames, withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
@@ -79,7 +80,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       role='dialog'
       aria-modal='false'
       aria-label={t(`spaces.document.rail.extract.${kind}`)}
-      className='grid max-h-[calc(100vh-11rem)] w-full max-w-[560px] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-overlay border border-border bg-popover text-popover-foreground shadow-md'
+      className='grid max-h-[calc(100vh-11rem)] w-full max-w-[560px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-overlay border border-border bg-popover text-popover-foreground shadow-md'
       data-testid='doc-extract-panel'
       onKeyDown={(event) => {
         // An input method's own Escape cancels its composition, not the panel.
@@ -89,10 +90,13 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       }}
     >
       <div className='flex items-center gap-2 border-b border-border px-3 py-2'>
-        <Sparkles className='size-4 text-muted-foreground' />
-        <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
-        <span className='truncate text-xs text-muted-foreground'>· {t('spaces.document.extract.read', { document: documentName })}</span>
-        <Button variant='ghost' size='icon' className='ml-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
+        <Sparkles className='size-4 shrink-0 text-muted-foreground' />
+        {/* A narrow page has no room for both on one line. */}
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2'>
+          <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
+          <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>{cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
+        </div>
+        <Button variant='ghost' size='icon' className='size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
         </Button>
       </div>
@@ -100,9 +104,9 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
         <span className='text-muted-foreground'>{t('spaces.document.extract.applyStyle')}</span>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant='outline' size='sm' className='h-7 gap-1 text-xs' data-testid='doc-extract-style'>
-              {style === undefined ? t('spaces.document.extract.noStyle') : style.name}
-              <ChevronDown className='size-3.5' />
+            <Button variant='outline' size='sm' className='h-7 max-w-full gap-1 text-xs' data-testid='doc-extract-style'>
+              {style === undefined ? t('spaces.document.extract.noStyle') : <bdi dir='auto' className='truncate'>{style.name}</bdi>}
+              <ChevronDown className='size-3.5 shrink-0' />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='start' className='w-64'>
@@ -112,8 +116,8 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
             {styles.styles.map((entry) => (
               <DropdownMenuItem key={entry.stored.id} onSelect={() => dispatch({ type: 'style', styleId: entry.stored.id })}>
                 <span className='flex min-w-0 flex-col'>
-                  <span>{entry.name}</span>
-                  <span className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
+                  <span className='wrap-anywhere'><bdi>{entry.name}</bdi></span>
+                  <span dir='auto' className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
                 </span>
               </DropdownMenuItem>
             ))}
@@ -146,7 +150,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
           ) : null}
         </div>
       </ScrollArea>
-      <div className='flex items-center gap-2 border-t border-border px-3 py-2'>
+      <div className='flex flex-wrap items-center gap-2 border-t border-border px-3 py-2'>
         {streaming ? (
           <Button variant='outline' size='sm' onClick={() => dispatch({ type: 'stop' })} data-testid='doc-extract-stop'>{t('spaces.document.extract.stop')}</Button>
         ) : (
@@ -159,7 +163,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                 {styleWords === 'failed' ? <span className='text-xs text-status-error-foreground'>{t('spaces.document.extract.stylesFailed')}</span> : null}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button size='sm' className='ml-auto gap-1' disabled={picked === 0 || styleWords !== 'ready'} data-testid='doc-extract-insert'>
+                    <Button size='sm' className='ms-auto gap-1' disabled={picked === 0 || styleWords !== 'ready'} data-testid='doc-extract-insert'>
                       {t('spaces.document.extract.insert')}
                       <ChevronDown className='size-3.5' />
                     </Button>
@@ -178,7 +182,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                       otherDocuments.map((space) => (
                         <DropdownMenuItem key={space.id} onSelect={() => insert({ kind: 'other', spaceId: space.id })} data-testid={`doc-extract-insert-${space.id}`}>
                           <FileText className='size-4' />
-                          <span className='truncate'>{space.name}</span>
+                          <span dir='auto' className='truncate'>{space.name}</span>
                         </DropdownMenuItem>
                       ))
                     )}
@@ -207,7 +211,7 @@ function DisabledHint({ hint, children }: { hint: string | null; children: React
       <TooltipTrigger asChild>
         <div>{children}</div>
       </TooltipTrigger>
-      <TooltipContent side='left'>{hint}</TooltipContent>
+      <TooltipContent side='left'>{hint}</TooltipContent>{/* direction:allow -- always a sentence from the catalogs */}
     </Tooltip>
   );
 }
@@ -238,8 +242,8 @@ function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index
     >
       <span className='flex items-center gap-2'>
         <Checkbox checked={checked} onCheckedChange={onToggle} />
-        <span className='text-sm font-semibold'>{item.name}</span>
-        {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
+        <span dir='auto' className='text-sm font-semibold'>{item.name}</span>
+        {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{withNames(t, 'spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
       </span>
       <ItemFields item={item} kind={kind} label={label} />
     </label>
@@ -258,24 +262,27 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
   const t = useTranslation();
   const fields = item.fields as Readonly<Record<string, string>>;
   return (
-    <span className='mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 pl-6 text-xs'>
-      {SETTING_FIELDS[kind].map((field) => {
-        const value = fields[field] ?? '';
-        const suggested = item.suggestions.find((s) => s.field === field);
-        return (
-          <span key={field} className='flex gap-1.5'>
-            <span className='w-16 shrink-0 text-muted-foreground'>{label(field)}</span>
-            {value === '' ? (
-              <span className='text-muted-foreground'>
-                <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
-                {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
-              </span>
-            ) : (
-              <span className='min-w-0 break-words'>{value}</span>
-            )}
-          </span>
-        );
-      })}
+    // The names of a column share one width, so its values start on one line; two columns of fields where each has 10rem.
+    <span className='@container mt-1.5 block'>
+      <span className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 ps-6 text-xs @min-[22.25rem]:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]'>
+        {SETTING_FIELDS[kind].map((field) => {
+          const value = fields[field] ?? '';
+          const suggested = item.suggestions.find((s) => s.field === field);
+          return (
+            <span key={field} className='col-span-2 grid grid-cols-subgrid gap-x-1.5'>
+              <span className='w-min min-w-16 text-muted-foreground'>{label(field)}</span>
+              {value === '' ? (
+                <span className='min-w-0 break-words text-muted-foreground'>
+                  <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
+                  {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
+                </span>
+              ) : (
+                <span dir='auto' className='min-w-0 break-words'>{value}</span>
+              )}
+            </span>
+          );
+        })}
+      </span>
     </span>
   );
 }

@@ -912,7 +912,7 @@ describe('the bubble bar shell', () => {
      * tiptap's `updateDelay` defaults to 250ms and asks "has the selection
      * held still that long", which a pause mid-drag satisfies — which is why
      * the bar used to jump. The industry answer is a pointer gate: BlockNote's
-     * `FormattingToolbar.ts:52-103` (away on `pointerdown`, back on
+     * `FormattingToolbar.ts` (away on `pointerdown`, back on
      * `pointerup`, `setTimeout` with zero hits) and Plate's
      * `useFloatingToolbar.ts:111-136`.
      */

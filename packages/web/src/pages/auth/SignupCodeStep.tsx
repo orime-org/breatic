@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { ANY_DIGITS, europeanDigits } from '@web/lib/european-digits';
 import { authApi, type AuthUser, type SignupCodeSent, type SignupReferralOutcome } from '@web/data/api/auth';
 import { attributionBody } from '@web/data/analytics';
 import { ApiException } from '@web/data/api/types';
@@ -160,7 +161,8 @@ export function SignupCodeStep({
   }, [acceptNewCode, startOver, t]);
 
   const handleChange = React.useCallback(
-    (value: string): void => {
+    (typed: string): void => {
+      const value = europeanDigits(typed);
       setCode(value);
       if (value.length === CODE_LENGTH && !submitting) void verify(value);
     },
@@ -175,7 +177,7 @@ export function SignupCodeStep({
     <AuthCardShell
       showVersion
       title={t('auth.register.code.title')}
-      subtitle={<EmailInSentence text={t('auth.register.code.sentTo', { email })} email={email} />}
+      subtitle={<EmailInSentence message='auth.register.code.sentTo' email={email} />}
     >
       <div className='flex flex-col items-center gap-2'>
         <InputOTP
@@ -184,7 +186,7 @@ export function SignupCodeStep({
           value={code}
           onChange={handleChange}
           inputMode='numeric'
-          pattern='^[0-9]*$'
+          pattern={ANY_DIGITS}
           autoComplete='one-time-code'
           disabled={usedUp || submitting}
           aria-label={t('auth.register.code.codeLabel')}

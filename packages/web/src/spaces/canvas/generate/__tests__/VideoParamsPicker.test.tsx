@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, t, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import { VideoParamsPicker } from '@web/spaces/canvas/generate/VideoParamsPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
@@ -165,6 +165,16 @@ describe('VideoParamsPicker', () => {
     render(<VideoParamsPicker mode='t2v' model={own} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6, dynamic_range: 'hdr' }} onChange={() => {}} />);
     fireEvent.pointerMove(screen.getByTestId('generate-video-params-trigger'), { pointerType: 'mouse' });
     expect((await screen.findByRole('tooltip')).textContent).toBe('16:9 · 720p · 6s · HDR');
+  });
+
+  it('keeps each part together in Arabic, on the pill and on hover (inner#2466)', async () => {
+    setLocale('ar');
+    render(<VideoParamsPicker mode='t2v' model={FULL} params={{ aspect_ratio: '16:9', resolution: '1080p', duration: 6 }} onChange={() => {}} />);
+    const parts = ['16:9', '1080p', t('canvas.generatePanel.durationSeconds', { n: 6 })].map((part) => `\u2068${part}\u2069`).join(' · ');
+    const trigger = screen.getByTestId('generate-video-params-trigger');
+    expect.soft(trigger.textContent).toBe(parts);
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe(parts);
   });
 
   it('holds back totals below one second per shot (#2218)', () => {

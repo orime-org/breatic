@@ -21,6 +21,8 @@ import { SceneLookPanel } from '@web/spaces/three-d/SceneLookPanel';
 import type { SceneFieldDraft } from '@web/spaces/three-d/SceneField';
 import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
 import { uploadBytes } from '@web/spaces/three-d/texture-upload-bytes';
+import { plainWords } from '@web/lib/slotted-text';
+import { expectSaidApart } from '@web/test-utils/__tests__/one-piece';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -46,6 +48,14 @@ vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({
 const captured = vi.hoisted(() => ({ section: null as null | Record<string, unknown>, picker: null as null | Record<string, unknown> }));
 vi.mock('@web/spaces/three-d/SceneLookSection', () => ({ SceneLookSection: (props: Record<string, unknown>) => { captured.section = props; return null; } }));
 vi.mock('@web/spaces/three-d/SceneImagePickerDialog', () => ({ SceneImagePickerDialog: (props: Record<string, unknown>) => { captured.picker = props; return null; } }));
+
+/**
+ * Whether a toast said a sentence.
+ * @param kind - Its severity.
+ * @param sentence - The sentence.
+ * @returns True once one did.
+ */
+const said = (kind: 'warning' | 'error', sentence: string): boolean => toast[kind].mock.calls.some(([line]) => plainWords(line as React.ReactNode) === sentence);
 
 const NAME = 'project-p1/3d-s1';
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -107,8 +117,16 @@ describe('picking a Project picture for a part', () => {
     const { doc } = panel();
     sizes.set(NEW, async () => ({ width: 64, height: 64, type: 'gif' }));
     await pick('0', NEW, 'clip.gif');
-    await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledWith(t('canvas.upload.unsupportedType', { filename: 'clip.gif', kind: 'image', formats: uploadableFormatList('image') })));
+    await vi.waitFor(() => expect(said('warning', t('canvas.upload.unsupportedType', { filename: 'clip.gif', kind: 'image', formats: uploadableFormatList('image') }))).toBe(true));
     expect(lookOf(doc)).toBeUndefined();
+  });
+
+  it('sets the picture\'s name apart in the notice (inner#2466)', async () => {
+    panel();
+    sizes.set(NEW, async () => ({ width: 64, height: 64, type: 'gif' }));
+    await pick('0', NEW, 'clip.gif');
+    await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expectSaidApart(toast.warning.mock.calls[0]![0], t('canvas.upload.unsupportedType', { filename: 'clip.gif', kind: 'image', formats: uploadableFormatList('image') }), ['clip.gif']);
   });
 
   it('says how far over the object\'s texture budget the picture would go, and writes nothing', async () => {
@@ -121,8 +139,8 @@ describe('picking a Project picture for a part', () => {
     await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
     const mib = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 });
     const total = uploadBytes({ width: 6000, height: 6000 }, true) * 2;
-    expect(toast.warning).toHaveBeenCalledWith(t('spaces.threeD.look.objectTexturesTooLarge', {
-      actual: mib.format(Math.ceil(total / 1024 / 1024 * 10) / 10), allowed: mib.format(IMPORT_LIMITS.maxTextureBytes / 1024 / 1024) }));
+    expect(said('warning', t('spaces.threeD.look.objectTexturesTooLarge', {
+      actual: mib.format(Math.ceil(total / 1024 / 1024 * 10) / 10), allowed: mib.format(IMPORT_LIMITS.maxTextureBytes / 1024 / 1024) }))).toBe(true);
     expect(lookOf(doc)).toEqual({ 1: { map: OTHER } });
     // The picked picture and the one already on the object are both read with the configured header cap.
     expect(caps.length).toBeGreaterThan(1);
@@ -136,8 +154,8 @@ describe('picking a Project picture for a part', () => {
     await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
     const mib = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 });
     const total = IMPORT_LIMITS.maxTextureBytes - 1024 + uploadBytes({ width: 64, height: 64 }, true);
-    expect(toast.warning).toHaveBeenCalledWith(t('spaces.threeD.look.objectTexturesTooLarge', {
-      actual: mib.format(Math.ceil(total / 1024 / 1024 * 10) / 10), allowed: mib.format(IMPORT_LIMITS.maxTextureBytes / 1024 / 1024) }));
+    expect(said('warning', t('spaces.threeD.look.objectTexturesTooLarge', {
+      actual: mib.format(Math.ceil(total / 1024 / 1024 * 10) / 10), allowed: mib.format(IMPORT_LIMITS.maxTextureBytes / 1024 / 1024) }))).toBe(true);
     expect(lookOf(doc)).toBeUndefined();
   });
 
@@ -235,7 +253,7 @@ describe('telling why a Project picture was not put on', () => {
     const { doc } = panel();
     sizes.set(NEW, async () => { throw new Error('network'); });
     await pick('0', NEW, 'pattern.png');
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('spaces.threeD.look.pictureReadFailed', { filename: 'pattern.png' })));
+    await vi.waitFor(() => expect(said('error', t('spaces.threeD.look.pictureReadFailed', { filename: 'pattern.png' }))).toBe(true));
     expect(toast.warning).not.toHaveBeenCalled();
     expect(lookOf(doc)).toBeUndefined();
   });
@@ -244,8 +262,8 @@ describe('telling why a Project picture was not put on', () => {
     panel();
     sizes.set(NEW, async () => ({ width: 64, height: 64, type: 'gif' }));
     await pick('0', NEW, null);
-    await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledWith(t('canvas.upload.unsupportedType', {
-      filename: t('spaces.threeD.picker.unnamed'), kind: 'image', formats: uploadableFormatList('image') })));
+    await vi.waitFor(() => expect(said('warning', t('canvas.upload.unsupportedType', {
+      filename: t('spaces.threeD.picker.unnamed'), kind: 'image', formats: uploadableFormatList('image') }))).toBe(true));
   });
 });
 
@@ -265,7 +283,7 @@ describe('a pick that ends after its Space or object changed', () => {
     release();
     await flush();
     expect(lookOf(doc)).toBeUndefined();
-    expect(toast.warning).toHaveBeenCalledWith(t('spaces.threeD.look.pickSpaceClosed'));
+    expect(said('warning', t('spaces.threeD.look.pickSpaceClosed'))).toBe(true);
   });
 
   it('writes nothing and says the Space was closed when it was opened again but has not loaded yet', async () => {
@@ -278,8 +296,8 @@ describe('a pick that ends after its Space or object changed', () => {
     release();
     await flush();
     expect(lookOf(doc)).toBeUndefined();
-    expect(toast.warning).toHaveBeenCalledWith(t('spaces.threeD.look.pickSpaceClosed'));
-    expect(toast.warning).not.toHaveBeenCalledWith(t('spaces.threeD.look.pickObjectGone'));
+    expect(said('warning', t('spaces.threeD.look.pickSpaceClosed'))).toBe(true);
+    expect(said('warning', t('spaces.threeD.look.pickObjectGone'))).toBe(false);
   });
 
   it('puts the picture on through the Space opened again meanwhile', async () => {
@@ -315,7 +333,7 @@ describe('a pick that ends after its Space or object changed', () => {
     change(doc);
     releaseOther();
     await flush();
-    expect(toast.warning).toHaveBeenCalledWith(t(key));
+    expect(said('warning', t(key))).toBe(true);
     expect((readSceneDocument(doc).objects.find((object) => object.id === ID) as SceneObject | undefined)?.look?.[0]).toBeUndefined();
   });
 
@@ -326,7 +344,7 @@ describe('a pick that ends after its Space or object changed', () => {
     release();
     await flush();
     expect(readSceneDocument(doc).objects).toHaveLength(0);
-    expect(toast.warning).toHaveBeenCalledWith(t('spaces.threeD.look.pickObjectGone'));
+    expect(said('warning', t('spaces.threeD.look.pickObjectGone'))).toBe(true);
   });
 });
 

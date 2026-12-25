@@ -21,6 +21,8 @@ import userEvent from '@testing-library/user-event';
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import type { ChatSource } from '@web/pages/project/chat/types';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /**
  * A source, as the panel holds it.
@@ -90,8 +92,8 @@ describe('a marker in the prose', () => {
 
     // Substituted in place, with nothing added around it, so the ring sits
     // against the character before it and the full stop after it.
-    expect(screen.getByTestId('citation-chip').className).toMatch(/\bml-\[2px\]/);
-    expect(screen.getByTestId('citation-chip').className).toMatch(/\bmr-px\b/);
+    expect(screen.getByTestId('citation-chip').className).toMatch(/\bms-\[2px\]/);
+    expect(screen.getByTestId('citation-chip').className).toMatch(/\bme-px\b/);
   });
 
   it('is one size whatever number it carries', () => {
@@ -214,6 +216,25 @@ describe('a marker in the prose', () => {
   });
 });
 
+describe('the card of a marker\'s source', () => {
+  it.each([
+    ['its title', 'مرحبا بالعالم'],
+    ['its address in the title line when the page has no title', ''],
+  ])('starts its lines on one side, each reading in its own direction, with %s (inner#2466)', async (_, title) => {
+    const one = { ...source(1), publisher: 'صحيفة اليوم', title };
+    render(<MessageBubble message={{ id: 'm', role: 'assistant', content: 'A claim [1].', citations: { 1: one } }} />);
+    await userEvent.hover(screen.getByTestId('citation-chip'));
+
+    const card = await screen.findByTestId('source-hover-card');
+    expectOnNeighboursSide(card, one.publisher);
+    if (title !== '') expectOnNeighboursSide(card, title);
+    const addresses = within(card).getAllByText(one.url);
+    expect(addresses).toHaveLength(title === '' ? 2 : 1);
+    for (const address of addresses) expect.soft(address.tagName).toBe('BDI');
+    expectOnNeighboursSide(card, one.url, 'ltr');
+  });
+});
+
 describe('the line at the foot of the reply', () => {
   it('offers copy first and the sources after it', () => {
     render(
@@ -255,6 +276,15 @@ describe('the line at the foot of the reply', () => {
     expect(rows[0]).toHaveTextContent('1');
     expect(rows[0]).toHaveTextContent('Page 1');
     expect(rows[0]).toHaveTextContent('https://s1.example/page');
+  });
+
+  it('reads each title and address in its own direction (inner#2466)', async () => {
+    const one = { ...source(1), title: 'مرحبا بالعالم' };
+    render(<MessageBubble message={{ id: 'm', role: 'assistant', content: 'answer', sources: [one] }} />);
+    await userEvent.click(screen.getByTestId('turn-sources'));
+
+    const row = screen.getByTestId('source-box-row');
+    for (const words of [one.title, one.url]) expect.soft(ownDirection(row, words), words).toEqual({ dir: 'auto', from: words });
   });
 
   it('draws its own focus ring on each row of the box', async () => {

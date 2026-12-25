@@ -10,6 +10,7 @@ import {
   type TimelineClip, type TimelineDocumentV1, type TimelineLayerBox, type TimelineLayerTransform, type TimelineWebAnimationClip,
 } from '@breatic/shared';
 import { webAnimationDurationFrames } from '@breatic/shared/space-content';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { arrangeTimelineClips, timelineClipSource, timelineWebSourceOf } from '@web/data/yjs/timeline-arrangement';
 import { isTimelineSizeRefusal } from '@web/data/yjs/timeline-document';
 import type { TimelineEditCommand, TimelineEditPlan } from '@web/data/yjs/timeline-edit';
@@ -124,8 +125,8 @@ const LINKAGE_ICON = <Link2 className='size-4' />;
 const ADD_MEDIA_ICON = <Plus className='size-4' />;
 const ADD_WEB_ICON = <Code className='size-4' />;
 const ADD_TEXT_ICON = <Type className='size-4' />;
-const UNDO_ICON = <Undo2 className='size-4' />;
-const REDO_ICON = <Redo2 className='size-4' />;
+const UNDO_ICON = <Undo2 className='size-4 rtl:-scale-x-100' />;
+const REDO_ICON = <Redo2 className='size-4 rtl:-scale-x-100' />;
 const SPLIT_ICON = <Scissors className='size-4' />;
 const DUPLICATE_ICON = <Copy className='size-4' />;
 const DELETE_ICON = <Trash2 className='size-4' />;
@@ -874,7 +875,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
   const noSelection = selected === undefined;
   const toolbarEntries = React.useMemo((): TimelineToolbarEntry[] => {
     const zoomLabel = t('timeline.edit.zoom');
-    const zoom = <Slider data-testid='timeline-zoom' aria-label={zoomLabel} value={zoomValue} onValueChange={changeZoom} min={Math.log2(minZoom)} max={Math.log2(TIMELINE_MAX_PIXELS_PER_FRAME)} step={ZOOM_STEP} className='w-28' />;
+    const zoom = <DirectionRegion dir='ltr' asChild><Slider data-testid='timeline-zoom' aria-label={zoomLabel} value={zoomValue} onValueChange={changeZoom} min={Math.log2(minZoom)} max={Math.log2(TIMELINE_MAX_PIXELS_PER_FRAME)} step={ZOOM_STEP} className='w-28' /></DirectionRegion>;
     return [
       toolbarButton({ testId: 'timeline-add-media', group: 'add', label: t('timeline.addMedia'), icon: ADD_MEDIA_ICON, disabled: readOnly, onClick: openMaterial }),
       ...(readOnly ? [] : [
@@ -894,7 +895,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
         group: 'zoom',
         end: true,
         bar: <Tooltip><TooltipTrigger asChild><span className='flex items-center'>{zoom}</span></TooltipTrigger><TooltipContent>{zoomLabel}</TooltipContent></Tooltip>,
-        row: <div className='flex items-center gap-2 py-1.5 pl-8 pr-2 text-sm'><span className='whitespace-nowrap'>{zoomLabel}</span>{zoom}</div>,
+        row: <div className='flex items-center gap-2 py-1.5 ps-8 pe-2 text-sm'><span className='whitespace-nowrap'>{zoomLabel}</span>{zoom}</div>,
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the labels read the active locale
@@ -907,7 +908,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
       <div className='flex min-h-0 flex-1 items-center justify-center bg-muted/40 p-6'>
         {/* The frame clips the layers; the operation layer above it does not, so handles outside the frame stay reachable;
             the note layer is on top and lets clicks through except on its notes (#1410 design §4.1). */}
-        <div ref={setPreviewArea} data-testid='timeline-preview-area' className='flex h-full w-full items-center justify-center'>
+        <DirectionRegion dir='ltr' ref={setPreviewArea} data-testid='timeline-preview-area' className='flex h-full w-full items-center justify-center'>
           <div className='relative shrink-0' style={previewStyle}>
             <div data-testid='timeline-preview' className='absolute inset-0 isolate flex items-center justify-center overflow-hidden rounded-content-sm border border-border bg-black'>
               <div ref={videoHost} data-testid='timeline-video-layers' className='pointer-events-none absolute inset-0' />
@@ -922,7 +923,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
               {visible.map((clip, index) => clip.kind === 'text' && <TimelineTextLayer key={clip.id} clipId={clip.id} body={clip.text.body} fontSize={clip.text.size * fit.height}
                 maxWidth={fit.width} canvas={canvas} transform={transformOf(clip)} factor={factor} z={index + 1} onSize={reportTextSize} />)}
               <TimelineWebPreview projectId={projectId} entries={webEntries} states={playback.webStates} sharing={sharing} onPlayer={registerPlayer} onRetry={retryWeb} onUnavailable={reportUnavailable} uploadNotes={uploadNotes} notes={notesLayer} />
-              {clips.length === 0 && <div data-testid='timeline-space-empty' className='flex flex-col items-center gap-3 p-6 text-center text-sm text-white/60'><Film className='size-8' /><p>{t('timeline.empty')}</p></div>}
+              {clips.length === 0 && <div data-testid='timeline-space-empty' className='flex flex-col items-center gap-3 p-6 text-center text-sm text-white/60'><Film className='size-8' /><p dir='auto'>{t('timeline.empty')}</p></div>}
             </div>
             {!readOnly && <div data-testid='timeline-layer-overlay' className='absolute inset-px' style={OPERATION_LAYER_STYLE}>
               <div ref={hitLayer} data-testid='timeline-layer-hit' className='absolute inset-0' onPointerDown={pickFromHitLayer} />
@@ -932,14 +933,14 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
               </React.Suspense>}
             </div>}
             <div data-testid='timeline-preview-notes' className='pointer-events-none absolute inset-px' style={NOTE_LAYER_STYLE}>
-              <div ref={setNotesLayer} className='absolute right-3 top-3 flex flex-col items-end gap-1.5 *:pointer-events-auto'>
+              <div ref={setNotesLayer} className='absolute inset-e-3 top-3 flex flex-col items-end gap-1.5 *:pointer-events-auto'>
                 {mediaNotes.map((note) => <PreviewNote key={note.clipId} clipId={note.clipId} z={note.z} text={note.text}>
                   {note.retry && <Button data-testid={`timeline-video-retry-${note.clipId}`} data-clip-id={note.clipId} variant='outline' size='compact' loading={note.loading} onClick={retryNote}>{t('timeline.retry')}</Button>}
                 </PreviewNote>)}
               </div>
             </div>
           </div>
-        </div>
+        </DirectionRegion>
       </div>
       <TimelineTransport state={playback.state} playing={playback.intent === 'play'} waiting={playback.state === 'waiting'} frame={frame} duration={duration} fps={fps}
         seekValue={seekValue} onSeek={onSeek} onToggle={togglePlay} width={canvas.width} height={canvas.height} readOnly={readOnly} onChoose={chooseFrame} />
@@ -947,7 +948,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
       <TimelineTrackArea document={document} labels={labels} failedIds={failedIds} selectedId={selectedId} frame={frame} extent={extent} viewportRef={setTrackScroller}
         pixelsPerFrame={pixelsPerFrame} readOnly={readOnly} snap={prefs.snap} placement={placement} web={web} webClips={webClips} uploads={uploadViews} onSelect={selectClip} onSeek={seekTo} onCommit={commitCommand} onVanished={vanished} onDraggingChange={draggingChange} />
     </div>
-    <aside data-testid='timeline-side-panel' className='flex w-72 shrink-0 flex-col border-l border-border'>
+    <aside data-testid='timeline-side-panel' className='flex w-72 shrink-0 flex-col border-s border-border'>
       <ScrollArea className='min-h-0 flex-1' viewportClassName='p-3'>
         <div className='flex flex-col gap-3'>
           <section className={PANEL}>

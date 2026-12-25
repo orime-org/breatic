@@ -13,7 +13,7 @@
  * away, and neither is visible to a check that only reads the node's type.
  *
  * The zero-block half of the old placeholder is gone with the state it drew
- * for. `BlockGroup.ts:11` is `blockGroupChild+`, so a document with no blocks
+ * for. `BlockGroup.ts` is `blockGroupChild+`, so a document with no blocks
  * is not a state this editor can rest in, and the backend seeds a fresh Space
  * with one paragraph (§5.4).
  */

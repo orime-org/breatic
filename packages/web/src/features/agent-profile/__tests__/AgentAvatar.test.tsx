@@ -13,6 +13,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
+import { setLocale } from '@breatic/shared';
 import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
 
 /** The avatar's root. */
@@ -48,6 +49,17 @@ describe('AgentAvatar', () => {
 
     expect(avatar().textContent).toBe('W');
     expect(screen.getByText('W').className).toContain('font-bold');
+  });
+
+  it.each([
+    ['tr', 'istanbul', 'İ'],
+    ['tr', 'ısparta', 'I'],
+    ['en', 'istanbul', 'I'],
+  ])('upper-cases the initial as the interface language %s does: %s', (locale, name, initial) => {
+    setLocale(locale);
+    render(<AgentAvatar avatar={{ kind: 'default' }} name={name} color='violet' size='lg' />);
+
+    expect(avatar().textContent).toBe(initial);
   });
 
   it.each([

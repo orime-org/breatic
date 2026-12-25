@@ -63,7 +63,7 @@ describe("i18n-keys-namespaced", () => {
   it("reads every locale, not only the source catalog", () => {
     // The source catalog is not privileged here the way it is for dead keys:
     // a key that exists only in a translation is invisible to every check that
-    // reads English alone, so this one reads all five. Fixture deliberately
+    // reads English alone, so this one reads every one. Fixture deliberately
     // keeps English clean, so a version scanning only `en.json` reports
     // nothing and fails this test.
     const findings = i18nKeysNamespaced.run(

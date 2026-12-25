@@ -84,10 +84,10 @@ export function StudioRailDrawer({
         data-testid='studio-rail-drawer'
       >
         <SheetTitle className='sr-only'>{t('studio.rail.navLabel')}</SheetTitle>
-        {/* Drawer header — brand on the left; the vendor Sheet close (X,
-            absolute right-3 top-3) lands in the pr-10 gap on the right, so it
+        {/* Drawer header — brand at the start; the vendor Sheet close (X,
+            absolute inset-e-3 top-3) lands in the pe-10 gap at the end, so it
             gets its own row instead of overlapping the first rail item.
-            Its pl-3.5 places the brand mark and is not the rail's nested
+            Its ps-3.5 places the brand mark and is not the rail's nested
             indent — the two happen to be the same number and are free to
             diverge.
 
@@ -96,7 +96,7 @@ export function StudioRailDrawer({
             vertically centred brand by four, while the close button — absolute
             against the drawer, not against this row — would stay where it is.
             A margin moves the whole box and the two keep lining up. */}
-        <div className='mt-2 flex h-9 shrink-0 items-center pl-3.5 pr-10'>
+        <div className='mt-2 flex h-9 shrink-0 items-center ps-3.5 pe-10'>
           <Link
             to='/studio'
             aria-label={t('studio.topBar.home')}

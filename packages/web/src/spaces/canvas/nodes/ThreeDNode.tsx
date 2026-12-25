@@ -58,7 +58,7 @@ export const ThreeDNode = React.memo(function ThreeDNode({
             className='flex h-32 w-full flex-col items-center justify-center gap-1 bg-muted/40 text-xs text-muted-foreground'
           >
             <Box className='h-5 w-5 opacity-60' aria-hidden='true' />
-            <span className='truncate px-2'>{data.content}</span>
+            <span dir='auto' className='truncate px-2'>{data.content}</span>
           </div>
         }
       />

@@ -26,7 +26,8 @@ vi.mock("ai", async (importOriginal) => ({
 
 import postgres from "postgres";
 import { ConflictError, initCore } from "@breatic/core";
-import type { StudioProjectSort } from "@breatic/shared";
+import { nameCollationFor } from "@breatic/domain";
+import { INTERFACE_LOCALE_CODES, type StudioProjectSort } from "@breatic/shared";
 import * as projectService from "@server/modules/project/project.service.js";
 
 try {
@@ -236,6 +237,33 @@ describe("studio project list — every page together is the sorted list, once e
     });
     const firstLetters = page.items.map((p) => p.name[0]);
     expect(firstLetters.indexOf("Z")).toBeGreaterThan(firstLetters.lastIndexOf("a"));
+  });
+
+  it("names only collations the database has, one for each interface language that has its own", async () => {
+    const rows = await sql<{ collname: string }[]>`
+      SELECT DISTINCT collname FROM pg_collation WHERE collname = ANY(${INTERFACE_LOCALE_CODES.map(nameCollationFor)})
+    `;
+    expect(rows.map((r) => r.collname).sort()).toEqual(INTERFACE_LOCALE_CODES.map(nameCollationFor).sort());
+  });
+
+  it("gives every interface language but English a collation of its own", () => {
+    expect(INTERFACE_LOCALE_CODES.filter((locale) => nameCollationFor(locale) === "und-x-icu")).toEqual(["en"]);
+    expect(new Set(INTERFACE_LOCALE_CODES.map(nameCollationFor)).size).toBe(INTERFACE_LOCALE_CODES.length);
+  });
+
+  it("sorts names by the Turkish alphabet for a Turkish user", async () => {
+    const admin = await insertUser();
+    const studioId = await insertStudio(admin);
+    for (const name of ["iz", "dal", "çam", "hat", "ılık", "cuma"]) {
+      await insertProject(studioId, admin, name, "2026-01-01T00:00:00Z");
+    }
+    const page = await projectService.listByStudioForViewer(studioId, admin, {
+      archived: false,
+      sort: "name",
+      limit: 50,
+      locale: "tr",
+    });
+    expect(page.items.map((p) => p.name)).toEqual(["cuma", "çam", "dal", "hat", "ılık", "iz"]);
   });
 
   it("carries the viewer's open time and the edit time on each row", async () => {

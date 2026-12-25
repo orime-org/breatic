@@ -40,6 +40,7 @@ import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores/ui';
 import { resetPreviewRecords } from '@web/lib/preview-src';
+import { setApart } from '@web/test-utils/own-direction';
 
 const { listMock, toastWarningMock } = vi.hoisted(() => ({
   listMock: vi.fn(),
@@ -657,6 +658,19 @@ describe('activity feed row: thumbnail + credits (#1622)', () => {
     await user.click(screen.getByTestId('project-activity-trigger'));
     await screen.findByTestId('project-activity-entry-p-1');
     expect(screen.getByTestId('project-activity-credits-p-1')).toHaveTextContent(/^≥ 12\.5Billing$/);
+  });
+
+  it('sets each name in a row apart from the words around it (inner#2466)', async () => {
+    listMock.mockResolvedValue({
+      items: [entry({ id: 's-1', actorName: 'ليلى', type: 'space:renamed', payload: { oldSpaceName: 'Draft 2', spaceName: 'لوحة القصة' } })],
+      nextCursor: null,
+    });
+    const user = userEvent.setup();
+    render(<ProjectActivityButton projectId={PID} />);
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    const row = await screen.findByTestId('project-activity-entry-s-1');
+    expect(row).toHaveTextContent('ليلى renamed space Draft 2 to لوحة القصة');
+    expect(setApart(row)).toEqual(['ليلى', 'Draft 2', 'لوحة القصة']);
   });
 
   it('plain rows (space / member) have no thumbnail and no credits', async () => {

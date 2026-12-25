@@ -107,7 +107,9 @@ export function buildTextNodeExtensions(options: {
   const { fragment, caretProvider, collaboratorNames, placeholder } = options;
   return [
     Document,
-    Paragraph,
+    // Each paragraph follows its own words. An attribute of the element only: TipTap's
+    // `textDirection` would write it into the shared document.
+    Paragraph.configure({ HTMLAttributes: { dir: 'auto' } }),
     Text,
     // History, undo selection hand-off, caret refresh, and safely rendered
     // collaborator carets all arrive together from the shared layer. Carets

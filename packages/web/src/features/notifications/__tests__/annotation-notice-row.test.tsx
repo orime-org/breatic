@@ -107,6 +107,13 @@ describe('annotation notices in the bell', () => {
     expect(screen.getByTestId('bell-notification-n1')).toHaveTextContent('@');
   });
 
+  it('cuts the words written at the end of their own direction (inner#2466)', async () => {
+    await openBell([notice('n1', 'annotation.mention')]);
+    const words = await screen.findByText('please look at @Bo');
+    expect(words).toHaveClass('truncate');
+    expect(words).toHaveAttribute('dir', 'auto');
+  });
+
   it('says who replied in which Space', async () => {
     await openBell([notice('n2', 'annotation.reply')]);
     const headline = await screen.findByTestId('bell-notification-headline-n2');

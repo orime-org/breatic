@@ -8,6 +8,7 @@ import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useRevealHeld } from '@web/lib/reveal-within';
 import { useTranslation } from '@web/i18n/use-translation';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { cn } from '@web/lib/utils';
 import type { ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
 
@@ -80,10 +81,10 @@ export function OptionList({
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   useRevealHeld(scroller);
   const shown = React.useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
+    const needle = query.trim();
     return needle === ''
       ? options
-      : options.filter((o) => o.label.toLocaleLowerCase().includes(needle));
+      : options.filter((o) => includesIgnoringCase(o.label, needle));
   }, [options, query]);
   return (
     <div className='flex flex-col'>
@@ -118,7 +119,7 @@ export function OptionList({
                     className={cn('justify-start', chosen && 'bg-accent-strong hover-enabled:bg-accent-strong')}
                     onClick={() => onPick(option.value)}
                   >
-                    <span className='truncate'>{option.label}</span>
+                    <span dir='auto' className='truncate'>{option.label}</span>
                   </Button>
                 );
               })}

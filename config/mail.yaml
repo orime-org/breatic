@@ -32,6 +32,8 @@ layout:
   # The marketing site. The footer links to its user manual, about, terms and
   # privacy pages in the recipient's language: <site_url>/<locale>/<page>/,
   # except the language the site serves at its root, which has no <locale>.
+  # A language the site has no pages in gets the English ones
+  # (packages/shared/src/official-site.ts).
   site_url: https://breatic.ai
   site_root_locale: en
   # Where the footer's help line sends people.

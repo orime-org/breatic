@@ -12,6 +12,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import type { AccountState } from '@web/data/session/account-switch';
+import { setLocale, t } from '@breatic/shared';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const account = vi.hoisted(() => ({ state: { kind: 'matching' } as AccountState }));
 vi.mock('@web/data/session/account-switch', () => ({ useAccountState: () => account.state }));
@@ -58,6 +61,14 @@ describe('the dialog of a page that left its account', () => {
     expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 
+  it.each(['en', 'ar'])('sets the address of the account now signed in apart in its sentence in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    const email = '0501234567@gmail.com';
+    account.state = { kind: 'switched', email };
+    render(<AccountSwitchDialog />);
+    expectPartsApart(screen.getByRole('alertdialog'), t('app.accountSwitch.switched.description', { email }), [email]);
+  });
+
   it('says the account signed in again, and refreshes carrying the unsent Agent draft', async () => {
     account.state = { kind: 'reSignedIn' };
     render(<AccountSwitchDialog />);
@@ -101,21 +112,16 @@ describe('the dialog of a page that left its account', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
-  it.each([
-    ['zh-CN', '已切换到另一个账号', '刷新'],
-    ['zh-TW', null, null],
-    ['ja', null, null],
-    ['ko', null, null],
-  ])('is translated into %s', async (locale, title, button) => {
+  it.each(LOCALE_CATALOGS.filter(([tag]) => tag !== 'en'))('is translated into %s', async (locale, catalog) => {
     const { changeLocale } = await import('@web/i18n/locale-bootstrap');
-    await changeLocale(locale as never);
+    await changeLocale(locale);
     account.state = { kind: 'switched', email: 'b@example.test' };
     render(<AccountSwitchDialog />);
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).not.toHaveTextContent('Switched to another account');
     expect(dialog).toHaveTextContent('b@example.test');
-    if (title) expect(dialog).toHaveTextContent(title);
-    if (button) expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(String(readPath(catalog, 'app.accountSwitch.switched.title')));
+    expect(screen.getByRole('button', { name: String(readPath(catalog, 'app.accountSwitch.switched.action')) })).toBeInTheDocument();
     await changeLocale('en');
   });
 });

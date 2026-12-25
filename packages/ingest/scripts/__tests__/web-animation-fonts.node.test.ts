@@ -154,7 +154,7 @@ afterAll(() => {
 
 describe("glyphs.json in every version directory", () => {
   it("is written beside faces.json in every version laid out, as a list of { file, glyphRange }", () => {
-    expect(versions).toEqual(["v1", "v2", "v3"]);
+    expect(versions).toEqual(["v1", "v2", "v3", "v4"]);
     for (const version of versions) {
       expect(existsSync(join(out, version, "glyphs.json")), `${version}/glyphs.json`).toBe(true);
       const glyphs = glyphsOf(version);
@@ -255,6 +255,13 @@ describe("glyphs.json in every version directory", () => {
 });
 
 describe("faces.json", () => {
+  it("adds Noto Sans Thai and Noto Sans Arabic in v4, after the families of v3 (inner#2466)", () => {
+    const families = (version: string): string[] => [...new Set(facesOf(version).map((face) => face.family))];
+    expect(families("v3")).toEqual(["Noto Sans SC", "Noto Serif SC", "Inter", "Noto Sans KR", "Noto Sans JP", "Noto Sans TC"]);
+    expect(families("v4")).toEqual([...families("v3"), "Noto Sans Thai", "Noto Sans Arabic"]);
+    expect(facesOf("v4").slice(0, facesOf("v3").length)).toEqual(facesOf("v3"));
+  });
+
   it("stays byte for byte as each version was released", () => {
     for (const [version, sha256] of Object.entries(RELEASED_FACES_SHA256)) {
       const bytes = readFileSync(join(out, version, "faces.json"));

@@ -162,7 +162,7 @@ export function OverviewSection({
                   className='h-2 w-2 shrink-0 rounded-full'
                   style={{ background: part.color }}
                 />
-                {part.name} {formatCreditAmount(part.value)}
+                <bdi>{part.name}</bdi> {formatCreditAmount(part.value)}
               </li>
             ))}
           </ul>

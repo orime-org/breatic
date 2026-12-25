@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react';
-import { encodeTaskFailure } from '@breatic/shared';
+import { encodeTaskFailure, getLocale, isolate } from '@breatic/shared';
 
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -80,7 +80,7 @@ interface TurnEndingProps {
 export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTranslation>, keys: ReturnType<typeof useKeyFailureWords>): string {
   const { callFailure } = message;
   // Refused content has a sentence of its own here: the turn is also gone from what the Agent reads (inner#2472).
-  if (callFailure?.reason === 'content_blocked') return t('chat.error.turnContentBlocked', { said: callFailure.said ?? 'none' });
+  if (callFailure?.reason === 'content_blocked') return t('chat.error.turnContentBlocked', { said: callFailure.said === undefined ? 'none' : isolate(callFailure.said, getLocale()) });
   // A turn on the payer's own key says which upstream and whose key failed (inner#1953), as a node's task does.
   if (callFailure !== undefined) return failureSentence(encodeTaskFailure(callFailure.reason, callFailure), t, undefined, keys);
   // A turn too long to fit hit a ceiling, like a reply cut off at the length limit; sending it again would not change it.
@@ -187,7 +187,7 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
  */
 export function ToolFailureLine({ line }: { line: ChatFailureLine }): React.JSX.Element {
   const t = useTranslation();
-  const step = t(line.step.key, line.step.params);
+  const step = t(line.step.key, Object.fromEntries(Object.entries(line.step.params ?? {}).map(([name, value]) => [name, isolate(value, getLocale())])));
   const said =
     line.reason === null ? t('chat.tool.failedStep', { step }) : t('chat.tool.failedLine', { step, reason: t(line.reason) });
   return (

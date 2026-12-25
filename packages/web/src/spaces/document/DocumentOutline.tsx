@@ -32,7 +32,7 @@ const FOLD_WIDTH = 24;
 /** The column open beside the body, and the outline floating over it. */
 const OPEN_WIDTH: React.CSSProperties = { width: OUTLINE_WIDTH };
 
-/** The column with only the icon: the same width as the body's right gutter. */
+/** The column with only the icon: the same width as the gutter after the body. */
 const SHUT_WIDTH: React.CSSProperties = { width: BODY_GUTTER_END };
 
 interface DocumentOutlineProps {
@@ -156,8 +156,8 @@ const OutlineRow = React.memo(function OutlineRow({
   }, []);
   const jump = React.useCallback(() => onJump(entry.id), [onJump, entry.id]);
   const fold = React.useCallback(() => onFold(entry.id), [onFold, entry.id]);
-  const jumpStyle = React.useMemo(() => ({ paddingLeft: depth * INDENT + FOLD_WIDTH }), [depth]);
-  const foldStyle = React.useMemo(() => ({ left: depth * INDENT, width: FOLD_WIDTH }), [depth]);
+  const jumpStyle = React.useMemo(() => ({ paddingInlineStart: depth * INDENT + FOLD_WIDTH }), [depth]);
+  const foldStyle = React.useMemo(() => ({ insetInlineStart: depth * INDENT, width: FOLD_WIDTH }), [depth]);
   return (
     <div
       data-outline-item=''
@@ -177,7 +177,7 @@ const OutlineRow = React.memo(function OutlineRow({
             // Its words change in the same frame as the row's fill: during a
             // jump the highlight rests on a row for only a few frames.
             className={cn(
-              'flex h-full w-full min-w-0 items-center justify-start gap-1.5 pr-2 text-left text-sm transition-none',
+              'flex h-full w-full min-w-0 items-center justify-start gap-1.5 pe-2 text-start text-sm transition-none',
               active ? 'font-medium text-foreground' : 'font-normal text-foreground-secondary',
             )}
             style={jumpStyle}
@@ -188,10 +188,10 @@ const OutlineRow = React.memo(function OutlineRow({
                 {entry.number}
               </span>
             )}
-            <span ref={label} className='min-w-0 truncate'>{entry.text}</span>
+            <span dir='auto' ref={label} className='min-w-0 truncate'>{entry.text}</span>
           </Button>
         </TooltipTrigger>
-        <TooltipContent side='right'>{entry.text}</TooltipContent>
+        <TooltipContent side='right' dir='auto'>{entry.text}</TooltipContent>
       </Tooltip>
       {entry.children.length > 0 && (
         <Button
@@ -202,7 +202,7 @@ const OutlineRow = React.memo(function OutlineRow({
           style={foldStyle}
           onClick={fold}
         >
-          {folded ? <ChevronRight /> : <ChevronDown />}
+          {folded ? <ChevronRight className='rtl:-scale-x-100' /> : <ChevronDown />}
         </Button>
       )}
     </div>
@@ -211,8 +211,8 @@ const OutlineRow = React.memo(function OutlineRow({
 
 /**
  * The heading outline beside the document body (inner#1149): an icon at the
- * top left that opens and shuts it, mirroring the whole-document entry on the
- * right, and the body's level 1–3 headings as a tree under it. Where the
+ * top start corner that opens and shuts it, mirroring the whole-document entry
+ * at the end, and the body's level 1–3 headings as a tree under it. Where the
  * Space is too narrow to give it a column it floats over the body instead,
  * and tucks itself away after a jump so the heading shows (A17).
  * @param root0 - Outline props.
@@ -443,11 +443,11 @@ export const DocumentOutline = React.memo(function DocumentOutline({
         data-testid={over ? 'doc-outline-float' : undefined}
         className={cn(
           'flex min-h-0 flex-col',
-          over ? 'absolute inset-y-0 left-0 z-30 bg-background/70 shadow-md backdrop-blur-sm' : 'flex-1',
+          over ? 'absolute inset-y-0 inset-s-0 z-30 bg-background/70 shadow-md backdrop-blur-sm' : 'flex-1',
         )}
         style={over ? OPEN_WIDTH : undefined}
       >
-        <div className='flex flex-none pb-2 pl-[var(--doc-entry-inset)] pt-5'>
+        <div className='flex flex-none pb-2 ps-[var(--doc-entry-inset)] pt-5'>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

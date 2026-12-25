@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { t as translate, type SceneImportLimits, type SceneLook, type SceneObject } from '@breatic/shared';
 import { peekSceneSession, type SceneSession } from '@web/data/yjs/scene-session';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import type { SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
 import { SceneImagePickerDialog } from '@web/spaces/three-d/SceneImagePickerDialog';
@@ -42,7 +43,7 @@ export interface SceneLookPanelProps {
  * @param notice - The notice.
  */
 function notify(notice: LookUploadNotice): void {
-  toast[notice.severity](translate(notice.key, notice.params));
+  toast[notice.severity](withNames(translate, notice.key, notice.params));
 }
 
 /** Numbers every pick on the page, so a number is never given twice. */

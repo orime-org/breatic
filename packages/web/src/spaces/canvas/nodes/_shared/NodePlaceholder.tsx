@@ -5,8 +5,10 @@ import { miniToolById } from '@breatic/shared/mini-tools';
 import { useNodeId } from '@xyflow/react';
 import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { useCollaboratorNames } from '@web/features/collab-editor/collaborator-names-context';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -34,7 +36,7 @@ interface NodePlaceholderProps {
  * @returns The sentence, or null.
  * @throws {never} Never.
  */
-function usePeerLine(): string | null {
+function usePeerLine(): React.ReactNode {
   const t = useTranslation();
   const nodeId = useNodeId();
   const table = React.useContext(PeerActivityContext);
@@ -43,11 +45,11 @@ function usePeerLine(): string | null {
   const act = nodeId === null || busy ? undefined : table.get(nodeId);
   const name = act ? names?.resolve(act.userId) : null;
   if (!act || !name) return null;
-  if (act.action === 'upload') return t('canvas.nodePlaceholder.peer.upload', { name });
-  if (act.action === 'readText') return t('canvas.nodePlaceholder.peer.readText', { name });
+  if (act.action === 'upload') return withNames(t, 'canvas.nodePlaceholder.peer.upload', { name });
+  if (act.action === 'readText') return withNames(t, 'canvas.nodePlaceholder.peer.readText', { name });
   const tool = miniToolById(act.action);
   if (!tool) return null;
-  return t('canvas.nodePlaceholder.peer.tool', { name, tool: t(tool.labelKey) });
+  return withNames(t, 'canvas.nodePlaceholder.peer.tool', { name, tool: t(tool.labelKey) });
 }
 
 /**
@@ -91,50 +93,52 @@ export function NodePlaceholder({
   const peerLine = usePeerLine();
   const failed = mark?.state === 'failed' && peerLine === null ? mark.message : undefined;
   return (
-    <Button
-      type='button'
-      // No variant, no size: the node shell already draws this control's
-      // frame and the 9th-slice system fixes how a node body answers hover
-      // (it brightens its text rather than filling), so every chrome the
-      // primitive could add would be a second edge or a wrong hover. The
-      // classes below are the whole appearance. NodePlaceholder.test.tsx
-      // pins the hover behaviour.
-      variant={null}
-      size={null}
-      onDoubleClick={onActivate}
-      onClick={(event) => {
-        if (event.detail === 0) onActivate?.();
-      }}
-      data-testid='node-placeholder'
-      data-modality={modality}
-      className={cn(
-        'flex h-full w-full flex-col items-center justify-center gap-2 whitespace-normal text-center',
-        waiting ? 'p-1' : 'p-4',
-        failed ? 'text-status-error' : 'text-muted-foreground hover:text-foreground',
-      )}
-    >
-      {waiting ? (
-        <Skeleton data-testid='node-upload-skeleton' className='h-full w-full rounded-sm' />
-      ) : (
-        <Icon className='h-5 w-5 shrink-0 opacity-70' aria-hidden='true' />
-      )}
-      {waiting ? null : failed ? (
-        <span data-testid='node-upload-error' className='text-xs text-balance wrap-anywhere [word-break:auto-phrase]'>
-          {'text' in failed ? failed.text : t(failed.key, failed.params)}
-        </span>
-      ) : (
-        <span className='flex flex-col gap-0.5'>
-          <span
-            className='text-xs'
-            data-testid={peerLine === null ? undefined : 'node-peer-activity'}
-          >
-            {peerLine ?? t(`canvas.nodePlaceholder.${modality}`)}
+    <DirectionRegion dir='interface' asChild>
+      <Button
+        type='button'
+        // No variant, no size: the node shell already draws this control's
+        // frame and the 9th-slice system fixes how a node body answers hover
+        // (it brightens its text rather than filling), so every chrome the
+        // primitive could add would be a second edge or a wrong hover. The
+        // classes below are the whole appearance. NodePlaceholder.test.tsx
+        // pins the hover behaviour.
+        variant={null}
+        size={null}
+        onDoubleClick={onActivate}
+        onClick={(event) => {
+          if (event.detail === 0) onActivate?.();
+        }}
+        data-testid='node-placeholder'
+        data-modality={modality}
+        className={cn(
+          'flex h-full w-full flex-col items-center justify-center gap-2 whitespace-normal text-center',
+          waiting ? 'p-1' : 'p-4',
+          failed ? 'text-status-error' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        {waiting ? (
+          <Skeleton data-testid='node-upload-skeleton' className='h-full w-full rounded-sm' />
+        ) : (
+          <Icon className='h-5 w-5 shrink-0 opacity-70' aria-hidden='true' />
+        )}
+        {waiting ? null : failed ? (
+          <span data-testid='node-upload-error' className='text-xs text-balance wrap-anywhere [word-break:auto-phrase]'>
+            {'text' in failed ? failed.text : withNames(t, failed.key, failed.params)}
           </span>
-          <span className='text-2xs text-muted-foreground'>
-            {t('canvas.nodePlaceholder.rightClickHint')}
+        ) : (
+          <span className='flex flex-col gap-0.5'>
+            <span
+              className='text-xs'
+              data-testid={peerLine === null ? undefined : 'node-peer-activity'}
+            >
+              {peerLine ?? t(`canvas.nodePlaceholder.${modality}`)}
+            </span>
+            <span className='text-2xs text-muted-foreground'>
+              {t('canvas.nodePlaceholder.rightClickHint')}
+            </span>
           </span>
-        </span>
-      )}
-    </Button>
+        )}
+      </Button>
+    </DirectionRegion>
   );
 }

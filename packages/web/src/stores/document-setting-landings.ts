@@ -14,6 +14,7 @@ import * as React from 'react';
 import { create } from 'zustand';
 import { t, type ExtractItem, type SettingKind } from '@breatic/shared';
 
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 /** Cards waiting for their document. */
@@ -56,7 +57,7 @@ interface SettingLandingsState {
 function tell(end: SettingLandingEnd): void {
   switch (end.outcome) {
     case 'written':
-      toast.success(t('spaces.document.extract.insertedOther', { count: end.count, document: end.document }));
+      toast.success(withNames(t, 'spaces.document.extract.insertedOther', { count: end.count, document: end.document }));
       return;
     case 'spaceGone':
       toast.warning(t('spaces.document.extract.otherGone'));

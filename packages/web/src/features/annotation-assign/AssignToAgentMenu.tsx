@@ -49,7 +49,7 @@ function AgentItems({ projectId, onPick }: { projectId: string; onPick: (convers
       {rows.map((row) => (
         <DropdownMenuItem key={row.id} data-testid='annotation-assign-agent' onSelect={() => onPick(row.id)}>
           <AgentAvatar avatar={row.avatar} name={row.title} color={row.avatarColor} size='sm' uploading={row.uploadingAvatar} />
-          <span className='min-w-0 flex-1 truncate'>{row.title ?? t('chat.agent.untitled')}</span>
+          <span dir='auto' className='min-w-0 flex-1 truncate'>{row.title ?? t('chat.agent.untitled')}</span>
           <span className='text-xs text-muted-foreground'>{t(ROLE_NAME_KEY[row.role.template])}</span>
         </DropdownMenuItem>
       ))}

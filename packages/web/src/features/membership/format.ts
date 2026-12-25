@@ -58,10 +58,10 @@ export function formatPrice(
  * Whole days left until an instant, counting a part day as a day, as the
  * prepaid panel tells how long a term has to run (inner#2158).
  * @param iso - The instant, ISO 8601.
- * @returns The days left; zero or less once it has passed.
+ * @returns The days left; zero once it has passed.
  */
 export function daysLeft(iso: string): number {
-  return daysLeftUntil(iso, new Date());
+  return Math.max(0, daysLeftUntil(iso, new Date()));
 }
 
 /**

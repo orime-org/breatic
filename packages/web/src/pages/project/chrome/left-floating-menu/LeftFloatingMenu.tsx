@@ -133,9 +133,9 @@ function toolButtonClassName(solid: boolean): string {
  * Floating left menu over the canvas — chrome-baseline mock `.left-menu`.
  *
  * Container:
- *   - absolute, vertically centered, 10px from the Space's left edge
+ *   - absolute, vertically centered, 10px from the Space's start edge
  *     (user 2026-09-01; the same gap the viewport toolbar keeps from the
- *     right and bottom ones)
+ *     end and bottom ones)
  *   - 52px wide fixed, 8px rounded chrome container, popover bg, border,
  *     elevation-1 shadow
  *   - 6/0 padding (top/bottom only), gap 4 between items
@@ -159,7 +159,7 @@ function toolButtonClassName(solid: boolean): string {
  * @param root0.onCreateNode - Fired with the picked node type from the node-library dropdown.
  * @param root0.disabled - When `true` (a viewer or commenter), every editing tool but the comment tool (see `commentEnabled`) is disabled, with the tooltip `disabledReason` picks; the shortcuts button stays usable.
  * @param root0.commentEnabled - Whether the comment tool stays usable; defaults to the opposite of `disabled`.
- * @param root0.concealed - When `true` (reference pick running), the menu slides off through the left edge and goes inert.
+ * @param root0.concealed - When `true` (reference pick running), the menu slides off through the start edge and goes inert.
  * @param root0.armedTool - The tool currently armed, whose button wears the pressed visual.
  * @param root0.archived - Whether the project is archived, which the disabled tools' tooltips name.
  * @returns The floating left tool menu with upper action zone, divider, and the shortcuts button.
@@ -185,8 +185,8 @@ export function LeftFloatingMenu({
       // -translate-x COMPOSES with the -translate-y-1/2 vertical centering.
       inert={concealed}
       className={cn(
-        'absolute left-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm transition-transform',
-        concealed && '-translate-x-24',
+        'absolute inset-s-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm transition-transform',
+        concealed && '-translate-x-24 rtl:translate-x-24',
       )}
     >
       {UPPER_ITEMS.map((it) =>

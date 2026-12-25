@@ -13,8 +13,9 @@ import { describe, it, expect } from "vitest";
 
 import { assertRunShape } from "@domain/model-catalog/run-shape.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"];
+const LOCALES = INTERFACE_LOCALE_CODES;
 const MODALITIES = ["image", "video", "audio", "tts", "three_d"];
 
 describe("a model's results per request and prompt box name", () => {

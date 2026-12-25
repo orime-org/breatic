@@ -43,7 +43,7 @@ const LotRow = React.memo(function LotRow({
       className='flex items-baseline gap-3 border-t border-border py-2.5 first:border-t-0 first:pt-0'
     >
       <span>
-        <span className='block text-sm'>{lot.buyerName ?? '—'}</span>
+        <span className='block text-sm'><bdi>{lot.buyerName ?? '—'}</bdi></span>
         {lot.sourceKind === undefined ? null : (
           <span className='block text-xs text-muted-foreground'>
             {creditSourceText({ ...lot, sourceKind: lot.sourceKind }, t)}
@@ -53,7 +53,7 @@ const LotRow = React.memo(function LotRow({
           {formatLocalDay(lot.createdAt)}
         </span>
       </span>
-      <span className='ml-auto text-right tabular-nums'>
+      <span className='ms-auto text-end tabular-nums'>
         <span className='block text-sm font-semibold'>
           {formatCreditColumnAmount(lot.remainingCredits)}
         </span>
@@ -107,7 +107,7 @@ const SummaryRow = React.memo(function SummaryRow({
       </span>
       <span
         className={cn(
-          'ml-auto text-right text-sm tabular-nums',
+          'ms-auto text-end text-sm tabular-nums',
           strong ? 'font-bold' : 'font-semibold',
         )}
       >
@@ -155,7 +155,7 @@ const LedgerRow = React.memo(function LedgerRow({
   return (
     <tr data-testid={`studio-ledger-${entry.id}`} className='border-t border-border'>
       <td className='py-1.5 text-muted-foreground'>{formatLocalDay(entry.createdAt)}</td>
-      <td className='py-1.5'>{entry.actorName ?? '—'}</td>
+      <td className='py-1.5'><bdi>{entry.actorName ?? '—'}</bdi></td>
       {entry.kind === 'debt_repayment' ? (
         <td
           data-testid='studio-ledger-event'
@@ -166,11 +166,11 @@ const LedgerRow = React.memo(function LedgerRow({
         </td>
       ) : (
         <>
-          <td className='py-1.5 text-muted-foreground'>{entry.projectName ?? '—'}</td>
+          <td className='py-1.5 text-muted-foreground'><bdi>{entry.projectName ?? '—'}</bdi></td>
           <td className='py-1.5 text-muted-foreground'>{entry.model ?? '—'}</td>
         </>
       )}
-      <td className='py-1.5 text-right tabular-nums'>
+      <td className='py-1.5 text-end tabular-nums'>
         {formatCreditColumnAmount(entry.charged)}
         {note === null ? null : (
           <span
@@ -292,7 +292,7 @@ export function CreditsTab({ slug }: CreditsTabProps): React.JSX.Element {
             className='text-3xl font-extrabold leading-[1.1] tracking-[-0.02em] text-foreground'
           >
             {formatCreditAmount(available)}
-            <small className='ml-1 align-baseline text-sm font-medium text-muted-foreground'>
+            <small className='ms-1 align-baseline text-sm font-medium text-muted-foreground'>
               {t('studio.container.credits.unit')}
             </small>
           </p>
@@ -368,7 +368,7 @@ export function CreditsTab({ slug }: CreditsTabProps): React.JSX.Element {
         ) : (
           <div ref={scrollerRef}>
             <ScrollArea scrollbars='vertical' viewportClassName='max-h-80'>
-              <table className='w-full text-left text-sm'>
+              <table className='w-full text-start text-sm'>
                 <thead className='text-xs text-muted-foreground'>
                   <tr>
                     <th className='sticky top-0 bg-background py-1 font-medium'>
@@ -383,7 +383,7 @@ export function CreditsTab({ slug }: CreditsTabProps): React.JSX.Element {
                     <th className='sticky top-0 bg-background py-1 font-medium'>
                       {t('studio.container.credits.colModel')}
                     </th>
-                    <th className='sticky top-0 bg-background py-1 text-right font-medium'>
+                    <th className='sticky top-0 bg-background py-1 text-end font-medium'>
                       {t('studio.container.credits.colAmount')}
                     </th>
                   </tr>

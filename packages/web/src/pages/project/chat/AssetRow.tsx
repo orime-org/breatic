@@ -112,7 +112,7 @@ interface AssetSquareProps {
   onOpen: () => void;
   /** Drawn over the picture, for a square that says something as well. */
   children?: React.ReactNode;
-  /** A copy button for the picture, in the square's top-right corner. */
+  /** A copy button for the picture, in the square's top end corner. */
   copy?: React.ReactNode;
 }
 
@@ -182,7 +182,7 @@ interface CopyAssetButtonProps {
 }
 
 /**
- * The copy button in a square's top-right corner.
+ * The copy button in a square's top end corner.
  *
  * Shown while the square is hovered or the button has the keyboard, and kept
  * up while it says copied. Hidden, it takes no clicks; keyboard focus shows it.
@@ -196,7 +196,7 @@ function CopyAssetButton({ copying, asset, first }: CopyAssetButtonProps): React
   const t = useTranslation();
   const copied = isCopied(copying, asset);
   return (
-    <span className='absolute right-1 top-1 inline-flex'>
+    <span className='absolute inset-e-1 top-1 inline-flex'>
       <Button
         data-testid='asset-copy'
         variant='outline'
@@ -255,7 +255,7 @@ function AssetBox({ assets, at, onMove, onClose, copying }: AssetBoxProps): Reac
       open={at !== null}
       onOpenChange={onClose}
       testId='asset-box'
-      title={current === undefined ? null : <span className='truncate'>{current.title}</span>}
+      title={current?.title ?? null}
       actions={
         current === undefined ? undefined : (
           <span className='relative inline-flex shrink-0'>

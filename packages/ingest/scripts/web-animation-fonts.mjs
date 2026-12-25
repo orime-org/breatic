@@ -3,7 +3,7 @@
 
 /**
  * Lay out the web-animation font set (inner#1711 design §3.6) from the pinned @fontsource-variable packages in this
- * package's devDependencies: every `wght-normal` woff2 slice of the six families into `<out>/v<version>/`, with
+ * package's devDependencies: every `wght-normal` woff2 slice of the eight families into `<out>/v<version>/`, with
  * `faces.json` (family, file, unicode-range and weight of each slice, which the runner turns into the package's
  * @font-face rules) and each package's OFL text beside them.
  *
@@ -42,6 +42,8 @@ const FAMILIES = [
   ["Noto Sans KR", "@fontsource-variable/noto-sans-kr", 2],
   ["Noto Sans JP", "@fontsource-variable/noto-sans-jp", 3],
   ["Noto Sans TC", "@fontsource-variable/noto-sans-tc", 3],
+  ["Noto Sans Thai", "@fontsource-variable/noto-sans-thai", 4],
+  ["Noto Sans Arabic", "@fontsource-variable/noto-sans-arabic", 4],
 ];
 
 const config = readFileSync(join(here, "../../../config/timeline.yaml"), "utf8");

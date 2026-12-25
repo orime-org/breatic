@@ -216,6 +216,20 @@ function buildListExtension(kind: ListKind): ListExtension {
 }
 
 /**
+ * Takes the mark off a list block that has the library put an element of its
+ * own before every list, in the body and in what it draws as static HTML, to
+ * tell screen readers of it. The product does not support them, and that
+ * element would stand between the blocks the list's spacing reads as next to
+ * each other (`index.css`).
+ * @param spec - The library's spec.
+ * @returns The spec without the mark.
+ */
+function withoutListRoles<T extends { readonly implementation: object }>(spec: T): T {
+  const { implementation } = spec as { implementation: { meta?: object } };
+  return { ...spec, implementation: { ...implementation, meta: { ...implementation.meta, listItem: false } } };
+}
+
+/**
  * The three list item specs, each with this Space's extension in place of the
  * one it ships with.
  *
@@ -231,17 +245,8 @@ export function buildListItemSpecs(): {
   } {
   const [ordered, bullet, check] = LIST_KINDS;
   return {
-    numberedListItem: {
-      ...defaultBlockSpecs.numberedListItem,
-      extensions: [buildListExtension(ordered)],
-    },
-    bulletListItem: {
-      ...defaultBlockSpecs.bulletListItem,
-      extensions: [buildListExtension(bullet)],
-    },
-    checkListItem: {
-      ...defaultBlockSpecs.checkListItem,
-      extensions: [buildListExtension(check)],
-    },
+    numberedListItem: { ...withoutListRoles(defaultBlockSpecs.numberedListItem), extensions: [buildListExtension(ordered)] },
+    bulletListItem: { ...withoutListRoles(defaultBlockSpecs.bulletListItem), extensions: [buildListExtension(bullet)] },
+    checkListItem: { ...withoutListRoles(defaultBlockSpecs.checkListItem), extensions: [buildListExtension(check)] },
   };
 }

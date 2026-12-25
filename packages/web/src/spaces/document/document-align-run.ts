@@ -19,7 +19,9 @@
 
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Selection, Transaction } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
+import { blockRunsRightToLeft } from '@web/lib/reading-direction';
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 import { writeToBlocks } from '@web/spaces/document/document-block-run';
 import {
@@ -34,6 +36,26 @@ import {
  * does not draw.
  */
 export type Alignment = 'left' | 'center' | 'right';
+
+/**
+ * What a row stores. The document's own `left` is the default, a block never
+ * aligned, which stands at the side it starts at (BlockNote paints it
+ * `text-align: start`): the right of the screen where its words, or for media
+ * the page, read right to left. So the left of the screen has a value of its
+ * own (inner#2466).
+ */
+export const STORED_ALIGNMENT = { left: 'screen-left', center: 'center', right: 'right' } as const satisfies Record<Alignment, string>;
+
+/**
+ * The side of the screen a stored alignment stands a block at.
+ * @param stored - The stored value.
+ * @param rtl - Asks whether the block reads right to left; only a block never aligned needs it.
+ * @returns The row for it, or the value itself where there is none.
+ */
+export function sideOf(stored: unknown, rtl: () => boolean): unknown {
+  if (stored === 'screen-left') return 'left';
+  return stored === 'left' && rtl() ? 'right' : stored;
+}
 
 /** The block types alignment has anything to say about. */
 const ALIGNABLE = new Set<BlockTypeId>([
@@ -103,10 +125,21 @@ function alignable(blocks: readonly BlockUnder[]): BlockUnder[] {
  * Aligns the blocks of a list that alignment reaches.
  * @param tr - The transaction to write into.
  * @param blocks - The blocks.
- * @param alignment - The alignment.
+ * @param alignment - The side of the screen.
  */
 export function writeAlignment(tr: Transaction, blocks: readonly BlockUnder[], alignment: Alignment): void {
-  writeToBlocks(tr, alignable(blocks), () => ({ props: { textAlignment: alignment } }));
+  writeToBlocks(tr, alignable(blocks), () => ({ props: { textAlignment: STORED_ALIGNMENT[alignment] } }));
+}
+
+/**
+ * Whether a block reads right to left where it is drawn.
+ * @param view - The view, or undefined where the body is not on the page.
+ * @param node - The block's content node.
+ * @param pos - The position before it.
+ * @returns True right to left.
+ */
+function readsRightToLeft(view: EditorView | undefined, node: PMNode, pos: number): boolean {
+  return view !== undefined && blockRunsRightToLeft(view, node, pos);
 }
 
 /**
@@ -169,7 +202,7 @@ export function runAlignment(
  */
 export function alignFace(editor: ToolEditor): AlignFace {
   const { doc, selection } = editor.prosemirrorState;
-  return alignFaceOver(doc, selection);
+  return alignFaceOver(doc, selection, editor.prosemirrorView);
 }
 
 /**
@@ -181,29 +214,29 @@ export function alignFace(editor: ToolEditor): AlignFace {
  * their caret.
  * @param doc - The document.
  * @param over - The range to read.
+ * @param view - The view it is drawn in; without one every line reads left to right.
  * @returns The row that range is on, {@link MIXED_ALIGNMENT}, or
  *   {@link NO_ALIGNABLE_BLOCK}.
  */
-export function alignFaceOver(doc: PMNode, over: Selection): AlignFace {
-  return alignFaceOf(blocksUnder(doc, over));
+export function alignFaceOver(doc: PMNode, over: Selection, view?: EditorView): AlignFace {
+  return alignFaceOf(blocksUnder(doc, over), view);
 }
 
 /**
  * The same reading over a list of blocks.
  * @param blocks - The blocks.
+ * @param view - The view they are drawn in; without one every line reads left to right.
  * @returns The row they are on, {@link MIXED_ALIGNMENT}, or
  *   {@link NO_ALIGNABLE_BLOCK}.
  */
-export function alignFaceOf(blocks: readonly BlockUnder[]): AlignFace {
+export function alignFaceOf(blocks: readonly BlockUnder[], view?: EditorView): AlignFace {
   const covered = alignable(blocks);
   if (covered.length === 0) {
     return NO_ALIGNABLE_BLOCK;
   }
   // The prop's own default is `left`, so a block that was never aligned reads
-  // as left rather than as nothing.
-  const first: unknown = covered[0].node.attrs['textAlignment'];
-  const agree = covered.every(
-    ({ node }) => node.attrs['textAlignment'] === first,
-  );
+  // as the side its words start at rather than as nothing.
+  const [first, ...rest] = covered.map(({ node, pos }) => sideOf(node.attrs['textAlignment'], () => readsRightToLeft(view, node, pos)));
+  const agree = rest.every((side) => side === first);
   return agree && isDrawn(first) ? first : MIXED_ALIGNMENT;
 }

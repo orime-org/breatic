@@ -185,6 +185,20 @@ describe('snapshot preview', () => {
     expect(text(live)).toBe('live words');
     expect(undo.undoStack.length).toBe(0);
   });
+
+  it('shows and restores a snapshot’s alignments as they were saved, whichever way its lines read (inner#2466)', async () => {
+    const alignments = (editor: Editor): unknown[] => (editor.document as { props: Record<string, unknown> }[]).map((block) => block.props['textAlignment']);
+    const saved = ['right', 'screen-left', 'left'];
+    keep('v1', saved.map((textAlignment, index) => ({ type: 'paragraph', content: `مقدمة ${String(index)}`, props: { textAlignment } })));
+    const { live, preview, versioning } = open(paragraphs(['live words']));
+
+    await versioning.open();
+    await versioning.select({ type: 'snapshot', id: 'v1' });
+    expect(alignments(preview)).toEqual(saved);
+    expect(await versioning.restore('v1')).toEqual({ status: 'done' });
+
+    expect(alignments(live)).toEqual(saved);
+  });
 });
 
 describe('folding unchanged stretches', () => {

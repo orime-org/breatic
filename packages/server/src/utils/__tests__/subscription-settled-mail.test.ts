@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
-import { membershipSubscriptionSettledProjection, t, type MembershipSubscriptionSettledNotice } from "@breatic/shared";
+import { directionOf, INTERFACE_LOCALE_CODES, membershipSubscriptionSettledProjection, t, type MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import { buildSubscriptionSettledMail } from "../notification-mail.js";
 
 loadLocales();
@@ -12,20 +12,29 @@ const notice: MembershipSubscriptionSettledNotice = {
   subscriptionSituation: "none", effectiveTier: "team", survivingSources: [{ kind: "manual", tier: "team", expiresAt: "2099-01-01T00:00:00.000Z" }],
 };
 
-/** The Team tier's name in each language, as the catalogs name membership tiers (inner#2384). */
-const TEAM: Record<string, string> = { en: "Team", "zh-CN": "团队版", "zh-TW": "團隊版", ja: "チーム", ko: "팀" };
+/**
+ * A name as a mail in some language holds it: in one piece where the language
+ * reads right to left (inner#2466), as it is elsewhere.
+ * @param locale - The recipient's language.
+ * @param name - The name.
+ * @returns The name.
+ */
+function named(locale: string, name: string): string {
+  return directionOf(locale) === "rtl" ? `\u2068${name}\u2069` : name;
+}
 
 describe("subscription settlement mail uses the bell event", () => {
-  it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("renders the same fact projection in %s", async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)("renders the same fact projection in %s", async (locale) => {
     const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { timeZone: "UTC" })} UTC`));
     const mail = await buildSubscriptionSettledMail({ locale, recipientEmail: "recipient@example.test", notice });
     expect(mail.to).toBe("recipient@example.test");
-    expect(mail.subject).toBe(`Breatic - ${expected.title}`);
+    expect(mail.subject).toBe(`Breatic - ${named(locale, expected.title)}`);
     expect(mail.text).toContain(expected.title);
     for (const line of expected.body) expect(mail.text).toContain(line);
     expect(mail.text).toContain(expected.body.join(" "));
-    expect(mail.text).toContain(TEAM[locale]);
-    expect(mail.text).toContain("2099");
+    expect(mail.text).toContain(runWithLocale(locale, () => t("membership.tier.team")));
+    // The year in the language's own calendar: Thai counts it from the Buddha.
+    expect(mail.text).toContain(new Intl.DateTimeFormat(locale, { year: "numeric", timeZone: "UTC" }).formatToParts(new Date("2099-01-01T00:00:00.000Z")).find((part) => part.type === "year")!.value);
     expect(mail.html).not.toContain('/decision?');
     expect(mail.text).not.toContain("notifications.subscriptionSettled");
   });

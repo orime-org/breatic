@@ -14,7 +14,7 @@
  * - A whole-document selection reaches `splitBlock.ts:55`, which hands the
  *   selection straight to `tr.split`; a selection resolved outside every block
  *   makes `prosemirror-transform` read `copy` off an undefined parent.
- * - A node selection reaches `NodeSelectionKeyboard.ts:52`, which inserts a
+ * - A node selection reaches `NodeSelectionKeyboard.ts`, which inserts a
  *   bare `paragraph` — not the `blockContainer` a `blockGroup` accepts.
  *
  * Both are shapes a user reaches with the mouse: `Cmd`-A, and the platform's

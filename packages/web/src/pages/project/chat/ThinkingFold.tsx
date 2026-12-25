@@ -66,9 +66,9 @@ export function ThinkingFold({
       data-testid='thinking-fold'
       className='mb-2 text-xs'
     >
-      {/* Pulled left by the blank the closed (right-pointing) chevron draws
-          before its stroke, so that stroke sits on the reply's left edge; the
-          open chevron's stroke starts 1.5px further left. */}
+      {/* Pulled to the start by the blank the closed chevron draws before
+          its stroke, so that stroke sits on the reply's start edge; the open
+          chevron's stroke starts 1.5px further out. */}
       <Button
         type='button'
         variant={null}
@@ -80,19 +80,19 @@ export function ThinkingFold({
           if (!open) onOpen?.();
           setOpen(!open);
         }}
-        className='-ml-1 inline-flex items-center gap-1 p-0 text-muted-foreground hover:text-foreground'
+        className='-ms-1 inline-flex items-center gap-1 p-0 text-muted-foreground hover:text-foreground'
         aria-expanded={open}
         data-testid='thinking-fold-toggle'
       >
         {open ? (
           <ChevronDown className='h-3 w-3' />
         ) : (
-          <ChevronRight className='h-3 w-3' />
+          <ChevronRight className='h-3 w-3 rtl:-scale-x-100' />
         )}
         {label}
       </Button>
       {open ? (
-        <div data-testid='thinking-fold-body' className='py-1 pl-4 text-muted-foreground'>
+        <div data-testid='thinking-fold-body' className='py-1 ps-4 text-muted-foreground'>
           <MarkdownMessage content={thinking} size='2xs' softBreaks />
         </div>
       ) : null}

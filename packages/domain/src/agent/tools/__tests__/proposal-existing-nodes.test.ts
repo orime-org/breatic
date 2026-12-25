@@ -803,6 +803,26 @@ describe("a node of the canvas written as @ and its name in words (implementatio
     await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Sunset over @Heroic Bay" }] })])));
   });
 
+  // inner#2466: Arabic spaces its words, so a name inside a longer one names nothing.
+  describe("in Arabic words", () => {
+    /** The canvas with a node named in Arabic. */
+    const named: ReadCanvas = { ...CANVAS, nodes: CANVAS.nodes.map((node) => (node.id === "n-hero" ? { ...node, name: "نور" } : node)) };
+    /**
+     * A poster proposed in these words.
+     * @param words - The words.
+     * @returns The answer.
+     */
+    const poster = (words: string): ReturnType<typeof propose> => propose(onCanvas([at("n-poster", { prompt: [{ text: words }] })], {}), [named]);
+
+    it.each(["انظر إلى @نورة", "انظر إلى @نورة في الحديقة", "@نورهان"])("takes %j, a longer word, as words", async (words) => {
+      await placed(poster(words));
+    });
+
+    it.each(["انظر إلى @نور في الحديقة", "انظر إلى @نور، ثم ابتعد", "انظر إلى @نور.", "@نور", "@نورة و@نور"])("refuses %j, which names the node", async (words) => {
+      expect(await refusal(poster(words))).toContain("@نور");
+    });
+  });
+
   it("takes an @ and a node's name in a text node's words, where a ref writes nothing", async () => {
     await placed(propose(onCanvas([at("n-note", { prompt: [{ text: "Follow @Hero for more" }] })])));
   });

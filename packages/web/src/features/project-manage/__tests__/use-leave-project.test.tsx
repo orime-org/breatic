@@ -15,6 +15,7 @@ vi.mock('@web/lib/toast', () => ({
 }));
 
 import { projectsApi } from '@web/data/api';
+import { plainWords } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { ApiException } from '@web/data/api/types';
 import { studioProjectsListKey } from '@web/data/api/projects';
@@ -72,7 +73,7 @@ describe('useLeaveProject', () => {
     for (const key of LISTS) {
       expect(client.getQueryState([...key])?.isInvalidated).toBe(true);
     }
-    expect(toast.success).toHaveBeenCalledWith('You left “Alley”');
+    expect(plainWords(vi.mocked(toast.success).mock.calls[0]?.[0] as React.ReactNode)).toBe('You left “Alley”');
   });
 
   it('still finishes the leave after the component that started it has unmounted', async () => {
@@ -88,7 +89,7 @@ describe('useLeaveProject', () => {
     pending.resolve({ ok: true });
 
     await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1));
-    expect(toast.success).toHaveBeenCalledWith('You left “Alley”');
+    expect(plainWords(vi.mocked(toast.success).mock.calls[0]?.[0] as React.ReactNode)).toBe('You left “Alley”');
   });
 
   it('toasts the server reason when the leave is refused, and stays put', async () => {

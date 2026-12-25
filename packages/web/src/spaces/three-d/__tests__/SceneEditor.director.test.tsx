@@ -14,7 +14,7 @@ import { Unlock } from 'lucide-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
+import { setLocale, t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { getSceneControls } from '@web/data/api/scene';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
@@ -174,6 +174,14 @@ describe('the director console panel (inner#1694 design 3.1, 3.2)', () => {
     act(() => session.select(LAMP, false));
     expect(header()).toHaveTextContent(label('open'));
     expect(within(screen.getByTestId(`scene-director-light-${LAMP}`).parentElement as HTMLElement).getByText(t('spaces.threeD.intensity'))).toBeInTheDocument();
+  });
+
+  it.each([['en', '35.5mm · 1.85', '2.7'], ['de', '35,5mm · 1,85', '2,7']])('writes a camera\'s lens and free ratio and the ambient light as %s does (inner#2466)', async (locale, lens, ambient) => {
+    setLocale(locale);
+    await setup([camera(CAM, 1, { focalLength: 35.5, frame: 'Free', freeRatio: 1.85 })]);
+    const opened = await openDirector();
+    expect.soft(screen.getByTestId(`scene-director-camera-${CAM}`)).toHaveTextContent(lens);
+    expect.soft(within(opened).getByTestId('scene-director-ambient')).toHaveTextContent(ambient);
   });
 
   it('opens a camera inline with its focal length and frame', async () => {

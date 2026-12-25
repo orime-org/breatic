@@ -120,7 +120,7 @@ describe('deleting the block under the pointer', () => {
 
     deleteRow(editor, (editor.document[0] as unknown as Seen).id);
 
-    // `BlockGroup.ts:11` is `blockGroupChild+`, so a document with no blocks
+    // `BlockGroup.ts` is `blockGroupChild+`, so a document with no blocks
     // is not a state this editor can rest in — the same reason clearing the
     // whole document leaves one (`document-select-all-guard.ts:25-27`).
     expect(shape(editor.document)).toEqual(['']);

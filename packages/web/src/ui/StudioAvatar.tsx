@@ -9,6 +9,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from '@web/components/ui/avatar';
+import { toUpperCaseInLocale } from '@web/lib/text-case';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -48,7 +49,7 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
  */
 function initialsOf(name: string): string {
   const first = GRAPHEMES.segment(name.trim())[Symbol.iterator]().next();
-  return first.done === true ? '?' : first.value.segment.toUpperCase();
+  return first.done === true ? '?' : toUpperCaseInLocale(first.value.segment);
 }
 
 interface StudioAvatarProps {

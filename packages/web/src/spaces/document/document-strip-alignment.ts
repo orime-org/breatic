@@ -3,15 +3,15 @@
 
 /**
  * Where the strip sits against the row it points at: vertically on the row's
- * first line (A2), horizontally `STRIP_OUTSET` out from the body's left edge
- * (#1097 A13, inner#1126), a block in a table cell beside its cell and a
+ * first line (A2), horizontally `STRIP_OUTSET` out from the edge the
+ * body's lines start at (#1097 A13, inner#1126), a block in a table cell beside its cell and a
  * table further out (inner#1619 T13, see `stripPlacement`).
  *
  * The strip is centred on the row's FIRST VISIBLE LINE, not on the row: a
  * heading is taller than the strip and a wrapped paragraph is several lines
  * tall, and in both cases the handle belongs beside the words the user is
- * looking at. `SideMenuController` places the carrier with `left-start`, which
- * puts its top edge on the row's top edge, so what this contributes is the
+ * looking at. `SideMenuController` places the carrier with `left-start`
+ * (`right-start` right to left), which puts its top edge on the row's top edge, so what this contributes is the
  * distance from there down to the middle of that line.
  *
  * WHY NOT THE LIBRARY'S OWN OFFSET. `SideMenuController` ships a table of
@@ -25,14 +25,14 @@
  * −6.94 on level two, −8.48 on level three and +1.81 / +2.22 on paragraphs —
  * the user's report was that it sat above the line on a heading. The table is
  * replaced rather than adjusted: `floatingUIOptions.useFloatingOptions` is
- * spread after the library's defaults (`SideMenuController.tsx:128-137`), so a
+ * spread after the library's defaults (`SideMenuController.tsx`), so a
  * `middleware` list without it leaves the carrier exactly on the row's top
  * edge and the strip does the rest itself.
  *
  * WHY THE STRIP AND NOT THE CARRIER, VERTICALLY. The carrier's position reference is a
  * VIRTUAL element — `GenericPopover` hands floating-ui a cached
  * `getBoundingClientRect` plus `contextElement`, the block container
- * (`GenericPopover.tsx:200-206`). A line box can only be measured on the
+ * (`GenericPopover.tsx`). A line box can only be measured on the
  * element the words are in, which is a descendant of that container and is
  * looked up by id anyway (a type change replaces it, see below), so the row is
  * reached here by its id and the strip shifts itself down. Sideways the carrier
@@ -47,15 +47,16 @@
 import type { Middleware } from '@floating-ui/react';
 import * as React from 'react';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { MEDIA_FRAME } from '@web/spaces/document/DocumentMediaBlock';
 import { SCROLL_VIEWPORT } from '@web/spaces/document/document-body-autoscroll';
 import { COLUMN_DIVIDER_ZONE, COLUMN_GAP } from '@web/spaces/document/document-column-geometry';
 import { COLUMN_RESIZE_ZONE, DOC_TABLE } from '@web/spaces/document/document-table-nodes';
 
 /**
- * How far the strip stands out from the body's left edge, the same on every
- * row (user 2026-10-04). A table's row handle is 12px wide and centred on the
- * table's left line, which is the body's edge; WCAG 2.2 SC 2.5.8 keeps a
+ * How far the strip stands out from the edge the body's lines start at, the
+ * same on every row (user 2026-10-04). A table's row handle is 12px wide and centred on the
+ * line the table starts at, which is the body's edge; WCAG 2.2 SC 2.5.8 keeps a
  * 24px circle around it clear of other targets, and that circle reaches 12px
  * past the edge.
  */
@@ -65,9 +66,9 @@ export const STRIP_OUTSET = 12;
 export const STRIP_SIZE = 24;
 
 /**
- * How far a table's own strip stands out from the body's left edge, whatever
- * the table's nesting: for a top-level table, whose left line is the body's
- * edge, past the strip of a block in its first column, which stands where
+ * How far a table's own strip stands out from the edge the body's lines start
+ * at, whatever the table's nesting: for a top-level table, which starts at the
+ * body's edge, past the strip of a block in its first column, which stands where
  * every other block's does, by a 4px gap (inner#1619 T13, user 2026-10-21). The gutter
  * this side of it belongs to the first column's blocks
  * (`document-table-side-menu.ts`).
@@ -75,36 +76,38 @@ export const STRIP_SIZE = 24;
 export const TABLE_STRIP_OUTSET = STRIP_OUTSET + STRIP_SIZE + 4;
 
 /**
- * How far a strip stands out from its column's left edge, clear of the
+ * How far a strip stands out from the edge its column's lines start at, clear of the
  * divider's 24px round the gap's middle (inner#1314 design §5.1): a block's in
- * the gap's 24px right of it, a table's in the 24px left of it.
+ * the gap's 24px after it, a table's in the 24px before it.
  */
 const COLUMN_STRIP_OUTSET = COLUMN_GAP / 2 - COLUMN_DIVIDER_ZONE - STRIP_SIZE;
 const COLUMN_TABLE_STRIP_OUTSET = COLUMN_GAP / 2 + COLUMN_DIVIDER_ZONE;
 
 /**
- * The body's left gutter: as far out as a table's own strip reaches, and 8px
+ * The gutter before the body: as far out as a table's own strip reaches, and 8px
  * more to the viewport edge, the gap the whole-document entry keeps from the
- * page on the right (`--doc-entry-clearance`).
+ * page at the other end (`--doc-entry-clearance`).
  */
 export const BODY_GUTTER_START = TABLE_STRIP_OUTSET + STRIP_SIZE + 8;
 
 
 /**
- * Where a table's own strip starts on the left: `TABLE_STRIP_OUTSET` and its
- * width out from the body's left edge, the root block group, whatever the
+ * The left edge of a table's own strip: `TABLE_STRIP_OUTSET` out from the edge
+ * the body's lines start at (its left one, the right one right to left), with
+ * its width on the far side of that, the root block group, whatever the
  * table's nesting (#1097 A13). The pointer counts as over the table from here.
  * @param body - The editable element.
  * @returns The x, or undefined before the body holds a block group.
  */
 export function tableStripLeft(body: Element): number | undefined {
   const root = body.firstElementChild;
-  return root === null ? undefined : root.getBoundingClientRect().left - TABLE_STRIP_OUTSET - STRIP_SIZE;
+  return root === null ? undefined : outside(root.getBoundingClientRect(), TABLE_STRIP_OUTSET, STRIP_SIZE, runsRightToLeft(body));
 }
 
 /**
- * A table's left line as it is drawn:the table body's left edge, or the
- * scroll frame's when the table is scrolled sideways past it.
+ * The line a table starts at as it is drawn (its left one, the right one right
+ * to left): the table body's edge, or the scroll frame's when the table is
+ * scrolled sideways past it.
  * @param inTable - The table's body, an element in it, or the table's element.
  * @returns The line's x, or undefined when there is no table body.
  */
@@ -112,33 +115,51 @@ export function tableLineOf(inTable: Element): number | undefined {
   const body = inTable.closest('tbody') ?? inTable.querySelector('tbody');
   if (body === null) return undefined;
   const frame = body.closest(SCROLL_VIEWPORT);
-  const left = body.getBoundingClientRect().left;
-  return frame === null ? left : Math.max(left, frame.getBoundingClientRect().left);
+  const rtl = runsRightToLeft(body);
+  const { start } = readingExtent(body.getBoundingClientRect(), rtl);
+  return alongReading(frame === null ? start : Math.max(start, readingExtent(frame.getBoundingClientRect(), rtl).start), rtl);
 }
 
 /**
- * Whether a cell's left line is drawn on the table's left line: the first
+ * Whether a cell's first line is drawn on the table's: the first
  * column, or a cell scrolled partly out of the frame.
  * @param cell - The cell.
  * @returns True when it is.
  */
 function standsOnTableLine(cell: Element): boolean {
   const line = tableLineOf(cell);
-  return line !== undefined && cell.getBoundingClientRect().left < line + 1;
+  const rtl = runsRightToLeft(cell);
+  return line !== undefined && readingExtent(cell.getBoundingClientRect(), rtl).start < alongReading(line, rtl) + 1;
 }
 
 /**
- * The carrier's placement: the library's left-start against the row, with its
+ * The left edge of something standing out from a box, past the edge its lines
+ * start at: left of the box, or right of it where the layout runs right to left.
+ * @param box - The box.
+ * @param box.left - Its left edge.
+ * @param box.right - Its right edge.
+ * @param outset - The room between the two.
+ * @param width - How wide it is.
+ * @param rtl - Whether the layout runs right to left.
+ * @returns Its left edge.
+ */
+function outside(box: { readonly left: number; readonly right: number }, outset: number, width: number, rtl: boolean): number {
+  return rtl ? box.right + outset : box.left - outset - width;
+}
+
+/**
+ * The carrier's placement: the library's left-start (right-start where the
+ * body runs right to left) against the row, with its
  * table of per-type offsets replaced by one sideways move.
  *
- * The move puts the carrier `STRIP_OUTSET` out from the body's left edge
- * whatever the row's nesting (#1097 A13, user 2026-10-01), a table's
- * `TABLE_STRIP_OUTSET` out, and a block in a table cell outside its cell's
- * left line, or out from the table's left line in the first column
+ * The move puts the carrier `STRIP_OUTSET` out from the edge the body's
+ * lines start at, whatever the row's nesting (#1097 A13, user 2026-10-01), a table's
+ * `TABLE_STRIP_OUTSET` out, and a block in a table cell outside the line
+ * its cell starts at, or out from the line the table starts at in the first column
  * (inner#1619 T13). For a row outside a table the reference is the row's own
  * container, which a nested row has indented with it. The body's edge is the
  * root block group, the element the library probes the pointer's line from
- * (`sideMenuHover.ts:52-59`, `probeBlockAtHeight`). Moving the carrier rather than the strip
+ * (`sideMenuHover.ts`, `probeBlockAtHeight`). Moving the carrier rather than the strip
  * inside it leaves nothing of it in the indent, where a click has to reach
  * the row; and the x comes from the same reference rect floating-ui placed
  * with, so a stale reference after a move still lands `STRIP_OUTSET` out
@@ -157,14 +178,23 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
           // Both lefts are read in viewport coordinates: floating-ui's own
           // `rects` are in the carrier's offset-parent coordinates.
           fn: ({ x, elements, rects }) => {
-            const root = bodyOf()?.firstElementChild;
-            if (root == null) return {};
-            const rowLeft = elements.reference.getBoundingClientRect().left;
+            const body = bodyOf();
+            const root = body?.firstElementChild;
+            if (body == null || root == null) return {};
+            const rtl = runsRightToLeft(body);
+            const { width } = rects.floating;
+            const placed = outside(elements.reference.getBoundingClientRect(), 0, width, rtl);
+            /**
+             * The carrier moved to a left edge read on screen.
+             * @param left - The edge.
+             * @returns Where the library puts it.
+             */
+            const at = (left: number): { x: number } => ({ x: x + left - placed });
             // A block in a table cell, whatever its nesting there: the strip
-            // stands outside the cell's left line (inner#1619 T13), in the
-            // cell to the left clear of the line's column-resize zone, or in
+            // stands outside the line the cell starts at (inner#1619 T13), in the
+            // cell before it clear of the line's column-resize zone, or in
             // the first column where every other block's strip stands, out
-            // from the table's left line. The table's own strip stands
+            // from the line the table starts at. The table's own strip stands
             // further out than that.
             // The block's element as the document draws it now: BlockNote's
             // `BlockPopover` keeps the element it found for the block id
@@ -182,7 +212,7 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
               return found ?? kept;
             };
             const anchor = kept === undefined || kept.isConnected ? kept : drawn();
-            // A block in a column stands its strip in the gap left of its
+            // A block in a column stands its strip in the gap before its
             // column, a table its own further out, either side of the
             // divider (inner#1314 design §5.1), unless a cell is nearer. A group's
             // first column in a cell has no gap: its blocks' strips follow
@@ -196,20 +226,21 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
               const parent = elements.floating.offsetParent;
               const origin = parent === null ? 0 : parent.getBoundingClientRect().left + parent.clientLeft - parent.scrollLeft;
               const outset = anchor?.matches(`[data-node-type="${DOC_TABLE}"]`) === true ? COLUMN_TABLE_STRIP_OUTSET : COLUMN_STRIP_OUTSET;
-              return { x: holder.getBoundingClientRect().left - outset - rects.floating.width - origin };
+              return { x: outside(holder.getBoundingClientRect(), outset, width, rtl) - origin };
             }
             const cell = anchor?.closest('td, th');
             if (cell != null) {
-              const width = rects.floating.width;
-              const left = standsOnTableLine(cell)
-                ? tableLineOf(cell)! - STRIP_OUTSET - width
-                : cell.getBoundingClientRect().left - COLUMN_RESIZE_ZONE - 1 - width;
-              return { x: x + left - (rowLeft - width) };
+              const line = tableLineOf(cell)!;
+              return at(
+                standsOnTableLine(cell)
+                  ? outside({ left: line, right: line }, STRIP_OUTSET, width, rtl)
+                  : outside(cell.getBoundingClientRect(), COLUMN_RESIZE_ZONE + 1, width, rtl),
+              );
             }
             if (anchor?.matches(`[data-node-type="${DOC_TABLE}"]`) === true) {
-              return { x: x + tableStripLeft(bodyOf()!)! - (rowLeft - rects.floating.width) };
+              return at(tableStripLeft(body)!);
             }
-            return { x: x + root.getBoundingClientRect().left - rowLeft - STRIP_OUTSET };
+            return at(outside(root.getBoundingClientRect(), STRIP_OUTSET, width, rtl));
           },
         },
       ],
@@ -358,9 +389,9 @@ export function useStripOnFirstLine(
   // identity stays put. Measured 2026-09-18 — a co-editor turning the hovered
   // row into a heading left the handle 6.25px off the line, three times the
   // tolerance A2 is held to, and nothing upstream reports it: the library
-  // refreshes its state on a document change (`SideMenu.ts:381-385`) but
+  // refreshes its state on a document change (`SideMenu.ts`) but
   // `update` keeps the menu as it is while the pointer still resolves to the
-  // menu's block (`:201-206`).
+  // menu's block.
   //
   // THE CONTAINER, NOT THE CONTENT ELEMENT. A type change replaces the
   // `.bn-block-content` element and detaches the old one, while the `[data-id]`

@@ -3,7 +3,7 @@
 
 /**
  * The sentence a failed web-animation execution is told with (#1490 design §6.5): an export names how the video
- * failed, and every sentence exists in all five locales.
+ * failed, and every sentence exists in every locale.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -32,7 +32,7 @@ describe('an export failure', () => {
     expect(zh(failureSentenceKey(reason))).toContain(sentence);
   });
 
-  it('has each sentence in all five locales', () => {
+  it('has each sentence in every locale', () => {
     for (const reason of ['render_failed', 'frame_mismatch', 'save_failed']) {
       for (const [tag, catalog] of LOCALE_CATALOGS) expect(String(readPath(catalog, failureSentenceKey(reason)) ?? ''), `${tag} ${reason}`).not.toBe('');
     }

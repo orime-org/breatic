@@ -836,7 +836,7 @@ function VideoGeneratePanelBody({
     }
     if (verdict != null) {
       // The limit is written out here so the check that every id reaches a
-      // real message in all five catalogs can see it.
+      // real message in every catalog can see it.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;
@@ -908,7 +908,7 @@ function VideoGeneratePanelBody({
   // at once each mint one under the same key, and last-write-wins drops a
   // container with everything typed into it). Whenever the model takes a
   // prompt, such a node renders nothing here — the no-prompt branch below is
-  // checked first — the same as the image panel (`GeneratePanelContainer.tsx:705`):
+  // checked first — the same as the image panel (`promptSlot` in `GeneratePanelContainer.tsx`):
   // pre-launch we ship no compatibility branch for old data (#1950).
   //
   // The model decides, not the mode (#1935, #1950, #1966): a model that

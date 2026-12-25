@@ -46,7 +46,7 @@ function ResultPlayer(props: { projectId: string; url: string }): React.JSX.Elem
 export function VideoResultPreviewDialog(props: VideoResultPreviewDialogProps): React.JSX.Element {
   return <Dialog open={props.open} onOpenChange={props.onOpenChange}>
     <DialogContent data-testid='video-result-preview' aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>{props.name}</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle><bdi>{props.name}</bdi></DialogTitle></DialogHeader>
       <DialogBody>{props.open ? <ResultPlayer projectId={props.projectId} url={props.url} /> : null}</DialogBody>
     </DialogContent>
   </Dialog>;

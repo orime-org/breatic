@@ -67,6 +67,7 @@ export function DocumentLinkForm({
       <div className='flex items-center gap-1.5'>
         <Input
           autoComplete='off'
+          dir='ltr'
           data-testid='doc-link-input'
           ref={inputRef}
           value={draft}

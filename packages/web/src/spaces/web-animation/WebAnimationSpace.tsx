@@ -11,6 +11,7 @@ import {
 import { canComment, formatCredits, getLocale, newId } from '@breatic/shared';
 import { anchorTimeWithin, type WebAnimationRowView } from '@breatic/shared/space-content';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
@@ -27,6 +28,7 @@ import { useSpaceConnection } from '@web/data/yjs/space-connection';
 import { useTranslation } from '@web/i18n/use-translation';
 import { downloadAsset } from '@web/lib/download';
 import { useEditRightLost } from '@web/lib/edit-right';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -75,7 +77,7 @@ const MODIFY_ICON = <Pencil className='size-4' />;
 const VIDEO_ICON = <Video className='size-4' />;
 const EXPORT_ICON = <Upload className='size-4' />;
 const DOWNLOAD_ICON = <Download className='size-4' />;
-const SOURCE_ICON = <Undo2 className='size-4' />;
+const SOURCE_ICON = <Undo2 className='size-4 rtl:-scale-x-100' />;
 const EXECUTIONS_ICON = <List className='size-4' />;
 const ANNOTATIONS_ICON = <MessageSquare className='size-4' />;
 const PLAY_ICON = <Play className='size-4' />;
@@ -88,7 +90,7 @@ const PIN_WINDOW_SECONDS = 0.15;
  */
 const BAR_MENU_OFFSET = 4 + 7 + 1;
 /** An annotation's pin on the frame, saved or being written: a 20px drop whose tip, its bottom-left corner, is the point. */
-const PIN_CLASS = 'absolute size-5 -translate-y-full rounded-full rounded-bl-none border border-background';
+const PIN_CLASS = 'absolute size-5 -translate-y-full rounded-full rounded-es-none border border-background';
 
 /**
  * The rows read by id, by id.
@@ -196,7 +198,7 @@ function PlaceOnCanvas({ projectId, row, canvases }: PlaceOnCanvasProps): React.
       else if (outcome.status === 'refused') settle(false);
       else {
         const { nodeId } = outcome;
-        toast.success(t('spaces.webAnimation.placed', { name: canvas.name }), { action: { label: t('spaces.webAnimation.viewPlaced'), onClick: () => useCanvasRevealStore.getState().reveal(canvas.id, nodeId) } });
+        toast.success(withNames(t, 'spaces.webAnimation.placed', { name: canvas.name }), { action: { label: t('spaces.webAnimation.viewPlaced'), onClick: () => useCanvasRevealStore.getState().reveal(canvas.id, nodeId) } });
       }
     }, unreachable);
   }, [asset, controls.data, refetchControls, settle, projectId, row, userId, t]);
@@ -217,7 +219,7 @@ function PlaceOnCanvas({ projectId, row, canvases }: PlaceOnCanvasProps): React.
     <DropdownMenuContent side='top' align='end' sideOffset={BAR_MENU_OFFSET} className='w-max min-w-40 max-w-72'>
       <DropdownMenuLabel>{t('spaces.webAnimation.chooseCanvas')}</DropdownMenuLabel>
       {canvases.map((canvas) => <DropdownMenuItem key={canvas.id} data-testid={`motion-canvas-${canvas.id}`} onSelect={() => { setOpen(false); choose(canvas); }}>
-        <span className='truncate'>{canvas.name}</span>
+        <span dir='auto' className='truncate'>{canvas.name}</span>
       </DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
@@ -257,19 +259,21 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
       <BarButton testId='motion-details' label={t('spaces.webAnimation.details')} icon={DETAILS_ICON} />
     </PopoverTrigger>
     <PopoverContent side='top' align='end' sideOffset={BAR_MENU_OFFSET} className='flex w-80 flex-col gap-2 p-3 text-xs'>
-      <span className='break-words font-medium'>{webAnimationTitle(row, t)}</span>
+      <span className='break-words font-medium'><bdi>{webAnimationTitle(row, t)}</bdi></span>
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
         {/* A create or modification is headed by its prompt or instruction already; an export's heading is not its source. */}
         {row.kind === 'web_animation_export' && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.sourceLabel')}</dt>
-          <dd className='min-w-0 break-words'>{requestTitle(row.source, t)}</dd>
+          <dd className='min-w-0 break-words'><bdi>{requestTitle(row.source, t)}</bdi></dd>
         </>}
         <dt className='text-muted-foreground'>{t('timeline.webAnimation.usageLabel')}</dt>
         <dd>{t('timeline.webAnimation.usage', { credits: formatCredits(row.usageCredits, getLocale()) })}</dd>
         {base !== null && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.modifiedFromLabel')}</dt>
-          <dd><Button type='button' variant={null} size={null} className='text-left underline' loading={baseReading} onClick={onOpenBase}>
-            {unresolvedOnBase > 0 ? t('spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : base.request}
+          <dd><Button type='button' variant={null} size={null} className='whitespace-normal text-start underline' loading={baseReading} onClick={onOpenBase}>
+            <span className='wrap-anywhere'>
+              {unresolvedOnBase > 0 ? withNames(t, 'spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : <bdi>{base.request}</bdi>}
+            </span>
           </Button></dd>
         </>}
       </dl>
@@ -685,7 +689,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       waitingLimits={limitsWaiting} onTab={pickTab} onPick={pickRow} onCancel={cancel} onRetry={retryRow} onClose={closePanel} />}
     {panels.panel === 'annotations' && <MotionAnnotationsPanel threads={threads} sending={sending} openCount={annotations.unresolvedCount} order={order} rowOf={rowById} activeThreadId={activeThread?.thread.id ?? activeSending?.id ?? null}
       filter={annotations.filter} onFilter={annotations.setFilter} viewportRef={annotations.viewportRef} onOpen={openThread} onClose={closePanel} />}
-    <div ref={setPreviewArea} data-testid='motion-preview-area' className={cn('absolute bottom-[4.5rem] left-6 top-6 flex items-center justify-center', panelOpen ? 'right-[22rem]' : 'right-6')}
+    <div ref={setPreviewArea} data-testid='motion-preview-area' className={cn('absolute bottom-[4.5rem] inset-s-6 top-6 flex items-center justify-center', panelOpen ? 'inset-e-[22rem]' : 'inset-e-6')}
       style={{ containerType: 'size' }}>
       {row === undefined
         ? selection.status === 'fetching' || succeededShows === 'pending'
@@ -696,11 +700,11 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
               <span>{t('spaces.webAnimation.empty')}</span>
               {!readOnly && <Button data-testid='motion-empty-new' size='sm' className='gap-1.5' onClick={openNew} loading={limitsWaiting} icon={NEW_ICON}>{t('spaces.webAnimation.new')}</Button>}
             </div>
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a point on the frame is marked with the mouse only
-        : <div data-testid='motion-preview' data-execution-id={row.id} className={cn('relative', annotation.status === 'picking' && 'cursor-crosshair')} style={frameStyle} onClick={clickFrame}>
+
+        : <DirectionRegion dir='ltr' data-testid='motion-preview' data-execution-id={row.id} className={cn('relative', annotation.status === 'picking' && 'cursor-crosshair')} style={frameStyle} onClick={clickFrame}>
           {playable(row) && <MotionResultPlayer projectId={projectId} executionId={row.id} sourceVersionId={row.resultSourceVersionId} input={row.input} frame={frame} />}
           {row.kind === 'web_animation_export' && <ExportVideo key={row.id} url={exportAsset?.url ?? null} time={clock.time} playing={clock.playing} />}
-          {row.kind === 'web_animation_export' && <span data-testid='motion-video-tag' className='pointer-events-none absolute left-2 top-2 rounded-chrome-sm bg-black/60 px-1.5 text-2xs text-white'>{t('spaces.webAnimation.videoTag')}</span>}
+          {row.kind === 'web_animation_export' && <span data-testid='motion-video-tag' className='pointer-events-none absolute inset-s-2 top-2 rounded-chrome-sm bg-black/60 px-1.5 text-2xs text-white'>{t('spaces.webAnimation.videoTag')}</span>}
           {playable(row) && resultThreads.filter(({ anchor }) => anchor.point !== null && Math.abs(anchor.timeSeconds - clock.time) < PIN_WINDOW_SECONDS).map(({ thread, anchor }) =>
             <Button key={thread.id} type='button' variant={null} size={null} data-testid={`motion-pin-${thread.id}`} aria-label={t('spaces.webAnimation.annotations')}
               onClick={(event) => { event.stopPropagation(); openThread(thread.id); }}
@@ -731,7 +735,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
                   draft={activeDraft} onDraft={annotations.setDraft} />
                 : activeSending !== null && <DocumentCommentSendingCard entry={activeSending.entry} quote={formatMotionTime(activeSending.anchor.timeSeconds)} />}
             </MotionFrameCard>}
-        </div>}
+        </DirectionRegion>}
     </div>
     <div data-testid='motion-bottom-bar' className='absolute inset-x-3 bottom-3 z-10 flex h-12 items-center gap-1 rounded-chrome border border-border bg-popover px-2 shadow'>
       <BarButton testId='motion-play' filled label={t(clock.playing ? 'timeline.pause' : 'timeline.play')} icon={clock.playing ? PAUSE_ICON : PLAY_ICON}
@@ -739,7 +743,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       <span className='mx-2 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground'>
         {row === undefined ? '—' : `${formatMotionTime(clock.time)} / ${formatMotionTime(durationSeconds)}`}
       </span>
-      <div className='relative mr-2 flex h-8 min-w-24 flex-1 items-center'>
+      <DirectionRegion dir='ltr' className='relative flex h-8 min-w-24 flex-1 items-center'>
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* Each tab stands on this 10px row at the top of the bar's seek row, so its 6x10 mark sits above the thumb and its
             hit area grows up from there; placed where the Slider puts its thumb for that time: Radix keeps the 12px thumb
@@ -749,9 +753,9 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
             label={summary} tip={summary} resolved={thread.resolved} onPick={() => openThread(thread.id)}
             left={`calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})`} />; })}
         </div>
-      </div>
+      </DirectionRegion>
       {row !== undefined && <>
-        <Separator orientation='vertical' className='mx-1 h-5' />
+        <Separator orientation='vertical' className='ms-3 me-1 h-5' />
         {playable(row) && <>
           {mayComment && <BarButton testId='motion-action-add-annotation' label={t('spaces.webAnimation.addAnnotation')} icon={ADD_ANNOTATION_ICON}
             pressed={annotation.status !== 'idle'} onClick={addAnnotation} disabled={!annotationsWritable} loading={!docReady || readingId !== null} />}

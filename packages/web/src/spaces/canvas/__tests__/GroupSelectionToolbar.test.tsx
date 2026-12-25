@@ -137,7 +137,7 @@ describe('GroupSelectionToolbar', () => {
 
       for (const layout of ['grid', 'row', 'column']) {
         const icon = (await screen.findByTestId(`group-toolbar-arrange-${layout}`)).querySelector('svg');
-        expect(icon?.getAttribute('class')).toContain('mr-2');
+        expect(icon?.getAttribute('class')).toContain('me-2');
       }
     });
 

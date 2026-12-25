@@ -106,9 +106,9 @@ describe.each(NODES)('$name node full-screen button', ({ Node, content }) => {
     renderWithTooltips(node({ content }));
     const button = screen.getByTestId('media-fullscreen-button');
     const scaled = button.parentElement?.parentElement;
-    expect(scaled?.className).toContain('right-1');
+    expect(scaled?.className).toContain('inset-e-1');
     expect(scaled?.className).toContain('top-1');
-    expect(button.parentElement?.className).toContain('pr-1.5');
+    expect(button.parentElement?.className).toContain('pe-1.5');
     expect(button.parentElement?.className).toContain('pt-1.5');
   });
 

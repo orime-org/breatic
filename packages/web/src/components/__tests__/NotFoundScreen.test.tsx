@@ -34,6 +34,18 @@ describe('NotFoundScreen', () => {
     expect(screen.getAllByRole('link')[1]).toHaveAttribute('href', '/zh-CN/');
   });
 
+  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('links a browser in %s to the home page the website has in it', (tag) => {
+    locale.value = tag;
+    render(<NotFoundScreen />);
+    expect(screen.getByRole('link')).toHaveAttribute('href', `/${tag}/`);
+  });
+
+  it.each(['es', 'pt-BR', 'de', 'fr', 'ar', 'ru', 'uk', 'tr', 'th'])('links a browser in %s, which the website has no pages in, to the English home page', (tag) => {
+    locale.value = tag;
+    render(<NotFoundScreen />);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/');
+  });
+
   it('links the desktop client to the Studio, which its window keeps', () => {
     inDesktopClient();
     locale.value = 'zh-CN';

@@ -14,7 +14,7 @@
  */
 
 import { expect, type Page } from 'playwright/test';
-import type { DocumentProposal } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, SETTING_KINDS, type DocumentProposal } from '@breatic/shared';
 import type { DocumentEditorHandle } from '../../src/spaces/document/document-editor-cache';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { test } from '../helpers/slot';
@@ -23,8 +23,10 @@ import { startNewConversation } from '../helpers/conversation';
 import { answerRuns, type FakeRuns } from '../helpers/fake-run';
 import { openCommentRail } from '../helpers/document-body';
 import { openSmokeProject } from '../helpers/project';
+import { changeLanguage } from '../helpers/language';
 import { liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
+import { fieldsShown, filledAndEmpty } from '../helpers/setting-fields';
 import { projectIdOf } from '../helpers/tab-restore';
 
 /** One block of the document as the page's read of it carries it. */
@@ -556,6 +558,35 @@ test('a setting card lands as the card the extract makes, with its suggestion, a
   await undoStack(docId, true);
   await expect(landed).toHaveCount(0);
   await expect(card).toHaveAttribute('data-state', 'idle');
+});
+
+test('a setting card keeps each field\'s name clear of its value, in every interface language (inner#2466)', async () => {
+  const cards = SETTING_KINDS.flatMap((kind) => filledAndEmpty(kind).map((item) => ({ kind, item, sourceSpaceId: crypto.randomUUID() })));
+  answering = await answerRuns(page, () => [
+    { type: 'start-step' },
+    ...cards.flatMap((card, at) => [
+      { type: 'tool-input-available', toolCallId: `card-${String(at)}`, toolName: 'propose_document_edit', input: { space_id: card.sourceSpaceId } },
+      {
+        type: 'tool-output-available',
+        toolCallId: `card-${String(at)}`,
+        output: {
+          placed: true, proposalId: crypto.randomUUID(), spaceId: card.sourceSpaceId, spaceName: 'Doc', kind: 'card', blockId: null, body: 'card',
+          title: 'A card', heading: '', original: '', blockType: null, lossy: false, card,
+        },
+      },
+    ]),
+    { type: 'finish-step' },
+    { type: 'finish' },
+  ]);
+  await askForTheCard();
+  const shown = page.getByTestId('doc-proposal-setting-card');
+  await expect(shown).toHaveCount(cards.length);
+  for (const language of INTERFACE_LOCALE_CODES) {
+    await changeLanguage(page, language);
+    for (const [at, { kind, item }] of cards.entries()) {
+      expect.soft((await fieldsShown(shown.nth(at), language, kind)).wrong, `${String(item.name)} ${kind} in ${language}`).toEqual([]);
+    }
+  }
 });
 
 for (const theme of ['light', 'dark']) {

@@ -16,6 +16,7 @@ import { getLocale } from '@breatic/shared';
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { docNameOf } from '@web/data/yjs/manager';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { viewOf } from '@web/spaces/document/document-editor-view';
@@ -98,7 +99,7 @@ export function useDocumentOpen({
       void readOpenFile(file, getLocale()).then((opened) => {
         setOpening(false);
         if (!opened.ok) {
-          toast.error(opened.reason === 'unsupported' ? t('spaces.document.open.unsupported') : t('spaces.document.open.unreadable', { file: noticeName(file.name) }));
+          toast.error(opened.reason === 'unsupported' ? t('spaces.document.open.unsupported') : withNames(t, 'spaces.document.open.unreadable', { file: noticeName(file.name) }));
           return;
         }
         const read = readOpened(handle.editor, opened.transfer);
@@ -107,7 +108,7 @@ export function useDocumentOpen({
           return;
         }
         tellLeftOut(handle.editor, read);
-        toast.error(t('spaces.document.open.empty', { file: noticeName(file.name) }));
+        toast.error(withNames(t, 'spaces.document.open.empty', { file: noticeName(file.name) }));
       });
     },
     [handle, t],
@@ -149,7 +150,7 @@ export function useDocumentOpen({
     const result = write(writeOpenedOverBody);
     if (result?.outcome !== 'written') return;
     onLanded(result.firstBlockId);
-    toast.success(t('spaces.document.open.replaced', { file: noticeName(name) }));
+    toast.success(withNames(t, 'spaces.document.open.replaced', { file: noticeName(name) }));
   }, [write, waiting, onLanded, t]);
 
   return { inputRef, opening, waitingName: waiting?.name ?? null, pick, onPicked, cancel, insert, replace };

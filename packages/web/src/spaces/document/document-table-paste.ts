@@ -20,18 +20,25 @@
 
 /**
  * Evens one table's grid, in place; a table holding no cell has no grid and
- * goes, since no table can be built from it.
+ * goes, since no table can be built from it. A caption becomes the first row:
+ * the parser reads it as one, and fills that row up from the left.
  * @param table - The table.
  * @returns Whether anything changed.
  */
 function evenTable(table: HTMLTableElement): boolean {
+  let changed = false;
+  const { caption } = table;
+  if (caption !== null) {
+    if (caption.hasChildNodes()) table.insertRow(0).insertCell().append(...Array.from(caption.childNodes));
+    caption.remove();
+    changed = true;
+  }
   const rows = Array.from(table.rows);
   if (rows.every((row) => row.cells.length === 0)) {
     table.remove();
     return true;
   }
   const taken: Set<number>[] = rows.map(() => new Set());
-  let changed = false;
   rows.forEach((row, r) => {
     let col = 0;
     for (const cell of Array.from(row.cells)) {

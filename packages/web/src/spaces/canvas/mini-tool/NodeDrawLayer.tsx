@@ -253,7 +253,7 @@ function DrawSurface({ kind, drawing, exporting, geometry }: DrawSurfaceProps): 
           ref={ring}
           data-testid='mini-tool-draw-ring'
           aria-hidden='true'
-          className='pointer-events-none absolute left-0 top-0 rounded-full border border-background outline outline-foreground'
+          className='pointer-events-none absolute inset-s-0 top-0 rounded-full border border-background outline outline-foreground'
           style={{
             width: ringSize,
             height: ringSize,

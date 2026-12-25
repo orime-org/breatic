@@ -35,7 +35,8 @@ const side = vi.hoisted(() => ({
 vi.mock('@blocknote/react', () => ({
   useBlockNoteEditor: () => side.editor,
   useExtension: () => side.menu,
-  useExtensionState: () => side.block,
+  useExtensionState: () => (side.block as { id?: string } | undefined)?.id,
+  useEditorState: () => side.block,
 }));
 
 const { DocumentBlockHandle } = await import('@web/spaces/document/DocumentBlockHandle');

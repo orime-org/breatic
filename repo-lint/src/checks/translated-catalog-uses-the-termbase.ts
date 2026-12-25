@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import { parse as parseYaml } from "yaml";
-
+import { englishOf, flatten } from "#repo-lint/catalog-english";
+import { wordMatcher } from "#repo-lint/catalog-words";
 import type { Check, CheckContext, Finding } from "#repo-lint/check";
 import {
-  flatten,
   MODEL_READ_KEY,
   readable,
   ROLE_CATALOG,
@@ -15,9 +14,6 @@ import {
 
 /** The termbase: one approved word per concept and language, and the words that concept may not take. */
 const TERMBASE = "repo-lint/src/termbase.json";
-
-/** The model YAML that holds the English of model descriptions, voices and switch hints. */
-const MODEL_YAML = /^config\/models\/.+\/models\.yaml$/;
 
 /** Per catalog language, a list of words. */
 type Words<T> = Partial<Record<string, T>>;
@@ -33,7 +29,8 @@ type Words<T> = Partial<Record<string, T>>;
  * that contains it does not count, unless the key names that concept too. `except` holds keys whose English is
  * another sense; `exceptIn` holds, per language, keys of this sense that
  * language renders without the word, which lifts only the missing-word
- * requirement there.
+ * requirement there. In languages written in Latin or Cyrillic letters words
+ * match as whole words in any case, and a `*` in a word takes any ending.
  */
 interface Entry {
   readonly id: string;
@@ -58,6 +55,15 @@ interface Concept {
   readonly exceptIn: Words<ReadonlySet<string>>;
 }
 
+/**
+ * A termbase word without the stars that let it take endings.
+ * @param word - The word.
+ * @returns The word as written on screen.
+ */
+function bare(word: string): string {
+  return word.replaceAll("*", "");
+}
+
 /** A template prompt's note to the user, shown on screen and never sent to the model. */
 const PROMPT_NOTE = /\(\u{1F4A1}[^)]*\)/gu;
 
@@ -66,45 +72,6 @@ const SLOT_LABELS = ["firstFrame", "endFrame", "characterImage", "sourceVideo", 
 
 /** A template's on-screen name key: the template, a node or an input. */
 const TEMPLATE_NAME = /^canvas\.template\.([^.]+)\..*\.name$/;
-
-/**
- * The English the model catalog translates, keyed as the catalog keys it:
- * a value is its own English, and descriptions, voices and switch hints come
- * from the model YAML.
- * @param context - The repository.
- * @returns English by catalog key.
- */
-function modelEnglish(context: CheckContext): Record<string, string> {
-  const english: Record<string, string> = {};
-  for (const file of context.files((path) => MODEL_YAML.test(path), "model YAML")) {
-    const doc = parseYaml(context.read(file)) as { models?: unknown[]; voices?: unknown[] } | null;
-    const voices = [...(doc?.voices ?? [])];
-    for (const raw of doc?.models ?? []) {
-      const model = raw as { name?: string; description?: string; voices?: unknown[]; params?: Record<string, { description?: string; switches_model?: boolean }> };
-      if (model.name && model.description) english[`descriptions.${model.name}`] = model.description;
-      voices.push(...(model.voices ?? []));
-      for (const [param, spec] of Object.entries(model.params ?? {})) {
-        if (model.name && spec.switches_model && spec.description) english[`switchHints.${model.name}.${param}`] = spec.description;
-      }
-    }
-    for (const raw of voices) {
-      const voice = raw as { id?: string; description?: string };
-      if (voice.id && voice.description) english[`voices.${voice.id}`] = voice.description;
-    }
-  }
-  return english;
-}
-
-/**
- * The English source of one catalog family.
- * @param context - The repository.
- * @param family - The family folder ("" for the root catalog).
- * @returns English by key.
- */
-function englishOf(context: CheckContext, family: string): Record<string, string> {
-  if (family === "model-catalog/") return modelEnglish(context);
-  return flatten(JSON.parse(context.read(`locales/${family}en.json`)) as unknown);
-}
 
 /**
  * The termbase's own faults that need no catalog: a word an entry both
@@ -119,6 +86,24 @@ function selfContradictions(concepts: readonly Concept[]): Finding[] {
         .filter((word) => entry.compounds?.[language]?.includes(word) === true)
         .map((word) => ({ file: TERMBASE, message: `${entry.id} forbids "${word}" and keeps it as a compound in ${language}: drop one.` })),
     ),
+  );
+}
+
+/** A root catalog, which a language ships with; the capture is its language. */
+const ROOT_CATALOG = /^locales\/([^/]+)\.json$/;
+
+/**
+ * Reports every concept a shipped language has no approved word for.
+ * @param concepts - The termbase.
+ * @param catalogs - The translated catalogs.
+ * @returns One finding per concept and language.
+ */
+function unnamedConcepts(concepts: readonly Concept[], catalogs: readonly string[]): Finding[] {
+  const languages = catalogs.flatMap((catalog) => ROOT_CATALOG.exec(catalog)?.[1] ?? []);
+  return languages.flatMap((language) =>
+    concepts
+      .filter(({ entry }) => !entry.approved[language])
+      .map(({ entry }) => ({ file: TERMBASE, message: `${entry.id} has no approved word in ${language}: give it one.` })),
   );
 }
 
@@ -183,7 +168,8 @@ class TermbaseRun {
    * @returns True when the word is there.
    */
   private usesWord(shown: string, language: string, own: string, forms: readonly string[], named: readonly string[]): boolean {
-    return forms.some((form) => shown.includes(form)) || this.withoutLongerWords(shown, language, own, [...forms, ...named]).includes(own);
+    const words = wordMatcher(language);
+    return forms.some((form) => words.has(shown, form)) || words.has(this.withoutLongerWords(shown, language, own, [...forms, ...named]), own);
   }
 
   /**
@@ -197,10 +183,11 @@ class TermbaseRun {
    * @returns The text to look for the word in.
    */
   private withoutLongerWords(shown: string, language: string, own: string, keep: readonly string[]): string {
+    const words = wordMatcher(language);
     const longer = [...new Set(this.concepts.map((concept) => concept.entry.approved[language] ?? ""))]
-      .filter((word) => word !== own && word.includes(own) && !keep.includes(word))
+      .filter((word) => word !== own && words.has(word, own) && !keep.includes(word))
       .sort((a, b) => b.length - a.length);
-    return longer.reduce((text, word) => text.split(word).join("\u0000"), shown);
+    return longer.reduce(words.without, shown);
   }
 
   /**
@@ -218,21 +205,22 @@ class TermbaseRun {
     this.unclassified(id, source);
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
     const shown = readable(value);
+    const words = wordMatcher(language);
     for (const { entry, exceptIn } of named) {
       const compounds = entry.compounds?.[language] ?? [];
-      for (const compound of compounds) if (shown.includes(compound)) this.usedCompounds.add(`${entry.id}|${language}|${compound}`);
+      for (const compound of compounds) if (words.has(shown, compound)) this.usedCompounds.add(`${entry.id}|${language}|${compound}`);
       const word = (entry.forbidden[language] ?? []).find((one) => {
-        const kept = [...approved, ...compounds].filter((keep) => keep.includes(one)).sort((a, b) => b.length - a.length);
-        return kept.reduce((text, keep) => text.split(keep).join("\u0000"), shown).includes(one);
+        const kept = [...approved, ...compounds].filter((keep) => words.has(keep, one)).sort((a, b) => b.length - a.length);
+        return words.has(kept.reduce(words.without, shown), one);
       });
       const own = entry.approved[language];
       const missing = own !== undefined && own !== "" && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved);
       const excepted = exceptIn[language]?.has(id) === true;
       if (missing && excepted) this.usedExceptions.add(`${entry.id}|${language}|${id}`);
       if (word !== undefined) {
-        this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${own ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
+        this.findings.push({ file: catalog, message: `${id} reads "${bare(word)}" where the termbase says "${bare(own ?? "")}" (${entry.id}): write the termbase's word. Found: ${value}` });
       } else if (missing && !excepted) {
-        this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${own}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
+        this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${bare(own)}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
       }
     }
   }
@@ -349,7 +337,9 @@ export const translatedCatalogUsesTheTermbase = {
     }));
     const run = new TermbaseRun(concepts);
     const englishByFamily = new Map<string, Record<string, string>>();
-    for (const catalog of context.files((path) => TRANSLATED_CATALOG.test(path), "non-English locale catalogs")) {
+    const catalogs = context.files((path) => TRANSLATED_CATALOG.test(path), "non-English locale catalogs");
+    run.findings.push(...unnamedConcepts(concepts, catalogs));
+    for (const catalog of catalogs) {
       if (ROLE_CATALOG.test(catalog)) continue;
       const language = TRANSLATED_CATALOG.exec(catalog)?.[1] ?? "";
       const family = /^locales\/([a-z-]+\/)?/.exec(catalog)?.[1] ?? "";

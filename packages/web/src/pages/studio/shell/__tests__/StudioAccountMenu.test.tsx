@@ -24,6 +24,7 @@ import type { ByokView } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
 import { StudioAccountMenu } from '@web/pages/studio/shell/StudioAccountMenu';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const meMock = vi.fn();
 // Only the two calls are replaced. `deriveDisplayName` stays real because the
@@ -207,6 +208,15 @@ describe('StudioAccountMenu', () => {
     );
   });
 
+  it('cuts a long name and handle at their end, both starting on the row\'s side (inner#2466)', async () => {
+    useCurrentUserStore.getState().setUser({ ...ALEX, name: 'Alexander Hamilton-Smith' });
+    setup();
+    await openMenu(userEvent.setup());
+    const menu = within(screen.getByRole('menu'));
+    expectCutAtItsEnd(menu.getByText('Alexander Hamilton-Smith'));
+    expectCutAtItsEnd(menu.getByText('@alex'));
+  });
+
   it('shows the account itself, not just its name', async () => {
     // Acceptance item 1 asks for the avatar in the MENU. The trigger has one
     // too, but that one is present whether the menu is open or not — it is the
@@ -243,6 +253,15 @@ describe('StudioAccountMenu', () => {
     // that and paints identically to the handle beneath it.
     const name = screen.getByText('Alex');
     expect(name.className).toContain('text-foreground');
+  });
+
+  it('writes the handle left to right with its @ at the front, whatever the interface language (inner#2466)', async () => {
+    const user = userEvent.setup();
+    useCurrentUserStore.getState().setUser(ALEX);
+    setup();
+    await openMenu(user);
+    const leftToRight = [...screen.getByRole('menu').querySelectorAll('[dir="ltr"]')].map((one) => one.textContent);
+    expect(leftToRight).toContain('@alex');
   });
 
   it('lists the account entries settings first, then membership, then credits', async () => {
@@ -693,7 +712,7 @@ describe('StudioAccountMenu', () => {
       // things a person opens this menu to check, and one riding higher or
       // heavier than the other makes it look like the more important of them.
       // The last node in the row, so moving the figure to the other side of
-      // the word is a failure — `.ml-auto` would still be found there.
+      // the word is a failure — `.ms-auto` would still be found there.
       const trailing = (name: RegExp): string => {
         const last = screen.getByRole('menuitem', { name }).lastChild;
         return last instanceof HTMLElement ? last.className : '';

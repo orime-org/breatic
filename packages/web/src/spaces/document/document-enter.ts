@@ -232,7 +232,7 @@ function handleWholeDocumentEnter(editor: ListEditor): boolean {
  * does.
  *
  * Answered here because BlockNote's own answer raises:
- * `NodeSelectionKeyboard.ts:89` inserts a bare `paragraph`, which a
+ * `NodeSelectionKeyboard.ts` inserts a bare `paragraph`, which a
  * `blockGroup` does not accept.
  *
  * The new block goes after the whole CONTAINER. The gesture selects the
