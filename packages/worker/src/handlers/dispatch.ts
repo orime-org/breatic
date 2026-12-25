@@ -87,7 +87,7 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
-import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, resolveParams, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type ResolvableModel, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { fillResultMedia, OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, resolveParams, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
@@ -1102,7 +1102,7 @@ interface CellsRun {
 function followedRunOf(modality: CatalogModality, model: string, params: Readonly<Record<string, unknown>>): CellCall | undefined {
   if (provider().followedRun(model, params) === undefined) return undefined;
   // Read off the resolved params: a setting left at its default decides the second call's as one picked does.
-  const followed = provider().followedRun(model, resolveParams(entryOf(modality, model) as unknown as ResolvableModel, params));
+  const followed = provider().followedRun(model, resolveParams(entryOf(modality, model), params));
   return followed === undefined ? undefined : { model: followed.model, params: { ...followed.params, ...(params.route !== undefined && { route: params.route }) } };
 }
 

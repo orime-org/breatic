@@ -1742,7 +1742,7 @@ describe("a panorama drawn from a picture, whose seam a second call repairs (inn
     await expect(runTask(job, "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
     const step = h.world.steps.find((one) => one.position === 0)!;
     const fact = produced(TASK, REPAIR, done(0, 0.5) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
-    await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step: step as never, fact, waiter: { queue: "tasks", jobId: "job-1" } });
+    await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step, fact, waiter: { queue: "tasks", jobId: "job-1" } });
     expect(costs()).toEqual([]);
     expect(await run(job)).toMatchObject({ failed: true });
     expect(costs()).toEqual(both);
