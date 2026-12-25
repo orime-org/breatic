@@ -107,6 +107,11 @@ describe("a model another model's call follows (inner#1696)", () => {
     expect(await p.refusals("draw", run("1k", PICTURE), PINNED)).toEqual([{ upstream: "openrouter", refusals: [{ reason: "no rooms" }] }]);
   });
 
+  it("names the run's own value when what the second call was given in its place is refused", async () => {
+    const mapped = createProvider({ config: config({ ...FOLLOWED, values: { resolution: { "1k": "1k", "1.5k": "2k", "2k": "2k" } } }), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    expect(await mapped.refusal("draw", run("1.5k", PICTURE), { mode: "upstream", upstream: "openrouter" })).toEqual({ param: "resolution", value: "1.5k" });
+  });
+
   it("has no estimate while the second call has no price where the first has one", async () => {
     const p = provider();
     const rules = JSON.parse(JSON.stringify(p.pricingRules("draw"))) as { followed_by: { rules: { upstreams: unknown[] } } };

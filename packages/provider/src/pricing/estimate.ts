@@ -666,8 +666,12 @@ export async function assess(rules: PricingRules, upstream: string, input: Estim
   if (own === undefined || next === undefined) return own;
   const then = await assessOwn(rules.followed_by!.rules, upstream, { ...input, params: next.params, prompt: "" });
   if (then === undefined) return undefined;
-  if ("refusals" in own) return "refusals" in then ? { refusals: [...own.refusals, ...then.refusals] } : own;
-  if ("refusals" in then) return then;
+  if ("refusals" in then) {
+    // A setting `values` maps is named as the run has it: the second call's own value is one nobody sent.
+    const [first, ...more] = then.refusals.map((one) => ("param" in one && Object.hasOwn(rules.followed_by!.values, one.param) ? { param: one.param, value: input.params[one.param] } : one));
+    return "refusals" in own ? { refusals: [...own.refusals, first!, ...more] } : { refusals: [first!, ...more] };
+  }
+  if ("refusals" in own) return own;
   const bound = own.estimate.bound === "exact" ? then.estimate.bound : own.estimate.bound;
   return { estimate: { ...own.estimate, usd: own.estimate.usd + then.estimate.usd, bound } };
 }
