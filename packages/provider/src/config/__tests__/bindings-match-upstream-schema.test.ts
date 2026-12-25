@@ -630,6 +630,17 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
   const kind = config.upstreams[binding.upstream]?.kind;
   const snapshot = snapshotFor(binding.upstream, binding.model_id);
   const params = models.get(model) ?? {};
+  /**
+   * The schema of the endpoint a filled param goes to: one that sends the run to another model by being filled (`"*"`)
+   * is a field of that model's alone.
+   * @param name - The param.
+   * @returns The schema.
+   */
+  const schemaOf = (name: string): SchemaSnapshot => {
+    const by = config.media.models[model]?.model_by;
+    const filled = binding.model_id_by?.["*"];
+    return filled !== undefined && by?.param === name ? snapshotFor(binding.upstream, filled)! : snapshot!;
+  };
 
   it("has a committed schema snapshot", () => {
     expect(snapshot, `test/fixtures/upstream-schemas/${binding.upstream}/${binding.model_id}.json`).toBeDefined();
@@ -665,7 +676,7 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
   it("writes every param, and every field of its list items, into a field the upstream has", () => {
     const unknown: string[] = [];
     for (const [name, bound] of Object.entries(binding.params ?? {})) {
-      const leaves = snapshot.fields[bound.field];
+      const leaves = schemaOf(name).fields[bound.field];
       if (leaves === undefined) {
         unknown.push(`${name} -> ${bound.field}`);
         continue;
@@ -691,7 +702,7 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
         if ((await rejectedInput(rules, binding.upstream, sampleRun({ ...base, [name]: value }, SAMPLE_TEXT))) !== undefined) continue;
         const written = at(buildBody(binding, { prompt: "", params: { [name]: value } }), field);
         if (written === undefined) continue;
-        if (!fieldFits(snapshot, field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)}`);
+        if (!fieldFits(schemaOf(name), field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)}`);
       }
     }
     expect(bad, bad.join("\n")).toEqual([]);

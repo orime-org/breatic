@@ -1,0 +1,35 @@
+{
+  "model": "gpt-image-2.6-sunburst-seam-repair",
+  "upstream": "orime",
+  "model_id": "gpt-image-2.6-sunburst-edit",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "quality": "low",
+        "resolution": "1k",
+        "complexity": "low",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "gpt-image-2.6-sunburst-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "2:1",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "quality": "low",
+          "resolution": "1k",
+          "complexity": "low",
+          "background_mode": "opaque"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

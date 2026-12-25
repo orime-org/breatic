@@ -58,6 +58,8 @@ describe("a model another model's call follows (inner#1696)", () => {
   it("names the call that follows a filled run, with the params it is given, and none on an empty one", () => {
     const p = provider();
     expect(p.followedRun("draw", run("2k", PICTURE).params)).toEqual({ model: "repair", params: { quality: "low", resolution: "2k", images: PICTURE } });
+    // A setting the run leaves out is left out of the second call too, which then runs at that model's own default.
+    expect(p.followedRun("draw", { images: PICTURE })).toEqual({ model: "repair", params: { quality: "low", images: PICTURE } });
     expect(p.followedRun("draw", run("2k", undefined).params)).toBeUndefined();
     expect(p.followedRun("draw", run("2k", []).params)).toBeUndefined();
     expect(p.followedRun("repair", run("2k", PICTURE).params)).toBeUndefined();

@@ -1251,6 +1251,7 @@
       "mode": {
         "t2i": "Metinden görsele",
         "i2i": "Görselden görsele",
+        "panorama": "VR görseli",
         "t2v": "Metinden videoya",
         "i2v": "Görselden videoya",
         "first_last": "İlk ve son kare",

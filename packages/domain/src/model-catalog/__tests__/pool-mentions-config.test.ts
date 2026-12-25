@@ -67,6 +67,7 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["image", "nano-banana-3-edit", "images", "image {n}"],
   ["image", "nano-banana-pro-edit-ultra", "images", "image {n}"],
   ["image", "seedream-v5.5-edit", "images", "image {n}"],
+  ["image", "seedream-v5.5-panorama", "images", "image {n}"],
 ];
 
 describe("pool mentions in the real catalog", () => {

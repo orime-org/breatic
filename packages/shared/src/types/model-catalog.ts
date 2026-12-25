@@ -385,13 +385,13 @@ export interface ModelCatalog {
 // availability instead of about classification.
 
 /**
- * Image model `mode` values that make a model generatable: text-to-image and
- * image-to-image. A model qualifies when ANY of its modes is one of these, so
- * a model tagged with another mode as well qualifies through its `t2i` or
- * `i2i` one. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
+ * Image model `mode` values that make a model generatable: text-to-image,
+ * image-to-image and the panorama of a place. A model qualifies when ANY of
+ * its modes is one of these, so a model tagged with another mode as well
+ * qualifies through the one listed here. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
  * in the mini-tool system.
  */
-export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
+export const IMAGE_GENERATION_MODES = ["t2i", "i2i", "panorama"] as const;
 
 /**
  * Video model `mode` values that make a model offerable in the video Generate

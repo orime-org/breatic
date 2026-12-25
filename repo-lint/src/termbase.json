@@ -4690,6 +4690,7 @@
       "model-catalog:descriptions.seedance-2.6-flash-text-to-video",
       "model-catalog:descriptions.seedance-2.6-text-to-video",
       "model-catalog:descriptions.seedream-v5.5-edit",
+      "model-catalog:descriptions.seedream-v5.5-panorama",
       "model-catalog:values.Reference",
       "model-catalog:values.Style & references",
       "spaces.threeD.generateDialog.views"
@@ -7964,9 +7965,10 @@
     },
     "compounds": {
       "zh-CN": [
-        "图层",
+        "VR 图",
         "主图",
         "原图",
+        "图层",
         "图生 3D",
         "图生图",
         "图生视频",
@@ -11293,6 +11295,8 @@
       "chat.attachment.kind",
       "chat.proposal.field.text",
       "chat.tool.failure.pageEmpty",
+      "model-catalog:descriptions.gpt-image-2.6-flare-panorama",
+      "model-catalog:descriptions.gpt-image-2.6-sunburst-panorama",
       "model-catalog:descriptions.tripo-h3.1-t23d",
       "server.error.payload_too_large",
       "server.model.input_field.prompt",

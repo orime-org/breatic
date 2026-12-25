@@ -31,6 +31,14 @@ image:
       description: >
         Edit an image using it as the source: inpainting, object add or
         remove, style transfer, background changes.
+    panorama:
+      description: >
+        Draw a place as a 360-degree panorama to look around in, from a text
+        description and, on a model that takes one, an ordinary reference
+        image of the place.
+    seam_repair:
+      description: >
+        Join the two edges of a panorama where they meet behind the camera.
     upscale:
       description: >
         Enlarge an image to higher resolution (2K/4K/8K) while preserving

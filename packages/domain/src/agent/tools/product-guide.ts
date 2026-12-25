@@ -200,6 +200,7 @@ function quoted(message: string): string {
 const MODE_NAMES: Readonly<Record<string, () => string>> = {
   t2i: () => t("canvas.generatePanel.mode.t2i"),
   i2i: () => t("canvas.generatePanel.mode.i2i"),
+  panorama: () => t("canvas.generatePanel.mode.panorama"),
   t2v: () => t("canvas.generatePanel.mode.t2v"),
   i2v: () => t("canvas.generatePanel.mode.i2v"),
   first_last: () => t("canvas.generatePanel.mode.first_last"),

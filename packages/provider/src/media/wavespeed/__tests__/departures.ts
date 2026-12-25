@@ -76,6 +76,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seedance-2.6-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.6-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
   // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
+  // inner#1696: panoramas and the repair of their seam; their bodies are checked in `panorama.test.ts`.
+  "seedream-v5.5-panorama": ["aspect_ratio", "images", "resolution", "transparency"],
+  "gpt-image-2.6-sunburst-panorama": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-panorama": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-sunburst-seam-repair": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],

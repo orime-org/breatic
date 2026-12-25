@@ -202,6 +202,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "seedream-v5.5-text-to-image": seedream(0),
   "seedream-v5.5-edit": seedream(2),
+  "gpt-image-2.6-sunburst-panorama": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-flare-panorama": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-sunburst-seam-repair": [{ input: { quality: "low", resolution: "1k", input_references: ["a"] }, usd: gptImage(0.045) }],
+  // Its own call alone, with and without a reference; the repair a reference adds is priced by its own entry.
+  "seedream-v5.5-panorama": [...seedream(0), ...seedream(1)],
   "seedance-2.5-text-to-video": [
     { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
     { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1470, 630) * sku("video_tokens")(f) },

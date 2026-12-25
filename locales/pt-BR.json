@@ -1251,6 +1251,7 @@
       "mode": {
         "t2i": "Texto para imagem",
         "i2i": "Imagem para imagem",
+        "panorama": "Imagem VR",
         "t2v": "Texto para vídeo",
         "i2v": "Imagem para vídeo",
         "first_last": "Frame inicial e final",

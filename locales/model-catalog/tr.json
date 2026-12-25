@@ -91,6 +91,7 @@
     "Robust": "Kararlı",
     "Sad": "Üzgün",
     "Same as source": "Kaynakla aynı",
+    "Seam Repair": "Birleşim yerini onar",
     "Shake": "Sarsıntı",
     "Soft": "Yumuşak",
     "Song": "Şarkı",
@@ -113,6 +114,7 @@
     "Transparent": "Şeffaf",
     "Truck left": "Sola kaydırma",
     "Truck right": "Sağa kaydırma",
+    "VR Image": "VR görseli",
     "Video Dubbing": "Video dublajı",
     "Video to Audio": "Videodan sese",
     "Video-to-Video": "Videodan videoya",
@@ -250,7 +252,11 @@
     "muse-video-2-reference-to-video": "Görsel, klip ve seslerden 720p",
     "pixverse-v7-text-to-video": "2K'da en fazla 60 sn, sesli",
     "pixverse-v7-image-to-video": "Bir görselden 2K'da en fazla 60 sn",
-    "pixverse-v7-reference-to-video": "Görsel ve kliplerden 2K'da en fazla 60 sn"
+    "pixverse-v7-reference-to-video": "Görsel ve kliplerden 2K'da en fazla 60 sn",
+    "seedream-v5.5-panorama": "Referans görsel alır, doğal görünüm",
+    "gpt-image-2.6-sunburst-panorama": "Yalnızca metin, 4K’ya kadar",
+    "gpt-image-2.6-flare-panorama": "Yalnızca metin, 4K’ya kadar, daha hızlı",
+    "gpt-image-2.6-sunburst-seam-repair": "VR görselinin birleşim yerini onarır"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır",

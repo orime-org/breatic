@@ -102,6 +102,9 @@ const LLM = resolve(ROOT, "config/provider/llm.yaml");
 /** The prompt of a default run. */
 const SAMPLE_PROMPT = "a red fox running through fresh snow at dawn";
 
+/** The reference picture a run is priced with when the model switches on having one. */
+const SAMPLE_PICTURE = "https://example.com/reference.png";
+
 const problems: string[] = [];
 
 /**
@@ -239,14 +242,17 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
     if (binding === undefined) continue;
     const catalogModel = catalogModels.get(model)!;
     // The default run, and the same run with each value of the model's switch, which another model prices.
+    // `"*"` is the param holding anything, which is a list of files: a run with a reference picture (inner#1696).
     const chosen = binding.switch_param === undefined ? [] : Object.keys(binding.model_id_by ?? {}).map((key) =>
-      ({ [binding.switch_param!]: ((catalogModel.params[binding.switch_param!] as { values?: unknown[] }).values ?? []).find((v) => String(v) === key) ?? key }));
+      ({ [binding.switch_param!]: key === "*" ? [SAMPLE_PICTURE] : ((catalogModel.params[binding.switch_param!] as { values?: unknown[] }).values ?? []).find((v) => String(v) === key) ?? key }));
+    // This run alone: a call that follows it is another model, priced as its own.
+    const { followed_by: _followed, ...ownRules } = provider.pricingRules(model);
     for (const given of [{}, ...chosen]) {
       const params = resolvedParams(catalogModel, given);
       const prompt = binding.prompt_field === undefined ? "" : SAMPLE_PROMPT;
       const inputs = buildBody(binding, { params, prompt });
       const modelId = modelIdOf(binding, params);
-      const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
+      const read = await assess(ownRules, upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
       const local = read === undefined ? "no rule" : "refusals" in read ? `refused (${JSON.stringify(read.refusals[0])})` : read.estimate.usd;
       let live: number | string;
       try {

@@ -91,6 +91,7 @@
     "Robust": "Стійкий",
     "Sad": "Сум",
     "Same as source": "Як у джерела",
+    "Seam Repair": "Виправити шов",
     "Shake": "Тремтіння камери",
     "Soft": "М’яке",
     "Song": "Пісня",
@@ -113,6 +114,7 @@
     "Transparent": "Прозорий",
     "Truck left": "Проїзд ліворуч",
     "Truck right": "Проїзд праворуч",
+    "VR Image": "VR-зображення",
     "Video Dubbing": "Дубляж відео",
     "Video to Audio": "Аудіо з відео",
     "Video-to-Video": "Відео з відео",
@@ -250,7 +252,11 @@
     "muse-video-2-reference-to-video": "720p із зображень, кліпів і голосів",
     "pixverse-v7-text-to-video": "До 60 с у 2K, зі звуком",
     "pixverse-v7-image-to-video": "До 60 с у 2K із зображення",
-    "pixverse-v7-reference-to-video": "До 60 с у 2K із зображень і кліпів"
+    "pixverse-v7-reference-to-video": "До 60 с у 2K із зображень і кліпів",
+    "seedream-v5.5-panorama": "Бере зображення-референс, природний вигляд",
+    "gpt-image-2.6-sunburst-panorama": "Лише текст, до 4K",
+    "gpt-image-2.6-flare-panorama": "Лише текст, до 4K, швидше",
+    "gpt-image-2.6-sunburst-seam-repair": "Виправляє шов VR-зображення"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "Запустити на HappyWan Prime: ті самі можливості, але швидше",

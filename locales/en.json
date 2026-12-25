@@ -1251,6 +1251,7 @@
       "mode": {
         "t2i": "Text to Image",
         "i2i": "Image to Image",
+        "panorama": "VR Image",
         "t2v": "Text to Video",
         "i2v": "Image to Video",
         "first_last": "First-Last Frame",
