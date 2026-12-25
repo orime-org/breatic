@@ -281,7 +281,7 @@ describe("handing over a picture to turn half way round (inner#1696)", () => {
     h.findGrantByKey.mockResolvedValue(GRANT);
   });
 
-  it.each([[true], [{ repairOf: "image/1_upright.png" }], [undefined]])("asks both ways of storing to roll it: %j", async (rollHalfWidth) => {
+  it.each<[HalfWidthRoll | undefined]>([[true], [{ repairOf: "image/1_upright.png" }], [undefined]])("asks both ways of storing to roll it: %j", async (rollHalfWidth) => {
     const store = { ...STORE, ...(rollHalfWidth !== undefined && { rollHalfWidth }) };
     await startAigcOutputFetch(store, "https://vendor.example/out.png");
     await startAigcOutputUpload(store, new Blob([new Uint8Array(10)]));
