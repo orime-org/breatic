@@ -73,9 +73,9 @@ describe("creating an Agent", () => {
     const who = await seedOwner(sql, app);
     const create = async (body: Record<string, unknown>): Promise<number> =>
       (await ask(app, who.cookie, "POST", "/chat/conversations", { project_id: who.projectId, ...body })).status;
-    expect(await create({ runs_on: "local" })).toBe(400);
-    expect(await create({ runs_on: "online", computer: newComputer() })).toBe(400);
-    expect(await create({ runs_on: "elsewhere" })).toBe(400);
+    expect(await create({ runs_on: "local" })).toBe(422);
+    expect(await create({ runs_on: "online", computer: newComputer() })).toBe(422);
+    expect(await create({ runs_on: "elsewhere" })).toBe(422);
   });
 
   it("is never stored local without a computer, or online with one", async () => {

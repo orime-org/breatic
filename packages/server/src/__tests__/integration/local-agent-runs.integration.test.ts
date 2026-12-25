@@ -200,7 +200,7 @@ describe("a run", () => {
   it("refuses frames that are not the reply's own", async () => {
     const { who, runId } = await working();
     for (const chunk of [{ type: "start", messageId: "x" }, { type: "finish" }, { type: "data-next-run", data: {} }, { type: "nonsense" }, { type: "text-delta", id: "a" }]) {
-      expect((await frames(app, who.cookie, runId, 1, [chunk])).status, JSON.stringify(chunk)).toBe(400);
+      expect((await frames(app, who.cookie, runId, 1, [chunk])).status, JSON.stringify(chunk)).toBe(422);
     }
     expect((await frames(app, who.cookie, runId, 1, prose("a", "fine"))).status).toBe(200);
   });

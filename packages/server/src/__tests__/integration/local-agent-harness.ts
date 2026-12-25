@@ -71,7 +71,7 @@ export async function ask(
 ): Promise<Answered> {
   const res = await app.request(`/api/v1${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Cookie: cookie },
+    headers: { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": crypto.randomUUID() },
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   });
   const text = await res.text();
