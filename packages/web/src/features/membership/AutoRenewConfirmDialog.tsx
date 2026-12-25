@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   formatPrice,
   getLocale,
@@ -15,10 +15,13 @@ import {
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { serverMessage } from '@web/data/api/server-message';
+import { ApiException } from '@web/data/api/types';
 import { quoteSubscription, type PurchaseConfirmation } from '@web/data/api/subscription';
 import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
-import { MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
+import { MEMBERSHIP_QUERY_ROOT, membershipQueryKey } from '@web/features/membership/membership-query';
 import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+import { refreshCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
 
 /** What the confirmation shows and reports. */
 interface AutoRenewConfirmDialogProps {
@@ -43,7 +46,10 @@ const NO_CONSENTS: ReadonlyArray<never> = [];
  * the two sentences agreed to, all from the billing service's quote. The quote
  * is asked for each time the dialog opens, and again when the purchase is
  * refused for no longer matching it: the refusal re-reads everything under
- * {@link MEMBERSHIP_QUERY_ROOT} (`use-subscription-actions.ts`).
+ * {@link MEMBERSHIP_QUERY_ROOT} (`use-subscription-actions.ts`). A quote that
+ * is refused with a conflict, or that is for a first purchase where the panel
+ * shows a membership or the reverse, means the account moved elsewhere: the
+ * panel's membership is read again, and no amount shows until the two agree.
  * @param props - The offer and what the account holds.
  * @param props.offer - The offer being confirmed, or null when closed.
  * @param props.held - What the account holds, or null.
@@ -60,19 +66,44 @@ export function AutoRenewConfirmDialog({
   onOpenChange,
 }: AutoRenewConfirmDialogProps): React.JSX.Element {
   const t = useTranslation();
+  const queryClient = useQueryClient();
+  const userId = useCurrentUserStore((s) => s.user?.id ?? null);
   const query = useQuery({
     queryKey: [...MEMBERSHIP_QUERY_ROOT, 'quote', offer],
     queryFn: () => quoteSubscription(offer!),
     enabled: offer !== null,
     staleTime: 0,
     gcTime: 0,
+    // Each answer is judged against the panel once, by identity.
+    structuralSharing: false,
     // A quote changing under a ticked box would clear it with nobody asking.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
   const { refetch } = query;
-  const failed = query.isError && !query.isFetching;
-  const quote = query.isFetching || failed ? null : (query.data ?? null);
+  const refusal = query.error instanceof ApiException && query.error.status >= 400 && query.error.status < 500 ? query.error : null;
+  const disagrees = query.data !== undefined && (query.data.kind === 'start') !== (held === null);
+  // The answer that says the panel is out of date.
+  let outdatedBy: unknown = null;
+  if (offer !== null && !query.isFetching) {
+    if (refusal?.status === 409) outdatedBy = refusal;
+    else if (disagrees) outdatedBy = query.data;
+  }
+  const [rereadFor, setRereadFor] = React.useState<unknown>(null);
+  React.useEffect(() => {
+    if (outdatedBy === null) return;
+    // The dialog closes itself once its card stops offering this, so the reason is said outside it.
+    if (outdatedBy instanceof ApiException) toast.error(serverMessage(outdatedBy, t('membership.confirm.quoteFailed')));
+    void (async () => {
+      // Only the panel's own answer: the quote lives under the same root and would be asked for again, without end.
+      await queryClient.invalidateQueries({ queryKey: membershipQueryKey(userId), exact: true });
+      await refreshCurrentUser();
+      setRereadFor(outdatedBy);
+    })();
+  }, [outdatedBy, queryClient, userId, t]);
+  const rereading = outdatedBy !== null && rereadFor !== outdatedBy;
+  const failed = !query.isFetching && !rereading && (query.isError || disagrees);
+  const quote = query.isFetching || query.isError || disagrees ? null : (query.data ?? null);
 
   const retry = React.useCallback(() => {
     void refetch();
@@ -104,7 +135,7 @@ export function AutoRenewConfirmDialog({
   } else if (failed) {
     body = (
       <div className='flex items-center justify-between gap-3 rounded-content-sm border border-border p-3' data-testid='membership-quote-failed'>
-        <span className='text-foreground-secondary'>{serverMessage(query.error, t('membership.confirm.quoteFailed'))}</span>
+        <span className='text-foreground-secondary'>{serverMessage(refusal, t('membership.confirm.quoteFailed'))}</span>
         <Button type='button' variant='outline' size='sm' onClick={retry}>{t('membership.confirm.retry')}</Button>
       </div>
     );
@@ -217,22 +248,21 @@ function QuoteFacts({
   } else {
     const { totalCents, taxCents, dueCents, belowMinimum } = quote.dueNow;
     const charged = chargedToday(quote.dueNow);
-    const today: [string, string] = [t('membership.confirm.dueToday'), money(charged)];
     const tax: [string, string] = [t('membership.confirm.tax'), money(taxCents)];
-    if (belowMinimum) {
-      rows.push(today, [t('membership.confirm.nextBill'), money(dueCents)]);
-      notes.push(t('membership.confirm.belowMinimumNote', { amount: money(dueCents) }));
-    } else if (dueCents === totalCents) {
-      rows.push(today, tax);
-    } else {
+    const adjusted = dueCents !== totalCents;
+    if (adjusted) {
       rows.push(
         [t('membership.confirm.difference'), money(totalCents)],
         tax,
-        dueCents < totalCents
-          ? [t('membership.confirm.balanceUsed'), money(dueCents - totalCents)]
-          : [t('membership.confirm.carriedOver'), money(dueCents - totalCents)],
-        today,
+        [t(dueCents < totalCents ? 'membership.confirm.balanceUsed' : 'membership.confirm.carriedOver'), money(dueCents - totalCents)],
       );
+    }
+    rows.push([t('membership.confirm.dueToday'), money(charged)]);
+    if (belowMinimum) {
+      rows.push([t('membership.confirm.nextBill'), money(dueCents)]);
+      notes.push(t('membership.confirm.belowMinimumNote', { amount: money(dueCents) }));
+    } else if (!adjusted) {
+      rows.push(tax);
     }
     rows.push([t(`membership.confirm.then.${period}`), everyPeriod]);
     // Moving to another period starts a new one today, whichever the tier.

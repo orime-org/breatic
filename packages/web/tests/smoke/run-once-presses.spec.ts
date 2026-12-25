@@ -348,7 +348,7 @@ test('a project create in a team Studio keeps Create waiting when the dialog is 
   await secondPressSendsNothing(page, create, held);
 });
 
-test('a membership checkout keeps its choice waiting after the panel closes @needs-payments', async ({
+test('a membership checkout holds its confirmation open while it waits @needs-payments', async ({
   page,
 }) => {
   // `config/membership.yaml` gives every account on a local deployment the
@@ -367,17 +367,13 @@ test('a membership checkout keeps its choice waiting after the panel closes @nee
   await choose.click();
   await page.getByTestId('membership-consent-start').click();
   await page.getByTestId('membership-consent-renew').click();
-  await page.getByTestId('membership-pay').click();
+  const pay = page.getByTestId('membership-pay');
+  await pay.click();
   await sentOnce(held);
 
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('membership-pay')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(choose).toHaveCount(0);
-  await openAccountPanel(page, 'Membership');
-  await expect(choose).toBeVisible({ timeout: 20_000 });
-
-  await secondPressSendsNothing(page, choose, held);
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
+  await secondPressSendsNothing(page, pay, held);
 
   await backFromStripe(page, held);
   await openAccountPanel(page, 'Membership');

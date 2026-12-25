@@ -151,8 +151,8 @@ export function MembershipContent({
     pending?.kind === 'choose' ? pending.offer.period : (boughtPeriod ?? 'year'),
   );
 
-  // A prepaid purchase is confirmed first, behind its consent (inner#2158
-  // §13); an auto-renewing one goes straight to the checkout as before.
+  // Every purchase is confirmed first, behind its consent (inner#1058): a
+  // prepaid one in `confirming`, an auto-renewing one in `confirmingOffer`.
   const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
   const [confirmingOffer, setConfirmingOffer] = React.useState<MembershipOffer | null>(null);
   const prepaidHeld = planKind === 'prepaid' && heldPeriod !== null ? subscription : null;

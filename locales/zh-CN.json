@@ -5976,7 +5976,7 @@
       "tierNote": "今天只补这个周期剩余时间的差价，从你保存的付款方式扣。",
       "periodNote": "这个月没用完的钱已经抵扣，从你保存的付款方式扣。",
       "resumesNote": "你之前安排了取消。付款成功后会员恢复自动续费。",
-      "belowMinimumNote": "差价低于最低扣款额，今天不扣款，{amount} 加到下一期账单。",
+      "belowMinimumNote": "要付的金额低于最低扣款额，今天不扣款，{amount} 加到下一期账单。",
       "pay": "确认并付款 {amount}",
       "confirmUpgrade": "确认升级",
       "confirmYearly": "确认改为年付",

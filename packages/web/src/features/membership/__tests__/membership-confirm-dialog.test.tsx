@@ -8,6 +8,7 @@
  * confirmed on. A quote that cannot be read, or that no longer holds, is asked for again.
  */
 
+import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,6 +17,7 @@ import { setLocale } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionQuote, SubscriptionSummary } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
+import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -298,7 +300,7 @@ describe('a plan change', () => {
       ['今天扣款', 'US$0.00'],
       ['加到下一期账单', 'US$0.08'],
     ]);
-    expect(screen.getByText('差价低于最低扣款额，今天不扣款，US$0.08 加到下一期账单。')).toBeTruthy();
+    expect(screen.getByText('要付的金额低于最低扣款额，今天不扣款，US$0.08 加到下一期账单。')).toBeTruthy();
     const pay = screen.getByTestId('membership-pay');
     expect(pay.textContent).toBe('确认升级');
     await user.click(screen.getByTestId('membership-consent-start'));
@@ -322,6 +324,42 @@ describe('a plan change', () => {
       line,
       ['今天扣款', due],
     ]);
+  });
+
+  it('says where the amount went when the balance leaves less than the smallest charge', async () => {
+    api.quoteSubscription.mockResolvedValue({ ...CHANGE, dueNow: { totalCents: 4181, taxCents: 310, dueCents: 31, belowMinimum: true } });
+    await press(answer(), 'team');
+
+    await screen.findByTestId('membership-quote');
+    expect(rows().slice(1, 6)).toEqual([
+      ['差价和税费', 'US$41.81'],
+      ['其中税费', 'US$3.10'],
+      ['账号余额抵扣', '-US$41.50'],
+      ['今天扣款', 'US$0.00'],
+      ['加到下一期账单', 'US$0.31'],
+    ]);
+  });
+
+  it('cannot be left while the payment is on its way', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    let refuse: (err: unknown) => void = () => {};
+    api.changeSubscriptionPlan.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    const dialog = within(screen.getByRole('dialog', { name: '升级到团队版' }));
+    expect(dialog.queryByRole('button', { name: 'Close' })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('membership-pay')).toBeTruthy();
+
+    refuse(new ApiException({ status: 503, message: 'down', fromServer: true, idempotencyStatus: 'done' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
+    expect(dialog.getByRole('button', { name: 'Close' })).toBeEnabled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
   });
 
   it('goes to the invoice when the card was declined', async () => {
@@ -365,6 +403,61 @@ describe('a quote that is missing or no longer holds', () => {
     await press(answer(), 'team');
 
     expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('你已经在这个档位了。');
+  });
+
+  it('keeps a failure of ours to our own words, in the interface language', async () => {
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 500, message: 'Internal Server Error', fromServer: true }));
+    await press(answer(), 'team');
+
+    const failed = await screen.findByTestId('membership-quote-failed');
+    expect(failed.textContent).toContain('没能算出今天要扣多少，请重试。');
+    expect(failed.textContent).not.toContain('Internal');
+  });
+
+  it('reads the membership again when the quote is refused, and closes when its card no longer offers it', async () => {
+    api.quoteSubscription.mockImplementation(async () => {
+      membershipMock.mockResolvedValue({ ...answer({ tier: 'team' }), tier: 'team' });
+      throw new ApiException({ status: 409, message: '你已经在这一档会员。', fromServer: true });
+    });
+    await press(answer(), 'team');
+
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(screen.getByTestId('current-tier-name').textContent).toBe('团队版 · 月付');
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['你已经在这一档会员。']]);
+    expect(membershipMock).toHaveBeenCalledTimes(2);
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no amount while the quote and the panel disagree on what is held', async () => {
+    // Bought in another window: the panel still says nothing is held, the quote is a change.
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    let arrive: (value: AccountMembership) => void = () => {};
+    const user = userEvent.setup();
+    membershipMock.mockResolvedValueOnce(FIRST_TIME).mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MembershipPanel open onOpenChange={() => {}} />
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByTestId('membership-period-month'));
+    await user.click(await screen.findByTestId('membership-choose-team'));
+    await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('membership-quote-loading')).toBeTruthy();
+    expect(screen.getByTestId('membership-pay')).toBeDisabled();
+
+    arrive(answer());
+    await screen.findByRole('dialog', { name: '升级到团队版' });
+    expect(rows()[0]).toEqual(['会员', '专业版 · 月付 → 团队版 · 月付']);
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to ask again when the two still disagree after both were read', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    await press(FIRST_TIME, 'team', 'month');
+
+    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('没能算出今天要扣多少，请重试。');
+    expect(membershipMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('asks for a new quote and clears both boxes when the confirmed one is refused', async () => {
@@ -412,6 +505,47 @@ describe('a quote that is missing or no longer holds', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId('membership-pay')).toBeEnabled());
     expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closing', () => {
+  it('fades out with what it showed, taking no press', async () => {
+    // Radix keeps the dialog up while a closing animation runs.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const style = computed(el, pseudo);
+      return new Proxy(style, {
+        get: (target, key) => {
+          if (key === 'animationName') return el.getAttribute('data-state') === 'closed' ? 'exit' : 'none';
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    const dialog = (open: boolean): React.JSX.Element => (
+      <MembershipConfirmDialog
+        open={open}
+        title={open ? '升级到团队版' : ''}
+        consents={open ? [{ name: 'start', text: TEXTS.start }] : []}
+        consentKey={open ? CHANGE : null}
+        payLabel={open ? '确认并付款' : ''}
+        working={false}
+        onConfirm={() => {}}
+        onOpenChange={() => {}}
+      >
+        {open ? '今天扣款' : null}
+      </MembershipConfirmDialog>
+    );
+    const { rerender } = render(dialog(true));
+    await userEvent.setup().click(screen.getByTestId('membership-consent-start'));
+    rerender(dialog(false));
+
+    const closing = screen.getByRole('dialog', { hidden: true });
+    expect(closing).toHaveAttribute('data-state', 'closed');
+    expect(closing.textContent).toContain('升级到团队版');
+    expect(closing.textContent).toContain('今天扣款');
+    expect(screen.getByTestId('membership-consent-start')).toHaveAttribute('data-state', 'checked');
+    expect(closing).toHaveAttribute('inert');
   });
 });
 
