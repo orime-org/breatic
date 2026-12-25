@@ -300,8 +300,10 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   // catalog cannot resolve contributes none: asked before the loop above, a
   // proposal naming a model that does not exist would be answered about its
   // empty nodes rather than about the name it got wrong.
-  const fit = checkSourceNodesFit(proposal, onCanvas);
-  return fit.ok ? checkUnsentNotes(proposal, onCanvas) : fit;
+  // A file that lands at once is there because the user wants it there, whether or not something uses it.
+  const settled = atOnce ? new Set([...onCanvas, ...proposal.nodes.flatMap((node, index) => (node.material === undefined ? [] : [index]))]) : onCanvas;
+  const fit = checkSourceNodesFit(proposal, settled);
+  return fit.ok ? checkUnsentNotes(proposal, settled) : fit;
 }
 
 /** The proposal as the check judges it, and where each node stands in a template it names. */

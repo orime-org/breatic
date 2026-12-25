@@ -8,10 +8,15 @@
  * may press. The checks are the online tools' own, which have their suites.
  */
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadLocales } from "@breatic/core";
 import { setLocale, type ReadCanvas } from "@breatic/shared";
+
+vi.mock("@domain/asset/material-facts.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  materialFacts: async (_studio: string, urls: string[]) => new Map(urls.map((url) => [url, { kind: "image", media: { mimeType: "image/png" } }])),
+}));
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { asSchema, type Tool } from "ai";
@@ -85,6 +90,15 @@ describe("proposing on a canvas from the user's computer", () => {
       const said = await propose({ ...scenes, generate });
       expect(said.answer).toMatchObject({ placed: true });
       expect(said.words).toBe("It is on the canvas. Nothing is generating yet.");
+    }
+  });
+
+  it("puts files on the canvas that nothing there uses, beside a generation or alone", async () => {
+    const file = (n: number): Record<string, unknown> => ({ role: "source", type: "image", name: `Still ${String(n)}`, material: `https://cdn/${String(n)}.png` });
+    for (const nodes of [[file(1)], [file(1), file(2), CAT]]) {
+      const { answer, words } = await propose({ nodes, edges: [], groupName: "Stills", rationale: "Stills.", space_id: "c1", generate: false });
+      expect(words).toMatch(/on the canvas/);
+      expect(answer).toMatchObject({ placed: true });
     }
   });
 
