@@ -33,7 +33,7 @@ import {
 } from '@web/data/api/subscription';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
-import { MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
+import { MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -69,7 +69,7 @@ export interface SubscriptionActions {
  *
  * How much gets re-read differs, because how much changed differs. Choosing a
  * tier moves the tier itself, which the top bar renders out of the session
- * payload, so that one reloads the page. Cancelling and resuming move no tier
+ * payload, so that one reloads the page and comes back to the open panel. Cancelling and resuming move no tier
  * at all — they only set a flag on the subscription — so they re-read this
  * panel's own query and leave the user where they were.
  * @param subscription - The account's subscription, or null when this
@@ -155,7 +155,10 @@ export function useSubscriptionActions(
             window.location.assign(answer.payableInvoiceUrl);
             return 'leaving';
           }
-          window.location.reload();
+          // Loaded anew with the panel open, so the new tier is what the buyer sees next.
+          const here = new URL(window.location.href);
+          here.searchParams.set(MEMBERSHIP_PANEL_PARAM, 'membership');
+          window.location.assign(here.toString());
           return 'leaving';
         },
         onFailure: (err) => {

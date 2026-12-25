@@ -50,7 +50,6 @@ const TEXTS = {
 };
 
 let assign: ReturnType<typeof vi.fn>;
-let reload: ReturnType<typeof vi.fn>;
 
 /**
  * One tier's ceilings.
@@ -149,8 +148,7 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   membershipMock.mockReset();
   assign = vi.fn();
-  reload = vi.fn();
-  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: HREF, assign, reload } as never);
+  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: HREF, assign } as never);
   useCurrentUserStore.getState().setUser({ id: 'u-auto', name: 'u', email: 'u@x.test', personalStudio: null, membershipTier: 'pro' });
   setLocale('zh-CN');
 });
@@ -265,7 +263,7 @@ describe('a plan change', () => {
     await user.click(screen.getByTestId('membership-consent-renew'));
     await user.click(pay);
 
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(assign.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
     expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 }, undefined);
   });
@@ -383,6 +381,24 @@ describe('a quote that is missing or no longer holds', () => {
     expect(screen.getByTestId('membership-consent-start')).toHaveAttribute('data-state', 'unchecked');
     expect(screen.getByTestId('membership-consent-renew')).toHaveAttribute('data-state', 'unchecked');
     expect(screen.getByTestId('membership-pay')).toBeDisabled();
+  });
+
+  it.each<[string, Partial<SubscriptionSummary>, 'pro' | 'team']>([
+    ['the account is already on it', { tier: 'team' }, 'team'],
+    ['a move is waiting on its invoice', { state: 'upgradePending', payableInvoiceUrl: 'https://invoice.stripe.com/i/x' }, 'pro'],
+  ])('closes when the refusal shows %s, leaving what the billing service said', async (_name, now, tier) => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockImplementation(async () => {
+      membershipMock.mockResolvedValue({ ...answer(now), tier });
+      throw new ApiException({ status: 409, message: '你已经在这一档会员。', fromServer: true });
+    });
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['你已经在这一档会员。']]);
   });
 
   it('keeps the quote and the boxes when the request fails for another reason', async () => {

@@ -6202,7 +6202,7 @@
       "confirmTitle": "Confirm your purchase",
       "confirmPack": "Pack",
       "confirmCredits": "Credits",
-      "confirmTax": "The price excludes tax. The checkout page shows the final amount with the tax where you are.",
+      "confirmTax": "The price excludes tax. The checkout page shows the final amount with your local tax included.",
       "cancel": "Cancel",
       "pay": "Continue to payment",
       "failed": "That purchase could not be started. Try again.",

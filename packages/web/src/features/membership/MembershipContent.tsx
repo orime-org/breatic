@@ -4,6 +4,7 @@
 import * as React from 'react';
 import {
   BILLING_PERIODS,
+  cardAction,
   COMPARABLE_MEMBERSHIP_TIERS,
   holdsActionableSubscription,
   isComparableMembershipTier,
@@ -31,6 +32,9 @@ import { SectionHeading } from '@web/features/membership/SectionHeading';
 import { ReferralCodeSection } from '@web/features/referral/ReferralCodeSection';
 import { TierComparison, TierComparisonSkeleton } from '@web/features/membership/TierComparison';
 import { useTranslation } from '@web/i18n/use-translation';
+
+/** What a tier's card offers while each prepaid purchase can still be made. */
+const PREPAID_ACTION = { buy: 'choose', renew: 'renew', upgrade: 'upgrade' } as const;
 
 /** The loaded panel's input. */
 interface MembershipContentProps {
@@ -177,6 +181,23 @@ export function MembershipContent({
     setConfirming(null);
     setConfirmingOffer(null);
   }, []);
+  // An open confirmation closes once its card no longer offers it: the account
+  // may have moved in another window, which a refused purchase finds out.
+  const asked = confirming ?? confirmingOffer;
+  if (asked !== null && isComparableMembershipTier(tier)) {
+    const offered = cardAction({
+      card: asked.tier,
+      selectedPeriod: asked.period,
+      accountTier: tier,
+      sellsSubscriptions: subscription !== null,
+      situation: subscription?.state ?? 'none',
+      heldPeriod,
+      move: actions.move,
+      planKind,
+      heldTier: prepaidHeld !== null && isComparableMembershipTier(prepaidHeld.tier) ? prepaidHeld.tier : undefined,
+    });
+    if (confirming === null ? offered !== 'choose' && offered !== 'move' : offered !== PREPAID_ACTION[confirming.kind]) closeConfirming(false);
+  }
   const heldPlan = React.useMemo(
     () => (heldPeriod === null || subscription === null ? null : { tier: subscription.tier, period: heldPeriod }),
     [heldPeriod, subscription],
