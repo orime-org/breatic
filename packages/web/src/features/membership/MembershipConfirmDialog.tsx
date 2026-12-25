@@ -38,6 +38,8 @@ interface MembershipConfirmDialogProps {
   payLabel: string;
   /** Whether the purchase is on its way. */
   working: boolean;
+  /** Whether money may be being taken this moment: the dialog cannot be left meanwhile. */
+  charging?: boolean;
   /** Called on pay, with every box ticked. */
   onConfirm: () => void;
   /** Called when the dialog closes itself. */
@@ -47,18 +49,18 @@ interface MembershipConfirmDialogProps {
 /**
  * The step between choosing a membership and paying for it (inner#1058): what
  * the purchase states, then each sentence agreed to behind a box of its own,
- * as the credit pack confirmation does (`BuyConfirmDialog.tsx`). It stays open
- * while the purchase is on its way, and takes no press while it fades out.
+ * as the credit pack confirmation does (`BuyConfirmDialog.tsx`). It cannot be
+ * left while money may be being taken, and takes no press while it fades out.
  * @param props - The purchase, the sentences and the callbacks.
  * @returns The dialog.
  */
 export function MembershipConfirmDialog(props: MembershipConfirmDialogProps): React.JSX.Element {
-  const { open, working, onOpenChange } = props;
+  const { open, charging = false, onOpenChange } = props;
   const changeOpen = React.useCallback(
     (next: boolean) => {
-      if (!working) onOpenChange(next);
+      if (!charging) onOpenChange(next);
     },
-    [working, onOpenChange],
+    [charging, onOpenChange],
   );
 
   return (
@@ -82,6 +84,7 @@ export function MembershipConfirmDialog(props: MembershipConfirmDialogProps): Re
  * @param props.consentKey - What is being agreed to.
  * @param props.payLabel - The words on the pay button.
  * @param props.working - Whether the purchase is on its way.
+ * @param props.charging - Whether money may be being taken this moment.
  * @param props.onConfirm - Called on pay, with every box ticked.
  * @param props.onOpenChange - Called to close the dialog.
  * @returns The dialog's content.
@@ -94,6 +97,7 @@ const ConfirmContent = React.memo(function ConfirmContent({
   consentKey,
   payLabel,
   working,
+  charging = false,
   onConfirm,
   onOpenChange,
 }: MembershipConfirmDialogProps): React.JSX.Element {
@@ -112,7 +116,7 @@ const ConfirmContent = React.memo(function ConfirmContent({
 
   return (
     <>
-      <DialogHeader hideClose={working}>
+      <DialogHeader hideClose={charging}>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
       <DialogBody>
@@ -134,7 +138,7 @@ const ConfirmContent = React.memo(function ConfirmContent({
         ))}
       </DialogBody>
       <DialogFooter>
-        <Button variant='outline' disabled={working} onClick={cancel}>
+        <Button variant='outline' disabled={charging} onClick={cancel}>
           {t('common.cancel')}
         </Button>
         {/* Wide enough for a prepaid term's amount over either period, so

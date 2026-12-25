@@ -52,6 +52,7 @@ const TEXTS = {
 };
 
 let assign: ReturnType<typeof vi.fn>;
+let replace: ReturnType<typeof vi.fn>;
 
 /**
  * One tier's ceilings.
@@ -120,12 +121,13 @@ const CHANGE: Extract<SubscriptionQuote, { kind: 'change' }> = {
  * @param value - The panel's answer.
  * @param tier - Whose button.
  * @param period - The period to look at first, when not the one the panel opens on.
+ * @param retry - How often the client asks again for a read that failed.
  * @returns The user driving the page.
  */
-async function press(value: AccountMembership, tier: 'pro' | 'team', period?: 'month' | 'year'): Promise<ReturnType<typeof userEvent.setup>> {
+async function press(value: AccountMembership, tier: 'pro' | 'team', period?: 'month' | 'year', retry: false | number = false): Promise<ReturnType<typeof userEvent.setup>> {
   const user = userEvent.setup();
   membershipMock.mockResolvedValue(value);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry } } });
   render(
     <QueryClientProvider client={client}>
       <MembershipPanel open onOpenChange={() => {}} />
@@ -151,7 +153,8 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   membershipMock.mockReset();
   assign = vi.fn();
-  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: HREF, assign } as never);
+  replace = vi.fn();
+  vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: HREF, assign, replace } as never);
   useCurrentUserStore.getState().setUser({ id: 'u-auto', name: 'u', email: 'u@x.test', personalStudio: null, membershipTier: 'pro' });
   setLocale('zh-CN');
 });
@@ -266,7 +269,7 @@ describe('a plan change', () => {
     await user.click(screen.getByTestId('membership-consent-renew'));
     await user.click(pay);
 
-    await waitFor(() => expect(assign.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
+    await waitFor(() => expect(replace.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
     expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 }, undefined);
   });
@@ -372,6 +375,28 @@ describe('a plan change', () => {
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
   });
 
+  it.each<[string,() => void]>([
+    ['the checkout page of a first purchase is on its way', () => {
+      api.quoteSubscription.mockResolvedValue(START);
+      api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
+    }],
+    ['a change found no connection and waits to be sent again', () => {
+      api.quoteSubscription.mockResolvedValue(CHANGE);
+      api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException({ status: 0, message: 'offline', network: true, retryAfterSeconds: 60 }));
+    }],
+  ])('can be left while %s', async (name, arrange) => {
+    arrange();
+    const user = name.includes('first') ? await press(FIRST_TIME, 'pro', 'month') : await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
+    expect(screen.getByTestId('membership-pay')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+  });
+
   it('goes to the invoice when the card was declined', async () => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     api.changeSubscriptionPlan.mockResolvedValue({ status: 'pendingPayment', payableInvoiceUrl: 'https://invoice.stripe.example/i/1' });
@@ -409,10 +434,45 @@ describe('a quote that is missing or no longer holds', () => {
   });
 
   it('shows the billing service\'s own reason when it gave one', async () => {
-    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 409, message: '你已经在这个档位了。', fromServer: true }));
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 429, message: '操作太频繁，请稍后再试。', fromServer: true }));
     await press(answer(), 'team');
 
-    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('你已经在这个档位了。');
+    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('操作太频繁，请稍后再试。');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('says a refused quote once and closes, though the panel still offers the card after it was read again', async () => {
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 409, message: '上次扣款没有成功。', fromServer: true }));
+    await press(answer(), 'team');
+
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['上次扣款没有成功。']]);
+    expect(screen.queryByTestId('membership-quote-failed')).toBeNull();
+    expect(membershipMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers to ask again at once, without asking behind the buyer', async () => {
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 503, message: 'down', fromServer: true }));
+    // As the app sets it: a read that failed is asked again.
+    await press(answer(), 'team', undefined, 3);
+
+    await screen.findByTestId('membership-quote-failed');
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when the purchase is refused for more than its amount, though the panel still offers the card', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ status: 409, message: '上次扣款没有成功。', fromServer: true }));
+    const user = await press(answer(), 'team');
+    await user.click(await screen.findByTestId('membership-consent-start'));
+    await user.click(screen.getByTestId('membership-consent-renew'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['上次扣款没有成功。']]);
+    await waitFor(() => expect(membershipMock.mock.calls.length).toBeGreaterThan(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a failure of ours to our own words, in the interface language', async () => {
@@ -499,7 +559,7 @@ describe('a quote that is missing or no longer holds', () => {
   it('asks for a new quote and clears both boxes when the confirmed one is refused', async () => {
     const again = { ...CHANGE, dueNow: { ...CHANGE.dueNow, totalCents: 4000, dueCents: 4000 }, quotedAt: QUOTED_AT + 1900 };
     api.quoteSubscription.mockResolvedValueOnce(CHANGE).mockResolvedValue(again);
-    api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', fromServer: true }));
+    api.changeSubscriptionPlan.mockRejectedValueOnce(new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', fromServer: true, reason: 'quote_expired' }));
     const user = await press(answer(), 'team');
     await user.click(await screen.findByTestId('membership-consent-start'));
     await user.click(screen.getByTestId('membership-consent-renew'));
@@ -538,7 +598,7 @@ describe('a quote that is missing or no longer holds', () => {
     let arrive: (value: AccountMembership) => void = () => {};
     api.changeSubscriptionPlan.mockImplementation(async () => {
       membershipMock.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
-      throw new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', fromServer: true });
+      throw new ApiException({ status: 409, message: '金额已经重新计算，请再确认一次。', fromServer: true, reason: 'quote_expired' });
     });
     const user = await press(answer(), 'team');
     await user.click(await screen.findByTestId('membership-consent-start'));
@@ -602,7 +662,7 @@ describe('a quote that is missing or no longer holds', () => {
 
 describe('coming back from the payment page', () => {
   it.each([
-    ['from the page cache closes the confirmation, so it is ticked again', true],
+    ['from the page cache closes the confirmation and reads the account again', true],
     ['by an ordinary load leaves it alone', false],
   ])('%s', async (_name, persisted) => {
     api.quoteSubscription.mockResolvedValue(START);
@@ -614,8 +674,13 @@ describe('coming back from the payment page', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith(STRIPE));
 
     act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted })));
-    if (persisted) await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
-    else expect(screen.getByTestId('membership-pay')).toBeTruthy();
+    if (persisted) {
+      await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+      await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+    } else {
+      expect(screen.getByTestId('membership-pay')).toBeTruthy();
+      expect(membershipMock).toHaveBeenCalledTimes(1);
+    }
   });
 });
 

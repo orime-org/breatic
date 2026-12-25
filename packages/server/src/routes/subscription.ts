@@ -27,21 +27,22 @@ const subscription = new Hono<{ Variables: AuthVariables }>();
 
 subscription.use(requireAuth);
 subscription.use(requireSellingMemberships);
-// Every endpoint below reaches Stripe through the billing service, and
-// Stripe's rate limit belongs to us as a whole.
-subscription.use(rateLimitFor("subscription-write", "user"));
-
 /**
  * `POST /account/subscription/quote` — what an auto-renewing membership costs
  * today and every period after, for the purchase to be confirmed on
  * (inner#1058). A first purchase's quote carries the referral discount, so
  * the pending binding goes first, as on the checkout.
  */
-subscription.post("/quote", validate("json", subscriptionQuoteSchema), async (c) => {
+subscription.post("/quote", rateLimitFor("subscription-quote", "user"), validate("json", subscriptionQuoteSchema), async (c) => {
   const userId = c.get("user").id;
   await sendPendingReferralBinding(userId);
   return forwardToCommerce(c, { method: "POST", path: userPath(userId, "/subscription/quote"), body: c.req.valid("json") });
 });
+
+// Every endpoint below acts at Stripe through the billing service, and
+// Stripe's rate limit belongs to us as a whole. A quote is counted on its own,
+// so looking at prices never holds up a cancellation.
+subscription.use(rateLimitFor("subscription-write", "user"));
 
 /**
  * `POST /account/subscription/checkout` — start paying for a membership. It

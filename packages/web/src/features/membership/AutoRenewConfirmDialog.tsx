@@ -31,6 +31,8 @@ interface AutoRenewConfirmDialogProps {
   held: { readonly tier: MembershipTier; readonly period: BillingPeriod } | null;
   /** Whether the purchase is on its way. */
   working: boolean;
+  /** Whether money may be being taken this moment. */
+  charging: boolean;
   /** Buy the offer on the quote the buyer confirmed. */
   onConfirm: (offer: MembershipOffer, confirmation: PurchaseConfirmation) => void;
   /** Called when the dialog closes itself. */
@@ -47,12 +49,14 @@ const NO_CONSENTS: ReadonlyArray<never> = [];
  * is asked for each time the dialog opens, and again when the purchase is
  * refused as a conflict (`use-subscription-actions.ts`). A quote that is
  * refused as one, or that moves from another offer than the panel shows held,
- * means the account moved elsewhere: the panel's membership is read again, and
- * no amount shows until the two agree.
+ * means the account moved elsewhere: the panel's membership is read again. A
+ * refusal is said once and closes the dialog; a disagreement shows no amount
+ * until the two agree.
  * @param props - The offer and what the account holds.
  * @param props.offer - The offer being confirmed, or null when closed.
  * @param props.held - What the account holds, or null.
  * @param props.working - Whether the purchase is on its way.
+ * @param props.charging - Whether money may be being taken this moment.
  * @param props.onConfirm - Buy the offer on the quote the buyer confirmed.
  * @param props.onOpenChange - Called when the dialog closes itself.
  * @returns The dialog.
@@ -61,6 +65,7 @@ export function AutoRenewConfirmDialog({
   offer,
   held,
   working,
+  charging,
   onConfirm,
   onOpenChange,
 }: AutoRenewConfirmDialogProps): React.JSX.Element {
@@ -72,6 +77,8 @@ export function AutoRenewConfirmDialog({
     queryFn: () => quoteSubscription(offer!),
     enabled: offer !== null,
     staleTime: 0,
+    // The buyer is waiting and has a retry of their own.
+    retry: false,
     gcTime: 0,
     // Each answer is judged against the panel once, by identity.
     structuralSharing: false,
@@ -92,13 +99,15 @@ export function AutoRenewConfirmDialog({
   const [rereadFor, setRereadFor] = React.useState<unknown>(null);
   React.useEffect(() => {
     if (outdatedBy === null) return;
-    // The dialog closes itself once its card stops offering this, so the reason is said outside it.
-    if (outdatedBy instanceof ApiException) toast.error(serverMessage(outdatedBy, t('membership.confirm.quoteFailed')));
+    if (outdatedBy instanceof ApiException) {
+      toast.error(serverMessage(outdatedBy, t('membership.confirm.quoteFailed')));
+      onOpenChange(false);
+    }
     void (async () => {
       await rereadMembership(queryClient, userId);
       setRereadFor(outdatedBy);
     })();
-  }, [outdatedBy, queryClient, userId, t]);
+  }, [outdatedBy, queryClient, userId, t, onOpenChange]);
   const rereading = outdatedBy !== null && rereadFor !== outdatedBy;
   const failed = !query.isFetching && !rereading && (query.isError || disagrees);
   const quote = query.isFetching || query.isError || disagrees ? null : (query.data ?? null);
@@ -153,6 +162,7 @@ export function AutoRenewConfirmDialog({
       consentKey={quote}
       payLabel={quote === null || offer === null ? t('membership.prepaidDialog.payUnquoted') : payLabelFor(t, quote, held?.tier === offer.tier)}
       working={working}
+      charging={charging}
       onConfirm={confirm}
       onOpenChange={onOpenChange}
     >

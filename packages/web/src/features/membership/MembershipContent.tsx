@@ -32,7 +32,6 @@ import { SectionHeading } from '@web/features/membership/SectionHeading';
 import { ReferralCodeSection } from '@web/features/referral/ReferralCodeSection';
 import { TierComparison, TierComparisonSkeleton } from '@web/features/membership/TierComparison';
 import { useTranslation } from '@web/i18n/use-translation';
-import { usePageRestored } from '@web/lib/use-page-restored';
 
 /** What a tier's card offers while each prepaid purchase can still be made. */
 const PREPAID_ACTION = { buy: 'choose', renew: 'renew', upgrade: 'upgrade' } as const;
@@ -118,9 +117,7 @@ export function MembershipContent({
   const changeConfirming = React.useCallback((open: boolean) => {
     if (!open) closeConfirming();
   }, [closeConfirming]);
-  // Back from the payment page, a purchase is confirmed anew.
-  usePageRestored(closeConfirming);
-  const { choose, cancel, resume, busy, pending } =
+  const { choose, cancel, resume, busy, pending, charging } =
     useSubscriptionActions(subscription, closeConfirming);
   // What this account may do, decided on the same rule the server enforces.
   // Both ends asking their own version is what drew a resume button the
@@ -460,6 +457,7 @@ export function MembershipContent({
               <AutoRenewConfirmDialog
                 offer={confirmingOffer}
                 held={heldPlan}
+                charging={charging}
                 working={pending?.kind === 'choose'}
                 onConfirm={choose}
                 onOpenChange={changeConfirming}

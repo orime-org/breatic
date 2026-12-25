@@ -31,8 +31,9 @@ import {
   type PlanChange,
   type PurchaseConfirmation,
 } from '@web/data/api/subscription';
+import { usePageRestored } from '@web/lib/use-page-restored';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
-import { isRefusal, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership } from '@web/features/membership/membership-query';
+import { isRefusal, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, QUOTE_EXPIRED } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -58,6 +59,8 @@ export interface SubscriptionActions {
   busy: boolean;
   /** The one that is running, so its own control can say so. */
   pending: PendingSubscriptionAction | null;
+  /** Whether a request that takes money as it is answered is out now; one waiting to be sent again is not. */
+  charging: boolean;
 }
 
 /**
@@ -74,7 +77,7 @@ export interface SubscriptionActions {
  * @param subscription - The account's subscription, or null when this
  *   deployment sells none.
  * @param closeConfirming - Closes the open confirmation.
- * @returns The three actions, whether one is running, and which.
+ * @returns The three actions, whether one is running, which, and whether it is charging.
  */
 export function useSubscriptionActions(
   subscription: SubscriptionSummary | null,
@@ -90,6 +93,7 @@ export function useSubscriptionActions(
   const [ownPending, setPending] = React.useState<PendingSubscriptionAction | null>(
     null,
   );
+  const [charging, setCharging] = React.useState(false);
   const choosing = useRunning(MEMBERSHIP_INTENT) as MembershipOffer | undefined;
   const pending: PendingSubscriptionAction | null =
     ownPending ?? (choosing === undefined ? null : { kind: 'choose', offer: choosing });
@@ -119,11 +123,22 @@ export function useSubscriptionActions(
       // stored a subscription it found still live, so the panel and the
       // avatar menu re-read rather than keep offering what it refused.
       if (!isRefusal(err) || err.status !== 409) return;
+      // Only another amount can be confirmed again; any other reason has been said, and stands.
+      if (err.reason !== QUOTE_EXPIRED) closeConfirming();
       await rereadMembership(queryClient, userId);
       // Only then what is worked out from it: an open confirmation's quote and the referral view.
       void refreshPanel();
     },
-    [t, queryClient, userId, refreshPanel],
+    [t, queryClient, userId, refreshPanel, closeConfirming],
+  );
+
+  // Back from the payment page as it was left: a purchase is confirmed anew,
+  // on what the account holds since.
+  usePageRestored(
+    React.useCallback(() => {
+      closeConfirming();
+      void rereadMembership(queryClient, userId);
+    }, [closeConfirming, queryClient, userId]),
   );
 
   const choose = React.useCallback(
@@ -139,7 +154,7 @@ export function useSubscriptionActions(
       // An auto-renewing change charges as it is asked for, so one that is not
       // refused outright may have gone through: its confirmation closes, and
       // the panel shows whichever it was.
-      const charging = changing && !prepaid;
+      const charges = changing && !prepaid;
       /**
        * Leave a change nobody can say the outcome of.
        * @returns Once the account was read again.
@@ -155,10 +170,16 @@ export function useSubscriptionActions(
         scope: 'membership',
         meta: offer,
         prepare: () => ({ offer, returnUrl: window.location.href }),
-        send: (key, body: { offer: MembershipOffer; returnUrl: string }) =>
-          changing
-            ? changeSubscriptionPlan(body.offer, key, confirmation, prepaid ? body.returnUrl : undefined)
-            : startSubscriptionCheckout(body.offer, body.returnUrl, key, confirmation),
+        send: async (key, body: { offer: MembershipOffer; returnUrl: string }): Promise<PlanChange | CheckoutStart> => {
+          setCharging(charges);
+          try {
+            return changing
+              ? await changeSubscriptionPlan(body.offer, key, confirmation, prepaid ? body.returnUrl : undefined)
+              : await startSubscriptionCheckout(body.offer, body.returnUrl, key, confirmation);
+          } finally {
+            setCharging(false);
+          }
+        },
         onDone: (answer: PlanChange | CheckoutStart) => {
           if ('url' in answer) {
             window.location.assign(answer.url);
@@ -171,20 +192,21 @@ export function useSubscriptionActions(
             window.location.assign(answer.payableInvoiceUrl);
             return 'leaving';
           }
-          // Loaded anew with the panel open, so the new tier is what the buyer sees next.
+          // Loaded anew with the panel open, so the new tier is what the buyer
+          // sees next, in place of the page that showed the old one.
           const here = new URL(window.location.href);
           here.searchParams.set(MEMBERSHIP_PANEL_PARAM, 'membership');
-          window.location.assign(here.toString());
+          window.location.replace(here.toString());
           return 'leaving';
         },
         onFailure: async (err) => {
           setPending({ kind: 'choose', offer });
           await refused(err);
-          if (charging && !isRefusal(err)) await leaveUnknown();
+          if (charges && !isRefusal(err)) await leaveUnknown();
           setPending(null);
         },
       }).then((outcome) => {
-        if (charging && outcome.kind === 'released') void leaveUnknown();
+        if (charges && outcome.kind === 'released') void leaveUnknown();
       });
     },
     [ownPending, subscription, refused, closeConfirming, queryClient, userId],
@@ -221,5 +243,5 @@ export function useSubscriptionActions(
     });
   }, [runOwn, refreshPanel]);
 
-  return { choose, cancel, resume, busy: pending !== null, pending };
+  return { choose, cancel, resume, busy: pending !== null, pending, charging };
 }

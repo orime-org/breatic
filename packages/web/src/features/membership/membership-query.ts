@@ -34,6 +34,9 @@ export function membershipQueryKey(
  */
 export const MEMBERSHIP_PANEL_PARAM = 'panel';
 
+/** The billing service's reason for a purchase whose amount or day is no longer the one confirmed. */
+export const QUOTE_EXPIRED = 'quote_expired';
+
 /**
  * Reads again what the account holds, for the panel and the account menu. A
  * quote lives under the same root and is left alone: it is asked for once
