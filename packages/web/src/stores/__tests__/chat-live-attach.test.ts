@@ -18,6 +18,7 @@ import { ApiException } from '@web/data/api/types';
 import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions';
 import { chatLive, resetChatLiveForTests, watchChatSyncs } from '@web/stores/chat-live';
 import { useChatWaiting } from '@web/stores/chat-waiting';
+import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { useRunningTurns } from '@web/stores/running-turns';
 import { BEAT, replyEnds, replyOpens, settle, stubRunWire, type RunWire, storesWhatIsDrawn } from '@web/test-utils/chat-run-wire';
@@ -724,6 +725,23 @@ describe('the history on screen when no run is read', () => {
     // Nothing waited since, so the later syncs read nothing.
     await vi.advanceTimersByTimeAsync(6_200);
     expect(chatApi.readConversation).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the conversation after the message a local run took, and keeps a name the user gave since', async () => {
+    const applyTitle = vi.spyOn(conversationRuntime, 'applyTitle').mockImplementation(() => {});
+    const named = { ...page([userRow('m1', 1), DONE]), conversation: { id: 'c1', title: 'draw a cat' } as never };
+    vi.mocked(chatApi.readConversation).mockResolvedValue(named);
+    const held = (title: string | null): void => useConversationRuntime.setState({ conversations: { c1: { title } as never } });
+    held('Storyboards');
+    chatLive.show('p1', 'c1');
+    await settle();
+    expect(applyTitle).not.toHaveBeenCalled();
+    chatLive.hide('c1');
+    held(null);
+    chatLive.show('p1', 'c1');
+    await settle();
+    expect(applyTitle).toHaveBeenCalledWith('p1', 'c1', 'draw a cat');
+    useConversationRuntime.setState({ conversations: {} });
   });
 
   it('is read again when the run a sync named ended before its stream was asked for', async () => {

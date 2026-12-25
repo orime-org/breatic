@@ -21,7 +21,7 @@ import { chatAttachments, readyItem } from '@web/stores/chat-attachments';
 import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatWaiting, useChatWaiting } from '@web/stores/chat-waiting';
 import { composerHistory } from '@web/stores/composer-history';
-import { conversationRuntime } from '@web/stores/conversation-runtime';
+import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
 import { noteReadAdvanced, noteTurnRunning } from '@web/stores/running-turns';
 import { runOnce } from '@web/stores/task-actions-in-flight';
 import { toast } from '@web/lib/toast';
@@ -195,6 +195,10 @@ async function readLatest(conversationId: string): Promise<boolean> {
     return false;
   }
   if (!isShowing(conversationId) || latestRead.get(conversationId) !== mine) return true;
+  // A local Agent's run says no name on its stream; the first message it took named the conversation.
+  if (read.conversation.title && useConversationRuntime.getState().conversations[conversationId]?.title === null) {
+    conversationRuntime.applyTitle(showing!.projectId, conversationId, read.conversation.title);
+  }
   if (layLatestPage(conversationId, read.messages) === 'replaced') conversationRuntime.tookLatestPage(conversationId, read);
   return true;
 }
