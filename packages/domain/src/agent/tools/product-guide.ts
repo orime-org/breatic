@@ -1623,8 +1623,8 @@ export function renderProductGuide(): string {
       "clicking a chip in the strip puts it in the open shot's box. Under the " +
       `cards, in the middle, is ${quoted(t("canvas.generatePanel.storyboard.addShot"))}. The shots' seconds keep ` +
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
-      "the shot after it, or to the one before it on the last shot, and holding either down keeps moving seconds, so the minus is greyed at one second or " +
-      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
+      "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
+      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. Holding either down keeps moving seconds until it is let go or greyed. In the " +
       "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +

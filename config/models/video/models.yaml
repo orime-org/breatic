@@ -766,7 +766,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s scenes from images, clips, audio"
-    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Builds a clip of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     usage:
       strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
       limits: "At least one reference is required. Up to 50 images, 10 videos and 10 audio clips; video and audio clips are 2 to 45 s each, at most 45 s in total per type. References guide the result and may not be reproduced exactly, and extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
