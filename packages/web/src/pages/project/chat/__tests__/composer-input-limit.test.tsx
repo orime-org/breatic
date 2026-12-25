@@ -24,9 +24,9 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import type { Editor } from '@tiptap/core';
 
-// 上限换成一个跟五份文案里都不一样、且带千分位的数。文案自己写死 10,000 时，
-// 「说出来的数就是生效的数」那条永远成立，看不出它根本没读这个常量；而 12,345
-// 这个形状还顺带钉住了 ICU 的数字格式化——占位换成裸的 {limit} 就少了逗号。
+// A limit no catalog holds: copy with 10,000 written into it would satisfy "the
+// number it says is the number in force" without reading the constant. 12,345 also
+// pins ICU's number formatting, since a bare {limit} loses the thousands separator.
 vi.mock('@breatic/shared', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, CHAT_MESSAGE_MAX_CHARS: 12345 };

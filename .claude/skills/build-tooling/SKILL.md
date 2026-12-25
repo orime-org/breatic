@@ -42,6 +42,10 @@ Check: does the failing file have anything to do with my change? No → run a fu
 
 **Change a file in `patches/` only through `pnpm patch <pkg>@<version>` and `pnpm patch-commit <dir>`, and commit the `pnpm-lock.yaml` change with it.** The lockfile records a hash of every patch file, so a patch edited by hand fails CI's and the Dockerfile's `pnpm install --frozen-lockfile` with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`. An edit made inside `node_modules/.pnpm` never reaches a commit and the next install overwrites it, so testing a patch change, mutations included, means `patch-commit`, `pnpm install`, then restoring both files.
 
+**A Dockerfile that reads a version from a `package.json` and hands it to `npm install` breaks when that version is written `catalog:`: npm stops with `EUNSUPPORTEDPROTOCOL`.** `shared-deps-in-catalog` moves a dependency there as soon as a second package uses it. Copy `pnpm-workspace.yaml` in and read the version from it, as the `fonts` stage of `packages/ingest/web-animation.Dockerfile` does, and build that stage locally before pushing: no local check builds the images.
+
+Check: does a Dockerfile read the `package.json` I am changing? `git grep -n "package.json" -- '*Dockerfile*'`
+
 **Before saying `main` is broken, check CI: `gh run list --branch main --limit 5`.** Green there means the failure is local. `pnpm install` reports nothing to do while `node_modules/.pnpm` still holds an older copy of a package next to the current one, and the older `.d.ts` can lack a new export; delete the `node_modules` directories and install again.
 
 Check: have I seen this error happen on CI?

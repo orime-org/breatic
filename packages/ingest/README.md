@@ -252,8 +252,8 @@ whether or not web animation is enabled, because every Timeline preview with
 text reads it: `[assets]` and `[env.production.assets]` are on in the template,
 and `pnpm dev` refuses to start a Worker whose `wrangler.toml` lacks `[assets]`
 and prints the two lines to add. It is laid out from the pinned
-`@fontsource-variable/*` and `fontkit` devDependencies by
-`scripts/web-animation-fonts.mjs`, every released version beside the current
+`@fontsource-variable/*` and `fontkit` devDependencies (one written `catalog:`
+has its version in `pnpm-workspace.yaml`) by `scripts/web-animation-fonts.mjs`, every released version beside the current
 one, because a stored package names the set it was packed with; `pnpm dev` and
 `deploy:worker` run it on every start and deploy. Each version directory holds
 `faces.json` (file, `unicodeRange` and weight of each slice) and `glyphs.json`
