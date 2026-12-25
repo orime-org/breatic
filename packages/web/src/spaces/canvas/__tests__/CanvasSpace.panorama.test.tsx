@@ -6,13 +6,15 @@
  * what is saved comes from the node it was opened on.
  */
 
+import type * as React from 'react';
 import type * as CanvasModule from '@web/data/yjs/canvas-space';
+import type { MiniToolRun } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sanitizeModelCatalog } from '@breatic/shared';
 
-const saved = vi.hoisted(() => ({ calls: [] as { nodeId: string; userId: string; canEdit: () => boolean }[] }));
+const saved = vi.hoisted(() => ({ calls: [] as { nodeId: string; userId: string; canEdit: () => boolean; onBuilt: MiniToolRun['onBuilt'] }[] }));
 vi.mock('@web/spaces/canvas/panorama/save-panorama-views', () => ({
   savePanoramaViews: async (source: (typeof saved.calls)[number]) => { saved.calls.push(source); },
 }));
@@ -42,14 +44,17 @@ let client: QueryClient;
  * Mounts the canvas with one picture and right-clicks it.
  * @param size - The picture's pixel size.
  * @param readOnly - Whether the person may only read.
+ * @returns Shows the canvas again to someone who may only read.
  */
-function openMenu(size: { mediaWidth?: number; mediaHeight?: number }, readOnly = false): void {
+function openMenu(size: { mediaWidth?: number; mediaHeight?: number }, readOnly = false): () => void {
   addNode(PROJECT, SPACE, { id: SOURCE, type: 'image', position: { x: 30, y: 40 }, data: { content: 'https://assets.example.test/room.png', name: 'Room', ...size, mimeType: 'image/png', locked: false, createdBy: 'author', createdAt: 0, attachments: [] } });
   vi.mocked(useCanvasSpace).mockReturnValue({ nodes: readNodes(getDoc(docName.canvasSpace(PROJECT, SPACE))), edges: [], undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false, getLastWriteWasLocal: () => true, deletedByPeer: () => false });
-  render(<QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={{ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null }}><CanvasSpace projectId={PROJECT} spaceId={SPACE} readOnly={readOnly} myRole={readOnly ? 'viewer' : 'editor'} /></SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>);
+  const page = (reads: boolean): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={{ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null }}><CanvasSpace projectId={PROJECT} spaceId={SPACE} readOnly={reads} myRole={reads ? 'viewer' : 'editor'} /></SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
+  const { rerender } = render(page(readOnly));
   act(() => {
     document.querySelector(`.react-flow__node[data-id="${SOURCE}"]`)?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   });
+  return () => rerender(page(true));
 }
 
 beforeEach(() => {
@@ -71,6 +76,23 @@ describe('looking around a panorama from its node', () => {
     await vi.waitFor(() => expect(saved.calls).toHaveLength(1));
     expect(saved.calls[0]).toMatchObject({ nodeId: SOURCE, userId: 'author' });
     expect(saved.calls[0].canEdit()).toBe(true);
+  });
+
+  it('selects what was saved, and saves nothing once the person may no longer edit', async () => {
+    const readOnly = openMenu({ mediaWidth: 4096, mediaHeight: 2048 });
+    fireEvent.click(screen.getByTestId('node-menu-view-panorama'));
+    const save = await screen.findByTestId('panorama-save-view');
+    await vi.waitFor(() => expect(save).not.toBeDisabled());
+    fireEvent.click(save);
+    await vi.waitFor(() => expect(saved.calls).toHaveLength(1));
+    const chosen = (): boolean => document.querySelector(`.react-flow__node[data-id="${SOURCE}"]`)?.classList.contains('selected') ?? false;
+    act(() => document.querySelector<HTMLElement>('.react-flow__pane')?.click());
+    expect(chosen()).toBe(false);
+
+    act(() => saved.calls[0].onBuilt([{ id: SOURCE, position: { x: 30, y: 40 }, width: 288, height: 162 }], undefined));
+    expect(chosen()).toBe(true);
+    readOnly();
+    expect(saved.calls[0].canEdit()).toBe(false);
   });
 
   it('lets a reader look around without offering to save', async () => {

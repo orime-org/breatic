@@ -50,7 +50,8 @@ function stopDrop(event: React.DragEvent): void {
 /**
  * The dark full-screen layer images, videos (inner#1844) and panoramas
  * (inner#1696) open on: a close button at the viewport's top end corner, Esc
- * and a press on the backdrop closing it.
+ * and a press on the backdrop closing it. It only shows, so it stays open for
+ * someone who may no longer edit.
  *
  * Press events are left to bubble: Radix tells a press outside a layer from a
  * document listener in the bubble phase, which the backdrop close and the
@@ -83,6 +84,7 @@ export function FullscreenLayer({ onClose, name, id, onCloseAutoFocus, className
     >
       <Dialog
         open
+        keepWithoutEditRight
         onOpenChange={(next) => {
           if (!next) onClose();
         }}

@@ -11,6 +11,9 @@ import { toast } from '@web/lib/toast';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { SAVED_VIEW } from '@web/spaces/canvas/panorama/panorama-view';
+import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
+import { nodeHeight } from '@web/spaces/canvas/mini-tool/output-placement';
+import type { MiniToolRun } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { placeBesideNode } from '@web/spaces/canvas/place-beside-node';
 import { startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 
@@ -24,6 +27,8 @@ interface PanoramaSource {
   userId: string;
   /** Whether the person may still edit, asked as the pictures are ready. */
   canEdit: () => boolean;
+  /** Told what was put on the canvas, to select and frame it. */
+  onBuilt: MiniToolRun['onBuilt'];
 }
 
 /**
@@ -34,7 +39,7 @@ interface PanoramaSource {
  * @returns Once they are on the canvas, or were not put there, which is said.
  */
 export async function savePanoramaViews(source: PanoramaSource, pictures: readonly Promise<Blob>[]): Promise<void> {
-  const { projectId, spaceId, nodeId, userId, canEdit } = source;
+  const { projectId, spaceId, nodeId, userId, canEdit, onBuilt } = source;
   let blobs: Blob[];
   try {
     blobs = await Promise.all(pictures);
@@ -63,5 +68,7 @@ export async function savePanoramaViews(source: PanoramaSource, pictures: readon
     const file = new File([blobs[index]], `view-${index + 1}.png`, { type: 'image/png' });
     void startUploadIntoNode({ projectId, spaceId, nodeId: node.id }, file, { modality: 'image' });
   });
+  const footprint = { width: EMPTY_NODE_SIZE.width, height: nodeHeight(SAVED_VIEW) };
+  onBuilt(placed.nodes.map((node) => ({ id: node.id, position: node.position, ...footprint })), placed.group);
   toast.success(t(blobs.length > 1 ? 'canvas.panorama.savedAround' : 'canvas.panorama.savedView'));
 }

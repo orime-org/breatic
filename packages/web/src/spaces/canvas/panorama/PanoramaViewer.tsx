@@ -73,7 +73,8 @@ export function PanoramaViewer({ src, name, canSave, onSave, onClose }: Panorama
         scene.current = createPanoramaScene(canvas, {
           url: corsUrl(src),
           onReady: () => {
-            setPicture('ready');
+            // Not after a failure: its drawing is gone.
+            setPicture((was) => (was === 'failed' ? was : 'ready'));
             scene.current?.draw(view.current);
           },
           onFailed: fail,
@@ -94,6 +95,8 @@ export function PanoramaViewer({ src, name, canSave, onSave, onClose }: Panorama
       canvas.removeEventListener('wheel', onWheel);
       scene.current?.dispose();
       scene.current = null;
+      // A Space hidden and shown again keeps this state while its drawing is made anew.
+      setPicture('loading');
     };
   }, [canvas, src, look]);
 

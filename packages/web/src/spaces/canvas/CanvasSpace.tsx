@@ -4663,15 +4663,17 @@ function CanvasSpaceInner({
   const [panorama, setPanorama] = React.useState<{ nodeId: string; src: string; name: string } | null>(null);
   const viewPanorama = React.useCallback((): void => setPanorama(menuPanorama), [menuPanorama]);
   const closePanorama = React.useCallback((): void => setPanorama(null), []);
-  const readOnlyNow = React.useRef(readOnly);
-  readOnlyNow.current = readOnly;
   const panoramaNodeId = panorama?.nodeId;
   const savePanorama = React.useCallback(
     async (pictures: Promise<Blob>[]): Promise<void> => {
       if (panoramaNodeId === undefined) return;
-      await savePanoramaViews({ projectId, spaceId, nodeId: panoramaNodeId, userId: viewerId ?? '', canEdit: () => !readOnlyNow.current }, pictures);
+      await savePanoramaViews({
+        projectId, spaceId, nodeId: panoramaNodeId, userId: viewerId ?? '',
+        canEdit: () => !readOnlyRef.current,
+        onBuilt: (built, group) => showMiniToolResults(panoramaNodeId, built, group),
+      }, pictures);
     },
-    [panoramaNodeId, projectId, spaceId, viewerId],
+    [panoramaNodeId, projectId, spaceId, viewerId, showMiniToolResults],
   );
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;

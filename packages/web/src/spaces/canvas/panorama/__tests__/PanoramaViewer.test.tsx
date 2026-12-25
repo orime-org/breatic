@@ -3,6 +3,7 @@
 
 /** The panorama viewer, state by state (inner#1696, design section 8). */
 
+import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,13 +17,20 @@ const h = vi.hoisted(() => ({
 vi.mock('@web/spaces/canvas/panorama/panorama-scene', () => ({ createPanoramaScene: h.create }));
 vi.mock('@web/lib/toast', () => ({ toast: { error: h.error, warning: vi.fn() } }));
 
+import { EditRightProvider } from '@web/lib/edit-right';
 import { PanoramaViewer } from '@web/spaces/canvas/panorama/PanoramaViewer';
 
 const onSave = vi.fn();
 const onClose = vi.fn();
+/**
+ * The viewer of the room.
+ * @param canSave - Whether the person may save.
+ * @returns It.
+ */
+const viewer = (canSave = true): React.JSX.Element => <PanoramaViewer src='https://a.test/room.png' name='Room' canSave={canSave} onSave={onSave} onClose={onClose} />;
 /** Open the viewer. */
 const open = async (canSave = true): Promise<ReturnType<typeof render>> => {
-  const view = render(<PanoramaViewer src='https://a.test/room.png' name='Room' canSave={canSave} onSave={onSave} onClose={onClose} />);
+  const view = render(viewer(canSave));
   await waitFor(() => expect(h.create).toHaveBeenCalled());
   return view;
 };
@@ -57,6 +65,14 @@ describe('while the picture loads', () => {
     expect(one()).toBeDisabled();
     fireEvent.click(screen.getByTestId('media-fullscreen-close'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays failed when the picture arrives after all', async () => {
+    await open();
+    act(() => h.options?.onFailed());
+    act(() => h.options?.onReady());
+    expect(screen.getByTestId('panorama-error')).toBeInTheDocument();
+    expect(one()).toBeDisabled();
   });
 
   it('says so when the browser cannot draw at all', async () => {
@@ -139,9 +155,43 @@ describe('saving', () => {
   it('offers no save to someone who may only read, or no longer edits', async () => {
     const { rerender } = await open(false);
     expect(screen.queryByTestId('panorama-save-view')).toBeNull();
-    rerender(<PanoramaViewer src='https://a.test/room.png' name='Room' canSave onSave={onSave} onClose={onClose} />);
+    rerender(viewer());
     expect(one()).toBeInTheDocument();
   });
+});
+
+it('stays open without its saves once the person may no longer edit', async () => {
+  const { rerender } = render(<EditRightProvider value>{viewer()}</EditRightProvider>);
+  await waitFor(() => expect(h.create).toHaveBeenCalled());
+
+  rerender(<EditRightProvider value={false}>{viewer(false)}</EditRightProvider>);
+
+  expect(canvas()).toBeInTheDocument();
+  expect(screen.queryByTestId('panorama-save-view')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('takes no save after its Space was hidden until the picture is there again', async () => {
+  const { rerender } = render(<React.Activity mode='visible'>{viewer()}</React.Activity>);
+  await waitFor(() => expect(h.create).toHaveBeenCalledOnce());
+  act(() => h.options?.onReady());
+  expect(one()).toBeEnabled();
+
+  await act(async () => rerender(<React.Activity mode='hidden'>{viewer()}</React.Activity>));
+  await act(async () => rerender(<React.Activity mode='visible'>{viewer()}</React.Activity>));
+  await waitFor(() => expect(h.create).toHaveBeenCalledTimes(2));
+
+  expect(one()).toBeDisabled();
+  expect(screen.getByTestId('panorama-loading')).toBeInTheDocument();
+  act(() => h.options?.onReady());
+  expect(one()).toBeEnabled();
+});
+
+it('makes no drawing when it closed before its code came', async () => {
+  const { unmount } = render(viewer());
+  unmount();
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(h.create).not.toHaveBeenCalled();
 });
 
 it('frees its drawing as it closes', async () => {

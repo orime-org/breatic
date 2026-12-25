@@ -7,7 +7,7 @@ import type { CanvasNodeFields } from '@breatic/shared';
 import type * as Y from 'yjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ upload: vi.fn(), warning: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const h = vi.hoisted(() => ({ upload: vi.fn(), warning: vi.fn(), success: vi.fn(), error: vi.fn(), built: vi.fn() }));
 vi.mock('@web/spaces/canvas/upload-into-node', () => ({ startUploadIntoNode: h.upload }));
 vi.mock('@web/lib/toast', () => ({ toast: { warning: h.warning, success: h.success, error: h.error } }));
 
@@ -22,7 +22,7 @@ const doc = (): Y.Doc => getDoc(docName.canvasSpace(PID, SID));
 const picture = (): Promise<Blob> => Promise.resolve(new Blob(['png'], { type: 'image/png' }));
 /** Save `count` pictures of the room. */
 const save = (count: number, pictures = Array.from({ length: count }, picture), canEdit = (): boolean => true): Promise<void> =>
-  savePanoramaViews({ projectId: PID, spaceId: SID, nodeId: 'room', userId: 'u1', canEdit }, pictures);
+  savePanoramaViews({ projectId: PID, spaceId: SID, nodeId: 'room', userId: 'u1', canEdit, onBuilt: h.built }, pictures);
 /** Every node but the room, its type, name, size and position. */
 const made = (): Array<{ id: string; type: unknown; name: unknown; size: unknown[]; position: { x: number; y: number } }> =>
   [...doc().getMap<Y.Map<unknown>>('nodesMap').entries()].filter(([id]) => id !== 'room').map(([id, node]) => {
@@ -52,6 +52,7 @@ describe('saving the current view', () => {
     const file = h.upload.mock.calls[0][1] as File;
     expect([file.name, file.type]).toEqual(['view-1.png', 'image/png']);
     expect(h.success).toHaveBeenCalledOnce();
+    expect(h.built).toHaveBeenCalledExactlyOnceWith([{ id: node.id, position: node.position, width: 288, height: 166.375 }], undefined);
   });
 
   it('puts the next one further right', async () => {
@@ -73,6 +74,8 @@ describe('saving all around', () => {
     expect(new Set(tiles.map((node) => node.position.y)).size).toBe(2);
     expect(made().filter((node) => node.type === 'group').map((node) => node.name)).toEqual(['VIEW-Room']);
     expect(h.upload).toHaveBeenCalledTimes(4);
+    const group = made().find((node) => node.type === 'group');
+    expect(h.built).toHaveBeenCalledExactlyOnceWith(expect.any(Array), expect.objectContaining({ id: group?.id, position: group?.position }));
 
     getCanvasUndoManager(doc(), docName.canvasSpace(PID, SID)).undo();
     expect(made()).toEqual([]);
@@ -93,6 +96,7 @@ describe('what stops a save', () => {
     await save(1);
     expect(made()).toEqual([]);
     expect(h.warning).toHaveBeenCalledOnce();
+    expect(h.built).not.toHaveBeenCalled();
   });
 
   it('writes nothing once the person may no longer edit', async () => {
