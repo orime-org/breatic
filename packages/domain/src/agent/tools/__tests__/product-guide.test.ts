@@ -193,12 +193,12 @@ describe("what the guide says", () => {
     }
   });
 
-  // A viewer's node menu holds Annotations alone (inner#2222): CanvasSpace lets a viewer's right-click through on a
-  // media node only, and NodeContextMenu's read-only form renders that one item.
+  // A viewer's node menu holds the panorama viewer and Annotations alone (inner#2222, inner#1696): CanvasSpace lets a viewer's right-click through on a
+  // media node only, and NodeContextMenu's read-only form renders those two.
   it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
-    expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Commenters and Viewers too \(with the VR image item, the only ones on their menu\)/);
     expect(item).toMatch(/Notes belong to what the node shows.*restored from "History"/s);
   });
 
