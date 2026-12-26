@@ -1119,7 +1119,7 @@ type CellStanding =
   /** Its synchronous send went to a provider-sync child this pickup added. */
   | { state: "children" };
 
-/** What a result step of a several-result generation holds (inner#2037). */
+/** What a result step holds, of a generation asking for several results (inner#2037) or making a second call (inner#1696). */
 interface CellOutput {
   /** Its picture is stored turned half way round (inner#1696), a second call's laid into the first's. */
   rollHalfWidth?: HalfWidthRoll;
@@ -1139,8 +1139,9 @@ interface CellOutput {
 }
 
 /**
- * Run a canvas generation that asked for several results (inner#2037 design 2.1): one model request per cell, each on
- * its own result step with its own ticket, vendor-returned fact and output grants. Every pickup moves every cell on;
+ * Run a canvas generation that asked for several results (inner#2037 design 2.1), or whose model another call follows
+ * (inner#1696): one model request per cell, or two, each on its own result step with its own ticket, vendor-returned
+ * fact and output grants. Every pickup moves every cell on;
  * whatever a cell throws stays with that cell. Once every cell has an outcome the task is billed once with what the
  * successful cells cost and delivers all of them, or, with none successful, fails as a run of one does.
  * @param cells - The run.

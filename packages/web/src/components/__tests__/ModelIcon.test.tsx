@@ -14,7 +14,7 @@ import { ModelIcon, MODEL_ICON_NAMES } from '@web/components/ModelIcon';
 
 describe('ModelIcon — per-vendor brand marks for the model picker', () => {
   it('renders a distinct mark for every generatable-model icon name', () => {
-    // The generate picker only shows generation models (t2i / i2i). Every one
+    // The generate picker only shows generation models (t2i / i2i / panorama). Every one
     // of their config `icon` names MUST resolve to a real self-drawn mark —
     // there is no "unknown model" fallback (user 2026-07-09).
     for (const name of MODEL_ICON_NAMES) {

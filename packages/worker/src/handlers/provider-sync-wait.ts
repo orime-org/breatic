@@ -66,8 +66,9 @@ export interface ProviderSyncJobData {
   keyId: string | null;
   llmKeyId: string | null;
   /**
-   * The cell of a generation asking for several results (inner#2037) whose send this is, and the cell's attempts so
-   * far: its ticket, mark and fact live on that cell's result step. Absent for a run of one result.
+   * The result step of a generation asking for several results (inner#2037) or making a second call (inner#1696) whose
+   * send this is, and the step's attempts so far: its ticket, mark and fact live there. Absent for a run kept on the
+   * task row.
    */
   cell?: { index: number; attempt: number };
 }
@@ -118,7 +119,7 @@ function syncQueue(): SyncQueue {
  * @param taskId - The task.
  * @param version - The ticket version.
  * @param attempt - The attempts so far: the tasks job's, or the cell's.
- * @param cell - The cell, for a run asking for several results.
+ * @param cell - The result step's position, for a run that goes by steps.
  * @param resends - The resends after a lost handover so far.
  * @returns The id.
  */

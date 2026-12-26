@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INTERFACE_LOCALE_CODES, AUDIO_GENERATION_MODES, IMAGE_GENERATION_MODES, THREE_D_GENERATION_MODES, VIDEO_GENERATION_MODES } from '@breatic/shared';
 
-/** The fifteen modes a picker shows (inner#2384). */
+/** Every mode a picker shows (inner#2384). */
 const PANEL_MODES = [...IMAGE_GENERATION_MODES, ...VIDEO_GENERATION_MODES, ...AUDIO_GENERATION_MODES, ...THREE_D_GENERATION_MODES];
 
 /**

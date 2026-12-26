@@ -4278,7 +4278,8 @@ function CanvasSpaceInner({
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
   // The role term above is what its three neighbours state; a viewer's or commenter's node
-  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // menu is its read-only form, which holds the panorama viewer and Annotations
+  // alone (inner#2222, inner#1696).
   // The browser makes the request itself so the file lands in its download
   // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
@@ -5662,7 +5663,7 @@ function CanvasSpaceInner({
             onViewPanorama={menuPanorama === null ? undefined : viewPanorama}
             // Upload fills / replaces the node's content (node-only; its presence
             // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu
-            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // holds the panorama viewer and Annotations alone (`readOnly`), and activateNodeUpload
             // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers

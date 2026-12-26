@@ -94,11 +94,12 @@ export async function queueForReclaim(entry: ReclaimEntry): Promise<void> {
 }
 
 /**
- * Queue derived objects that no live pin references any more (inner#1306 §7.15). A presentation-derived object records its
- * canonical key in `kept_storage_key`, so reclaim can check that key's current descriptor; an execution or analysis
- * intermediate records none. Idempotent like `queueForReclaim`; the offline job checks the pins again before it deletes.
- * @param entries - The released object keys with their canonical key, or null.
- * @param tx - The transaction that released them.
+ * Queue derived objects that no live pin references: released ones (inner#1306 §7.15), and a generation's intermediate
+ * pictures as their grant is opened (inner#1696). A presentation-derived object records its
+ * canonical key in `kept_storage_key`, so reclaim can check that key's current descriptor; an execution's, an
+ * analysis's or a generation's intermediate records none. Idempotent like `queueForReclaim`; the offline job checks the pins again before it deletes.
+ * @param entries - The object keys with their canonical key, or null.
+ * @param tx - The transaction that released them or opened their grant.
  * @returns Nothing.
  * @throws {Error} When the insert fails for any reason other than the conflict.
  */

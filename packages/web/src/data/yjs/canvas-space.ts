@@ -1278,7 +1278,7 @@ export function setNodeModel(
 }
 
 /**
- * Switch a content node's generation sub-mode (the manual t2i / i2i toggle),
+ * Switch a content node's generation sub-mode (the panel's mode picker),
  * writing the new `mode` together with the model + param records resolved for
  * that mode — all in ONE transaction so collaborators never see the new mode
  * paired with the old mode's model. The caller resolves both before calling
@@ -1288,7 +1288,7 @@ export function setNodeModel(
  * @param projectId - Project the canvas space belongs to.
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - Id of the node whose mode to switch.
- * @param mode - The new generation sub-mode (e.g. 't2i' / 'i2i').
+ * @param mode - The new generation sub-mode (e.g. 't2i' / 'panorama').
  * @param model - The model to select for the new mode.
  * @param paramsByModel - Every per-model record to persist (#1948), written whole.
  */

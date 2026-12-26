@@ -16,7 +16,7 @@ interface ImageModeToggleProps {
 }
 
 /**
- * The image panel's generation-mode picker: text-to-image or image-to-image.
+ * The image panel's generation-mode picker: text-to-image, image-to-image or a panorama of a place.
  *
  * A thin wrapper over the shared {@link ModeToggle} — the pill, the popover
  * and the canvas-follow behaviour are the same in every panel, and the narrow

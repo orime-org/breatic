@@ -252,8 +252,8 @@ export type IngestReportOutcome = IngestSideEffects &
   /** A transfer (inner#1006) or an intermediate picture (inner#1696) finished: no row was written for it. */
   | { status: "transferred" }
   /**
-   * The consumed grant's original asset is unavailable, or a transfer finish
-   * has a grant that was already voided.
+   * The consumed grant's original asset is unavailable, or the finish of a
+   * transfer or an intermediate has a grant that was already voided.
    */
     | { status: "stale" });
 

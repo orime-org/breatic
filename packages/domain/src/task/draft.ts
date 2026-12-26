@@ -16,7 +16,7 @@ import * as taskRepo from "@domain/task/task.repo.js";
 import * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 
-/** The marker a result step of a generation asking for several results carries in its output (inner#2037). */
+/** The marker a result step carries in its output: of a generation asking for several results (inner#2037) or making a second call (inner#1696). */
 export const RESULT_STEP = "generationResult";
 
 /** One day, in milliseconds. */

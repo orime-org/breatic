@@ -52,8 +52,8 @@ export interface ModelTask {
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
   /**
-   * The cell of a generation asking for several results (inner#2037): its ticket and send mark live on that cell's
-   * result step, and it opens under a key of its own. Absent for a run of one result.
+   * The result step of a generation asking for several results (inner#2037) or making a second call (inner#1696): its
+   * ticket and send mark live there, and it opens under a key of its own. Absent for a run kept on the task row.
    */
   cell?: number;
   /** The cell's attempts so far, counted on its result step; none yet when absent. */
@@ -232,7 +232,7 @@ export async function sourceOf(url: string): Promise<{ sha256: string; durationS
 }
 
 /**
- * The ticket store of one cell of a several-result generation (inner#2037): its result step, never the task row.
+ * The ticket store of a call made on a result step (inner#2037, inner#1696): that step, never the task row.
  * @param taskId - The task.
  * @param cell - The cell, its result step's position.
  * @returns The store.
@@ -302,8 +302,8 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
  * cost should the run end here; and whether its send went out and got no answer, the mark still on. A task holding no
  * ticket cost nothing here.
  * @param taskId - The task.
- * @param cell - The cell of a generation asking for several results (inner#2037), whose own result step holds its
- *   ticket; the task row's ticket when absent.
+ * @param cell - The position of the result step that holds the ticket, in a run that goes by steps (inner#2037,
+ *   inner#1696); the task row's ticket when absent.
  * @returns The costs held, and whether a send is unanswered.
  * @throws {Error} When the task has no result step for that cell.
  */

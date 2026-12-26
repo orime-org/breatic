@@ -447,7 +447,7 @@ async function stateOf(storageKey: string): Promise<
   return rows[0];
 }
 
-describe("T36: completeUnfiledGrant completes only a live transfer grant (inner#1006 §4.3)", () => {
+describe("T36: completeUnfiledGrant completes only a live grant that files no asset (inner#1006 §4.3, inner#1696)", () => {
   /**
    * A transfer key in the design's format.
    * @returns A fresh key under `transfer/`.

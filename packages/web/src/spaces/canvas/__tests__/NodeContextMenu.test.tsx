@@ -124,7 +124,7 @@ describe('NodeContextMenu', () => {
     expect(screen.queryByTestId('node-menu-annotate')).toBeNull();
   });
 
-  // A viewer may read annotations and nothing else on a node.
+  // On a node that is not a picture, a viewer may read annotations and nothing else.
   it('shows a viewer only Annotations, without the lock', () => {
     setup({ target: 'node', readOnly: true, onAnnotate: () => {} });
     expect(screen.getByTestId('node-menu-annotate')).toBeInTheDocument();

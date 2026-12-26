@@ -435,7 +435,7 @@ export interface CanvasNodeFields {
     model?: string;
     /**
      * Per-mode memory of the last-chosen model name, keyed by the generation
-     * sub-mode (image: `t2i` / `i2i`), so toggling between modes restores the
+     * sub-mode (image: `t2i` / `i2i` / `panorama`), so toggling between modes restores the
      * model the user last picked for that mode (falling back to the first
      * available one otherwise).
      */

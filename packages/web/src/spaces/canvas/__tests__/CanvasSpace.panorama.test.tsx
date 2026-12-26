@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Opening a panorama from its node's menu (inner#1696): only a 2:1 picture offers it, a view-only member may look and not save, and
- * what is saved comes from the node it was opened on.
+ * Opening a panorama from its node's menu (inner#1696): the item is greyed on any picture but a 2:1 one, a view-only
+ * member may look and not save, and what is saved comes from the node it was opened on.
  */
 
 import type * as React from 'react';
