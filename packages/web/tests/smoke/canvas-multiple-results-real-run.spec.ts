@@ -26,7 +26,7 @@ type Kind = 'image' | 'video' | 'audio';
 /** The cheapest model of each panel's default mode (config/provider/media/*.yaml) and its lowest settings. */
 const CHEAPEST: Record<Kind, { model: string; execute: string; credit: string }> = {
   image: { model: 'gpt-image-2.6-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
-  video: { model: 'gemini-omni-1.1-flash-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
+  video: { model: 'wan-3.0-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
   // The sound-effect mode's cheapest at its shortest length: one second, billed as three.
   audio: { model: 'sonilo-sfx-v1', execute: 'generate-audio-execute', credit: 'generate-audio-rate' },
 };
@@ -111,8 +111,8 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
     await expect(page.getByTestId('generate-audio-settings-trigger')).toHaveAttribute('data-state', 'closed');
   } else {
     await page.getByTestId('generate-video-params-trigger').click();
-    await page.getByTestId('generate-video-resolution-option-360p').click();
-    await pickVideoDuration(page, 3);
+    await page.getByTestId('generate-video-resolution-option-480p').click();
+    await pickVideoDuration(page, 2);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('generate-video-params-trigger')).toHaveAttribute('data-state', 'closed');
   }
@@ -319,7 +319,7 @@ test('four image results: four cells, at least one done, split groups every done
 });
 
 test('two video results: the strip shows two cells @needs-model', async () => {
-  // One video run of two 3-second 360p results; each may take the model's 600s generation_time.
+  // One video run of two 2-second 480p results; each may take the model's 600s generation_time.
   test.setTimeout(GENERATION_WAIT_MS + 120_000);
   const nodeId = crypto.randomUUID();
   await openCheapestPanel(nodeId, 'video', 'MR-video');

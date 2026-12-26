@@ -13,7 +13,7 @@ export const LANDSCAPE_3_SHOT: GenerationTemplate = {
       role: "generate",
       type: "video",
       mode: "t2v",
-      model: "gemini-omni-1.1-flash-text-to-video",
+      model: "muse-video-2-text-to-video",
       params: { aspect_ratio: "16:9", duration: 9 },
       shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
     },

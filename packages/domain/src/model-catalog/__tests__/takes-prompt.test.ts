@@ -49,12 +49,12 @@ describe("takes_prompt is declared by every model (#1966)", () => {
     expect(missing).toEqual([]);
   });
 
-  it("covers all 130 catalogued models across the five modalities", () => {
+  it("covers all 127 catalogued models across the five modalities", () => {
     const total = MODALITIES.reduce(
       (sum, m) => sum + getFullModelConfig(m).models.length,
       0,
     );
-    expect(total).toBe(130);
+    expect(total).toBe(127);
   });
 });
 

@@ -3939,8 +3939,7 @@
     "keys": [
       "canvas.template.comic-drama-cast-sheet.description",
       "canvas.template.comic-drama-episode.description",
-      "canvas.template.comic-page-to-motion.description",
-      "model-catalog:descriptions.grok-imagine-image-v2.0-text-to-image"
+      "canvas.template.comic-page-to-motion.description"
     ],
     "approved": {
       "zh-CN": "画风",
@@ -4683,7 +4682,6 @@
       "canvas.template.reference-video-remix.name",
       "canvas.template.storyboard-grid-25.input.reference.note",
       "chat.empty.quick.findReference",
-      "model-catalog:descriptions.gemini-omni-1.1-flash-reference-to-video",
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",
       "model-catalog:descriptions.gpt-image-2.6-sunburst-edit",
       "model-catalog:descriptions.kling-v4.0-flash-reference-to-video",
@@ -8281,7 +8279,6 @@
       "canvas.template.product-state-change.prompt#note",
       "canvas.template.renovation-before-after.prompt#note",
       "model-catalog:descriptions.flux-3-start-end-to-video",
-      "model-catalog:descriptions.gemini-omni-1.1-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-image-to-video",
       "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
@@ -10922,6 +10919,7 @@
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",
       "model-catalog:descriptions.nano-banana-2-quick-edit",
       "model-catalog:descriptions.nano-banana-pro-edit-ultra",
+      "model-catalog:descriptions.wan-3.0-video-edit",
       "model-catalog:values.Edit",
       "model-catalog:values.Edit Sequential",
       "project.editRightLost",

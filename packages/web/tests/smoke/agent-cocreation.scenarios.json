@@ -1004,7 +1004,7 @@
     "id": "rerun-downstream",
     "lang": "zh-CN",
     "text": "人物换成短发，视频也重做。",
-    "spaceContent": "{\"edges\":[{\"id\":\"n-person->n-clip\",\"source\":\"n-person\",\"target\":\"n-clip\"}],\"nodes\":[{\"id\":\"n-person\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"人物\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg\",\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"paramsByModel\":{\"nano-banana-2\":{\"aspect_ratio\":\"9:16\"}},\"prompts\":{\"t2i\":\"一位三十岁的女主持人，长卷发，白色西装，演播室背景\"}},\"current\":{\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"params\":{\"aspect_ratio\":\"9:16\",\"enable_image_search\":false,\"enable_web_search\":false,\"resolution\":\"1k\",\"enable_camera\":false}}},{\"id\":\"n-clip\",\"type\":\"video\",\"position\":{\"x\":360,\"y\":0},\"data\":{\"name\":\"口播视频\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Big_Buck_Bunny_alt.webm/Big_Buck_Bunny_alt.webm.480p.vp9.webm\",\"mode\":\"i2v\",\"model\":\"gemini-omni-1.1-flash-image-to-video\",\"paramsByModel\":{\"gemini-omni-1.1-flash-image-to-video\":{\"aspect_ratio\":\"9:16\",\"duration\":8}},\"prompts\":{\"i2v\":\"@人物 面对镜头微笑着开场\"}},\"current\":{\"mode\":\"i2v\",\"model\":\"gemini-omni-1.1-flash-image-to-video\",\"params\":{\"aspect_ratio\":\"9:16\",\"duration\":8}}}]}",
+    "spaceContent": "{\"edges\":[{\"id\":\"n-person->n-clip\",\"source\":\"n-person\",\"target\":\"n-clip\"}],\"nodes\":[{\"id\":\"n-person\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"人物\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg\",\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"paramsByModel\":{\"nano-banana-2\":{\"aspect_ratio\":\"9:16\"}},\"prompts\":{\"t2i\":\"一位三十岁的女主持人，长卷发，白色西装，演播室背景\"}},\"current\":{\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"params\":{\"aspect_ratio\":\"9:16\",\"enable_image_search\":false,\"enable_web_search\":false,\"resolution\":\"1k\",\"enable_camera\":false}}},{\"id\":\"n-clip\",\"type\":\"video\",\"position\":{\"x\":360,\"y\":0},\"data\":{\"name\":\"口播视频\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Big_Buck_Bunny_alt.webm/Big_Buck_Bunny_alt.webm.480p.vp9.webm\",\"mode\":\"i2v\",\"model\":\"muse-video-2-image-to-video\",\"paramsByModel\":{\"muse-video-2-image-to-video\":{\"aspect_ratio\":\"9:16\",\"duration\":8}},\"prompts\":{\"i2v\":\"@人物 面对镜头微笑着开场\"}},\"current\":{\"mode\":\"i2v\",\"model\":\"muse-video-2-image-to-video\",\"params\":{\"aspect_ratio\":\"9:16\",\"duration\":8}}}]}",
     "canvas": {
       "nodes": [
         {
@@ -1037,7 +1037,7 @@
           "content": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Big_Buck_Bunny_alt.webm/Big_Buck_Bunny_alt.webm.480p.vp9.webm",
           "generation": {
             "mode": "i2v",
-            "model": "gemini-omni-1.1-flash-image-to-video",
+            "model": "muse-video-2-image-to-video",
             "params": {
               "aspect_ratio": "9:16",
               "duration": 8

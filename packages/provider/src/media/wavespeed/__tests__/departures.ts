@@ -15,7 +15,7 @@ const SUNO = ["suno-generate-song", "suno-cover", "suno-extend", "suno-stems", "
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0", ...SUNO]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer", "gemini-omni-1.1-flash-text-to-video", "gemini-omni-1.1-flash-image-to-video", "gemini-omni-1.1-flash-reference-to-video"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -24,8 +24,6 @@ export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-s
  * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
 export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
-  // Google deprecates control strings such as <IMAGE_REF_0> and asks for plain words (inner#2040); the prompt before provider wrote images as <IMAGE_REF_0>, ... from 0.
-  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/<IMAGE_REF_(\d+)>/g, (_m, i: string) => `the reference image ${Number(i) + 1}`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
@@ -198,8 +196,6 @@ function nanoBananaEdit(run: Run): number {
  * them on every upstream. The code before provider estimated them on WaveSpeed.
  */
 export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
-  // Google: "Video references support a maximum of 3 clips, up to 3 seconds each."
-  "gemini-omni-1.1-flash-reference-to-video": (r) => (r.durations?.videos ?? []).some((s) => s > 3),
   // Mureka's upload: reference "[30,30] seconds", melody "[5,60] seconds"; melody_id "does not support combination with other control options".
   "mureka-v9.5-generate-song": (r) => (r.durations?.song ?? []).some((s) => s < 30) || (r.durations?.melody ?? []).some((s) => s < 5)
     || (isPresent(r.params.melody) && (isPresent(r.params.song) || isPresent(r.params.vocal) || (r.prompt ?? "") !== "")),

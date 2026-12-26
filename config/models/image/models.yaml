@@ -207,7 +207,7 @@ models:
     mode: "t2i"
     takes_prompt: true
     tier: "optional"
-    description: "Highest-ranked non-OpenAI house style"
+    description: "Photographic stills at 1K or 2K"
     guide: "xAI's text to image for photographic stills, prompted as four to six sentences of prose that open with the subject; output 1K or 2K."
     usage:
       strengths: "xAI's prompting guide for grok-imagine-image-2.0 stills says the score that matters is whether the subject in the picture matches the subject in the prompt. Palette, film grain and styling come after that. Output is 1K or 2K."

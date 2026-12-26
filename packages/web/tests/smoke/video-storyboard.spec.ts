@@ -359,15 +359,15 @@ test('names a model by its vendor alone in every mode', async () => {
   await openGenerate(page, nodeId);
   await switchMode(page, 'i2v');
   await page.getByTestId('generate-model-trigger').click();
-  await expect(page.getByTestId('generate-model-option-gemini-omni-1.1-flash-image-to-video')).toContainText(
-    /^Gemini Omni 1\.1 Flash(?! Image)/,
+  await expect(page.getByTestId('generate-model-option-minimax-h3-image-to-video')).toContainText(
+    /^MiniMax H3(?! Image)/,
   );
   await page.keyboard.press('Escape');
   // No mode lists two models under one name any more (inner#2192).
   await switchMode(page, 'ref');
   await page.getByTestId('generate-model-trigger').click();
-  await expect(page.getByTestId('generate-model-option-gemini-omni-1.1-flash-reference-to-video')).toContainText(
-    /^Gemini Omni 1\.1 Flash(?! Reference)/,
+  await expect(page.getByTestId('generate-model-option-minimax-h3-reference-to-video')).toContainText(
+    /^MiniMax H3(?! Reference)/,
   );
   await expect(page.getByTestId('generate-model-option-seedance-2.5-text-to-video')).toContainText(/^Seedance 2\.5(?! Text)/);
   await page.keyboard.press('Escape');
