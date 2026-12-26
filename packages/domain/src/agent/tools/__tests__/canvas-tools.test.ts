@@ -459,10 +459,10 @@ describe("list_generation_models says which settings set the price (breatic#1361
 
 describe("what the rendered answer tells the model", () => {
   it("prices a model by its contract at its defaults", async () => {
-    // Gemini Omni text-to-video: $0.10 a second, 8 seconds at 720p by default.
+    // Muse Video 2 text-to-video, 5 seconds by default, on its cheaper upstream: OpenRouter at $0.08 a second plus its 5.5% fee.
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /\(gemini-omni-1\.1-flash-text-to-video\) \(80 credits at its defaults, up to 600s\)/,
+      /\(muse-video-2-text-to-video\) \(42\.2 credits at its defaults, up to 600s\)/,
     );
   });
 

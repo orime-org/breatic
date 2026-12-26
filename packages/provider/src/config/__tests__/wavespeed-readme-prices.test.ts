@@ -369,9 +369,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { text: text(1000) }, usd: 0.05 },
     { input: { text: text(3000) }, usd: 0.15 },
   ],
-  "google/gemini-omni-1.1-flash/image-to-video": [{ input: { resolution: "720p", duration: 5 }, usd: 0.5 }],
-  "google/gemini-omni-1.1-flash/reference-to-video": [{ input: { resolution: "720p", duration: 8 }, usd: 0.8 }],
-  "google/gemini-omni-1.1-flash/text-to-video": [{ input: { resolution: "4k", duration: 10 }, usd: 3.0 }],
   "google/lyria-3-pro/music": [{ input: {}, usd: 0.08 }],
   "google/nano-banana-2/text-to-image": [
     { input: { resolution: "0.5k", enable_web_search: false, enable_image_search: false }, usd: 0.045 },

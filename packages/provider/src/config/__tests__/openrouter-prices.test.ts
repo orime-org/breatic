@@ -116,12 +116,6 @@ const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "2k", input_references: urls(images) }, usd: (f) => line("output_image", "high_resolution")(f) + images * line("input_image")(f) },
 ];
-const omni: readonly PriceCase[] = [
-  { input: { resolution: "360p", duration: 8 }, usd: (f) => 8 * sku("duration_seconds_with_audio_360p")(f) },
-  { input: { resolution: "720p", duration: 3 }, usd: (f) => 3 * sku("duration_seconds_with_audio_720p")(f) },
-  { input: { resolution: "1080p", duration: 10 }, usd: (f) => 10 * sku("duration_seconds_with_audio")(f) },
-  { input: { resolution: "4k", duration: 5 }, usd: (f) => 5 * sku("duration_seconds_with_audio_4k")(f) },
-];
 
 /** The cases of each model's OpenRouter binding. */
 const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
@@ -148,7 +142,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", input_references: urls(1) }, usd: (f) => PRO_IMAGE_TOKENS.output4k * line("output_image")(f) + PRO_IMAGE_TOKENS.input * line("input_image")(f) },
     { input: { resolution: "4k", input_references: urls(14) }, usd: (f) => PRO_IMAGE_TOKENS.output4k * line("output_image")(f) + 14 * PRO_IMAGE_TOKENS.input * line("input_image")(f) },
   ],
-  "gemini-omni-1.1-flash-text-to-video": omni,
   // inner#2438: Muse Video 2 bills each second of 720p output; reference images and audio add nothing.
   "muse-video-2-text-to-video": [{ input: { duration: 5 }, usd: (f) => 5 * sku("video_output_seconds_720p")(f) }],
   "muse-video-2-reference-to-video": [
@@ -160,8 +153,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
       usd: (f) => 8 * sku("video_output_seconds_720p")(f) + 7 * sku("video_input_seconds")(f),
     },
   ],
-  "gemini-omni-1.1-flash-image-to-video": omni,
-  "gemini-omni-1.1-flash-reference-to-video": omni,
   "happyhorse-1.1-reference-to-video": [
     // Measured through OpenRouter (inner#2160): a 3 s or 4 s run is billed as 5 s at 720p and 1080p; 6 s as 6 s.
     { input: { resolution: "1080p", duration: 3 }, usd: (f) => 5 * sku("duration_seconds_1080p")(f) },
@@ -323,15 +314,6 @@ describe("a run with a value OpenRouter cannot take", () => {
     expect(await rejectedInput(rules, "openrouter", aria)).toBeDefined();
     expect((await orderByPrice(rules, availability, aria)).map((e) => e.upstream)).not.toContain("openrouter");
     expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("wavespeed");
-  });
-
-  it("leaves OpenRouter out of a Gemini Omni reference run that carries reference videos", async () => {
-    const rules = provider.pricingRules("gemini-omni-1.1-flash-reference-to-video");
-    const availability = provider.availability("gemini-omni-1.1-flash-reference-to-video");
-    const params = { duration: 8, resolution: "720p", aspect_ratio: "16:9", images: ["u0"] };
-    expect((await orderByPrice(rules, availability, run({ prompt: "a fox", params }))).map((e) => e.upstream)).toContain("openrouter");
-    const withVideo = run({ prompt: "a fox", params: { ...params, videos: ["v0"] }, durations: { videos: [2] } });
-    expect((await orderByPrice(rules, availability, withVideo)).map((e) => e.upstream)).not.toContain("openrouter");
   });
 });
 
