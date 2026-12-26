@@ -23,7 +23,7 @@
 import { notificationRepo } from "@breatic/domain";
 import { NotFoundError } from "@breatic/core";
 import { t, membershipSubscriptionSettledSchema } from "@breatic/shared";
-import type { DbTx } from "@breatic/core";
+import type { DbTx, MembershipRenewalNotice } from "@breatic/core";
 import type { BillingPeriod, DecisionGrantRole, InvitableProjectRole, NotificationEntity, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 export type { NotificationEntity };
@@ -412,6 +412,25 @@ export async function createMembershipUpgradeIncomplete(input: {
     },
     input.tx,
   );
+}
+
+/** Payload for `membership.renewing`: the coming charge, tax included. */
+export type MembershipRenewingPayload = Omit<MembershipRenewalNotice, "type">;
+
+/**
+ * Tell an account its membership is about to be charged by itself (inner#1111).
+ * @param input - Recipient inbox, the coming charge, and optional tx.
+ * @param input.userId - The account whose membership renews.
+ * @param input.payload - The tier, the period, when it is charged and how much.
+ * @param input.tx - The transaction the subscription write is being made in.
+ * @returns The inserted `membership.renewing` notification.
+ */
+export async function createMembershipRenewing(input: {
+  userId: string;
+  payload: MembershipRenewingPayload;
+  tx?: DbTx;
+}): Promise<NotificationEntity> {
+  return notificationRepo.create({ userId: input.userId, type: "membership.renewing", payload: { ...input.payload } }, input.tx);
 }
 
 /**

@@ -238,6 +238,14 @@
         "one_time": " La membresía se compró una sola vez y nunca se vuelve a cobrar automáticamente.",
         "renew": "Para seguir usándola, renueva tu membresía; el nuevo periodo empieza en la fecha de finalización actual.",
         "action": "Renovar"
+      },
+      "membership_renewing": {
+        "subject": "Tu membresía {tier} de Breatic se renueva automáticamente en {days, plural, one {# día} many {# de días} other {# días}}",
+        "lead": "Tu membresía <b>{tier}</b> se renueva automáticamente el {date}. Cobraremos <b>{amount}</b>, impuestos incluidos, en tu método de pago guardado.",
+        "every_month": " La membresía se renueva cada mes hasta que la canceles.",
+        "every_year": " La membresía se renueva cada año hasta que la canceles.",
+        "cancel": "Si no quieres continuar, cancélala antes de esa fecha en la página de membresía. La conservas hasta que termine el periodo actual y no se te vuelve a cobrar.",
+        "action": "Administrar membresía"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} te mencionó en “{space}”",
       "commentReply": "{actor} respondió a un comentario en “{space}”",
       "annotationReply": "{actor} respondió a una nota en “{space}”",
-      "membershipExpiring": "Tu membresía {tier} termina el {date}"
+      "membershipExpiring": "Tu membresía {tier} termina el {date}",
+      "membershipRenewing": "Tu membresía {tier} se renueva automáticamente el {date}"
     },
     "actorFallback": "Alguien",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "Después volverás a Básico; se conserva todo lo que has creado.",
       "renew": "Renovar"
+    },
+    "membershipRenewing": {
+      "month": "Se cobrarán {amount}, impuestos incluidos. La membresía se renueva cada mes.",
+      "year": "Se cobrarán {amount}, impuestos incluidos. La membresía se renueva cada año.",
+      "manage": "Administrar membresía"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "Este pago no se usó; se devolverá por el mismo medio con el que pagaste."
     },
     "payNow": "Pagar ahora",
+    "changeDone": "El cambio de tu membresía se ha completado.",
     "actionFailed": "No se pudo completar. Inténtalo de nuevo.",
     "period": {
       "month": "Mensual",
@@ -5929,7 +5944,8 @@
       "endedOn": "Tu membresía {tier} terminó el {date}",
       "prorateMonth": "Prorrateado al precio mensual por {days, plural, one {el # día restante} many {los # de días restantes} other {los # días restantes}}",
       "prorateYear": "Prorrateado al precio anual por {days, plural, one {el # día restante} many {los # de días restantes} other {los # días restantes}}",
-      "noAutoCharge": "La membresía se compra una sola vez y nunca se vuelve a cobrar automáticamente."
+      "noAutoCharge": "La membresía se compra una sola vez y nunca se vuelve a cobrar automáticamente.",
+      "refundRule": "Un periodo de membresía ya iniciado no se reembolsa."
     },
     "taxIncludedNote": "Los precios incluyen impuestos.",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "Comprar {tier}",
       "month": "Un mes",
       "year": "Un año",
-      "renewLine": "Se prolonga desde la fecha de finalización actual; la nueva fecha es el {date}.",
-      "buyLine": "Empieza ahora y termina el {date}.",
+      "taxIncluded": "{amount} (impuestos incluidos)",
+      "difference": "Diferencia",
+      "endsOn": "Termina el",
+      "unchanged": "{date} (sin cambios)",
+      "renewNote": "Se prolonga desde la fecha de finalización actual.",
       "noAutoCharge": "Nunca se vuelve a cobrar automáticamente.",
-      "upgradeLine": "Empieza ahora; la fecha de finalización sigue siendo el {date}.",
-      "upgradeAmountMonth": "Pagas la diferencia por el resto del periodo, {amount}, prorrateada al precio mensual.",
-      "upgradeAmountYear": "Pagas la diferencia por el resto del periodo, {amount}, prorrateada al precio anual.",
-      "upgradeUnquotedMonth": "Pagas la diferencia por el resto del periodo, prorrateada al precio mensual.",
-      "upgradeUnquotedYear": "Pagas la diferencia por el resto del periodo, prorrateada al precio anual.",
+      "upgradeNoteMonth": "La diferencia por el resto del periodo, prorrateada al precio mensual.",
+      "upgradeNoteYear": "La diferencia por el resto del periodo, prorrateada al precio anual.",
       "consent": "Solicito que la membresía empiece ahora; **un periodo de membresía ya iniciado no se reembolsa**.",
       "pay": "Pagar {amount}",
       "payUnquoted": "Pagar"
+    },
+    "refundRule": "Puedes cancelar cuando quieras y no se te volverá a cobrar; un periodo de facturación ya iniciado no se reembolsa.",
+    "confirm": {
+      "switchToYearly": "Cambiar a anual",
+      "membership": "Membresía",
+      "change": "{from} → {to}",
+      "price": "Precio",
+      "firstPrice": {
+        "month": "Primer mes",
+        "year": "Primer año"
+      },
+      "discounted": "{amount} ({percent} % de descuento)",
+      "then": {
+        "month": "Cada mes siguiente",
+        "year": "Cada año siguiente"
+      },
+      "dueToday": "Se cobra hoy",
+      "tax": "Impuestos incluidos",
+      "difference": "Diferencia e impuestos",
+      "balanceUsed": "Saldo de la cuenta usado",
+      "carriedOver": "No cobrado la última vez",
+      "nextBill": "Se añade a tu próxima factura",
+      "nextCharge": "Próximo cobro",
+      "tierNote": "Hoy solo se cobra la diferencia por el resto de este periodo, en tu método de pago guardado.",
+      "periodNote": "La parte no usada de este mes ya está descontada. El importe se cobra en tu método de pago guardado.",
+      "resumesNote": "Habías programado el fin de tu membresía. Cuando se complete el pago, volverá a renovarse automáticamente.",
+      "resumesUnchargedNote": "Habías programado el fin de tu membresía. Cuando confirmes, volverá a renovarse automáticamente.",
+      "belowMinimumNote": "El importe es inferior al mínimo que podemos cobrar, así que hoy no se cobra nada; {amount} se añade a tu próxima factura.",
+      "pay": "Confirmar y pagar {amount}",
+      "confirmUpgrade": "Confirmar la mejora",
+      "confirmYearly": "Confirmar el cambio a anual",
+      "quoteFailed": "No pudimos calcular lo que se cobra hoy. Inténtalo de nuevo.",
+      "retry": "Reintentar"
     }
   },
   "promoter": {

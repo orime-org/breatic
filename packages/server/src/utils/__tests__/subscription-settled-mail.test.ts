@@ -25,7 +25,7 @@ function named(locale: string, name: string): string {
 
 describe("subscription settlement mail uses the bell event", () => {
   it.each(INTERFACE_LOCALE_CODES)("renders the same fact projection in %s", async (locale) => {
-    const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { timeZone: "UTC" })} UTC`));
+    const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`));
     const mail = await buildSubscriptionSettledMail({ locale, recipientEmail: "recipient@example.test", notice });
     expect(mail.to).toBe("recipient@example.test");
     expect(mail.subject).toBe(`Breatic - ${named(locale, expected.title)}`);

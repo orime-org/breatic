@@ -5,7 +5,8 @@
  * Storing what the billing service read from Stripe about a subscription
  * (inner#1993 §3.3 `subscription-facts`, §4.3): the projection, the first
  * payment, the tier and its notices in one transaction, once per delivery;
- * the ended-membership email and the start report after the commit.
+ * the ended-membership and coming-charge emails and the start report after
+ * the commit.
  */
 
 import { fingerprint, type SubscriptionFactRequest } from "@breatic/core";
@@ -14,7 +15,7 @@ import { answerOnce } from "@server/modules/commerce/commerce-request.service.js
 import type { StoredAnswer } from "@server/modules/commerce/commerce-request.repo.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { applySubscriptionWrite } from "@server/modules/account/apply-subscription.js";
-import { sendSubscriptionSettledMail } from "@server/modules/account/settle-tier.js";
+import { sendMembershipRenewingMail, sendSubscriptionSettledMail } from "@server/modules/account/settle-tier.js";
 import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import { reportSubscriptionStarted } from "@server/modules/account/subscription-analytics.js";
 
@@ -61,11 +62,16 @@ export async function applySubscriptionFact(deliveryId: string, request: Subscri
         tx,
       });
       for (const notice of request.notices) {
-        await notificationService.createMembershipUpgradeIncomplete({
-          userId,
-          payload: { toTier: notice.toTier, toPeriod: notice.toPeriod },
-          tx,
-        });
+        if (notice.type === "membership_renewal_upcoming") {
+          const { type: _type, ...payload } = notice;
+          await notificationService.createMembershipRenewing({ userId, payload, tx });
+        } else {
+          await notificationService.createMembershipUpgradeIncomplete({
+            userId,
+            payload: { toTier: notice.toTier, toPeriod: notice.toPeriod },
+            tx,
+          });
+        }
       }
       applied = true;
       notice = result.notice;
@@ -74,6 +80,9 @@ export async function applySubscriptionFact(deliveryId: string, request: Subscri
   );
   if (applied) {
     if (notice !== null) await sendSubscriptionSettledMail(userId, notice);
+    for (const upcoming of request.notices) {
+      if (upcoming.type === "membership_renewal_upcoming") await sendMembershipRenewingMail(userId, upcoming);
+    }
     if (request.started !== null) reportSubscriptionStarted(userId, request.started);
   }
   return answer;

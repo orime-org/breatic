@@ -27,9 +27,14 @@ export async function switchLanguage(p: Page, code: string): Promise<void> {
 export async function inLanguage(page: Page, code: string): Promise<void> {
   await page.addInitScript((locale) => window.localStorage.setItem('breatic.locale', locale), code);
   await page.route('**/api/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: Record<string, unknown> };
-    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
+    try {
+      const response = await route.fetch();
+      const body = (await response.json()) as { data: Record<string, unknown> };
+      await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
+    } catch (err) {
+      // The page may ask again just as the test ends; nobody waits for that answer.
+      if (!/Test ended|has been closed|has been disposed/.test(String(err))) throw err;
+    }
   });
 }
 

@@ -238,6 +238,14 @@
         "one_time": " Die Mitgliedschaft wurde einmalig gekauft. Es wird nie automatisch erneut abgebucht.",
         "renew": "Verlängere deine Mitgliedschaft, um sie weiter zu nutzen. Die neue Laufzeit schließt an das aktuelle Enddatum an.",
         "action": "Verlängern"
+      },
+      "membership_renewing": {
+        "subject": "Deine {tier}-Mitgliedschaft bei Breatic verlängert sich in {days, plural, one {# Tag} other {# Tagen}} automatisch",
+        "lead": "Deine <b>{tier}</b>-Mitgliedschaft verlängert sich am {date} automatisch. Wir buchen <b>{amount}</b> inklusive Steuern über deine gespeicherte Zahlungsmethode ab.",
+        "every_month": " Die Mitgliedschaft verlängert sich jeden Monat, bis du sie kündigst.",
+        "every_year": " Die Mitgliedschaft verlängert sich jedes Jahr, bis du sie kündigst.",
+        "cancel": "Wenn du nicht weitermachen möchtest, kündige vorher auf der Seite „Mitgliedschaft“. Du behältst sie bis zum Ende des aktuellen Zeitraums, und es wird nicht erneut abgebucht.",
+        "action": "Mitgliedschaft verwalten"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} hat dich in „{space}“ erwähnt",
       "commentReply": "{actor} hat auf einen Kommentar in „{space}“ geantwortet",
       "annotationReply": "{actor} hat auf eine Anmerkung in „{space}“ geantwortet",
-      "membershipExpiring": "Deine {tier}-Mitgliedschaft endet am {date}"
+      "membershipExpiring": "Deine {tier}-Mitgliedschaft endet am {date}",
+      "membershipRenewing": "Deine {tier}-Mitgliedschaft verlängert sich am {date} automatisch"
     },
     "actorFallback": "Jemand",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "Danach hast du wieder Starter; alles, was du erstellt hast, bleibt erhalten.",
       "renew": "Verlängern"
+    },
+    "membershipRenewing": {
+      "month": "{amount} inklusive Steuern werden abgebucht. Die Mitgliedschaft verlängert sich jeden Monat.",
+      "year": "{amount} inklusive Steuern werden abgebucht. Die Mitgliedschaft verlängert sich jedes Jahr.",
+      "manage": "Mitgliedschaft verwalten"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "Diese Zahlung wurde nicht verwendet. Du erhältst das Geld über deine Zahlungsmethode zurück."
     },
     "payNow": "Jetzt bezahlen",
+    "changeDone": "Die Änderung deiner Mitgliedschaft ist abgeschlossen.",
     "actionFailed": "Das hat nicht geklappt. Versuche es erneut.",
     "period": {
       "month": "Monatlich",
@@ -5929,7 +5944,8 @@
       "endedOn": "Deine {tier}-Mitgliedschaft endete am {date}",
       "prorateMonth": "Anteilig zum Monatspreis für {days, plural, one {den verbleibenden # Tag} other {die verbleibenden # Tage}}",
       "prorateYear": "Anteilig zum Jahrespreis für {days, plural, one {den verbleibenden # Tag} other {die verbleibenden # Tage}}",
-      "noAutoCharge": "Die Mitgliedschaft wird einmal gekauft. Es wird nie automatisch erneut abgebucht."
+      "noAutoCharge": "Die Mitgliedschaft wird einmal gekauft. Es wird nie automatisch erneut abgebucht.",
+      "refundRule": "Eine begonnene Laufzeit der Mitgliedschaft wird nicht erstattet."
     },
     "taxIncludedNote": "Preise inklusive Steuern.",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "{tier} kaufen",
       "month": "Ein Monat",
       "year": "Ein Jahr",
-      "renewLine": "Die Verlängerung schließt an dein aktuelles Enddatum an; das neue Enddatum ist der {date}.",
-      "buyLine": "Beginnt jetzt und endet am {date}.",
+      "taxIncluded": "{amount} (inklusive Steuern)",
+      "difference": "Differenz",
+      "endsOn": "Endet am",
+      "unchanged": "{date} (unverändert)",
+      "renewNote": "Schließt an dein aktuelles Enddatum an.",
       "noAutoCharge": "Es wird nie automatisch erneut abgebucht.",
-      "upgradeLine": "Beginnt jetzt; das Enddatum bleibt der {date}.",
-      "upgradeAmountMonth": "Du zahlst die Differenz für die Restlaufzeit, {amount}, anteilig zum Monatspreis.",
-      "upgradeAmountYear": "Du zahlst die Differenz für die Restlaufzeit, {amount}, anteilig zum Jahrespreis.",
-      "upgradeUnquotedMonth": "Du zahlst die Differenz für die Restlaufzeit, anteilig zum Monatspreis.",
-      "upgradeUnquotedYear": "Du zahlst die Differenz für die Restlaufzeit, anteilig zum Jahrespreis.",
+      "upgradeNoteMonth": "Die Differenz für die Restlaufzeit, anteilig zum Monatspreis.",
+      "upgradeNoteYear": "Die Differenz für die Restlaufzeit, anteilig zum Jahrespreis.",
       "consent": "Ich möchte, dass die Mitgliedschaft jetzt beginnt; **eine begonnene Laufzeit der Mitgliedschaft wird nicht erstattet**.",
       "pay": "{amount} bezahlen",
       "payUnquoted": "Bezahlen"
+    },
+    "refundRule": "Du kannst jederzeit kündigen, danach wird nicht erneut abgebucht. Ein bereits begonnener Abrechnungszeitraum wird nicht erstattet.",
+    "confirm": {
+      "switchToYearly": "Auf jährlich umstellen",
+      "membership": "Mitgliedschaft",
+      "change": "{from} → {to}",
+      "price": "Preis",
+      "firstPrice": {
+        "month": "Erster Monat",
+        "year": "Erstes Jahr"
+      },
+      "discounted": "{amount} ({percent} % Rabatt)",
+      "then": {
+        "month": "Jeder weitere Monat",
+        "year": "Jedes weitere Jahr"
+      },
+      "dueToday": "Heute abgebucht",
+      "tax": "Enthaltene Steuern",
+      "difference": "Differenz und Steuern",
+      "balanceUsed": "Verwendetes Kontoguthaben",
+      "carriedOver": "Letztes Mal nicht abgebucht",
+      "nextBill": "Kommt zur nächsten Rechnung hinzu",
+      "nextCharge": "Nächste Abbuchung",
+      "tierNote": "Heute wird nur die Differenz für den Rest dieses Zeitraums über deine gespeicherte Zahlungsmethode abgebucht.",
+      "periodNote": "Der nicht genutzte Teil dieses Monats ist bereits abgezogen. Der Betrag wird über deine gespeicherte Zahlungsmethode abgebucht.",
+      "resumesNote": "Du hattest das Ende deiner Mitgliedschaft geplant. Sobald die Zahlung durchgegangen ist, verlängert sie sich wieder automatisch.",
+      "resumesUnchargedNote": "Du hattest das Ende deiner Mitgliedschaft geplant. Sobald du bestätigst, verlängert sie sich wieder automatisch.",
+      "belowMinimumNote": "Der fällige Betrag liegt unter dem Mindestbetrag, den wir abbuchen können. Heute wird deshalb nichts abgebucht; {amount} kommen zur nächsten Rechnung hinzu.",
+      "pay": "Bestätigen und {amount} bezahlen",
+      "confirmUpgrade": "Upgrade bestätigen",
+      "confirmYearly": "Umstellung auf jährlich bestätigen",
+      "quoteFailed": "Wir konnten nicht berechnen, was heute abgebucht wird. Versuche es erneut.",
+      "retry": "Erneut versuchen"
     }
   },
   "promoter": {

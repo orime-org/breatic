@@ -21,6 +21,7 @@ import { applySubscriptionFact } from "@server/modules/commerce/commerce-subscri
 const track = vi.hoisted(() => vi.fn());
 const enqueue = vi.hoisted(() => vi.fn(async () => true));
 const endedMail = vi.hoisted(() => vi.fn(async () => undefined));
+const renewingMail = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock("@breatic/core", async (original) => ({
   ...(await original<typeof Core>()),
@@ -30,6 +31,7 @@ vi.mock("@breatic/core", async (original) => ({
 vi.mock("@server/modules/account/settle-tier.js", async (original) => ({
   ...(await original<typeof SettleTier>()),
   sendSubscriptionSettledMail: endedMail,
+  sendMembershipRenewingMail: renewingMail,
 }));
 
 let sql: ReturnType<typeof postgres>;
@@ -135,6 +137,30 @@ describe("applySubscriptionFact", () => {
     expect(await sql`SELECT first_active_at FROM subscriptions WHERE stripe_subscription_id = ${sub}`).toEqual([
       { first_active_at: new Date("2026-11-20T09:59:00.000Z") },
     ]);
+  });
+
+  it("tells the account before an automatic charge, by bell and by mail, once per delivery (inner#1111)", async () => {
+    const userId = await account();
+    const upcoming = { type: "membership_renewal_upcoming" as const, tier: "pro" as const, period: "month" as const, chargeAt: "2027-01-24T12:30:00.000Z", amountCents: 2159, currency: "usd" };
+    const r = { ...request(userId, `sub_${randomUUID()}`), notices: [upcoming] };
+    const deliveryId = randomUUID();
+
+    await applySubscriptionFact(deliveryId, r);
+    await applySubscriptionFact(deliveryId, r);
+
+    expect(await sql`SELECT type, payload FROM notifications WHERE user_id = ${userId} AND type <> 'membership.subscription_settled'`).toEqual([
+      { type: "membership.renewing", payload: { tier: "pro", period: "month", chargeAt: "2027-01-24T12:30:00.000Z", amountCents: 2159, currency: "usd" } },
+    ]);
+    expect(renewingMail).toHaveBeenCalledTimes(1);
+    expect(renewingMail).toHaveBeenCalledWith(userId, upcoming);
+  });
+
+  it("mails nothing about a charge for an account that is gone", async () => {
+    const upcoming = { type: "membership_renewal_upcoming" as const, tier: "pro" as const, period: "month" as const, chargeAt: "2027-01-24T12:30:00.000Z", amountCents: 2159, currency: "usd" };
+
+    await applySubscriptionFact(randomUUID(), { ...request(await account(true), `sub_${randomUUID()}`), notices: [upcoming] });
+
+    expect(renewingMail).not.toHaveBeenCalled();
   });
 
   it("writes its notices in the same transaction", async () => {

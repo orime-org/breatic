@@ -238,6 +238,14 @@
         "one_time": "會員是一次性購買，到期不會自動扣費。",
         "renew": "需要繼續使用，請在會員頁續費，新的會員期從原到期日起順延。",
         "action": "去續費"
+      },
+      "membership_renewing": {
+        "subject": "你的 Breatic {tier}會員 {days} 天後自動續費",
+        "lead": "你的<b>{tier}</b>會員將於 {date} 自動續費，從你儲存的付款方式扣 <b>{amount}</b>（含稅）。",
+        "every_month": "會員每月續費一次，直到你取消。",
+        "every_year": "會員每年續費一次，直到你取消。",
+        "cancel": "不想繼續用，請在這之前到會員頁面取消。取消後用到本期結束，不再扣費。",
+        "action": "管理會員"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} 在「{space}」提到了你",
       "commentReply": "{actor} 回覆了「{space}」裡的批註",
       "annotationReply": "{actor} 回覆了「{space}」裡的註解",
-      "membershipExpiring": "你的{tier}會員將於 {date} 到期"
+      "membershipExpiring": "你的{tier}會員將於 {date} 到期",
+      "membershipRenewing": "你的{tier}會員將於 {date} 自動續費"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "到期後回到入門版，已有內容保留。",
       "renew": "去續費"
+    },
+    "membershipRenewing": {
+      "month": "屆時扣 {amount}（含稅）。會員每月續費一次。",
+      "year": "屆時扣 {amount}（含稅）。會員每年續費一次。",
+      "manage": "管理會員"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "這筆付款沒有用上，會原路退回。"
     },
     "payNow": "去付款",
+    "changeDone": "會員變更已完成。",
     "actionFailed": "沒有成功，請再試一次。",
     "period": {
       "month": "月付",
@@ -5929,7 +5944,8 @@
       "endedOn": "{tier}已於 {date} 到期",
       "prorateMonth": "按月付價折算剩餘 {days} 天",
       "prorateYear": "按年付價折算剩餘 {days} 天",
-      "noAutoCharge": "會員一次性購買，到期不自動扣費。"
+      "noAutoCharge": "會員一次性購買，到期不自動扣費。",
+      "refundRule": "已經開始的會員期不退款。"
     },
     "taxIncludedNote": "價格含稅。",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "購買{tier}",
       "month": "一個月",
       "year": "一年",
-      "renewLine": "從原到期日順延，新的到期日 {date}。",
-      "buyLine": "立即生效，到期日 {date}。",
+      "taxIncluded": "{amount}（含稅）",
+      "difference": "補差價",
+      "endsOn": "到期日",
+      "unchanged": "{date}（不變）",
+      "renewNote": "從原到期日順延。",
       "noAutoCharge": "到期不自動扣費。",
-      "upgradeLine": "立即生效，到期日不變（{date}）。",
-      "upgradeAmountMonth": "補付剩餘會員期的差價 {amount}，按月付價折算。",
-      "upgradeAmountYear": "補付剩餘會員期的差價 {amount}，按年付價折算。",
-      "upgradeUnquotedMonth": "補付剩餘會員期的差價，按月付價折算。",
-      "upgradeUnquotedYear": "補付剩餘會員期的差價，按年付價折算。",
+      "upgradeNoteMonth": "按月付價折算剩餘會員期的差價。",
+      "upgradeNoteYear": "按年付價折算剩餘會員期的差價。",
       "consent": "我要求會員立即開始；**已經開始的會員期不退款**。",
       "pay": "去付款 {amount}",
       "payUnquoted": "去付款"
+    },
+    "refundRule": "可以隨時取消，取消後不再扣費；已經開始的計費週期不退款。",
+    "confirm": {
+      "switchToYearly": "改為年付",
+      "membership": "會員",
+      "change": "{from} → {to}",
+      "price": "價格",
+      "firstPrice": {
+        "month": "首月價格",
+        "year": "首年價格"
+      },
+      "discounted": "{amount}（已減 {percent}%）",
+      "then": {
+        "month": "之後每月",
+        "year": "之後每年"
+      },
+      "dueToday": "今天扣款",
+      "tax": "其中稅費",
+      "difference": "差價和稅費",
+      "balanceUsed": "帳號餘額抵扣",
+      "carriedOver": "上次沒扣的金額",
+      "nextBill": "加到下一期帳單",
+      "nextCharge": "下次扣款",
+      "tierNote": "今天只補這個週期剩餘時間的差價，從你儲存的付款方式扣。",
+      "periodNote": "這個月沒用完的錢已經抵扣，從你儲存的付款方式扣。",
+      "resumesNote": "你之前安排了取消。付款成功後會員恢復自動續費。",
+      "resumesUnchargedNote": "你之前安排了取消。確認後會員恢復自動續費。",
+      "belowMinimumNote": "要付的金額低於最低扣款額，今天不扣款，{amount} 加到下一期帳單。",
+      "pay": "確認並付款 {amount}",
+      "confirmUpgrade": "確認升級",
+      "confirmYearly": "確認改為年付",
+      "quoteFailed": "沒能算出今天要扣多少，請重試。",
+      "retry": "重試"
     }
   },
   "promoter": {

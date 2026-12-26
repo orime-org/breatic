@@ -121,6 +121,16 @@ async function open(value: AccountMembership): Promise<ReturnType<typeof render>
 }
 
 /**
+ * The rows of the open confirmation, name to value.
+ * @returns The rows, in order.
+ */
+function rows(): Array<[string, string]> {
+  const quote = screen.getByTestId('membership-quote');
+  const values = [...quote.querySelectorAll('dd')].map((e) => e.textContent ?? '');
+  return [...quote.querySelectorAll('dt')].map((e, i) => [e.textContent ?? '', values[i] ?? '']);
+}
+
+/**
  * The card of one tier.
  * @param tier - Which.
  * @returns Its element.
@@ -151,7 +161,7 @@ describe('the line under the tier (PD-10)', () => {
   it('says when a running prepaid term ends, with no next charge', () => {
     render(<SubscriptionLines subscription={prepaid()} />);
     expect(screen.getByTestId('subscription-billing-line')).toHaveTextContent(/^会员 2027年1月30日 到期$/);
-    expect(document.body.textContent).not.toContain('下次扣费');
+    expect(document.body.textContent).not.toContain('下次扣款');
   });
 
   it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('says it in %s without a catalog key or the auto-renewing lines', (locale) => {
@@ -176,7 +186,7 @@ describe('the line under the tier (PD-10)', () => {
 describe('an auto-renewing subscription keeps its lines (CP-26)', () => {
   it.each([undefined, 'auto_renewing'] as const)('with plan kind %s, says the next charge, or the end once cancelled', (planKind) => {
     const { unmount } = render(<SubscriptionLines subscription={prepaid({ planKind })} />);
-    expect(screen.getByTestId('subscription-billing-line')).toHaveTextContent(/^下次扣费 2027年1月30日$/);
+    expect(screen.getByTestId('subscription-billing-line')).toHaveTextContent(/^下次扣款 2027年1月30日$/);
     unmount();
     render(<SubscriptionLines subscription={prepaid({ planKind, state: 'cancelling', cancelAtPeriodEnd: true })} />);
     expect(screen.getByTestId('subscription-billing-line')).toHaveTextContent(/^会员 2027年1月30日 结束$/);
@@ -270,11 +280,12 @@ describe('the confirmations (PD-17, PD-18)', () => {
     expect(dialog).toHaveTextContent('一年');
     expect(dialog).toHaveTextContent('¥490.00');
     // A month after 30 January is the last day of February.
-    expect(dialog).toHaveTextContent('从原到期日顺延，新的到期日 2027年2月28日。');
+    expect(rows()).toEqual([['会员', '专业版 · 一个月'], ['价格', '¥49.00（含税）'], ['到期日', '2027年2月28日']]);
+    expect(dialog).toHaveTextContent('从原到期日顺延。');
     expect(dialog).toHaveTextContent('到期不自动扣费。');
 
     await user.click(within(dialog).getByText('一年'));
-    expect(dialog).toHaveTextContent('从原到期日顺延，新的到期日 2028年1月30日。');
+    expect(rows()).toEqual([['会员', '专业版 · 一年'], ['价格', '¥490.00（含税）'], ['到期日', '2028年1月30日']]);
 
     const consent = within(dialog).getByRole('checkbox');
     expect(consent.closest('label')?.textContent ?? '').toContain('我要求会员立即开始；已经开始的会员期不退款');
@@ -287,7 +298,7 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(pay);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), { consented: true });
   });
 
   it('upgrades at the same end date, for the quoted difference, behind the prepaid consent', async () => {
@@ -298,8 +309,9 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' }));
 
     const dialog = await screen.findByRole('dialog', { name: /升级到团队版/ });
-    expect(dialog).toHaveTextContent('立即生效，到期日不变（2027年1月30日）。');
-    expect(dialog).toHaveTextContent('补付剩余会员期的差价 ¥33.33，按月付价折算。');
+    expect(rows()).toEqual([['会员', '专业版 → 团队版'], ['补差价', '¥33.33（含税）'], ['到期日', '2027年1月30日（不变）']]);
+    expect(dialog).toHaveTextContent('按月付价折算剩余会员期的差价。');
+    expect(dialog).not.toHaveTextContent('到期不自动扣费。');
     const consent = within(dialog).getByRole('checkbox');
     expect(consent.closest('label')?.textContent ?? '').toContain('我要求会员立即开始；已经开始的会员期不退款');
     const pay = within(dialog).getByRole('button', { name: /^去付款/ });
@@ -309,7 +321,7 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(pay);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF, true);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true }, HREF);
   });
 
   it('buys a new term from now once the previous one ended', async () => {
@@ -320,7 +332,8 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(screen.getByTestId('membership-choose-pro'));
 
     const dialog = await screen.findByRole('dialog', { name: /购买专业版/ });
-    expect(dialog).toHaveTextContent('立即生效，到期日 2027年2月10日。');
+    expect(rows()).toEqual([['会员', '专业版 · 一个月'], ['价格', '¥49.00（含税）'], ['到期日', '2027年2月10日']]);
+    expect(dialog).not.toHaveTextContent('从原到期日顺延');
     expect(dialog).toHaveTextContent('到期不自动扣费。');
     const consent = within(dialog).getByRole('checkbox');
     expect(consent.closest('label')?.textContent ?? '').toContain('我要求会员立即开始；已经开始的会员期不退款');
@@ -329,7 +342,50 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), { consented: true });
+  });
+});
+
+describe('what a prepaid confirmation states', () => {
+  it('prorates a yearly term on the yearly price', async () => {
+    const user = userEvent.setup();
+    await open(answer({ subscription: prepaid({ period: 'year' }) }));
+    await user.click(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' }));
+    expect(await screen.findByRole('dialog', { name: /升级到团队版/ })).toHaveTextContent('按年付价折算剩余会员期的差价。');
+  });
+
+  it('leaves the difference open where no quote could be read', async () => {
+    const user = userEvent.setup();
+    await open(answer({ upgradeQuotes: null }));
+    await user.click(screen.getByTestId('membership-choose-team'));
+    await screen.findByRole('dialog', { name: /升级到团队版/ });
+    expect(rows()).toEqual([['会员', '专业版 → 团队版'], ['补差价', '—'], ['到期日', '2027年1月30日（不变）']]);
+  });
+
+  it('says nothing of tax where the prices do not include it', async () => {
+    const user = userEvent.setup();
+    await open(answer({ taxIncluded: false }));
+    await user.click(within(card('pro')).getByRole('button', { name: '续费' }));
+    await screen.findByRole('dialog', { name: /续费专业版/ });
+    expect(rows()[1]).toEqual(['价格', '¥49.00']);
+  });
+
+  it('keeps the purchase it is paying for: neither the period nor the box can be changed', async () => {
+    const user = userEvent.setup();
+    api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
+    await open(answer());
+    await user.click(within(card('pro')).getByRole('button', { name: '续费' }));
+    const dialog = await screen.findByRole('dialog', { name: /续费专业版/ });
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(screen.getByTestId('membership-pay'));
+
+    await waitFor(() => expect(screen.getByTestId('prepaid-period-year')).toBeDisabled());
+    expect(screen.getByTestId('prepaid-period-month')).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox')).toBeDisabled();
+    await user.click(screen.getByTestId('prepaid-period-year'));
+    await user.click(within(dialog).getByRole('checkbox'));
+    expect(screen.getByTestId('membership-pay')).toHaveTextContent('¥49.00');
+    expect(within(dialog).getByRole('checkbox')).toBeChecked();
   });
 });
 
@@ -377,21 +433,8 @@ describe('the panel as the visual review settled it (inner#2158)', () => {
     const dialog = await screen.findByRole('dialog', { name: /续费专业版/ });
     expect(within(dialog).getByTestId('prepaid-period-month')).toHaveClass('aria-pressed:bg-accent-strong', 'aria-pressed:hover-enabled:bg-accent-strong');
     expect(within(dialog).getByTestId('prepaid-period-year')).toHaveTextContent('年付约省 17%');
-    expect(within(dialog).getByText(/^从原到期日顺延/)).toHaveClass('text-foreground-secondary');
-    expect(within(dialog).getByText('到期不自动扣费。')).not.toHaveClass('text-foreground-secondary');
     expect(within(dialog).getByText('已经开始的会员期不退款').tagName).toBe('STRONG');
     expect(within(dialog).getByRole('button', { name: /^去付款/ })).toHaveClass('min-w-36');
-  });
-
-  it('states the upgrade facts at the same strength', async () => {
-    const user = userEvent.setup();
-    await open(answer());
-
-    await user.click(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' }));
-
-    const dialog = await screen.findByRole('dialog', { name: /升级到团队版/ });
-    expect(within(dialog).getByText(/^立即生效，到期日不变/)).toHaveClass('text-foreground-secondary');
-    expect(within(dialog).getByText(/^补付剩余会员期的差价/)).toHaveClass('text-foreground-secondary');
   });
 });
 

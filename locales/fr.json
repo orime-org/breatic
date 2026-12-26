@@ -238,6 +238,14 @@
         "one_time": " Il a été acheté en une seule fois et ne sera jamais débité de nouveau automatiquement.",
         "renew": "Pour continuer à en profiter, renouvelez votre abonnement : la nouvelle période commence à la date de fin actuelle.",
         "action": "Renouveler"
+      },
+      "membership_renewing": {
+        "subject": "Votre abonnement Breatic {tier} se renouvelle automatiquement dans {days, plural, one {# jour} many {# de jours} other {# jours}}",
+        "lead": "Votre abonnement <b>{tier}</b> se renouvelle automatiquement le {date}. Nous débiterons <b>{amount}</b>, taxes comprises, sur votre moyen de paiement enregistré.",
+        "every_month": " L’abonnement se renouvelle chaque mois jusqu’à ce que vous l’annuliez.",
+        "every_year": " L’abonnement se renouvelle chaque année jusqu’à ce que vous l’annuliez.",
+        "cancel": "Si vous ne souhaitez pas continuer, annulez-le avant cette date sur la page Abonnement. Vous le conservez jusqu’à la fin de la période en cours et vous n’êtes plus débité.",
+        "action": "Gérer l’abonnement"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} vous mentionne dans « {space} »",
       "commentReply": "{actor} a répondu à un commentaire dans « {space} »",
       "annotationReply": "{actor} a répondu à une annotation dans « {space} »",
-      "membershipExpiring": "Votre abonnement {tier} se termine le {date}"
+      "membershipExpiring": "Votre abonnement {tier} se termine le {date}",
+      "membershipRenewing": "Votre abonnement {tier} se renouvelle automatiquement le {date}"
     },
     "actorFallback": "Quelqu’un",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "Vous passerez ensuite au forfait Découverte ; tout ce que vous avez créé est conservé.",
       "renew": "Renouveler"
+    },
+    "membershipRenewing": {
+      "month": "{amount} seront débités, taxes comprises. L’abonnement se renouvelle chaque mois.",
+      "year": "{amount} seront débités, taxes comprises. L’abonnement se renouvelle chaque année.",
+      "manage": "Gérer l’abonnement"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "Ce paiement n’a pas été utilisé ; il vous sera rendu par le même moyen de paiement."
     },
     "payNow": "Payer maintenant",
+    "changeDone": "La modification de votre abonnement est terminée.",
     "actionFailed": "L’opération n’a pas abouti. Réessayez.",
     "period": {
       "month": "Mensuel",
@@ -5929,7 +5944,8 @@
       "endedOn": "Votre abonnement {tier} s’est terminé le {date}",
       "prorateMonth": "Au prorata du prix mensuel, sur {days, plural, one {le # jour restant} many {les # de jours restants} other {les # jours restants}}",
       "prorateYear": "Au prorata du prix annuel, sur {days, plural, one {le # jour restant} many {les # de jours restants} other {les # jours restants}}",
-      "noAutoCharge": "L’abonnement s’achète en une seule fois et n’est jamais débité de nouveau automatiquement."
+      "noAutoCharge": "L’abonnement s’achète en une seule fois et n’est jamais débité de nouveau automatiquement.",
+      "refundRule": "Une période d’abonnement commencée n’est pas remboursée."
     },
     "taxIncludedNote": "Prix toutes taxes comprises.",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "Acheter {tier}",
       "month": "Un mois",
       "year": "Un an",
-      "renewLine": "Prolonge l’abonnement à partir de sa date de fin actuelle ; la nouvelle date de fin est le {date}.",
-      "buyLine": "Commence maintenant et se termine le {date}.",
+      "taxIncluded": "{amount} (taxes comprises)",
+      "difference": "Différence",
+      "endsOn": "Se termine le",
+      "unchanged": "{date} (inchangée)",
+      "renewNote": "Prolonge l’abonnement à partir de sa date de fin actuelle.",
       "noAutoCharge": "Il n’est jamais débité de nouveau automatiquement.",
-      "upgradeLine": "Commence maintenant ; la date de fin reste le {date}.",
-      "upgradeAmountMonth": "Vous payez la différence pour le reste de la période, soit {amount}, au prorata du prix mensuel.",
-      "upgradeAmountYear": "Vous payez la différence pour le reste de la période, soit {amount}, au prorata du prix annuel.",
-      "upgradeUnquotedMonth": "Vous payez la différence pour le reste de la période, au prorata du prix mensuel.",
-      "upgradeUnquotedYear": "Vous payez la différence pour le reste de la période, au prorata du prix annuel.",
+      "upgradeNoteMonth": "La différence pour le reste de la période, au prorata du prix mensuel.",
+      "upgradeNoteYear": "La différence pour le reste de la période, au prorata du prix annuel.",
       "consent": "Je demande que l’abonnement commence maintenant ; **une période d’abonnement commencée n’est pas remboursée**.",
       "pay": "Payer {amount}",
       "payUnquoted": "Payer"
+    },
+    "refundRule": "Vous pouvez annuler à tout moment et vous ne serez plus débité ; une période de facturation déjà commencée n’est pas remboursée.",
+    "confirm": {
+      "switchToYearly": "Passer à l’annuel",
+      "membership": "Abonnement",
+      "change": "{from} → {to}",
+      "price": "Prix",
+      "firstPrice": {
+        "month": "Premier mois",
+        "year": "Première année"
+      },
+      "discounted": "{amount} ({percent} % de réduction)",
+      "then": {
+        "month": "Chaque mois suivant",
+        "year": "Chaque année suivante"
+      },
+      "dueToday": "Débité aujourd’hui",
+      "tax": "Dont taxes",
+      "difference": "Différence et taxes",
+      "balanceUsed": "Solde du compte utilisé",
+      "carriedOver": "Non débité la dernière fois",
+      "nextBill": "Ajouté à votre prochaine facture",
+      "nextCharge": "Prochain débit",
+      "tierNote": "Aujourd’hui, seule la différence pour le reste de cette période est débitée sur votre moyen de paiement enregistré.",
+      "periodNote": "La fraction non utilisée de ce mois est déjà déduite. Le montant est débité sur votre moyen de paiement enregistré.",
+      "resumesNote": "Vous aviez programmé la fin de votre abonnement. Une fois le paiement effectué, il se renouvellera de nouveau automatiquement.",
+      "resumesUnchargedNote": "Vous aviez programmé la fin de votre abonnement. Une fois que vous aurez confirmé, il se renouvellera de nouveau automatiquement.",
+      "belowMinimumNote": "Le montant dû est inférieur au minimum que nous pouvons débiter : rien n’est débité aujourd’hui et {amount} sont ajoutés à votre prochaine facture.",
+      "pay": "Confirmer et payer {amount}",
+      "confirmUpgrade": "Confirmer le changement de forfait",
+      "confirmYearly": "Confirmer le passage à l’annuel",
+      "quoteFailed": "Nous n’avons pas pu calculer le montant débité aujourd’hui. Réessayez.",
+      "retry": "Réessayer"
     }
   },
   "promoter": {
