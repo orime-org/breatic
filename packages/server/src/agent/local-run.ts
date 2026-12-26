@@ -389,9 +389,9 @@ function fitted(role: string, text: readonly string[], room: number): string {
 
 /**
  * What was said before a turn, for a program that has no session holding it.
- * What the user asked for goes in first, the newest of it in up to half the
- * room, then the replies, then the rest of the user's. What does not fit
- * between two that do is named, so no message looks unanswered.
+ * What the user asked for goes in first, the newest of it first, in all the
+ * room the replies leave and at least half of it; then the replies. What does
+ * not fit between two that do is named, so no message looks unanswered.
  * @param conversationId - The conversation.
  * @param turnIndex - The turn.
  * @returns The text, oldest first.
@@ -402,10 +402,11 @@ async function historyBefore(conversationId: string, turnIndex: number): Promise
   const said = messages.flatMap(saidIn);
   const lines = new Map<(typeof said)[number], string>();
   let left = getAgentConfig().local_history_max_chars;
-  for (const [who, share] of [["user", left / 2], ["assistant", left], ["user", left]] as const) {
+  const replies = said.reduce((sum, one) => sum + (one.role === "user" ? 0 : one.text.length + CUT_ROOM), 0);
+  for (const [who, share] of [["user", Math.max(left / 2, left - replies)], ["assistant", left]] as const) {
     let room = Math.min(left, share);
     for (const one of said.toReversed()) {
-      if (one.role !== who || lines.has(one) || room <= CUT_ROOM) continue;
+      if (one.role !== who || room <= CUT_ROOM) continue;
       const line = fitted(who, one.text, Math.floor(room - CUT_ROOM));
       lines.set(one, line);
       room -= line.length + CUT_ROOM;

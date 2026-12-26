@@ -203,6 +203,22 @@ describe("moving an Agent to the computer in front of the user", () => {
     expect(history!.length).toBeLessThan(16_100);
   });
 
+  it.each([
+    ["one very long message", [14_000]],
+    ["several long messages", [4_900, 4_900, 4_900]],
+  ])("gives it %s of the user's whole when everything fits", async (_what, lengths) => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    for (const length of lengths) {
+      await send(app, who, { message: "x".repeat(length) });
+      const run = await started(app, who);
+      await frames(app, who.cookie, run.runId, 1, prose("a", "Read."));
+      await finish(app, who.cookie, run.runId);
+    }
+    await send(app, who, { message: "go on" });
+    const { history } = await started(app, who);
+    expect(history).toBe(lengths.map((length) => `user: ${"x".repeat(length)}\n\nassistant: Read.`).join("\n\n"));
+  });
+
   it("gives it what was asked before a very long message too, and says what is left out between", async () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     const turns = [["the hero is Mei", "Noted."], ["look at this", "Read. ".repeat(3500)], [`the script: ${"She walks on. ".repeat(900)}`, "I read it all."]] as const;
