@@ -195,10 +195,12 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
   }
 
   /**
-   * At rest: the frame is painted at its full size.
+   * At rest, paused or at a seek's end: the frame is painted at its full size. A frame callback is best-effort, and one
+   * lost at a seek's end would leave the frame before it standing, as nothing is drawn after it.
    * @throws {never} Never.
    */
   function rested(): void {
+    if (!element.paused) return;
     halvings = 0;
     pace = null;
     taken = null;
@@ -209,6 +211,7 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
   element.addEventListener('play', played);
   element.addEventListener('pause', rested);
   element.addEventListener('seeking', restartPace);
+  element.addEventListener('seeked', rested);
   document.addEventListener('visibilitychange', restartPace);
 
   return {
@@ -224,6 +227,7 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
       element.removeEventListener('play', played);
       element.removeEventListener('pause', rested);
       element.removeEventListener('seeking', restartPace);
+      element.removeEventListener('seeked', rested);
       document.removeEventListener('visibilitychange', restartPace);
       if (pending !== null) cancelAnimationFrame(pending);
       releasePreviewBackend();

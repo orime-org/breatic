@@ -244,6 +244,20 @@ describe('while paused', () => {
     expect(frames.size).toBe(0);
   });
 
+  it('reads the frame a seek ends on even when no draw was reported for it, and leaves a playing one to its next frame', async () => {
+    const { element, play, draw } = await mount(WARM);
+    drawing.holdVideoFrame.mockClear();
+    act(() => { element.dispatchEvent(new Event('seeked')); });
+    flush();
+    expect(drawing.holdVideoFrame).toHaveBeenCalledTimes(1);
+    play();
+    draw(2);
+    drawing.holdVideoFrame.mockClear();
+    act(() => { element.dispatchEvent(new Event('seeked')); });
+    flush();
+    expect(drawing.holdVideoFrame).not.toHaveBeenCalled();
+  });
+
   it('reads the frame again at the new size when the canvas zooms', async () => {
     const { repaint } = await mount(WARM);
     act(() => setZoom(0.5));
