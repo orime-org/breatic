@@ -204,6 +204,17 @@ describe('what it paints', () => {
     expect(asked()).toEqual({ width: 1920, height: 1080 });
   });
 
+  // The playback file of an odd-sized video carries a black column or row that makes its sides even.
+  it('takes only the picture out of a playback file padded to even sides', async () => {
+    const source = sourceOf(641, 361);
+    Object.assign(source.presentation.playback, { displayRect: { x: 0, y: 0, width: 641, height: 361 } });
+    await mount(WARM, playerOf(642, 362), source);
+    expect(drawing.holdVideoFrame.mock.calls[0]![2]).toMatchObject({ width: 641, height: 361 });
+    act(() => setZoom(9));
+    flush();
+    expect(asked()).toMatchObject({ width: 641, height: 361 });
+  });
+
   it('stretches the canvas over the source pixels it spans past the video’s edge', async () => {
     drawing.holdVideoFrame.mockReturnValue({ size: { width: 501, height: 376 }, frame: { width: 1002, height: 752 } });
     await mount(WARM, playerOf(1001, 751), sourceOf(1001, 751));
@@ -355,6 +366,20 @@ describe('while playing', () => {
     for (let i = 0; i < 5; i++) second(player, i * 1.2, 5);
     player.draw(9);
     expect(asked().height).toBe(270);
+  });
+
+  it('stays at 270 on the short side when the canvas zooms out after a halving, and at the size on screen below that', async () => {
+    const player = playerOf();
+    await mount(WARM, player, sourceOf(1920, 1080, 25));
+    act(() => setZoom(3));
+    player.play();
+    for (let i = 0; i < 5; i++) second(player, i * 1.2, 5);
+    act(() => setZoom(1));
+    player.draw(9);
+    expect(asked().height).toBe(270);
+    act(() => setZoom(0.5));
+    player.draw(9.04);
+    expect(asked().height).toBe(180);
   });
 
   it.each([

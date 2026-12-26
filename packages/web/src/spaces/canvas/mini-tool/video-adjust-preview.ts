@@ -26,7 +26,7 @@ const PACE_WINDOW_MS = 1000;
 const PACE_FLOOR = 0.8;
 /** The most frames a second a preview is held to. */
 const PACE_MAX_FPS = 60;
-/** The preview's short side is halved no further than this. */
+/** Keeping up takes the preview's short side no further down than this. */
 const MIN_SHORT_SIDE = 270;
 
 /** A size in pixels. */
@@ -104,10 +104,13 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
    * @throws {Error} When there is no WebGL to filter it with.
    */
   function take(mediaTime: number): void {
-    const own =
-      surface instanceof HTMLVideoElement ? { width: surface.videoWidth, height: surface.videoHeight } : { width: surface.width, height: surface.height };
+    // The playback file of an odd-sized video is padded to even sides, and its surface holds the padding.
+    const own = (playback.kind === 'native' ? playback.displayRect : null)
+      ?? (surface instanceof HTMLVideoElement ? { width: surface.videoWidth, height: surface.videoHeight } : { width: surface.width, height: surface.height });
     const most = source.manifest?.colorRect.width ?? own.width;
-    const width = Math.max(1, Math.min(box.clientWidth * zoom * (window.devicePixelRatio || 1), most) / 2 ** halvings);
+    const onScreen = Math.max(1, Math.min(box.clientWidth * zoom * (window.devicePixelRatio || 1), most));
+    const least = (MIN_SHORT_SIDE * display.width) / Math.min(display.width, display.height);
+    const width = Math.min(onScreen, Math.max(onScreen / 2 ** halvings, least));
     const asked = { width, height: (width * display.height) / display.width };
     taken = { preview: holdVideoFrame(runtime, surface, own, video.size, asked, held), seed: grainSeedOf(Math.round(mediaTime * fps)) };
   }

@@ -141,7 +141,7 @@ describe('previewSourceOf', () => {
     const el = picture(2048, 64);
     const copy = previewSourceOf(el, { size: { width: 512, height: 16 }, frame: { width: 2048, height: 64 } }) as HTMLCanvasElement;
     expect([copy.width, copy.height]).toEqual([512, 16]);
-    expect(drawImage).toHaveBeenCalledWith(el, 0, 0, 512, 16);
+    expect(drawImage).toHaveBeenCalledWith(el, 0, 0, 2048, 64, 0, 0, 512, 16);
     expect(context).toMatchObject({ imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
   });
 
@@ -170,7 +170,7 @@ describe('previewSourceOf', () => {
     previewSourceOf(el, { size: { width: 513, height: 16 }, frame: { width: 2052, height: 64 } });
     expect(drawImage.mock.calls).toEqual([
       [el, 2048, 0, 1, 64, 512, 0, 1, 16],
-      [el, 0, 0, (2049 * 513) / 2052, 16],
+      [el, 0, 0, 2049, 64, 0, 0, (2049 * 513) / 2052, 16],
     ]);
   });
 
@@ -183,7 +183,7 @@ describe('previewSourceOf', () => {
       [el, 2048, 64, 1, 1, 512, 16, 1, 1],
       [el, 2048, 0, 1, 65, 512, 0, 1, 16.25],
       [el, 0, 64, 2049, 1, 0, 16, 512.25, 1],
-      [el, 0, 0, 512.25, 16.25],
+      [el, 0, 0, 2049, 65, 0, 0, 512.25, 16.25],
     ]);
   });
 });
@@ -609,7 +609,7 @@ describe('a video frame', () => {
     expect(preview).toEqual({ size: { width: 960, height: 540 }, frame: display });
     expect([held.width, held.height]).toEqual([960, 540]);
     expect(clearRect).toHaveBeenCalledWith(0, 0, 960, 540);
-    expect(drawImage.mock.calls).toEqual([[surface, 0, 0, 960, 540]]);
+    expect(drawImage.mock.calls).toEqual([[surface, 0, 0, 1920, 1080, 0, 0, 960, 540]]);
   });
 
   it('copies every frame anew', async () => {

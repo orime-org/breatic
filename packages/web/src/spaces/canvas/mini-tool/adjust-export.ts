@@ -155,7 +155,7 @@ export function previewSourceOf(el: CropSourceEl, preview: PreviewFrame): CropSo
  * standing in for the pixels past its edge.
  * @param context - The copy's context.
  * @param el - The picture as it is held.
- * @param own - The pixels it holds.
+ * @param own - The pixels of it the picture takes, from its corner; a padded playback file holds more.
  * @param natural - The picture's size, which a video's playback file may hold in fewer pixels.
  * @param preview - Where the preview draws.
  * @param preview.size - The copy's size.
@@ -176,7 +176,7 @@ function paintPreview(context: CanvasRenderingContext2D, el: CanvasImageSource, 
   }
   if (fromX < size.width) context.drawImage(el, own.width - 1, 0, 1, own.height, fromX, 0, size.width - fromX, bottom);
   if (fromY < size.height) context.drawImage(el, 0, own.height - 1, own.width, 1, 0, fromY, right, size.height - fromY);
-  context.drawImage(el, 0, 0, right, bottom);
+  context.drawImage(el, 0, 0, own.width, own.height, 0, 0, right, bottom);
 }
 
 /**
@@ -260,7 +260,7 @@ export interface AdjustVideo {
  * buffer drops once shown, so the sliders filter it again while paused.
  * @param runtime - Fabric and the filters.
  * @param surface - The player's picture, readable now.
- * @param own - The pixels it holds.
+ * @param own - The pixels of it the picture takes, from its corner; a padded playback file holds more.
  * @param natural - The video's size.
  * @param asked - The size it is shown at.
  * @param held - The copy, resized to the size drawn.
