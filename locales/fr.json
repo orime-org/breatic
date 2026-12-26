@@ -784,7 +784,13 @@
         "program": "S’exécute avec {name}",
         "noProgram": "Aucun programme n’est choisi pour l’exécuter",
         "choose": "Choisir",
-        "change": "Changer"
+        "change": "Changer",
+        "folderToMake": "Ce dossier est créé avec l’agent, qui peut lire et modifier tout ce qu’il contient.",
+        "folderUse": "L’agent peut lire et modifier tout ce que contient ce dossier.",
+        "folderShared": "Tous les agents locaux de ce projet le partagent. Vous pouvez en changer en haut de leur chat.",
+        "folderMissing": "Ce dossier est introuvable. Il a peut-être été déplacé ou supprimé. Choisissez-le à nouveau pour créer l’agent.",
+        "folderFailed": "Le dossier du projet n’a pas pu être créé. Choisissez un autre dossier et réessayez.",
+        "chooseFolder": "Choisir un dossier"
       },
       "role": {
         "general": "Généraliste",

@@ -784,7 +784,13 @@
         "program": "Läuft mit {name}",
         "noProgram": "Es ist noch kein Programm ausgewählt",
         "choose": "Auswählen",
-        "change": "Ändern"
+        "change": "Ändern",
+        "folderToMake": "Dieser Ordner wird mit dem Agenten erstellt; er kann alles darin lesen und schreiben.",
+        "folderUse": "Der Agent kann alles in diesem Ordner lesen und schreiben.",
+        "folderShared": "Alle lokalen Agenten dieses Projekts nutzen ihn gemeinsam. Ändern kannst du ihn oben in ihrem Chat.",
+        "folderMissing": "Dieser Ordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht. Wähle ihn neu aus, um den Agenten zu erstellen.",
+        "folderFailed": "Der Projektordner konnte nicht erstellt werden. Wähle einen anderen Ordner und versuche es erneut.",
+        "chooseFolder": "Ordner auswählen"
       },
       "role": {
         "general": "Allgemein",

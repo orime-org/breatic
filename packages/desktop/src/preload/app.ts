@@ -43,6 +43,7 @@ const localAgents: DesktopLocalAgents = {
   choose: (id) => ipcRenderer.invoke("local-agents:choose", id),
   onChanged: (listener) => on("local-agents:changed", (program) => listener(program as string | undefined)),
   folder: (project) => ipcRenderer.invoke("local-agents:folder", project),
+  makeFolder: (project) => ipcRenderer.invoke("local-agents:make-folder", project),
   openFolder: (project) => ipcRenderer.invoke("local-agents:open-folder", project),
   chooseFolder: (project) => ipcRenderer.invoke("local-agents:choose-folder", project),
   giveFiles: async (project, files) => {

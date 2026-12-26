@@ -33,23 +33,20 @@ function safeName(name: string, most = MOST): string {
 }
 
 /**
- * Make the folder a Project gets by itself: under the app's name in the user's
- * home folder, with a number when the name is taken.
+ * The folder a Project gets by itself: under the app's name in the user's
+ * home folder, with a number when the name is taken. It is not made yet.
  * @param home - The home folder.
  * @param productName - The app's name.
  * @param projectName - The Project's name.
  * @param taken - Whether a path is another Project's folder, which may be missing for now.
  * @returns The folder.
  */
-export function makeDefaultFolder(home: string, productName: string, projectName: string, taken: (path: string) => boolean = () => false): string {
+export function defaultFolder(home: string, productName: string, projectName: string, taken: (path: string) => boolean = () => false): string {
   const parent = join(home, safeName(productName));
-  mkdirSync(parent, { recursive: true });
   const name = safeName(projectName);
   for (let n = 1; ; n++) {
     const path = join(parent, n === 1 ? name : `${name} ${n}`);
-    if (existsSync(path) || taken(path)) continue;
-    mkdirSync(path);
-    return path;
+    if (!existsSync(path) && !taken(path)) return path;
   }
 }
 

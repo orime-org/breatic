@@ -22,10 +22,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popo
 import type { AgentPatch, ConversationOnTheWire } from '@web/data/api/chat';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
+import { useCurrentUserStore } from '@web/stores';
 import { conversationRuntime, useStartingNew } from '@web/stores/conversation-runtime';
 import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
-import { useChosenProgram, useThisComputer } from '@web/features/local-agents/local-agents-query';
+import { getLocalAgents, useChosenProgram, useProjectFolder, useThisComputer } from '@web/features/local-agents/local-agents-query';
 import { AgentHomePicker } from '@web/pages/project/chrome/agent-rail/AgentHomePicker';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
 import { AvatarPicker, randomEmoji } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
@@ -36,6 +37,7 @@ type DraftAvatar = { kind: 'default' } | { kind: 'emoji'; emoji: string } | { ki
 
 interface AgentDialogProps {
   projectId: string;
+  projectName: string;
   /** The Agent being edited; absent to create one. */
   editing?: ConversationOnTheWire;
   /** The colour the default avatar is previewed on. */
@@ -55,12 +57,13 @@ interface AgentDialogProps {
  * once. Emoji and the default avatar are sent with the create or the save.
  * @param root0 - The component props.
  * @param root0.projectId - The Project the Agent is in.
+ * @param root0.projectName - Its name.
  * @param root0.editing - The Agent being edited, if any.
  * @param root0.color - The default avatar's colour.
  * @param root0.onClose - Called when the dialog closes.
  * @returns The dialog.
  */
-export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogProps): React.JSX.Element {
+export function AgentDialog({ projectId, projectName, editing, color, onClose }: AgentDialogProps): React.JSX.Element {
   const t = useTranslation();
   const [name, setName] = React.useState(editing?.title ?? '');
   const role = useRoleDraft(editing?.role);
@@ -73,8 +76,11 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const computer = useThisComputer().data;
   const program = useChosenProgram().data;
-  // A local Agent is made in the client, once a program is there to run it.
-  const homeless = local && (computer === undefined || !program);
+  const userId = useCurrentUserStore((s) => s.user?.id) ?? '';
+  const project = React.useMemo(() => ({ userId, projectId, name: projectName }), [userId, projectId, projectName]);
+  const folderMissing = useProjectFolder(project).data?.missing === true;
+  // A local Agent is made in the client, once a program is there to run it and its folder is where it was.
+  const homeless = local && (computer === undefined || !program || folderMissing);
   const filePicker = React.useRef<AvatarFilePickerHandle>(null);
 
   // A held picture is previewed from an object URL, let go when it changes.
@@ -135,6 +141,14 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
       return;
     }
     if (!editing) {
+      if (local) {
+        try {
+          await getLocalAgents()!.makeFolder(project);
+        } catch {
+          toast.error(t('chat.agent.home.folderFailed'));
+          return;
+        }
+      }
       const made = await conversationRuntime.startNew(projectId, {
         ...(title !== '' && { title }),
         ...(chosen !== null && { role: chosen }),
@@ -226,7 +240,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
                 />
               </div>
             </div>
-            {editing ? null : <AgentHomePicker local={local} onChange={setLocal} onSettings={() => setSettingsOpen(true)} />}
+            {editing ? null : <AgentHomePicker local={local} project={project} onChange={setLocal} onSettings={() => setSettingsOpen(true)} />}
             <div className='flex flex-col gap-1.5'>
               <Label>{t('chat.agent.dialog.role')}</Label>
               <AgentRoleEditor draft={role} />

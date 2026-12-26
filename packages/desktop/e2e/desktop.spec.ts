@@ -752,12 +752,15 @@ test("a local Agent works in the Project with the program on this computer, and 
 
     await page.getByTestId("rail-new").click({ timeout: 60_000 });
     await page.getByTestId("home-local").click();
-    await page.getByRole("button", { name: "Choose" }).click();
+    await page.getByRole("button", { name: "Choose", exact: true }).click();
     const program = page.getByTestId("local-program-claude");
     await program.getByRole("button", { name: "Use" }).click();
     await expect(program.getByText("In use")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("home-folder")).toContainText(`Breatic/${project}`);
+    expect(existsSync(folder)).toBe(false);
     await page.getByTestId("dialog-submit").click();
+    await expect.poll(() => existsSync(folder)).toBe(true);
 
     await page.getByTestId("chat-composer-box").fill("Make a Space for the night scenes");
     await page.getByTestId("chat-composer-send").click();

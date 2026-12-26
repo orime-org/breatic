@@ -943,8 +943,12 @@ export function renderProductGuide(): string {
       "Codex, so it also writes code and uses files there. Its thinking runs on the user's account with that program and " +
       "takes no credits; what it generates, and the videos and sounds it watches or listens to, take credits as usual. A " +
       "local Agent can only be made in the desktop app; in a browser the choice shows " +
-      `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. Its avatar carries a ` +
-      "small laptop.",
+      `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. In the desktop app the ` +
+      `dialog also names the ${quoted(t("chat.local.folder"))} on this computer, where the project's local Agents work: a ` +
+      "new folder made along with the Agent, or one of the user's own picked there with " +
+      `${quoted(t("chat.agent.home.chooseFolder"))}. Once the project has a local Agent on the computer, the dialog only ` +
+      "names the folder, since they all share it. When it was moved or deleted, it has to be picked again before an Agent " +
+      "can be made. A local Agent's avatar carries a small laptop.",
     "One program runs every local Agent on a computer. It is chosen under " +
       `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
       `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
@@ -957,7 +961,7 @@ export function renderProductGuide(): string {
       "every Agent's messages.",
     "The line at the top of a local Agent's chat names the computer it runs on and its program, and says " +
       `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +
-      "project's folder, made by itself for each project: click it for " +
+      "project's folder: click it for " +
       `${quoted(t("chat.local.openFolder"))} and ${quoted(t("chat.local.changeFolder"))}. The Agent reads and writes ` +
       "freely inside that folder. Files outside it are out of its reach until the user gives them: the plus sign of the " +
       "message box copies them into the folder. Some programs ask instead, for a file outside the folder or a command: a card above the message box says " +

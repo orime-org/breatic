@@ -784,7 +784,13 @@
         "program": "由 {name} 运行",
         "noProgram": "还没选用哪个程序运行",
         "choose": "去选择",
-        "change": "更换"
+        "change": "更换",
+        "folderToMake": "创建时会新建这个文件夹，它能读写里面的所有文件。",
+        "folderUse": "它能读写这个文件夹里的所有文件。",
+        "folderShared": "这个项目的本地智能体共用它，可以在聊天面板上更换。",
+        "folderMissing": "找不到这个文件夹，可能已被移走或删除。重新选好才能创建。",
+        "folderFailed": "项目文件夹没有建成，请换一个文件夹再试。",
+        "chooseFolder": "选择文件夹"
       },
       "role": {
         "general": "通用",

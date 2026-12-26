@@ -784,7 +784,13 @@
         "program": "{name} ile çalışır",
         "noProgram": "Çalıştıracak program seçilmedi",
         "choose": "Seç",
-        "change": "Değiştir"
+        "change": "Değiştir",
+        "folderToMake": "Bu klasör ajanla birlikte oluşturulur; ajan içindeki her şeyi okuyup yazabilir.",
+        "folderUse": "Ajan bu klasördeki her şeyi okuyup yazabilir.",
+        "folderShared": "Bu projenin tüm yerel ajanları bu klasörü ortak kullanır. Sohbetlerinin üst kısmından değiştirebilirsiniz.",
+        "folderMissing": "Bu klasör bulunamadı. Taşınmış veya silinmiş olabilir. Ajanı oluşturmak için klasörü yeniden seçin.",
+        "folderFailed": "Proje klasörü oluşturulamadı. Başka bir klasör seçip yeniden deneyin.",
+        "chooseFolder": "Klasör seç"
       },
       "role": {
         "general": "Genel",

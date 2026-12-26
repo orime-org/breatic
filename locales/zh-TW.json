@@ -784,7 +784,13 @@
         "program": "由 {name} 執行",
         "noProgram": "還沒選擇執行它的程式",
         "choose": "選擇",
-        "change": "更換"
+        "change": "更換",
+        "folderToMake": "建立時會新增這個資料夾，它能讀寫裡面的所有檔案。",
+        "folderUse": "它能讀寫這個資料夾裡的所有檔案。",
+        "folderShared": "這個專案的本機智能體共用它，可以在聊天面板上更換。",
+        "folderMissing": "找不到這個資料夾，可能已被移走或刪除。重新選好才能建立。",
+        "folderFailed": "專案資料夾沒有建成，請換一個資料夾再試。",
+        "chooseFolder": "選擇資料夾"
       },
       "role": {
         "general": "通用",

@@ -99,7 +99,7 @@ export function AgentColumn({ projectId, projectName, activeSpace, spaces }: Age
           the mouse and nothing else: Tab still walks into the header beneath
           it. */}
       <div className='flex min-w-0 flex-1' inert={unreachable}>
-        <AgentRail projectId={projectId} />
+        <AgentRail projectId={projectId} projectName={projectName} />
         <div className='flex min-w-0 flex-1 flex-col'>
           <AgentColHeader
             projectId={projectId}

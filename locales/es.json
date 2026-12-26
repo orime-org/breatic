@@ -784,7 +784,13 @@
         "program": "Se ejecuta con {name}",
         "noProgram": "No se ha elegido ningún programa para ejecutarlo",
         "choose": "Elegir",
-        "change": "Cambiar"
+        "change": "Cambiar",
+        "folderToMake": "Esta carpeta se crea junto con el agente, que puede leer y escribir todo lo que contiene.",
+        "folderUse": "El agente puede leer y escribir todo lo que contiene esta carpeta.",
+        "folderShared": "Todos los agentes locales de este proyecto la comparten. Puedes cambiarla en la parte superior de su chat.",
+        "folderMissing": "No se encuentra esta carpeta. Puede que se haya movido o eliminado. Vuelve a elegirla para crear el agente.",
+        "folderFailed": "No se pudo crear la carpeta del proyecto. Elige otra carpeta e inténtalo de nuevo.",
+        "chooseFolder": "Elegir carpeta"
       },
       "role": {
         "general": "General",

@@ -7,7 +7,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyFolder, fileInside, isInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
+import { defaultFolder, emptyFolder, fileInside, isInside, isUsableFolder, takeFile } from "@desktop/main/local-agents/folders.js";
 
 let base = "";
 let project = "";
@@ -22,19 +22,21 @@ afterEach(() => rmSync(base, { recursive: true, force: true }));
 
 describe("the folder a Project gets by itself", () => {
   it("lies in the home folder under the app's name and carries the Project's name", () => {
-    expect(makeDefaultFolder(base, "Partner", "My film")).toBe(join(base, "Partner", "My film"));
-    expect(readdirSync(join(base, "Partner"))).toEqual(["My film"]);
+    expect(defaultFolder(base, "Partner", "My film")).toBe(join(base, "Partner", "My film"));
+    expect(existsSync(join(base, "Partner"))).toBe(false);
   });
 
   it("gets a number when another folder has the name", () => {
-    makeDefaultFolder(base, "Partner", "My film");
-    expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 2");
-    expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 3");
+    for (const name of ["My film", "My film 2", "My film 3"]) {
+      const folder = defaultFolder(base, "Partner", "My film");
+      expect(basename(folder)).toBe(name);
+      mkdirSync(folder, { recursive: true });
+    }
   });
 
   it("gets a number when another Project's folder had the name, though it is missing", () => {
     const taken = (path: string): boolean => path === join(base, "Partner", "My film");
-    expect(basename(makeDefaultFolder(base, "Partner", "My film", taken))).toBe("My film 2");
+    expect(basename(defaultFolder(base, "Partner", "My film", taken))).toBe("My film 2");
   });
 
   it.each([
@@ -47,7 +49,7 @@ describe("the folder a Project gets by itself", () => {
     ["\u98de\u5929\u732b", "\u98de\u5929\u732b"],
     ["x".repeat(300), "x".repeat(60)],
   ])("turns the name %j into one every system takes", (name, folder) => {
-    const made = makeDefaultFolder(base, "Partner", name);
+    const made = defaultFolder(base, "Partner", name);
     expect(basename(made)).toBe(folder);
     expect(parse(made).dir).toBe(join(base, "Partner"));
   });

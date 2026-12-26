@@ -75,6 +75,17 @@ export type DesktopProgramState =
   /** `step` is what to try again, `method` the way to sign in that was picked. */
   | { state: "failed"; said: string; step: "install" | "sign_in"; method?: string };
 
+/** Where the local Agents of a Project work on this computer. */
+export interface DesktopProjectFolder {
+  path: string;
+  /** The path as the user reads it, their home folder written short. */
+  shown: string;
+  /** It was moved or deleted since. */
+  missing: boolean;
+  /** False while the Project has none: `path` is where it will be made. */
+  made: boolean;
+}
+
 /** A Project of the signed-in user, whose folder this computer keeps. */
 export interface DesktopProject {
   userId: string;
@@ -95,8 +106,10 @@ export interface DesktopLocalAgents {
   choose(id: string): Promise<void>;
   /** Hear that any of the above changed, with the program when it is how one stands; returns the unsubscribe. */
   onChanged(listener: (program?: string) => void): () => void;
-  /** A Project's folder; null before its first work. */
-  folder(project: DesktopProject): Promise<{ path: string; missing: boolean } | null>;
+  /** A Project's folder. */
+  folder(project: DesktopProject): Promise<DesktopProjectFolder>;
+  /** Make the folder the Project gets by itself; one that has a folder keeps it. */
+  makeFolder(project: DesktopProject): Promise<void>;
   /** Show the folder, made now when there is none yet; false when it is missing. */
   openFolder(project: DesktopProject): Promise<boolean>;
   /** Have the user pick the folder in the system's dialog. */

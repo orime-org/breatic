@@ -4,7 +4,7 @@
 /** A desktop client's local Agents for unit tests (inner#2487): this computer, its programs and folders, held in memory. */
 
 import { vi, type Mock } from 'vitest';
-import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState } from '@breatic/shared';
+import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState, DesktopProjectFolder } from '@breatic/shared';
 
 /** The computer the client under test runs on. */
 export const THIS_COMPUTER = { id: '6b0f2c1e-6a3e-4a55-9b6e-0f6f0b0f6a01', name: 'Studio Mac' };
@@ -17,7 +17,7 @@ export interface FakeLocalAgents {
   /** The chosen program. */
   chosen: { id: string; name: string } | null;
   /** The Project's folder. */
-  folder: { path: string; missing: boolean } | null;
+  folder: DesktopProjectFolder;
   /** Change something and tell the page, as the client does. */
   change(program?: string, state?: DesktopProgramState): void;
 }
@@ -40,7 +40,7 @@ export function installLocalAgents(): FakeLocalAgents {
   const fake: FakeLocalAgents = {
     states: new Map<string, DesktopProgramState>([['claude', { state: 'ready' }]]),
     chosen: null,
-    folder: null,
+    folder: { path: '/Users/mei/Breatic/Film', shown: '~/Breatic/Film', missing: false, made: false },
     change: (program, state) => {
       if (program !== undefined && state !== undefined) fake.states.set(program, state);
       for (const listener of listeners) listener(program);
@@ -62,6 +62,10 @@ export function installLocalAgents(): FakeLocalAgents {
       }),
       folder: vi.fn(async () => fake.folder),
       openFolder: vi.fn(async () => true),
+      makeFolder: vi.fn(async () => {
+        fake.folder = { ...fake.folder, made: true };
+        fake.change();
+      }),
       chooseFolder: vi.fn(async () => 'chosen' as const),
       giveFiles: vi.fn(async (_project, files: File[]) => files.map((file) => `assets/originals/${file.name}`)),
       signedIn: vi.fn(async () => undefined),

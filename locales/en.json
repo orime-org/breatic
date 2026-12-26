@@ -784,7 +784,13 @@
         "program": "Runs with {name}",
         "noProgram": "No program is chosen to run it",
         "choose": "Choose",
-        "change": "Change"
+        "change": "Change",
+        "folderToMake": "This folder is made with the Agent, which can read and write everything in it.",
+        "folderUse": "The Agent can read and write everything in this folder.",
+        "folderShared": "All local Agents of this Project share it. You can change it over their chat.",
+        "folderMissing": "This folder is not there. It may have been moved or deleted. Choose it again to create the Agent.",
+        "folderFailed": "The project folder could not be made. Choose another folder and try again.",
+        "chooseFolder": "Choose a folder"
       },
       "role": {
         "general": "General",

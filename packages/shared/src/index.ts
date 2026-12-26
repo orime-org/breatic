@@ -396,6 +396,7 @@ export {
   type DesktopLocalAgents,
   type DesktopProgramState,
   type DesktopProject,
+  type DesktopProjectFolder,
   type LocalRunEvent,
   type LocalRunStart,
   type LocalToolKind,

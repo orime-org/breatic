@@ -54,11 +54,11 @@ async function giveToFolder(files: File[], project: DesktopProject): Promise<voi
   const agents = getLocalAgents()!;
   try {
     const paths = await agents.giveFiles(project, files);
-    const folder = (await agents.folder(project))?.path ?? '';
+    const folder = (await agents.folder(project)).path;
     items.forEach(({ id, name, type }, at) => {
       const path = paths[at] ?? '';
       // From the folder, where the program works: the rest of the path is this computer's business.
-      const file = folder !== '' && path.startsWith(folder) ? path.slice(folder.length + 1) : path;
+      const file = path.startsWith(folder) ? path.slice(folder.length + 1) : path;
       chatAttachments.settle(tray.conversationId, id, { id, name, type, data_snapshot: { file } }, tray.limits);
     });
   } catch {

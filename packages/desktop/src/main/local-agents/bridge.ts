@@ -8,14 +8,14 @@
  */
 
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, sep } from "node:path";
 import { z } from "zod";
 import { LOCAL_ASK_OPTIONS, type DesktopProject } from "@breatic/shared";
-import { fileInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
+import { defaultFolder, fileInside, isUsableFolder, takeFile } from "@desktop/main/local-agents/folders.js";
 import type { Programs } from "@desktop/main/local-agents/programs.js";
 import type { Runs } from "@desktop/main/local-agents/runs.js";
 import type { Store } from "@desktop/main/local-agents/store.js";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 
 /** What the handlers need of the client. */
 export interface BridgeDeps<E> {
@@ -69,7 +69,8 @@ const Start = z.object({
 export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName" | "changed">, project: DesktopProject): string {
   const kept = deps.store.folder(project);
   if (kept) return kept;
-  const folder = makeDefaultFolder(deps.home, deps.productName, project.name, deps.store.hasFolder);
+  const folder = defaultFolder(deps.home, deps.productName, project.name, deps.store.hasFolder);
+  mkdirSync(folder, { recursive: true });
   deps.store.setFolder(project, folder);
   deps.changed();
   return folder;
@@ -163,9 +164,13 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
       deps.changed();
     }),
     "local-agents:folder": page(z.tuple([Project]), (_event, project) => {
-      const path = store.folder(project);
-      return path && { path, missing: !existsSync(path) };
+      const kept = store.folder(project);
+      const path = kept ?? defaultFolder(deps.home, deps.productName, project.name, store.hasFolder);
+      // Windows has no short way to write the home folder.
+      const shown = process.platform !== "win32" && path.startsWith(deps.home + sep) ? `~${path.slice(deps.home.length)}` : path;
+      return { path, shown, missing: kept !== null && !existsSync(path), made: kept !== null };
     }),
+    "local-agents:make-folder": page(z.tuple([Project]), (_event, project) => void folderOf(deps, project)),
     "local-agents:open-folder": page(z.tuple([Project]), async (_event, project) => {
       const folder = folderOf(deps, project);
       return existsSync(folder) && (await deps.openPath(folder)) === "";

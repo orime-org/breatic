@@ -179,7 +179,7 @@ function renderRail(): ReturnType<typeof render> {
       <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
     </QueryClientProvider>
   );
-  return render(<AgentRail projectId={PROJECT} />, { wrapper });
+  return render(<AgentRail projectId={PROJECT} projectName='Film' />, { wrapper });
 }
 
 /** Render the rail and open this Project's chat. */

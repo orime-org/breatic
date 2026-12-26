@@ -129,7 +129,9 @@ describe("this computer", () => {
     expect(await app("chosen")).toBeNull();
     await app("choose", "claude");
     const path = join(home, "Partner", "Film");
-    expect(await app("folder", PROJECT)).toBeNull();
+    // Before there is one, where it would be made, and nothing is made by asking.
+    expect(await app("folder", PROJECT)).toEqual({ path, shown: process.platform === "win32" ? path : "~/Partner/Film", missing: false, made: false });
+    expect(existsSync(path)).toBe(false);
     changed.mockClear();
     expect(await app("open-folder", PROJECT)).toBe(true);
     expect(openPath).toHaveBeenCalledWith(path);
@@ -138,8 +140,18 @@ describe("this computer", () => {
     start();
     expect(await app("computer")).toEqual(computer);
     expect(await app("chosen")).toEqual({ id: "claude", name: "Claude Code" });
-    expect(await app("folder", PROJECT)).toEqual({ path, missing: false });
-    expect(await app("folder", { ...PROJECT, userId: "u2" })).toBeNull();
+    expect(await app("folder", PROJECT)).toMatchObject({ path, missing: false, made: true });
+    // The name is taken by then, so another user's is made beside it.
+    expect(await app("folder", { ...PROJECT, userId: "u2" })).toMatchObject({ path: `${path} 2`, made: false });
+  });
+
+  it("makes the folder it named when an Agent is made, and only when the Project has none", async () => {
+    const { path } = (await app("folder", PROJECT)) as { path: string };
+    await app("make-folder", PROJECT);
+    expect(existsSync(path)).toBe(true);
+    await app("make-folder", PROJECT);
+    expect(await app("folder", PROJECT)).toMatchObject({ path, made: true });
+    expect(existsSync(`${path} 2`)).toBe(false);
   });
 
   it("takes a folder the user picks, but not their home folder", async () => {
@@ -150,7 +162,7 @@ describe("this computer", () => {
     mkdirSync(picked);
     expect(await app("choose-folder", PROJECT)).toBe("chosen");
     rmSync(picked, { recursive: true });
-    expect(await app("folder", PROJECT)).toEqual({ path: picked, missing: true });
+    expect(await app("folder", PROJECT)).toMatchObject({ path: picked, missing: true, made: true });
     expect(await app("open-folder", PROJECT)).toBe(false);
   });
 

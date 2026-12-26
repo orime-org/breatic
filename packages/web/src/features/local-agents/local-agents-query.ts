@@ -9,7 +9,7 @@
 
 import * as React from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState, DesktopProject, LocalComputer } from '@breatic/shared';
+import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState, DesktopProject, DesktopProjectFolder, LocalComputer } from '@breatic/shared';
 
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
 
@@ -80,8 +80,8 @@ export function useChosenProgram(): UseQueryResult<{ id: string; name: string } 
 /**
  * A Project's folder on this computer.
  * @param project - The Project.
- * @returns The query; null before its first work.
+ * @returns The query.
  */
-export function useProjectFolder(project: DesktopProject): UseQueryResult<{ path: string; missing: boolean } | null> {
+export function useProjectFolder(project: DesktopProject): UseQueryResult<DesktopProjectFolder> {
   return useLocalRead(['folder', project.userId, project.projectId], (agents) => agents.folder(project));
 }

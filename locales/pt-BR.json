@@ -784,7 +784,13 @@
         "program": "Executado com {name}",
         "noProgram": "Nenhum programa foi escolhido para executá-lo",
         "choose": "Escolher",
-        "change": "Alterar"
+        "change": "Alterar",
+        "folderToMake": "Esta pasta é criada junto com o agente, que pode ler e gravar tudo o que há nela.",
+        "folderUse": "O agente pode ler e gravar tudo o que há nesta pasta.",
+        "folderShared": "Todos os agentes locais deste projeto a compartilham. Você pode alterá-la na parte superior do chat deles.",
+        "folderMissing": "Esta pasta não foi encontrada. Ela pode ter sido movida ou excluída. Escolha-a novamente para criar o agente.",
+        "folderFailed": "Não foi possível criar a pasta do projeto. Escolha outra pasta e tente novamente.",
+        "chooseFolder": "Escolher pasta"
       },
       "role": {
         "general": "Geral",

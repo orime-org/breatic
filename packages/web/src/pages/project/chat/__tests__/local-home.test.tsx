@@ -104,7 +104,7 @@ describe('files for an Agent that runs here', () => {
   });
 
   it('go into the project folder whatever they are, and are named from there', async () => {
-    agents.folder = { path: '/Users/me/Film', missing: false };
+    agents.folder = { path: '/Users/me/Film', shown: '~/Film', missing: false, made: true };
     vi.mocked(agents.bridge.giveFiles).mockResolvedValue(['/Users/me/Film/assets/originals/cut-1a2b.psd']);
     const { result } = renderHook(() => useAttachFiles('p1', PROJECT), { wrapper });
     expect(result.current.accept).toBe('');
@@ -122,7 +122,7 @@ describe('files for an Agent that runs here', () => {
 
   it('say that the folder is missing when that is why', async () => {
     const said = vi.spyOn(toast, 'error');
-    agents.folder = { path: '/Users/me/Film', missing: true };
+    agents.folder = { path: '/Users/me/Film', shown: '~/Film', missing: true, made: true };
     vi.mocked(agents.bridge.giveFiles).mockRejectedValue(new Error('the project folder is missing'));
     const { result } = renderHook(() => useAttachFiles('p1', PROJECT), { wrapper });
     act(() => result.current.attach([file]));

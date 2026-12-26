@@ -58,9 +58,10 @@ type DialogFor = { mode: 'create' } | { mode: 'edit'; id: string } | null;
  * scrolled into view.
  * @param root0 - The component props.
  * @param root0.projectId - The Project whose Agents these are.
+ * @param root0.projectName - Its name.
  * @returns The rail.
  */
-export function AgentRail({ projectId }: { projectId: string }): React.JSX.Element {
+export function AgentRail({ projectId, projectName }: { projectId: string; projectName: string }): React.JSX.Element {
   const t = useTranslation();
   const rows = useConversationRuntime((s) => s.listByProject[projectId]);
   const currentId = useConversationRuntime((s) => s.currentByProject[projectId]);
@@ -220,6 +221,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
         <AgentDialog
           key={dialog.mode === 'edit' ? dialog.id : 'create'}
           projectId={projectId}
+          projectName={projectName}
           editing={editing}
           color={nextColor}
           onClose={() => setDialog(null)}

@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe('when the templates could not be loaded', () => {
   it('says so in the box in place of the text', async () => {
-    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} color='teal' onClose={vi.fn()} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} projectName='Film' color='teal' onClose={vi.fn()} /></QueryClientProvider>);
 
     expect(await screen.findByTestId('role-load-failed')).toHaveTextContent(t('chat.agent.roleEditor.loadFailed'));
     expect(screen.queryByTestId('role-prompt')).toBeNull();
@@ -58,7 +58,7 @@ describe('when the templates could not be loaded', () => {
     const user = userEvent.setup();
     const startNew = vi.spyOn(conversationRuntime, 'startNew').mockResolvedValue(true);
     const onClose = vi.fn();
-    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} color='teal' onClose={onClose} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} projectName='Film' color='teal' onClose={onClose} /></QueryClientProvider>);
     await screen.findByTestId('role-load-failed');
 
     await user.click(screen.getByTestId('role-director'));
@@ -74,7 +74,7 @@ describe('when the templates could not be loaded', () => {
   it('creates an Agent left on General without a role, for the server to copy General', async () => {
     const user = userEvent.setup();
     const startNew = vi.spyOn(conversationRuntime, 'startNew').mockResolvedValue(true);
-    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} color='teal' onClose={vi.fn()} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} projectName='Film' color='teal' onClose={vi.fn()} /></QueryClientProvider>);
     await screen.findByTestId('role-load-failed');
 
     await user.click(screen.getByTestId('dialog-submit'));
@@ -93,7 +93,7 @@ describe('when the templates could not be loaded', () => {
     const editing = {
       id: 'c-1', title: 'Lan', role: OWN_ROLE, avatar: { kind: 'default' }, avatarColor: 'teal', uploadingAvatar: false,
     } as never;
-    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} editing={editing} color='teal' onClose={onClose} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} projectName='Film' editing={editing} color='teal' onClose={onClose} /></QueryClientProvider>);
 
     await user.click(screen.getByTestId('role-director'));
     await screen.findByTestId('role-load-failed');
@@ -110,7 +110,7 @@ describe('when the templates could not be loaded', () => {
 describe('while the templates load', () => {
   it('keeps every template from being picked', async () => {
     setLocale('ja');
-    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} color='teal' onClose={vi.fn()} /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><AgentDialog projectId={PROJECT} projectName='Film' color='teal' onClose={vi.fn()} /></QueryClientProvider>);
 
     const radios = within(screen.getByTestId('agent-dialog')).getAllByRole('radio').filter((radio) => radio.dataset.testid?.startsWith('role-'));
     expect(radios).toHaveLength(6);
