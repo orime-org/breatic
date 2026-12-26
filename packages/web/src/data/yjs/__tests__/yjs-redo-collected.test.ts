@@ -8,8 +8,13 @@
  * deleted subtree stays an `Item` with `ContentDeleted`, its children become `GC` structs, and the code after reads
  * fields neither has. `patches/yjs@13.6.33.patch` applies the two checks of yjs/yjs#818 to the parent chain, so the item
  * is skipped the way a remote conflict already is. Each case below threw before the patch, at the place its title names.
+ *
+ * The patch also adds `keepRestoredRemoteChanges` (inner#2487), which keeps a peer's value a conflict once an undo brought
+ * it back: yjs passes over it for having been restored, and the undo after that writes an older value over it. And an
+ * undo of words that came back joined with a peer's words behind them no longer takes those along.
  */
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -95,5 +100,51 @@ describe('undo over collected redone copies (inner#2321)', () => {
     expect(undoManager.undo()).not.toBeNull();
     expect(undoManager.undo()).toBeNull();
     expect(nodes.toJSON()).toEqual({ n2: { name: 'a' } });
+  });
+});
+
+describe('undo of words with a peer\'s behind them (inner#2487)', () => {
+  it('leaves the peer\'s where both came back together from an earlier undo', () => {
+    const doc = new Y.Doc();
+    const body = doc.getArray<Y.Text>('body');
+    const manager = new Y.UndoManager(body, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+    body.insert(0, [new Y.Text()]);
+    doc.transact(() => { body.get(0).insert(0, 'mine'); }, 'local');
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    peer.getArray<Y.Text>('body').get(0).insert(4, ' theirs');
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer), 'remote');
+    doc.transact(() => { body.delete(0); }, 'local');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('mine theirs');
+    manager.undo();
+    expect(body.get(0).toString()).toBe(' theirs');
+  });
+});
+
+describe('undo over a peer\'s value (inner#2487)', () => {
+  it('never changes a field that holds one, however it came back', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('own', 'own', 'unset', 'peer', 'undo', 'undo', 'redo'), { maxLength: 16 }), (steps) => {
+      const doc = new Y.Doc();
+      const map = doc.getMap<string>('m');
+      map.set('name', 'first');
+      const peer = new Y.Doc();
+      const sync = (): void => {
+        Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(peer)), 'remote');
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
+      };
+      sync();
+      const manager = new Y.UndoManager(map, { trackedOrigins: new Set(['local']), captureTimeout: 0, keepRestoredRemoteChanges: true });
+      steps.forEach((step, at) => {
+        const before = map.get('name');
+        if (step === 'own') doc.transact(() => { map.set('name', `own ${at}`); }, 'local');
+        else if (step === 'unset') doc.transact(() => { map.delete('name'); }, 'local');
+        else if (step === 'peer') peer.getMap('m').set('name', `peer ${at}`);
+        else manager[step]();
+        sync();
+        if (step === 'undo' && before?.startsWith('peer')) expect(map.get('name')).toBe(before);
+        expect(peer.getMap('m').get('name')).toBe(map.get('name'));
+      });
+    }), { numRuns: 2000 });
   });
 });

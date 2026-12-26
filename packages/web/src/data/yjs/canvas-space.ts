@@ -225,6 +225,7 @@ export function createCanvasUndoManager(doc: Y.Doc): Y.UndoManager {
         trackedOrigins: new Set([CANVAS_UNDO]),
         captureTimeout: 0,
         captureTransaction: (tr) => !tr.meta.has(CANVAS_ROLLED_BACK),
+        keepRestoredRemoteChanges: true,
         deleteFilter: (item) => typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX),
       }),
   );

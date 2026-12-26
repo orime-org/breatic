@@ -90,6 +90,40 @@ describe('canvas undo/redo (Y.UndoManager)', () => {
     expect(nodesOf(doc).has('a')).toBe(true);
   });
 
+  it('never writes an older value over a collaborator\'s that an earlier undo brought back', () => {
+    const { p, s, doc } = space();
+    addNode(p, s, makeNode('a'));
+    const um = createCanvasUndoManager(doc);
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    connect(doc, peer);
+    setNodeName(p, s, 'a', 'mine');
+    (nodesOf(peer).get('a')!.get('data') as Y.Map<unknown>).set('name', 'theirs');
+    setNodeName(p, s, 'a', 'mine again');
+    um.undo();
+    expect(nameOf(doc, 'a')).toBe('theirs');
+    um.undo();
+    expect(nameOf(doc, 'a')).toBe('theirs');
+    expect(nameOf(peer, 'a')).toBe('theirs');
+  });
+
+  it('goes back and forth through a user\'s own values, whoever set the one before them', () => {
+    const { p, s, doc } = space();
+    addNode(p, s, makeNode('a'));
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    connect(doc, peer);
+    (nodesOf(peer).get('a')!.get('data') as Y.Map<unknown>).set('name', 'theirs');
+    const um = createCanvasUndoManager(doc);
+    for (const name of ['one', 'two']) setNodeName(p, s, 'a', name);
+    for (let round = 0; round < 3; round++) {
+      for (const [go, name] of [['undo', 'one'], ['undo', 'theirs'], ['redo', 'one'], ['redo', 'two']] as const) {
+        um[go]();
+        expect(nameOf(doc, 'a')).toBe(name);
+      }
+    }
+  });
+
   it('all seven write functions are tracked, one entry each', () => {
     const { p, s, doc } = space();
     // Seed two nodes BEFORE the manager so the create ops are not on the stack.

@@ -18,6 +18,8 @@ export function historyBeside(spaces: Y.UndoManager, keeps: () => boolean): Y.Un
   const own: Y.UndoManager = new History(spaces.scope as Y.AbstractType<unknown>[], {
     trackedOrigins: new Set(spaces.trackedOrigins),
     deleteFilter: spaces.deleteFilter,
+    keepRestoredRemoteChanges: spaces.keepRestoredRemoteChanges,
+    afterStep: spaces.afterStep,
     captureTimeout: Number.POSITIVE_INFINITY,
     captureTransaction: (tr) => tr.origin === own || (keeps() && spaces.captureTransaction(tr)),
   });

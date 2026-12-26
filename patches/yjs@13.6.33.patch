@@ -1,8 +1,92 @@
+diff --git a/dist/src/utils/UndoManager.d.ts b/dist/src/utils/UndoManager.d.ts
+index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..08a378f5a0bb39394bd0d485eb8f06aec21a6251 100644
+--- a/dist/src/utils/UndoManager.d.ts
++++ b/dist/src/utils/UndoManager.d.ts
+@@ -20,6 +20,8 @@ export class StackItem {
+  * filter returns false, the type/item won't be deleted even it is in the
+  * undo/redo scope.
+  * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
++ * @property {boolean} [keepRestoredRemoteChanges] PATCH (inner#2487): a remote change of a key-value pair that an undo brought back is still a conflict, so the undo after that does not overwrite it.
++ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
+  * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
+  * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
+  */
+@@ -52,7 +54,7 @@ export class UndoManager extends ObservableV2<{
+      * @param {Doc|AbstractType<any>|Array<AbstractType<any>>} typeScope Limits the scope of the UndoManager. If this is set to a ydoc instance, all changes on that ydoc will be undone. If set to a specific type, only changes on that type or its children will be undone. Also accepts an array of types.
+      * @param {UndoManagerOptions} options
+      */
+-    constructor(typeScope: Doc | AbstractType<any> | Array<AbstractType<any>>, { captureTimeout, captureTransaction, deleteFilter, trackedOrigins, ignoreRemoteMapChanges, doc }?: UndoManagerOptions);
++    constructor(typeScope: Doc | AbstractType<any> | Array<AbstractType<any>>, { captureTimeout, captureTransaction, deleteFilter, trackedOrigins, ignoreRemoteMapChanges, keepRestoredRemoteChanges, afterStep, doc }?: UndoManagerOptions);
+     /**
+      * @type {Array<AbstractType<any> | Doc>}
+      */
+@@ -84,6 +86,8 @@ export class UndoManager extends ObservableV2<{
+     currStackItem: StackItem | null;
+     lastChange: number;
+     ignoreRemoteMapChanges: boolean;
++    keepRestoredRemoteChanges: boolean;
++    afterStep: (arg0: Transaction) => void;
+     captureTimeout: number;
+     /**
+      * @param {Transaction} transaction
+@@ -168,6 +172,8 @@ export type UndoManagerOptions = {
+      * Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
+      */
+     ignoreRemoteMapChanges?: boolean | undefined;
++    keepRestoredRemoteChanges?: boolean | undefined;
++    afterStep?: ((arg0: Transaction) => void) | undefined;
+     /**
+      * The document that this UndoManager operates on. Only needed if typeScope is empty.
+      */
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..c3f16b1672ba66b9ecda0b63ac701280ba3c18c7 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..e3acb7e3b83393e91dba39f0f7109db13ab29d1b 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
-@@ -9693,6 +9693,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -3533,6 +3533,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+             if (diff > 0) {
+               item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff));
+             }
++            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
++            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length));
+             struct = item;
+           }
+           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+@@ -3562,6 +3564,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+           performedChange = true;
+         }
+       }
++      if (performedChange) undoManager.afterStep(transaction);
+       undoManager.currStackItem = performedChange ? stackItem : null;
+     }
+     transaction.changed.forEach((subProps, type) => {
+@@ -3590,6 +3593,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * filter returns false, the type/item won't be deleted even it is in the
+  * undo/redo scope.
+  * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
++ * @property {boolean} [keepRestoredRemoteChanges] PATCH (inner#2487): a remote change of a key-value pair that an undo brought back is still a conflict, so the undo after that does not overwrite it.
++ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
+  * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
+  * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
+  */
+@@ -3622,6 +3627,8 @@ class UndoManager extends observable.ObservableV2 {
+     deleteFilter = () => true,
+     trackedOrigins = new Set([null]),
+     ignoreRemoteMapChanges = false,
++    keepRestoredRemoteChanges = false,
++    afterStep = () => {},
+     doc = /** @type {Doc} */ (array__namespace.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
+   } = {}) {
+     super();
+@@ -3658,6 +3665,8 @@ class UndoManager extends observable.ObservableV2 {
+     this.currStackItem = null;
+     this.lastChange = 0;
+     this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
++    this.keepRestoredRemoteChanges = keepRestoredRemoteChanges;
++    this.afterStep = afterStep;
+     this.captureTimeout = captureTimeout;
+     /**
+      * @param {Transaction} transaction
+@@ -9693,6 +9702,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      }
      while (parentItem.redone !== null) {
        parentItem = getItemCleanStart(transaction, parentItem.redone);
@@ -17,11 +101,65 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..c3f16b1672ba66b9ecda0b63ac701280
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
+@@ -9738,7 +9755,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+       left = item;
+       // Iterate right while right is in itemsToDelete
+       // If it is intended to delete right while item is redone, we can expect that item should replace right.
+-      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): with keepRestoredRemoteChanges, only this client's own changes are passed over for having been restored.
++      while (left !== null && left.right !== null && ((left.right.redone && !(um.keepRestoredRemoteChanges && left.right.id.client !== ownClientID)) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
+         left = left.right;
+         // follow redone
+         while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..09e24b16607f79a65a10343798ba7a8a2893292a 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..82b8961782e7ac886c961f504ec9494b7f7669c9 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
-@@ -9656,6 +9656,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -3496,6 +3496,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+             if (diff > 0) {
+               item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff));
+             }
++            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
++            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length));
+             struct = item;
+           }
+           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+@@ -3525,6 +3527,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+           performedChange = true;
+         }
+       }
++      if (performedChange) undoManager.afterStep(transaction);
+       undoManager.currStackItem = performedChange ? stackItem : null;
+     }
+     transaction.changed.forEach((subProps, type) => {
+@@ -3553,6 +3556,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * filter returns false, the type/item won't be deleted even it is in the
+  * undo/redo scope.
+  * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
++ * @property {boolean} [keepRestoredRemoteChanges] PATCH (inner#2487): a remote change of a key-value pair that an undo brought back is still a conflict, so the undo after that does not overwrite it.
++ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
+  * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
+  * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
+  */
+@@ -3585,6 +3590,8 @@ class UndoManager extends ObservableV2 {
+     deleteFilter = () => true,
+     trackedOrigins = new Set([null]),
+     ignoreRemoteMapChanges = false,
++    keepRestoredRemoteChanges = false,
++    afterStep = () => {},
+     doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
+   } = {}) {
+     super();
+@@ -3621,6 +3628,8 @@ class UndoManager extends ObservableV2 {
+     this.currStackItem = null;
+     this.lastChange = 0;
+     this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
++    this.keepRestoredRemoteChanges = keepRestoredRemoteChanges;
++    this.afterStep = afterStep;
+     this.captureTimeout = captureTimeout;
+     /**
+      * @param {Transaction} transaction
+@@ -9656,6 +9665,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      }
      while (parentItem.redone !== null) {
        parentItem = getItemCleanStart(transaction, parentItem.redone);
@@ -36,8 +174,18 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..09e24b16607f79a65a10343798ba7a8a
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
+@@ -9701,7 +9718,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+       left = item;
+       // Iterate right while right is in itemsToDelete
+       // If it is intended to delete right while item is redone, we can expect that item should replace right.
+-      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): with keepRestoredRemoteChanges, only this client's own changes are passed over for having been restored.
++      while (left !== null && left.right !== null && ((left.right.redone && !(um.keepRestoredRemoteChanges && left.right.id.client !== ownClientID)) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
+         left = left.right;
+         // follow redone
+         while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/src/structs/Item.js b/src/structs/Item.js
-index fca5827090ca1b0fd6fdff1b74d260308e6c9196..9d96bb378d7fbbe97ea81bdff8ea504666f1c51a 100644
+index fca5827090ca1b0fd6fdff1b74d260308e6c9196..3088374f7a7c8291a7b6e900928ab3d568673c03 100644
 --- a/src/structs/Item.js
 +++ b/src/structs/Item.js
 @@ -165,6 +165,14 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
@@ -55,3 +203,61 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..9d96bb378d7fbbe97ea81bdff8ea5046
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type
+@@ -210,7 +218,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+       left = item
+       // Iterate right while right is in itemsToDelete
+       // If it is intended to delete right while item is redone, we can expect that item should replace right.
+-      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): with keepRestoredRemoteChanges, only this client's own changes are passed over for having been restored.
++      while (left !== null && left.right !== null && ((left.right.redone && !(um.keepRestoredRemoteChanges && left.right.id.client !== ownClientID)) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
+         left = left.right
+         // follow redone
+         while (left.redone) left = getItemCleanStart(transaction, left.redone)
+diff --git a/src/utils/UndoManager.js b/src/utils/UndoManager.js
+index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..5ec811271dc18f133bf8f2dac67705d40adb7021 100644
+--- a/src/utils/UndoManager.js
++++ b/src/utils/UndoManager.js
+@@ -79,6 +79,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+             if (diff > 0) {
+               item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff))
+             }
++            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
++            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length))
+             struct = item
+           }
+           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+@@ -108,6 +110,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+           performedChange = true
+         }
+       }
++      if (performedChange) undoManager.afterStep(transaction)
+       undoManager.currStackItem = performedChange ? stackItem : null
+     }
+     transaction.changed.forEach((subProps, type) => {
+@@ -136,6 +139,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * filter returns false, the type/item won't be deleted even it is in the
+  * undo/redo scope.
+  * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
++ * @property {boolean} [keepRestoredRemoteChanges] PATCH (inner#2487): a remote change of a key-value pair that an undo brought back is still a conflict, so the undo after that does not overwrite it.
++ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
+  * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
+  * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
+  */
+@@ -168,6 +173,8 @@ export class UndoManager extends ObservableV2 {
+     deleteFilter = () => true,
+     trackedOrigins = new Set([null]),
+     ignoreRemoteMapChanges = false,
++    keepRestoredRemoteChanges = false,
++    afterStep = () => {},
+     doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
+   } = {}) {
+     super()
+@@ -204,6 +211,8 @@ export class UndoManager extends ObservableV2 {
+     this.currStackItem = null
+     this.lastChange = 0
+     this.ignoreRemoteMapChanges = ignoreRemoteMapChanges
++    this.keepRestoredRemoteChanges = keepRestoredRemoteChanges
++    this.afterStep = afterStep
+     this.captureTimeout = captureTimeout
+     /**
+      * @param {Transaction} transaction

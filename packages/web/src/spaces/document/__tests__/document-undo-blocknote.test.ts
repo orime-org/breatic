@@ -23,6 +23,7 @@
  * container attributes, so all three ride on this filter.
  */
 
+import fc from 'fast-check';
 import { describe, it, expect, afterEach } from 'vitest';
 import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
@@ -212,6 +213,88 @@ describe('A10 — the block that survives comes back unchanged', () => {
     expect(after).toContain('numbered="true"');
     expect(after).toContain('number="7"');
   });
+});
+
+/**
+ * A collaborator in a document of their own: yjs joins what one client writes in a row, whoever it was written for.
+ * @param doc - The document they join.
+ * @returns What has them write into its first text.
+ */
+function collaborator(doc: Y.Doc): (at: number, words: string) => void {
+  const theirs = new Y.Doc();
+  return (at, words) => {
+    Y.applyUpdate(theirs, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(theirs)));
+    const text = firstText(documentBodyFragment(theirs))!;
+    text.insert(Math.min(at, text.length), words);
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(doc)), 'remote-peer');
+  };
+}
+
+describe('a block the step gave another type, which replaces what it holds', () => {
+  it.each(['heading', 'bulletListItem'])('keeps a collaborator\'s words with those around them in a %s, whichever way the history goes', async (type) => {
+    const doc = new Y.Doc();
+    const body = documentBodyFragment(doc);
+    const { manager, extension } = createDocumentUndo(doc);
+    const editor = buildDocumentEditor({ fragment: body, extensions: [extension] });
+    editor.mount(document.body.appendChild(document.createElement('div')));
+    mounted.push(editor);
+    editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'Zero words.' }, { type: 'paragraph', content: 'Tail.' }] as never);
+    const text = (): string[] => editor.document.map((block) => { const { type: now, content } = block as { type: string; content: { text: string }[] }; return `${now}: ${content.map((run) => run.text).join('')}`; }).slice(0, 2);
+    manager.clear();
+
+    // With nobody in between it goes back and forth.
+    editor.updateBlock(editor.document[0]!, { type } as never);
+    manager.undo();
+    expect(text()).toEqual(['paragraph: Zero words.', 'paragraph: Tail.']);
+    manager.redo();
+    expect(text()).toEqual([`${type}: Zero words.`, 'paragraph: Tail.']);
+
+    collaborator(doc)(4, ' PEER');
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(text()).toEqual([`${type}: Zero PEER words.`, 'paragraph: Tail.']);
+    }
+    expect(body.toString()).toContain('Zero PEER words.');
+  });
+
+  it('loses no word of a collaborator, whatever is typed, retyped, undone and redone around it', () => {
+    const act = fc.oneof(
+      fc.record({ do: fc.constantFrom('paragraph' as const, 'heading' as const, 'bulletListItem' as const, 'undo' as const, 'redo' as const, 'undo' as const) }),
+      fc.record({ do: fc.constantFrom('type' as const, 'peer' as const), at: fc.nat(20) }),
+    );
+    fc.assert(fc.property(fc.array(act, { maxLength: 14 }), (acts) => {
+      const doc = new Y.Doc();
+      const body = documentBodyFragment(doc);
+      const write = collaborator(doc);
+      const { manager, extension } = createDocumentUndo(doc);
+      const editor = buildDocumentEditor({ fragment: body, extensions: [extension] });
+      const root = document.body.appendChild(document.createElement('div'));
+      editor.mount(root);
+      try {
+        editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'Zero words.' }, { type: 'paragraph', content: 'Tail.' }] as never);
+        manager.clear();
+        let peers = 0;
+        for (const one of acts) {
+          manager.stopCapturing();
+          if (one.do === 'undo' || one.do === 'redo') manager[one.do]();
+          else if (one.do === 'peer') {
+            write(one.at, '#');
+            peers += 1;
+          } else if (one.do === 'type') {
+            const { state } = editor.prosemirrorView!;
+            editor.prosemirrorView!.dispatch(state.tr.insertText('o', 3 + Math.min(one.at, state.doc.resolve(3).parent.content.size)));
+          } else editor.updateBlock(editor.document[0]!, { type: one.do } as never);
+          expect(body.toString().split('#').length - 1).toBe(peers);
+          expect(editor.prosemirrorState.doc.textContent.split('#').length - 1).toBe(peers);
+          expect(body.toString()).toContain('Tail.');
+        }
+      } finally {
+        editor.unmount();
+        root.remove();
+        manager.destroy();
+      }
+    }), { numRuns: 150 });
+  }, 60_000);
 });
 
 describe('undoing a clear', () => {

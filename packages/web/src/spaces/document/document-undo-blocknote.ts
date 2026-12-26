@@ -116,10 +116,51 @@ function isDeletableByUndo(item: Y.Item, popping: readonly UndoStep[]): boolean 
 }
 
 /**
+ * Whether a type holds something the steps did not write.
+ * @param type - The type.
+ * @param steps - The steps.
+ * @returns True when it does.
+ */
+function holdsOthers(type: Y.AbstractType<unknown>, steps: readonly UndoStep[]): boolean {
+  for (let item = type._start; item !== null; item = item.right) {
+    const { id } = item;
+    if (item.deleted || !item.countable) continue;
+    if (!steps.some((step) => Y.isDeleted(step.insertions, id))) return true;
+    if (item.content instanceof Y.ContentType && holdsOthers(item.content.type, steps)) return true;
+  }
+  return false;
+}
+
+/**
+ * The content item of a block, as opposed to the blocks nested in it.
+ * @param item - The item.
+ * @returns True when it is one.
+ */
+function isBlockContent(item: Y.Item): boolean {
+  return item.parentSub === null && (item.parent as Partial<Y.XmlElement>).nodeName === 'blockContainer'
+    && item.content instanceof Y.ContentType && (item.content.type as Partial<Y.XmlElement>).nodeName !== 'blockGroup';
+}
+
+/**
+ * What a block holds beside the blocks nested in it: one item, or two while
+ * an undo is putting an older one back.
+ * @param block - The block.
+ * @returns The items.
+ */
+function contentsOf(block: Y.XmlElement): Y.Item[] {
+  return block.toArray().map((part) => part._item!).filter(isBlockContent);
+}
+
+/**
  * The undo manager of a document's body, with its delete filter: while it
  * takes a step back it tells the filter which steps are on the stack, since
  * yjs only says which step it took once the step is done (`UndoManager.js`
  * `popStackItem`).
+ *
+ * Giving a block another type replaces its content, so taking that back puts
+ * the old content beside the new. A block holds one, and y-prosemirror deletes
+ * one that holds two, for everyone; so where somebody has written in the new
+ * content since, that stays whole and the old one does not come back.
  */
 class BodyUndoManager extends Y.UndoManager {
   /** The steps on the stack being taken back, while an undo or a redo runs. */
@@ -130,7 +171,34 @@ class BodyUndoManager extends Y.UndoManager {
    * @param item - The yjs item undo proposes to delete.
    * @returns True to allow the deletion.
    */
-  override deleteFilter = (item: Y.Item): boolean => isDeletableByUndo(item, this.popping);
+  override deleteFilter = (item: Y.Item): boolean => !this.staysWhole(item) && isDeletableByUndo(item, this.popping);
+
+  /**
+   * Whether an item belongs to the content of a block that stays whole: the
+   * one before it is back beside it, and somebody else has written in it.
+   * @param item - The yjs item undo proposes to delete.
+   * @returns True when it does.
+   */
+  private staysWhole(item: Y.Item): boolean {
+    let content: Y.Item | null = item;
+    while (content !== null && !isBlockContent(content)) content = (content.parent as Y.AbstractType<unknown>)._item;
+    if (content === null) return false;
+    return contentsOf(content.parent as Y.XmlElement).length > 1 && holdsOthers((content.content as Y.ContentType).type, this.popping);
+  }
+
+  /**
+   * Leaves each block one content: what the step brought back goes again
+   * where the content that was there stayed.
+   * @param tr - The transaction of the undo or redo.
+   */
+  override afterStep = (tr: Y.Transaction): void => {
+    for (const type of [...tr.changed.keys()] as unknown[]) {
+      if (!(type instanceof Y.XmlElement) || type.nodeName !== 'blockContainer') continue;
+      const contents = contentsOf(type);
+      const back = contents.filter(({ id }) => id.clock >= (tr.beforeState.get(id.client) ?? 0));
+      if (back.length < contents.length) back.forEach((content) => { content.delete(tr); });
+    }
+  };
 
   /**
    * Undoes the last step.
@@ -211,6 +279,7 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
     () =>
       new BodyUndoManager(documentBodyFragment(doc), {
         trackedOrigins: new Set([ySyncPluginKey]),
+        keepRestoredRemoteChanges: true,
         // The marker answers for a ProseMirror dispatch, and the manager's
         // own write-back is not one — it carries the content an undo took
         // out, and asking a question about somebody else's dispatch keeps
