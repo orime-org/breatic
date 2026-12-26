@@ -272,3 +272,37 @@ describe("a model step's failure names its own step and person (§13.6; restore 
     expect(h.run.mock.calls.map(sent).some((call) => call.model === LIPSYNC)).toBe(false);
   });
 });
+
+describe("once a step failed for good, the pickup opens nothing more (inner#2177)", () => {
+  /**
+   * Refuse one model's first call and leave every other running.
+   * @param refused - The model.
+   * @returns The items of that model sent, in order.
+   */
+  function refuseFirst(refused: string): (number | null)[] {
+    const items: (number | null)[] = [];
+    h.run.mockImplementation(async (input: { model: string; taskId: string }) => {
+      if (input.model !== refused) throw new StillRunning(Date.now() + 3000);
+      items.push(steps.find((step) => step.id === input.taskId)!.itemIndex);
+      if (items.length === 1) throw refusal("wavespeed");
+      throw new StillRunning(Date.now() + 3000);
+    });
+    return items;
+  }
+
+  it("LK07 the first person's generation refused sends no other person's", async () => {
+    tracksDone();
+    const items = refuseFirst(LIPSYNC);
+    const pickup = await runMiniToolModelTool(lipSync(MIXED), USER, DEADLINE, TASK_KEY);
+    expect(items).toEqual([0]);
+    expect(pickup).toMatchObject({ waiting: false });
+    const result = pickup.results.get(0) as { status: string; error: { code: string; message: string } };
+    expect(readTaskFailure(result.error.message)).toMatchObject({ reason: "lipsync_rejected", person: 1 });
+  });
+
+  it("LK08 the first tracking call refused sends no other one", async () => {
+    const items = refuseFirst(TRACKER);
+    await runMiniToolModelTool(lipSync(MIXED), USER, DEADLINE, TASK_KEY);
+    expect(items).toEqual([0]);
+  });
+});

@@ -41,10 +41,22 @@ type Erase = Extract<ModelTool, { tool: "video.erase" }>;
 type Expand = Extract<ModelTool, { tool: "video.expand" }>;
 type LipSync = Extract<ModelTool, { tool: "video.lip-sync" }>;
 type Retake = Extract<ModelTool, { tool: "video.retake" }>;
-/** Why a walk stopped before its end: it would open new work, a step still runs until a moment, or the run failed. */
-type Halt = { halt: "unopened" } | { halt: "waiting"; resumeAt: number } | { halt: "failed"; error: VideoToolFailure };
+/** Why a walk stopped before its end: it would open new work, or a step still runs until a moment. */
+type Halt = { halt: "unopened" } | { halt: "waiting"; resumeAt: number };
 /** How one walk of a pickup ended. */
-type Walked = Halt | { halt: "reported" };
+type Walked = Halt | { halt: "reported" } | { halt: "failed"; error: VideoToolFailure };
+
+/** A step that failed for good: it ends the walk where it is, so nothing after it opens for a run that has failed. */
+class StepFailed extends Error {
+  /**
+   * Record the run's failure.
+   * @param failure - The failure.
+   */
+  constructor(readonly failure: VideoToolFailure) {
+    super(failure.message);
+    this.name = "StepFailed";
+  }
+}
 
 /** The input ids the recipes bind their objects under, fixed so a rebuilt request is the same request. */
 const RLE = "00000000-0000-4000-8002-000000000000";
@@ -77,30 +89,30 @@ function failed(reason: string): StepEnded {
 }
 
 /**
- * The failure halt of a step.
+ * End the walk at a step that failed for good.
  * @param tool - The run's tool.
  * @param step - The step.
  * @param ended - How it failed.
  * @param ended.failed - Its reason.
  * @param ended.expired - Whether it expired.
  * @param person - The lip-sync person the step is about, by detection number.
- * @returns The halt.
- * @throws {never} Never.
+ * @throws {StepFailed} Always.
  */
-function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; expired?: true }, person?: number): Halt {
-  return { halt: "failed", error: videoToolFailure(tool, step, { reason: ended.expired === true ? "expired" : ended.failed }, undefined, person) };
+function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; expired?: true }, person?: number): never {
+  throw new StepFailed(videoToolFailure(tool, step, { reason: ended.expired === true ? "expired" : ended.failed }, undefined, person));
 }
 
 /**
- * What one step advance leaves the walk: its value, or why the walk stops at it (new work it may not open, a job or call
- * still running, or the run's failure).
+ * What one step advance leaves the walk: its value, or why the walk stops at it (new work it may not open, or a job or
+ * call still running).
  * @param advance - The step's advance.
- * @param read - Its value, or its failure halt, from how it ended.
+ * @param read - Its value from how it ended.
  * @returns The value, or the halt.
+ * @throws {StepFailed} When the step failed for good.
  * @throws {AccountKeyFailure} When a model step's key row is gone before its send or recovery.
  * @throws {Error} When persistence, grants or the job boundary fail.
  */
-async function walked<T extends object, V>(advance: () => Promise<T | Unopened>, read: (ended: T) => V | Halt): Promise<V | Halt> {
+async function walked<T extends object, V>(advance: () => Promise<T | Unopened>, read: (ended: T) => V): Promise<V | Halt> {
   try {
     const ended = await advance();
     return "unopened" in ended ? { halt: "unopened" } : read(ended);
@@ -148,7 +160,7 @@ function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded |
   return walked(advance, (ended) => {
     if ("key" in ended) return ended.key;
     if (ended.expired === true) return failedAt(tool, step, { failed: "expired", expired: true });
-    return { halt: "failed", error: { code: "mini_tool_failed", message: ended.message, step } };
+    throw new StepFailed({ code: "mini_tool_failed", message: ended.message, step });
   });
 }
 
@@ -164,7 +176,7 @@ function stitched(tool: VideoModelTool, advance: () => ReturnType<typeof advance
 }
 
 /**
- * The first halt of steps advanced side by side: a failure first, then work left unopened, then the earliest wait.
+ * The halt of steps advanced side by side: work left unopened first, then the earliest wait.
  * @param values - Each step's value or halt.
  * @returns The halt, or null when every step gave its value.
  * @throws {never} Never.
@@ -173,7 +185,7 @@ function haltOf(...values: unknown[]): Halt | null {
   const halts = values.filter((value): value is Halt => typeof value === "object" && value !== null && "halt" in value);
   const waits = halts.filter((halt): halt is Extract<Halt, { halt: "waiting" }> => halt.halt === "waiting");
   const earliest = waits.sort((a, b) => a.resumeAt - b.resumeAt)[0];
-  return halts.find((halt) => halt.halt === "failed") ?? halts.find((halt) => halt.halt === "unopened") ?? earliest ?? null;
+  return halts.find((halt) => halt.halt === "unopened") ?? earliest ?? null;
 }
 
 /**
@@ -711,19 +723,24 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
  */
 export async function runMiniToolModelTool(execution: ModelTool, userId: string, deadlineAt: number, keyId: string | null): Promise<VideoToolPickup> {
   /**
-   * One walk of the run's tool.
+   * One walk of the run's tool, to its end or to the first step that failed for good.
    * @param open - Whether new work may start.
    * @returns How it ended.
    * @throws {Error} When persistence, grants or the job boundary fail.
    */
-  const walk = (open: boolean): Promise<Walked> => {
-    switch (execution.tool) {
-      case "video.remove-bg": return walkRemoval(execution, keyId, userId, deadlineAt, open);
-      case "video.erase": return walkErase(execution, keyId, userId, deadlineAt, open);
-      case "video.expand": return walkExpand(execution, keyId, userId, deadlineAt, open);
-      case "video.retake": return walkRetake(execution, keyId, userId, deadlineAt, open);
-      // A lip-sync run's two models each go out on their own frozen key row; the task row's key is shown only (§13.4).
-      case "video.lip-sync": return walkLipSync(execution, userId, deadlineAt, open);
+  const walk = async (open: boolean): Promise<Walked> => {
+    try {
+      switch (execution.tool) {
+        case "video.remove-bg": return await walkRemoval(execution, keyId, userId, deadlineAt, open);
+        case "video.erase": return await walkErase(execution, keyId, userId, deadlineAt, open);
+        case "video.expand": return await walkExpand(execution, keyId, userId, deadlineAt, open);
+        case "video.retake": return await walkRetake(execution, keyId, userId, deadlineAt, open);
+        // A lip-sync run's two models each go out on their own frozen key row; the task row's key is shown only (§13.4).
+        case "video.lip-sync": return await walkLipSync(execution, userId, deadlineAt, open);
+      }
+    } catch (error) {
+      if (error instanceof StepFailed) return { halt: "failed", error: error.failure };
+      throw error;
     }
   };
   let ended = await walk(false);

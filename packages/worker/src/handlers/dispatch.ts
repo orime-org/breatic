@@ -2225,8 +2225,7 @@ async function logFailedRunCosts(call: { taskId: string; cell?: number; model: s
   // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
   if (!(thrown instanceof MediaRunFailed)) {
     const { held, unanswered } = await abandonedCosts(call.taskId, call.cell);
-    // A lost answer whose cost is known carries it on the error.
-    if (unanswered && costs.length === 0) costs.push({ state: "missing", reason: "no answer came back, so what the call was billed is not known" });
+    if (unanswered) costs.push({ state: "missing", reason: "no answer came back, so what the call was billed is not known" });
     if (settles) costs.push(...held);
   }
   if (costs.length > 0) logger.warn({ ...call, costs }, "failed_run_costs");

@@ -37,7 +37,7 @@ export interface EndMiniToolModelStepInput {
   taskId: string;
   stepId: string;
   end: MiniToolModelStepEnd;
-  /** The costs the run handed over at its end; those appended on earlier throws are added. */
+  /** The costs the run handed over at its end. */
   costs: Cost[];
   /** The upstream that served it, or null when none did. */
   servedBy: string | null;

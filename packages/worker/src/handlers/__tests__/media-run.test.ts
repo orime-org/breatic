@@ -260,6 +260,16 @@ describe("a task holding a ticket", () => {
     expect(deps.runner.send).toHaveBeenCalledWith(held, { deadlineAt: LATER });
   });
 
+  it("keeps the mark of a cut send found past the deadline, which is not sent again, so its cost is reported missing (inner#2177)", async () => {
+    const held = ticket(3, "send");
+    const { run, deps, store } = setup({ ticket: held, sendingAt: new Date() }, { recover: vi.fn(async () => send(held)) });
+
+    await expect(runMedia({ ...run, deadlineAt: Date.now() - 1 }, deps)).rejects.toBeInstanceOf(DeadlinePassed);
+
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(store.sendingAt).not.toBeNull();
+  });
+
   it("sends nothing new past the deadline", async () => {
     const { run, deps } = setup({ ticket: ticket(3, "send") });
 

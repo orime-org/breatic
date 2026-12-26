@@ -652,13 +652,16 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   };
 
   /**
-   * The cost of a step whose send went out and got no answer: the upstream may have taken it and billed it.
+   * A ticket with the cost of a step whose send went out and got no answer: the upstream may have taken it and billed
+   * it, so its cost is missing.
    * @param ticket - The ticket.
    * @param kind - The step's kind.
-   * @returns The missing cost.
+   * @returns The ticket, that cost beside its passed-over ones, which every ending of the run reports.
    */
-  const lostAnswerCost = (ticket: Ticket, kind: StepKind): Cost =>
-    paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} gave no answer to the ${kind} step that could be read, and may have billed it` });
+  const withLostAnswer = (ticket: Ticket, kind: StepKind): Ticket => ({
+    ...ticket,
+    passedOverCosts: [...(ticket.passedOverCosts ?? []), paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} gave no answer to the ${kind} step that could be read, and may have billed it` })],
+  });
 
   /**
    * What every step an upstream accepted on the ticket cost: the cost its answer stated, or a billing lookup for its
@@ -978,9 +981,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       } catch (error) {
         const failure = classify(error, adapterFor(ticket.upstream));
         if (failure === null || failure.kind === "no_answer") {
-          // The upstream may have taken the step and billed it, so nothing sends it again and its cost is missing. Beside
-          // the passed-over costs it is reported whether the step ends the run or, optional, is passed over.
-          return endStep({ ...ticket, passedOverCosts: [...(ticket.passedOverCosts ?? []), lostAnswerCost(ticket, at.step.kind)] }, at.index, bounds, error as Error);
+          // Nothing sends it again, whether the step ends the run or, optional, is passed over.
+          return endStep(withLostAnswer(ticket, at.step.kind), at.index, bounds, error as Error);
         }
         if (failure.kind === "aborted") throw cutAtDeadline(bounds) ? new DeadlinePassed(bounds.deadlineAt) : error;
         // On an account's keys a failure of the key or its upstream ends the step: the run never moves to another key.
@@ -1083,18 +1085,19 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     },
 
     abandon(raw, unanswered = false) {
-      const ticket = raw as unknown as Ticket;
-      const state = unanswered ? ticketState(raw) : undefined;
-      const lost = state?.phase === "send" ? [lostAnswerCost(ticket, state.step)] : [];
-      return { costs: [...ticket.costs, ...(ticket.passedOverCosts ?? []), ...acceptedLookups(ticket), ...lost] };
+      const held = raw as unknown as Ticket;
+      const state = ticketState(raw);
+      const ticket = unanswered && state.phase === "send" ? withLostAnswer(held, state.step) : held;
+      return { costs: [...ticket.costs, ...(ticket.passedOverCosts ?? []), ...acceptedLookups(ticket)] };
     },
 
     async recover(raw, bounds) {
       const ticket = read(raw, "send");
-      const left = withdrawn(ticket);
+      const at = current(ticket);
+      // Its upstream withdrawn, the cut send is never made there again: what it may have cost goes with the run.
+      const left = withdrawn(at === undefined ? ticket : withLostAnswer(ticket, at.step.kind));
       if (left !== undefined) return left;
       mediaKeys(ticket, bounds.keys);
-      const at = current(ticket);
       return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at?.step.kind } }] });
     },
 

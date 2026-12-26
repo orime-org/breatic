@@ -1280,15 +1280,6 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(failedCosts()).toEqual(Array(3).fill({ taskId: TASK, cell: 1, model: MODEL, costs: [UNKNOWN] }));
   });
 
-  it("names a lost answer's own cost alone when it is known", async () => {
-    const lost: Cost = { state: "missing", reason: "the answer could not be read" };
-    answerCells({ 0: () => (cutSend(), Object.assign(new Error("no answer"), { costs: [lost] })) });
-
-    await expect(pickup(jobOf(1))).rejects.toThrow();
-
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [lost] }]);
-  });
-
   it("logs no cost of a call that never went out", async () => {
     answerCells({ 0: () => new Error("the vendor did not take it") });
 

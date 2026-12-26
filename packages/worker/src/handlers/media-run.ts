@@ -13,7 +13,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
@@ -307,13 +307,16 @@ async function store(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket, sto
 }
 
 /**
- * Send a stored ticket's next step with the sending mark set.
+ * Send a stored ticket's next step with the sending mark set. Nothing new goes out past the deadline, and no mark is
+ * written then; a step already sent is still asked about.
  * @param run - The run.
  * @param deps - Its dependencies.
  * @param ticket - The ticket, stored.
  * @returns provider's answer.
+ * @throws {ProviderDeadlinePassed} When the deadline has passed, as a send it cuts does.
  */
 async function sendOnce(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
+  if (Date.now() >= run.deadlineAt) throw new ProviderDeadlinePassed(run.deadlineAt);
   await deps.tickets.markSending(run.taskId);
   return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
 }
@@ -398,8 +401,9 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           const newer = answer.ticket.version !== storedVersion;
           await store(run, deps, answer.ticket, storedVersion);
           storedVersion = answer.ticket.version;
-          // A mark belongs to the send of the ticket stored before; one a sync job wrote for this ticket stays its own.
-          if (newer || !viaSync) await unmark();
+          // A mark belongs to the send of the ticket stored before. The mark of a cut send of this ticket stays until it
+          // is sent again: past the deadline it is not, and the mark says its cost is missing (inner#2177).
+          if (newer) await unmark();
           const ticket = answer.ticket;
           if (viaSync) {
             // The sync job writes the mark; it stays on the row until the answer it gave is stored.
@@ -407,8 +411,6 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
             answer = await syncPlace(ticket);
             break;
           }
-          // Nothing new goes out past the deadline; a step already sent is still asked about.
-          assertBeforeDeadline(run.deadlineAt);
           // sendOnce writes the sending mark before it sends.
           marked = true;
           answer = await sendOnce(run, deps, ticket);

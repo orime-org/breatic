@@ -284,6 +284,15 @@ describe("what goes back to the tasks job", () => {
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "deadline" });
   });
 
+  it("a deadline that passed before the send, nothing sent and no mark written (inner#2177)", async () => {
+    const { deps, seen } = depsOf({});
+
+    await expect(runProviderSync(jobOf({ deadlineAt: Date.now() - 1 }), deps)).resolves.toEqual({ state: "deadline" });
+
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(seen.log).toEqual([]);
+  });
+
   it("a send that threw with its message and key facts, the mark left for recovery", async () => {
     const lost = new AccountKeyFailure("lyria-3-pro", "upstream_unavailable", { upstream: "openrouter" });
     const { deps, seen } = depsOf({ send: vi.fn(async () => { throw lost; }) });

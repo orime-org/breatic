@@ -180,6 +180,19 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
     expect(expectState(await after.recover(stored(planned.ticket), live()), "send").ticket.upstream).toBe("kept");
   });
 
+  it("reports what a cut send may have cost when recovery finds its upstream withdrawn (inner#2177)", async () => {
+    const lost = { state: "missing", reason: expect.stringContaining("gone gave no answer to the generate step") };
+    const before = runner(true);
+    const after = runner(false);
+
+    const moving = expectState(await before.plan("seedance", run, DEFAULT, options), "send");
+    const moved = expectState(await after.recover(stored(moving.ticket), live()), "send");
+    expect(after.abandon(stored(moved.ticket)).costs).toEqual([lost]);
+
+    const last = expectState(await before.plan("solo", run, DEFAULT, options), "send");
+    expect(notOffered(await after.recover(stored(last.ticket), live()))).toEqual([lost]);
+  });
+
   it("fails a run routed to the account's key on that upstream, without its key reading as missing", async () => {
     const answer = await runner(false).plan("seedance", run, { mode: "upstream", upstream: "gone" }, { ...options, keys: accountKeys({ gone: "user-key" }) });
     expect(notOffered(answer)).toEqual([]);

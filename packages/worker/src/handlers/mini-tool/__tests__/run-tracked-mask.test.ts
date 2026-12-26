@@ -107,6 +107,23 @@ describe("a tracked mask pickup reads before it opens (execution design §12.4; 
     expect(h.join).not.toHaveBeenCalled();
   });
 
+  it("TR11 a forward track or preparation refused as it opens leaves the reverse one unopened (inner#2177)", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    h.generate.mockImplementation(async (_run: unknown, planned: Track, _user: string, _deadline: number, open: boolean) => {
+      if (!open) return UNOPENED;
+      return planned.itemIndex === 0 ? { failed: "model_rejected", message: "tracking_rejected" } : { key: "rle/rev" };
+    });
+    await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch(() => undefined);
+    expect(opened(h.generate, reverseTrack)).toEqual([]);
+
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip, _deadline: number, open: boolean) => {
+      if (!open) return UNOPENED;
+      return planned.order === "forward" ? { failed: "tool_failed" } : REVERSE_READY;
+    });
+    await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch(() => undefined);
+    expect(opened(h.clip, reverseClip)).toEqual([]);
+  });
+
   it("TR02 a forward preparation that failed for good opens neither the reverse preparation nor any track", async () => {
     h.clip.mockImplementation(async (_run: unknown, planned: Clip, _deadline: number, open: boolean) => {
       if (planned.order === "forward") return { failed: "tool_failed" };
