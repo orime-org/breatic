@@ -21,7 +21,7 @@
  * Every message is a code `readTaskFailure` reads back, so the web's `failureSentence` has a sentence for it.
  */
 import { describe, expect, it } from "vitest";
-import { AccountKeyFailure, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
+import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
 import { clearRegisteredSecrets, DeadlinePassed, encodeTaskFailure, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
 import { CONTAINER_FAILURES } from "@breatic/shared/mini-tools";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -275,7 +275,6 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
   });
 
   it.each<[string, unknown, string | undefined]>([
-    ["a send the upstream never took", new SendNotAccepted("wavespeed", new Error("busy")), undefined],
     ["every upstream answering 503", unavailable({ upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 }), undefined],
     ["an upstream account out of balance", unavailable({ upstream: "wavespeed", kind: "failed", failure: "insufficient_balance" }), undefined],
     ["a refusal that is neither 400 nor 422", failed(new UpstreamRequestRejected("m", "wavespeed", "Request to https://api.example answered 403: no", [], { status: 403, upstreamError: "moderation" })), "moderation"],
@@ -287,7 +286,7 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
   });
 
   it("RF32 a lip-sync model step ending with an upstream failure about no known person says so without a number", () => {
-    expect(videoToolFailure("video.lip-sync", "generate", { thrown: new SendNotAccepted("wavespeed", new Error("busy")) }).message).toBe("lipsync_model_failed");
+    expect(videoToolFailure("video.lip-sync", "generate", { thrown: unavailable({ upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 }) }).message).toBe("lipsync_model_failed");
   });
 
   it("RF28 the tracker failing a person's clip after accepting it is still tool_failed", () => {

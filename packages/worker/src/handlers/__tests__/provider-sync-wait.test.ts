@@ -19,8 +19,8 @@ vi.mock("@breatic/core", () => ({
 }));
 
 import { WaitingChildrenError, type Job } from "bullmq";
-import { DeadlinePassed } from "@breatic/shared";
-import { costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, accountKeyFailureIn, AccountKeyFailure, type Cost } from "@breatic/provider";
+import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
+import { costsOf, DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, accountKeyFailureIn, AccountKeyFailure, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -38,7 +38,6 @@ const CHILD: Omit<ProviderSyncJobData, "version" | "parentJobId" | "task"> = {
   model: "gpt-image-2.6",
   displayName: "GPT Image 2.6",
   deadlineAt: DEADLINE,
-  lastAttempt: false,
   outputCount: 1,
   feature: "canvas_generation",
   studioId: "studio-1",
@@ -215,11 +214,13 @@ describe("a tasks job woken by its child", () => {
     expect(accountKeyFailureIn((error as MediaRunFailed).reason)).toEqual(facts);
   });
 
-  it("hands back a send the upstream did not take as provider's own, for the queue to retry the same ticket", async () => {
+  it("fails the run for a send a child of the release before left as not taken (inner#2177)", async () => {
     const error = await thrownBy({ state: "not_accepted", upstream: "openrouter" });
 
-    expect(error).toBeInstanceOf(SendNotAccepted);
-    expect((error as SendNotAccepted).upstream).toBe("openrouter");
+    expect(error).toBeInstanceOf(MediaRunFailed);
+    expect((error as MediaRunFailed).reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect(readTaskFailure((error as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: CHILD.displayName });
+    expect((error as MediaRunFailed).costs).toEqual([]);
   });
 
   it("hands back a passed deadline as provider's own, carrying what the cut call cost", async () => {

@@ -448,21 +448,3 @@ export async function storeStepEnd(taskId: string, stepId: string, status: "subm
   }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
   if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
 }
-
-/**
- * Count one send of a model step the upstream did not take.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @returns How many sends of it the upstream has not taken.
- * @throws {Error} When the task owns no such step.
- */
-export async function countStepSendNotAccepted(taskId: string, stepId: string): Promise<number> {
-  const [row] = await db.update(taskUpstreamSteps).set({
-    output: sql`jsonb_set(coalesce(${taskUpstreamSteps.output}, '{}'::jsonb), '{sendNotAccepted}',
-      to_jsonb(coalesce((${taskUpstreamSteps.output}->>'sendNotAccepted')::int, 0) + 1))`,
-    updatedAt: sql`clock_timestamp()`,
-  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId)))
-    .returning({ count: sql<number>`(${taskUpstreamSteps.output}->>'sendNotAccepted')::int` });
-  if (row === undefined) throw new Error("Model step no longer belongs to its task");
-  return Number(row.count);
-}

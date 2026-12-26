@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { NoUpstreamAvailable, SendNotAccepted } from "../../errors.js";
+import { NoUpstreamAvailable } from "../../errors.js";
 import { createProvider } from "../../provider.js";
 import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket, type PlanOptions } from "../runner.js";
@@ -262,12 +262,13 @@ describe("a ticket on an offered upstream with one no longer offered behind it",
     expect(gone.seen).toHaveLength(0);
   });
 
-  it("leaves the run unsent, to be tried again, when only the withdrawn upstream was behind it", async () => {
+  it("fails the run when only the withdrawn upstream was behind it", async () => {
     kept.answer(() => ({ status: 503, body: {} }));
     const planned = expectState(await runner(true).plan("pair", run, DEFAULT, options), "send");
     expect((planned.ticket as unknown as { next: string[] }).next).toEqual(["gone"]);
 
-    await expect(runner(false).send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    const failed = expectState(await runner(false).send(stored(planned.ticket), live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons.at(-1)).toMatchObject({ upstream: "kept", kind: "failed" });
     expect(gone.seen).toHaveLength(0);
   });
 });
@@ -278,7 +279,8 @@ describe("a ticket on an upstream still offered that no longer runs its model", 
     const planned = expectState(await runner(true).plan("dropped", run, DEFAULT, options), "send");
     expect((planned.ticket as unknown as { next: string[] }).next).toEqual(["other"]);
 
-    await expect(runner(false).send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    const failed = expectState(await runner(false).send(stored(planned.ticket), live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons.at(-1)).toMatchObject({ upstream: "kept", kind: "failed" });
     expect(other.seen).toHaveLength(0);
   });
 

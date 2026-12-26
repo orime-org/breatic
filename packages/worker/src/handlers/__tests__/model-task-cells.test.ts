@@ -125,7 +125,6 @@ const TASK: ModelTask = {
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
-  lastAttempt: false,
 };
 
 /** A result step for cell `position`, holding nothing yet but its marker. */

@@ -14,7 +14,7 @@ import { markTold } from "@breatic/domain";
 import { assertBeforeDeadline } from "@breatic/shared";
 import {
   DeadlinePassed as ProviderDeadlinePassed,
-  SendNotAccepted,
+  NoUpstreamAvailable,
   type AccountKeyFailureFacts,
   type Cost,
   type FailureCause,
@@ -35,11 +35,11 @@ export type SyncOutcome =
   | { state: "answer"; answer: Extract<MediaAnswer, { state: "send" | "running" }> }
   /** provider answered the run failed; the message is the one the task row stores, the cause what the job logged it under (inner#2417). */
   | { state: "failed"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts; costs: Cost[] }
-  /** The upstream certainly did not take the step; the queue retries the same ticket. */
+  /** No upstream took the step: left by a child of the release before inner#2177, whose send now answers failed. */
   | { state: "not_accepted"; upstream: string }
   /** The task's deadline passed before or during the send. */
   | { state: "deadline"; costs: Cost[] }
-  /** The send went out and no answer came back; the sending mark stays for a recovery. */
+  /** The send threw before provider could answer; the sending mark stays for a recovery. */
   | { state: "unanswered"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts; costs: Cost[] };
 
 /** What a provider-sync job is handed: the send to make and what the vendor-returned step needs of the task. */
@@ -56,8 +56,6 @@ export interface ProviderSyncJobData {
   /** What the user knows the model as, for a failure that names it. */
   displayName: string;
   deadlineAt: number;
-  /** Whether no retry follows the tasks job's attempt. */
-  lastAttempt: boolean;
   /** How many outputs the task writes; absent for a mini-tool, whose results pick theirs (inner#2082). */
   outputCount?: number;
   feature: "canvas_generation" | "mini_tool";
@@ -150,14 +148,15 @@ async function childOutcome(job: Job, jobId: string): Promise<SyncOutcome | unde
  * The error a run would have got from the send made here; a failed or unanswered send, which the child job already
  * logged, is marked as told.
  * @param outcome - The child's outcome, one that ends the send.
- * @param about - The run's deadline and what the user knows the model as.
+ * @param about - The run's deadline and model.
  * @param about.deadlineAt - The deadline.
- * @param about.displayName - The model's name.
+ * @param about.model - The model.
+ * @param about.displayName - What the user knows the model as.
  * @returns The error to throw.
  */
 function thrownFor(
   outcome: Exclude<SyncOutcome, { state: "answer" }>,
-  about: { deadlineAt: number; displayName: string },
+  about: { deadlineAt: number; model: string; displayName: string },
 ): Error {
   switch (outcome.state) {
     case "answered":
@@ -168,7 +167,7 @@ function thrownFor(
       return new MediaRunFailed(reason, outcome.costs, about.displayName, outcome.message);
     }
     case "not_accepted":
-      return new SendNotAccepted(outcome.upstream, new Error("the provider-sync job's send was not accepted"));
+      return new MediaRunFailed(new NoUpstreamAvailable(about.model, []), [], about.displayName);
     case "deadline":
       return new ProviderDeadlinePassed(about.deadlineAt, Object.assign(new Error("the provider-sync job's send was cut"), { costs: outcome.costs }));
     case "unanswered":

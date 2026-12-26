@@ -8,7 +8,6 @@ import {
   accountKeyFailureIn,
   DeadlinePassed,
   NoUpstreamAvailable,
-  SendNotAccepted,
   UpstreamRequestRejected,
   UpstreamTaskFailed,
   type UnavailableReason,
@@ -107,7 +106,7 @@ function ofOne(error: object): FailureCause | "unnamed" | undefined {
   if (error instanceof UpstreamRequestRejected) return error.reason ?? (error.status === undefined ? "request_rejected" : ofStatus(error.status));
   if (error instanceof NoUpstreamAvailable) return ofReasons(error.reasons) ?? "unnamed";
   if (error instanceof DeadlinePassed) return "deadline";
-  if (error instanceof SendNotAccepted || error instanceof NotSent || error instanceof NoAnswer) return "upstream_unavailable";
+  if (error instanceof NotSent || error instanceof NoAnswer) return "upstream_unavailable";
   if (error instanceof HttpStatus) return ofStatus(error.status, parsed(error.body));
   if (error instanceof InBandError) return ofValue(error.error);
   if (APICallError.isInstance(error)) {

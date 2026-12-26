@@ -88,7 +88,9 @@ describe("the gateway's answers a run cannot use (inner#2339)", () => {
     gw.answer(() => ({ status: 202, body: { status: "queued" } }));
     const r = runner();
     const first = expectState(await plan(r, "image"), "send");
-    await expect(r.send(first.ticket, live())).rejects.toBeInstanceOf(NoAnswer);
+    const failed = expectState(await r.send(first.ticket, live()), "failed");
+    expect(failed.reason).toBeInstanceOf(NoAnswer);
+    expect(failed.costs).toEqual([expect.objectContaining({ state: "missing" })]);
   });
 
   it("asks again about a task whose view it cannot read", async () => {

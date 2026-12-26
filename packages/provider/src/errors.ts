@@ -133,21 +133,6 @@ export function costsOf(error: unknown): Cost[] {
   return costs;
 }
 
-/**
- * Mark every cost an error and its causes carry, in place, before the error is thrown on to the caller: a billed answer
- * on an account's keys (inner#1953) reaches the caller marked as the account's, as any other of its costs does.
- * @param error - The call's own error.
- * @param mark - How each cost is marked.
- */
-export function markCostsOf(error: unknown, mark: (cost: Cost) => Cost): void {
-  const seen = new Set<unknown>();
-  for (let current = error; typeof current === "object" && current !== null && !seen.has(current); current = (current as { cause?: unknown }).cause) {
-    seen.add(current);
-    const carried = (current as { costs?: unknown }).costs;
-    if (Array.isArray(carried)) carried.splice(0, carried.length, ...(carried as Cost[]).map(mark));
-  }
-}
-
 /** Who billed an answer: the upstream, and the model it was asked of. */
 export interface ServedBy {
   upstream: string;
@@ -162,35 +147,19 @@ export interface ServedBy {
 export class BilledAnswerLost extends Error {
   readonly costs: Cost[];
   /** Who billed it, where the error is the only thing the caller gets back (a decisions call). */
-  readonly served?: ServedBy;
+  readonly served: ServedBy;
 
   /**
    * Record what the error carries.
    * @param reason - What could not be read.
-   * @param cause - The read's own failure, when there was one.
-   * @param served - Who billed it, when the caller learns it from nothing else.
+   * @param cause - The read's own failure.
+   * @param served - Who billed it.
    */
-  constructor(reason: string, cause?: unknown, served?: ServedBy) {
-    super(reason, cause === undefined ? undefined : { cause });
+  constructor(reason: string, cause: unknown, served: ServedBy) {
+    super(reason, { cause });
     this.name = "BilledAnswerLost";
     this.costs = [{ state: "missing", reason }];
-    if (served !== undefined) this.served = served;
-  }
-}
-
-/** A send that the upstream certainly did not accept and that cannot move to another upstream; the caller retries the same ticket. */
-export class SendNotAccepted extends Error {
-  readonly upstream: string;
-
-  /**
-   * Record what the error carries.
-   * @param upstream - The upstream that did not accept it.
-   * @param cause - The failure.
-   */
-  constructor(upstream: string, cause: unknown) {
-    super(`${upstream} did not accept the request`, { cause });
-    this.name = "SendNotAccepted";
-    this.upstream = upstream;
+    this.served = served;
   }
 }
 

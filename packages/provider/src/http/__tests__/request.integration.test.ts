@@ -50,6 +50,7 @@ const read = { maxBodyBytes: 1_000_000, idleMs: 2_000 };
 
 describe("send — failure classes", () => {
   it("a refused connection is NotSent", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
     const url = await closedPort();
     await expect(send({ url, method: "POST" }, { replaySafe: false })).rejects.toBeInstanceOf(NotSent);
   });
@@ -264,10 +265,11 @@ describe("resending what never left or got no answer, as shared's decideRetry do
     expect(deliveries()).toBe(3);
   });
 
-  it("replaySafe false sends a request that was never sent once, leaving the choice to the caller", async () => {
+  it("replaySafe false resends a request that was never sent, three times in all, since nothing reached the server", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
     const deliveries = refuseEveryConnection();
     await expect(send({ url: "http://127.0.0.1:9/x", method: "POST", body: "{}" }, { replaySafe: false })).rejects.toBeInstanceOf(NotSent);
-    expect(deliveries()).toBe(1);
+    expect(deliveries()).toBe(3);
   });
 
   it("replaySafe true resends after a reset and returns the later answer", async () => {

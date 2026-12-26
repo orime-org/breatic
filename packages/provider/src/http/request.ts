@@ -22,7 +22,7 @@ export interface OutgoingRequest {
 
 /** What the caller decides about one request. */
 export interface SendOptions {
-  /** True only when sending again has no second side effect (queries, billing reads). Submits are false. A 408 or 429 is resent either way: the server did not process it. */
+  /** True only when sending again has no second side effect (queries, billing reads). Submits are false. A 408, a 429 or a connection never made is resent either way: the server did not process the request. */
   replaySafe: boolean;
   signal?: AbortSignal;
   /** Epoch ms after which nothing is sent and anything in flight is cut. */
@@ -36,7 +36,7 @@ export interface ReadOptions extends SendOptions {
   idleMs: number;
 }
 
-/** Deliveries a request gets in all: any request on a 408 or 429, a replay-safe one also on NotSent, NoAnswer and 5xx. */
+/** Deliveries a request gets in all: any request on NotSent, a 408 or a 429, a replay-safe one also on NoAnswer and 5xx. */
 const MAX_DELIVERIES = 3;
 /** Base of the full-jitter exponential backoff between deliveries. */
 const BASE_DELAY_MS = 1_000;
@@ -305,8 +305,9 @@ export async function send(request: OutgoingRequest, options: SendOptions): Prom
     try {
       response = await deliver(request, options);
     } catch (error) {
-      // A replay-safe request is sent again whether it never left or got no answer (RFC 9110 9.2.2).
-      if (last || !options.replaySafe || !(error instanceof NotSent || error instanceof NoAnswer)) throw error;
+      // A request that never left is sent again whatever it does; one that got no answer only when it is replay-safe
+      // (RFC 9110 9.2.2).
+      if (last || !(error instanceof NotSent || (options.replaySafe && error instanceof NoAnswer))) throw error;
       await wait(backoff(delivery), options, request.url);
       continue;
     }

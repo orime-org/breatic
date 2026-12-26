@@ -17,7 +17,8 @@ import { DelayedError, type Job } from "bullmq";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolExecutionCompletion, MiniToolExecutionJob } from "@breatic/domain";
-import { AccountKeyFailure, SendNotAccepted } from "@breatic/provider";
+import { markTold } from "@breatic/domain";
+import { AccountKeyFailure } from "@breatic/provider";
 import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { runMiniToolExecutionTask } from "../run-execution-task.js";
@@ -96,16 +97,15 @@ describe("a key row gone at pickup (execution design §12.3 row 1, §12.4 worker
     expect(readTaskFailure((committed().error?.message ?? null) as string | null)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "invalid", keyOwner: OWNER });
   });
 
-  it("EF03 a passing key failure before the last attempt goes back to the queue on the same key", async () => {
-    const passing = new AccountKeyFailure("bria-video-eraser-mask", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited", lasting: false });
-    h.run.mockRejectedValue(passing);
-    await expect(runMiniToolExecutionTask(job(), "token")).rejects.toBe(passing);
-    expect(h.finish).not.toHaveBeenCalled();
+  it("EF03 a passing key failure is stored at once on a first attempt (inner#2177)", async () => {
+    h.run.mockRejectedValue(new AccountKeyFailure("bria-video-eraser-mask", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited", lasting: false }));
+    await runMiniToolExecutionTask(job(), "token");
+    expect(readTaskFailure((committed().error?.message ?? null) as string | null)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "rate_limited", keyOwner: OWNER });
   });
 
   it("EF09 logs a failure the upstream caused as a warning and one of ours as an error, going back to the queue or not (inner#2417)", async () => {
     for (const [last, event] of [[true, "mini_tool_execution_computation_failed"], [false, "mini_tool_execution_pickup_failed"]] as const) {
-      for (const [level, cause, thrown] of [["warn", "upstream_unavailable", new SendNotAccepted("wavespeed", new Error("503"))], ["error", undefined, new TypeError("x is undefined")]] as const) {
+      for (const [level, cause, thrown] of [["warn", "upstream_unavailable", markTold(new Error("the provider-sync job failed"), "upstream_unavailable")], ["error", undefined, new TypeError("x is undefined")]] as const) {
         h.logger.warn.mockClear(); h.logger.error.mockClear(); h.terminal.mockReturnValue(last); h.run.mockRejectedValue(thrown);
         await runMiniToolExecutionTask(job(), "token").catch(() => undefined);
         expect(h.logger[level]).toHaveBeenCalledWith(expect.objectContaining({ err: thrown, cause }), event);

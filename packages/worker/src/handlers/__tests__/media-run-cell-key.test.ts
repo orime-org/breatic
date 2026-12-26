@@ -51,7 +51,6 @@ const RUN: MediaRun = {
   displayName: "Nano Banana 2",
   deadlineAt: Date.now() + 3_600_000,
   outputCount: 1,
-  lastAttempt: false,
   cloneOwner: "deployment",
 };
 

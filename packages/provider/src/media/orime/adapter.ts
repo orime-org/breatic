@@ -10,7 +10,6 @@
 
 import { z } from "zod";
 import { charge, type UpstreamCharge } from "@provider/cost.js";
-import { BilledAnswerLost } from "@provider/errors.js";
 import { NoAnswer, type HttpStatus } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
 import {
@@ -72,13 +71,13 @@ const taskUrl = (reach: Reach, taskId: string): string => `${reach.decl.base_url
  * @param bounds - The deadline and signal.
  * @returns The task id.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
- * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer names no task.
+ * @throws {NoAnswer} When a 2xx answer names no task.
  */
 async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds): Promise<Submitted> {
   const url = `${reach.decl.base_url}/tasks`;
   const text = await submitText(reach, url, { model: endpoint, input: body }, headers(reach), bounds);
   const read = takenSchema.safeParse(parsed(text));
-  if (!read.success) throw new NoAnswer(url, new BilledAnswerLost(`${reach.name} answered no task id it could read`));
+  if (!read.success) throw new NoAnswer(url, new Error(`${reach.name} answered no task id it could read`));
   return { predictionId: read.data.id, outputs: undefined };
 }
 

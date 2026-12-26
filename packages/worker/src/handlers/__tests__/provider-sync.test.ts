@@ -48,7 +48,7 @@ vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
 }));
 
 import type { Job } from "bullmq";
-import { AccountKeyFailure, BilledAnswerLost, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type Cost, type KeySet } from "@breatic/provider";
+import { AccountKeyFailure, DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type Cost, type KeySet } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
@@ -70,7 +70,6 @@ const DATA: ProviderSyncJobData = {
   model: "lyria-3-pro",
   displayName: "Lyria 3 Pro",
   deadlineAt: 1_900_000_000_000,
-  lastAttempt: false,
   outputCount: 1,
   feature: "canvas_generation",
   studioId: "studio-1",
@@ -138,7 +137,7 @@ describe("a send the vendor answered done", () => {
     const { deps, seen } = depsOf({
       send: vi.fn(async (_t, bounds) => {
         expect(seen.log).toEqual(["mark"]);
-        expect(bounds).toMatchObject({ deadlineAt: DATA.deadlineAt, final: false, keys: ACCOUNT_KEYS });
+        expect(bounds).toMatchObject({ deadlineAt: DATA.deadlineAt, keys: ACCOUNT_KEYS });
         return DONE;
       }),
     });
@@ -246,6 +245,7 @@ describe("what goes back to the tasks job", () => {
     // A failure the upstream caused is a warning; our own request refused is an error (inner#2417).
     for (const [level, cause, reason] of [
       ["warn", "upstream_failed", new UpstreamTaskFailed("openrouter", "blocked")],
+      ["warn", "upstream_unavailable", new NoUpstreamAvailable("lyria-3-pro", [{ upstream: "openrouter", kind: "failed", failure: "http_status", status: 503 }])],
       ["error", "request_rejected", new UpstreamRequestRejected("lyria-3-pro", "openrouter", "no", [], { status: 400 })],
     ] as const) {
       vi.clearAllMocks();
@@ -258,7 +258,7 @@ describe("what goes back to the tasks job", () => {
     }
   });
 
-  it("logs a send with no answer with the error it ended in", async () => {
+  it("logs a send that threw with the error it ended in", async () => {
     const lost = new Error("socket hang up");
     const { deps } = depsOf({ send: vi.fn(async () => { throw lost; }) });
 
@@ -277,30 +277,15 @@ describe("what goes back to the tasks job", () => {
     expect(outcome).toEqual({ state: "failed", message: keyFailureStored(facts, { model: "Lyria 3 Pro" }), cause: "account_key", keyFailure: facts, costs: [] });
   });
 
-  it("a send the upstream did not take as not_accepted", async () => {
-    const { deps } = depsOf({ send: vi.fn(async () => { throw new SendNotAccepted("openrouter", new Error("503")); }) });
-
-    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "not_accepted", upstream: "openrouter" });
-  });
-
-  it("logs why the upstream did not take the send, which the tasks job reads back only as the upstream's name", async () => {
-    const refused = new SendNotAccepted("openrouter", new Error("503"));
-    const { deps } = depsOf({ send: vi.fn(async () => { throw refused; }) });
-
-    await runProviderSync(jobOf(), deps);
-
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ err: refused, taskId: "task-1", cause: "upstream_unavailable" }), "provider_sync_send_not_accepted");
-  });
-
   it("a deadline that cut the call, with what the cut answer cost", async () => {
-    const cut = new ProviderDeadlinePassed(DATA.deadlineAt, new BilledAnswerLost("cut mid-body"));
+    const cut = new ProviderDeadlinePassed(DATA.deadlineAt, Object.assign(new Error("cut mid-body"), { costs: [{ state: "missing", reason: "cut mid-body" }] }));
     const { deps } = depsOf({ send: vi.fn(async () => { throw cut; }) });
 
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "deadline", costs: [{ state: "missing", reason: "cut mid-body" }] });
   });
 
-  it("a send with no answer with its message, costs and key facts, the mark left for recovery", async () => {
-    const lost = new AccountKeyFailure("lyria-3-pro", "upstream_unavailable", { upstream: "openrouter", lasting: false, cause: new BilledAnswerLost("reset") });
+  it("a send that threw with its message, costs and key facts, the mark left for recovery", async () => {
+    const lost = new AccountKeyFailure("lyria-3-pro", "upstream_unavailable", { upstream: "openrouter", lasting: false, cause: Object.assign(new Error("reset"), { costs: [{ state: "missing", reason: "reset" }] }) });
     const { deps, seen } = depsOf({ send: vi.fn(async () => { throw lost; }) });
 
     const outcome = await runProviderSync(jobOf(), deps);

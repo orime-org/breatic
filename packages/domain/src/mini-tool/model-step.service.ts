@@ -169,17 +169,6 @@ export async function appendMiniToolStepDeliveredCosts(taskId: string, stepId: s
 }
 
 /**
- * Count a send the upstream did not take.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @returns How many sends of it the upstream has not taken.
- * @throws {Error} When the task owns no such step.
- */
-export async function recordStepSendNotAccepted(taskId: string, stepId: string): Promise<number> {
-  return stepRepo.countStepSendNotAccepted(taskId, stepId);
-}
-
-/**
  * The model steps a run's end must abandon: a ticket or a send mark, and no end (§11.2 unresolved row). A ticket never
  * sent costs nothing to abandon.
  * @param taskId - The task.

@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { DeadlinePassed, encodeTaskFailure, readTaskFailure, setLocale, setLocaleMessages } from "@breatic/shared";
-import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
@@ -121,7 +121,6 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
     route: { mode: "default" },
     deadlineAt: LATER,
     outputCount: 1,
-    lastAttempt: false,
   };
   return { run, deps, store, recorded, retired };
 }
@@ -194,16 +193,6 @@ describe("a new task", () => {
     expect(result).toEqual({ outputs: [{ kind: "url", url: "https://up/a.wav" }], costs: [COST], servedBy: "reseller", passedOverCosts: [] });
   });
 
-  it("tells every send whether it is the caller's last try, so an optional step is given up then", async () => {
-    const bounds = await Promise.all([true, false].map(async (lastAttempt) => {
-      const { run, deps } = setup({}, { plan: vi.fn(async () => send(ticket(1, "send"))), send: vi.fn(async () => done(["https://up/a.glb"])) });
-      await runMedia({ ...run, lastAttempt }, deps);
-      return vi.mocked(deps.runner.send).mock.calls.map(([, sent]) => sent);
-    }));
-
-    expect(bounds).toEqual([[{ deadlineAt: LATER, final: true }], [{ deadlineAt: LATER, final: false }]]);
-  });
-
   it("hands back a passed-over optional step's notice and what it cost, apart from the delivered steps", async () => {
     const RIG: Cost = { state: "known", usd: 0.3, source: "billing" };
     const { run, deps } = setup({}, {
@@ -268,7 +257,7 @@ describe("a task holding a ticket", () => {
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
-    expect(deps.runner.send).toHaveBeenCalledWith(held, { deadlineAt: LATER, final: false });
+    expect(deps.runner.send).toHaveBeenCalledWith(held, { deadlineAt: LATER });
   });
 
   it("sends nothing new past the deadline", async () => {
@@ -377,11 +366,16 @@ describe("a synchronous step (inner#2160)", () => {
 });
 
 describe("how a run ends", () => {
-  it("clears the mark and rethrows a send the upstream did not take, for the queue to retry the same ticket", async () => {
-    const refused = new SendNotAccepted("reseller", new Error("503"));
-    const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(refused)) });
+  it("fails a run no upstream took the send of after one send, the mark cleared (inner#2177)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [{ upstream: "reseller", kind: "failed", failure: "http_status", status: 503 }]);
+    const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
 
-    await expect(runMedia(run, deps)).rejects.toBe(refused);
+    const failed = await runMedia(run, deps).catch((e: unknown) => e);
+
+    expect(failed).toBeInstanceOf(MediaRunFailed);
+    expect(readTaskFailure((failed as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: run.displayName });
+    expect((failed as MediaRunFailed).costs).toEqual([COST]);
+    expect(deps.runner.send).toHaveBeenCalledOnce();
     expect(store.sendingAt).toBeNull();
   });
 
@@ -391,7 +385,7 @@ describe("how a run ends", () => {
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(DeadlinePassed);
   });
 
-  it("keeps the mark when the send got no answer, so the next pickup recovers", async () => {
+  it("keeps the mark when the send was cut before provider could answer, so the next pickup recovers", async () => {
     const lost = new Error("socket hang up");
     const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(lost)) });
 

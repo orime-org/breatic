@@ -29,19 +29,19 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 import { lipSyncPlan, type LipSyncPlan } from "./lip-sync-plan.js";
 
 const h = vi.hoisted(() => ({
-  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), transfer: vi.fn(), refused: vi.fn(), run: vi.fn(),
+  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), transfer: vi.fn(), run: vi.fn(),
   keys: vi.fn(), owner: vi.fn(), attempts: vi.fn(), clip: vi.fn(), chunks: vi.fn(), staged: vi.fn(),
 }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
   return { ...actual, logger: { ...actual.logger, error: vi.fn(), warn: vi.fn(), info: vi.fn() },
     getStorageAdapter: async () => ({ publicUrl: (key: string) => `https://assets.test.invalid/${key}` }),
-    getWorkerConfig: (): ReturnType<typeof actual.getWorkerConfig> => ({ ...actual.getWorkerConfig(), job_attempts: 3, job_backoff_delay_ms: 2000 }) };
+    getWorkerConfig: (): ReturnType<typeof actual.getWorkerConfig> => ({ ...actual.getWorkerConfig() }) };
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
   return { ...actual, endMiniToolModelStep: h.end, appendMiniToolStepDeliveredCosts: h.delivered, recordMiniToolStepResult: h.record,
-    recordStepSendNotAccepted: h.refused, keysById: h.keys, keyOwnerOf: h.owner, startDerivedOutputFetch: h.transfer,
+    keysById: h.keys, keyOwnerOf: h.owner, startDerivedOutputFetch: h.transfer,
     upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure, recordInline: vi.fn(async () => undefined) } };
 });
 vi.mock("@worker/handlers/media-run.js", async (original) => ({ ...await original<Record<string, unknown>>(), runMedia: h.run }));

@@ -18,7 +18,6 @@ import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
   NoUpstreamAvailable,
-  SendNotAccepted,
   UpstreamRequestRejected,
   UpstreamTaskFailed,
   type Cost,
@@ -52,11 +51,6 @@ export interface MediaRun {
   deadlineAt: number;
   /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
   outputCount?: number;
-  /**
-   * Whether this is the last try of a send, so provider gives an optional step up on any failure and ends the run on a
-   * passing failure of an account's key.
-   */
-  lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;
   /** Whose keys make and reuse the run's clones: the account key row the media goes out on, or `deployment` for ours. */
@@ -64,7 +58,7 @@ export interface MediaRun {
 }
 
 /** What a send made by its own job needs of the run (inner#2160). */
-export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "lastAttempt" | "outputCount" | "keys">;
+export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "outputCount" | "keys">;
 
 /** What a send made by its own job reads and writes besides provider. */
 export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
@@ -321,7 +315,7 @@ async function store(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket, sto
  */
 async function sendOnce(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
   await deps.tickets.markSending(run.taskId);
-  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, final: run.lastAttempt, ...keyBounds(run) });
+  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
 }
 
 /**
@@ -368,7 +362,6 @@ export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<Media
  * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
- * @throws {SendNotAccepted} When the upstream did not take a step; the queue retries it.
  */
 export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<MediaRunDone> {
   try {
@@ -423,9 +416,7 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
       }
     }
   } catch (error) {
-    // A step the upstream did not take is retried as the same ticket by the queue, unmarked; a send that went
-    // unanswered keeps its mark, so the next pickup recovers it.
-    if (error instanceof SendNotAccepted) await deps.tickets.clearSending(run.taskId);
+    // A send that threw keeps its mark, so the next pickup recovers it.
     // provider's deadline is the task's: the run ends the way every call on the task's chain ends there.
     if (error instanceof ProviderDeadlinePassed) throw new DeadlinePassed(error);
     throw error;

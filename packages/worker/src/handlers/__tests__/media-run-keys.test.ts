@@ -61,7 +61,6 @@ function setup(held: { ticket: MediaTicket | null; sendingAt: Date | null }, run
     route: { mode: "upstream", upstream: "reseller" },
     deadlineAt: LATER,
     outputCount: 1,
-    lastAttempt: false,
     keys: KEYS,
     cloneOwner: ACCOUNT,
   } as unknown as MediaRun;

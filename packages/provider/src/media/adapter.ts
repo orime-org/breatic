@@ -10,7 +10,6 @@
 import type { MediaBinding, ProviderConfig, UpstreamDecl } from "@provider/config/schema.js";
 import { termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provider/cost.js";
-import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
 import type { KeySet } from "@provider/keys.js";
@@ -198,7 +197,7 @@ export function readOptions(bounds: RequestBounds): ReadOptions {
  * @param bounds - The deadline and signal.
  * @returns The text of a 2xx answer.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
- * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when the answer cannot be read.
+ * @throws {NoAnswer} When the answer cannot be read.
  * @throws {HttpStatus} When the upstream answered a non-2xx status.
  */
 export async function submitText(reach: Reach, url: string, body: Record<string, unknown>, headers: Record<string, string>, bounds: RequestBounds): Promise<string> {
@@ -209,7 +208,7 @@ export async function submitText(reach: Reach, url: string, body: Record<string,
   try {
     text = await answerText(url, response, maxBodyBytes, idleMs, options);
   } catch (error) {
-    throw new NoAnswer(url, new BilledAnswerLost(`${reach.name} accepted the submit and its answer could not be read`, error));
+    throw new NoAnswer(url, new Error(`${reach.name} accepted the submit and its answer could not be read`, { cause: error }));
   }
   if (!isSuccess(response.status)) throw new HttpStatus(url, response.status, text);
   return text;

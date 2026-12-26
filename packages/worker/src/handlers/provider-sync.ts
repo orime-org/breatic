@@ -15,7 +15,7 @@
 import type { Job } from "bullmq";
 import { getStreamRedis, logger } from "@breatic/core";
 import { gradeFailure, keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/domain";
-import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type FailureCause, type KeySet } from "@breatic/provider";
+import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, type FailureCause, type KeySet } from "@breatic/provider";
 
 import {
   endOnOutputMismatch,
@@ -73,7 +73,6 @@ function liveDeps(): ProviderSyncDeps {
  * @returns The outcome.
  */
 function thrownOutcome(error: unknown, cause: FailureCause | undefined): SyncOutcome {
-  if (error instanceof SendNotAccepted) return { state: "not_accepted", upstream: error.upstream };
   if (error instanceof ProviderDeadlinePassed) return { state: "deadline", costs: costsOf(error) };
   const keyFailure = accountKeyFailureIn(error);
   return {
@@ -143,7 +142,6 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     studioId: data.studioId,
     cloneOwner: data.cloneOwner,
     deadlineAt: data.deadlineAt,
-    lastAttempt: data.lastAttempt,
     outputCount: data.outputCount,
   };
   let answer;

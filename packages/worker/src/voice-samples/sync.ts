@@ -200,8 +200,7 @@ const NO_CLONES: MediaRunDeps["clones"] = {
 
 /**
  * A sample's run through provider, paid for once across passes (inner#1743): its ticket and sending mark are kept by
- * sample key, so a later pass recovers a send that got no answer, sends again a ticket an upstream did not take, and
- * asks again about a ticket running upstream. Within a pass, a run still going is asked about again at the time it
+ * sample key, so a later pass recovers a send that was cut and asks again about a ticket running upstream. Within a pass, a run still going is asked about again at the time it
  * named, until the budget since the sample's first try runs out; the sample then fails this pass and keeps its
  * ticket for the next. A run provider answered failed drops its ticket, so the next pass plans a new one.
  * @param runner - The process's media runner.
@@ -234,8 +233,6 @@ export function ticketedPredict(runner: MediaRunner, waiting: PredictionWaiting)
           // A maintainer's run: each sample gets its own two hours.
           deadlineAt: budgetDeadlineFrom(Date.now()),
           outputCount: 1,
-          // A failed send is not retried here.
-          lastAttempt: true,
         }, deps);
         tickets.forget(job.key);
         const output = done.outputs[0];

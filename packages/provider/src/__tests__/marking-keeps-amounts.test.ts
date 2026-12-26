@@ -4,7 +4,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { charge, costSchema, paidBy, rate, type Cost, type CostSource, type Payer } from "../cost.js";
-import { markCostsOf, UpstreamRequestRejected } from "../errors.js";
 import { paidAsMarked, paidInRun, paidOn, type KeySet } from "../keys.js";
 
 // Property (critical path): the top-up fee is applied only where an upstream's charge becomes a Cost (`rate`); every
@@ -42,7 +41,7 @@ const amounts = (cost: Cost): { usd?: number; upstreamUsd?: number } => (cost.st
 const keysOf = (owner: Payer): KeySet => ({ owner, keyOf: () => "k" });
 
 describe("marking whose keys paid never touches an amount (critical path)", () => {
-  it("property: paidBy, paidOn, paidInRun, paidAsMarked, markCostsOf and a JSON round trip keep usd and upstreamUsd", () => {
+  it("property: paidBy, paidOn, paidInRun, paidAsMarked and a JSON round trip keep usd and upstreamUsd", () => {
     fc.assert(
       fc.property(
         fc.array(costArb, { minLength: 1, maxLength: 5 }),
@@ -61,9 +60,6 @@ describe("marking whose keys paid never touches an amount (critical path)", () =
             // Marking twice is marking once: a second pass changes nothing.
             expect(costs.map(mark).map(mark)).toEqual(costs.map(mark));
           }
-          const error = new UpstreamRequestRejected("m", "openrouter", "refused", [...costs]);
-          markCostsOf(error, marks[1]!);
-          expect(error.costs.map(amounts)).toEqual(costs.map(amounts));
           const carried = costs.map((cost) => costSchema.parse(JSON.parse(JSON.stringify(cost))));
           expect(carried).toEqual(costs);
         },

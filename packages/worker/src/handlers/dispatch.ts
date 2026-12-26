@@ -905,7 +905,6 @@ async function runTaskBody(
         taskId,
         deadlineAt,
         waiter,
-        lastAttempt: isTerminalAttempt(job),
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
         ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
@@ -954,7 +953,6 @@ async function runTaskBody(
         projectId,
         outputCount: 1,
         deadlineAt,
-        lastAttempt: isTerminalAttempt(job),
         actorUserId: userId,
         feature: "canvas_generation",
         ...(keyId !== null && { keyId }),
@@ -1009,7 +1007,7 @@ async function runTaskBody(
     // sends and the user starts it again. The second matters where an attempt
     // is not free — a reading re-fetches the media up to its ceiling, and a
     // refusal from the service means that call was paid for.
-    const settles = isTerminalAttempt(job) || settlesNow(err, taskType === "understand");
+    const settles = isTerminalAttempt(job) || settlesNow(err);
     // A failed run is not charged; what it cost upstream is logged.
     await logFailedRunCosts(taskId, thrown, settles);
     await finishFailedRun({
@@ -1228,8 +1226,6 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         projectId: runEnd.projectId,
         outputCount: cells.perRun,
         deadlineAt,
-        // Counted on the cell's step as `cellFailure` counts them, against the queue's allowance as `isTerminalAttempt` does.
-        lastAttempt: (output.attempts ?? 0) + 1 >= (job.opts?.attempts ?? 1),
         actorUserId: runEnd.userId,
         feature: "canvas_generation",
         cell: index,
@@ -1453,7 +1449,7 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
   const { level, ...why } = gradeFailure(err);
   logger[level]({ err: thrown, ...why, model: cells.model, taskId, cell: index, error: reason }, "provider_call_failed");
   const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
-  if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
+  if (!settlesNow(err) && attempts < (cells.job.opts?.attempts ?? 1)) {
     await upstreamStepRepo.mergeStepOutput(taskId, step.id, { attempts });
     return { state: "waiting", resumeAt: now + getWorkerConfig().poll_interval };
   }
@@ -3147,8 +3143,6 @@ interface RunMiniToolOpts {
   deadlineAt: number;
   /** The running queue job, which a container tool's completion message wakes. */
   waiter?: CompletionWaiter;
-  /** Whether no retry follows this attempt. */
-  lastAttempt: boolean;
   /** The account key row a model tool's media runs on, or null on ours (inner#1953). */
   keyId?: string | null;
   /** The account key row of a language-model step inside a model tool's run, or null on ours. */
@@ -3170,7 +3164,7 @@ interface RunMiniToolOpts {
  * @throws {Error} When a container run has no project, source or waiter.
  */
 export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
-  const { toolId, params, userId, projectId, taskId, deadlineAt, lastAttempt, waiter } = opts;
+  const { toolId, params, userId, projectId, taskId, deadlineAt, waiter } = opts;
   const spec = miniToolById(toolId);
   // A tool taken out of the registry (inner#2312) ends a run still queued for it at once: a redelivery finds it gone too.
   if (!spec) throw new MediaRunFailed(new ToolNotOffered(toolId), [], toolId);
@@ -3187,7 +3181,6 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       projectId,
       // No count: every output comes back, for the tool's results to pick theirs (inner#2082).
       deadlineAt,
-      lastAttempt,
       actorUserId: userId,
       feature: "mini_tool",
       ...(opts.keyId != null && { keyId: opts.keyId }),

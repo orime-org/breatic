@@ -39,8 +39,6 @@ export interface ModelTask {
   outputCount?: number;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
-  /** Whether no retry follows this attempt. */
-  lastAttempt: boolean;
   /** Who started the task, whose usage rows a call inside it is recorded under. */
   actorUserId: string;
   /** What the task's usage rows say spent the account's key: a canvas generation or a mini-tool. */
@@ -163,7 +161,6 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     route,
     deadlineAt: task.deadlineAt,
     outputCount: task.outputCount,
-    lastAttempt: task.lastAttempt,
     ...(media !== null && { keys: media.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
@@ -182,7 +179,6 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
         model: task.model,
         displayName: run.displayName,
         deadlineAt: run.deadlineAt,
-        lastAttempt: run.lastAttempt,
         outputCount: run.outputCount,
         feature: task.feature,
         studioId: run.studioId,

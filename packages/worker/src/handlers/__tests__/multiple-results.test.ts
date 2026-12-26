@@ -354,7 +354,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
 import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
-import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { NoUpstreamAvailable, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
 import { handOverCell, produced, runContextOf, runTask } from "@worker/handlers/dispatch.js";
@@ -402,7 +402,9 @@ const VENDOR_REASON = encodeTaskFailure("generation_failed", { model: "Nano Bana
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
   new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
-/** A passing failure of the payer's own key (a 429), which today goes to another attempt. */
+/** A failure of ours, which another attempt may not meet. */
+const ourFailure = (): Error => new Error("the connection was terminated");
+/** A passing failure of the payer's own key (a 429). */
 const passingKeyFailure = (): Error =>
   new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller", lasting: false }) });
 
@@ -700,8 +702,8 @@ describe("N results, some cells failing", () => {
 });
 
 describe("each cell's own error boundary", () => {
-  it("keeps a passing key failure of one cell on that cell: the job sleeps, the task is not failed, the returned cell is not resent", async () => {
-    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? passingKeyFailure() : done(1, 2)) });
+  it("keeps a failure of ours in one cell on that cell: the job sleeps, the task is not failed, the returned cell is not resent", async () => {
+    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? ourFailure() : done(1, 2)) });
     const job = jobOf(2, {});
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
 
@@ -721,8 +723,8 @@ describe("each cell's own error boundary", () => {
     expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
   });
 
-  it("fails the one cell whose passing failure keeps coming back once its attempts run out, delivering the other", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
+  it("fails the one cell whose failure of ours keeps coming back once its attempts run out, delivering the other", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => ourFailure() });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
@@ -735,7 +737,7 @@ describe("each cell's own error boundary", () => {
     expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
     const cells = h.world.row.result?.cells as Array<Record<string, unknown>>;
     expect(cells[1]).toMatchObject({ index: 1, status: "failed" });
-    expect(String(cells[1]!.reason)).toContain("account_key_failed");
+    expect(String(cells[1]!.reason)).toContain("the connection was terminated");
   });
 
   it("never calls the runner again for a cell whose vendor-returned fact is on its step, handing storage the grants it recorded", async () => {
@@ -1145,7 +1147,7 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
   });
 
   it("logs the cell ticket's abandoned costs when the cell ends on a throw that is not a failed answer", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => (ticketCell1(), passingKeyFailure()) });
+    answerCells({ 0: () => done(0, 1), 1: () => (ticketCell1(), ourFailure()) });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
@@ -1185,17 +1187,20 @@ describe("one cell's step write failing", () => {
   });
 });
 
-describe("a cell's last attempt", () => {
-  it("sends a cell's third request as the last try when the queue allows three attempts", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
-    const job = jobOf(2);
+describe("a cell whose send was not taken (inner#2177)", () => {
+  it.each([
+    ["the payer's key was rate limited", passingKeyFailure, "account_key_failed"],
+    ["no upstream took it", () => new MediaRunFailed(new NoUpstreamAvailable("nano-banana-2", [{ upstream: "reseller", kind: "failed", failure: "http_status", status: 503 }]), [], "Nano Banana 2"), "generation_failed"],
+  ] as const)("fails at once when %s, sent once, the other cell delivered", async (_name, failure, reason) => {
+    answerCells({ 0: () => done(0, 1), 1: () => failure() });
 
-    let outcome: Pickup = { slept: 0 };
-    for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
+    const outcome = await pickup(jobOf(2));
 
-    const cell1 = h.runModelTask.mock.calls.map(([task]) => task as { cell?: number; lastAttempt?: boolean }).filter((task) => task.cell === 1);
-    expect(cell1.map((task) => task.lastAttempt)).toEqual([false, false, true]);
-    expect(resultSteps().find((s) => s.position === 1)!.output.attempts).toBe(2);
+    expect("returned" in outcome && outcome.returned).not.toMatchObject({ failed: true });
+    expect(cellsSent().filter((c) => c === 1)).toHaveLength(1);
+    const cells = h.world.row.result?.cells as Array<Record<string, unknown>>;
+    expect(cells[1]).toMatchObject({ index: 1, status: "failed" });
+    expect(String(cells[1]!.reason)).toContain(reason);
   });
 });
 
@@ -1286,7 +1291,7 @@ describe("cells whose sends are synchronous upstream calls (inner#2160)", () => 
   });
 
   it("hands each cell its own attempts so far, for the child's id", async () => {
-    answerCells({ 0: () => done(0, 0.1), 1: (n) => (n === 0 ? passingKeyFailure() : new SyncChildAdded("child-1")) });
+    answerCells({ 0: () => done(0, 0.1), 1: (n) => (n === 0 ? ourFailure() : new SyncChildAdded("child-1")) });
     await pickup(jobOf(2));
     h.runModelTask.mockClear();
     answerCells({ 1: () => new SyncChildAdded("child-1") });

@@ -1271,7 +1271,6 @@ describe("a handover whose pendingRun cannot be written", () => {
       model: "nano-banana-2",
       displayName: "Nano Banana 2",
       deadlineAt: DEADLINE,
-      lastAttempt: false,
       outputCount: 1,
       feature: "canvas_generation",
       studioId: null,

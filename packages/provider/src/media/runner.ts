@@ -4,7 +4,7 @@
 import { bindingOn, candidateOf, candidatesOf, exclusiveOn, modelIdOf, type MediaBinding } from "@provider/config/schema.js";
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
-import { costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
+import { DeadlinePassed, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
 import { Aborted, HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 import { boundSignal, sideBounds } from "@provider/http/request.js";
 import { billedCost, outputField, outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
@@ -117,12 +117,6 @@ export interface CallBounds {
   keys?: KeySet;
 }
 
-/** The bounds of one send. */
-export interface SendOptions extends CallBounds {
-  /** The caller's last try: an optional step its upstream would not take now is passed over. */
-  final?: boolean;
-}
-
 /** The bounds of one poll. */
 export interface PollOptions extends CallBounds {
   /** The last question after the deadline: the status and billing reads are not cut by it. */
@@ -149,7 +143,7 @@ export interface LegacyRows {
 /** Media runs as tickets. */
 export interface MediaRunner {
   plan(model: string, input: MediaInput, route: Route, options: PlanOptions): Promise<MediaAnswer>;
-  send(ticket: MediaTicket, bounds: SendOptions): Promise<MediaAnswer>;
+  send(ticket: MediaTicket, bounds: CallBounds): Promise<MediaAnswer>;
   poll(ticket: MediaTicket, options: PollOptions): Promise<MediaAnswer>;
   recover(ticket: MediaTicket, bounds: CallBounds): Promise<MediaAnswer>;
   ticketFromLegacy(model: string, input: MediaInput, route: Route, options: PlanOptions, legacy: LegacyRows): Promise<MediaAnswer>;
@@ -266,15 +260,6 @@ function labelled(output: MediaOutput, label: string | undefined): MediaOutput {
  */
 function common(extra: Partial<AnswerCommon> = {}): AnswerCommon {
   return { clones: extra.clones ?? [], retiredClones: extra.retiredClones ?? [], warnings: extra.warnings ?? [] };
-}
-
-/**
- * Whether an upstream's failure is a lasting answer: it lacks the model or the balance, so retrying the same ticket would get it again.
- * @param failure - The failure's kind.
- * @returns True for a lasting answer.
- */
-function lasting(failure: string): boolean {
-  return failure === "model_not_found" || failure === "insufficient_balance";
 }
 
 /**
@@ -758,7 +743,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
   /**
    * Pass over an optional step that failed for good: the run goes on, or finishes with what the steps before it
-   * made; its prediction, when one was accepted, and what its lost answer cost are still reported, apart.
+   * made; its prediction, when one was accepted, is still reported, apart.
    * @param ticket - The ticket.
    * @param index - The step's place.
    * @param bounds - The bounds a finish bills under.
@@ -769,8 +754,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     // The ticket is stored as jsonb, and the reason may carry an upstream's own words.
     const said = snippetOf(reason.message);
     const steps = ticket.steps.map((s, i) => (i === index ? { ...s, status: "failed" as const, output: { error: said } } : s));
-    const lost = costsOf(reason).map(paidInRun(ticket));
-    const moved = next(ticket, { steps, ...(lost.length === 0 ? {} : { passedOverCosts: [...(ticket.passedOverCosts ?? []), ...lost] }) });
+    const moved = next(ticket, { steps });
     const warnings = [{ code: "optional_step_failed", detail: { upstream: ticket.upstream, step: ticket.steps[index]!.kind, error: said } }];
     return current(moved) === undefined ? finish(moved, bounds, { warnings }) : waiting(moved, { warnings });
   };
@@ -972,7 +956,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const ticket = read(raw, "send");
       const left = withdrawn(ticket);
       if (left !== undefined) return left;
-      const bounds: SendOptions & Run = { ...given, keys: mediaKeys(ticket, given.keys) };
+      const bounds: Run & CallBounds = { ...given, keys: mediaKeys(ticket, given.keys) };
       const at = current(ticket);
       // A send ticket comes only from waiting(), which answers send only while a step is left to send.
       /* v8 ignore next -- @preserve */
@@ -983,23 +967,16 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, bindingOf(ticket)));
       } catch (error) {
         const failure = classify(error, adapterFor(ticket.upstream));
-        // On the caller's last try an optional step is given up, as the worker's step runner did on its last attempt.
-        const givenUp = bounds.final === true && isOptional(ticket, at.step);
-        if (failure?.kind === "no_answer" && givenUp) return passOver(ticket, at.index, bounds, error as Error);
         if (failure === null || failure.kind === "no_answer") {
-          // What the lost answer was billed rides on the error, marked with whose keys sent it.
-          markCostsOf(error, paidInRun(ticket));
-          throw error;
+          // The upstream may have taken the step and billed it, so nothing sends it again and its cost is missing. Beside
+          // the passed-over costs it is reported whether the step ends the run or, optional, is passed over.
+          const lost = paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} gave no answer to the ${at.step.kind} step that could be read, and may have billed it` });
+          return endStep({ ...ticket, passedOverCosts: [...(ticket.passedOverCosts ?? []), lost] }, at.index, bounds, error as Error);
         }
         if (failure.kind === "aborted") throw cutAtDeadline(bounds) ? new DeadlinePassed(bounds.deadlineAt) : error;
-        // On an account's keys a failure of the key or its upstream never moves on: a lasting one, or any on the
-        // caller's last try, ends the step; a passing one has the caller retry the same ticket and key.
+        // On an account's keys a failure of the key or its upstream ends the step: the run never moves to another key.
         const turned = bounds.keys.owner === "account" ? accountFailureOf(failure, "media_submit") : undefined;
-        if (turned !== undefined) {
-          const keyFailure = keyFailureOf(ticket.model, ticket.upstream, turned, error);
-          if (turned.lasting || bounds.final === true) return endStep(ticket, at.index, bounds, keyFailure);
-          throw new SendNotAccepted(ticket.upstream, error);
-        }
+        if (turned !== undefined) return endStep(ticket, at.index, bounds, keyFailureOf(ticket.model, ticket.upstream, turned, error));
         if (decide(failure, "media_submit", 0, 0) === "stop") {
           // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
           const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet, ...blocked(adapterFor(ticket.upstream).contentBlocked(error)) } : /* v8 ignore next -- @preserve */ { cause: error };
@@ -1008,11 +985,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), failedReason(ticket.upstream, failure, error)];
         const [to, ...rest] = ticket.next;
-        if (ticket.accepted || to === undefined) {
-          if (lasting(failure.kind)) return endStep(ticket, at.index, bounds, new NoUpstreamAvailable(ticket.model, reasons));
-          if (givenUp) return passOver(ticket, at.index, bounds, error as Error);
-          throw new SendNotAccepted(ticket.upstream, error);
-        }
+        // The transport has sent it as often as it may; with no upstream left to move to the step ends here (inner#2177).
+        if (ticket.accepted || to === undefined) return endStep(ticket, at.index, bounds, new NoUpstreamAvailable(ticket.model, reasons));
         const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });
         return waiting(moved, { warnings: [{ code: "upstream_switched", detail: { model: ticket.model, from: ticket.upstream, to, failure: failure.kind } }] });
       }

@@ -74,7 +74,6 @@ const TASK = {
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
-  lastAttempt: false,
   actorUserId: "user-1",
   feature: "canvas_generation",
   keyId: MEDIA_KEY_ID,
