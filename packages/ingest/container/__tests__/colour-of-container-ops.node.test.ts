@@ -108,6 +108,9 @@ function gap(a: readonly number[], b: readonly number[]): number {
   return Math.max(...a.map((value, index) => Math.abs(value - b[index]!)));
 }
 
+// The container's FFmpeg is built with libvidstab; some local builds leave it out.
+const HAS_VIDSTAB = run("ffmpeg", ["-hide_banner", "-filters"]).toString("utf8").includes("vidstabtransform");
+
 /** Each tool that encodes a picture anew without meaning to change its colours. */
 const TOOLS: [ContainerOp, Record<string, unknown>][] = [
   ["adjust", { value: {} }],
@@ -115,6 +118,7 @@ const TOOLS: [ContainerOp, Record<string, unknown>][] = [
   ["adjust", { value: { temperature: 1 } }],
   ["speed", { rate: 2 }],
   ["crop", { rect: { x: 0, y: 0, w: 400, h: 300 } }],
+  ...(HAS_VIDSTAB ? [["stabilize", { shakiness: 5, smoothing: 10 }] satisfies [ContainerOp, Record<string, unknown>]] : []),
 ];
 
 afterAll(() => {
