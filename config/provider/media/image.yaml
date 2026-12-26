@@ -243,8 +243,8 @@ models:
           aperture: "*"
         pricing:
           kind: formula
-          base_price: 50000
-          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 60000 : resolution = "4k" ? 120000 : resolution = "8k" ? 350000 : base_price) + (enable_web_search ? 15000 : 0) + (enable_image_search ? 15000 : 0)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 2
@@ -807,10 +807,10 @@ models:
             field: resolution
           output_format:
             field: output_format
-        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/text-to-image).
+        # WaveSpeed charges $0.01 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/text-to-image).
         pricing:
           kind: formula
-          base_price: 12000
+          base_price: 10000
           formula: ""
           discount_rate: 100
       - upstream: openrouter
@@ -885,10 +885,10 @@ models:
           style_images: "*"
         mentions:
           images: "@Image{n}"
-        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/edit).
+        # WaveSpeed charges $0.01 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/edit).
         pricing:
           kind: formula
-          base_price: 12000
+          base_price: 10000
           formula: ""
           discount_rate: 100
       - upstream: openrouter
@@ -971,8 +971,8 @@ models:
           images: image {n}
         pricing:
           kind: formula
-          base_price: 50000
-          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + 5000 * $count(images) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 60000 : resolution = "4k" ? 120000 : resolution = "8k" ? 350000 : base_price) + 2000 * $count(images) + (enable_web_search ? 15000 : 0) + (enable_image_search ? 15000 : 0)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 2

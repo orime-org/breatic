@@ -163,9 +163,10 @@ const TEN_PERCENT_OFF = 0.9;
 
 /**
  * Models whose WaveSpeed charge changed after the fixture froze, by model: what WaveSpeed charges for a run now,
- * from the model's page and `/model/price` (pnpm provider:prices, read 2026-11-13). Their estimate is that charge.
+ * from the model's page and `/model/price` (pnpm provider:prices). Their estimate is that charge. `before` is the
+ * charge the fixture froze, for a model whose discount alone changed.
  */
-export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
+export const REPRICED: Readonly<Record<string, (run: Run, before: number) => number>> = {
   // https://wavespeed.ai/models/x-ai/grok-imagine-image-v2.0/text-to-image: medium quality, "1k ... $0.06", "2k ... $0.08".
   "grok-imagine-image-v2.0-text-to-image": (r) => (r.params.resolution === "1k" ? 0.06 : 0.08),
   // https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio: "$0.02 per generated second per sample".
@@ -179,7 +180,47 @@ export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
     const seconds = Math.max(4, Math.min(Math.ceil(r.durations?.audio?.[0] ?? 0), 120));
     return seconds * (r.params.resolution === "480p" ? 0.22 : 0.44) * TEN_PERCENT_OFF;
   },
+  // inner#2440: Wan 3.0 went from 5% off to 10%, its video edit from full price to 10% off.
+  "wan-3.0-text-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-image-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-reference-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-video-edit": (_r, before) => before * TEN_PERCENT_OFF,
+  // Per second of output: 720p $0.14, 1080p $0.18.
+  "happyhorse-1.1-reference-to-video": (r) => (r.params.resolution === "1080p" ? 0.18 : 0.14) * Number(r.params.duration),
+  "lyria-3-pro-music": () => 0.1,
+  // 4k is 8 times 480p, and the reference or source seconds billed are at least two thirds of the output, rounded up.
+  "seedance-2.5-image-to-video": (r) => 0.18 * seedance25Scale(r) * Number(r.params.duration) * TEN_PERCENT_OFF,
+  "seedance-2.5-text-to-video": (r) => (isPresent(r.params.videos)
+    ? seedance25WithClips(r, r.durations?.videos ?? [])
+    : 0.18 * seedance25Scale(r) * Number(r.params.duration) * TEN_PERCENT_OFF),
+  "seedance-2.5-video-extend": (r) => seedance25WithClips(r, r.durations?.video ?? []),
+  // Per second of video, at least 3: 720p $0.02, 1080p $0.04, 2k $0.06, 4k $0.08.
+  "seedvr2-video": (r) => {
+    const perSecond: Readonly<Record<string, number>> = { "720p": 0.02, "1080p": 0.04, "2k": 0.06, "4k": 0.08 };
+    return Math.max(3, Math.ceil(r.durations?.video?.[0] ?? 0)) * perSecond[String(r.params.target_resolution)]!;
+  },
 };
+
+/**
+ * What a resolution of Seedance 2.5 costs against 480p.
+ * @param run - The run.
+ * @returns The factor.
+ */
+function seedance25Scale(run: Run): number {
+  return { "480p": 1, "720p": 2, "1080p": 5, "4k": 8 }[String(run.params.resolution)]!;
+}
+
+/**
+ * Seedance 2.5's charge for a run that reads clips: $0.11 a second at 480p of the clips' seconds and the output's.
+ * @param run - The run.
+ * @param clips - The clips' seconds.
+ * @returns The charge in USD.
+ */
+function seedance25WithClips(run: Run, clips: readonly number[]): number {
+  const output = Number(run.params.duration ?? 5);
+  const read = Math.min(30, Math.ceil(clips.reduce((sum, s) => sum + s, 0)));
+  return 0.11 * seedance25Scale(run) * (Math.max(2, read, Math.ceil((output * 2) / 3)) + output) * TEN_PERCENT_OFF;
+}
 
 /**
  * Nano Banana 2 edit's charge for a run: its price for the resolution, at WaveSpeed's 10% off.
