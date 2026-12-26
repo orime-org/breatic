@@ -142,16 +142,6 @@ export async function markStepSending(taskId: string, stepId: string, deadlineAt
 }
 
 /**
- * Clear a model step's send mark.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @throws {Error} When the task owns no such step.
- */
-export async function clearStepSending(taskId: string, stepId: string): Promise<void> {
-  if (!await stepRepo.setStepSending(taskId, stepId, null)) throw new Error("Model step does not belong to its task");
-}
-
-/**
  * The model steps a run's end must abandon: a ticket or a send mark, and no end (§11.2 unresolved row). A ticket never
  * sent costs nothing to abandon.
  * @param taskId - The task.

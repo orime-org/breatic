@@ -103,10 +103,6 @@ function depsOf(runner: Partial<MediaRunner>, held: { ticket?: MediaTicket | nul
         seen.sendingAt = new Date();
         seen.log.push("mark");
       },
-      clearSending: async () => {
-        seen.sendingAt = null;
-        seen.log.push("clear");
-      },
     },
     clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
     keysOf: vi.fn(async (keyId: string | null) => (keyId === null ? undefined : ACCOUNT_KEYS)),
@@ -212,6 +208,18 @@ describe("a delivery that finds the run already past its send", () => {
     expect(deps.runner.send).toHaveBeenCalledOnce();
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", model: "lyria-3-pro" }), "potential_duplicate_cost");
     expect(seen.log).toEqual(["mark"]);
+  });
+
+  it("hands back a recovered send moved to another upstream, for the tasks job to store before it goes out (inner#2177)", async () => {
+    const moved: MediaAnswer = { state: "send", ticket: { ...TICKET, version: 5 } as unknown as MediaTicket, step: { kind: "generate", sync: true }, ...NONE, warnings: [{ code: "upstream_switched", detail: { from: "a", to: "b" } }] };
+    const { deps, seen } = depsOf({ recover: vi.fn(async () => moved) }, { sendingAt: new Date() });
+
+    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "answer", answer: moved });
+
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(seen.log).toEqual([]);
+    // The tasks job logs the answer's warnings when it takes it in.
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it("sends nothing when the row holds another ticket version than the one it was added for", async () => {
@@ -337,10 +345,6 @@ describe("one cell's send in a run asking for several results (inner#2037)", () 
       markSending: async () => {
         cell.sendingAt = new Date();
         cell.log.push("mark");
-      },
-      clearSending: async () => {
-        cell.sendingAt = null;
-        cell.log.push("clear");
       },
     }));
     return { deps, row, cell };

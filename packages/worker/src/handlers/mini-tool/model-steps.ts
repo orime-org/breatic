@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
-  clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
+  endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
   markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordModelStepOutput, startAigcOutputFetch,
   startDerivedOutputFetch, storeStepTicket, upstreamCloneRepo, upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute, gradeFailure,
 } from "@breatic/domain";
@@ -328,7 +328,6 @@ function stepRunDeps(taskId: string, deadlineAt: number, upstream: string): Medi
       getProviderTicket: (stepId: string) => getStepTicket(taskId, stepId),
       storeTicket: (stepId: string, ticket: { version: number } & Record<string, unknown>) => storeStepTicket(taskId, stepId, ticket),
       markSending: (stepId: string) => markStepSending(taskId, stepId, deadlineAt, upstream),
-      clearSending: (stepId: string) => clearStepSending(taskId, stepId),
     },
     clones: upstreamCloneRepo,
     sourceOf,

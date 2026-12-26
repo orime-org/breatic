@@ -30,7 +30,7 @@ vi.mock("@breatic/domain", async () => ({
   settleTaskForNode: vi.fn(),
   creditsForUsd: (usd: number) => usd * 100,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 
 import { encodeTaskFailure } from "@breatic/shared";
 import { runMiniTool } from "@worker/handlers/dispatch.js";

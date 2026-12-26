@@ -44,7 +44,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));
 vi.mock("@breatic/core", () => ({
   // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
@@ -189,6 +189,7 @@ describe("a generation that finishes before its upstream billed it", () => {
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.125, source: "reported" }, { state: "pending", lookup: LOOKUP }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
   });
 
@@ -210,6 +211,7 @@ describe("a generation that finishes before its upstream billed it", () => {
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.00004, source: "reported" }, { state: "pending", lookup: LOOKUP }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
 
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);

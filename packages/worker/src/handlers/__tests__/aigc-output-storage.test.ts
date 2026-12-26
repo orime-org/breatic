@@ -104,7 +104,7 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: async (_projectId: string, url: string) => {
@@ -1260,7 +1260,6 @@ describe("a handover whose pendingRun cannot be written", () => {
         getProviderTicket: async () => ({ ticket, sendingAt: null }),
         storeTicket: vi.fn(async () => true),
         markSending: vi.fn(async () => undefined),
-        clearSending: vi.fn(async () => undefined),
       },
       clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
       keysOf: vi.fn(async () => undefined),

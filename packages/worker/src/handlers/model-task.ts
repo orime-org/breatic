@@ -17,7 +17,7 @@ import {
 } from "@breatic/domain";
 import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
-import { createMediaRunner, ticketState, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
+import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
@@ -259,9 +259,6 @@ export function stepTickets(taskId: string, stepId: string): MediaRunDeps["ticke
     storeTicket: async (_id, ticket) => (await upstreamStepRepo.storeStepTicket(taskId, stepId, ticket)) ?? gone(),
     // The mark goes into the output alone: a result step's status says how its cell ended.
     markSending: () => upstreamStepRepo.mergeStepOutput(taskId, stepId, { providerSendingAt: new Date().toISOString() }),
-    clearSending: async () => {
-      if (!await upstreamStepRepo.setStepSending(taskId, stepId, null)) gone();
-    },
   };
 }
 
@@ -294,20 +291,19 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
 }
 
 /**
- * What a run that threw left on its ticket: what the ticket holds and a lookup for every step an upstream accepted, its
- * cost should the run end here; and whether its send went out and got no answer, the mark still on. A task holding no
- * ticket cost nothing here.
+ * What a run that ends on a throw left on its ticket: what the ticket holds, a lookup for every step an upstream
+ * accepted, and a missing cost for a send that went out and got no answer, its mark still on. A task holding no ticket
+ * cost nothing here.
  * @param taskId - The task.
  * @param cell - The position of the result step that holds the ticket, in a run that goes by steps (inner#2037,
  *   inner#1696); the task row's ticket when absent.
- * @returns The costs held, and whether a send is unanswered.
+ * @returns The costs.
  * @throws {Error} When the task has no result step for that cell.
  */
-export async function abandonedCosts(taskId: string, cell?: number): Promise<{ held: Cost[]; unanswered: boolean }> {
+export async function abandonedCosts(taskId: string, cell?: number): Promise<Cost[]> {
   const tickets = cell === undefined ? taskRepo : await cellTickets(taskId, cell);
   const { ticket, sendingAt } = await tickets.getProviderTicket(taskId);
-  if (ticket === null) return { held: [], unanswered: false };
-  return { held: mediaRunner().abandon(ticket).costs, unanswered: sendingAt !== null && ticketState(ticket).phase === "send" };
+  return ticket === null ? [] : mediaRunner().abandon(ticket, sendingAt !== null).costs;
 }
 
 /**

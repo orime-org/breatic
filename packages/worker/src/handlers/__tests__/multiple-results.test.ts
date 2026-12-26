@@ -120,13 +120,14 @@ const h = vi.hoisted(() => {
   }));
   /**
    * What a run's ticket cost when it is given up: the task row's ticket for a run of one (none here), or the result
-   * step's own ticket when a cell is named; and whether the mark of a send with no answer is still on.
+   * step's own ticket when a cell is named; a send whose mark is still on got no answer, so its cost is missing.
    */
   const abandonedCosts = vi.fn(async (taskId: string, cell?: number) => {
-    if (cell === undefined) return { held: [], unanswered: world.row.providerSendingAt !== undefined };
+    const lost = (sendingAt: unknown): unknown[] => (sendingAt === undefined ? [] : [{ state: "missing", reason: "no answer" }]);
+    if (cell === undefined) return lost(world.row.providerSendingAt);
     const step = world.steps.find((s) => s.taskId === taskId && s.position === cell && s.output.type === "generationResult");
     const ticket = step?.output.providerTicket as { id?: string } | undefined;
-    return { held: ticket === undefined ? [] : abandon(ticket).costs, unanswered: step?.output.providerSendingAt !== undefined };
+    return [...(ticket === undefined ? [] : abandon(ticket).costs), ...lost(step?.output.providerSendingAt)];
   });
   return {
     world,
@@ -1144,7 +1145,7 @@ const ticketEveryStep = (): void => {
 };
 
 /** What a call that went out and got no answer is logged as costing. */
-const UNKNOWN = { state: "missing", reason: "no answer came back, so what the call was billed is not known" };
+const UNKNOWN: Cost = { state: "missing", reason: "no answer" };
 
 /** Leave the mark of a send that got no answer: on the task row, or on a result's step. */
 const cutSend = (cell?: number): void => {
@@ -1241,6 +1242,15 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(answeredCosts()).toEqual([{ ...line(0), costs: [cost] }]);
   });
 
+  it("names what a send lost on an earlier upstream may have cost beside the run's own (inner#2177)", async () => {
+    answerCells({ 0: () => ({ ...done(0, 1), passedOverCosts: [UNKNOWN] }) });
+
+    await pickup(jobOf(1));
+
+    expect(billed()?.credits).toBe(1);
+    expect(answeredCosts()).toEqual([{ ...line(1), passedOverCosts: [UNKNOWN] }]);
+  });
+
   it("logs what a call that is tried again had cost, on a run of one and on a result alike, each naming its model", async () => {
     const lost: Cost = { state: "known", usd: 3, source: "billing" };
     /** A throw a further attempt may get past, carrying what the call it lost had cost. */
@@ -1260,24 +1270,24 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [lost] }]);
   });
 
-  it("logs a call that got no answer as one whose cost is not known, before it is tried again and when it ends the run", async () => {
+  it("logs a call that got no answer as one whose cost is not known once, when it ends the run (inner#2177)", async () => {
     answerCells({ 0: () => (cutSend(), new Error("the connection was reset")) });
     await expect(pickup(jobOf(1))).rejects.toThrow();
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN] }]);
+    expect(failedCosts()).toEqual([]);
 
     vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
     await pickup(jobOf(1));
-    expect(failedCosts()).toEqual(Array(2).fill({ taskId: TASK, model: MODEL, costs: [UNKNOWN] }));
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN] }]);
   });
 
-  it("logs one of several results that got no answer in the same way, each time it is sent", async () => {
+  it("logs one of several results that got no answer in the same way", async () => {
     answerCells({ 0: () => done(0, 1), 1: () => (cutSend(1), new Error("the connection was reset")) });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
     for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
 
-    expect(failedCosts()).toEqual(Array(3).fill({ taskId: TASK, cell: 1, model: MODEL, costs: [UNKNOWN] }));
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [UNKNOWN] }]);
   });
 
   it("logs no cost of a call that never went out", async () => {
@@ -1314,7 +1324,7 @@ describe("what the calls of a run that died with its worker cost upstream", () =
   };
 
   it("logs a run of one its vendor had taken and not answered", async () => {
-    h.abandonedCosts.mockResolvedValueOnce({ held: [HELD], unanswered: false } as never);
+    h.abandonedCosts.mockResolvedValueOnce([HELD]);
 
     await giveUp(jobOf(1));
 
@@ -1322,11 +1332,11 @@ describe("what the calls of a run that died with its worker cost upstream", () =
   });
 
   it("logs what a run's earlier step cost beside its last send's unknown cost", async () => {
-    h.abandonedCosts.mockResolvedValueOnce({ held: [HELD], unanswered: true } as never);
+    h.abandonedCosts.mockResolvedValueOnce([HELD, UNKNOWN]);
 
     await giveUp(jobOf(1));
 
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN, HELD] }]);
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [HELD, UNKNOWN] }]);
   });
 
   it("logs each result's call with no answer yet, none that answered or failed", async () => {

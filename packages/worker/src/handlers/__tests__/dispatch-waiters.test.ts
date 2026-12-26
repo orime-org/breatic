@@ -34,7 +34,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: class extends Error {},
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: vi.fn(), abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: vi.fn(), abandonedCosts: async () => [] }));
 vi.mock("@breatic/core", async (importOriginal) => {
   // The real job names the dispatcher routes by.
   const { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB } = await importOriginal<typeof coreModule>();

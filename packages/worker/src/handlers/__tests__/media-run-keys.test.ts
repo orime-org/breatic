@@ -45,7 +45,6 @@ function setup(held: { ticket: MediaTicket | null; sendingAt: Date | null }, run
       getProviderTicket: async () => ({ ticket: held.ticket as never, sendingAt: held.sendingAt }),
       storeTicket: async () => true,
       markSending: async () => undefined,
-      clearSending: async () => undefined,
     },
     clones: { liveClonesFor, recordClone, retireClone: vi.fn(async () => undefined) },
     sourceOf: async () => ({ sha256: "sha-a", durationSeconds: null }),

@@ -306,13 +306,13 @@ export function produced(
   const outputs: PersistedOutput[] = done.outputs.map((output) =>
     output.kind === "url" ? { url: output.url } : { extra: { buffer: Buffer.from(output.bytes), contentType: output.contentType } },
   );
-  // A step provider gave up is not charged; what it cost stays in the log.
-  if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
+  if (done.notice) logger.warn({ taskId, notice: done.notice }, "optional_step_failed");
   const draftRef = done.values?.[0];
   const drafted = draftRef === undefined ? {} : { draftRef };
   const { credits, pending } = pricedCosts(taskId, done.costs);
-  // Said as the vendor answers, so however the run ends what it cost is known beside what the task was charged.
-  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, costs: done.costs }, "model_run_answered");
+  // Said as the vendor answers, so however the run ends what it cost is known beside what the task was charged. What it
+  // is not charged for (a step given up, a send lost on an earlier upstream) stands beside it.
+  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, costs: done.costs, ...(done.passedOverCosts.length > 0 && { passedOverCosts: done.passedOverCosts }) }, "model_run_answered");
   const produce: RunProduce = {
     result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     credits,
@@ -2211,8 +2211,8 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 }
 
 /**
- * Log what a failed run cost upstream; the task is not charged for it. A call that went out and got no answer is logged
- * as one whose cost is not known, and a run that ends here on a throw is asked what its ticket held.
+ * Log what a failed run cost upstream; the task is not charged for it. A run that ends here on a throw is asked what its
+ * ticket held, a send that got no answer included; one that is tried again keeps that on its ticket.
  * @param call - Which call it is.
  * @param call.taskId - The task.
  * @param call.cell - The place of the step it was sent on, in a run that goes by steps.
@@ -2223,11 +2223,7 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 async function logFailedRunCosts(call: { taskId: string; cell?: number; model: string | undefined }, thrown: unknown, settles: boolean): Promise<void> {
   const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
   // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
-  if (!(thrown instanceof MediaRunFailed)) {
-    const { held, unanswered } = await abandonedCosts(call.taskId, call.cell);
-    if (unanswered) costs.push({ state: "missing", reason: "no answer came back, so what the call was billed is not known" });
-    if (settles) costs.push(...held);
-  }
+  if (settles && !(thrown instanceof MediaRunFailed)) costs.push(...(await abandonedCosts(call.taskId, call.cell)));
   if (costs.length > 0) logger.warn({ ...call, costs }, "failed_run_costs");
 }
 

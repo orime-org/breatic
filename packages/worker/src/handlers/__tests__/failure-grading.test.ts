@@ -40,7 +40,7 @@ vi.mock("@breatic/domain", async (original) => {
  * @returns The outcome the tasks job reads.
  */
 async function childAnswer(send: () => Promise<MediaAnswer>): Promise<SyncOutcome> {
-  const tickets = { getProviderTicket: async () => ({ ticket: TICKET, sendingAt: null }), storeTicket: vi.fn(), markSending: vi.fn(), clearSending: vi.fn() };
+  const tickets = { getProviderTicket: async () => ({ ticket: TICKET, sendingAt: null }), storeTicket: vi.fn(), markSending: vi.fn() };
   const deps = { runner: { send }, tickets, clones: {}, keysOf: async () => undefined, stepTickets: () => tickets } as unknown as ProviderSyncDeps;
   const job = { data: { ...CHILD, version: 4, parentJobId: "job-1", task: { taskId: "task-1", taskType: "image" } } } as unknown as Job<ProviderSyncJobData>;
   return JSON.parse(JSON.stringify(await runProviderSync(job, deps))) as SyncOutcome;

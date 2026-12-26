@@ -85,16 +85,13 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
       storeTicket: async (_id, t) => {
         if (store.ticket !== null && store.ticket.version >= t.version) return false;
         store.ticket = t;
+        store.sendingAt = null;
         store.log.push(`store ${t.version}`);
         return true;
       },
       markSending: async () => {
         store.sendingAt = new Date();
         store.log.push("mark");
-      },
-      clearSending: async () => {
-        store.sendingAt = null;
-        store.log.push("clear");
       },
     },
     clones: {
@@ -147,7 +144,7 @@ describe("a new task", () => {
       clones: [{ upstream: "wavespeed", kind: "voice", sourceKey: "sha-a", upstreamId: "v-1" }],
       durations: { audio: [12.5] },
     });
-    expect(store.log).toEqual(["store 1", "mark", "store 2", "clear"]);
+    expect(store.log).toEqual(["store 1", "mark", "store 2"]);
     expect(store.ticket).toEqual(sent);
   });
 
@@ -308,7 +305,7 @@ describe("a synchronous step (inner#2160)", () => {
 
     expect(place).toHaveBeenCalledWith(planned);
     expect(deps.runner.send).not.toHaveBeenCalled();
-    expect(store.log).toEqual(["store 1", "store 2", "clear"]);
+    expect(store.log).toEqual(["store 1", "store 2"]);
   });
 
   it("goes back to the sync place, never recovering, when the task holds it with the sending mark its child job wrote", async () => {
@@ -336,7 +333,7 @@ describe("a synchronous step (inner#2160)", () => {
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
     expect(markWhileWaiting).not.toBeNull();
-    expect(store.log).toEqual(["store 4", "clear"]);
+    expect(store.log).toEqual(["store 4"]);
   });
 
   it("keeps its child job's mark when that job died", async () => {
@@ -358,7 +355,7 @@ describe("a synchronous step (inner#2160)", () => {
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
     expect(seen[1]).toBeNull();
-    expect(store.log).toEqual(["store 4", "clear", "store 5", "clear"]);
+    expect(store.log).toEqual(["store 4", "store 5"]);
   });
 
   it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {

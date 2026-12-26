@@ -174,16 +174,12 @@ function ticketsInMemory(): TicketStore {
     storeTicket: async (key, ticket) => {
       const now = held.get(key);
       if (now !== undefined && now.ticket.version >= ticket.version) return false;
-      held.set(key, { ticket, sendingAt: now?.sendingAt ?? null });
+      held.set(key, { ticket, sendingAt: null });
       return true;
     },
     markSending: async (key) => {
       const now = held.get(key);
       if (now !== undefined) now.sendingAt = new Date();
-    },
-    clearSending: async (key) => {
-      const now = held.get(key);
-      if (now !== undefined) now.sendingAt = null;
     },
     forget: (key) => {
       held.delete(key);

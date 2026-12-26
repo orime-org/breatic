@@ -1093,12 +1093,13 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async recover(raw, bounds) {
       const ticket = read(raw, "send");
-      const at = current(ticket);
+      // A send ticket always has a step left to send.
+      const at = current(ticket)!;
       // Its upstream withdrawn, the cut send is never made there again: what it may have cost goes with the run.
-      const left = withdrawn(at === undefined ? ticket : withLostAnswer(ticket, at.step.kind));
+      const left = withdrawn(withLostAnswer(ticket, at.step.kind));
       if (left !== undefined) return left;
       mediaKeys(ticket, bounds.keys);
-      return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at?.step.kind } }] });
+      return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] });
     },
 
     async ticketFromLegacy(model, input, chosen, planOptions, legacy) {

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createPgClient, initCore } from "@breatic/core";
 import { DeadlinePassed } from "@breatic/shared";
 import {
-  getStepTicket, storeStepTicket, markStepSending, clearStepSending, endMiniToolModelStep,
+  getStepTicket, storeStepTicket, markStepSending, endMiniToolModelStep,
   listUnresolvedMiniToolModelSteps,
 } from "@domain/index.js";
 
@@ -81,15 +81,18 @@ describe("a model step's ticket", () => {
     await storeStepTicket(f.taskId, f.stepId, { version: 1 });
     await markStepSending(f.taskId, f.stepId, DEADLINE, "frozen-upstream");
     expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([{ stepId: f.stepId, ticket: { version: 1 }, upstream: "frozen-upstream", sending: true }]);
-    await clearStepSending(f.taskId, f.stepId);
-    expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([expect.objectContaining({ sending: false })]);
+    await storeStepTicket(f.taskId, f.stepId, { version: 2 });
+    expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([{ stepId: f.stepId, ticket: { version: 2 }, upstream: "frozen-upstream", sending: false }]);
   });
 
-  it("carries a send mark between marking and clearing", async () => {
+  it("carries a send mark until a newer ticket is stored (inner#2177)", async () => {
     const f = await seed();
+    await storeStepTicket(f.taskId, f.stepId, { version: 1 });
     await markStepSending(f.taskId, f.stepId, DEADLINE, "wavespeed");
     expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeInstanceOf(Date);
-    await clearStepSending(f.taskId, f.stepId);
+    expect(await storeStepTicket(f.taskId, f.stepId, { version: 1 })).toBe(false);
+    expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeInstanceOf(Date);
+    expect(await storeStepTicket(f.taskId, f.stepId, { version: 2 })).toBe(true);
     expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeNull();
   });
 

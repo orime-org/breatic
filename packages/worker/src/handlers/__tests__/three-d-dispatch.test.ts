@@ -55,7 +55,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: class extends Error {},
   runContainerJob: vi.fn(),
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -307,10 +307,8 @@ describe("a 3D generation whose rig failed (inner#1692)", () => {
     // The given-up step is not charged; what it cost is kept in the log.
     expect(h.markCompletedAndBill.mock.calls[0]![2]).toBe(0.24);
     const { logger } = await import("@breatic/core");
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ taskId: "task-1", notice: "rig_failed", passedOverCosts: [{ state: "known", usd: 0.1, source: "billing" }] }),
-      "optional_step_failed",
-    );
+    expect(logger.warn).toHaveBeenCalledWith({ taskId: "task-1", notice: "rig_failed" }, "optional_step_failed");
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", passedOverCosts: [{ state: "known", usd: 0.1, source: "billing" }] }), "model_run_answered");
   });
 
   it("settles the row with the notice when a billed job is delivered again", async () => {

@@ -102,6 +102,18 @@ describe("the ticket a task holds", () => {
     expect((await taskRepo.getProviderTicket(taskId)).sendingAt).toBeNull();
   });
 
+  it("clears the mark of the older ticket's send as a newer ticket is stored, and keeps it when none is (inner#2177)", async () => {
+    const { taskId } = await seedTask();
+    await taskRepo.storeTicket(taskId, { version: 1, state: "send" });
+    await taskRepo.markSending(taskId);
+
+    expect(await taskRepo.storeTicket(taskId, { version: 1, state: "send" })).toBe(false);
+    expect((await taskRepo.getProviderTicket(taskId)).sendingAt).toBeInstanceOf(Date);
+
+    expect(await taskRepo.storeTicket(taskId, { version: 2, state: "running" })).toBe(true);
+    expect(await taskRepo.getProviderTicket(taskId)).toEqual({ ticket: { version: 2, state: "running" }, sendingAt: null });
+  });
+
   it("is never on the task entity a route or a browser reads", async () => {
     const { taskId } = await seedTask();
     await taskRepo.storeTicket(taskId, { version: 1, secret: "upstream state" });
