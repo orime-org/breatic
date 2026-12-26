@@ -57,8 +57,6 @@ export const localEventsQuerySchema = z.object({
   /** The client's own id for this connection. */
   connection: z.string().uuid(),
   run: z.union([z.string().uuid().transform((one) => [one]), z.array(z.string().uuid())]).default([]),
-  /** The user changed what may have made runs fail, so what waits after a failure is work again. */
-  mended: z.literal("1").optional().transform((said) => said === "1"),
 });
 
 /** Body of `POST /local-agent/presence`: the client that listens on a connection is still there. */

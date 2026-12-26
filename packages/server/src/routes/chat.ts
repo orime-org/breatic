@@ -246,7 +246,7 @@ async function queueSaid(c: Context<{ Variables: AuthVariables }>, conversation:
     }).opened;
     return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
   }
-  if (conversation.computerId !== null) await localRun.announce({ userId: user.id, projectId: body.project_id, conversationId: conversation.id, computerId: conversation.computerId });
+  if (conversation.computerId !== null) await localRun.goOn({ userId: user.id, projectId: body.project_id, conversationId: conversation.id, computerId: conversation.computerId });
   const { active } = await chatQueue().peek(conversation.id);
   return c.json({ data: { status: queued.status, pending: pendingOf(queued.queue), running: active !== null } });
 }
@@ -834,10 +834,8 @@ chat.delete("/conversations/:id", validate("param", idParamSchema), async (c) =>
   const { active } = await chatQueue().peek(conversationId);
   await chatQueue().clear(conversationId);
   await conversationService.deleteConversation(conversationId, user.id);
-  if (active !== null) {
-    if (runsOn === "local") await localRun.drop(active);
-    else await getRedis().publish(stopChannel(active), "stop");
-  }
+  if (runsOn === "local") await localRun.drop(conversationId, active);
+  else if (active !== null) await getRedis().publish(stopChannel(active), "stop");
   return c.json({ message: "Conversation deleted" });
 });
 

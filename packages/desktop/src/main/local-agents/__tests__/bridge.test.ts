@@ -21,7 +21,6 @@ import { openStore, type Store } from "@desktop/main/local-agents/store.js";
 const FAKE = join(import.meta.dirname, "fixtures", "fake-program.mjs");
 const PROJECT: DesktopProject = { userId: "u1", projectId: "p1", name: "Film" };
 const changed = vi.fn();
-const folderMade = vi.fn();
 const keepAwake = vi.fn();
 const hostFor = vi.fn();
 const pageReady = vi.fn();
@@ -46,11 +45,11 @@ function start(): void {
   runs = createRuns({
     store, tools, keepAwake, temp: base, who: { name: "partner", title: "Partner", version: "1.0.0" },
     programs: { launch: async (id) => launch ?? { command: process.execPath, args: [FAKE, id === "claude" ? "claude" : "acp", script], env: { FAKE_LOG: join(base, "log") } }, signedOut },
-    folderOf: (project) => folderOf({ store, home, productName: "Partner", folderMade }, project),
+    folderOf: (project) => folderOf({ store, home, productName: "Partner", changed }, project),
     emit: (runId, event) => events.push({ runId, ...event }),
   });
   handlers = localAgentHandlers<string>({
-    store, runs, home, changed, folderMade, hostFor, pageReady, openPath, fillFileInput, productName: "Partner", computerName: "Desk", temp: base, log: vi.fn(),
+    store, runs, home, changed, hostFor, pageReady, openPath, fillFileInput, productName: "Partner", computerName: "Desk", temp: base, log: vi.fn(),
     programs: { list: async () => [{ id: "claude", name: "Claude Code", tried: true, found: true }, { id: "other", name: "Other", tried: false, found: true }] } as unknown as Programs,
     fromServer: (event) => event !== "elsewhere",
     fromHost: (event) => event === "host",
@@ -134,10 +133,8 @@ describe("this computer", () => {
     changed.mockClear();
     expect(await app("open-folder", PROJECT)).toBe(true);
     expect(openPath).toHaveBeenCalledWith(path);
-    // Told once it is made, and not as something the user changed: no failed Agent goes on because of it.
     await app("open-folder", PROJECT);
-    expect(folderMade).toHaveBeenCalledOnce();
-    expect(changed).not.toHaveBeenCalled();
+    expect(changed).toHaveBeenCalledOnce();
     start();
     expect(await app("computer")).toEqual(computer);
     expect(await app("chosen")).toEqual({ id: "claude", name: "Claude Code" });

@@ -137,14 +137,21 @@ export async function liveRun(userId: string, runId: string): Promise<HeldRun> {
  * @param of.conversationId - Its conversation.
  * @param of.computerId - Where it runs.
  */
-export async function announce(of: Pick<LocalRun, "userId" | "projectId" | "conversationId" | "computerId">): Promise<void> {
+async function announce(of: Pick<LocalRun, "userId" | "projectId" | "conversationId" | "computerId">): Promise<void> {
   const { active, work } = await chatQueue().peek(of.conversationId);
   // A run that goes on takes the message in itself, once it is told.
   if (active !== null) await store.tellComputer(of.userId, of.computerId, { type: "signal", runId: active });
-  else if (work) {
-    await store.goOn(of.conversationId);
-    await store.tellComputer(of.userId, of.computerId, { type: "work", conversationId: of.conversationId, projectId: of.projectId });
-  }
+  else if (work) await store.tellComputer(of.userId, of.computerId, { type: "work", conversationId: of.conversationId, projectId: of.projectId });
+}
+
+/**
+ * The user sent to an Agent: what a failure held back is work again too, and its computer is told.
+ * @param of - The Agent.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function goOn(of: Parameters<typeof announce>[0]): Promise<void> {
+  await store.goOn(of.conversationId);
+  await announce(of);
 }
 
 /**
@@ -204,8 +211,8 @@ async function replyParts(frames: readonly UIMessageChunk[], ending: LocalEnding
 /**
  * Write a run's reply down and let its conversation go; done again, it changes nothing.
  *
- * What waits is told to the computer, unless this run failed: the next one
- * would fail the same way, so it waits until the user mends that or sends again.
+ * What waits is told to the computer. After a failure the next run would fail
+ * the same way, so nothing that waits is handed out until the user sends again.
  * @param run - A run that is over.
  * @param ending - How it ended.
  * @throws {Error} When the reply cannot be stored; the next look at the conversation tries again.
@@ -222,12 +229,12 @@ async function writeDown(run: LocalRun, ending: LocalEnding): Promise<void> {
   const queue = chatQueue();
   await queue.ack(run.conversationId, run.runId, [run.messageId, ...parts.flatMap((p) => (p.type === "user-message" ? [p.id] : []))]);
   // Before the conversation is let go: a message sent from then on goes on by itself.
-  if (ending.exit === "failed") await store.halt(run.conversationId);
+  if (ending.exit === "failed" && (await queue.peek(run.conversationId)).work) await store.halt(run.conversationId);
   // Its computer opens the next run, so none is opened here.
   await queue.settle(run.conversationId, run.runId, { kind: "shutdown" });
   await Promise.all([runningTurnsService.runningLeaseOf(run).release(), releaseLocalRun(run)]);
   await store.endFrames(run, last);
-  if (ending.exit !== "failed") await announce(run);
+  await announce(run);
 }
 
 /**
@@ -275,13 +282,12 @@ export async function settleRun(conversationId: string, works: (run: HeldRun) =>
  * @param client.computer - Their computer.
  * @param client.connection - Its own id for this connection.
  * @param client.runs - The runs its programs still work on.
- * @param client.mended - The user changed what may have made runs fail.
  * @param client.left - Its request's signal.
  * @returns The SSE body.
  * @throws {never} Never; a failure is logged and ends the stream, and the client connects again.
  */
-export function listenForWork(client: { userId: string; computer: LocalComputer; connection: string; runs: readonly string[]; mended: boolean; left: AbortSignal }): ReadableStream<string> {
-  const { userId, computer, connection, runs, mended, left } = client;
+export function listenForWork(client: { userId: string; computer: LocalComputer; connection: string; runs: readonly string[]; left: AbortSignal }): ReadableStream<string> {
+  const { userId, computer, connection, runs, left } = client;
   return beatingStream({
     left,
     onError: (err) => logger.error({ err, userId, computerId: computer.id }, "local_agent_events_failed"),
@@ -300,11 +306,10 @@ export function listenForWork(client: { userId: string; computer: LocalComputer;
         const agents = await conversationRepo.listOnComputer(userId, computer.id);
         const over = new Set(runs);
         await Promise.all(agents.map(async ({ id, projectId }) => {
-          if (mended) await store.goOn(id);
           const run = await settleRun(id, (held) => runs.includes(held.runId));
           const { work } = await chatQueue().peek(id);
           if (run === null) {
-            if (work && !(await store.isHalted(id))) tell({ type: "work", conversationId: id, projectId });
+            if (work) tell({ type: "work", conversationId: id, projectId });
             return;
           }
           over.delete(run.runId);
@@ -348,38 +353,70 @@ function forProgram(taken: TakenMessage): LocalRunMessage {
   };
 }
 
+/** What saying that a message was cut takes at most, with who said it. */
+const CUT_ROOM = 60;
+
 /**
- * What was said before a turn, newest turns first in and as much as fits, for
- * a program that has no session holding it. The message that does not fit is
- * the last one in: a reply keeps its end, where it says what came of it or
- * asks something, and the message it answers.
+ * Who said what in a message, in order: what the user added while a reply was written is their own.
+ * @param message - The message.
+ * @param message.role - Who wrote it.
+ * @param message.parts - Its parts.
+ * @returns Each stretch, letter by letter; none that is empty.
+ * @throws {never} Never.
+ */
+function saidIn({ role, parts }: { role: string; parts: MessagePart[] }): Array<{ role: string; text: string[] }> {
+  const stretches: Array<{ role: string; parts: MessagePart[] }> = [{ role, parts: [] }];
+  for (const part of parts) {
+    if (part.type === "user-message") stretches.push({ role: "user", parts: part.parts }, { role, parts: [] });
+    else stretches.at(-1)!.parts.push(part);
+  }
+  return stretches.map((one) => ({ role: one.role, text: [...messageText(one.parts, Infinity)] })).filter(({ text }) => text.length > 0);
+}
+
+/**
+ * What somebody said, cut to a length. A reply keeps its end, where it says what came of it or asks something.
+ * @param role - Who said it.
+ * @param text - What, letter by letter.
+ * @param room - How many letters to keep.
+ * @returns The line.
+ * @throws {never} Never.
+ */
+function fitted(role: string, text: readonly string[], room: number): string {
+  if (role === "user" || text.length <= room) return `${role}: ${cutText(text.join(""), room)}`;
+  const cut = text.length - room;
+  return `${role}: [${String(cut)} characters before this cut]${text.slice(cut).join("")}`;
+}
+
+/**
+ * What was said before a turn, for a program that has no session holding it.
+ * What the user asked for goes in first, the newest of it in up to half the
+ * room, then the replies, then the rest of the user's. What does not fit
+ * between two that do is named, so no message looks unanswered.
  * @param conversationId - The conversation.
  * @param turnIndex - The turn.
  * @returns The text, oldest first.
+ * @throws {Error} When the database cannot be read.
  */
 async function historyBefore(conversationId: string, turnIndex: number): Promise<string> {
   const { messages } = await messageRepo.getTurns(conversationId, { beforeTurn: turnIndex });
-  const said = messages.map(({ role, parts }) => ({ role, text: messageText(parts) }));
-  const lines: string[] = [];
+  const said = messages.flatMap(saidIn);
+  const lines = new Map<(typeof said)[number], string>();
   let left = getAgentConfig().local_history_max_chars;
-  for (let at = said.length - 1; at >= 0 && left > 0; at--) {
-    const { role, text } = said[at]!;
-    const line = `${role}: ${text}`;
-    const asked = role === "assistant" && said[at - 1]?.role === "user" ? cutText(`user: ${said[at - 1]!.text}`, Math.floor(left / 2)) : undefined;
-    if (line.length + (asked?.length ?? 0) > left) {
-      if (role === "user") lines.unshift(cutText(line, left));
-      else {
-        const letters = [...text];
-        const cut = Math.max(0, letters.length - Math.max(0, left - (asked?.length ?? 0)));
-        lines.unshift(cut === 0 ? line : `${role}: [${String(cut)} characters before this cut]${letters.slice(cut).join("")}`);
-        if (asked !== undefined) lines.unshift(asked);
-      }
-      break;
+  for (const [who, share] of [["user", left / 2], ["assistant", left], ["user", left]] as const) {
+    let room = Math.min(left, share);
+    for (const one of said.toReversed()) {
+      if (one.role !== who || lines.has(one) || room <= CUT_ROOM) continue;
+      const line = fitted(who, one.text, Math.floor(room - CUT_ROOM));
+      lines.set(one, line);
+      room -= line.length + CUT_ROOM;
+      left -= line.length + CUT_ROOM;
     }
-    lines.unshift(line);
-    left -= line.length + 2;
   }
-  return lines.join("\n\n");
+  return said
+    .slice(said.findIndex((one) => lines.has(one)))
+    // A word or two takes no more than saying that it was cut.
+    .map((one) => lines.get(one) ?? fitted(one.role, one.text, one.text.length < CUT_ROOM / 2 ? one.text.length : 0))
+    .join("\n\n");
 }
 
 /**
@@ -461,6 +498,7 @@ export async function takeWork(identity: AccountIdentity, asked: { conversation_
   if (conversation.computerId !== asked.computer_id) throw new ConflictError(t("server.error.conflict"));
   await projectService.assertAccess(conversation.projectId, identity.userId, "editor");
   if ((await settleRun(conversation.id)) !== null) return { status: "running" };
+  if (await store.isHalted(conversation.id)) return { status: "idle" };
   const queue = chatQueue();
   const claimed = await admitAgentAction(identity, async () => {
     await queue.discardBefore(conversation.id, identity.userId, identity.accessVersion);
@@ -591,14 +629,16 @@ export async function stop(runId: string): Promise<boolean> {
 }
 
 /**
- * End the run of a conversation that is deleted; its client learns of it with its next frames.
+ * End the run of a conversation that is deleted, if one goes on; its client learns of it with its next frames.
+ * @param conversationId - The conversation.
  * @param runId - The run.
  */
-export async function drop(runId: string): Promise<void> {
-  const run = await store.readRun(runId);
+export async function drop(conversationId: string, runId: string | null): Promise<void> {
+  await store.goOn(conversationId);
+  const run = runId === null ? null : await store.readRun(runId);
   if (run === null) return;
   await endRun(run, { exit: "stopped" });
-  await store.tellComputer(run.userId, run.computerId, { type: "signal", runId });
+  await store.tellComputer(run.userId, run.computerId, { type: "signal", runId: run.runId });
 }
 
 /**

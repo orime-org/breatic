@@ -130,15 +130,13 @@ export interface Listening {
  * @param cookie - The signed-in user.
  * @param computer - The computer.
  * @param runs - The runs its programs are still working on.
- * @param mended - Whether the user changed what may have stopped an Agent.
  * @returns The open stream.
  * @throws {Error} When the server refuses the stream.
  */
-export async function listen(app: Hono, cookie: string, computer: Computer, runs: readonly string[] = [], mended = false): Promise<Listening> {
+export async function listen(app: Hono, cookie: string, computer: Computer, runs: readonly string[] = []): Promise<Listening> {
   const connection = crypto.randomUUID();
   const query = new URLSearchParams({ computer_id: computer.id, computer_name: computer.name, connection });
   for (const run of runs) query.append("run", run);
-  if (mended) query.set("mended", "1");
   const gone = new AbortController();
   const res = await app.request(`/api/v1/local-agent/events?${query}`, { headers: { Cookie: cookie }, signal: gone.signal });
   if (res.status !== 200 || res.body === null) throw new Error(`events answered ${res.status}: ${await res.text()}`);

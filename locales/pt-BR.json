@@ -748,10 +748,10 @@
       },
       "ending": {
         "local_signed_out": "{name} está sem login. Faça login e envie “prossiga” para seguir daqui.",
-        "local_quota": "{name} esgotou a cota de uso. Aguarde até que ela reinicie ou troque de programa nas configurações; as mensagens são mantidas.",
-        "local_program_failed": "{name} parou com um erro. Envie “prossiga” para tentar novamente ou troque de programa.",
-        "local_no_program": "Nenhum programa disponível foi escolhido neste computador.",
-        "local_folder_missing": "A pasta do projeto não foi encontrada. Ela pode ter sido movida ou excluída.",
+        "local_quota": "{name} esgotou a cota de uso. Aguarde até que ela reinicie ou troque de programa nas configurações e envie “prossiga” para seguir daqui.",
+        "local_program_failed": "{name} parou com um erro. Envie “prossiga” para tentar novamente ou troque de programa antes.",
+        "local_no_program": "Nenhum programa disponível foi escolhido neste computador. Escolha um e envie “prossiga” para seguir daqui.",
+        "local_folder_missing": "A pasta do projeto não foi encontrada. Ela pode ter sido movida ou excluída. Escolha a pasta novamente e envie “prossiga” para seguir daqui.",
         "client_gone": "O aplicativo para desktop foi fechado ou perdeu a conexão, então o trabalho parou aqui. Abra-o e envie “prossiga” para seguir."
       },
       "remedy": {

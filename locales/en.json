@@ -748,10 +748,10 @@
       },
       "ending": {
         "local_signed_out": "{name} is not signed in. Sign in, then send “continue” and it goes on from here.",
-        "local_quota": "{name} has used up its allowance. Wait until it resets, or switch to another program in the settings; the messages come along.",
-        "local_program_failed": "{name} stopped with an error. Send “continue” to try again, or switch to another program.",
-        "local_no_program": "No program that can run it is chosen on this computer.",
-        "local_folder_missing": "The project folder is not there. It may have been moved or deleted.",
+        "local_quota": "{name} has used up its allowance. Wait until it resets, or switch to another program in the settings, then send “continue” and it goes on from here.",
+        "local_program_failed": "{name} stopped with an error. Send “continue” to try again, or switch to another program first.",
+        "local_no_program": "No program that can run it is chosen on this computer. Choose one, then send “continue” and it goes on from here.",
+        "local_folder_missing": "The project folder is not there. It may have been moved or deleted. Choose the folder again, then send “continue” and it goes on from here.",
         "client_gone": "The desktop app closed or lost its connection, so this stopped here. Open it, then send “continue” and it goes on."
       },
       "remedy": {

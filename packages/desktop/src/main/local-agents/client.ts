@@ -120,12 +120,7 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
     changed,
     log,
   });
-  const folders = {
-    store, home: app.getPath("home"), productName: brand.productName,
-    folderMade: () => {
-      for (const window of options.appWindows()) window.webContents.send("local-agents:changed");
-    },
-  };
+  const folders = { store, home: app.getPath("home"), productName: brand.productName, changed };
   const runs = createRuns({
     store, programs, tools, who, temp,
     folderOf: (project) => folderOf(folders, project),
@@ -144,7 +139,7 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
     later: (task, ms) => void setTimeout(task, ms),
   });
   const handlers = localAgentHandlers<IpcMainInvokeEvent>({
-    ...folders, programs, runs, temp, changed, log,
+    ...folders, programs, runs, temp, log,
     computerName: hostname().replace(/\.local$/, ""),
     fromServer: options.fromServer,
     fromHost: (event) => event.sender === host.window()?.browser.webContents && event.senderFrame === event.sender.mainFrame,

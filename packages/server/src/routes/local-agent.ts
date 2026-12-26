@@ -43,8 +43,8 @@ const toolParamSchema = idParamSchema.extend({ name: z.string().min(1).max(100) 
  * @returns The SSE stream.
  */
 local.get("/events", rateLimitFor("local-agent-events", "user"), validate("query", localEventsQuerySchema), async (c) => {
-  const { computer_id: id, computer_name: name, connection, run: runs, mended } = c.req.valid("query");
-  const stream = localRun.listenForWork({ userId: c.get("user").id, computer: { id, name }, connection, runs, mended, left: c.req.raw.signal });
+  const { computer_id: id, computer_name: name, connection, run: runs } = c.req.valid("query");
+  const stream = localRun.listenForWork({ userId: c.get("user").id, computer: { id, name }, connection, runs, left: c.req.raw.signal });
   return sse(await guardAgentOutput(stream, c.get("accountIdentity")));
 });
 

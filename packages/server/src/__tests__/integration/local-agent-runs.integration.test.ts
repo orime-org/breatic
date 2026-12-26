@@ -31,7 +31,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 import type * as CoreModule from "@breatic/core";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { getRedis, initCore, loadLocales } from "@breatic/core";
+import { env, getRedis, initCore, loadLocales } from "@breatic/core";
 import { initProvider } from "@breatic/domain";
 import type { Hono } from "hono";
 import { attach, keysOf, listIds, seedOwner, send, stop, sync, takeBack, turnFrames, until } from "./chat-run-harness.js";
@@ -65,11 +65,10 @@ afterEach(async () => {
  * Open an Agent's computer; it is closed after the case.
  * @param who - The Agent.
  * @param runs - The runs its programs still work on.
- * @param mended - Whether the user changed what may have stopped an Agent.
  * @returns The client.
  */
-async function online(who: LocalAgent, runs: string[] = [], mended = false): Promise<Listening> {
-  const client = await listen(app, who.cookie, who.computer, runs, mended);
+async function online(who: LocalAgent, runs: string[] = []): Promise<Listening> {
+  const client = await listen(app, who.cookie, who.computer, runs);
   open.push(client);
   return client;
 }
@@ -460,7 +459,7 @@ describe("a run that cannot go on", () => {
   it.each(["local_quota", "local_signed_out", "local_folder_missing", "local_no_program", "local_program_failed"])(
     "ends for %s with the reason in the reply, and keeps what waits",
     async (reason) => {
-      const { who, client, runId } = await working();
+      const { who, runId } = await working();
       const waiting = crypto.randomUUID();
       await send(app, who, { id: waiting });
       await frames(app, who.cookie, runId, 1, prose("a", "Half"));
@@ -470,14 +469,15 @@ describe("a run that cannot go on", () => {
         { type: "failed", reason, said: "the program's words", program: "Codex" },
       ]);
       expect(await listIds(keysOf(who.conversationId).queue)).toEqual([waiting]);
-      // It would fail the same way: it waits until the user mends that or sends again.
-      await new Promise((r) => setTimeout(r, 300));
-      expect(client.heard.filter((e) => e.type === "work")).toEqual([]);
+      // It would fail the same way: it waits until the user sends again.
+      expect((await take(app, who)).json.data).toEqual({ status: "idle" });
       await send(app, who);
-      await client.next("work");
       expect((await started(app, who)).messages.map((m) => m.id)[0]).toBe(waiting);
     },
   );
+
+  /** The key that holds back what waits in an Agent. */
+  const haltedKey = (conversationId: string): string => `${env.REDIS_KEY_PREFIX}:server:local-run-halted:${conversationId}`;
 
   /** An Agent whose run failed while another message waits, its client gone. */
   async function failedWithOneWaiting(): Promise<LocalAgent> {
@@ -488,31 +488,35 @@ describe("a run that cannot go on", () => {
     return who;
   }
 
-  it("keeps what waits after a failure through every reconnect, until the user mends what stopped it", async () => {
+  it("keeps what waits after a failure until the user sends again, whatever they change and however long it takes", async () => {
     const who = await failedWithOneWaiting();
-    for (let i = 0; i < 2; i++) {
-      const again = await online(who);
-      expect(again.heard).toEqual([]);
-      await again.quit();
-    }
-    const mended = await online(who, [], true);
-    expect(mended.heard).toMatchObject([{ type: "work", conversationId: who.conversationId }]);
-    await mended.quit();
-    // Told and not taken yet, it is still work.
-    expect((await online(who)).heard).toMatchObject([{ type: "work" }]);
+    await online(who);
+    expect((await take(app, who)).json.data).toEqual({ status: "idle" });
+    const laptop = newComputer("Laptop");
+    await ask(app, who.cookie, "PUT", `/local-agent/conversations/${who.conversationId}/computer`, { computer: laptop });
+    const moved = { ...who, computer: laptop };
+    await online(moved);
+    expect((await take(app, moved)).json.data).toEqual({ status: "idle" });
+    expect(await getRedis().pttl(haltedKey(who.conversationId))).toBe(-1);
+    await send(app, moved);
+    expect((await started(app, moved)).messages).toHaveLength(1);
   });
 
-  it("goes on after a failure once the user sends again, also when its computer was away then", async () => {
+  it("goes on after a failure once the user sends again while its computer is away", async () => {
     const who = await failedWithOneWaiting();
     await send(app, who);
     expect((await online(who)).heard).toMatchObject([{ type: "work", conversationId: who.conversationId }]);
+    expect((await started(app, who)).messages).toHaveLength(1);
   });
 
-  it("goes on after a failure on the computer it is moved to", async () => {
-    const who = await failedWithOneWaiting();
-    const laptop = newComputer("Laptop");
-    await ask(app, who.cookie, "PUT", `/local-agent/conversations/${who.conversationId}/computer`, { computer: laptop });
-    expect((await online({ ...who, computer: laptop })).heard).toMatchObject([{ type: "work" }]);
+  it("holds nothing back in an Agent nothing waits for, nor for one that is deleted", async () => {
+    const { who, runId } = await working();
+    await finish(app, who.cookie, runId, { exit: "failed", reason: "local_quota" });
+    expect(await getRedis().exists(haltedKey(who.conversationId))).toBe(0);
+    const other = await failedWithOneWaiting();
+    expect(await getRedis().exists(haltedKey(other.conversationId))).toBe(1);
+    await ask(app, other.cookie, "DELETE", `/chat/conversations/${other.conversationId}`);
+    expect(await getRedis().exists(haltedKey(other.conversationId))).toBe(0);
   });
 });
 

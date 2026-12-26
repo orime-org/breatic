@@ -36,8 +36,6 @@ export interface BridgeDeps<E> {
   log(err: unknown, what: string): void;
   /** Tell the pages that something about local Agents changed. */
   changed(): void;
-  /** Tell the app's pages that a Project got its default folder. The user changed nothing, so the hidden page is not told: it would take up again what failed. */
-  folderMade(): void;
   /** Have the user pick a folder; null when they do not. */
   pickFolder(event: E): Promise<string | null>;
   openPath(path: string): Promise<string>;
@@ -68,12 +66,12 @@ const Start = z.object({
  * @param project - The Project.
  * @returns The folder; it may have gone missing since.
  */
-export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName" | "folderMade">, project: DesktopProject): string {
+export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName" | "changed">, project: DesktopProject): string {
   const kept = deps.store.folder(project);
   if (kept) return kept;
   const folder = makeDefaultFolder(deps.home, deps.productName, project.name, deps.store.hasFolder);
   deps.store.setFolder(project, folder);
-  deps.folderMade();
+  deps.changed();
   return folder;
 }
 

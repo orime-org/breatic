@@ -748,10 +748,10 @@
       },
       "ending": {
         "local_signed_out": "{name} oturumu açık değil. Oturum açın, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
-        "local_quota": "{name} kullanım kotası doldu. Kotanın sıfırlanmasını bekleyin veya ayarlardan başka bir programa geçin; mesajlar korunur.",
-        "local_program_failed": "{name} bir hata nedeniyle durdu. Yeniden denemek için \"devam et\" yazıp gönderin veya başka bir programa geçin.",
-        "local_no_program": "Bu bilgisayarda kullanılabilecek bir program seçilmedi.",
-        "local_folder_missing": "Proje klasörü bulunamadı. Taşınmış veya silinmiş olabilir.",
+        "local_quota": "{name} kullanım kotası doldu. Kotanın sıfırlanmasını bekleyin veya ayarlardan başka bir programa geçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "local_program_failed": "{name} bir hata nedeniyle durdu. Yeniden denemek için \"devam et\" yazıp gönderin; isterseniz önce başka bir programa geçin.",
+        "local_no_program": "Bu bilgisayarda kullanılabilecek bir program seçilmedi. Bir program seçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "local_folder_missing": "Proje klasörü bulunamadı. Taşınmış veya silinmiş olabilir. Klasörü yeniden seçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
         "client_gone": "Masaüstü uygulaması kapandı veya bağlantısı koptu, bu yüzden iş burada durdu. Uygulamayı açın, ardından sürdürmek için \"devam et\" yazıp gönderin."
       },
       "remedy": {

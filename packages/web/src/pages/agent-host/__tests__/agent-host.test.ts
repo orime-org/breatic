@@ -9,7 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DesktopProgramState, LocalAgentEvent, LocalRunTaken } from '@breatic/shared';
+import type { LocalAgentEvent, LocalRunTaken } from '@breatic/shared';
 
 import { openAgentHost, type AgentHostDeps } from '@web/pages/agent-host/agent-host';
 
@@ -17,10 +17,10 @@ const COMPUTER = { id: 'pc', name: 'My Mac' };
 
 /** The fakes and what they saw. */
 function world() {
-  const lines: Array<{ connection: string; runs: readonly string[]; mended: boolean; tell: (event: LocalAgentEvent) => void; drop: () => void }> = [];
+  const lines: Array<{ connection: string; runs: readonly string[]; tell: (event: LocalAgentEvent) => void; drop: () => void }> = [];
   const runs: Array<{ conversationId: string; runId: string; end: () => void; nudge: ReturnType<typeof vi.fn>; heard: ReturnType<typeof vi.fn> }> = [];
   const waiting = new Map<string, number>();
-  const view = { chosen: { id: 'claude', name: 'Claude Code' } as { id: string; name: string } | null, outdated: false, program: { state: 'signed_out', methods: [] } as DesktopProgramState };
+  const view = { chosen: { id: 'claude', name: 'Claude Code' } as { id: string; name: string } | null, outdated: false };
   let changed: (program?: string) => void = () => undefined;
   let fromClient: Parameters<AgentHostDeps['agentHost']['onEvent']>[0] = () => undefined;
   const take = vi.fn(async (conversationId: string): Promise<LocalRunTaken> => {
@@ -32,7 +32,7 @@ function world() {
   const deps: AgentHostDeps = {
     api: {
       listen: vi.fn((client, tell) => new Promise<void>((resolve) => {
-        lines.push({ connection: client.connection, runs: client.runs, mended: client.mended, tell, drop: resolve });
+        lines.push({ connection: client.connection, runs: client.runs, tell, drop: resolve });
         client.signal.addEventListener('abort', () => resolve());
       })),
       take,
@@ -41,7 +41,6 @@ function world() {
     localAgents: {
       computer: async () => COMPUTER,
       chosen: async () => view.chosen,
-      programState: async () => view.program,
       onChanged: (listener) => {
         changed = listener;
         return () => undefined;
@@ -157,42 +156,14 @@ describe('being there', () => {
     expect(deps.api.present).toHaveBeenCalledTimes(3);
   });
 
-  it('asks again what waits once the user has mended what stopped an Agent', async () => {
-    const { deps, lines, change, view } = world();
-    openAgentHost(deps);
-    await settle();
-    // The program or a folder was chosen.
-    change();
-    await settle();
-    expect(lines).toHaveLength(2);
-    // Another program moves on, and the chosen one is still being signed in to.
-    change('codex');
-    change('claude');
-    await settle();
-    expect(lines).toHaveLength(2);
-    view.program = { state: 'ready' };
-    change('claude');
-    await settle();
-    expect(lines).toHaveLength(3);
-  });
-});
-
-describe('what waits after a failure', () => {
-  it('says that the user mended something until the server has heard it, and never of its own accord', async () => {
+  it('stays on its connection whatever the user changes: what waits after a failure waits for them to send', async () => {
     const { deps, lines, change } = world();
     openAgentHost(deps);
     await settle();
-    lines[0]!.drop();
-    await vi.advanceTimersByTimeAsync(5_000);
     change();
-    await settle();
-    // The connection ends before the server answers on it.
-    lines[2]!.drop();
+    change('claude');
     await vi.advanceTimersByTimeAsync(5_000);
-    lines[3]!.tell({ type: 'ready' });
-    lines[3]!.drop();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(lines.map((one) => one.mended)).toEqual([false, false, true, true, false]);
+    expect(lines).toHaveLength(1);
   });
 });
 

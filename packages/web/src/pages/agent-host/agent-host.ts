@@ -24,7 +24,7 @@ const VERSION_MS = 180_000;
 /** What the round needs of the page. */
 export interface AgentHostDeps {
   api: Pick<typeof localAgentApi, 'listen' | 'present' | 'take'>;
-  localAgents: Pick<DesktopLocalAgents, 'computer' | 'chosen' | 'programState' | 'onChanged'>;
+  localAgents: Pick<DesktopLocalAgents, 'computer' | 'chosen' | 'onChanged'>;
   agentHost: Pick<DesktopAgentHost, 'ready' | 'onEvent'>;
   /** How long the server may say nothing before it counts as gone. */
   silentMs: number;
@@ -52,10 +52,6 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
   let line = new AbortController();
   let closed = false;
   let renewing = false;
-  /** A new connection is wanted now. */
-  let asked = false;
-  /** The user mended something the server has not been told of. */
-  let untold = false;
   /**
    * Wakes what waits for a program to be chosen.
    * @returns Nothing.
@@ -132,9 +128,8 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
     const beat = setInterval(() => void deps.api.present(computer.id, connection).catch(() => undefined), deps.beatMs);
     try {
       await deps.api.listen(
-        { computer, connection, runs: [...goings.values()].map(({ runId }) => runId), mended: untold, silentMs: deps.silentMs, signal },
+        { computer, connection, runs: [...goings.values()].map(({ runId }) => runId), silentMs: deps.silentMs, signal },
         (event) => {
-          if (event.type === 'ready') untold = false;
           if (event.type === 'work') take(event.conversationId, event.projectId);
           if (event.type === 'signal') [...goings.values()].find(({ runId }) => runId === event.runId)?.nudge();
         },
@@ -142,20 +137,6 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
     } finally {
       clearInterval(beat);
     }
-  };
-  /**
-   * The user changed something of this computer's local Agents: what waits
-   * because an Agent could not go on is asked for again, on a new connection.
-   * @param program - The program whose state it is; it counts once the chosen one is ready.
-   */
-  const mended = async (program?: string): Promise<void> => {
-    if (program !== undefined) {
-      if ((await deps.localAgents.chosen())?.id !== program || (await deps.localAgents.programState(program)).state !== 'ready') return;
-    }
-    asked = true;
-    untold = true;
-    programChosen();
-    line.abort();
   };
   /** Stay connected. */
   const listen = async (): Promise<void> => {
@@ -165,16 +146,13 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
       // A run being taken has no id to name yet, and the server would end it as one nobody works on.
       await Promise.all(taking.values());
       if (closed) return;
-      asked = false;
       await listenOnce();
-      if (!asked) await new Promise((resolve) => setTimeout(resolve, AGAIN_MS));
+      await new Promise((resolve) => setTimeout(resolve, AGAIN_MS));
     }
   };
 
   const unheard = deps.agentHost.onEvent((runId, event) => [...goings.values()].find((one) => one.runId === runId)?.heard(event));
-  const unwatched = deps.localAgents.onChanged((program) => {
-    void mended(program).catch((err: unknown) => console.warn('[agent-host] how a program stands could not be read', err));
-  });
+  const unwatched = deps.localAgents.onChanged(() => programChosen());
   const versions = setInterval(() => {
     void deps.outdated().then((outdated) => {
       renewing ||= outdated;

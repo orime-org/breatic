@@ -80,7 +80,7 @@ function runKeys(runId: string): { run: string; frames: string; channel: string 
 const ofKey = (conversationId: string): string => `${env.REDIS_KEY_PREFIX}:server:local-run-of:${conversationId}`;
 
 /**
- * The key saying a conversation's last run failed and the user has done nothing about it since.
+ * The key saying a conversation's last run failed and the user has not sent to it since.
  * @param conversationId - The conversation.
  * @returns The key.
  * @throws {never} Never.
@@ -233,16 +233,17 @@ export async function unwrittenRunOf(conversationId: string): Promise<string | n
 }
 
 /**
- * Hold back what waits in a conversation whose run failed, until the user does something about it.
+ * Hold back what waits in a conversation whose run failed, until the user
+ * sends to it again. Like the queue it holds back, this never expires.
  * @param conversationId - The conversation.
  * @throws {Error} When Redis refuses or cannot be reached.
  */
 export async function halt(conversationId: string): Promise<void> {
-  await getRedis().set(haltedKey(conversationId), "1", "PX", ttlMs());
+  await getRedis().set(haltedKey(conversationId), "1");
 }
 
 /**
- * The user did something about a failure: what waits is work again.
+ * The user sent again after a failure, or the conversation is deleted: nothing is held back.
  * @param conversationId - The conversation.
  * @throws {Error} When Redis refuses or cannot be reached.
  */
@@ -253,7 +254,7 @@ export async function goOn(conversationId: string): Promise<void> {
 /**
  * Whether what waits in a conversation waits for the user.
  * @param conversationId - The conversation.
- * @returns True after a failure the user has done nothing about.
+ * @returns True after a failure, until the user sends again.
  * @throws {Error} When Redis refuses or cannot be reached.
  */
 export async function isHalted(conversationId: string): Promise<boolean> {

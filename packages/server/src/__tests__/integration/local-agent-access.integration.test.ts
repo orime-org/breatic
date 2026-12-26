@@ -185,6 +185,41 @@ describe("moving an Agent to the computer in front of the user", () => {
     expect(history!.length).toBeLessThan(16_100);
   });
 
+  it("gives it what the user asked for while the Agent worked, however long the reply grew after", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    await send(app, who, { message: "make a poster" });
+    const run = await started(app, who);
+    const added = crypto.randomUUID();
+    await frames(app, who.cookie, run.runId, 1, prose("a", "On it."));
+    await send(app, who, { id: added, message: "no, make it a red video" });
+    await ask(app, who.cookie, "POST", `/local-agent/runs/${run.runId}/messages`, { have: run.messages.map((m) => m.id) });
+    // One text longer than the chat records show whole.
+    await frames(app, who.cookie, run.runId, 2, prose("b", `${"\u5b57".repeat(30_000)} Plan A, B or C?`));
+    await finish(app, who.cookie, run.runId);
+    await send(app, who, { message: "plan B" });
+    const { history } = await started(app, who);
+    expect(history).toMatch(/^user: make a poster\n\nassistant: On it\.\n\nuser: no, make it a red video\n\nassistant: \[\d+ characters before this cut\]/);
+    expect(history).toMatch(/Plan A, B or C\?$/);
+    expect(history!.length).toBeLessThan(16_100);
+  });
+
+  it("gives it what was asked before a very long message too, and says what is left out between", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    const turns = [["the hero is Mei", "Noted."], ["look at this", "Read. ".repeat(3500)], [`the script: ${"She walks on. ".repeat(900)}`, "I read it all."]] as const;
+    for (const [message, reply] of turns) {
+      await send(app, who, { message });
+      const run = await started(app, who);
+      await frames(app, who.cookie, run.runId, 1, prose("a", reply));
+      await finish(app, who.cookie, run.runId);
+    }
+    await send(app, who, { message: "go on" });
+    const { history } = await started(app, who);
+    expect(history).toContain("user: the script: She walks on.");
+    expect(history).toMatch(/I read it all\.$/);
+    expect(history).toMatch(/assistant: \[\d+ characters before this cut\]/);
+    expect(history!.length).toBeLessThan(16_100);
+  });
+
   it("is refused while the Agent works", async () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     await send(app, who);
