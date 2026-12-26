@@ -30,7 +30,7 @@ const COMPANY = "Orime, Inc.";
 const LEGAL_PAGES = ["about", "terms", "privacy"] as const;
 
 const FONT =
-  "-apple-system,'Segoe UI','PingFang SC','Hiragino Sans','Microsoft YaHei','Apple SD Gothic Neo',Helvetica,Arial,sans-serif";
+  "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans','Microsoft YaHei','Apple SD Gothic Neo',Helvetica,Arial,sans-serif";
 const INK = "#1e1e1e";
 const MUTED = "#5f5f5f";
 const PAGE = "#f0f0f0";
