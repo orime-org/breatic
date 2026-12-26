@@ -272,8 +272,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
           for (const { id, name } of nodes) if (name !== undefined) setNodeName(projectId, spaceId, id, name);
         });
         if (!written.ok) throw new ToolRefusal('Nothing was changed: the Space has no room left.');
-      });
-      await hold.saved(held);
+      }, hold);
       return changed('Done.', { spaceId, nodeIds: nodes.map((node) => node.id) });
     },
   ),

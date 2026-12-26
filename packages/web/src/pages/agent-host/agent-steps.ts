@@ -39,25 +39,38 @@ function historyOf(held: HeldDoc): Y.UndoManager | undefined {
 }
 
 /**
- * Run one write on a document after the ones before it, and note the step it leaves as the Agent's.
+ * Run one write on a document after the ones before it, and note the step it
+ * leaves as the Agent's, unless the Space turns the write away.
  * @param conversationId - The Agent.
  * @param held - The document.
  * @param write - The write.
+ * @param hold - The documents of its run, to wait until the write is kept; left out for one that collab makes itself.
  * @returns What it returned.
  * @throws {unknown} What it threw.
+ * @throws {ToolRefusal} When the Space turned the write away.
  */
-export async function asAgentStep<T>(conversationId: string, held: HeldDoc, write: () => T | Promise<T>): Promise<T> {
+export async function asAgentStep<T>(conversationId: string, held: HeldDoc, write: () => T | Promise<T>, hold?: SpaceHold): Promise<T> {
   const before = lanes.get(held.name);
+  let step: AgentStep | undefined;
   const turn = (async () => {
     await before?.catch(() => undefined);
     const top = historyOf(held)?.undoStack.at(-1);
     const result = await write();
     const item = historyOf(held)?.undoStack.at(-1);
-    if (item !== undefined && item !== top) steps.push({ conversationId, name: held.name, item });
+    if (item !== undefined && item !== top) steps.push((step = { conversationId, name: held.name, item }));
     return result;
   })();
   lanes.set(held.name, turn);
-  return turn;
+  const result = await turn;
+  try {
+    await hold?.saved(held);
+  } catch (err) {
+    const at = steps.findIndex((one) => one === step);
+    // Taken back meanwhile, it is gone already.
+    if (at !== -1) steps.splice(at, 1);
+    throw err;
+  }
+  return result;
 }
 
 /**
@@ -65,7 +78,7 @@ export async function asAgentStep<T>(conversationId: string, held: HeldDoc, writ
  * @param conversationId - The Agent.
  * @param hold - The documents of its run.
  * @returns The document it was in.
- * @throws {ToolRefusal} When there is nothing to take back, or something came after it.
+ * @throws {ToolRefusal} When there is nothing to take back, something came after it, or the Space no longer has its history; no older step is taken back in its place.
  */
 export async function undoAgentStep(conversationId: string, hold: SpaceHold): Promise<string> {
   const step = steps.findLast((one) => one.conversationId === conversationId);
@@ -75,16 +88,21 @@ export async function undoAgentStep(conversationId: string, hold: SpaceHold): Pr
   const held = await hold.open(step.name);
   const history = historyOf(held);
   if (history?.undoStack.includes(step.item) !== true) {
-    // It went with a write that was turned away, so the one before it is the last.
-    steps.splice(steps.indexOf(step), 1);
-    return undoAgentStep(conversationId, hold);
+    throw new ToolRefusal(`Your last change, in Space ${parseDocName(step.name)?.spaceId ?? ''}, can no longer be undone by itself, so nothing changed. Read that Space and change it back instead.`);
   }
   if (history.undoStack.at(-1) !== step.item) {
     throw new ToolRefusal('Another Agent of this user has changed that Space since, so your step cannot be undone by itself. Change it back instead.');
   }
   const undone = runHistoryStep(step.name, history, 'undo');
   if (!undone.ok) throw new ToolRefusal('The Space has no room for what undoing would bring back, so nothing changed.');
-  steps.splice(steps.indexOf(step), 1);
-  await hold.saved(held);
+  const at = steps.indexOf(step);
+  steps.splice(at, 1);
+  try {
+    await hold.saved(held);
+  } catch (err) {
+    // What it changed is there again.
+    steps.splice(at, 0, step);
+    throw err;
+  }
   return step.name;
 }

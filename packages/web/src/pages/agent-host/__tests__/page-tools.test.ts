@@ -32,12 +32,13 @@ import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
-import type { SpaceHold } from '@web/pages/agent-host/space-hold';
+import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import * as documentMedia from '@web/spaces/document/document-external-media';
 import * as documentEditors from '@web/spaces/document/document-editor-cache';
 import { peekDocumentEditor, _resetDocumentEditorCacheForTests } from '@web/spaces/document/document-editor-cache';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
@@ -236,6 +237,17 @@ describe('a document proposal', () => {
     expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
   });
 
+  it('is not written when the call is given up while it is being made ready', async () => {
+    const control = new AbortController();
+    const prepare = vi.spyOn(documentMedia, 'ourMediaPrefixReady').mockImplementationOnce(async () => {
+      control.abort();
+      return null;
+    });
+    await insert(agent(), 'A new scene.', control.signal).catch(() => undefined);
+    expect(prepare).toHaveBeenCalled();
+    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
+  });
+
   it('is written through one editor however often the Agent writes', async () => {
     const deps = agent();
     const built = vi.spyOn(documentEditors, 'getDocumentEditor');
@@ -301,14 +313,41 @@ describe('undo_last_step', () => {
     expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
   });
 
-  it('goes on to the step before when a step went with a write the Space turned away', async () => {
+  /** The words of the document's body. */
+  const words = (): string => peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent;
+
+  it('takes back the step before one that the Space turned away', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    // The Space is rebuilt from what collab holds, as after a refused write.
+    saved.mockImplementationOnce(async () => {
+      destroyDoc(docName.canvasSpace(PID, CANVAS));
+      throw new ToolRefusal('no room');
+    });
+    expect(await propose(deps, [added])).toEqual({ text: 'no room', error: true });
+    expect((await call(deps, 'undo_last_step', {})).shown).toEqual({ landed: { spaceId: DOCUMENT } });
+    expect(words()).not.toContain('A new scene.');
+  });
+
+  it('never takes back an older step in place of one whose history is gone', async () => {
     const deps = agent();
     await insert(deps, 'A new scene.');
     await propose(deps, [added]);
-    // The Space is rebuilt from what collab holds, as after a refused write.
     destroyDoc(docName.canvasSpace(PID, CANVAS));
-    expect((await call(deps, 'undo_last_step', {})).shown).toEqual({ landed: { spaceId: DOCUMENT } });
-    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
+    for (let i = 0; i < 2; i++) expect(await call(deps, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(CANVAS) as string, error: true });
+    expect(words()).toContain('A new scene.');
+  });
+
+  it('keeps a step whose undoing the Space turned away', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    await propose(deps, [added]);
+    saved.mockImplementationOnce(async () => {
+      destroyDoc(docName.canvasSpace(PID, CANVAS));
+      throw new ToolRefusal('no room');
+    });
+    for (let i = 0; i < 2; i++) expect((await call(deps, 'undo_last_step', {})).error).toBe(true);
+    expect(words()).toContain('A new scene.');
   });
 });
 

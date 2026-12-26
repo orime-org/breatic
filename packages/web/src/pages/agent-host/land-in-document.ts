@@ -77,20 +77,21 @@ export async function landInDocument(hand: AgentHand, proposal: DocumentProposal
   const cardStyle = proposal.card === undefined ? NO_CARD_STYLE : await defaultCardStyle(meta.doc);
   if (cardStyle === null) throw new ToolRefusal(NOT_LANDED.failed);
   const handle = editorOf(hand, held, proposal.spaceId);
-  const landed = await asAgentStep(conversationId, held, () => {
+  const landed = await asAgentStep(conversationId, held, async () => {
     signal.throwIfAborted();
-    return landProposal(handle, proposal, comments ? 'comment' : 'write', () => {
+    const result = await landProposal(handle, proposal, comments ? 'comment' : 'write', () => {
       const connection = readDocConnection(name);
-      return { available: connection?.document === held.doc, writeAccess: connection?.writeAccess ?? 'unknown' };
-    }, cardStyle);
-  }).catch((err: unknown) => {
-    if (err instanceof AnnotationWriteRefused) throw new ToolRefusal(`Nothing was changed: ${err.message}`);
-    throw err;
-  });
-  if (landed.outcome === 'refused') throw new ToolRefusal(t('spaces.sizeCap.proposal'));
-  if (landed.outcome === 'mediaOnly') throw new ToolRefusal('Nothing was changed: all it held was media that are not in this Project. Bring them in with upload_file first.');
-  if (landed.outcome !== 'applied') throw new ToolRefusal(NOT_LANDED[landed.outcome]);
-  // A comment is written by collab, which has it already.
-  if (!comments) await hold.saved(held);
+      // Asked again right before the write, by when the call may have been given up.
+      return { available: !signal.aborted && connection?.document === held.doc, writeAccess: connection?.writeAccess ?? 'unknown' };
+    }, cardStyle).catch((err: unknown) => {
+      if (err instanceof AnnotationWriteRefused) throw new ToolRefusal(`Nothing was changed: ${err.message}`);
+      throw err;
+    });
+    if (result.outcome === 'refused') throw new ToolRefusal(t('spaces.sizeCap.proposal'));
+    if (result.outcome === 'mediaOnly') throw new ToolRefusal('Nothing was changed: all it held was media that are not in this Project. Bring them in with upload_file first.');
+    if (result.outcome !== 'applied') throw new ToolRefusal(NOT_LANDED[result.outcome]);
+    return result;
+    // A comment is written by collab, which has it already.
+  }, comments ? undefined : hold);
   return landed.leftOut === undefined ? undefined : `${String(landed.leftOut)} media in it were left out, because they are not in this Project.`;
 }

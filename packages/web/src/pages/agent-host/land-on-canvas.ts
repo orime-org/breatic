@@ -139,8 +139,7 @@ export async function landOnCanvas(hand: AgentHand, spaceId: string, posted: Can
     const placed = placeProposal({ projectId, spaceId, userId, catalog }, proposal, canvasOrigin(userId, projectId, spaceId), occupied, undefined, undefined, false);
     if ('ok' in placed) throw new ToolRefusal(t('spaces.sizeCap.proposal'));
     return placed.nodeIds;
-  });
-  await hold.saved(held);
+  }, hold);
   signal.throwIfAborted();
   const notRunning = runs ? await generate(hand, spaceId, proposal, nodeIds, catalog, keyPlan) : undefined;
   return { nodeIds, ...(notRunning === undefined ? {} : { notRunning }) };
