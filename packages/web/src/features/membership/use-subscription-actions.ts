@@ -180,6 +180,16 @@ export function useSubscriptionActions(
             window.location.assign(answer.url);
             return 'leaving';
           }
+          const here = new URL(window.location.href);
+          if (charges && here.pathname !== pressedOn) {
+            // The buyer went to another page meanwhile, which stays as it is.
+            // A payment still to be made is finished from the panel.
+            if (answer.status === 'applied') toast.success(t('membership.changeDone'));
+            else toast.info(t('membership.notice.upgradePending'));
+            closeConfirming();
+            void rereadMembership(queryClient, userId);
+            return undefined;
+          }
           // The difference was not charged, so Stripe is holding the change
           // until it is. Sending them straight to the invoice is the whole of
           // "there is a way to finish paying".
@@ -189,14 +199,6 @@ export function useSubscriptionActions(
           }
           // Loaded anew with the panel open, so the new tier is what the buyer
           // sees next, in place of the page that showed the old one.
-          const here = new URL(window.location.href);
-          if (here.pathname !== pressedOn) {
-            // The buyer went to another page meanwhile, which stays as it is.
-            toast.success(t('membership.changeDone'));
-            closeConfirming();
-            void rereadMembership(queryClient, userId);
-            return undefined;
-          }
           here.searchParams.set(MEMBERSHIP_PANEL_PARAM, 'membership');
           window.location.replace(here.toString());
           return 'leaving';

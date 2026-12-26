@@ -457,7 +457,11 @@ describe('a plan change', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('leaves another page alone when it goes through after the buyer went there, and says so', async () => {
+  // What the change came to, and what is said of it on the page the buyer went to.
+  it.each([
+    ['went through', { status: 'applied', payableInvoiceUrl: null }, 'success', '会员更改已完成。'],
+    ['still waits for its payment', { status: 'pendingPayment', payableInvoiceUrl: 'https://invoice.stripe.example/i/1' }, 'info', '这次变更的付款还没完成'],
+  ] as const)('leaves another page alone when the buyer went there and the change %s, and says so', async (_name, came, kind, words) => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     let go: (value: unknown) => void = () => {};
     api.changeSubscriptionPlan.mockReturnValue(new Promise((resolve) => (go = resolve)));
@@ -465,8 +469,9 @@ describe('a plan change', () => {
     await waitFor(() => expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1));
 
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: 'https://app.test/project/p1', assign, replace } as never);
-    go({ status: 'applied', payableInvoiceUrl: null });
-    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['会员更改已完成。']]));
+    go(came);
+    await waitFor(() => expect(vi.mocked(toast[kind]).mock.calls).toEqual([[words]]));
+    expect(assign).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
