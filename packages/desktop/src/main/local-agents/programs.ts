@@ -33,7 +33,7 @@ type Step = "install" | "sign_in";
  */
 const MAKERS = {
   claude: { name: "Claude Code", since: "2.1.314", needs: { bwrap: "bubblewrap", socat: "socat" }, signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
-  codex: { name: "Codex", since: "0.169.0", needs: { bwrap: "bubblewrap" }, signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
+  codex: { name: "Codex", since: "0.169.0", needs: {}, signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
 } as const;
 type Maker = keyof typeof MAKERS;
 
@@ -53,6 +53,16 @@ const PACKAGE_TOOLS = { "apt-get": "apt-get install -y", dnf: "dnf install -y", 
 const BWRAP_STOPPED = /uid map: Permission denied|RTM_NEWADDR/;
 const BWRAP_PROFILE = ["abi <abi/4.0>,", "include <tunables/global>", "", "profile bwrap /usr/bin/bwrap flags=(unconfined) {", "  userns,", "  include if exists <local/bwrap>", "}"];
 const LET_BWRAP = `printf '%s\\n' ${BWRAP_PROFILE.map((line) => `'${line}'`).join(" ")} | sudo tee /etc/apparmor.d/bwrap > /dev/null && sudo systemctl reload apparmor`;
+
+/**
+ * The command that installs packages on this Linux.
+ * @param packages - Their names.
+ * @returns The command.
+ */
+function installs(packages: string[]): string {
+  const [, tool] = Object.entries(PACKAGE_TOOLS).find(([name]) => onPath(name)) ?? ["", PACKAGE_TOOLS["apt-get"]];
+  return `sudo ${tool} ${packages.join(" ")}`;
+}
 
 /** A sign-in nobody finishes in the browser would wait for ever. */
 const SIGN_IN_MS = 10 * 60_000;
@@ -328,21 +338,21 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   /**
    * What Claude Code or Codex lacks on Linux: what installs it, or what holds it to the folder.
    * @param id - The program.
-   * @param here - Whether it is here.
+   * @param command - The program itself; null when it is not here.
    * @returns What there is to do about it; null when nothing.
    */
-  const lacking = async (id: Maker, here: boolean): Promise<DesktopProgramState | null> => {
+  const lacking = async (id: Maker, command: string | null): Promise<DesktopProgramState | null> => {
     if (deps.platform !== "linux") return null;
-    const packages = Object.entries(here ? MAKERS[id].needs : { curl: "curl" }).filter(([command]) => !onPath(command)).map(([, name]) => name);
-    if (packages.length > 0) {
-      const tool = Object.entries(PACKAGE_TOOLS).find(([name]) => onPath(name)) ?? ["", PACKAGE_TOOLS["apt-get"]];
-      return { state: "needs_packages", command: `sudo ${tool[1]} ${packages.join(" ")}` };
-    }
-    if (!here) return null;
-    // It can be there and not be let work.
-    const { ok, out } = await run(onPath("bwrap")!, ["--ro-bind", "/", "/", "--unshare-user", "--unshare-net", "true"]);
+    const needs: Record<string, string> = command ? MAKERS[id].needs : { curl: "curl" };
+    const packages = Object.keys(needs).filter((name) => !onPath(name)).map((name) => needs[name]!);
+    if (packages.length > 0) return { state: "needs_packages", command: installs(packages) };
+    if (!command) return null;
+    // It can be there and not be let work. Codex uses the system's, or its own where there is none.
+    const { ok, out } = id === "codex" ? await run(command, ["sandbox", "--", "true"]) : await run(onPath("bwrap")!, ["--ro-bind", "/", "/", "--unshare-user", "--unshare-net", "true"]);
     if (ok) return null;
-    return BWRAP_STOPPED.test(out) ? { state: "needs_packages", command: LET_BWRAP } : { state: "failed", said: out.trim(), step: "install" };
+    if (!BWRAP_STOPPED.test(out)) return { state: "failed", said: out.trim(), step: "install" };
+    // What lets it work names the system's.
+    return { state: "needs_packages", command: onPath("bwrap") ? LET_BWRAP : installs(["bubblewrap"]) };
   };
 
   /**
@@ -352,7 +362,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    */
   const askMaker = async (id: Maker): Promise<DesktopProgramState> => {
     const command = await makerOnPath(id);
-    const lacks = await lacking(id, command !== null);
+    const lacks = await lacking(id, command);
     if (lacks) return lacks;
     if (!command) return { state: onPath(id) ? "outdated" : "missing" };
     try {

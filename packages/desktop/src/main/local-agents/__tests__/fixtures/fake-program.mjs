@@ -41,6 +41,10 @@ if (kind === "claude") {
     process.stderr.write("cannot find module x");
     process.exit(2);
   }
+  if (script === "unheld") {
+    say({ type: "result", is_error: true, errors: ["Sandbox required but unavailable"] });
+    process.exit(1);
+  }
   let first = true;
   told.on("line", (line) => {
     const message = JSON.parse(line);

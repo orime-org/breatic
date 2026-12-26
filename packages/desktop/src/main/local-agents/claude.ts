@@ -61,6 +61,7 @@ interface Line {
   isReplay?: boolean;
   is_error?: boolean;
   result?: unknown;
+  errors?: string[];
   error?: string;
   message?: { id?: string; content?: string | Block[] };
   event?: { type?: string; index?: number; message?: { id?: string }; delta?: { type?: string; text?: string; thinking?: string } };
@@ -179,7 +180,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
           for (const text of [...unread.values()].slice(1)) void instead.say!(text);
           return;
         }
-        return end(failed(REASONS[error] ?? "local_program_failed", String(line.result ?? (said() || error))));
+        return end(failed(REASONS[error] ?? "local_program_failed", String(line.result ?? (line.errors?.join("\n") || said() || error))));
       }
       // What it was told while it wrote the end of its reply it reads right after.
       if (unread.size === 0) end({ kind: "done" });

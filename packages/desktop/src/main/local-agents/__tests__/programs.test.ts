@@ -297,10 +297,16 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
     expect(await programs.state("claude")).not.toMatchObject({ state: "needs_packages" });
   });
 
-  it("Codex on Linux needs only the one of them", async () => {
-    maker("codex");
+  it("Codex on Linux, which brings its own, says so only when that is not let work", async () => {
+    const codex = (sandbox: string): void => maker("codex", `if (process.argv[2] === "sandbox") { ${sandbox} process.exit(); }
+      require("readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id) console.log(JSON.stringify({ id: m.id, result: { requiresOpenaiAuth: false } })); });`);
     onPath("apt-get", "");
+    codex("");
+    expect(await start("linux").state("codex")).toEqual({ state: "ready" });
+    codex('process.stderr.write("bwrap: setting up uid map: Permission denied"); process.exit(1);');
     expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: "sudo apt-get install -y bubblewrap" });
+    onPath("bwrap", "");
+    expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: expect.stringContaining("/etc/apparmor.d/bwrap") });
   });
 
   it("say how to let the limits work where Ubuntu stops them, and what stops them otherwise", async () => {

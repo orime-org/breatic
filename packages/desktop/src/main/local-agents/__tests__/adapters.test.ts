@@ -189,6 +189,7 @@ describe("Claude Code", () => {
 
   it("fails with its own words when it falls over", async () => {
     expect((await ran("claude", "crash")).events).toEqual([{ kind: "failed", reason: "local_program_failed", said: "cannot find module x" }]);
+    expect((await ran("claude", "unheld")).events).toEqual([{ kind: "failed", reason: "local_program_failed", said: "Sandbox required but unavailable" }]);
   });
 });
 
