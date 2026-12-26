@@ -18,6 +18,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
   holdsActionableSubscription,
+  QUOTE_EXPIRED_REASON,
   type MembershipOffer,
   type SubscriptionSummary,
 } from '@breatic/shared';
@@ -33,7 +34,7 @@ import {
 } from '@web/data/api/subscription';
 import { usePageRestored } from '@web/lib/use-page-restored';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
-import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, QUOTE_EXPIRED, wentThrough } from '@web/features/membership/membership-query';
+import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, wentThrough } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -115,19 +116,23 @@ export function useSubscriptionActions(
   // click a 409. Without a message the click did nothing at all — the button
   // simply came back — and the user had no way to tell a refusal from a
   // dead app.
-  const refused = React.useCallback(
-    async (err: unknown, charged = false): Promise<void> => {
-      if (charged && isUnknownOutcome(err)) toast.error(t('common.runOnce.unknownResult'));
+  //
+  // The account is read again after every failure: whatever the answer was,
+  // the panel and the avatar menu may show less than the server holds. Before
+  // refusing a checkout it may have asked Stripe and stored a subscription it
+  // found still live. `takesEffect` says the action does its work as it is
+  // asked for, so one that got no answer may be done.
+  const failed = React.useCallback(
+    async (err: unknown, takesEffect: boolean): Promise<void> => {
+      if (takesEffect && isUnknownOutcome(err)) toast.error(t('common.runOnce.unknownResult'));
       else toast[wentThrough(err) ? 'success' : 'error'](serverMessage(err, t('membership.actionFailed')));
-      // A conflict means the account is not in the state this panel showed.
-      // Before refusing a checkout the server may have asked Stripe and
-      // stored a subscription it found still live, so the panel and the
-      // avatar menu re-read rather than keep offering what it refused. A
-      // change that charged, or may have, is read again too.
-      if (isRefusal(err) ? err.status !== 409 : !charged) return;
+      const reread = rereadMembership(queryClient, userId);
+      // Nothing was bought and the account is as it was confirmed: the
+      // confirmation stays as the buyer left it, to press again.
+      if (isRefusal(err) ? err.status !== 409 : !takesEffect) return;
       // Only another amount can be confirmed again; any other reason has been said, and stands.
-      if (!(isRefusal(err) && err.reason === QUOTE_EXPIRED)) closeConfirming();
-      await rereadMembership(queryClient, userId);
+      if (!(isRefusal(err) && err.reason === QUOTE_EXPIRED_REASON)) closeConfirming();
+      await reread;
       // Only then what is worked out from it: an open confirmation's quote and the referral view.
       const read = hashKey(membershipQueryKey(userId));
       void queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_ROOT, predicate: (query) => query.queryHash !== read });
@@ -207,12 +212,12 @@ export function useSubscriptionActions(
         },
         onFailure: async (err) => {
           setPending({ kind: 'choose', offer });
-          await refused(err, charges);
+          await failed(err, charges);
           setPending(null);
         },
       });
     },
-    [ownPending, subscription, refused, closeConfirming, queryClient, userId, t],
+    [ownPending, subscription, failed, closeConfirming, queryClient, userId, t],
   );
 
   // Cancel and resume run here; they wait while a checkout is out, which is
@@ -224,12 +229,12 @@ export function useSubscriptionActions(
       try {
         await work();
       } catch (err) {
-        await refused(err);
+        await failed(err, true);
       } finally {
         setPending(null);
       }
     },
-    [choosing, refused],
+    [choosing, failed],
   );
 
   const cancel = React.useCallback(() => {

@@ -197,10 +197,21 @@ export type PlanKind = (typeof PLAN_KINDS)[number];
 /**
  * The `error.reason` a prepaid membership confirm carries when the billing
  * service cannot tell yet whether the payment went through (inner#2158): the
- * page tells the user it is still going through. An auto-renewing confirm's
- * 503 carries none and keeps its own wording.
+ * page tells the user it is still going through.
  */
 export const PREPAID_CONFIRM_UNSETTLED_REASON = "prepaid_unsettled";
+
+/**
+ * The `error.reason` of a 409 for a purchase whose amount or day is no longer
+ * the one confirmed (inner#1058): the page shows the new amount to confirm.
+ */
+export const QUOTE_EXPIRED_REASON = "quote_expired";
+
+/**
+ * The `error.reason` of a 503 for a membership change that is made and reaches
+ * the account later (inner#1058): the page tells the user so as good news.
+ */
+export const CHANGE_WENT_THROUGH_REASON = "change_went_through";
 
 /**
  * How many days before a prepaid term ends its user is reminded, where the

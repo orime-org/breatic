@@ -19,6 +19,7 @@ import {
   MembershipLoading,
 } from '@web/features/membership/MembershipContent';
 import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
 /** Whether the panel is open, and how it reports being closed. */
@@ -62,6 +63,11 @@ export function MembershipPanel({
   React.useEffect(() => {
     if (open) trackEvent('pricing_viewed', { surface: 'membership' });
   }, [open]);
+  // What was read last stays on screen, an open confirmation with it.
+  const { isRefetchError, errorUpdatedAt } = query;
+  React.useEffect(() => {
+    if (isRefetchError) toast.error(t('membership.loadFailed'));
+  }, [isRefetchError, errorUpdatedAt, t]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Two rows: the current tier, which stays put, and everything under
@@ -87,7 +93,7 @@ export function MembershipPanel({
         </DialogClose>
         {query.isPending ? (
           <MembershipLoading tier={knownTier} />
-        ) : query.isError ? (
+        ) : query.isLoadingError ? (
           // One line, the way the sibling studio pages report a failed read
           // (StudioContainerPage / StudioRecentPage). No retry button:
           // closing and reopening the panel refetches, and this read has

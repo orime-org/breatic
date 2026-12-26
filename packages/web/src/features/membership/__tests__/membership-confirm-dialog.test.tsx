@@ -12,7 +12,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionQuote, SubscriptionSummary } from '@breatic/shared';
 
@@ -175,6 +175,7 @@ afterEach(() => {
   setLocale('en');
   vi.restoreAllMocks();
   useCurrentUserStore.getState().clear();
+  onlineManager.setOnline(true);
 });
 
 describe('a first purchase', () => {
@@ -514,6 +515,23 @@ describe('a quote that is missing or no longer holds', () => {
     expect(screen.getByTestId('membership-pay').textContent).toBe('确认并付款 US$41.81');
   });
 
+  it('says so without a connection too, on opening and on every retry', async () => {
+    api.quoteSubscription.mockRejectedValue(new ApiException({ status: 0, message: 'offline', network: true }));
+    const user = await press(answer(), 'team');
+    const failed = await screen.findByTestId('membership-quote-failed');
+
+    act(() => onlineManager.setOnline(false));
+    await user.click(within(failed).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(api.quoteSubscription).toHaveBeenCalledTimes(2));
+    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('没能算出今天要扣多少，请重试。');
+
+    await user.click(screen.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    await user.click(screen.getByTestId('membership-choose-team'));
+    expect((await screen.findByTestId('membership-quote-failed')).textContent).toContain('没能算出今天要扣多少，请重试。');
+    expect(api.quoteSubscription).toHaveBeenCalledTimes(3);
+  });
+
   it('shows the billing service\'s own reason when it gave one', async () => {
     api.quoteSubscription.mockRejectedValue(new ApiException({ status: 429, message: '操作太频繁，请稍后再试。', fromServer: true }));
     await press(answer(), 'team');
@@ -706,7 +724,23 @@ describe('a quote that is missing or no longer holds', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId('membership-pay')).toBeEnabled());
+    await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
     expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps them when the account cannot be read again either, and says that too', async () => {
+    api.quoteSubscription.mockResolvedValue(START);
+    api.startSubscriptionCheckout.mockImplementation(async () => {
+      membershipMock.mockRejectedValue(new ApiException({ status: 503, message: 'down', fromServer: true }));
+      throw new ApiException({ status: 422, message: '付款页没有打开。', fromServer: true, idempotencyStatus: 'done' });
+    });
+    await agreeAndPay(await press(FIRST_TIME, 'pro', 'month'));
+
+    await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([['付款页没有打开。'], ['没能加载你的会员信息，可能是网络问题。稍后再试一次。']]));
+    expect(screen.getByTestId('membership-pay')).toBeEnabled();
+    expect(screen.getByTestId('membership-consent-start')).toHaveAttribute('data-state', 'checked');
+    expect(screen.getByTestId('membership-consent-renew')).toHaveAttribute('data-state', 'checked');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it.each([

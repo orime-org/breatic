@@ -79,6 +79,8 @@ export function AutoRenewConfirmDialog({
     staleTime: 0,
     // The buyer is waiting and has a retry of their own.
     retry: false,
+    // Without a connection it is asked for all the same, so it fails and says so.
+    networkMode: 'always',
     gcTime: 0,
     // Each answer is judged against the panel once, by identity.
     structuralSharing: false,
