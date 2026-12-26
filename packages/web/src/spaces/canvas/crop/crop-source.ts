@@ -99,6 +99,21 @@ export function intrinsicSize(el: CropSourceEl): { width: number; height: number
 }
 
 /**
+ * The width a node's media has at its own size, which an adjust zooms to. A video's is the one its node records: the
+ * file it plays holds fewer pixels, and a transparent one is drawn on a canvas.
+ * @param shown - The media on screen, if any.
+ * @param recorded - The width the node records.
+ * @returns The width, 0 when it is not known yet.
+ * @throws {never} Never.
+ */
+export function ownWidthOf(shown: Element | null, recorded: unknown): number {
+  if (shown === null) return 0;
+  if (!(shown instanceof HTMLImageElement) && typeof recorded === 'number') return recorded;
+  if (shown instanceof HTMLCanvasElement) return shown.width;
+  return isCropSource(shown) ? intrinsicSize(shown).width : 0;
+}
+
+/**
  * Run a step once a picture still decoding has decoded: decoding ends when
  * the browser has the bitmap, not after a count of frames. A picture that
  * cannot decode never runs it.

@@ -7,7 +7,8 @@
  * order ffmpeg runs its stages, so a slider means the same on a picture and a
  * video.
  *
- * ffmpeg hands its stages 8-bit limited-range BT.601 YUV codes, each stage
+ * ffmpeg hands its stages 8-bit limited-range YUV codes, BT.601's for a
+ * picture and the source's own matrix's for a video, each stage
  * clipping its planes to 0..255 before the next reads them, and turns the
  * frame into RGB only for `colorchannelmixer`, after which `vignette` works on
  * RGB too. The chain does the same: the picture's RGB becomes Y, Cb and Cr
@@ -46,10 +47,34 @@ interface Size {
   height: number;
 }
 
-/** BT.601 luma weights, red and blue: ffmpeg's RGB to YUV conversion uses them. */
-const KR = 0.299;
-const KB = 0.114;
-const KG = 1 - KR - KB;
+/** Each matrix's luma weights, red and blue, by the name a video's presentation gives it. */
+const LUMA_WEIGHTS = {
+  bt601: [0.299, 0.114],
+  bt709: [0.2126, 0.0722],
+  bt2020nc: [0.2627, 0.0593],
+  smpte240m: [0.212, 0.087],
+  fcc: [0.3, 0.11],
+} as const satisfies Record<string, readonly [red: number, blue: number]>;
+
+/** The conversion between RGB and YUV codes the adjust works in. */
+export type AdjustMatrix = keyof typeof LUMA_WEIGHTS;
+
+/**
+ * The adjust's matrix for the one a video's presentation names.
+ * @param name - The presentation's matrix.
+ * @returns The matrix, BT.601 for a name the presentation does not give.
+ */
+export function adjustMatrixOf(name: string): AdjustMatrix {
+  return Object.hasOwn(LUMA_WEIGHTS, name) ? (name as AdjustMatrix) : 'bt601';
+}
+
+/** How a video's frame is adjusted where it differs from a picture. */
+export interface AdjustFrameKind {
+  /** The matrix of the codes the export works on; a picture's is BT.601. */
+  matrix?: AdjustMatrix;
+  /** Whether the noise reduction softens the alpha too, as a transparent video's export does. */
+  softAlpha?: boolean;
+}
 
 /** Limited-range codes: Y spans 16 to 235, chroma 16 to 240 about 128. */
 const Y_SPAN = 219;
@@ -70,18 +95,30 @@ const CLARITY_ROW = [1, 6, 15, 20, 15, 6, 1].map((w) => w / 64);
 /** The grain's seed: fixed, so the preview and the export lay the same grain. */
 export const ADJUST_GRAIN_SEED = 1;
 
+/**
+ * The grain's seed for one frame of a video, so its grain changes every frame as the export's does and stays put while
+ * paused. The golden ratio's steps keep it off whole numbers, which would only move the last frame's grain by a cell.
+ * @param frame - The frame's number.
+ * @returns The seed.
+ */
+export function grainSeedOf(frame: number): number {
+  return ((frame * 0.6180339887498949) % 1) * 997;
+}
+
 /** A weight below which a pixel's neighbours are all transparent. */
 const NO_WEIGHT = 1e-6;
 
 /**
- * RGB channel values to Y, Cb and Cr codes, as ffmpeg's BT.601 conversion.
+ * RGB channel values to Y, Cb and Cr codes, as ffmpeg converts them.
+ * @param matrix - The matrix.
  * @param r - Red, 0 to 255.
  * @param g - Green, 0 to 255.
  * @param b - Blue, 0 to 255.
  * @returns The three codes.
  */
-function toCodes(r: number, g: number, b: number): [number, number, number] {
-  const y = (KR * r + KG * g + KB * b) / 255;
+function toCodes(matrix: AdjustMatrix, r: number, g: number, b: number): [number, number, number] {
+  const [KR, KB] = LUMA_WEIGHTS[matrix];
+  const y = (KR * r + (1 - KR - KB) * g + KB * b) / 255;
   return [
     Y_FLOOR + Y_SPAN * y,
     C_MID + (C_SPAN * (b / 255 - y)) / (2 * (1 - KB)),
@@ -91,20 +128,29 @@ function toCodes(r: number, g: number, b: number): [number, number, number] {
 
 /**
  * Y, Cb and Cr codes to RGB channel values.
+ * @param matrix - The matrix.
  * @param yc - Y's code.
  * @param cbc - Cb's code.
  * @param crc - Cr's code.
  * @returns Red, green and blue, 0 to 255 before clamping.
  */
-function fromCodes(yc: number, cbc: number, crc: number): [number, number, number] {
+function fromCodes(matrix: AdjustMatrix, yc: number, cbc: number, crc: number): [number, number, number] {
+  const [KR, KB] = LUMA_WEIGHTS[matrix];
   const y = (yc - Y_FLOOR) / Y_SPAN;
   const r = y + (2 * (1 - KR) * (crc - C_MID)) / C_SPAN;
   const b = y + (2 * (1 - KB) * (cbc - C_MID)) / C_SPAN;
-  return [255 * r, (255 * (y - KR * r - KB * b)) / KG, 255 * b];
+  return [255 * r, (255 * (y - KR * r - KB * b)) / (1 - KR - KB), 255 * b];
 }
 
-/** The same two conversions in GLSL, on codes held as channel shares. */
-const CODES_GLSL = `
+/**
+ * The same two conversions in GLSL, on codes held as channel shares.
+ * @param matrix - The matrix.
+ * @returns The two functions' source.
+ */
+function codesGlsl(matrix: AdjustMatrix): string {
+  const [KR, KB] = LUMA_WEIGHTS[matrix];
+  const KG = 1 - KR - KB;
+  return `
   vec3 toCodes(vec3 c) {
     float y = dot(c, vec3(${KR}, ${KG}, ${KB}));
     return vec3(${Y_FLOOR}.0 + ${Y_SPAN}.0 * y, ${C_MID}.0 + ${C_SPAN}.0 * (c.b - y) / ${2 * (1 - KB)}, ${C_MID}.0 + ${C_SPAN}.0 * (c.r - y) / ${2 * (1 - KR)}) / 255.0;
@@ -116,6 +162,7 @@ const CODES_GLSL = `
     float b = y + ${2 * (1 - KB)} * (c.y - ${C_MID}.0) / ${C_SPAN}.0;
     return vec3(r, (y - ${KR} * r - ${KB} * b) / ${KG}, b);
   }`;
+}
 
 /**
  * A pixel read at a fractional position, clamped to the edges, with its three
@@ -192,10 +239,11 @@ type CodesWay = 'to' | 'from';
  * The frame's conversion between RGB and YUV codes, where ffmpeg's frame
  * changes format: into codes before the YUV stages, back to RGB after them.
  */
-class AdjustCodes extends filters.BaseFilter<'AdjustCodes', { way: CodesWay }> {
+class AdjustCodes extends filters.BaseFilter<'AdjustCodes', { way: CodesWay; matrix: AdjustMatrix }> {
   declare way: CodesWay;
+  declare matrix: AdjustMatrix;
   static type = 'AdjustCodes';
-  static defaults = { way: 'to' as CodesWay };
+  static defaults = { way: 'to' as CodesWay, matrix: 'bt601' as AdjustMatrix };
 
   /**
    * The shader for this direction.
@@ -206,7 +254,7 @@ class AdjustCodes extends filters.BaseFilter<'AdjustCodes', { way: CodesWay }> {
       precision highp float;
       uniform sampler2D uTexture;
       varying vec2 vTexCoord;
-      ${CODES_GLSL}
+      ${codesGlsl(this.matrix)}
       void main() {
         vec4 c = texture2D(uTexture, vTexCoord);
         gl_FragColor = vec4(${this.way === 'to' ? 'toCodes' : 'fromCodes'}(c.rgb), c.a);
@@ -214,11 +262,11 @@ class AdjustCodes extends filters.BaseFilter<'AdjustCodes', { way: CodesWay }> {
   }
 
   /**
-   * Fabric keys compiled programs by this; the two directions are two programs.
+   * Fabric keys compiled programs by this; each direction of each matrix is a program.
    * @returns The key.
    */
   getCacheKey(): string {
-    return `AdjustCodes-${this.way}`;
+    return `AdjustCodes-${this.way}-${this.matrix}`;
   }
 
   /**
@@ -229,7 +277,7 @@ class AdjustCodes extends filters.BaseFilter<'AdjustCodes', { way: CodesWay }> {
     const { data } = options.imageData;
     const turn = this.way === 'to' ? toCodes : fromCodes;
     for (let i = 0; i < data.length; i += 4) {
-      const [a, b, c] = turn(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+      const [a, b, c] = turn(this.matrix, data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
       data[i] = a;
       data[i + 1] = b;
       data[i + 2] = c;
@@ -472,15 +520,17 @@ const CHROMA_WEIGHT_GLSL = `
  * shrunk by 2 (`previewFrame`) draws one block per pixel, so away from the
  * picture's border its chroma is the export's shrunk to that size; shrunk
  * further it comes close. Each neighbour weighs as much as it is opaque, so a
- * cut-out's transparent surround adds nothing; a pixel keeps its own alpha.
+ * cut-out's transparent surround adds nothing; a pixel keeps its own alpha,
+ * except under `softAlpha`, where the alpha is blurred as Y is.
  * Fabric's two passes, across then down, carry it.
  */
 class AdjustBlur extends filters.Blur {
   declare sigma: number;
   declare pixel: [number, number];
+  declare softAlpha: boolean;
   static type = 'AdjustBlur';
-  static defaults = { blur: 0, sigma: 0, pixel: [0, 0] as [number, number] };
-  static uniformLocations = ['uPixel', 'uFalloff'];
+  static defaults = { blur: 0, sigma: 0, pixel: [0, 0] as [number, number], softAlpha: false };
+  static uniformLocations = ['uPixel', 'uFalloff', 'uSoftAlpha'];
 
   /**
    * The shader for one pass, the direction in `uPixel`.
@@ -492,6 +542,7 @@ class AdjustBlur extends filters.Blur {
       uniform sampler2D uTexture;
       uniform vec2 uPixel;
       uniform float uFalloff;
+      uniform float uSoftAlpha;
       uniform float uStepW;
       uniform float uStepH;
       varying vec2 vTexCoord;
@@ -508,11 +559,13 @@ class AdjustBlur extends filters.Blur {
         vec2 c = vec2(0.0);
         float wy = 0.0;
         float wc = 0.0;
+        float all = 0.0;
         for (int t = -${BLUR_TAPS}; t <= ${BLUR_TAPS}; t++) {
           vec4 s = between(vTexCoord + uPixel * float(t));
           float ky = pow(uFalloff, abs(float(t)));
           y += ky * s.r;
           wy += ky * s.a;
+          all += ky;
           // The chroma is read at drawn pixels, each weighed by the source pixels the two cover.
           if (abs(float(t)) <= reach) {
             vec4 d = between(vTexCoord + drawn * float(t));
@@ -521,7 +574,7 @@ class AdjustBlur extends filters.Blur {
             wc += kc * d.a;
           }
         }
-        gl_FragColor = wy < ${NO_WEIGHT} ? own : vec4(y / wy, c / wc, own.a);
+        gl_FragColor = wy < ${NO_WEIGHT} ? own : vec4(y / wy, c / wc, mix(own.a, wy / all, uSoftAlpha));
       }`;
   }
 
@@ -553,11 +606,13 @@ class AdjustBlur extends filters.Blur {
         const sum = [0, 0, 0];
         let wy = 0;
         let wc = 0;
+        let all = 0;
         for (let t = -BLUR_TAPS; t <= BLUR_TAPS; t++) {
           const [ty, , , alpha] = tap(source, x + t * dx, y + t * dy);
           const ky = falloff ** Math.abs(t);
           sum[0] = (sum[0] ?? 0) + ky * ty;
           wy += ky * alpha;
+          all += ky;
         }
         // The chroma is read at drawn pixels, each weighed by the source pixels the two cover.
         for (let t = -reach; t <= reach; t++) {
@@ -572,6 +627,7 @@ class AdjustBlur extends filters.Blur {
         pixels.data[i] = (sum[0] ?? 0) / wy;
         pixels.data[i + 1] = (sum[1] ?? 0) / wc;
         pixels.data[i + 2] = (sum[2] ?? 0) / wc;
+        if (this.softAlpha) pixels.data[i + 3] = (255 * wy) / all;
       }
     }
   }
@@ -584,6 +640,7 @@ class AdjustBlur extends filters.Blur {
   sendUniformData(gl: WebGLRenderingContext, locations: Record<string, WebGLUniformLocation | null>): void {
     gl.uniform2fv(locations.uPixel ?? null, this.horizontal ? [this.pixel[0], 0] : [0, this.pixel[1]]);
     gl.uniform1f(locations.uFalloff ?? null, blurFalloff(this.sigma));
+    gl.uniform1f(locations.uSoftAlpha ?? null, this.softAlpha ? 1 : 0);
   }
 }
 
@@ -900,9 +957,18 @@ type AdjustFilter = InstanceType<typeof filters.BaseFilter>;
  * @param source - The source's size in pixels.
  * @param drawn - The size the chain draws at, the source's own by default.
  * @param frame - The source pixels the drawn picture spans, the source's own by default.
+ * @param kind - What sets a video's frame apart from a picture, when it is one.
  * @returns The chain.
  */
-export function adjustFilters(value: AdjustValue, seed: number, source: Size, drawn: Size = source, frame: Size = source): AdjustFilter[] {
+export function adjustFilters(
+  value: AdjustValue,
+  seed: number,
+  source: Size,
+  drawn: Size = source,
+  frame: Size = source,
+  kind: AdjustFrameKind = {},
+): AdjustFilter[] {
+  const { matrix = 'bt601', softAlpha = false } = kind;
   const terms = adjustTerms(value);
   const width = Math.max(1, frame.width);
   const height = Math.max(1, frame.height);
@@ -919,7 +985,7 @@ export function adjustFilters(value: AdjustValue, seed: number, source: Size, dr
       }),
     );
   }
-  if (terms.blur > 0) codes.push(new AdjustBlur({ sigma: terms.blur * MAX_BLUR_SIGMA_PX, pixel }));
+  if (terms.blur > 0) codes.push(new AdjustBlur({ sigma: terms.blur * MAX_BLUR_SIGMA_PX, pixel, softAlpha }));
   if (terms.grain > 0) {
     codes.push(new AdjustGrain({ strength: terms.grain, seed, cells: [width, height], share }));
   }
@@ -936,13 +1002,13 @@ export function adjustFilters(value: AdjustValue, seed: number, source: Size, dr
       : null;
   if (terms.channels === null) {
     if (vignette !== null) codes.push(vignette);
-    return codes.length === 0 ? [] : [new AdjustCodes({ way: 'to' }), ...codes, new AdjustCodes({ way: 'from' })];
+    return codes.length === 0 ? [] : [new AdjustCodes({ way: 'to', matrix }), ...codes, new AdjustCodes({ way: 'from', matrix })];
   }
   const { r, g, b } = terms.channels;
   return [
-    new AdjustCodes({ way: 'to' }),
+    new AdjustCodes({ way: 'to', matrix }),
     ...codes,
-    new AdjustCodes({ way: 'from' }),
+    new AdjustCodes({ way: 'from', matrix }),
     new filters.ColorMatrix({ matrix: [r, 0, 0, 0, 0, 0, g, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 1, 0] }),
     ...(vignette === null ? [] : [vignette]),
   ];
@@ -955,6 +1021,7 @@ export function adjustFilters(value: AdjustValue, seed: number, source: Size, dr
  * @param seed - The grain's seed.
  * @param source - The size of the source these pixels draw, when they are a smaller draw of it.
  * @param frame - The source pixels these pixels span, the source's own by default.
+ * @param kind - What sets a video's frame apart from a picture, when it is one.
  */
 export function adjustPixels(
   pixels: PixelState['imageData'],
@@ -962,6 +1029,7 @@ export function adjustPixels(
   seed: number,
   source: Size = pixels,
   frame: Size = source,
+  kind: AdjustFrameKind = {},
 ): void {
-  for (const filter of adjustFilters(value, seed, source, pixels, frame)) filter.applyTo({ imageData: pixels } as never);
+  for (const filter of adjustFilters(value, seed, source, pixels, frame, kind)) filter.applyTo({ imageData: pixels } as never);
 }

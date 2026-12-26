@@ -97,7 +97,7 @@ import {
   viewportToInspect,
   viewportToShowPlaced,
 } from '@web/spaces/canvas/frame-built-node';
-import { cropSourceSelector, intrinsicSize, isCropSource, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
+import { cropSourceSelector, ownWidthOf, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
 import { CanvasVideoExpandBridge } from '@web/spaces/canvas/video-presentation/CanvasVideoExpandBridge';
@@ -4325,10 +4325,10 @@ function CanvasSpaceInner({
     [menuDownloadUrl, nodeMenu.type, modelCatalog, offersLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
-  // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening
-  // it the camera comes close enough that the node and its panel fill the
-  // view, no closer than the picture's own pixels, so the node loads its full
-  // picture and the preview is drawn at that size.
+  // An adjust is judged in fine detail (inner#1303 §6.1): on opening it the
+  // camera comes close enough that the node and its panel fill the view, no
+  // closer than the picture's or the video's own pixels, so the node loads its
+  // full picture and the preview is drawn at that size.
   const inspectNode = React.useCallback(
     (nodeId: string): void => {
       let tries = 0;
@@ -4356,7 +4356,7 @@ function CanvasSpaceInner({
           decoding = true;
           return;
         }
-        const own = isCropSource(picture) ? intrinsicSize(picture).width : 0;
+        const own = ownWidthOf(picture, buffer.settled().find((n) => n.id === nodeId)?.data['width']);
         const media = (node?.width ?? 0) - MEDIA_FRAME_PX;
         if (node === undefined || panel === null || shell === null || own === 0 || media <= 0) {
           if (tries++ < 10) requestAnimationFrame(step);
@@ -4376,7 +4376,7 @@ function CanvasSpaceInner({
       };
       requestAnimationFrame(step);
     },
-    [measuredRects, rfStoreApi, setViewport, sessionStore],
+    [buffer, measuredRects, rfStoreApi, setViewport, sessionStore],
   );
   const openToolOnNode = React.useCallback(
     (nodeId: string, toolId: string, sourceContent: string): void => {
@@ -4392,7 +4392,7 @@ function CanvasSpaceInner({
             params: defaultParamsOf(spec),
           });
         }
-        if (spec.source === 'image' && !isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
+        if ((spec.source === 'image' || spec.source === 'video') && !isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
           inspectNode(nodeId);
         }
       });

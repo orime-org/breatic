@@ -17,9 +17,12 @@ import {
   backendSides,
   drawAdjusted,
   drawAdjustedPreview,
+  drawHeldFrame,
   drawableSize,
   exportBackendSide,
+  holdVideoFrame,
   liveSharedBackend,
+  loadAdjustRuntime,
   previewBackend,
   previewFrame,
   previewSourceOf,
@@ -567,5 +570,76 @@ describe('drawAdjusted', () => {
     const draw = drawAdjusted(picture(100, 50), { width: 100, height: 50 }, value, document.createElement('canvas'), backend as never);
     await expect(draw).rejects.toThrow(/drawing buffer smaller than its canvas/);
     expect(backend.applyFilters).not.toHaveBeenCalled();
+  });
+});
+
+// inner#1615 design 4.2 to 4.4: a video's frame is copied off the player's surface in the draw's own task, at the size
+// shown, and the copy is filtered as often as the sliders ask, with the video's own size and colours.
+describe('a video frame', () => {
+  const drawImage = vi.fn();
+  const clearRect = vi.fn();
+  let context: { mockRestore: () => void } | undefined;
+  beforeEach(() => {
+    drawImage.mockClear();
+    clearRect.mockClear();
+    context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage, clearRect } as never);
+    vi.mocked(adjustFilters).mockClear();
+  });
+  afterEach(() => {
+    context?.mockRestore();
+    graphicsStub.current = null;
+  });
+
+  /**
+   * A shared WebGL backend Fabric hands back.
+   * @returns The backend.
+   */
+  const shared = () => {
+    const backend = { tileSize: 4096, gl: { ...liveGl(4096), MAX_TEXTURE_SIZE: 1, getParameter: () => 16384 }, applyFilters: vi.fn() };
+    graphicsStub.current = { getFilterBackend: () => backend };
+    return backend;
+  };
+  const display = { width: 3840, height: 2160 };
+  const surface = document.createElement('video');
+
+  it('copies the whole playback picture at the size shown, over a cleared copy', async () => {
+    shared();
+    const held = document.createElement('canvas');
+    const preview = holdVideoFrame(await loadAdjustRuntime(), surface, { width: 1920, height: 1080 }, display, { width: 900, height: 506 }, held);
+    expect(preview).toEqual({ size: { width: 960, height: 540 }, frame: display });
+    expect([held.width, held.height]).toEqual([960, 540]);
+    expect(clearRect).toHaveBeenCalledWith(0, 0, 960, 540);
+    expect(drawImage.mock.calls).toEqual([[surface, 0, 0, 960, 540]]);
+  });
+
+  it('copies every frame anew', async () => {
+    shared();
+    const held = document.createElement('canvas');
+    const runtime = await loadAdjustRuntime();
+    holdVideoFrame(runtime, surface, { width: 1920, height: 1080 }, display, { width: 900, height: 506 }, held);
+    holdVideoFrame(runtime, surface, { width: 1920, height: 1080 }, display, { width: 900, height: 506 }, held);
+    expect(drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it('filters the copy with the video’s own size, matrix and grain', async () => {
+    const backend = shared();
+    const held = document.createElement('canvas');
+    const target = document.createElement('canvas');
+    const runtime = await loadAdjustRuntime();
+    const asked = { width: 900, height: 506 };
+    const preview = holdVideoFrame(runtime, surface, { width: 1920, height: 1080 }, display, asked, held);
+    const value = { ...defaultAdjustValue, sharpness: 50 };
+    const kind = { matrix: 'bt709', softAlpha: true } as const;
+    drawHeldFrame(runtime, held, { size: display, kind }, asked, preview, value, 42, target);
+    expect(vi.mocked(adjustFilters)).toHaveBeenLastCalledWith(value, 42, display, preview.size, preview.frame, kind);
+    expect(backend.applyFilters).toHaveBeenCalledWith(expect.anything(), held, 960, 540, target);
+    expect([target.width, target.height]).toEqual([960, 540]);
+  });
+
+  // Fabric's 2D path takes seconds a frame (design 3), so without WebGL the node keeps showing the video itself.
+  it('refuses without WebGL', async () => {
+    graphicsStub.current = { getFilterBackend: () => ({ applyFilters: vi.fn() }) };
+    const runtime = await loadAdjustRuntime();
+    expect(() => holdVideoFrame(runtime, surface, display, display, { width: 900, height: 506 }, document.createElement('canvas'))).toThrow(/WebGL/);
   });
 });

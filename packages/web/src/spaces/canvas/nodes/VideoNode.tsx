@@ -11,7 +11,7 @@ import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentat
 import { createVideoPresentationRecovery } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/video-presentation-query';
 import { Button } from '@web/components/ui/button';
-import type { PresentedMediaFrame } from '@web/spaces/canvas/video-presentation/types';
+import type { MediaSurfaceBinding, PresentedMediaFrame } from '@web/spaces/canvas/video-presentation/types';
 import type { FrameMode, MediaPlayerProps, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -27,6 +27,7 @@ import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-z
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn, type CanvasSessionState } from '@web/stores/canvas-session';
+import { NodeVideoAdjustLayer } from '@web/spaces/canvas/mini-tool/NodeVideoAdjustLayer';
 import { hidesVideoControls } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
 
@@ -64,6 +65,8 @@ function ResolvedNodeVideo(props: MediaPlayerProps & { nodeId: string; projectId
   // A local retry gives the existing leaf a fresh resource lifetime while the
   // player, its volume and the canonical descriptor remain owned in place.
   const presentedSource = React.useMemo(() => { void attempt; return source === null ? null : { ...source }; }, [source, attempt]);
+  // The player on screen now, which the open adjust paints over.
+  const [binding, setBinding] = React.useState<MediaSurfaceBinding | null>(null);
   const localFailure = rendererFailure?.identity === identity ? rendererFailure.error : null;
   const t = useTranslation();
   /**
@@ -72,6 +75,7 @@ function ResolvedNodeVideo(props: MediaPlayerProps & { nodeId: string; projectId
    * @throws {never} Never.
    */
   const onBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => {
+    setBinding(snapshot.binding);
     if (snapshot.status === 'failed') setRendererFailure((held) => held?.identity === identity && held.error === snapshot.error ? held : { identity, error: snapshot.error ?? 'renderer-failed' });
     else if (snapshot.status === 'ready') setRendererFailure((held) => held?.identity === identity ? null : held);
     const notice = { ...snapshot, sourceBinding: query.data?.sourceBinding };
@@ -109,6 +113,7 @@ function ResolvedNodeVideo(props: MediaPlayerProps & { nodeId: string; projectId
     // eslint-disable-next-line react-hooks/exhaustive-deps -- retry reads the current identity through refs.
     [source, failure, retrying, identity]);
   return <MediaPlayer {...player} videoSource={presentedSource} preparation={preparation} onVideoBinding={onBinding} onPresentedFrame={onFrame} onPickFrame={onPickFrame}>
+    {presentedSource === null ? null : <NodeVideoAdjustLayer nodeId={nodeId} source={presentedSource} binding={binding} />}
     {/* N records only the selected version's playback file failing (§7.9 N). */}
     {localFailure === null ? null : <div className='pointer-events-auto absolute inset-0 z-20 grid place-content-center justify-items-center gap-2 bg-card p-3 text-center'>
       <p className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.mediaError')}</p>

@@ -4,16 +4,14 @@
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
 
-import { parseAdjustValue, type AdjustValue } from '@breatic/shared';
-import { isModelTool, miniToolById } from '@breatic/shared/mini-tools';
+import type { AdjustValue } from '@breatic/shared';
 
-import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
-import { miniToolOpenOn } from '@web/stores/canvas-session';
 import { useMediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
 import { prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
 import type { CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 import { cn } from '@web/lib/utils';
 import { drawAdjustedPreview, releasePreviewBackend } from '@web/spaces/canvas/mini-tool/adjust-export';
+import { useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
 
 interface NodeAdjustLayerProps {
   /** The node this layer belongs to. */
@@ -33,15 +31,9 @@ interface NodeAdjustLayerProps {
  * @returns The layer, or null when no picture adjust is open on this node.
  */
 export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): React.JSX.Element | null {
-  const draft = useCanvasSession(miniToolOpenOn(nodeId));
-  const spec = draft === null ? undefined : miniToolById(draft.toolId);
-  const param =
-    spec === undefined || isModelTool(spec) || spec.source !== 'image'
-      ? undefined
-      : spec.params.find((p) => p.kind === 'adjust');
-  const geometry = useMediaGeometry(wrapper, param !== undefined);
-  const raw = param === undefined ? undefined : draft?.params[param.key];
-  const value = React.useMemo(() => parseAdjustValue(raw), [raw]);
+  const value = useOpenAdjust(nodeId, 'image');
+  const open = value !== null;
+  const geometry = useMediaGeometry(wrapper, open);
   const canvas = React.useRef<HTMLCanvasElement>(null);
   // The latest picture, size and value waiting for the next frame, and
   // whether a frame is asked for.
@@ -61,7 +53,7 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
   // preview is drawn at a power of two that does not divide it.
   const [spans, setSpans] = React.useState<{ width: number; height: number } | null>(null);
   React.useEffect(() => {
-    if (param === undefined || src === null) return undefined;
+    if (!open || src === null) return undefined;
     let live = true;
     prepareCropSource({ url: src, timeSeconds: null }).then(
       (loaded) => {
@@ -77,20 +69,20 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
       setEl(undefined);
       setDrawn(false);
     };
-  }, [param, src]);
+  }, [open, src]);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
   // Asked at the pixels the node takes on screen, never past the source's own;
   // previewFrame draws the source shrunk by the largest power of two that
   // still gives them, so zooming in to 1:1 shows what the export does to fine
   // detail, as an editor's 1:1 view does.
   // Read only while the layer shows, so a zoom does not re-render it on every node.
-  const zoom = useStore((s) => (param === undefined ? 1 : s.transform[2]));
+  const zoom = useStore((s) => (open ? s.transform[2] : 1));
   const width =
     box === undefined ? 0 : Math.max(1, Math.round(Math.min(box.width * zoom * dpr, natural?.width ?? Infinity)));
   const height = box === undefined ? 0 : Math.max(1, Math.round((width * box.height) / box.width));
 
   React.useEffect(() => {
-    if (param === undefined || el === undefined || width === 0) return;
+    if (value === null || el === undefined || width === 0) return;
     pending.current = { el, size: { width, height }, value };
     if (frame.current !== null) return;
     frame.current = requestAnimationFrame(() => {
@@ -119,22 +111,22 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
           setDrawn(true);
         });
     });
-  }, [param, el, width, height, value]);
+  }, [el, width, height, value]);
 
   // Runs when this node's picture adjust closes, its Space tab is hidden
   // (React.Activity runs effect cleanups) or the node goes. The preview's
   // backend, one for the whole page, is let go here by the layer whose
   // picture adjust is open.
   React.useEffect(() => {
-    if (param === undefined) return undefined;
+    if (!open) return undefined;
     return () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       frame.current = null;
       releasePreviewBackend();
     };
-  }, [param]);
+  }, [open]);
 
-  if (param === undefined || geometry === null) return null;
+  if (!open || geometry === null) return null;
   const across = spans === null || natural === null ? 1 : spans.width / natural.width;
   const down = spans === null || natural === null ? 1 : spans.height / natural.height;
   return (

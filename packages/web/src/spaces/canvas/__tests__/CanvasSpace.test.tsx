@@ -4489,6 +4489,12 @@ describe('what opening a tool on a node does to the camera and its layers', () =
     expect(inspect).toContain('duration: PROPOSAL_FRAME_MS');
   });
 
+  // inner#1615: the video adjust comes close too, to the size its node records.
+  it('zooms in on a video adjust when it opens', () => {
+    expect(open).toContain('spec.source === \'video\'');
+    expect(inspect).toContain('ownWidthOf(picture, ');
+  });
+
   // §6.1: a picture still decoding is waited for until it has decoded, not
   // for a count of frames.
   it('waits for the picture to decode before it zooms', () => {

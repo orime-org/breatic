@@ -3,7 +3,8 @@
 
 /**
  * Drawing a picture through the adjust's filters (inner#1303 §6.1), for the
- * node's live preview and for the export at the source's own resolution.
+ * node's live preview and for the export at the source's own resolution, and
+ * a playing video's frames for its live preview (inner#1615).
  * Fabric and the filters load on first use.
  */
 
@@ -11,6 +12,7 @@ import type { AdjustValue } from '@breatic/shared';
 
 import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/crop/crop-export';
 import { intrinsicSize, type CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
+import type { AdjustFrameKind } from '@web/spaces/canvas/mini-tool/adjust-filters';
 
 /** The picture's long side is past what this device's graphics can filter in one go. */
 export class ImageTooLargeError extends Error {
@@ -22,7 +24,7 @@ export class ImageTooLargeError extends Error {
 }
 
 /** Fabric and the adjust's filters, loaded once. */
-type AdjustRuntime = [typeof import('fabric'), typeof import('@web/spaces/canvas/mini-tool/adjust-filters')];
+export type AdjustRuntime = [typeof import('fabric'), typeof import('@web/spaces/canvas/mini-tool/adjust-filters')];
 
 let runtime: Promise<AdjustRuntime> | undefined;
 
@@ -31,7 +33,7 @@ let runtime: Promise<AdjustRuntime> | undefined;
  * @returns Both modules.
  * @throws {Error} When either chunk fails to load.
  */
-function loadRuntime(): Promise<AdjustRuntime> {
+export function loadAdjustRuntime(): Promise<AdjustRuntime> {
   runtime ??= Promise.all([import('fabric'), import('@web/spaces/canvas/mini-tool/adjust-filters')]);
   return runtime;
 }
@@ -133,7 +135,7 @@ const previewCopies = new WeakMap<CropSourceEl, { width: number; height: number;
  * @throws {never} Never.
  */
 export function previewSourceOf(el: CropSourceEl, preview: PreviewFrame): CropSourceEl | HTMLCanvasElement {
-  const { size, frame } = preview;
+  const { size } = preview;
   const own = intrinsicSize(el);
   if (own.width === size.width && own.height === size.height) return el;
   const kept = previewCopies.get(el);
@@ -143,10 +145,28 @@ export function previewSourceOf(el: CropSourceEl, preview: PreviewFrame): CropSo
   canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (context === null) return el;
+  paintPreview(context, el, own, own, preview);
+  previewCopies.set(el, { ...size, canvas });
+  return canvas;
+}
+
+/**
+ * Paint a picture where a preview draws it, smoothly, its last column and row
+ * standing in for the pixels past its edge.
+ * @param context - The copy's context.
+ * @param el - The picture as it is held.
+ * @param own - The pixels it holds.
+ * @param natural - The picture's size, which a video's playback file may hold in fewer pixels.
+ * @param preview - Where the preview draws.
+ * @param preview.size - The copy's size.
+ * @param preview.frame - The source pixels it spans.
+ * @throws {never} Never.
+ */
+function paintPreview(context: CanvasRenderingContext2D, el: CanvasImageSource, own: Size, natural: Size, { size, frame }: PreviewFrame): void {
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  const right = (own.width * size.width) / frame.width;
-  const bottom = (own.height * size.height) / frame.height;
+  const right = (natural.width * size.width) / frame.width;
+  const bottom = (natural.height * size.height) / frame.height;
   const fromX = Math.floor(right);
   const fromY = Math.floor(bottom);
   // The edge strips go down first, from whole pixels, and the picture over
@@ -157,8 +177,6 @@ export function previewSourceOf(el: CropSourceEl, preview: PreviewFrame): CropSo
   if (fromX < size.width) context.drawImage(el, own.width - 1, 0, 1, own.height, fromX, 0, size.width - fromX, bottom);
   if (fromY < size.height) context.drawImage(el, 0, own.height - 1, own.width, 1, 0, fromY, right, size.height - fromY);
   context.drawImage(el, 0, 0, right, bottom);
-  previewCopies.set(el, { ...size, canvas });
-  return canvas;
 }
 
 /**
@@ -181,7 +199,7 @@ export async function drawAdjusted(
   target: HTMLCanvasElement,
   backend?: FilterBackend,
 ): Promise<PreviewFrame> {
-  const [fabric, { adjustFilters, ADJUST_GRAIN_SEED }] = await loadRuntime();
+  const [fabric, { adjustFilters, ADJUST_GRAIN_SEED }] = await loadAdjustRuntime();
   const through = backend ?? liveSharedBackend(fabric);
   const drawable = drawableSize(through);
   if (drawable.width === 0) throw new Error(NO_CONTEXT);
@@ -197,8 +215,28 @@ export async function drawAdjusted(
     target.getContext('2d')?.drawImage(source, 0, 0, size.width, size.height);
     return preview;
   }
+  filterOnto(through, chain, source, size, target);
+  return preview;
+}
+
+/**
+ * Run a chain of filters over a source onto a canvas of the size drawn.
+ * @param through - The filter backend.
+ * @param chain - The filters.
+ * @param source - What they read.
+ * @param size - The size drawn.
+ * @param target - The canvas.
+ * @throws {Error} When the backend loses its WebGL context during the draw.
+ */
+function filterOnto(
+  through: FilterBackend,
+  chain: Parameters<FilterBackend['applyFilters']>[0],
+  source: CropSourceEl | HTMLCanvasElement,
+  size: Size,
+  target: HTMLCanvasElement,
+): void {
   const state = through.applyFilters(chain, source, size.width, size.height, target);
-  if (!('tileSize' in through)) return preview;
+  if (!('tileSize' in through)) return;
   // A context lost during the draw makes Fabric throw on a shader it still has
   // to compile or, with every program cached, copy a blank canvas out without
   // a word; the second is caught here.
@@ -207,7 +245,79 @@ export async function drawAdjusted(
   // Without a cache key Fabric uploads the source as a texture of its own and
   // hands it back undeleted.
   if (state !== undefined && 'originalTexture' in state) gl.deleteTexture(state.originalTexture);
+}
+
+/** A video as the adjust sees it: its own size, and what sets its frames apart from a picture. */
+export interface AdjustVideo {
+  /** The size its export works at, which the playback file may hold in fewer pixels. */
+  size: Size;
+  kind: AdjustFrameKind;
+}
+
+/**
+ * Copy the frame a player's surface shows, at the size the preview draws it.
+ * The copy outlives the surface's own pixels, which a transparent player's
+ * buffer drops once shown, so the sliders filter it again while paused.
+ * @param runtime - Fabric and the filters.
+ * @param surface - The player's picture, readable now.
+ * @param own - The pixels it holds.
+ * @param natural - The video's size.
+ * @param asked - The size it is shown at.
+ * @param held - The copy, resized to the size drawn.
+ * @returns Where the preview draws.
+ * @throws {Error} When there is no WebGL to filter with, which a frame would take seconds without.
+ */
+export function holdVideoFrame(runtime: AdjustRuntime, surface: CanvasImageSource, own: Size, natural: Size, asked: Size, held: HTMLCanvasElement): PreviewFrame {
+  const { max } = webglSides(runtime[0]);
+  const preview = previewFrame(natural, asked, { width: max, height: max });
+  const { size } = preview;
+  if (held.width !== size.width || held.height !== size.height) Object.assign(held, size);
+  const context = held.getContext('2d');
+  if (context === null) throw new Error('The copy of the video frame has no 2D context');
+  context.clearRect(0, 0, size.width, size.height);
+  paintPreview(context, surface, own, natural, preview);
   return preview;
+}
+
+/**
+ * The sides of Fabric's shared backend, WebGL only.
+ * @param fabric - Fabric's backend calls.
+ * @returns The sides.
+ * @throws {Error} When Fabric filters without WebGL, or its context is gone.
+ */
+function webglSides(fabric: BackendRegistry): BackendSides {
+  const shared = liveSharedBackend(fabric);
+  if (!('tileSize' in shared)) throw new Error(NO_CONTEXT);
+  return backendSides(shared);
+}
+
+/**
+ * Draw a copied video frame through the adjust.
+ * @param runtime - Fabric and the filters.
+ * @param held - The copy {@link holdVideoFrame} made.
+ * @param video - The video.
+ * @param asked - The size it is shown at, as the copy was made for.
+ * @param preview - Where the copy was drawn.
+ * @param value - The sliders.
+ * @param seed - The grain's seed.
+ * @param target - The canvas, resized to the size drawn.
+ * @throws {Error} When the backend has no live WebGL context, loses it during the draw, or was given a drawing buffer smaller than its canvas.
+ */
+export function drawHeldFrame(
+  runtime: AdjustRuntime,
+  held: HTMLCanvasElement,
+  video: AdjustVideo,
+  asked: Size,
+  preview: PreviewFrame,
+  value: AdjustValue,
+  seed: number,
+  target: HTMLCanvasElement,
+): void {
+  const [fabric, { adjustFilters }] = runtime;
+  const through = previewBackend(fabric, video.size, asked);
+  if (bufferShort(through)) throw new Error(SHORT_BUFFER);
+  Object.assign(target, preview.size);
+  filterOnto(through, adjustFilters(value, seed, video.size, preview.size, preview.frame, video.kind), held, preview.size, target);
 }
 
 /**
@@ -346,7 +456,7 @@ export function releasePreviewBackend(): void {
  * @throws {Error} When Fabric or the filters fail to load, or the backend has no live WebGL context, loses it during the draw, or was given a drawing buffer smaller than its canvas.
  */
 export async function drawAdjustedPreview(el: CropSourceEl, asked: Size, value: AdjustValue, target: HTMLCanvasElement): Promise<PreviewFrame> {
-  const [fabric] = await loadRuntime();
+  const [fabric] = await loadAdjustRuntime();
   return drawAdjusted(el, asked, value, target, previewBackend(fabric, intrinsicSize(el), asked));
 }
 
@@ -407,7 +517,7 @@ export async function exportAdjustedBlob(source: CropSource, value: AdjustValue)
   const el = await prepareCropSource(source);
   const size = intrinsicSize(el);
   const longSide = Math.max(size.width, size.height);
-  const [fabric] = await loadRuntime();
+  const [fabric] = await loadAdjustRuntime();
   const shared = liveSharedBackend(fabric);
   const side = exportBackendSide(longSide, backendSides(shared));
   if (side === 'tooLarge') throw new ImageTooLargeError();
