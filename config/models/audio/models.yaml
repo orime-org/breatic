@@ -69,7 +69,7 @@ models:
     # other three combine freely, so a run composes from one side or the other (breatic#1393).
     prompt_when: { equals: { compose_from: "references" } }
     tier: "recommended"
-    description: "Top-ranked; sings lyrics you write"
+    description: "Sings the lyrics you write"
     guide: "The music model that sings lyrics the user writes, optionally steered by a reference song, a cloned voice or a melody idea."
     usage:
       strengths: "Generates one complete song from lyrics the user supplies, optionally guided by a style prompt and by a reference song, a cloned voice or a melody. Mureka says V9.5 makes vocals that blend more naturally with the overall production and arrangements that feel more intentional. Mureka lists ten supported song languages."

@@ -12,7 +12,7 @@ import {
   type RenderOptions,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { setLocale, type Locale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale } from '@breatic/shared';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
@@ -79,6 +79,13 @@ function setup(overrides: Partial<Parameters<typeof TopBar>[0]> = {}) {
 }
 
 describe('TopBar', () => {
+  it('keeps the icon group off the credits before it, whichever way the bar runs (inner#2466)', () => {
+    setup();
+    const group = screen.getByTestId('topbar-group-icon-only');
+    expect(group.style.marginInlineStart).toBe('var(--space-3)');
+    expect([group.style.marginLeft, group.style.marginRight]).toEqual(['', '']);
+  });
+
   it('balances the rule along its bottom, as every 40px bar does', () => {
     setup();
     const bar = screen.getByTestId('top-bar');
@@ -196,7 +203,7 @@ describe('TopBar', () => {
     expect(screen.getByTestId('title-display')).toBeInTheDocument();
   });
 
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as Locale[])('links the brand to the official home page in %s', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('links the brand to the official home page in %s', (locale) => {
     setLocale(locale);
     setup();
     const link = screen.getByTestId('top-bar-logo').closest('a');

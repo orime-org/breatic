@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { useUploadMark } from '@web/spaces/canvas/nodes/_shared/use-upload-mark';
 
 /**
@@ -29,7 +30,7 @@ export function NodeUploadMarkOverlay(): React.JSX.Element | null {
       data-testid='node-upload-error'
       className='pointer-events-none absolute inset-x-1 bottom-1 bg-popover px-2 py-1 text-xs text-pretty text-status-error wrap-anywhere [word-break:auto-phrase]'
     >
-      {'text' in mark.message ? mark.message.text : t(mark.message.key, mark.message.params)}
+      {'text' in mark.message ? mark.message.text : withNames(t, mark.message.key, mark.message.params)}
     </span>
   );
 }

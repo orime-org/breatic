@@ -51,7 +51,7 @@ function parse(
  * `publishedAt` is not earlier than the published one, so a change released
  * under an old date would be refused wherever a newer one is published.
  */
-const RELEASED = { version: "360d04c5e05a6048", publishedAt: "2026-11-29T12:40:00Z" };
+const RELEASED = { version: "6850e745669e4283", publishedAt: "2026-12-22T11:00:00Z" };
 
 describe("the released vocabulary", () => {
   it("is pinned with its release time: a changed vocabulary needs a later publishedAt", () => {

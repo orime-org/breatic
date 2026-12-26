@@ -9,11 +9,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import * as React from 'react';
+import { setLocale } from '@breatic/shared';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { DocumentInsertChoices } from '@web/spaces/document/DocumentInsertChoices';
 import { INSERT_ENTRY_IDS } from '@web/spaces/document/document-insert-entries';
 import { closesForNoMatch, filterInsertEntries } from '@web/spaces/document/document-slash-filter';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 describe('the slash menu rows', () => {
   it('are the insert menu rows, in its order', () => {
@@ -55,6 +57,11 @@ describe('filtering by what is typed after the trigger', () => {
 
   it('ignores case and keeps the menu order', () => {
     expect(filterInsertEntries(ids, 'L', namesOf)).toEqual(['bullet-list', 'table', 'formula']);
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', (locale, typed, found) => {
+    setLocale(locale);
+    expect(filterInsertEntries(CASE_NAMES, typed, (name) => [name])).toEqual(found);
   });
 
   it('finds nothing for a query no name holds', () => {

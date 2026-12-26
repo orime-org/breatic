@@ -51,7 +51,7 @@ export interface PdfTextItem {
 }
 
 /** A character of the scripts written without spaces between words. */
-const UNSPACED = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef]/;
+const UNSPACED = /[\u0e00-\u0e7f\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef]/;
 
 /**
  * Two lines of one paragraph joined: with no space between characters of

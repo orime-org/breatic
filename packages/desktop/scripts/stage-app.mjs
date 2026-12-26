@@ -17,6 +17,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentBrand } from "../brand.mjs";
+import { appVersion } from "./version.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = join(root, "build", "app");
@@ -32,7 +33,7 @@ writeFileSync(
     {
       name: brand.packageName,
       productName: brand.productName,
-      version: manifest.version,
+      version: appVersion(process.env, manifest.version),
       // Linux launchers show it as the app's comment.
       description: `${brand.productName} desktop client`,
       author: "Orime, Inc.",

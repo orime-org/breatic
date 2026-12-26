@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { dataOf } from '../helpers/api';
@@ -10,7 +11,7 @@ import { openSmokeProject } from '../helpers/project';
 
 interface Catalog {
   spaces: {
-    kind: { canvasSub: string; documentSub: string; threeDSub: string; timelineSub: string; webAnimationSub: string };
+    kind: { canvas: string; document: string; threeD: string; timeline: string; webAnimation: string; canvasSub: string; documentSub: string; threeDSub: string; timelineSub: string; webAnimationSub: string };
     create: { notAvailable: string; cancel: string };
   };
   studio: { container: { projects: { new: string }; dialog: { cancel: string } } };
@@ -22,7 +23,8 @@ interface Catalog {
  */
 async function checkCards(page: Page, dialog: Locator, prefix: string, catalog: Catalog, sample: string): Promise<void> {
   const group = dialog.getByRole('radiogroup');
-  await expect(group.getByRole('radio')).toHaveText(['Canvas', 'Document', '3D', 'Timeline', 'Motion']);
+  const { kind: names } = catalog.spaces;
+  await expect(group.getByRole('radio')).toHaveText([names.canvas, names.document, names.threeD, names.timeline, names.webAnimation]);
   await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   const layout = await group.evaluate((element) => {
     const groupRect = element.getBoundingClientRect();
@@ -30,7 +32,9 @@ async function checkCards(page: Page, dialog: Locator, prefix: string, catalog: 
     if (viewport === null) throw new Error('The type cards must sit in a scroll viewport');
     return {
       scrollLeft: viewport.scrollLeft,
+      rtl: document.documentElement.dir === 'rtl',
       viewportLeft: viewport.getBoundingClientRect().left,
+      viewportRight: viewport.getBoundingClientRect().right,
       left: groupRect.left,
       right: groupRect.right,
       cards: [...element.querySelectorAll('[role="radio"]')].map((card) => {
@@ -40,9 +44,10 @@ async function checkCards(page: Page, dialog: Locator, prefix: string, catalog: 
     };
   });
   // The row scrolls sideways when it is wider than the dialog; scrolled to its start, the first card sits at the
-  // viewport's edge.
+  // viewport's edge, on the side the language starts from.
   expect(layout.scrollLeft).toBe(0);
-  expect(layout.cards[0].left).toBeCloseTo(layout.viewportLeft, 2);
+  if (layout.rtl) expect(layout.cards[0].right).toBeCloseTo(layout.viewportRight, 2);
+  else expect(layout.cards[0].left).toBeCloseTo(layout.viewportLeft, 2);
   for (const card of layout.cards) {
     expect(card.top).toBeCloseTo(layout.cards[0].top, 2);
     expect(card.width).toBeCloseTo(layout.cards[0].width, 2);
@@ -50,7 +55,7 @@ async function checkCards(page: Page, dialog: Locator, prefix: string, catalog: 
     expect(card.right).toBeLessThanOrEqual(layout.right + 1);
   }
   await expect(group.getByText('DEV', { exact: true })).toHaveCount(3);
-  for (const [type, title] of [['3d', '3D'], ['timeline', 'Timeline'], ['web_animation', 'Motion']]) {
+  for (const [type, title] of [['3d', names.threeD], ['timeline', names.timeline], ['web_animation', names.webAnimation]]) {
     const card = dialog.getByTestId(`${prefix}-${type}`);
     const marker = card.locator('..').getByText('DEV', { exact: true });
     await expect(marker).toBeVisible();
@@ -63,7 +68,9 @@ async function checkCards(page: Page, dialog: Locator, prefix: string, catalog: 
     expect(markerBox.y).toBeGreaterThanOrEqual(cardBox.y);
     expect(markerBox.x + markerBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     expect(markerBox.y + markerBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height);
-    expect(markerBox.x + markerBox.width / 2).toBeGreaterThan(cardBox.x + cardBox.width / 2);
+    // In the half of the card its line of text ends in.
+    const pastMiddle = markerBox.x + markerBox.width / 2 - (cardBox.x + cardBox.width / 2);
+    expect(layout.rtl ? -pastMiddle : pastMiddle).toBeGreaterThan(0);
     expect(markerBox.y + markerBox.height / 2).toBeLessThan(cardBox.y + cardBox.height / 2);
     for (const content of [iconBox, titleBox]) {
       const overlapWidth = Math.max(0, Math.min(markerBox.x + markerBox.width, content.x + content.width) - Math.max(markerBox.x, content.x));
@@ -136,7 +143,7 @@ test('Project and Space type cards fit one row and expose localized hover descri
   const studio = studios.find((item) => item.type === 'personal');
   if (!studio) throw new Error('The slot account has no personal Studio');
   try {
-    for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       const catalog = JSON.parse(readFileSync(join(__dirname, '../../../../locales', `${locale}.json`), 'utf8')) as Catalog;
       for (const theme of ['light', 'dark']) {
         await page.goto(`/studio/${studio.slug}`);

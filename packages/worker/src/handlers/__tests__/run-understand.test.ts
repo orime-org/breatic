@@ -14,6 +14,7 @@
  */
 
 import { failedCallOf, UpstreamRequestRejected } from "@breatic/provider";
+import { INTERFACE_LOCALES } from "@breatic/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 
@@ -382,6 +383,17 @@ describe("running one understand task", () => {
       expect.objectContaining({
         question: expect.stringContaining("Simplified Chinese"),
       }),
+    );
+  });
+
+  // Every language the interface offers is one a user can be waiting to read.
+  it("names every interface language by its English name", async () => {
+    for (const { code } of INTERFACE_LOCALES) {
+      await runUnderstand({ ...PARAMS, user_locale: code }, recorder(), DEADLINE_AT);
+    }
+
+    expect(vi.mocked(understandMediaAt).mock.calls.map((call) => call[0].question)).toEqual(
+      INTERFACE_LOCALES.map((locale) => `Describe this image. Answer in ${locale.englishName}.`),
     );
   });
 

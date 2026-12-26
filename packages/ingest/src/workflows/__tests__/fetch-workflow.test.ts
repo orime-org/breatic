@@ -247,6 +247,16 @@ describe("a pull for a model step writes the step it lands on into its message",
     expect(messages()[0]?.body).not.toHaveProperty("stepOutput");
   });
 
+  it("asks for the picture rolled when the pull does, and fails when it was not", async () => {
+    serve(200, head("png"));
+    const wf = workflowEnv();
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT, limits: { uprightJpegQuality: 90, uprightMaxBytes: 1024 }, rollHalfWidth: true });
+
+    const output = await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
+
+    expect(output).toMatchObject({ status: "failed", reason: "upright_failed", stepOutput: STEP_OUTPUT });
+  });
+
   it("runs the same steps for a model step's pull, with no pk_ for the video it stores", async () => {
     serve(200, head("png"));
     const wf = workflowEnv();

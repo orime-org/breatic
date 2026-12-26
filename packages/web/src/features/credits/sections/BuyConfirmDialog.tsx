@@ -117,13 +117,13 @@ export function BuyConfirmDialog({
               <dt className='text-muted-foreground'>
                 {t('credits.buy.confirmPack')}
               </dt>
-              <dd className='text-right font-semibold'>
+              <dd className='text-end font-semibold'>
                 {formatMoney(pack.priceCents, pack.currency)}
               </dd>
               <dt className='text-muted-foreground'>
                 {t('credits.buy.confirmCredits')}
               </dt>
-              <dd className='text-right font-semibold'>
+              <dd className='text-end font-semibold'>
                 {formatCreditAmount(pack.credits)} {t('credits.unit')}
               </dd>
             </dl>

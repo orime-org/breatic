@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
-import { AUDIO_GENERATION_MODES, IMAGE_GENERATION_MODES, THREE_D_GENERATION_MODES, VIDEO_GENERATION_MODES } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, AUDIO_GENERATION_MODES, IMAGE_GENERATION_MODES, THREE_D_GENERATION_MODES, VIDEO_GENERATION_MODES } from '@breatic/shared';
 
-/** The fifteen modes a picker shows (inner#2384). */
+/** Every mode a picker shows (inner#2384). */
 const PANEL_MODES = [...IMAGE_GENERATION_MODES, ...VIDEO_GENERATION_MODES, ...AUDIO_GENERATION_MODES, ...THREE_D_GENERATION_MODES];
 
 /**
@@ -19,18 +19,19 @@ function catalog(lang: string): { canvas: { generatePanel: { mode?: Record<strin
 }
 
 describe('generation mode names in every interface language', () => {
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('%s names each of the fifteen panel modes', (lang) => {
+  it.each(INTERFACE_LOCALE_CODES)('%s names every panel mode', (lang) => {
     const modes = catalog(lang).canvas.generatePanel.mode ?? {};
     expect(Object.keys(modes).sort()).toEqual([...PANEL_MODES].sort());
     for (const name of Object.values(modes)) expect(name.trim()).not.toBe('');
   });
 
-  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s names them in its own language, 3D and AI aside', (lang) => {
+  // A language written in Latin letters spells its own names with them; repo-lint finds English left in its catalogs.
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => new Intl.Locale(code).maximize().script !== 'Latn'))('%s names them in its own language, 3D, AI and VR aside', (lang) => {
     const modes = catalog(lang).canvas.generatePanel.mode ?? {};
-    for (const [mode, name] of Object.entries(modes)) expect(name.replace(/3D|AI/g, ''), mode).not.toMatch(/[A-Za-z]/);
+    for (const [mode, name] of Object.entries(modes)) expect(name.replace(/3D|AI|VR/g, ''), mode).not.toMatch(/[A-Za-z]/);
   });
 
-  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s quotes a mode by its panel name wherever English quotes it', (lang) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'en'))('%s quotes a mode by its panel name wherever English quotes it', (lang) => {
     const en = catalog('en') as unknown as Record<string, unknown>;
     const local = catalog(lang) as unknown as Record<string, unknown>;
     const enModes = catalog('en').canvas.generatePanel.mode ?? {};

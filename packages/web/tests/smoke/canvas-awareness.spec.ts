@@ -400,7 +400,7 @@ test('the tag row floats above the name without growing the node', async () => {
 
   const geometry = await tags.evaluate((el) => {
     const row = el.getBoundingClientRect();
-    const anchorBox = (el.parentElement as HTMLElement).getBoundingClientRect();
+    const anchorBox = el.closest('[data-testid="node-header-anchor"]')!.getBoundingClientRect();
     const card = (el.closest('.react-flow__node') as HTMLElement).getBoundingClientRect();
     return {
       // Bottom of the row meets the top of the anchor, which is the name's line.

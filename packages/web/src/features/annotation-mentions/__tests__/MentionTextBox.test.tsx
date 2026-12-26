@@ -10,11 +10,14 @@ import { act, render, waitFor } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { mentionMarkdown } from '@breatic/shared';
+import { mentionMarkdown, setLocale } from '@breatic/shared';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
-import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
+import { MentionRosterProvider, MentionText } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { expectCutAtItsEnd, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 const LI = '11111111-1111-4111-8111-111111111111';
 const LX = '22222222-2222-4222-8222-222222222222';
@@ -97,6 +100,15 @@ describe('MentionTextBox', () => {
     await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe']));
     type(editor, 'x');
     await waitFor(() => expect(listed()).toEqual(['Li Xiaohe']));
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
+    setLocale(locale);
+    const { editor } = await mount('', CASE_NAMES.map((name, i) => ({ id: `${i}${LI.slice(1)}`, name, avatarUrl: null, handle: `m${i}` })));
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toEqual(CASE_NAMES));
+    type(editor, typed);
+    await waitFor(() => expect(listed()).toEqual(found));
   });
 
   it('shows each member\'s @handle beside their name, so two of the same name can be told apart (inner#2342 visual 3)', async () => {
@@ -273,5 +285,54 @@ describe('MentionTextBox — its placeholder', () => {
     expect(shown()).toBe('Reply');
     rerender(box('Antworten'));
     expect(shown()).toBe('Antworten');
+  });
+});
+
+describe('MentionTextBox — the direction of its words (inner#2466)', () => {
+  it('follows each paragraph, and hands on the words alone', async () => {
+    const { editor, onChange } = await mount('راجع الإضاءة');
+    act(() => { editor.commands.setTextSelection(editor.state.doc.content.size); });
+    press(editor, 'Enter', true);
+    type(editor, 'and the sound');
+    for (const line of ['راجع الإضاءة', 'and the sound']) expect(ownDirection(editor.view.dom, line)).toEqual({ dir: 'auto', from: line });
+    expect(onChange).toHaveBeenLastCalledWith('راجع الإضاءة\nand the sound');
+  });
+});
+
+// On an Arabic line a bare `@` before a Latin name lands behind it: `liyiming@`.
+describe('MentionTextBox — the @ of a member (inner#2466)', () => {
+  /**
+   * What a part of the page writes left to right.
+   * @param part - Where to look, itself included.
+   * @returns The text of each left-to-right element.
+   */
+  const leftToRight = (part: Element): (string | null)[] =>
+    [part, ...part.querySelectorAll('*')].filter((one) => one.getAttribute('dir') === 'ltr').map((one) => one.textContent);
+
+  it('stands before the handle in the member list', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    expect([...document.querySelectorAll('[data-mention-handle]')].map(leftToRight)).toEqual([['@liyiming'], ['@lixh'], ['@chenmo']]);
+  });
+
+  it('cuts a long handle at its end, the space before it staying on the row\'s side', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    for (const { handle } of MEMBERS) {
+      const words = [...document.querySelectorAll('[data-mention-handle]')].find((one) => one.textContent === `@${handle!}`)!;
+      expectCutAtItsEnd(words);
+      expect.soft(words.closest('.truncate')).toHaveAttribute('dir', 'ltr');
+      expect.soft(sidesTurnedByWords(words)).toEqual([]);
+    }
+  });
+
+  it('stands before the name on a mention, in the box and in the words shown', async () => {
+    await mount(mentionMarkdown(LI, 'Li Yiming'));
+    render(<MentionText text={mentionMarkdown('44444444-4444-4444-8444-444444444444', 'ليلى')} />);
+    // A display name may be Arabic: the `@` stands before the name's own first letter.
+    const chips = [...document.querySelectorAll('[data-annotation-mention] [dir="auto"]')];
+    expect(chips.map((one) => one.textContent)).toEqual(['@Li Yiming', '@ليلى']);
   });
 });

@@ -104,6 +104,7 @@ export function SlugField({
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       <Input
+        dir='ltr'
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}

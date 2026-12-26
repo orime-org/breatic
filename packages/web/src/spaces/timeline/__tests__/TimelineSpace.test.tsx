@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
-  t, type ProjectRegisteredAsset, type TimelineDocumentV1, type TimelineTrack,
+  setLocale, t, type ProjectRegisteredAsset, type TimelineDocumentV1, type TimelineTrack,
   type TimelineVideoClip, type TimelineVideoSource, TIMELINE_PREVIEW_DEFAULTS,
 } from '@breatic/shared';
 import type { TimelineEditCommand } from '@web/data/yjs/timeline-edit';
@@ -35,6 +35,11 @@ import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+import { ownDirection } from '@web/test-utils/own-direction';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -332,6 +337,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('TimelineSpace on a right-to-left page', () => {
+  it('runs time from the left: the preview, the seek bar, the zoom and the tracks', async () => {
+    turnPageRightToLeft();
+    seedLayout([{ ...CLIP, trackId: MAIN }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    render(surface(client), { wrapper: RightToLeftRoot });
+    const clip = await screen.findByTestId('timeline-clip-' + CLIP.id);
+    expect({
+      preview: directionAt(screen.getByTestId('timeline-preview')),
+      seek: sliderRuns(screen.getByRole('slider', { name: t('timeline.seek') })),
+      zoom: sliderRuns(screen.getByTestId('timeline-zoom')),
+      ruler: directionAt(screen.getByTestId('timeline-ruler')),
+      clip: directionAt(clip),
+    }).toEqual({ preview: 'ltr', seek: { dir: 'ltr', from: 'left' }, zoom: { dir: 'ltr', from: 'left' }, ruler: 'ltr', clip: 'ltr' });
+  });
+});
+
 describe('TimelineSpace content and permissions', () => {
   it('waits for the first content sync even when a local document object exists', () => {
     seedContent();
@@ -373,6 +396,16 @@ describe('TimelineSpace content and permissions', () => {
     expect(screen.getByTestId('timeline-add-media')).toBeInTheDocument();
     expect(screen.getByTestId('timeline-preview')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/locally saved|recovery copy|confirm.*saved/i);
+  });
+  it('reads the empty guidance in the direction of its own words (inner#2466)', async () => {
+    seedContent();
+    showTimeline();
+    expect(ownDirection(await screen.findByTestId('timeline-space-empty'), t('timeline.empty'))).toEqual({ dir: 'auto', from: t('timeline.empty') });
+  });
+  it('cuts a clip name at the end of its own words (inner#2466)', async () => {
+    seedLayout([{ ...CLIP, trackId: MAIN }]);
+    showTimeline();
+    expect(ownDirection(await screen.findByTestId('timeline-clip-' + CLIP.id), 'Product launch.mp4')).toEqual({ dir: 'auto', from: 'Product launch.mp4' });
   });
   it('retains existing clips during a disconnected period after the first sync', async () => {
     const doc = seedContent();
@@ -496,6 +529,15 @@ describe('TimelineSpace registered-video placement', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     const clip = Object.values(layout().clips)[0];
     expect(await screen.findByTestId('timeline-clip-' + clip?.id)).toHaveTextContent('registered-launch.mp4');
+  });
+  // inner#2466: 12.345 reads as twelve thousand in German.
+  it.each([['de', '12,345'], ['en', '12.345']])('writes a medium\'s length as %s writes numbers', async (locale, shown) => {
+    act(() => { setLocale(locale); });
+    vi.mocked(timelineApi.listVideos).mockResolvedValue({ items: [{ ...ASSET, durationSeconds: 12.345 }], nextCursor: null });
+    seedContent();
+    showTimeline();
+    const choice = await within(await openMaterial()).findByTestId('timeline-project-video-' + ASSET.assetId);
+    expect(choice.textContent!.match(/12[.,]\d+/g)).toEqual([shown]);
   });
   it('uses the selected explicit integer start frame on a sub track', async () => {
     seedLayout([]);

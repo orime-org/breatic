@@ -15,6 +15,8 @@ import { MembersTab } from '@web/pages/studio/container/tabs/MembersTab';
 import type { StudioMember } from '@web/pages/studio/container/container-types';
 import { studiosApi } from '@web/data/api/studios';
 import { toast } from '@web/lib/toast';
+import { expectSaidApart } from '@web/test-utils/__tests__/one-piece';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 vi.mock('@web/data/api/studios', async (importOriginal) => {
   const actual = await importOriginal<typeof MockModule0>();
@@ -77,6 +79,19 @@ describe('Studio email invitation display', () => {
   });
 });
 
+describe('Studio people on a right-to-left page (inner#2466)', () => {
+  it.each([
+    ['a member\'s name', ADMIN.name],
+    ['a member\'s address', ADMIN.email],
+    ['an invited person\'s name', REGISTERED.name],
+    ['an invited person\'s address', REGISTERED.email],
+    ['an address with no account behind it', EMAIL.email],
+  ])('cuts %s at its end', (_what, words) => {
+    setup();
+    expectCutAtItsEnd(screen.getByText(words));
+  });
+});
+
 describe('Studio invitation delivery feedback', () => {
   it.each([true, false])('shows the matching result for pendingSignup=%s and closes the invite dialog', async (pendingSignup) => {
     vi.mocked(studiosApi.inviteMember).mockResolvedValueOnce({ ok: true, pendingSignup });
@@ -84,12 +99,13 @@ describe('Studio invitation delivery feedback', () => {
     setup([]);
     await user.click(screen.getByRole('button', { name: 'Invite member' }));
     const dialog = await screen.findByTestId('invite-member-dialog');
-    await user.type(within(dialog).getByLabelText('Email'), EMAIL.email);
+    const email = '0501234567@gmail.com';
+    await user.type(within(dialog).getByLabelText('Email'), email);
     await user.click(within(dialog).getByRole('button', { name: 'Send invite' }));
-    const message = pendingSignup
-      ? t('studio.container.members.inviteSentPendingSignup', { email: EMAIL.email })
-      : t('studio.container.members.inviteSent');
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    const [said] = vi.mocked(toast.success).mock.calls[0]!;
+    if (pendingSignup) expectSaidApart(said, t('studio.container.members.inviteSentPendingSignup', { email }), [email]);
+    else expect(said).toBe(t('studio.container.members.inviteSent'));
     await waitFor(() => expect(screen.queryByTestId('invite-member-dialog')).toBeNull());
   });
 });

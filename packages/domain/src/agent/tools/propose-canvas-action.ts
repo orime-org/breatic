@@ -900,7 +900,7 @@ export function makeProposeCanvasAction(
     "An input the work cannot go without that has no material yet (nothing attached in the chat, nothing on the " +
     "canvas, or the user says they have it but has not sent it) is asked for before you propose; when you ask, " +
     "also name the inputs the work can go ahead without and say they are not needed. Propose once they have given it. " +
-    "A picked take is brought to full quality by an i2i generation fed by that take's node. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
+    "A picked take is brought to full quality by an i2i generation fed by that take's node, a panorama excepted: its two edges would no longer meet, so it is generated again in its own mode. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +
     `steps written from what ${GET_PRODUCT_GUIDE} says in section "Proposal cards", what they do once it ` +
     "is placed -- what to put in, what to pick, what to press. " +

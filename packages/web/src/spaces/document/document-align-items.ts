@@ -33,7 +33,7 @@ export interface AlignItem {
   readonly Icon: React.ComponentType<{ className?: string }>;
 }
 
-/** The alignment menu's three rows, from the demo's alignment menu. */
+/** The alignment menu's three rows, from the demo's alignment menu. They name sides of the screen. */
 export const ALIGN_ITEMS: readonly AlignItem[] = [
   {
     id: 'left',

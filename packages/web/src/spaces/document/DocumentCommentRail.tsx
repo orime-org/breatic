@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The panel down the right-hand side of a document (#18, A4 · A9 · A18).
+ * The panel down the end side of a document (#18, A4 · A9 · A18).
  *
  * A column beside the body rather than a layer over it: opening it narrows
  * the body and closing it widens it again, which is what a three-column Space
- * does (design §5, user 2026-09-22). The outline on the left is the same
- * shape and arrives with task #97.
+ * does (design §5, user 2026-09-22). The outline on the other side is
+ * the same shape (`DocumentOutline`).
  *
  * NOTHING HERE DECIDES WHEN IT IS ON SCREEN. The user does — through the
  * rail's comments button, by pressing a highlight in the body, by opening a
@@ -774,7 +774,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
     <aside
       ref={aside}
       data-testid='doc-comment-rail'
-      className='flex flex-none flex-col border-l border-border'
+      className='flex flex-none flex-col border-s border-border'
       style={PANEL_WIDTH}
     >
       {/* Held at the top while the column scrolls past under it: the panel
@@ -789,7 +789,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
         <span className='min-w-0 truncate text-sm font-medium'>
           {t('spaces.document.comment.railTitle')}
         </span>
-        <div className='ml-auto flex shrink-0 gap-0.5'>
+        <div className='ms-auto flex shrink-0 gap-0.5'>
           <FilterButton
             testId='doc-comment-rail-filter-open'
             on={filter === 'open'}

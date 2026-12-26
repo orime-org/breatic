@@ -11,6 +11,7 @@ import { resetPreviewRecords } from '@web/lib/preview-src';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
 import { PREVIEW_ROWS } from '@web/pages/project/chat/attachment-preview';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 afterEach(() => {
   cleanup();
@@ -172,5 +173,12 @@ describe('AttachmentChip canvas rows — the thumbnail shows the stored preview 
     hover(label());
     const row = screen.getAllByTestId('attachment-preview-row')[0];
     expect(row?.querySelector('img')?.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+});
+
+describe('AttachmentChip — the name of a file', () => {
+  it('reads in the direction of its own words (inner#2466)', () => {
+    renderWithTooltips(<AttachmentChip id='f' type='image' name='ميناء.png' testId='card' />);
+    expect(ownDirection(screen.getByTestId('card'), 'ميناء.png')).toEqual({ dir: 'auto', from: 'ميناء.png' });
   });
 });

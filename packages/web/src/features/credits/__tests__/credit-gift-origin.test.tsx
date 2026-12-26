@@ -6,8 +6,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as shared from '@breatic/shared';
-import type { Locale, PurchaseRow } from '@breatic/shared';
+import type { PurchaseRow } from '@breatic/shared';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const history = vi.fn();
 vi.mock('@web/data/api/payment', () => ({ paymentApi: { history: (...args: unknown[]) => history(...args), resendConfirmation: vi.fn() } }));
@@ -62,13 +63,12 @@ describe('gift receipt origin at the product boundary', () => {
   });
 });
 
-const labels: readonly { locale: Locale; registration: string; operator: string }[] = [
-  { locale: 'en', registration: 'Trial credits', operator: 'Gift credits' },
-  { locale: 'zh-CN', registration: '体验积分', operator: '赠送积分' },
-  { locale: 'zh-TW', registration: '體驗點數', operator: '贈送點數' },
-  { locale: 'ja', registration: '体験クレジット', operator: 'ギフトクレジット' },
-  { locale: 'ko', registration: '체험 크레딧', operator: '선물 크레딧' },
-];
+/** The two origins as each language's catalog names them. */
+const labels = LOCALE_CATALOGS.map(([locale, catalog]) => ({
+  locale,
+  registration: String(readPath(catalog, 'credits.source.trial')),
+  operator: String(readPath(catalog, 'credits.source.gift')),
+}));
 
 describe('gift receipt origin in the real acquisition list', () => {
   it.each(labels)('B16 distinguishes registration and operator gifts in $locale', async ({ locale, registration, operator }) => {

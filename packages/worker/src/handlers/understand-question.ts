@@ -11,25 +11,12 @@
  * thing done to the question before it goes out.
  */
 
-import { extractPromptText } from "@breatic/shared";
+import { englishNameOf, extractPromptText } from "@breatic/shared";
 
 /**
- * How each locale's language is named to the model.
- *
- * The five this product ships. A code absent from here names no language,
- * which is what a run carrying no locale at all does too: the model answers
- * however it sees fit, the way every reading did before the locale travelled.
- */
-const ANSWER_LANGUAGE: Readonly<Record<string, string>> = {
-  en: "English",
-  "zh-CN": "Simplified Chinese",
-  "zh-TW": "Traditional Chinese",
-  ja: "Japanese",
-  ko: "Korean",
-};
-
-/**
- * Build the question one reading asks.
+ * Build the question one reading asks. A locale we do not ship names no
+ * language, and neither does a run carrying none: the model then answers
+ * however it sees fit.
  * @param prompt - What the user typed, when they typed one.
  * @param sourceType - The medium being read, for the default question.
  * @param userLocale - The locale the answer is read in, when one travelled.
@@ -41,7 +28,6 @@ export function understandQuestion(
   userLocale: unknown,
 ): string {
   const asked = extractPromptText(prompt) || `Describe this ${sourceType}.`;
-  const language =
-    typeof userLocale === "string" ? ANSWER_LANGUAGE[userLocale] : undefined;
+  const language = englishNameOf(userLocale);
   return language === undefined ? asked : `${asked} Answer in ${language}.`;
 }

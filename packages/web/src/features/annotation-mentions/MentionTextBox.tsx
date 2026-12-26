@@ -30,6 +30,7 @@ import { MentionChip, useMentionMembers, type MentionMember } from '@web/feature
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { createLocalUserInputTracker } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { cn } from '@web/lib/utils';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
@@ -138,11 +139,11 @@ interface Wiring {
 function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepListOnScreen: boolean): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
-      const q = query.toLowerCase().replace(/\s+/g, '');
+      const q = query.replace(/\s+/g, '');
       // The writer is listed last: mentioning oneself is allowed, and the list's first row is what Enter picks.
       const self = useCurrentUserStore.getState().user?.id;
       const items = live.current.members
-        .filter((m) => m.name.toLowerCase().replace(/\s+/g, '').includes(q))
+        .filter((m) => includesIgnoringCase(m.name.replace(/\s+/g, ''), q))
         .sort((a, b) => Number(a.id === self) - Number(b.id === self));
       return { items, emptyLabel: live.current.emptyLabel };
     },
@@ -151,9 +152,9 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
     renderItem: (member) => (
       <span className='flex min-w-0 items-center gap-2'>
         <StudioAvatar name={member.name} type='personal' avatarUrl={member.avatarUrl ?? null} size='xs' data-testid='mention-member-avatar' />
-        <span data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
+        <span dir='auto' data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
         {/* The name keeps the room: when both do not fit, the handle gives way first. */}
-        {member.handle ? <span data-mention-handle='' className='ml-auto min-w-0 shrink-[4] truncate pl-2 text-xs text-muted-foreground'>@{member.handle}</span> : null}
+        {member.handle ? <span className='ms-auto flex min-w-0 shrink-[4] ps-2 text-xs text-muted-foreground'><span dir='ltr' data-mention-handle='' className='min-w-0 truncate'>@{member.handle}</span></span> : null}
       </span>
     ),
     // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).
@@ -249,7 +250,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   const [editor] = React.useState(() => new Editor({
     extensions: [
       Document,
-      Paragraph,
+      Paragraph.configure({ HTMLAttributes: { dir: 'auto' } }),
       Text,
       UndoRedo,
       MentionNode,
@@ -262,7 +263,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
         ...(testId ? { 'data-testid': testId } : {}),
         role: 'textbox',
         'aria-multiline': 'true',
-        class: cn('whitespace-pre-wrap break-words outline-none [&_.is-editor-empty::before]:pointer-events-none [&_.is-editor-empty::before]:float-left [&_.is-editor-empty::before]:h-0 [&_.is-editor-empty::before]:text-muted-foreground [&_.is-editor-empty::before]:content-[attr(data-placeholder)]', className),
+        class: cn('whitespace-pre-wrap break-words outline-none [&_.is-editor-empty::before]:pointer-events-none [&_.is-editor-empty::before]:float-start [&_.is-editor-empty::before]:h-0 [&_.is-editor-empty::before]:text-muted-foreground [&_.is-editor-empty::before]:content-[attr(data-placeholder)]', className),
       },
     },
     onUpdate: ({ editor: e }) => {

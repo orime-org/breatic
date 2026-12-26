@@ -48,6 +48,9 @@ import {
 import { fakeStreams, type FakeStream } from './ai-stream-fake';
 import { setTableFullscreen, tableFullscreenIn } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { expectOnlyValueCut } from '@web/test-utils/__tests__/one-piece';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 let calls: FakeStream[] = [];
 /** Whether the connection says it may write; the harness has no connection of its own. */
@@ -804,6 +807,29 @@ describe('the custom instruction', () => {
     expect(line.matches('textarea, input, [contenteditable="true"]')).toBe(false);
     expect(line.querySelector('textarea, input, [contenteditable="true"]')).toBeNull();
     expect(screen.queryByTestId('doc-ai-instructions')).toBeNull();
+  });
+
+  it('cuts a long title and instruction at their end (inner#2466)', async () => {
+    await writing('Make it rhyme');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('doc-ai-start'));
+    });
+
+    expect(await screen.findByTestId('doc-ai-instruction')).toHaveTextContent(/^Instruction:\s*Make it rhyme$/);
+    // The label stands apart from the words: before them on the same cut line, it would give the line its direction.
+    expectOnlyValueCut(screen.getByTestId('doc-ai-instruction'), 'Make it rhyme', 'auto');
+    expectCutAtItsEnd(screen.getByTestId('doc-ai-title').querySelector('.truncate')!);
+  });
+
+  it('reads each line of the whole instruction in its tooltip in the direction of its own words (inner#2466)', async () => {
+    await writing('اجعلها أقصر\nKeep the names');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('doc-ai-start'));
+    });
+    fireEvent.focus(await screen.findByTestId('doc-ai-instruction'));
+
+    const tip = (await screen.findByRole('tooltip')).parentElement!;
+    for (const line of ['اجعلها أقصر', 'Keep the names']) expect.soft(ownDirection(tip, line)).toEqual({ dir: 'auto', from: line });
   });
 
   it('Shift+Enter makes a new line and starts nothing', async () => {

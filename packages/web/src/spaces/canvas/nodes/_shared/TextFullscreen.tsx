@@ -175,7 +175,7 @@ export function TextFullscreen({
         >
           <div className='flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4'>
             <div className='flex min-w-0 items-center gap-2'>
-              <DialogTitle className='truncate text-sm font-medium'>{title}</DialogTitle>
+              <DialogTitle dir='auto' className='truncate text-sm font-medium'>{title}</DialogTitle>
               {readOnly ? (
                 <span
                   data-testid={`${testId}-read-only`}

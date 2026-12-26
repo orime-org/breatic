@@ -145,7 +145,7 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
       <canvas
         ref={canvas}
         data-testid='mini-tool-adjust-layer'
-        className={cn('absolute top-0 left-0 bg-card', drawn ? undefined : 'invisible')}
+        className={cn('absolute top-0 inset-s-0 bg-card', drawn ? undefined : 'invisible')}
         style={{ width: geometry.box.width * across, height: geometry.box.height * down }}
       />
     </div>

@@ -7,6 +7,7 @@ import {
   useMutationState,
   useQueryClient,
 } from '@tanstack/react-query';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 import {
@@ -118,7 +119,7 @@ export function MembersTab({
       setInviteOpen(false);
       setInviteError(null);
       toast.success(result?.pendingSignup
-        ? t('studio.container.members.inviteSentPendingSignup', { email: input.email })
+        ? withNames(t, 'studio.container.members.inviteSentPendingSignup', { email: input.email })
         : t('studio.container.members.inviteSent'));
     },
     onError: (err) => {
@@ -195,7 +196,7 @@ export function MembersTab({
         createLabel={t('studio.container.members.invite')}
         onCreate={canManage ? openInvite : undefined}
       />
-      <table className='w-full text-left text-sm'>
+      <table className='w-full text-start text-sm'>
         <thead className='text-xs text-muted-foreground'>
           <tr>
             <th className='pb-2 font-medium'>
@@ -236,10 +237,10 @@ export function MembersTab({
                       size='md'
                     />
                     <span className='flex min-w-0 flex-col'>
-                      <span className='truncate font-semibold text-foreground'>
+                      <span dir='auto' className='truncate font-semibold text-foreground'>
                         {member.name}
                       </span>
-                      <span className='truncate text-xs text-muted-foreground'>
+                      <span dir='ltr' className='truncate text-xs text-muted-foreground'>
                         {member.email}
                       </span>
                     </span>
@@ -258,7 +259,7 @@ export function MembersTab({
                   </span>
                 </td>
                 {canManage ? (
-                  <td className='py-2.5 text-right'>
+                  <td className='py-2.5 text-end'>
                     {/* The admin manages others, not themselves — no self-row menu. */}
                     {admin ? null : (
                       <MemberRowMenu
@@ -291,7 +292,7 @@ export function MembersTab({
           <h3 className='text-xs font-medium text-muted-foreground'>
             {t('studio.container.members.pendingTitle')}
           </h3>
-          <table className='w-full text-left text-sm'>
+          <table className='w-full text-start text-sm'>
             <tbody>
               {pendingInvitations.map((inv) => (
                 <tr
@@ -307,11 +308,11 @@ export function MembersTab({
                         size='md'
                       />
                       <span className='flex min-w-0 flex-col'>
-                        <span className='truncate font-semibold text-foreground'>
+                        <span dir='auto' className='truncate font-semibold text-foreground'>
                           {inv.awaitingSignup ? inv.email : inv.name}
                         </span>
                         {inv.awaitingSignup ? null : (
-                          <span className='truncate text-xs text-muted-foreground'>
+                          <span dir='ltr' className='truncate text-xs text-muted-foreground'>
                             {inv.email}
                           </span>
                         )}
@@ -325,7 +326,7 @@ export function MembersTab({
                       })}
                     </span>
                   </td>
-                  <td className='py-2.5 text-right'>
+                  <td className='py-2.5 text-end'>
                     <Button
                       variant='outline'
                       size='sm'
@@ -367,7 +368,7 @@ export function MembersTab({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm
-                ? t('studio.container.members.removeConfirmBody', {
+                ? withNames(t, 'studio.container.members.removeConfirmBody', {
                   name: confirm.member.name,
                 })
                 : ''}

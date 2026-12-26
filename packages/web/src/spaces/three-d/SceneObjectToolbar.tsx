@@ -49,7 +49,7 @@ export const SceneObjectToolbar = React.memo(function SceneObjectToolbar({ mode,
    */
   const scale = React.useCallback((): void => onMode('scale'), [onMode]);
   return <div className='flex rounded-md border border-border bg-popover py-1 shadow' data-testid='scene-object-menu'>
-    <div className='flex items-center gap-0.5 border-r border-border px-1'><SceneIconButton label={t('spaces.threeD.move')} active={!jointMode && mode === 'translate'} disabled={!mutable} onClick={move}>{icons.move}</SceneIconButton>
+    <div className='flex items-center gap-0.5 border-e border-border px-1'><SceneIconButton label={t('spaces.threeD.move')} active={!jointMode && mode === 'translate'} disabled={!mutable} onClick={move}>{icons.move}</SceneIconButton>
       <SceneIconButton label={t('spaces.threeD.rotate')} active={!jointMode && mode === 'rotate'} disabled={!mutable || !canRotate} onClick={rotate}>{icons.rotate}</SceneIconButton>
       <SceneIconButton label={t('spaces.threeD.scale')} active={!jointMode && mode === 'scale'} disabled={!mutable || !canScale} onClick={scale}>{icons.scale}</SceneIconButton></div>
     <div className='flex items-center gap-0.5 px-1'><SceneIconButton label={t('spaces.threeD.focus')} onClick={onFocus}>{icons.focus}</SceneIconButton>

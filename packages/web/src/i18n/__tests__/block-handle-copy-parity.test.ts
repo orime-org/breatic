@@ -3,11 +3,11 @@
 
 /**
  * #113 acceptance A18: every line of text the block handle puts on screen
- * exists in all five catalogs and is really translated.
+ * exists in every catalog and is really translated.
  *
  * The repo's `i18n-no-missing-keys` guard reads `locales/en.json` as the
- * catalogue and never opens the other four, so a key present in English alone
- * passes it while four languages render the bare key.
+ * catalogue and never opens the others, so a key present in English alone
+ * passes it while every other language renders the bare key.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ describe.each(KEYS)('%s', (key) => {
     expect((message as string).trim()).not.toBe('');
   });
 
-  it('is translated in the four non-English catalogs', () => {
+  it('is translated in every non-English catalog', () => {
     // Copying the English across also passes the case above, and the user
     // gets a foreign sentence.
     const english = readPath(LOCALE_CATALOGS[0][1], key);

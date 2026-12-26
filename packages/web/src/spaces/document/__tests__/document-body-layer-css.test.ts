@@ -10,7 +10,9 @@
  * its skeleton, the audio and video player, the upload placeholders). Two
  * kinds of rule stay outside, each meeting an unlayered rule that
  * `@tiptap/core` injects (`style.ts`), to which any layered rule loses:
- * the `::selection` rules and the gap cursor's colour.
+ * the `::selection` rules and the gap cursor's colour. The aligned lines sit in
+ * `@layer base` with BlockNote's `!important` ones, which beat the same from
+ * any later layer (inner#2466).
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,6 +25,9 @@ const BODY = /\.doc-body(?![-\w])/;
 
 /** The rules allowed outside the layer, and why each is listed above. */
 const OUTSIDE = /::selection|\.ProseMirror-gapcursor::after/;
+
+/** The rules that override an `!important` one of BlockNote's, in its layer. */
+const WITH_BLOCKNOTE = /\[data-text-alignment=/;
 
 /**
  * Every top-level `.doc-body` rule with the layer it sits in.
@@ -43,11 +48,11 @@ function bodyRules(): { selector: string; layer: string | null }[] {
 }
 
 describe('the document body stylesheet', () => {
-  it('puts every body rule in the components layer but the two kinds that meet TipTap\'s rules', () => {
+  it('puts every body rule in the components layer but the ones that meet TipTap\'s and BlockNote\'s rules', () => {
     const rules = bodyRules();
     expect(rules.length).toBeGreaterThan(90);
     const misplaced = rules.filter(
-      (r) => (OUTSIDE.test(r.selector) ? r.layer !== null : r.layer !== 'components'),
+      (r) => r.layer !== (OUTSIDE.test(r.selector) ? null : WITH_BLOCKNOTE.test(r.selector) ? 'base' : 'components'),
     );
     expect(misplaced).toEqual([]);
   });

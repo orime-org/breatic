@@ -17,11 +17,13 @@
 # packages, and fontkit, which reads each slice's glyphs for glyphs.json), so
 # the stylesheet a package embeds names exactly the files the preview serves.
 FROM node:24-bookworm-slim AS fonts
+# A package another of ours uses too has its version in the workspace catalog.
 COPY packages/ingest/package.json /tmp/ingest-package.json
+COPY pnpm-workspace.yaml /tmp/pnpm-workspace.yaml
 COPY packages/ingest/scripts/web-animation-fonts.mjs /fonts/packages/ingest/scripts/web-animation-fonts.mjs
 COPY config/timeline.yaml /fonts/config/timeline.yaml
 RUN set -eu; \
-  pinned=$(node -e 'const d = require("/tmp/ingest-package.json").devDependencies; console.log(Object.entries(d).filter(([n]) => n.startsWith("@fontsource-variable/") || n === "fontkit").map(([n, v]) => `${n}@${v}`).join(" "))'); \
+  pinned=$(node -e 'const d = require("/tmp/ingest-package.json").devDependencies; const w = require("fs").readFileSync("/tmp/pnpm-workspace.yaml", "utf8"); console.log(Object.entries(d).filter(([n]) => n.startsWith("@fontsource-variable/") || n === "fontkit").map(([n, v]) => `${n}@${v === "catalog:" ? w.split(`\n  "${n}": `)[1].split("\n")[0] : v}`).join(" "))'); \
   cd /fonts/packages/ingest; \
   npm install --no-audit --no-fund --ignore-scripts --no-save $pinned; \
   node scripts/web-animation-fonts.mjs /out/fonts

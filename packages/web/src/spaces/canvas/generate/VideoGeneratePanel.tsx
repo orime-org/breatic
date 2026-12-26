@@ -310,7 +310,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
         ) : null}
         <OutputCountControl value={outputCount} perRun={outputsPerRun} onChange={onChangeOutputCount} />
 
-        <div className='ml-auto flex items-center gap-1.5'>
+        <div className='ms-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-video-credit' />}
           <Button
             type='button'

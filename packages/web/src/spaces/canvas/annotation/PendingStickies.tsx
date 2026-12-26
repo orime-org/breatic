@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { ViewportPortal } from '@xyflow/react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { cn } from '@web/lib/utils';
 import { AnnotationPin } from '@web/spaces/canvas/annotation/AnnotationPin';
@@ -45,7 +46,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
   const entries = useQueuedAnnotations(group);
   const me = useCurrentUserStore((s) => s.user);
   const name = me?.name ?? '';
-  const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
+  const lead = React.useCallback(() => <span dir='auto' className='truncate font-medium'>{name}</span>, [name]);
   const close = React.useCallback((): void => onOpen(null), [onOpen]);
   useEscapeOnPanel(entries.some((entry) => entry.id === openId), close);
   if (entries.length === 0) return null;
@@ -59,10 +60,10 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
           // Takes the pointer the viewport does not, and keeps its size at any zoom, as the box it was written in did.
           <div
             key={entry.id}
-            className='nopan pointer-events-auto absolute left-0 top-0'
+            className='nopan pointer-events-auto absolute inset-s-0 top-0'
             style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom})`, transformOrigin: 'top left', zIndex: VIEWPORT_TOP_Z + (open ? 1 : 0) }}
           >
-            <div className='absolute bottom-0 left-0'>
+            <div className='absolute bottom-0 inset-s-0'>
               <AnnotationPin
                 authorName={name}
                 avatarUrl={me?.personalStudio?.avatarUrl ?? null}
@@ -73,13 +74,14 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
                 onToggle={() => onOpen(open ? null : entry.id)}
               />
               {open ? (
-                <div
+                <DirectionRegion
+                  dir='interface'
                   data-testid='annotation-pending-sticky'
                   className={cn('absolute w-[200px] rounded-chrome border border-note-border bg-note px-2 py-1.5 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
                   style={STICKY_STYLE}
                 >
                   <AnnotationSendEntry entry={entry} lead={lead} statusAtEnd statusClassName='text-note-foreground-muted' textClassName='text-xs' />
-                </div>
+                </DirectionRegion>
               ) : null}
             </div>
           </div>

@@ -55,7 +55,7 @@ describe('HoverPreview full-screen button', () => {
     const button = screen.getByTestId('media-fullscreen-button');
     expect(screen.getByTestId('hover-preview-content')).toContainElement(button);
     expect(button.className).toContain('group-hover/media:opacity-100');
-    expect(button.className).toContain('right-1.5');
+    expect(button.className).toContain('inset-e-1.5');
     expect(button.className).toContain('top-1.5');
   });
 

@@ -84,13 +84,88 @@ interface ShotListProps<Shot extends ShotRow> {
   onExpand: (shotId: string) => void;
   /** What a closed shot with no words shows. */
   placeholder: string;
-  /** Move one second into or out of a shot. */
-  onStep: (shotId: string, delta: 1 | -1) => void;
+  /** Move one second into or out of a shot; `held` when a held button repeats. */
+  onStep: (shotId: string, delta: 1 | -1, held: boolean) => void;
   /** Remove a shot. */
   onRemove: (shotId: string) => void;
   /** The prompt box of each shot, drawn by the container. */
   renderEditor: (shot: Shot, index: number) => React.ReactNode;
 }
+
+/** How long a button is held before it repeats, and how often it then steps. */
+const HOLD_DELAY_MS = 400;
+const HOLD_INTERVAL_MS = 60;
+
+interface StepButtonProps {
+  shotId: string;
+  delta: 1 | -1;
+  disabled: boolean;
+  onStep: (shotId: string, delta: 1 | -1, held: boolean) => void;
+  testId: string;
+}
+
+/**
+ * A shot's minus or plus: a press steps once, and holding it keeps stepping
+ * until the release, or until there is no second left to move.
+ * @param root0 - Component props.
+ * @param root0.shotId - The shot it steps.
+ * @param root0.delta - Which way.
+ * @param root0.disabled - Whether no second can move that way.
+ * @param root0.onStep - Moves a second.
+ * @param root0.testId - The button's test id.
+ * @returns The button.
+ */
+const StepButton = React.memo(function StepButton({
+  shotId,
+  delta,
+  disabled,
+  onStep,
+  testId,
+}: StepButtonProps): React.JSX.Element {
+  const timer = React.useRef<number | undefined>(undefined);
+  const stop = React.useCallback((): void => window.clearTimeout(timer.current), []);
+  // A disabled button may never hear the release, so disabling ends the hold too.
+  React.useEffect(() => stop, [stop, disabled]);
+  const onPointerDown = React.useCallback(
+    (event: React.PointerEvent): void => {
+      if (event.button !== 0 || disabled) return;
+      onStep(shotId, delta, false);
+      /** Steps again and books the next step. */
+      const repeat = (): void => {
+        timer.current = window.setTimeout(repeat, HOLD_INTERVAL_MS);
+        onStep(shotId, delta, true);
+      };
+      timer.current = window.setTimeout(repeat, HOLD_DELAY_MS);
+    },
+    [shotId, delta, disabled, onStep],
+  );
+  const onClick = React.useCallback(
+    (event: React.MouseEvent): void => {
+      // A click by pointer already stepped on its press; one by key has no detail.
+      if (event.detail === 0) onStep(shotId, delta, false);
+    },
+    [shotId, delta, onStep],
+  );
+  const Icon = delta === 1 ? Plus : Minus;
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      size={null}
+      data-testid={testId}
+      disabled={disabled}
+      onPointerDown={onPointerDown}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={stop}
+      onClick={onClick}
+      className='flex h-6 w-6 items-center justify-center disabled:cursor-not-allowed disabled:opacity-50'
+    >
+      <Icon className='h-3.5 w-3.5' aria-hidden='true' />
+    </Button>
+  );
+});
 
 /**
  * Why "+ shot" cannot act, or undefined when it can.
@@ -177,34 +252,26 @@ export function ShotList<Shot extends ShotRow>({
       controls: (
         <>
           <div className='flex shrink-0 items-center rounded-overlay border border-border'>
-            <Button
-              type='button'
-              variant='ghost'
-              size={null}
-              data-testid={`generate-storyboard-shot-${index + 1}-less`}
+            <StepButton
+              shotId={shot.id}
+              delta={-1}
               disabled={stepShot(durations, index, -1) === null}
-              onClick={() => onStep(shot.id, -1)}
-              className='flex h-6 w-6 items-center justify-center disabled:cursor-not-allowed disabled:opacity-50'
-            >
-              <Minus className='h-3.5 w-3.5' aria-hidden='true' />
-            </Button>
+              onStep={onStep}
+              testId={`generate-storyboard-shot-${index + 1}-less`}
+            />
             <span
               data-testid={`generate-storyboard-shot-${index + 1}-seconds`}
               className='min-w-10 text-center text-xs tabular-nums text-foreground'
             >
               {t('canvas.generatePanel.durationSeconds', { n: shot.duration })}
             </span>
-            <Button
-              type='button'
-              variant='ghost'
-              size={null}
-              data-testid={`generate-storyboard-shot-${index + 1}-more`}
+            <StepButton
+              shotId={shot.id}
+              delta={1}
               disabled={stepShot(durations, index, 1) === null}
-              onClick={() => onStep(shot.id, 1)}
-              className='flex h-6 w-6 items-center justify-center disabled:cursor-not-allowed disabled:opacity-50'
-            >
-              <Plus className='h-3.5 w-3.5' aria-hidden='true' />
-            </Button>
+              onStep={onStep}
+              testId={`generate-storyboard-shot-${index + 1}-more`}
+            />
           </div>
           <Button
             type='button'
@@ -213,7 +280,7 @@ export function ShotList<Shot extends ShotRow>({
             data-testid={`generate-storyboard-shot-${index + 1}-remove`}
             disabled={shots.length <= 1}
             onClick={() => onRemove(shot.id)}
-            className='ml-auto text-xs disabled:cursor-not-allowed disabled:opacity-50'
+            className='ms-auto text-xs disabled:cursor-not-allowed disabled:opacity-50'
           >
             {t('canvas.generatePanel.storyboard.removeShot')}
           </Button>

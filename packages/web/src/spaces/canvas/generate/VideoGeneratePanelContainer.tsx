@@ -17,6 +17,7 @@ import {
   setNodeParams,
   setNodeShots,
   type CanvasEdge,
+  type CanvasUndoStep,
 } from '@web/data/yjs/canvas-space';
 import { checkAdd, strongestKind } from '@web/data/yjs/space-write';
 import { docName } from '@web/data/yjs/manager';
@@ -564,8 +565,24 @@ function VideoGeneratePanelBody({
     // A shot the user adds is one they are about to write.
     if (added !== null) onExpandShot(added);
   }, [projectId, spaceId, nodeId, liveShots, onExpandShot]);
+  // The undo step a held minus or plus is writing into, so one undo takes the
+  // whole hold back.
+  const holdStep = React.useRef<CanvasUndoStep | undefined>(undefined);
   const onStepShot = React.useCallback(
-    (shotId: string, delta: 1 | -1) => stepStoryboardShot(projectId, spaceId, nodeId, shotId, delta),
+    (shotId: string, delta: 1 | -1, held: boolean): void => {
+      runCanvasUndoBatch(
+        projectId,
+        spaceId,
+        {
+          kind: 'edit',
+          joinStep: held ? holdStep.current : undefined,
+          onStep: (step) => {
+            holdStep.current = step;
+          },
+        },
+        () => stepStoryboardShot(projectId, spaceId, nodeId, shotId, delta),
+      );
+    },
     [projectId, spaceId, nodeId],
   );
   const onRemoveShot = React.useCallback(
@@ -836,7 +853,7 @@ function VideoGeneratePanelBody({
     }
     if (verdict != null) {
       // The limit is written out here so the check that every id reaches a
-      // real message in all five catalogs can see it.
+      // real message in every catalog can see it.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;
@@ -908,7 +925,7 @@ function VideoGeneratePanelBody({
   // at once each mint one under the same key, and last-write-wins drops a
   // container with everything typed into it). Whenever the model takes a
   // prompt, such a node renders nothing here — the no-prompt branch below is
-  // checked first — the same as the image panel (`GeneratePanelContainer.tsx:705`):
+  // checked first — the same as the image panel (`promptSlot` in `GeneratePanelContainer.tsx`):
   // pre-launch we ship no compatibility branch for old data (#1950).
   //
   // The model decides, not the mode (#1935, #1950, #1966): a model that

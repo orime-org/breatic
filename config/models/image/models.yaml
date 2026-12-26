@@ -207,7 +207,7 @@ models:
     mode: "t2i"
     takes_prompt: true
     tier: "optional"
-    description: "Highest-ranked non-OpenAI house style"
+    description: "Photographic stills at 1K or 2K"
     guide: "xAI's text to image for photographic stills, prompted as four to six sentences of prose that open with the subject; output 1K or 2K."
     usage:
       strengths: "xAI's prompting guide for grok-imagine-image-2.0 stills says the score that matters is whether the subject in the picture matches the subject in the prompt. Palette, film grain and styling come after that. Output is 1K or 2K."
@@ -1542,4 +1542,213 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        fill: "tool"
+
+  - name: "seedream-v5.5-panorama"
+    display_name: "Seedream 5.5"
+    variant: "VR Image"
+    mode: "panorama"
+    takes_prompt: true
+    tier: "recommended"
+    description: "Takes a reference image, natural result"
+    guide: "The panorama model that takes a picture of the place: it keeps its objects, colours and light and invents the rest around the camera, at 1K to 2K."
+    usage:
+      strengths: "ByteDance states more natural lighting, finer materials and more refined skin textures for true-to-life images, and that the model keeps subject features consistent with a reference image."
+      limits: "One panorama per run at 2:1; resolution presets 1K, 1.5K, 2K. Prompts beyond about 300 Chinese characters or 600 English words can lose details. With a reference image the edge behind the camera is repaired in a second pass."
+      inputs:
+        images: "One ordinary picture of the place; its objects, colours, materials and light carry over, placed ahead of the camera."
+      prompt: "Describe the place alone: what stands where around the camera, materials, light and time of day. The projection and the seam are taken care of. Chinese, English and 14 further languages."
+      sources:
+        - "https://seed.bytedance.com/en/seedream5_5"
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-5-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+    generation_time: 400
+    icon: "seedream"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "2:1"
+        values: ["2:1"]
+        fill: "panel"
+      images:
+        description: "Picture of the place"
+        default: null
+        type: "list"
+        max_items: 1
+        accepts: "image"
+        fill: "pool"
+        optional: true
+        mention: "image {n}"
+      resolution:
+        description: "Output resolution"
+        default: "2k"
+        values: ["1k", "1.5k", "2k"]
+        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K"}
+        fill: "panel"
+      transparency:
+        description: "Transparent background"
+        label: "Transparent background"
+        default: false
+        values: [false]
+        fill: "none"
+        note: "a panorama fills its whole frame"
+
+  - name: "gpt-image-2.6-sunburst-panorama"
+    display_name: "GPT Image 2.6 Sunburst"
+    variant: "VR Image"
+    mode: "panorama"
+    takes_prompt: true
+    tier: "optional"
+    description: "Text only, up to 4K"
+    guide: "The most detailed panorama, up to 4K, from a description alone."
+    usage:
+      strengths: "OpenAI's GPT Image 2.6 model for detailed visual work. Quality (low to max) controls rendered detail such as texture; complexity (low, medium, high) sets how much it plans before drawing."
+      limits: "One panorama per run at 2:1, no reference image; neither edge above 3840 px. Complex prompts can take up to 2 minutes. Higher complexity can add latency."
+      inputs: {}
+      prompt: "Describe the place alone: what stands where around the camera, materials, light and time of day. The projection and the seam are taken care of. Up to 32,000 characters with what is added."
+      sources:
+        - "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst"
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://developers.openai.com/api/docs/guides/image-generation"
+    generation_time: 120
+    icon: "openai"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "2:1"
+        values: ["2:1"]
+        fill: "panel"
+      quality:
+        description: "Rendering quality"
+        label: "Quality"
+        default: "medium"
+        values: ["low", "medium", "high", "xhigh", "max"]
+        value_labels: {xhigh: "XHigh"}
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "1k"
+        values: ["1k", "2k", "4k"]
+        value_labels: {"1k": "1K", "2k": "2K", "4k": "4K"}
+        fill: "panel"
+      complexity:
+        description: "How much the model plans the layout before drawing"
+        label: "Complexity"
+        default: "high"
+        values: ["low", "medium", "high"]
+        fill: "panel"
+      background_mode:
+        description: "Background of the image"
+        label: "Background"
+        default: "opaque"
+        values: ["opaque"]
+        fill: "none"
+        note: "a panorama fills its whole frame"
+
+  - name: "gpt-image-2.6-flare-panorama"
+    display_name: "GPT Image 2.6 Flare"
+    variant: "VR Image"
+    mode: "panorama"
+    takes_prompt: true
+    tier: "optional"
+    description: "Text only, up to 4K, faster"
+    guide: "The quick draft of a panorama from a description alone: try the place here first, then run the one that works on Sunburst."
+    usage:
+      strengths: "OpenAI's smaller GPT Image 2.6 model, for workflows where response time matters most. Same quality and complexity controls as Sunburst."
+      limits: "One panorama per run at 2:1, no reference image; neither edge above 3840 px. OpenAI points to Sunburst for demanding detail."
+      inputs: {}
+      prompt: "Describe the place alone: what stands where around the camera, materials, light and time of day. The projection and the seam are taken care of. Up to 32,000 characters with what is added."
+      sources:
+        - "https://developers.openai.com/api/docs/models/gpt-image-2.6-flare"
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://openai.com/index/introducing-images-2-6/"
+    generation_time: 120
+    icon: "openai"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "2:1"
+        values: ["2:1"]
+        fill: "panel"
+      quality:
+        description: "Rendering quality"
+        label: "Quality"
+        default: "medium"
+        values: ["low", "medium", "high", "xhigh", "max"]
+        value_labels: {xhigh: "XHigh"}
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "1k"
+        values: ["1k", "2k", "4k"]
+        value_labels: {"1k": "1K", "2k": "2K", "4k": "4K"}
+        fill: "panel"
+      complexity:
+        description: "How much the model plans the layout before drawing"
+        label: "Complexity"
+        default: "high"
+        values: ["low", "medium", "high"]
+        fill: "panel"
+      background_mode:
+        description: "Background of the image"
+        label: "Background"
+        default: "opaque"
+        values: ["opaque"]
+        fill: "none"
+        note: "a panorama fills its whole frame"
+
+  - name: "gpt-image-2.6-sunburst-seam-repair"
+    display_name: "GPT Image 2.6 Sunburst"
+    variant: "Seam Repair"
+    mode: "seam_repair"
+    takes_prompt: true
+    tier: "internal"
+    description: "Repairs the seam of a VR image"
+    guide: "Redraws a panorama turned half way round so its two edges meet; only the strip about the middle is taken from it."
+    usage:
+      strengths: "OpenAI's GPT Image 2.6 model for precise edits, with even greater image consistency across edits."
+      limits: "Results can drift over repeated edits: OpenAI advises restating critical constraints."
+      inputs: {}
+      prompt: "Written by the application: the strip to redraw and what must stay."
+      sources:
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://developers.openai.com/api/reference/resources/images/methods/edit.md"
+    generation_time: 120
+    icon: "openai"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "2:1"
+        values: ["2:1"]
+        fill: "tool"
+      images:
+        description: "The panorama, turned half way round"
+        default: null
+        type: "list"
+        max_items: 1
+        accepts: "image"
+        fill: "tool"
+      quality:
+        description: "Rendering quality"
+        label: "Quality"
+        default: "low"
+        values: ["low"]
+        fill: "tool"
+      resolution:
+        description: "Output resolution"
+        default: "1k"
+        values: ["1k", "2k"]
+        value_labels: {"1k": "1K", "2k": "2K"}
+        fill: "tool"
+      complexity:
+        description: "How much the model plans the layout before drawing"
+        label: "Complexity"
+        default: "low"
+        values: ["low"]
+        fill: "tool"
+      background_mode:
+        description: "Background of the image"
+        label: "Background"
+        default: "opaque"
+        values: ["opaque"]
         fill: "tool"

@@ -143,7 +143,7 @@ export function CopyAnswerLabel({ side }: CopyAnswerLabelProps): React.JSX.Eleme
       role='status'
       className={cn(
         'pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-chrome bg-accent-strong px-2 py-1 text-2xs leading-none text-foreground',
-        side === 'right' ? 'right-0' : 'left-0',
+        side === 'right' ? 'inset-e-0' : 'inset-s-0',
       )}
     >
       {t('chat.action.copied')}

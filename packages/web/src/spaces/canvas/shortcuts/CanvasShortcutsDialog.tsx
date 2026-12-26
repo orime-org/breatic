@@ -78,7 +78,7 @@ export function CanvasShortcutsDialog({
                     className={cn(
                       'flex min-h-8 items-center text-sm',
                       // A rule before the second pair keeps each key with its own action.
-                      rowIndex % 2 === 1 && 'border-l border-border pl-6',
+                      rowIndex % 2 === 1 && 'border-s border-border ps-6',
                     )}
                   >
                     {t(row.labelKey)}
@@ -142,7 +142,7 @@ function OnSelectSwitches(): React.JSX.Element {
  * @returns The chord.
  */
 function Chord({ spec }: { spec: ShortcutSpec }): React.JSX.Element {
-  return <span className='tracking-widest'>{formatShortcut(spec)}</span>;
+  return <span dir='ltr' className='tracking-widest'>{formatShortcut(spec)}</span>;
 }
 
 /**
@@ -167,7 +167,7 @@ function GestureKeys({
   const modifiers = chord.slice(0, -word.length);
   return (
     <>
-      <span className='tracking-widest'>{modifiers}</span>
+      <span dir='ltr' className='tracking-widest'>{modifiers}</span>
       {modifiers.endsWith('+') ? word : ` ${word}`}
     </>
   );

@@ -12,6 +12,7 @@
 
 import { accountActivityRepo } from "@breatic/core";
 import {
+  englishNameOf,
   extractElementSchema,
   mergeExtractItems,
   mergeTarget,
@@ -20,7 +21,6 @@ import {
   type CreditDecimal,
   type ExtractItem,
   type SettingKind,
-  type TextToolLanguage,
 } from "@breatic/shared";
 
 import { Output, stepCountIs, type ModelMessage } from "ai";
@@ -67,15 +67,6 @@ const STILL_MISSING: Record<SettingKind, string> = {
   shot: "Do the shots above stop short of the end of this part? Answer with a single letter, Y or N.",
 };
 
-/** The UI locales a selection can be translated into, as the model reads them. */
-const TRANSLATE_TARGET_NAMES: Record<TextToolLanguage, string> = {
-  en: "English",
-  "zh-CN": "Simplified Chinese",
-  "zh-TW": "Traditional Chinese",
-  ja: "Japanese",
-  ko: "Korean",
-};
-
 /**
  * Build the user message from tool params.
  *
@@ -98,7 +89,7 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
 
     // Tool-specific extras
     if (tool === "translate" && typeof params.language === "string") {
-      msg += `\nTranslate into: ${TRANSLATE_TARGET_NAMES[params.language as TextToolLanguage]}`;
+      msg += `\nTranslate into: ${englishNameOf(params.language)}`;
     }
     if (tool === "rewrite" && params.style) {
       msg += `\nTarget style: ${params.style as string}`;

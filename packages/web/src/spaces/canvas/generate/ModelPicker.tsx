@@ -71,7 +71,7 @@ export const ModelPicker = React.memo(function ModelPicker({
       {/* The trigger is wide enough for a model and its variant ("Mureka
           V9.5 Background music") and keeps that width in a full footer, where
           the mode pill gives way; a longer name is cut and hovering names it. */}
-      <ToolTip tip={label}>
+      <ToolTip tip={label} dir='auto'>
         <PopoverTrigger asChild>
           <Button
             type='button'
@@ -82,7 +82,7 @@ export const ModelPicker = React.memo(function ModelPicker({
             className='flex h-8 max-w-[12rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
             <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{label}</span>
+            <span dir='auto' className='truncate'>{label}</span>
             <ChevronDown
               className='h-3.5 w-3.5 shrink-0 opacity-60'
               aria-hidden='true'
@@ -135,16 +135,16 @@ export const ModelPicker = React.memo(function ModelPicker({
                     model apart, which is the only thing that tells a user
                     which of several models for one mode to pick. Empty when the
                     catalog leaves it blank, and then the row is one line again.
-                    truncate on both: the catalog puts no length cap on either
-                    and Button's base carries whitespace-nowrap, so unbounded,
-                    one long string would stretch the popover past the viewport. */}
-                <span className='flex min-w-0 flex-1 flex-col items-start'>
-                  <span className='w-full truncate text-left'>
+                    A name past the popover's width is cut
+                    short; a description wraps, since its last words often carry
+                    the difference and some languages need a second line. */}
+                <span className='flex min-w-0 flex-1 flex-col items-start text-start'>
+                  <span dir='auto' className='w-full truncate'>
                     {modelLabel(m, models)}
                   </span>
                   {m.description !== '' && (
                     // Muted text falls under 4.5:1 on the chosen and hovered fills; the row token is set for them.
-                    <span className={cn('w-full truncate text-left text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
+                    <span className={cn('w-full whitespace-normal text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
                       {modelDescriptionText(m.name, m.description)}
                     </span>
                   )}

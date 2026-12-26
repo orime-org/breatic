@@ -250,7 +250,8 @@ describe('LeftFloatingMenu', () => {
   });
 
   // Reference-pick concealment (batch-2 item 13): during a pick the menu
-  // slides out through the LEFT edge but STAYS MOUNTED, and goes `inert` so
+  // slides out through the edge it stands at (the left; right to left, the
+  // right: inner#2466) but STAYS MOUNTED, and goes `inert` so
   // keyboard users cannot tab into an off-screen control. The slide-out
   // translate must COMPOSE with the menu's own -translate-y-1/2 vertical
   // centering (replacing it would also fling the menu vertically).
@@ -262,7 +263,7 @@ describe('LeftFloatingMenu', () => {
     );
     const nav = screen.getByTestId('left-floating-menu');
     expect(nav).toBeInTheDocument();
-    expect(nav.className).toContain('-translate-x-24');
+    expect(nav).toHaveClass('-translate-x-24', 'rtl:translate-x-24');
     expect(nav.className).toContain('-translate-y-1/2');
     expect(nav.className).toContain('transition-transform');
     expect(nav.hasAttribute('inert')).toBe(true);
@@ -271,7 +272,7 @@ describe('LeftFloatingMenu', () => {
   it('not concealed: on-screen, not inert, ready to animate', () => {
     setup();
     const nav = screen.getByTestId('left-floating-menu');
-    expect(nav.className).not.toContain('-translate-x-24');
+    expect(nav.className).not.toContain('translate-x-24');
     expect(nav.className).toContain('transition-transform');
     expect(nav.hasAttribute('inert')).toBe(false);
   });

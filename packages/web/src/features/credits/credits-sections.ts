@@ -7,10 +7,11 @@ import {
   LineChart,
   List,
   ShoppingCart,
-  Undo2,
   UserCheck,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+
+import { MirroredUndo2 } from '@web/components/MirroredIcons';
 
 /** One entry in the overlay's index. */
 export interface CreditsSection {
@@ -63,7 +64,7 @@ export const CREDITS_SECTION_GROUPS: readonly CreditsSectionGroup[] = [
     items: [
       { id: 'buy', labelKey: 'credits.section.buy', icon: ShoppingCart },
       { id: 'assign', labelKey: 'credits.section.assign', icon: UserCheck },
-      { id: 'refunds', labelKey: 'credits.section.refunds', icon: Undo2 },
+      { id: 'refunds', labelKey: 'credits.section.refunds', icon: MirroredUndo2 },
     ],
   },
 ];

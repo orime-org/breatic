@@ -288,6 +288,26 @@ describe('listening', () => {
   });
 });
 
+describe('in a right-to-left interface (inner#2466)', () => {
+  beforeEach(() => setLocale('ar'));
+
+  it('plays the take from left to right', () => {
+    open({ phase: 'review' }, TAKEN);
+    expect(screen.getByTestId('review-wave').closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    expect(within(screen.getByTestId('record-panel')).getByRole('slider').closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('keeps the time gone by before the longest time', () => {
+    open({ phase: 'recording', elapsed: 65 });
+    expect(screen.getByTestId('record-time').closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('shows a microphone in the direction of its own name', () => {
+    open({ phase: 'ready' });
+    expect(within(screen.getByTestId('record-microphone')).getByText('Desk mic')).toHaveAttribute('dir', 'auto');
+  });
+});
+
 describe('closing', () => {
   it('closes at once while nothing has been recorded', () => {
     open({ phase: 'ready' });

@@ -10,13 +10,15 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import { t, type ExtractItem } from '@breatic/shared';
+import { setLocale, t, type ExtractItem } from '@breatic/shared';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import type { ExtractSession } from '@web/spaces/document/document-extract-session';
 import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { expectNamesCut, expectOnNeighboursSide, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 
@@ -67,6 +69,24 @@ function show(session: ExtractSession, herePaused = false, hidden = false, style
 
 const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, checked: true, calls: [0] }], styleId: null };
 
+describe('the heading (inner#2466)', () => {
+  it.each(['en', 'ar'])('cuts the document\'s name at its own end and keeps the words around it whole in %s', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    const heading = screen.getByTestId('doc-extract-close').parentElement!;
+    expectNamesCut(heading, ['Episode 1']);
+    expect(heading).toHaveTextContent(t('spaces.document.extract.read', { document: 'Episode 1' }));
+  });
+
+  it.each(['en', 'ar'])('starts the sentence after the title with its own words in %s', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    const heading = screen.getByTestId('doc-extract-close').parentElement!;
+    expect([...heading.querySelectorAll('*')].map((one) => one.textContent)).toContain(t('spaces.document.extract.read', { document: 'Episode 1' }));
+    expect(heading).not.toHaveTextContent('·');
+  });
+});
+
 describe('Escape', () => {
   it('in the body closes the panel while it is on screen', () => {
     const { dispatch } = show(DONE);
@@ -112,6 +132,12 @@ describe('what the panel shows', () => {
     expect(screen.getByTestId('doc-extract-panel')).not.toHaveTextContent(/Rule:/);
   });
 
+  it.each(['en', 'ar'])('sets an item\'s scenes apart from the word before them in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    expectPartsApart(screen.getByTestId('doc-extract-item'), t('spaces.document.extract.scenes', { scenes: '1, 3' }), ['1, 3']);
+  });
+
   it('greys insert out with nothing checked', () => {
     show({ ...DONE, entries: [{ item: LIN, checked: false, calls: [0] }] });
     expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
@@ -136,6 +162,23 @@ describe('the style it applies (design 6.2)', () => {
   it('keeps no style when the user chose none', () => {
     show({ ...DONE, styleId: null }, false, false, { ...STYLES, styles: [film], defaultId: 'st-1' });
     expect(screen.getByTestId('doc-extract-style')).not.toHaveTextContent('Palette-knife impasto oil');
+  });
+
+  it('sets the chosen style\'s name apart on its button (inner#2466)', () => {
+    show({ ...DONE, styleId: 'st-1' }, false, false, { ...STYLES, styles: [film] });
+    expectOnNeighboursSide(screen.getByTestId('doc-extract-style'), film.name);
+  });
+
+  it('cuts a style\'s words at their own end in the list (inner#2466)', async () => {
+    show(DONE, false, false, { ...STYLES, styles: [film] });
+    fireEvent.keyDown(screen.getByTestId('doc-extract-style'), { key: 'Enter' });
+    expect(ownDirection(await screen.findByRole('menu'), 'thick paint')).toEqual({ dir: 'auto', from: 'thick paint' });
+  });
+
+  it('starts a style\'s name on the side of the list (inner#2466)', async () => {
+    show(DONE, false, false, { ...STYLES, styles: [film] });
+    fireEvent.keyDown(screen.getByTestId('doc-extract-style'), { key: 'Enter' });
+    expectOnNeighboursSide(await screen.findByRole('menu'), film.name);
   });
 
   it('waits for a film style\'s words before inserting', () => {

@@ -23,7 +23,7 @@ interface BarButtonProps {
   shortcut?: string;
   /** Set for a switch: whether it is on. */
   pressed?: boolean;
-  /** A count shown at its top right; zero shows none. */
+  /** A count shown at its top end corner; zero shows none. */
   count?: number;
   disabled?: boolean;
   unavailable?: boolean;
@@ -41,7 +41,7 @@ interface BarButtonProps {
  * @param props.onClick - What it does.
  * @param props.shortcut - Its shortcut, shown after the name on hover.
  * @param props.pressed - Whether it is on, for a switch.
- * @param props.count - A count at its top right.
+ * @param props.count - A count at its top end corner.
  * @param props.disabled - Whether it is unavailable.
  * @param props.unavailable - Whether it exists but a condition is unmet: dimmed, still clickable so its click can say why.
  * @param props.loading - Whether its press is waiting.
@@ -58,9 +58,9 @@ export const BarButton = React.memo(React.forwardRef<HTMLButtonElement, BarButto
       <span className='relative inline-flex'>
         <Button ref={ref} {...rest} data-testid={testId} type='button' variant={filled ? 'default' : 'ghost'} size='icon' aria-label={label} aria-pressed={pressed} aria-disabled={unavailable || undefined} disabled={disabled} loading={loading}
           onClick={onClick} icon={icon} className={cn(filled ? 'size-8 rounded-full' : 'size-8 aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong', unavailable && 'opacity-50')} />
-        {count > 0 && <CountChip count={count} className='pointer-events-none absolute -right-1.5 -top-1.5 min-w-[18px] text-center text-2xs' />}
+        {count > 0 && <CountChip count={count} className='pointer-events-none absolute -inset-e-1.5 -top-1.5 min-w-[18px] text-center text-2xs' />}
       </span>
     </TooltipTrigger>
-    <TooltipContent>{label}{shortcut !== undefined && <kbd className='ml-2 font-sans tracking-widest opacity-70'>{shortcut}</kbd>}</TooltipContent>
+    <TooltipContent>{label}{shortcut !== undefined && <kbd className='ms-2 font-sans tracking-widest opacity-70'><bdi dir='ltr'>{shortcut}</bdi></kbd>}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
   </Tooltip>;
 }));

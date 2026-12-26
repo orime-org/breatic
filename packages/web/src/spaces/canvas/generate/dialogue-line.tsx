@@ -15,6 +15,7 @@
  * collaborator, an undo) is put right as a machine edit.
  */
 
+import { getLocale, isolate } from '@breatic/shared';
 import { Extension, type Editor } from '@tiptap/core';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import type { Node as PmNode } from '@tiptap/pm/model';
@@ -210,7 +211,7 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
           >
             <span className='flex min-w-0 items-center gap-1'>
               <span data-testid='dialogue-line-speaker-dot' className='size-2 shrink-0 rounded-full' style={{ background: speakerColour(speaker) }} />
-              <span className='min-w-0 truncate'>{label(speaker)}</span>
+              <span dir='auto' className='min-w-0 truncate'>{label(speaker)}</span>
             </span>
             <ChevronDown className='size-3 shrink-0 text-muted-foreground' aria-hidden='true' />
           </Button>
@@ -225,9 +226,9 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
               onSelect={() => updateAttributes({ [SPEAKER_ATTR]: at + 1 })}
             >
               <span className='size-2 shrink-0 rounded-full' style={{ background: speakerColour(at + 1) }} />
-              {label(at + 1)}
+              <bdi>{label(at + 1)}</bdi>
               {voices[at] ? (
-                <span data-testid='dialogue-line-speaker-voice' className='ml-auto pl-4 text-xs text-muted-foreground'>{voices[at]}</span>
+                <span data-testid='dialogue-line-speaker-voice' className='ms-auto ps-4 text-xs text-muted-foreground'><bdi>{voices[at]}</bdi></span>
               ) : null}
             </DropdownMenuItem>
           ))}
@@ -235,8 +236,9 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
       </DropdownMenu>
       <NodeViewContent<'p'>
         as='p'
+        dir='auto'
         className={`min-w-0 flex-1 py-0.5${empty ? ' is-empty' : ''}`}
-        {...(empty ? { 'data-placeholder': t('canvas.generatePanel.dialogueLinePlaceholder', { name: label(speaker) }) } : {})}
+        {...(empty ? { 'data-placeholder': t('canvas.generatePanel.dialogueLinePlaceholder', { name: isolate(label(speaker), getLocale()) }) } : {})}
       />
       {lines > 1 && (
         <Button

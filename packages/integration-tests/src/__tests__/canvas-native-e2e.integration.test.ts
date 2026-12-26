@@ -133,7 +133,7 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
 const modelCtrl = { url: "https://vendor.example/result.png" };
 vi.mock("@worker/handlers/model-task.js", () => ({
   runModelTask: async () => ({ outputs: [{ kind: "url", url: modelCtrl.url }], costs: [], servedBy: "wavespeed", passedOverCosts: [] }),
-  abandonedCosts: async () => [],
+  abandonedCosts: async () => ({ held: [], unanswered: false }),
 }));
 
 // Storage: the stub keeps a key→url map so `publicUrl(key)` answers with the

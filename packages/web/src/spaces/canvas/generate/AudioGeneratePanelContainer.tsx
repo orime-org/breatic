@@ -582,8 +582,8 @@ function AudioGeneratePanelBody({
       return;
     }
     if (verdict != null) {
-      // Written out so the check that every id reaches a real message in all
-      // five catalogs can see it.
+      // Written out so the check that every id reaches a real message in
+      // every catalog can see it.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;

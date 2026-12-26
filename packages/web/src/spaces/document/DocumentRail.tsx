@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The column of entries in the body's right-hand gutter (inner#2142 design
+ * The column of entries in the gutter after the body (inner#2142 design
  * 8.1, 17.4), sticky at the top: opening a document (inner#2351), comments,
  * snapshots, the four extractions (characters, scenes, props, shots) and the
  * style settings, in that order
@@ -78,12 +78,12 @@ function RailButton({ icon: Icon, label, pressed = false, dot = false, loading =
           {dot && (
             <span
               data-testid={`${testId}-dot`}
-              className='pointer-events-none absolute right-1 top-1 size-1.5 rounded-full bg-status-info'
+              className='pointer-events-none absolute inset-e-1 top-1 size-1.5 rounded-full bg-status-info'
             />
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='left'>{label}</TooltipContent>
+      <TooltipContent side='left'>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }
@@ -110,7 +110,7 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
     // the button's width and its clearance.
     // `items-start` keeps the column at its own height: stretched to the
     // zero-height row, it would shrink every button below its size.
-    <div className='sticky top-5 z-10 mr-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
+    <div className='sticky top-5 z-10 me-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
       <div className='flex w-[var(--doc-entry-size)] flex-col items-center gap-0.5' data-testid='doc-rail'>
         {onOpenDocument === null ? null : (
           <>

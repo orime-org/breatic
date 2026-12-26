@@ -70,6 +70,30 @@ describe('EmptyImagePanel', () => {
     );
   });
 
+  it('takes a size typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const onExecute = vi.fn();
+    render(<EmptyImagePanel onExecute={onExecute} onExit={() => {}} />);
+    fireEvent.change(screen.getByTestId('empty-image-width'), { target: { value: '٨٠٠' } });
+    fireEvent.change(screen.getByTestId('empty-image-height'), { target: { value: '۶۰۰' } });
+    expect(screen.getByTestId('empty-image-width')).toHaveValue('800');
+    expect(screen.getByTestId('empty-image-height')).toHaveValue('600');
+    fireEvent.click(screen.getByTestId('empty-image-execute'));
+    expect(onExecute).toHaveBeenCalledWith(expect.objectContaining({ width: 800, height: 600 }));
+  });
+
+  it.each(['empty-image-width', 'empty-image-height'])('keeps the caret behind an Arabic digit typed in the middle of %s (inner#2466)', (testId) => {
+    render(<EmptyImagePanel onExecute={vi.fn()} onExit={() => {}} />);
+    const box = screen.getByTestId<HTMLInputElement>(testId);
+    fireEvent.change(box, { target: { value: '100' } });
+    // What the browser leaves when ٢, then ٥, is typed after the 1.
+    fireEvent.input(box, { target: { value: '1٢00', selectionStart: 2, selectionEnd: 2 } });
+    expect(box).toHaveValue('1200');
+    expect([box.selectionStart, box.selectionEnd]).toEqual([2, 2]);
+    fireEvent.input(box, { target: { value: '12٥00', selectionStart: 3, selectionEnd: 3 } });
+    expect(box).toHaveValue('12500');
+    expect([box.selectionStart, box.selectionEnd]).toEqual([3, 3]);
+  });
+
   it('an empty field on execute falls back to the default (blur-independent)', () => {
     const onExecute = vi.fn();
     render(<EmptyImagePanel onExecute={onExecute} onExit={() => {}} />);

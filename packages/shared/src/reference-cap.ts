@@ -37,7 +37,7 @@ export function positiveCap(cap: number | undefined): number | undefined {
  *
  * The MESSAGE stays at the call sites, spelled out. A key handed back from
  * here would be a key no `t("…")` call names, and the check that every id
- * reaches a real message in all five catalogs only sees ids written out inside
+ * reaches a real message in every catalog only sees ids written out inside
  * that call — measured: with the key returned from here, deleting
  * `errorTooManyReferences` from a catalog left all 24 repo-lint checks green,
  * while deleting a key that still had a literal call failed one.

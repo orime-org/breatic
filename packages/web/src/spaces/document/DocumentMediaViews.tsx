@@ -147,7 +147,7 @@ export function DocumentMediaViews({ editor, readOnly = false, mayComment = !rea
       {saved.filter((draft) => draft.phase === 'retained').map((draft) => (
         <div key={draft.blockId} data-testid='doc-media-caption-retained' className='m-2 rounded-content-sm border border-border p-2 text-sm'>
           <p className='text-muted-foreground'>{t('spaces.document.media.captionRetained')}</p>
-          <input autoComplete='off' readOnly value={draft.value} className='w-full bg-transparent text-foreground'
+          <input dir='auto' autoComplete='off' readOnly value={draft.value} className='w-full bg-transparent text-foreground'
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return;
               event.preventDefault(); event.stopPropagation(); editor.focus();

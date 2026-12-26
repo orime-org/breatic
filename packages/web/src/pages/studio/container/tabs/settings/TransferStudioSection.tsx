@@ -23,9 +23,11 @@ import {
 import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { expiresInLabel } from '@web/lib/expires-in';
 import type { StudioMember } from '@web/pages/studio/container/container-types';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * The single "Transfer Studio" entry (2026-07-08 decision A) — a button in the
@@ -125,7 +127,7 @@ export function TransferStudioSection({
       >
         <span className='text-xs text-muted-foreground'>
           {recipientName
-            ? t('studio.container.settings.transferPending', { name: recipientName })
+            ? withNames(t, 'studio.container.settings.transferPending', { name: recipientName })
             : t('studio.container.settings.transferPendingUnnamed')}
         </span>
         <span
@@ -199,8 +201,8 @@ export function TransferStudioSection({
                 </SelectTrigger>
                 <SelectContent>
                   {candidates.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.email ? `${m.name} · ${m.email}` : m.name}
+                    <SelectItem key={m.id} value={m.id} textValue={m.name}>
+                      {valuesLine([m.name, m.email])}
                     </SelectItem>
                   ))}
                 </SelectContent>

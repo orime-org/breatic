@@ -198,6 +198,41 @@ test('keeps each mode\'s prompt, and sends the shots in place of it', async () =
   expect(params).not.toHaveProperty('shots');
 });
 
+test('keeps moving seconds while a shot\'s minus is held, and takes the whole hold back in one undo', async () => {
+  const nodeId = await seedVideoNode(page);
+  await openGenerate(page, nodeId);
+  await writeTwoShots(page, 'pixverse-v7-text-to-video');
+  await page.getByTestId('generate-video-params-trigger').click();
+  await pickVideoDuration(page, 60);
+  await page.keyboard.press('Escape');
+  const first = page.getByTestId('generate-storyboard-shot-1-seconds');
+  const second = page.getByTestId('generate-storyboard-shot-2-seconds');
+  /**
+   * Both shots' seconds as the cards show them.
+   * @returns The two numbers.
+   */
+  const seconds = async (): Promise<number[]> =>
+    [await first.innerText(), await second.innerText()].map((text) => Number.parseInt(text, 10));
+  const before = await seconds();
+  expect(before[0]! + before[1]!).toBe(60);
+
+  const minus = page.getByTestId('generate-storyboard-shot-2-less');
+  await minus.click();
+  await expect.poll(seconds).toEqual([before[0]! + 1, before[1]! - 1]);
+
+  await minus.hover();
+  await page.mouse.down();
+  await expect.poll(async () => (await seconds())[1], { intervals: [100] }).toBeLessThan(before[1]! - 8);
+  await page.mouse.up();
+  const held = await seconds();
+  expect(held[0]! + held[1]!).toBe(60);
+  await page.waitForTimeout(500);
+  expect(await seconds()).toEqual(held);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(seconds).toEqual([before[0]! + 1, before[1]! - 1]);
+});
+
 test('shows the main prompt again on Single shot, keeping the shots for next time', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
@@ -222,6 +257,24 @@ test('shows no Shots row where the model takes no shots in the mode', async () =
   await expect(page.getByRole('dialog', { name: 'Parameters' })).toBeVisible();
   await expect(page.getByTestId('generate-video-shots-single')).toHaveCount(0);
   await page.keyboard.press('Escape');
+});
+
+test('goes back to a single shot on a model that takes no shots, and finds the shots again on one that does', async () => {
+  const nodeId = await seedVideoNode(page);
+  await openGenerate(page, nodeId);
+  await switchMode(page, 'ref');
+  await writeTwoShots(page, 'wan-3.0-reference-to-video');
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId('generate-model-option-happyhorse-1.1-reference-to-video').click();
+  await expect(page.getByTestId('generate-prompt-editor')).toBeVisible();
+  await expect(page.getByTestId('generate-storyboard-shots')).toHaveCount(0);
+  await page.getByTestId('generate-video-params-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'Parameters' })).toBeVisible();
+  await expect(page.getByTestId('generate-video-shots-single')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId('generate-model-option-happywan-reference-to-video').click();
+  await expect(page.getByTestId('generate-storyboard-shot-1-editor')).toContainText('a red paper boat');
 });
 
 test('puts add-shot in the middle under the shots, and the reason there in its place when it cannot act', async () => {
@@ -306,15 +359,15 @@ test('names a model by its vendor alone in every mode', async () => {
   await openGenerate(page, nodeId);
   await switchMode(page, 'i2v');
   await page.getByTestId('generate-model-trigger').click();
-  await expect(page.getByTestId('generate-model-option-gemini-omni-1.1-flash-image-to-video')).toContainText(
-    /^Gemini Omni 1\.1 Flash(?! Image)/,
+  await expect(page.getByTestId('generate-model-option-minimax-h3-image-to-video')).toContainText(
+    /^MiniMax H3(?! Image)/,
   );
   await page.keyboard.press('Escape');
   // No mode lists two models under one name any more (inner#2192).
   await switchMode(page, 'ref');
   await page.getByTestId('generate-model-trigger').click();
-  await expect(page.getByTestId('generate-model-option-gemini-omni-1.1-flash-reference-to-video')).toContainText(
-    /^Gemini Omni 1\.1 Flash(?! Reference)/,
+  await expect(page.getByTestId('generate-model-option-minimax-h3-reference-to-video')).toContainText(
+    /^MiniMax H3(?! Reference)/,
   );
   await expect(page.getByTestId('generate-model-option-seedance-2.5-text-to-video')).toContainText(/^Seedance 2\.5(?! Text)/);
   await page.keyboard.press('Escape');
@@ -331,6 +384,12 @@ const RUNS = [
   ['Seedance 2.5 Flash', 'seedance-2.5-flash-text-to-video', 4, '480p'],
   // MiniMax H3 at 4 s, its shortest, and 768p, its lowest.
   ['MiniMax H3', 'minimax-h3-text-to-video', 4, '768p'],
+  // HappyWan at 2 s, Kling 4.5 Preview and PixVerse V7 at 3 s, their shortest, all at 480p, their lowest.
+  ['HappyWan', 'happywan-text-to-video', 2, '480p'],
+  ['Kling 4.5 Preview', 'kling-v4.5-preview-text-to-video', 3, '480p'],
+  ['PixVerse V7', 'pixverse-v7-text-to-video', 3, '480p'],
+  // Muse Video 2 at 4 s, its shortest; it has one resolution and no switch for it.
+  ['Muse Video 2', 'muse-video-2-text-to-video', 4, ''],
 ] as const;
 
 /**

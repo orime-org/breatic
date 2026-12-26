@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { NodeToolbar, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import * as React from 'react';
 
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { useEscapeOnPanel } from '@web/spaces/canvas/use-escape-in-space';
 
@@ -53,7 +54,7 @@ export function EmptyImagePanelContainer({
   );
   if (nodeId == null || nodeGone) return null;
   return (
-    <NodeToolbar nodeId={nodeId} isVisible position={Position.Bottom}>
+    <InterfaceToolbar nodeId={nodeId} isVisible position={Position.Bottom}>
       {/* key={nodeId} remounts the form (fresh W/H / colour) when the panel
           switches hosts, so one node's picks can never execute against another. */}
       <EmptyImagePanel
@@ -61,6 +62,6 @@ export function EmptyImagePanelContainer({
         onExecute={handleExecute}
         onExit={closeActivePanel}
       />
-    </NodeToolbar>
+    </InterfaceToolbar>
   );
 }

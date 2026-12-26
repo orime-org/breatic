@@ -541,6 +541,10 @@ export {
   resetLocales,
 } from "@shared/i18n/index.js";
 export type { Locale } from "@shared/i18n/index.js";
+export { directionOf, englishNameOf, INTERFACE_LOCALES, INTERFACE_LOCALE_CODES, matchInterfaceLocale } from "@shared/i18n/interface-locales.js";
+export type { InterfaceLocale } from "@shared/i18n/interface-locales.js";
+export { firstStrongDirection, isolate } from "@shared/i18n/text-direction.js";
+export { officialSiteLocale } from "@shared/official-site.js";
 export { modelDescriptionText, modelValueName, setModelWords, switchHintText, voiceDescriptionText } from "@shared/i18n/value-names.js";
 export type { ModelWords } from "@shared/i18n/value-names.js";
 
@@ -1325,11 +1329,13 @@ export {
   completionPullRequestSchema,
   completionPullResponseSchema,
   completionWaiterSchema,
+  halfWidthRollSchema,
   modelStepOutputSchema,
   storageReportSchema,
   type AssetMediaMessage,
   type CompletionAckRequest,
   type CompletionMessage,
+  type HalfWidthRoll,
   type ModelStepOutput,
   type CompletionPullRequest,
   type CompletionWaiter,

@@ -10,7 +10,7 @@ import { timelineMinZoom, timelineRulerStep } from '@web/spaces/timeline/timelin
 
 /** The zoom slider's upper bound in pixels per frame. */
 const MAX_ZOOM = 12;
-const LABEL_GAP_PX = 48;
+const LABEL_GAP_PX = 64;
 const MAX_LABELS = 400;
 
 /**
@@ -51,7 +51,7 @@ describe('timelineRulerStep', () => {
   const FPS30 = 30;
 
   it('labels every second when seconds are far enough apart', () => {
-    expect(timelineRulerStep(FPS30, 2, 3000)).toBe(1);
+    expect(timelineRulerStep(FPS30, 3, 3000)).toBe(1);
   });
 
   it('widens the step so labels keep their gap when zoomed out', () => {
@@ -67,7 +67,7 @@ describe('timelineRulerStep', () => {
     }
   });
 
-  it('keeps labels at least 48 px apart and at most 400 over any extent', () => {
+  it('keeps labels at least 64 px apart and at most 400 over any extent', () => {
     fc.assert(fc.property(
       fc.constantFrom(24, 30000 / 1001, 25, 60),
       fc.double({ min: 0.0001, max: MAX_ZOOM, noNaN: true }),

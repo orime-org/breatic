@@ -147,7 +147,7 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
         onChange={pickCategory}
         testIdPrefix='generate-template-style-category'
         // Out to the list's edges, so the line under it spans the list and it stays where it rests once scrolled; at
-        // the top of the list it also takes the rows' top padding. Its buttons line up with the thumbnails' left edge.
+        // the top of the list it also takes the rows' top padding. Its buttons line up with the edge the thumbnails start at.
         className='sticky top-0 z-10 -mx-1 border-b border-border bg-popover px-2.5 pb-2.5 pt-2 first:-mt-1'
       />
       <div className={set.thumbnails ? 'grid grid-cols-4 gap-1' : undefined}>
@@ -249,7 +249,7 @@ function TemplateRow({ testId, title, template, available, styleState, onPick }:
 }
 
 /**
- * The template button in a generate panel's corner, left of the close button,
+ * The template button in a generate panel's corner, before the close button,
  * and the list it opens (inner#977): the creative goals of the node type's
  * templates, each opening a submenu of its templates (inner#1807). A goal
  * holding one template is that template itself, so no level lists it alone
@@ -321,7 +321,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
             return (
               <DropdownMenuSub key={goal}>
                 <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='gap-2'>
-                  <span className='min-w-0 flex-1 truncate'>{t(`canvas.template.goal.${goal}`)}</span>
+                  <span className='min-w-0 flex-1'>{t(`canvas.template.goal.${goal}`)}</span>
                   <DropdownMenuTrailing>{templates.length}</DropdownMenuTrailing>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className='w-72'>

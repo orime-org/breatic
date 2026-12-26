@@ -12,6 +12,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { ModelImportPreview } from '@web/spaces/three-d/ModelImportPreview';
 import type { ModelImportController } from '@web/spaces/three-d/model-import-controller';
@@ -32,8 +33,8 @@ interface SceneModelImportDialogProps {
 }
 
 const NAME_MAX_LENGTH = SceneObjectValuesSchema.shape.name.maxLength ?? undefined;
-const uploadIcon = <Upload className='mr-2 size-4' />;
-const folderIcon = <FolderOpen className='mr-2 size-4' />;
+const uploadIcon = <Upload className='me-2 size-4' />;
+const folderIcon = <FolderOpen className='me-2 size-4' />;
 
 /**
  * Let the drop zone receive dropped files.
@@ -76,7 +77,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
   const error = snapshot.error;
   const uploadFailure = failedUpload ? snapshot.uploadFailure : null;
   const errorText = error instanceof ModelImportError ? t(importErrorKey(error.code))
-    : uploadFailure ? t(uploadFailure.key, uploadFailure.params) : t('spaces.threeD.importModel.errorLoad');
+    : uploadFailure ? withNames(t, uploadFailure.key, uploadFailure.params) : t('spaces.threeD.importModel.errorLoad');
   const retryable = failedUpload && (uploadFailure?.retryable ?? true);
   // A check that failed outside the model content can succeed on the same retained collection.
   const retryCheck = snapshot.phase === 'failed' && prepared === null && error !== null && !(error instanceof ModelImportError) && snapshot.files.length > 0;
@@ -220,7 +221,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
    * @throws {never} Never.
    */
   const toggleDetails = React.useCallback((): void => setDetails((value) => !value), []);
-  const detailsIcon = React.useMemo(() => <ChevronRight className={details ? 'mr-1 size-3 rotate-90' : 'mr-1 size-3'} />, [details]);
+  const detailsIcon = React.useMemo(() => <ChevronRight className={details ? 'me-1 size-3 rotate-90 rtl:-rotate-90 rtl:-scale-x-100' : 'me-1 size-3 rtl:-scale-x-100'} />, [details]);
 
   return <Dialog open={open} onOpenChange={changeOpen}>
     <DialogContent ref={content} className='max-w-[760px]' onCloseAutoFocus={closeFocus} data-testid='model-import-dialog'>
@@ -230,7 +231,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
           <div className='flex items-center gap-2'>
             <Button ref={chooseFilesButton} variant='outline' icon={uploadIcon} onClick={chooseFiles} disabled={busy || !canEdit}>{t('spaces.threeD.importModel.chooseFiles')}</Button>
             <Button variant='outline' icon={folderIcon} onClick={chooseFolder} disabled={busy || !canEdit}>{t('spaces.threeD.importModel.chooseFolder')}</Button>
-            <span className='ml-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.threeD.importModel.inputLimit', { size: Math.floor(maxInputBytes / 1024 / 1024) })}</span>
+            <span className='ms-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.threeD.importModel.inputLimit', { size: Math.floor(maxInputBytes / 1024 / 1024) })}</span>
             <input ref={fileInput} type='file' multiple hidden onChange={selectedFiles} />
             <input ref={folderInput} type='file' multiple hidden {...{ webkitdirectory: '' }} onChange={selectedFiles} />
           </div>
@@ -248,21 +249,21 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
               </div></div>}
             </div>
             <div className='flex min-w-0 flex-col gap-4'>
-              {snapshot.entries.length > 1 && <div className='min-w-0 space-y-2'><Label htmlFor={`${id}:entry`}>{t('spaces.threeD.importModel.entry')}</Label><Select value={snapshot.entry ?? ''} onValueChange={changeEntry} disabled={busy || !canEdit}><SelectTrigger id={`${id}:entry`}><SelectValue placeholder={t('spaces.threeD.importModel.chooseEntry')} /></SelectTrigger><SelectContent>{snapshot.entries.map((entry) => <SelectItem key={entry} value={entry}><span className='break-all'>{entry}</span></SelectItem>)}</SelectContent></Select></div>}
+              {snapshot.entries.length > 1 && <div className='min-w-0 space-y-2'><Label htmlFor={`${id}:entry`}>{t('spaces.threeD.importModel.entry')}</Label><Select value={snapshot.entry ?? ''} onValueChange={changeEntry} disabled={busy || !canEdit}><SelectTrigger id={`${id}:entry`}><SelectValue placeholder={t('spaces.threeD.importModel.chooseEntry')} /></SelectTrigger><SelectContent>{snapshot.entries.map((entry) => <SelectItem key={entry} value={entry}><bdi dir='ltr' className='break-all'>{entry}</bdi></SelectItem>)}</SelectContent></Select></div>}
               <div className='space-y-2'><Label htmlFor={`${id}:name`}>{t('spaces.threeD.importModel.name')}</Label><Input id={`${id}:name`} value={snapshot.name} autoComplete='off' maxLength={NAME_MAX_LENGTH} onChange={changeName} disabled={busy || checking || !canEdit} /></div>
               <div className='space-y-2 text-xs text-muted-foreground'>
-                {snapshot.entry && <p className='break-all'>{snapshot.entry}</p>}
+                {snapshot.entry && <p className='break-all'><bdi dir='ltr'>{snapshot.entry}</bdi></p>}
                 {snapshot.paths.length > 0 && <p>{t('spaces.threeD.importModel.fileCount', { count: snapshot.paths.length })}{prepared?.meshCount !== undefined && <> · {t('spaces.threeD.importModel.meshCount', { count: prepared.meshCount })}</>}{prepared?.skinned && <> · {t('spaces.threeD.importModel.skinned')}</>}</p>}
               </div>
               {checking ? <p className='flex items-center gap-2 text-sm text-muted-foreground'><Loader2 className='size-4 shrink-0 animate-spin' />{t('spaces.threeD.importModel.checkingResources')}</p>
                 : error instanceof ModelImportError && error.code === 'entry' ? <p className='text-sm text-muted-foreground'>{errorText}</p>
-                  : error ? <div className='space-y-2'><p className='flex items-start gap-2 text-sm text-status-error'><TriangleAlert className='mt-0.5 size-4 shrink-0' /><span>{errorText}</span></p>{error instanceof ModelImportError && error.budget && <p className='pl-6 text-xs text-muted-foreground'>{budgetText(t, error.budget, getLocale())}</p>}{error instanceof ModelImportError && error.detail && <p className='break-all pl-6 text-xs text-muted-foreground'>{error.detail}</p>}{snapshot.missing.length > 0 && <ScrollArea viewportClassName='max-h-24'><div className='space-y-1 pl-6 text-xs text-muted-foreground'>{snapshot.missing.map((path) => <p className='break-all' key={path}>{path}</p>)}</div></ScrollArea>}</div>
+                  : error ? <div className='space-y-2'><p className='flex items-start gap-2 text-sm text-status-error'><TriangleAlert className='mt-0.5 size-4 shrink-0' /><span>{errorText}</span></p>{error instanceof ModelImportError && error.budget && <p className='ps-6 text-xs text-muted-foreground'>{budgetText(t, error.budget, getLocale())}</p>}{error instanceof ModelImportError && error.detail && <p className='break-all ps-6 text-xs text-muted-foreground'><bdi dir='ltr'>{error.detail}</bdi></p>}{snapshot.missing.length > 0 && <ScrollArea viewportClassName='max-h-24'><div className='space-y-1 ps-6 text-xs text-muted-foreground'>{snapshot.missing.map((path) => <p className='break-all' key={path}><bdi dir='ltr'>{path}</bdi></p>)}</div></ScrollArea>}</div>
                     : <p className='flex items-center gap-2 text-sm'><Check className='size-4 shrink-0 text-status-success' />{t('spaces.threeD.importModel.ready')}</p>}
               {!canEdit && <p className='text-sm text-muted-foreground'>{readOnlyHint}</p>}
               {(snapshot.missing.length > 0 || supplementing) && <Button ref={addResourcesButton} variant='outline' className='w-fit' loading={supplementing} onClick={supplement} disabled={busy || !canEdit}>{t('spaces.threeD.importModel.addResources')}</Button>}
               {prepared?.warnings?.length ? <div className='space-y-1 text-xs text-muted-foreground'><p>{t('spaces.threeD.importModel.optionalExtensions')}</p>{prepared.warnings.map((warning) => <p key={warning} className='break-all'>{warning}</p>)}</div> : null}
               {snapshot.paths.length > 0 && <Button variant='ghost' size='compact' className='w-fit text-xs text-muted-foreground' icon={detailsIcon} onClick={toggleDetails}>{details ? t('spaces.threeD.importModel.hideFiles') : t('spaces.threeD.importModel.showFiles')}</Button>}
-              {details && <ScrollArea className='h-[70px]' viewportClassName='space-y-1'><div className='space-y-1 text-xs text-muted-foreground'>{snapshot.paths.map((path) => <p key={path} className='break-all'>{path}</p>)}</div></ScrollArea>}
+              {details && <ScrollArea className='h-[70px]' viewportClassName='space-y-1'><div className='space-y-1 text-xs text-muted-foreground'>{snapshot.paths.map((path) => <p key={path} className='break-all'><bdi dir='ltr'>{path}</bdi></p>)}</div></ScrollArea>}
             </div>
           </div>}
         </div>

@@ -14,6 +14,7 @@ import type { ProjectTimeKind } from '@web/pages/studio/container/container-type
 import type { ContainerProject } from '@web/pages/studio/container/container-types';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { toast } from '@web/lib/toast';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
 
 vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/data/api/projects')>()),
@@ -184,6 +185,17 @@ describe('ProjectCard', () => {
     expect(items).toEqual(['Rename', 'Upload cover', 'Duplicate', 'Archive', 'Leave project']);
     const leave = screen.getByRole('menuitem', { name: 'Leave project' });
     expect(leave.previousElementSibling?.getAttribute('role')).toBe('separator');
+  });
+
+  it('reads the name in its own direction, and sets it apart in the question about leaving (inner#2466)', async () => {
+    const user = userEvent.setup();
+    const { container } = setup({ ...project, name: 'فيلم الميناء', myRole: 'viewer', ...AS_EDITOR });
+    expect.soft(ownDirection(container, 'فيلم الميناء')).toEqual({ dir: 'auto', from: 'فيلم الميناء' });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Leave project' }));
+    const dialog = await screen.findByTestId('leave-project-dialog');
+    expect(dialog).toHaveTextContent('Leave “فيلم الميناء”?');
+    expect(setApart(dialog)).toEqual(['فيلم الميناء']);
   });
 
   it('leaves only after the confirmation, and cancelling changes nothing', async () => {

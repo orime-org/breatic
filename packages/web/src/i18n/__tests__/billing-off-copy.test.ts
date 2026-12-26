@@ -4,15 +4,15 @@
 /**
  * The billing-off sentences (inner#1968, test spec E-07). A deployment that
  * does not charge credits is called self-hosted; the old "this deployment" wording is
- * gone from all five locales.
+ * gone from every locale that had it.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { LOCALE_CATALOGS, readPath, type LocaleTag } from '@web/test-utils/locale-catalogs';
 
-/** What the two billing-off strings said before they named self-hosting. */
-const OLD_WORDING: Record<LocaleTag, readonly [string, string]> = {
+/** What the two billing-off strings said before they named self-hosting, in the languages the interface had then. */
+const OLD_WORDING: Partial<Record<LocaleTag, readonly [string, string]>> = {
   en: ['This deployment does not charge credits', 'This deployment does not charge credits. Below is what was used.'],
   'zh-CN': ['这个部署不计积分', '这个部署不计积分，下面是用量记录。'],
   'zh-TW': ['這個部署不計點數', '這個部署不計點數，以下是用量紀錄。'],
@@ -40,8 +40,8 @@ describe('E-07 a deployment that does not charge credits is self-hosted', () => 
     expect(readPath(en, 'credits.ledgerBillingOff')).toMatch(/self-hosted/i);
   });
 
-  it.each(LOCALE_CATALOGS)('%s no longer says "this deployment"', (tag, catalog) => {
-    const [title, ledger] = OLD_WORDING[tag];
+  it.each(LOCALE_CATALOGS.filter(([tag]) => tag in OLD_WORDING))('%s no longer says "this deployment"', (tag, catalog) => {
+    const [title, ledger] = OLD_WORDING[tag]!;
     expect(readPath(catalog, 'credits.billingOff.title')).not.toBe(title);
     expect(readPath(catalog, 'credits.ledgerBillingOff')).not.toBe(ledger);
   });

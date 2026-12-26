@@ -30,8 +30,9 @@ import { setLocale, setLocaleMessages } from '@shared/i18n/index.js';
 import { MAX_NODE_NAME_LEN } from '@shared/types/canvas-node.js';
 import { markedSegments } from '@shared/types/canvas-proposal.js';
 import { parse } from 'yaml';
+import { INTERFACE_LOCALE_CODES, type InterfaceLocale } from '@shared/i18n/interface-locales.js';
 
-const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'];
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /**
  * A registered template by id.
@@ -370,7 +371,7 @@ const MODELS = new Map(
 );
 
 /**
- * Checks that a template has every string it needs in all five languages, the
+ * Checks that a template has every string it needs in every language, the
  * names within the node name cap and a node with shots with no prompt.
  * @param template - The template.
  */
@@ -405,7 +406,7 @@ function expectEveryString(template: GenerationTemplate): void {
     }
     for (const key of names) {
       const length = [...(raw(locale, textKey(template, key)) ?? '')].length;
-      expect(length, `${template.id} ${locale} ${key}`).toBeLessThanOrEqual(MAX_NODE_NAME_LEN);
+      expect.soft(length, `${template.id} ${locale} ${key}`).toBeLessThanOrEqual(MAX_NODE_NAME_LEN);
     }
     // A node with shots or lines has its words in them alone.
     for (const node of generateNodes(template).filter((one) => one.shots !== undefined || one.lines !== undefined)) {
@@ -701,7 +702,7 @@ describe('generation templates', () => {
         result: {
           type: 'video',
           mode: 't2v',
-          model: 'gemini-omni-1.1-flash-text-to-video',
+          model: 'muse-video-2-text-to-video',
           params: { aspect_ratio: '16:9', duration: 9 },
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
@@ -921,7 +922,7 @@ describe('creative goals and triggers', () => {
     }
   });
 
-  it('names every goal in all five languages', () => {
+  it('names every goal in every language', () => {
     for (const goal of TEMPLATE_GOALS) {
       for (const locale of LOCALES) {
         const name = raw(locale, `canvas.template.goal.${goal}`);
@@ -931,8 +932,7 @@ describe('creative goals and triggers', () => {
   });
 
   it('names the social hooks goal without a medium, as it holds image templates as well as video ones', () => {
-    const NAMES: Record<string, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅' };
-    expect(Object.keys(NAMES).sort()).toEqual([...LOCALES].sort());
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅', ru: 'Хуки для соцсетей', uk: 'Гачки для соцмереж', th: 'ฮุกโซเชียล', es: 'Ganchos para redes sociales', 'pt-BR': 'Ganchos para redes sociais', de: 'Social-Media-Hooks', fr: 'Accroches pour les réseaux', ar: 'خطافات التواصل الاجتماعي', tr: 'Sosyal medya kancaları' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.social-hooks'), locale).toBe(NAMES[locale]);
   });
 
@@ -1113,7 +1113,7 @@ describe('generation template registry checks', () => {
     }
   });
 
-  it('has every string in all five languages, the names within the node name cap', () => {
+  it('has every string in every language, the names within the node name cap', () => {
     for (const template of GENERATION_TEMPLATES) expectEveryString(template);
   });
 });
@@ -1306,8 +1306,7 @@ describe('social hook templates (inner#1816)', () => {
   });
 
   it('gives every ✏️ tweak in the quick tip\'s shots an example, as the first shot\'s has, in every language', () => {
-    const EXAMPLE: Record<string, string> = { en: 'e.g.', 'zh-CN': '例如', 'zh-TW': '例如', ja: '例：', ko: '예:' };
-    expect(Object.keys(EXAMPLE).sort()).toEqual([...LOCALES].sort());
+    const EXAMPLE: Record<InterfaceLocale, string> = { en: 'e.g.', 'zh-CN': '例如', 'zh-TW': '例如', ja: '例：', ko: '예:', ru: 'например', uk: 'наприклад', th: 'เช่น', es: 'p. ej.', 'pt-BR': 'ex.:', de: 'z.\u00a0B.', fr: 'par ex.', ar: 'مثلًا', tr: 'örn.' };
     const template = byId('vertical-15s-quick-tip');
     const anchor = template && anchorOf(template);
     if (!template || !anchor) throw new Error('vertical-15s-quick-tip missing');
@@ -1439,16 +1438,24 @@ describe('character template layouts (inner#1846)', () => {
 
   it('keeps the inheritance list, the unseen-parts rule and the 180-degree orbit in every language', () => {
     // One phrase per clause in each language: the scene's inheritance list and its no-duplicates rule, the side view's unseen parts.
-    const PHRASES: Record<string, [string, string, string]> = {
+    const PHRASES: Record<InterfaceLocale, [string, string, string]> = {
       en: ['every garment, the shoes and every accessory', 'no duplicates of the person', 'Build the parts the reference does not show'],
       'zh-CN': ['每一件衣服、鞋和每一件饰品', '不出现分身', '参考图里看不到的部分'],
       'zh-TW': ['每一件衣服、鞋子和每一件飾品', '不出現分身', '參考圖裡看不到的部分'],
       ja: ['すべての衣服、靴とすべてのアクセサリー', '人物を複製しない', '参照に写っていない部分'],
       ko: ['모든 옷, 신발과 모든 액세서리', '인물을 복제하지 않고', '참고 이미지에 보이지 않는 부분'],
+      ru: ['каждый предмет одежды, обувь и каждый аксессуар', 'человек не дублируется', 'Части, которых на референсе не видно'],
+      uk: ['кожен предмет одягу, взуття й кожен аксесуар', 'без двійників людини', 'Те, чого референс не показує'],
+      th: ['เสื้อผ้าทุกชิ้น รองเท้า และเครื่องประดับทุกชิ้น', 'ไม่มีคนเดียวกันซ้ำสองคน', 'ส่วนที่ภาพอ้างอิงไม่แสดง'],
+      es: ['cada prenda, el calzado y cada accesorio', 'sin duplicados de la persona', 'Construye las partes que la referencia no muestra'],
+      'pt-BR': ['cada peça de roupa, os sapatos e cada acessório', 'a pessoa não aparece duplicada', 'Construa as partes que a referência não mostra'],
+      de: ['jedes Kleidungsstück, die Schuhe und jedes Accessoire', 'die Person kommt nie doppelt vor', 'Ergänze die Teile, die die Referenz nicht zeigt'],
+      fr: ['chaque vêtement, les chaussures et chaque accessoire', 'aucun double de la personne', 'Construisez les parties que la référence ne montre pas'],
+      ar: ['وكل قطعة ملابس والحذاء وكل إكسسوار', 'بلا نسخ مكررة من الشخص', 'الأجزاء التي لا يظهرها المرجع'],
+      tr: ['her giysi, ayakkabılar ve her aksesuar', 'kişinin kopyası yok', 'Referansın göstermediği kısımları'],
     };
-    expect(Object.keys(PHRASES).sort()).toEqual([...LOCALES].sort());
     for (const locale of LOCALES) {
-      const [inherit, single, unseen] = PHRASES[locale]!;
+      const [inherit, single, unseen] = PHRASES[locale];
       expect(raw(locale, 'canvas.template.single-view-refs-scene.prompt'), locale).toContain(inherit);
       expect(raw(locale, 'canvas.template.single-view-refs-scene.prompt'), locale).toContain(single);
       expect(raw(locale, 'canvas.template.single-view-refs-scene.node.side.prompt'), locale).toContain(unseen);
@@ -1460,16 +1467,24 @@ describe('character template layouts (inner#1846)', () => {
 
   it('keeps the silent scene free of speaking and the sheets to items worn, on the back or over a shoulder, in every language', () => {
     // The scene's same-face clause, and the sheets' main-views clause, in each language.
-    const PHRASES: Record<string, [string, string]> = {
+    const PHRASES: Record<InterfaceLocale, [string, string]> = {
       en: ['The same face when turning, looking down or with a hand near the face', 'wearing everything the reference shows on the body, including anything on the back or over a shoulder'],
       'zh-CN': ['转身、低头、手靠近脸时都是同一张脸', '参考图里有的，身上穿戴的、背着的、挎在肩上的都画上，参考图里没有的不添加'],
       'zh-TW': ['轉身、低頭、手靠近臉時都是同一張臉', '參考圖裡有的，身上穿戴的、背著的、掛在肩上的都畫上，參考圖裡沒有的不添加'],
       ja: ['振り向いても、うつむいても、手が顔に近づいても同じ顔にする', '参照にある身に着けている物、背負っている物、肩に掛けている物はすべて描き、参照にない物は描き足さず'],
       ko: ['돌아설 때, 고개를 숙일 때, 손이 얼굴 가까이 있을 때도 같은 얼굴', '몸에 걸치거나 메고 있는 것을 모두 갖추고'],
+      ru: ['Лицо остается тем же, когда человек поворачивается, смотрит вниз или подносит руку к лицу', 'на теле все, что показано на референсе, включая то, что за спиной или на плече'],
+      uk: ['Обличчя те саме під час повороту, погляду вниз або коли рука біля обличчя', 'на тілі все, що показано в референсі, зокрема те, що на спині чи через плече'],
+      th: ['ใบหน้าเหมือนเดิมเมื่อหันหน้า ก้มมอง หรือมีมืออยู่ใกล้ใบหน้า', 'สวมทุกอย่างที่ภาพอ้างอิงแสดงบนร่างกาย รวมถึงสิ่งที่อยู่บนหลังหรือสะพายไหล่'],
+      es: ['La misma cara al girarse, al mirar hacia abajo o con una mano cerca de la cara', 'con todo lo que la referencia muestra puesto en el cuerpo, incluido lo que lleve a la espalda o al hombro'],
+      'pt-BR': ['O mesmo rosto ao virar-se, olhar para baixo ou com a mão perto do rosto', 'usando tudo o que a referência mostra no corpo, inclusive o que estiver nas costas ou no ombro'],
+      de: ['Dasselbe Gesicht, auch wenn die Person sich dreht, nach unten schaut oder eine Hand nah am Gesicht hat', 'mit allem am Körper, was die Referenz zeigt, auch mit dem, was auf dem Rücken oder über der Schulter getragen wird'],
+      fr: ['Le même visage quand la personne se tourne, baisse les yeux ou approche une main du visage', 'avec tout ce que la référence montre sur le corps, y compris ce qui est porté dans le dos ou à l’épaule'],
+      ar: ['يبقى الوجه نفسه عند الالتفات أو النظر إلى الأسفل أو اقتراب اليد من الوجه', 'كل ما يظهره المرجع على الجسم، بما في ذلك أي شيء على الظهر أو على الكتف'],
+      tr: ['Dönerken, aşağı bakarken veya bir eli yüzüne yakınken de yüz aynı kalır', 'referansın vücutta gösterdiği her şey üzerlerinde, sırttaki veya omuzdan asılan her şey dahil'],
     };
-    expect(Object.keys(PHRASES).sort()).toEqual([...LOCALES].sort());
     for (const locale of LOCALES) {
-      const [sameFace, carried] = PHRASES[locale]!;
+      const [sameFace, carried] = PHRASES[locale];
       expect(raw(locale, 'canvas.template.single-view-refs-scene.prompt'), locale).toContain(sameFace);
       expect(raw(locale, 'canvas.template.character-bible.prompt'), locale).toContain(carried);
       expect(raw(locale, 'canvas.template.character-design-from-text.prompt'), locale).toContain(carried);
@@ -1478,16 +1493,24 @@ describe('character template layouts (inner#1846)', () => {
 
   it('joins the breathing note into one phrase, keeps labels to the section name and blending out of the faces, in every language', () => {
     // The breathing note, the sheets' label clause, and the scene's no-blending clause, in each language.
-    const PHRASES: Record<string, [string, string, string]> = {
+    const PHRASES: Record<InterfaceLocale, [string, string, string]> = {
       en: ['controlled breathing (lips slightly parted while slowly exhaling)', 'a clear English label in small sans-serif capitals at the top left of each section named in capital letters below, written exactly as that name; the top text block and the bands themselves get no label', 'no blending of features'],
       'zh-CN': ['呼吸控制（嘴唇微张着缓缓呼气）', '下文用大写写出名字的每个区块，左上角一个清晰的英文小标签（只写那个大写的区块名，无衬线大写），顶部文字块和三条通栏本身不加标签', '不把五官混在一起'],
       'zh-TW': ['呼吸控制（嘴唇微張著緩緩吐氣）', '下文用大寫寫出名字的每個區塊，左上角一個清晰的英文小標籤（只寫那個大寫的區塊名，無襯線大寫），頂部文字塊和三條通欄本身不加標籤', '不把五官混在一起'],
       ja: ['抑えた呼吸（唇を少し開いてゆっくり息を吐く）', '以下で大文字の名前を示した各セクションの左上に、その名前をそのまま書いた、小さなサンセリフ大文字のはっきりした英語ラベル。上部のテキストブロックと横帯そのものにはラベルを付けない', '顔立ちを混ぜない'],
       ko: ['절제된 호흡(입술을 살짝 벌리고 천천히 내쉼)', '이 글에서 대문자로 이름을 적은 각 섹션 왼쪽 위에, 그 이름 그대로 적은, 작은 산세리프 대문자로 된 선명한 영어 라벨. 상단 텍스트 블록과 가로 띠 자체에는 라벨을 붙이지 않는다', '이목구비를 섞지 않는다'],
+      ru: ['сдержанное дыхание (губы чуть приоткрыты на медленном выдохе)', 'у каждого раздела, названного ниже заглавными буквами, в левом верхнем углу четкая подпись на английском мелкими заглавными буквами без засечек, написанная в точности как это название; у верхнего текстового блока и у самих полос подписей нет', 'черты не смешиваются'],
+      uk: ['контрольоване дихання (губи трохи розтулені під час повільного видиху)', 'у лівому верхньому куті кожного розділу, назву якого нижче подано великими літерами, чіткий англійський підпис дрібними великими літерами без засічок, точно такий, як ця назва; верхній текстовий блок і самі смуги підписів не мають', 'без змішування рис'],
+      th: ['คุมลมหายใจ (ริมฝีปากเผยอเล็กน้อยขณะค่อยๆ ผ่อนลมหายใจออก)', 'ที่มุมซ้ายบนของแต่ละส่วนที่ระบุชื่อเป็นตัวพิมพ์ใหญ่ด้านล่างนี้ ให้มีป้ายกำกับภาษาอังกฤษที่ชัดเจน เป็นตัวพิมพ์ใหญ่ไม่มีเชิงขนาดเล็ก เขียนตรงตามชื่อนั้นทุกตัวอักษร ส่วนบล็อกข้อความด้านบนและตัวแถบเองไม่ต้องมีป้ายกำกับ', 'เครื่องหน้าไม่ผสมกับคนอื่น'],
+      es: ['respiración controlada (labios ligeramente separados mientras exhala despacio)', 'un rótulo claro en inglés, en mayúsculas pequeñas sin serifa, arriba a la izquierda de cada sección nombrada abajo en mayúsculas, escrito exactamente igual que ese nombre; el bloque de texto superior y las propias franjas no llevan rótulo', 'ni mezcla de rasgos'],
+      'pt-BR': ['respiração controlada (lábios entreabertos, soltando o ar devagar)', 'uma legenda clara em inglês, em maiúsculas pequenas sem serifa, no canto superior esquerdo de cada seção que aparece abaixo com nome em maiúsculas, escrita exatamente como esse nome; o bloco de texto do alto e as próprias faixas não levam legenda', 'nem seus traços se misturam'],
+      de: ['kontrollierter Atem (Lippen leicht geöffnet beim langsamen Ausatmen)', 'oben links an jedem Abschnitt, der unten in Großbuchstaben genannt ist, eine gut lesbare englische Beschriftung in kleinen serifenlosen Großbuchstaben, genau so geschrieben wie dieser Name; der Textblock oben und die Bänder selbst bekommen keine Beschriftung', 'Gesichtszüge vermischen sich nicht'],
+      fr: ['respiration maîtrisée (lèvres légèrement entrouvertes, expiration lente)', 'un libellé anglais lisible en petites capitales sans empattement en haut à gauche de chaque section nommée en capitales ci-dessous, écrit exactement comme ce nom\u00a0; le bloc de texte du haut et les bandes elles-mêmes n’ont pas de libellé', 'aucun mélange de traits'],
+      ar: ['تنفس مضبوط (الشفتان منفرجتان قليلًا مع زفير بطيء)', 'وتسمية إنجليزية واضحة بأحرف كبيرة صغيرة الحجم بلا زوائد في أعلى يسار كل قسم ورد اسمه أدناه بأحرف كبيرة، مكتوبة مطابقة لذلك الاسم تمامًا؛ أما كتلة النص العلوية والأشرطة نفسها فبلا تسمية', 'ولا اختلاط في الملامح'],
+      tr: ['kontrollü nefes (yavaşça nefes verirken dudaklar hafif aralık)', 'aşağıda büyük harflerle adı verilen her bölümün sol üstünde küçük, serifsiz (sans-serif) büyük harflerle, tam o adla yazılmış net bir İngilizce etiket; en üstteki metin bloğuna ve bantların kendisine etiket konmaz', 'yüz hatları birbirine karışmaz'],
     };
-    expect(Object.keys(PHRASES).sort()).toEqual([...LOCALES].sort());
     for (const locale of LOCALES) {
-      const [breathing, label, unblended] = PHRASES[locale]!;
+      const [breathing, label, unblended] = PHRASES[locale];
       for (const id of ['character-bible', 'expression-sheet', 'character-design-from-text']) {
         expect(raw(locale, `canvas.template.${id}.prompt`), `${locale} ${id}`).toContain(breathing);
       }
@@ -1700,7 +1723,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
     }
   });
 
-  it('has every string of each sound template in all five languages', () => {
+  it('has every string of each sound template in every language', () => {
     for (const id of SOUND) expectEveryString(sound(id));
   });
 });
@@ -1822,13 +1845,22 @@ describe('short drama templates (inner#1824)', () => {
   const sorted = (edges: readonly GenerationTemplate['edges'][number][]): GenerationTemplate['edges'][number][] =>
     [...edges].sort((a, b) => `${a.from}>${a.to}`.localeCompare(`${b.from}>${b.to}`));
 
-  it('names the drama goal in all five languages', () => {
-    const NAMES: Record<string, string> = {
+  it('names the drama goal in every language', () => {
+    const NAMES: Record<InterfaceLocale, string> = {
       en: 'Short dramas & story scenes',
       'zh-CN': '短剧与故事场景',
       'zh-TW': '短劇與故事場景',
       ja: 'ショートドラマと物語のシーン',
       ko: '숏드라마와 이야기 장면',
+      ru: 'Микродрамы и сцены из историй',
+      uk: 'Короткі драми й сюжетні сцени',
+      th: 'ละครสั้นและฉากเล่าเรื่อง',
+      es: 'Microdramas y escenas de historias',
+      'pt-BR': 'Microdramas e cenas de história',
+      de: 'Kurzdramen und Szenen aus Geschichten',
+      fr: 'Micro-dramas et scènes d’histoire',
+      ar: 'الدراما القصيرة ومشاهد القصص',
+      tr: 'Kısa diziler ve hikaye sahneleri',
     };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.drama'), locale).toBe(NAMES[locale]);
   });
@@ -1871,8 +1903,8 @@ describe('music video templates (inner#1826)', () => {
     return template;
   };
 
-  it('names the music video goal in all five languages', () => {
-    const NAMES: Record<string, string> = { en: 'Music videos', 'zh-CN': '音乐 MV', 'zh-TW': '音樂 MV', ja: 'ミュージックビデオ', ko: '뮤직비디오' };
+  it('names the music video goal in every language', () => {
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Music videos', 'zh-CN': '音乐 MV', 'zh-TW': '音樂 MV', ja: 'ミュージックビデオ', ko: '뮤직비디오', ru: 'Музыкальные клипы', uk: 'Музичні кліпи', th: 'มิวสิกวิดีโอ', es: 'Vídeos musicales', 'pt-BR': 'Videoclipes', de: 'Musikvideos', fr: 'Clips musicaux', ar: 'الفيديوهات الموسيقية', tr: 'Müzik klipleri' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.music-video'), locale).toBe(NAMES[locale]);
   });
 
@@ -1931,8 +1963,8 @@ describe('comic drama templates (inner#2090)', () => {
     return template;
   };
 
-  it('names the comic drama goal in all five languages', () => {
-    const NAMES: Record<string, string> = { en: 'Comic dramas', 'zh-CN': '漫剧', 'zh-TW': '漫劇', ja: 'マンガドラマ', ko: '만화 드라마' };
+  it('names the comic drama goal in every language', () => {
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Comic dramas', 'zh-CN': '漫剧', 'zh-TW': '漫劇', ja: 'マンガドラマ', ko: '만화 드라마', ru: 'Комикс-драмы', uk: 'Комікс-драми', th: 'ละครคอมิก', es: 'Dramas de cómic', 'pt-BR': 'Dramas em quadrinhos', de: 'Comicdramen', fr: 'Dramas animés', ar: 'الدراما المصورة', tr: 'Çizgi roman dizileri' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.comic-drama'), locale).toBe(NAMES[locale]);
   });
 

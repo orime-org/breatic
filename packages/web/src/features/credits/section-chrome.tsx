@@ -324,7 +324,7 @@ export function Figure({
       >
         {value}
         {unit === undefined ? null : (
-          <small className='ml-1 align-baseline text-sm font-medium text-muted-foreground'>
+          <small className='ms-1 align-baseline text-sm font-medium text-muted-foreground'>
             {unit}
           </small>
         )}
@@ -342,7 +342,7 @@ interface RowProps {
   main: React.ReactNode;
   /** Its second, quieter line. */
   sub?: React.ReactNode;
-  /** What sits at the right end: a figure, a control, or nothing. */
+  /** What sits at the end: a figure, a control, or nothing. */
   right?: React.ReactNode;
   /** A hook for tests to name this particular row. */
   'data-testid'?: string;
@@ -382,14 +382,14 @@ export function RowBalance({
 }
 
 /**
- * One row of a list where a label sits left and a figure or control right.
+ * One row of a list where a label sits at the start and a figure or control at the end.
  *
  * Rows are separated by a rule on their top edge rather than the bottom, so
  * the list does not end with one hanging under its last row.
  * @param props - The row's three slots.
  * @param props.main - The row's first line.
  * @param props.sub - Its second, quieter line.
- * @param props.right - What sits at the right end.
+ * @param props.right - What sits at the end.
  * @param props.'data-testid' - A hook for tests to name this particular row.
  * @returns The row.
  */
@@ -411,7 +411,7 @@ export function Row({
         )}
       </span>
       {right === undefined ? null : (
-        <span className='ml-auto text-right tabular-nums'>{right}</span>
+        <span className='ms-auto text-end tabular-nums'>{right}</span>
       )}
     </li>
   );
@@ -530,8 +530,8 @@ export function TableHead({ columns }: TableHeadProps): React.JSX.Element {
             key={column.key}
             scope='col'
             className={cn(
-              'whitespace-nowrap py-1 text-left text-xs font-medium text-muted-foreground',
-              column.align === 'right' && 'text-right',
+              'whitespace-nowrap py-1 text-start text-xs font-medium text-muted-foreground',
+              column.align === 'right' && 'text-end',
             )}
           >
             {column.label}

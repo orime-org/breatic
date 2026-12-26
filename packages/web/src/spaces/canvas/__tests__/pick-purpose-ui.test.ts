@@ -26,7 +26,7 @@ describe('every pick says what IT is asking for (#1918)', () => {
   const purposes = Object.keys(PICK_PURPOSE_UI) as (keyof typeof PICK_PURPOSE_UI)[];
 
   it('gives every purpose its own banner, never a borrowed one', () => {
-    // Resolving in all five catalogs (below) only proves a key exists. It
+    // Resolving in every catalog (below) only proves a key exists. It
     // says nothing about the key being the RIGHT one: point the character
     // image at `selectFirstFrameFromCanvas` — a real key, translated
     // everywhere — and the suite below stays green while the user picking a

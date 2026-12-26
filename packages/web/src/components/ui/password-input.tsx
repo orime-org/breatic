@@ -1,3 +1,4 @@
+import { useDirection } from '@radix-ui/react-direction';
 import * as React from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -6,7 +7,7 @@ import { Input } from '@web/components/ui/input';
 import { cn } from '@web/lib/utils';
 
 /**
- * Input variant for passwords — adds a right-side icon button that
+ * Input variant for passwords — adds an icon button at the end side that
  * toggles `type="password"` / `type="text"`. Standard auth field
  * affordance (GitHub / Linear / 1Password). Keeps Input's
  * `aria-invalid` red-border state so field-level inline errors still
@@ -14,7 +15,7 @@ import { cn } from '@web/lib/utils';
  *
  * Pass-through:
  *   - All native `<input>` props go to the underlying Input.
- *   - `className` extends the Input's classes (right padding for the
+ *   - `className` extends the Input's classes (the room for the
  *     toggle is added internally so callers don't need to know).
  *
  * Accessibility:
@@ -33,15 +34,17 @@ interface PasswordInputProps
 const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, showLabel = 'Show password', hideLabel = 'Hide password', ...props }, ref) => {
     const [visible, setVisible] = React.useState(false);
+    const rtl = useDirection() === 'rtl';
     return (
       <div className='relative'>
         <Input
           {...props}
           ref={ref}
           type={visible ? 'text' : 'password'}
-          // Reserve right padding so the toggle button doesn't overlap
-          // text. 36px = 24px button width + 6px gap on each side.
-          className={cn('pr-9', className)}
+          // Room for the toggle button, so it doesn't overlap text: 36px = 24px
+          // button + 6px gap on each side. The button stands at the page's end
+          // side, while a logical padding would follow the typed text's direction.
+          className={cn(rtl ? 'pl-9' : 'pr-9', className)} // direction:allow -- the side comes from the page's direction
         />
         <Button
           type='button'
@@ -51,7 +54,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           aria-label={visible ? hideLabel : showLabel}
           aria-pressed={visible}
           className={cn(
-            'absolute top-1/2 right-2 -translate-y-1/2',
+            'absolute top-1/2 inset-e-2 -translate-y-1/2',
             'inline-flex h-6 w-6 items-center justify-center rounded-sm',
             'text-muted-foreground transition-colors',
             'hover:text-foreground focus-visible:text-foreground',

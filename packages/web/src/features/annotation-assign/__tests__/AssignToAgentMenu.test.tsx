@@ -79,6 +79,13 @@ describe('AssignToAgentMenu', () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith('c2');
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each Agent\'s name in its own direction (inner#2466)', async () => {
+    list([agent('c1', 'Scout')]);
+    await open();
+    expect(screen.getByText('Scout').closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   it('asks for the list and says it is loading until it is read', async () => {
     list(undefined, false, 'loading');
     await open();

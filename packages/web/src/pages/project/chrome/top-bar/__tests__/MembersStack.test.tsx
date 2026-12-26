@@ -5,12 +5,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { plainWords } from '@web/lib/slotted-text';
 import { MembersStack } from '@web/pages/project/chrome/top-bar/MembersStack';
 import type { Member } from '@web/data/api/members';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
-import { t } from '@breatic/shared';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
+import { setLocale, t } from '@breatic/shared';
 
 const toastMock = vi.hoisted(() => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast: toastMock }));
@@ -57,6 +59,28 @@ describe('MembersStack', () => {
     expect(
       screen.getByRole('button', { name: /Project members \(3\)/i }),
     ).toBeInTheDocument();
+  });
+
+  // Each avatar after the first is pulled back over the one before it in the line, which right to left is at its right.
+  it('overlaps the avatars along the line, whichever way it runs (inner#2466)', () => {
+    render(<MembersStack members={MEMBERS} />);
+    const stack = screen.getByTestId('members-trigger').firstElementChild as HTMLElement;
+    const items = [...stack.children] as HTMLElement[];
+    expect(items).toHaveLength(3);
+    expect(stack.style.marginInlineEnd).toBe('-4px');
+    expect(Number.parseFloat(items[0]!.style.marginInlineStart)).toBe(0);
+    expect(items.slice(1).map((item) => item.style.marginInlineStart)).toEqual(['-4px', '-4px']);
+    for (const element of [stack, ...items]) expect([element.style.marginLeft, element.style.marginRight]).toEqual(['', '']);
+  });
+
+  it('keeps the plus before the count of the members not drawn, in Arabic too (inner#2466)', () => {
+    setLocale('ar');
+    render(<MembersStack members={MEMBERS} />);
+    const stack = screen.getByTestId('members-trigger');
+    expect(stack).toHaveTextContent(/\+1/);
+    // Either the count runs left to right by itself, or a mark before the plus says so.
+    const apart = [...stack.querySelectorAll('bdi, [dir="ltr"]')].some((one) => one.textContent === '+1');
+    expect(apart || /[\u200E\u2066\u2068]\+1/.test(stack.textContent ?? '')).toBe(true);
   });
 
   it('opens a popover with one row per member it was given', async () => {
@@ -197,7 +221,7 @@ describe('MembersStack, following', () => {
     expect(screen.getByTestId('members-follow-m-own')).not.toHaveAttribute('aria-disabled');
     await user.click(view);
     expect(useFollowStore.getState().targetUserId).toBeNull();
-    expect(toastMock.warning).toHaveBeenCalledWith(t('members.follow.busy', { name: 'Editor Person', other: 'Owner Person' }));
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toBe(t('members.follow.busy', { name: 'Editor Person', other: 'Owner Person' }));
     // Nothing happened, so the list stays open for the user to pick someone else.
     expect(screen.getByTestId('members-popover')).toBeInTheDocument();
   });
@@ -220,6 +244,15 @@ describe('MembersStack, following', () => {
     expect(name).not.toHaveClass('flex');
   });
 
+  it('cuts a long e-mail at its end, which in Arabic was its start (inner#2466)', async () => {
+    render(<MembersStack members={MEMBERS} />);
+    await userEvent.click(screen.getByTestId('members-trigger'));
+    for (const { email } of MEMBERS) {
+      expectCutAtItsEnd(screen.getByText(email));
+      expect.soft(screen.getByText(email).closest('.truncate')).toHaveAttribute('dir', 'ltr');
+    }
+  });
+
   it('says a member is following this user when View is pressed on them', async () => {
     const user = userEvent.setup();
     render(
@@ -233,7 +266,7 @@ describe('MembersStack, following', () => {
     await user.click(screen.getByTestId('members-trigger'));
     await user.click(screen.getByTestId('members-follow-m-ed'));
     expect(useFollowStore.getState().targetUserId).toBeNull();
-    expect(toastMock.warning).toHaveBeenCalledWith(t('members.follow.busyYou', { name: 'Editor Person' }));
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toBe(t('members.follow.busyYou', { name: 'Editor Person' }));
     // Nothing happened, so the list stays open for the user to pick someone else.
     expect(screen.getByTestId('members-popover')).toBeInTheDocument();
   });

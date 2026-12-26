@@ -16,6 +16,8 @@ import {
   assignmentRecordKey,
   bodyFromMentionText,
   documentCommentThreads,
+  getLocale,
+  isolate,
   t,
   type AnnotationChipSnapshot,
   type AnnotationTarget,
@@ -156,7 +158,7 @@ export async function writeAssignmentReply(reply: AssignmentReply): Promise<void
   const key = pressed ? 'annotation.assign.assignedReply' : 'annotation.assign.finishedReply';
   // Named before the wait below, as the rail names the Agent now.
   const title = agentTitle(projectId, conversationId);
-  const text = t(key, { name: (title === undefined ? knownAs : title) ?? t('chat.agent.untitled') });
+  const text = t(key, { name: isolate((title === undefined ? knownAs : title) ?? t('chat.agent.untitled'), getLocale()) });
   const failedMessage = t('spaces.document.comment.writeFailed');
   const name = annotationDocName(projectId, snapshot);
   const doc = getDoc(name);

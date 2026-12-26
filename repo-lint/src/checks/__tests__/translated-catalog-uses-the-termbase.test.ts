@@ -151,7 +151,7 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     expect(
       findings(
         [
-          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c", "d"], approved: {}, forbidden: {} },
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c", "d"], approved: { "zh-CN": "已" }, forbidden: {} },
           { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
           { id: "mail", family: "mail", en: "\\binbox\\b", approved: { "zh-CN": "邮箱" }, forbidden: { "zh-CN": ["寄"] } },
         ],
@@ -265,8 +265,8 @@ describe("the termbase word is used and the termbase is whole (inner#2384 round 
     expect(
       findings(
         [
-          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c"], approved: {}, forbidden: {} },
-          { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], except: ["c"], approved: {}, forbidden: {} },
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c"], approved: { "zh-CN": "发出" }, forbidden: {} },
+          { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], except: ["c"], approved: { "zh-CN": "寄" }, forbidden: {} },
           { id: "box", en: "\\binbox\\b", approved: { "zh-CN": "邮箱" }, forbidden: { "zh-CN": ["信箱"] }, compounds: { "zh-CN": ["信箱地址"] } },
         ],
         {
@@ -393,7 +393,7 @@ describe("the termbase word is the concept's own and exceptions are per language
     expect(
       findings(
         [
-          { id: "sheet", family: "sheet", en: "\\bsheet\\b", keys: [], approved: {}, forbidden: {} },
+          { id: "sheet", family: "sheet", en: "\\bsheet\\b", keys: [], approved: { "zh-CN": "设定板" }, forbidden: {} },
         ],
         {
           "locales/en.json": JSON.stringify({ canvas: { template: { t: { prompt: "(💡 Generate the sheet first)A song" } } } }),
@@ -438,3 +438,235 @@ describe("the termbase word is the concept's own and exceptions are per language
   });
 });
 
+
+/**
+ * Runs the check over root catalogs of one or more languages.
+ * @param entries The termbase.
+ * @param catalogs Message bodies by language, English included.
+ * @returns Each finding's file and statement in lower case, so a word may be quoted as the termbase or as the text writes it.
+ */
+function lowered(entries: unknown[], catalogs: Record<string, Record<string, string>>): string[] {
+  const files = Object.fromEntries(Object.entries(catalogs).map(([language, body]) => [`locales/${language}.json`, JSON.stringify(body)]));
+  return findings(entries, files).map((one) => one.toLowerCase());
+}
+
+describe("words are whole words in Latin and Cyrillic letters (inner#2466)", () => {
+  it("finds a forbidden word standing alone, in any case, and not inside a longer word", () => {
+    expect(
+      lowered([{ id: "feature", en: "\\bfeature\\b", approved: { de: "Funktion" }, forbidden: { de: ["Rolle"] } }], {
+        en: { inside: "Feature control", alone: "Feature or role", lower: "Feature, role" },
+        de: { inside: "Funktion mit Kontrolle", alone: "Funktion oder Rolle", lower: "Funktion, rolle" },
+      }),
+    ).toEqual([
+      'locales/de.json alone reads "rolle" where the termbase says "funktion" (feature)',
+      'locales/de.json lower reads "rolle" where the termbase says "funktion" (feature)',
+    ]);
+  });
+
+  it("takes the approved word at the start of a sentence or inside a phrase, and not inside a longer word", () => {
+    expect(
+      lowered([{ id: "project", en: "\\bproject\\b", approved: { de: "Projekt", "pt-BR": "projeto" }, forbidden: {} }], {
+        en: { start: "Project deleted.", phrase: "New project, empty", lower: "project", longer: "Project name" },
+        de: { start: "Projekt gelöscht.", phrase: "Neues Projekt, leer", lower: "projekt", longer: "Projektname" },
+        "pt-BR": { start: "Projeto excluído.", phrase: "Novo projeto, vazio", lower: "PROJETO", longer: "Subprojetos" },
+      }),
+    ).toEqual(['locales/de.json longer names project without "projekt"', 'locales/pt-br.json longer names project without "projeto"']);
+  });
+
+  it("counts accented and Cyrillic letters as letters at a word's edge", () => {
+    expect(
+      lowered([{ id: "notch", en: "\\bnotch\\b", approved: { fr: "encoche" }, forbidden: { fr: ["cran"] } }], {
+        en: { inside: "Screen notch", alone: "Notch, stop" },
+        fr: { inside: "Encoche de l’écran", alone: "Encoche, cran" },
+      }),
+    ).toEqual(['locales/fr.json alone reads "cran" where the termbase says "encoche" (notch)']);
+    expect(
+      lowered([{ id: "role", en: "\\brole\\b", approved: { ru: "роль", uk: "роль" }, forbidden: { ru: ["кадр"], uk: ["кадр"] } }], {
+        en: { fine: "Role of a member", longer: "Role check", inside: "Role, crop", alone: "Role, frame" },
+        ru: { fine: "Роль участника", longer: "Контроль", inside: "Роль, кадрирование", alone: "Роль, Кадр" },
+        uk: { fine: "Роль учасника", longer: "Контроль", inside: "Роль, кадрування", alone: "Роль, Кадр" },
+      }),
+    ).toEqual(
+      ["ru", "uk"].flatMap((language) => [
+        `locales/${language}.json longer names role without "роль"`,
+        `locales/${language}.json alone reads "кадр" where the termbase says "роль" (role)`,
+      ]),
+    );
+  });
+
+  it("matches an accepted form and a compound as whole words, ignoring case", () => {
+    expect(
+      lowered(
+        [
+          {
+            id: "role",
+            en: "\\broles?\\b",
+            approved: { de: "Rolle" },
+            accepted: { de: ["Rollen"] },
+            forbidden: { de: ["Funktion"] },
+            compounds: { de: ["Funktion im Team", "Spiel"] },
+          },
+        ],
+        {
+          en: { accepted: "All roles", longer: "Role play", compound: "Role in the team", inflected: "Roles too" },
+          de: { accepted: "Alle rollen", longer: "Rollenspiel", compound: "Deine funktion im Team", inflected: "Auch Funktionen" },
+        },
+      ),
+    ).toEqual([
+      'locales/de.json longer names role without "rolle"',
+      'locales/de.json inflected names role without "rolle"',
+      `${TERMBASE} role keeps "spiel" in de, which no text it applies to uses`,
+    ]);
+  });
+
+  it("does not take another concept's longer word for this one's, whatever its case", () => {
+    expect(
+      lowered(
+        [
+          { id: "frame", en: "\\bframe\\b", approved: { ru: "кадр" }, forbidden: {} },
+          { id: "end-frame", en: "\\bend frame\\b", approved: { ru: "последний кадр" }, forbidden: {} },
+        ],
+        { en: { both: "End frame", other: "Frame rate", own: "Frame" }, ru: { both: "Последний кадр", other: "Последний кадр", own: "Кадр" } },
+      ),
+    ).toEqual(['locales/ru.json other names frame without "кадр"']);
+  });
+
+  it("ignores the difference between the dotted and the dotless I on both sides, and keeps the word whole", () => {
+    expect(
+      lowered(
+        [
+          { id: "cancel", en: "\\bcancel\\b", approved: { tr: "iptal" }, forbidden: {} },
+          { id: "light", en: "\\blight\\b", approved: { tr: "ışık" }, forbidden: { tr: ["ışın"] } },
+          { id: "image", en: "\\bimage\\b", approved: { tr: "Resim" }, accepted: { tr: ["GİRİŞ"] }, forbidden: { tr: ["zin"] }, compounds: { tr: ["kare içi"] } },
+        ],
+        {
+          en: { start: "Cancel it", capitals: "CANCEL", longer: "Cancel all", light: "LIGHT", ray: "Light, ray", image: "IMAGE", form: "Image, intro", compound: "Image, inside", edge: "Image permission" },
+          tr: { start: "İptal et", capitals: "İPTAL", longer: "İptaller", light: "IŞIK", ray: "Işık, IŞIN", image: "RESİM ve RESIM", form: "giriş", compound: "KARE İÇİ", edge: "Resim İzin" },
+        },
+      ).map((one) => one.replace(/reads "[^"]*"/, "reads a forbidden word")),
+    ).toEqual(['locales/tr.json longer names cancel without "iptal"', 'locales/tr.json ray reads a forbidden word where the termbase says "ışık" (light)']);
+  });
+
+  it("still finds a word inside running text in Arabic, Thai, Japanese and Korean", () => {
+    expect(
+      lowered(
+        [{ id: "project", en: "\\bproject\\b", approved: { ar: "مشروع", th: "โปรเจกต์", ja: "プロジェクト", ko: "프로젝트" }, forbidden: { ar: ["ملف"], th: ["โครงการ"] } }],
+        {
+          en: { fine: "Open the project", bad: "New project" },
+          ar: { fine: "افتح المشروع", bad: "الملف الجديد" },
+          th: { fine: "เปิดโปรเจกต์นี้", bad: "สร้างโครงการใหม่" },
+          ja: { fine: "このプロジェクトを開く", bad: "新規プロジェクト" },
+          ko: { fine: "프로젝트를 열기", bad: "새 프로젝트" },
+        },
+      ),
+    ).toEqual([
+      'locales/ar.json bad reads "ملف" where the termbase says "مشروع" (project)',
+      'locales/th.json bad reads "โครงการ" where the termbase says "โปรเจกต์" (project)',
+    ]);
+  });
+});
+
+describe("a word ending in a star stands for its inflected forms (inner#2466)", () => {
+  it("takes the approved word with any further letters, and not inside a longer word that starts otherwise", () => {
+    const en = { bare: "Project", genitive: "Project settings", capital: "Project is saved", prefixed: "Design a project", sub: "Project part" };
+    expect(
+      lowered([{ id: "project", en: "\\bproject\\b", approved: { ru: "проект*", uk: "проєкт*", de: "Projekt*" }, forbidden: {} }], {
+        en,
+        ru: { bare: "проект", genitive: "Настройки проекта", capital: "Проектом", prefixed: "Спроектировать", sub: "Субпроект" },
+        uk: { bare: "проєкт", genitive: "Налаштування проєкту", capital: "Проєктом", prefixed: "Спроєктувати", sub: "Субпроєкт" },
+        de: { bare: "Projekt", genitive: "Einstellungen des Projekts", capital: "PROJEKTE", prefixed: "Teilprojekt", sub: "Unterprojekte" },
+      }),
+    ).toEqual(
+      [["ru", "проект"], ["uk", "проєкт"], ["de", "projekt"]].flatMap(([language, word]) =>
+        ["prefixed", "sub"].map((key) => `locales/${language}.json ${key} names project without "${word}"`),
+      ),
+    );
+  });
+
+  it("finds a forbidden word in its inflected forms and quotes the approved word without the star", () => {
+    expect(
+      lowered([{ id: "task", en: "\\btask\\b", approved: { ru: "задач*" }, forbidden: { ru: ["заказ*"] } }], {
+        en: { inflected: "Task list", bare: "Task", fine: "Task, tell", exact: "Tasks: task" },
+        ru: { inflected: "Список заказа", bare: "Заказ", fine: "Задача: перезаказать", exact: "Задачи" },
+      }).map((one) => one.replace(/reads "[^"]*"/, "reads a forbidden word")),
+    ).toEqual([
+      'locales/ru.json inflected reads a forbidden word where the termbase says "задач" (task)',
+      'locales/ru.json bare reads a forbidden word where the termbase says "задач" (task)',
+    ]);
+  });
+
+  it("takes an accepted form and a compound with a star, and reports a compound with a star no text uses", () => {
+    expect(
+      lowered(
+        [
+          {
+            id: "layer",
+            en: "\\blayers?\\b",
+            approved: { ru: "слой" },
+            accepted: { ru: ["сло*"] },
+            forbidden: { ru: ["маск*"] },
+            compounds: { ru: ["маска слоя*", "подлож*", "плёнк*"] },
+          },
+        ],
+        {
+          en: { accepted: "Layers", compound: "Layer mask", backing: "Backing layer", inside: "Layer film", missing: "Layer" },
+          ru: { accepted: "Слоями", compound: "Маска слоя", backing: "Подложку", inside: "Слой фотоплёнки", missing: "Наслоение" },
+        },
+      ).map((one) => one.replaceAll("*", "")),
+    ).toEqual(['locales/ru.json missing names layer without "слой"', `${TERMBASE} layer keeps "плёнк" in ru, which no text it applies to uses`]);
+  });
+
+  it("keeps a starred longer word of another concept apart from this one's, and a forbidden word inside the approved phrase", () => {
+    expect(
+      lowered(
+        [
+          { id: "frame", en: "\\bframe\\b", approved: { ru: "кадр*" }, forbidden: {} },
+          { id: "end-frame", en: "\\bfinal\\b", approved: { ru: "последний кадр*" }, forbidden: { ru: ["кадр*"] } },
+        ],
+        {
+          en: { other: "Frame rate", own: "Frame", fine: "Final", bad: "Final one" },
+          ru: { other: "Последний кадр", own: "Кадра", fine: "Последний кадр", bad: "Кадром" },
+        },
+      ).map((one) => one.replace(/reads "[^"]*"/, "reads a forbidden word")),
+    ).toEqual(['locales/ru.json other names frame without "кадр"', 'locales/ru.json bad reads a forbidden word where the termbase says "последний кадр" (end-frame)']);
+  });
+
+  it("takes a star at the end of any word of a phrase", () => {
+    expect(
+      lowered([{ id: "end-frame", en: "\\bend frame\\b", approved: { ru: "конечный кадр" }, accepted: { ru: ["последн* кадр*"] }, forbidden: {} }], {
+        en: { inflected: "With the end frame", bare: "End frame", half: "End frame only", inside: "End frame off" },
+        ru: { inflected: "С последним кадром", bare: "Последний кадр", half: "Только последним", inside: "Последним закадром" },
+      }),
+    ).toEqual(["half", "inside"].map((key) => `locales/ru.json ${key} names end-frame without "конечный кадр"`));
+  });
+
+  it("ignores the dotted and dotless I in a starred word too", () => {
+    expect(
+      lowered([{ id: "cancel", en: "\\bcancel\\b", approved: { tr: "iptal*" }, forbidden: {} }], {
+        en: { plural: "Cancel all", capitals: "CANCEL", missing: "Cancel" },
+        tr: { plural: "İptaller", capitals: "İPTALİ", missing: "Kapat" },
+      }),
+    ).toEqual(['locales/tr.json missing names cancel without "iptal"']);
+  });
+});
+
+describe("the termbase names every concept in every language that ships (inner#2466)", () => {
+  it("reports each entry without an approved word in a language that has a root catalog, once, and asks none of a language without one", () => {
+    const context = fakeContext({
+      [TERMBASE]: JSON.stringify([
+        { id: "credits", en: "\\bcredits\\b", approved: { de: "Credits", "zh-CN": "积分" }, forbidden: {} },
+        { id: "save", en: "\\bsave\\b", approved: { de: "" }, forbidden: {} },
+      ]),
+      "config/models/image/models.yaml": "models: []",
+      "locales/en.json": JSON.stringify({ a: "Credits", b: "Save", c: "Save it" }),
+      "locales/de.json": JSON.stringify({ a: "Credits", b: "Speichern", c: "Speichern" }),
+      "locales/zh-CN.json": JSON.stringify({ a: "积分", b: "保存", c: "保存" }),
+      "locales/model-catalog/fr.json": JSON.stringify({ values: { High: "Élevé" } }),
+    });
+    const found = translatedCatalogUsesTheTermbase.run(context).map(({ file, message }) => [file, /\b(?:credits|save)\b/.exec(message)?.[0], /(?<![\w-])(?:de|fr|ja|zh-CN)(?![\w-])/.exec(message)?.[0]]);
+    expect(found.sort()).toEqual([
+      [TERMBASE, "save", "de"],
+      [TERMBASE, "save", "zh-CN"],
+    ]);
+  });
+});

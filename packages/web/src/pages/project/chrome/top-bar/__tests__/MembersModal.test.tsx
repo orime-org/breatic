@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLocale } from '@breatic/shared';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -42,6 +43,9 @@ import type { Member } from '@web/data/api/members';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { toast } from '@web/lib/toast';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 /**
  * Render the modal inside a fresh QueryClientProvider. The modal invalidates
@@ -170,6 +174,29 @@ describe('MembersModal', () => {
     expect(
       screen.getByTestId('members-modal-remove-confirm-action'),
     ).toBeInTheDocument();
+  });
+
+  it('reads a name in its own direction, and sets it apart in the question about removing (inner#2466)', async () => {
+    const user = userEvent.setup();
+    act(() => {
+      useUIStore.getState().setActiveOverlayId('members-modal');
+    });
+    renderModal(
+      <MembersModal projectId='p1' members={[REAL_MEMBERS[0]!, { ...REAL_MEMBERS[1]!, name: 'ليلى' }]} currentUserId='u-a' />,
+    );
+    expect.soft(ownDirection(screen.getByTestId('members-modal'), 'ليلى')).toEqual({ dir: 'auto', from: 'ليلى' });
+    await user.click(screen.getByTestId('members-modal-remove-u-b'));
+    const confirm = screen.getByTestId('members-modal-remove-confirm');
+    expect(confirm).toHaveTextContent('ليلى will lose access to this project. This cannot be undone.');
+    expect(setApart(confirm)).toEqual(['ليلى']);
+  });
+
+  it('cuts a long name and address at their end (inner#2466)', () => {
+    act(() => {
+      useUIStore.getState().setActiveOverlayId('members-modal');
+    });
+    renderModal(<MembersModal projectId='p1' members={REAL_MEMBERS} />);
+    for (const words of ['Real Editor', 'b@e.com']) expectCutAtItsEnd(screen.getByText(words));
   });
 
   it('owner row has Owner label, non-owner rows have role select', () => {
@@ -346,6 +373,40 @@ describe('MembersModal waiting buttons', () => {
       }
     });
   }
+});
+
+describe('the person in the transfer list (inner#2466)', () => {
+  /**
+   * Open the list.
+   * @param members - The project's members.
+   * @returns Real Editor in it.
+   */
+  async function person(members = REAL_MEMBERS): Promise<HTMLElement> {
+    vi.mocked(projectsApi.liveTransfer).mockReset().mockResolvedValue(null);
+    vi.mocked(membersApi.transferCandidates).mockReset().mockResolvedValue([{ userId: 'u-b', role: 'editor' }, { userId: 'u-c', role: 'editor' }]);
+    act(() => useUIStore.getState().setActiveOverlayId('members-modal'));
+    const user = userEvent.setup();
+    renderModal(<MembersModal projectId='p1' members={members} currentUserId='u-a' currentUserRole='owner' />);
+    await user.click(await screen.findByTestId('members-modal-transfer-open'));
+    await user.click(await screen.findByTestId('members-modal-transfer-select'));
+    return screen.findByRole('option', { name: /Real Editor/ });
+  }
+
+  it('keeps the name and the e-mail in one piece each in Arabic', async () => {
+    setLocale('ar');
+    expect(pulledApart(await person(), ['Real Editor', 'b@e.com'])).toEqual([]);
+  });
+
+  it('reads as a plain line in English', async () => {
+    expect((await person()).textContent).toBe('Real Editor · b@e.com');
+  });
+
+  it('is found by typing the start of the name in Arabic', async () => {
+    setLocale('ar');
+    const first = await person([{ id: 'u-c', userId: 'u-c', name: 'Nadia', email: 'c@e.com', role: 'editor' }, ...REAL_MEMBERS]);
+    await userEvent.keyboard('re');
+    await waitFor(() => expect(first).toHaveFocus());
+  });
 });
 
 // #1580: the offer is kept current by the Project page's live updates only while the dialog is open, so each time it

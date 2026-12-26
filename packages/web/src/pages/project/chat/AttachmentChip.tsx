@@ -83,7 +83,7 @@ function AttachmentChipInner({
       ) : (
         <AttachmentKindIcon type={type} />
       )}
-      <span className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
+      <span dir='auto' className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
       {status === 'failed' && failure ? (
         <span className='shrink-0'>{t('chat.composer.attachmentFailed', { reason: failure })}</span>
       ) : null}
@@ -98,7 +98,7 @@ function AttachmentChipInner({
       {annotation === null ? (
         <span className='inline-flex min-w-0 items-center gap-1'>{content}</span>
       ) : (
-        <OpenAnnotationButton className={`inline-flex h-full min-w-0 items-center gap-1 rounded-chrome pl-2 ${onRemove ? '' : 'pr-2'}`} request={annotation}>{content}</OpenAnnotationButton>
+        <OpenAnnotationButton className={`inline-flex h-full min-w-0 items-center gap-1 rounded-chrome ps-2 ${onRemove ? '' : 'pe-2'}`} request={annotation}>{content}</OpenAnnotationButton>
       )}
     </AttachmentHover>
   );
@@ -109,8 +109,8 @@ function AttachmentChipInner({
       data-status={status}
       data-testid={testId}
       // An annotation's whole card is its open button, so the padding sits inside the button.
-      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border text-xs ${annotation === null ? 'pl-2' : ''} ${
-        onRemove ? 'pr-1' : annotation === null ? 'pr-2' : ''
+      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border text-xs ${annotation === null ? 'ps-2' : ''} ${
+        onRemove ? 'pe-1' : annotation === null ? 'pe-2' : ''
       } ${
         status === 'failed'
           ? 'border-status-error-border bg-status-error-bg text-foreground'
@@ -236,7 +236,7 @@ function NodeRows({ rows, more }: { rows: PreviewRow[]; more: number }): React.J
                 <Icon className='h-3.5 w-3.5' aria-hidden='true' />
               </span>
             )}
-            <span className='truncate text-xs text-popover-foreground'>{row.name}</span>
+            <span dir='auto' className='truncate text-xs text-popover-foreground'>{row.name}</span>
           </div>
         );
       })}

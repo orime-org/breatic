@@ -151,7 +151,7 @@ export function BellMenu(): React.JSX.Element {
           <Bell className='h-[18px] w-[18px]' />
           {count > 0 ? (
             <span
-              className='absolute right-1 top-1 h-2 w-2 rounded-full bg-status-error'
+              className='absolute inset-e-1 top-1 h-2 w-2 rounded-full bg-status-error'
               data-testid='bell-unread-dot'
             />
           ) : null}
@@ -162,14 +162,15 @@ export function BellMenu(): React.JSX.Element {
       <PopoverContent
         align='end'
         collisionPadding={8}
-        className='grid max-h-[var(--radix-popover-content-available-height)] w-80 grid-rows-[auto_minmax(0,1fr)] p-1'
+        className='grid max-h-[var(--radix-popover-content-available-height)] w-80 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] p-1'
         data-testid='bell-popover'
       >
-        <div className='flex items-center justify-between px-2 pb-1 pt-2'>
+        {/* The buttons take a line of their own where a language's words do not fit one. */}
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-1 pt-2'>
           <span className='text-2xs font-medium uppercase tracking-wide text-muted-foreground'>
             {t('notifications.title')}
           </span>
-          <span className='flex items-center gap-2'>
+          <span className='ms-auto flex items-center gap-2'>
             {hasNewsRow ? (
               <Button
                 variant='outline'
@@ -292,13 +293,13 @@ function NotificationItem({
             {headline}
           </span>
           {subtitle ? (
-            <span className='truncate text-xs text-muted-foreground'>
+            <span dir='auto' className='truncate text-xs text-muted-foreground'>
               {subtitle}
             </span>
           ) : null}
         </div>
       </div>
-      <div className='flex items-center justify-between gap-2 pl-11'>
+      <div className='flex items-center justify-between gap-2 ps-11'>
         <span className='text-2xs text-muted-foreground'>
           {isDecidable && notification.expiresAt
             ? expiresInLabel(notification.expiresAt, t)

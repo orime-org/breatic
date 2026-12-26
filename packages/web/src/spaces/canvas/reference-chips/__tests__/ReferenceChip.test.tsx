@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ReferenceChip } from '@web/spaces/canvas/reference-chips/ReferenceChip';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('ReferenceChip', () => {
   it('renders the label and the modality attribute', () => {
@@ -13,6 +14,11 @@ describe('ReferenceChip', () => {
     const chip = screen.getByTestId('reference-chip');
     expect(chip).toHaveTextContent('cover.jpg');
     expect(chip.getAttribute('data-modality')).toBe('image');
+  });
+
+  it('cuts the label at the end of its own words (inner#2466)', () => {
+    render(<ReferenceChip modality='image' label='cover.jpg' />);
+    expect(ownDirection(screen.getByTestId('reference-chip'), 'cover.jpg')).toEqual({ dir: 'auto', from: 'cover.jpg' });
   });
 
   it('omits the remove button when no onRemove is given', () => {

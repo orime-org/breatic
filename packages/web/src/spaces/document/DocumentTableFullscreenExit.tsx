@@ -3,7 +3,7 @@
 
 /**
  * The way out of a table open full screen (#1427 §5.1): one button at
- * the top right of the window, named on hover.
+ * the top end corner of the window, named on hover.
  */
 
 import * as React from 'react';
@@ -44,7 +44,7 @@ export const DocumentTableFullscreenExit = React.memo(function DocumentTableFull
           size='icon'
           aria-label={label}
           data-testid='doc-table-fullscreen-exit'
-          className='absolute right-4 top-4 z-30'
+          className='absolute inset-e-4 top-4 z-30'
           onClick={exit}
         >
           <Minimize2 className='h-4 w-4' />

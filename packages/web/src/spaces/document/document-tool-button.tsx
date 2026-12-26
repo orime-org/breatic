@@ -109,7 +109,7 @@ export function HoverName({ name, children }: { name: string; children: React.Re
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent portal>{name}</TooltipContent>
+      <TooltipContent portal>{name}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

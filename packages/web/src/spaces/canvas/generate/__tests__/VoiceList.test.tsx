@@ -176,6 +176,22 @@ describe('the voice list list (#1960 A2)', () => {
     expect(screen.getByTestId('generate-voice-option-beta')).toBeInTheDocument();
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each voice\'s name in its own direction (inner#2466)', () => {
+    open();
+    for (const name of [ALPHA.name, BETA.name]) expect(screen.getByText(name).closest('.truncate'), name).toHaveAttribute('dir', 'auto');
+  });
+
+  // A button centres its text: a line as wide as the row put a short name in the middle of it.
+  it('starts a voice\'s name and description at the row\'s start, only as wide as their words (inner#2466)', () => {
+    open({ list: state({ voices: [{ ...ALPHA, description: 'Warm British narrator' }] }) });
+    for (const words of [ALPHA.name, 'Warm British narrator']) {
+      const line = screen.getByText(words).closest('.truncate');
+      expect.soft(line, words).toHaveClass('max-w-full');
+      expect.soft(line, words).not.toHaveClass('w-full');
+    }
+  });
+
   it('keeps showing voices whose names do not match what was typed', () => {
     // Searching happens upstream. cmdk's own filtering would hide these, and
     // the picker would claim no matches over the page the server just sent.

@@ -186,7 +186,7 @@ describe("users.locale", () => {
     const userId = await insertUser();
     await sql`UPDATE users SET locale = 'ja' WHERE id = ${userId}`;
 
-    for (const bad of ["fr", "zh", "", 5, null]) {
+    for (const bad of ["nl", "zh", "", 5, null]) {
       const res = await patchLocale(userId, bad);
       expect(res.status, `locale ${JSON.stringify(bad)}`).toBe(422);
     }

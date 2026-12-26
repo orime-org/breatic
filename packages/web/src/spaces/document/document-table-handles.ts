@@ -11,7 +11,7 @@
  * handle's menu is open or its drag runs — read off the layout table's DOM:
  * the frame (`[data-node-type="docTable"]`), its `<tbody>`, a `<td>` or
  * `<th>` and its row. At a table's height off its cells — the gutter out to
- * where the table's own strip stands, the room right of the table — the state
+ * where the table's own strip stands, the room after the table — the state
  * names the table and no cell: the table's strip shows whenever the table is
  * hovered, as a body block's does (inner#1619 T13, user 2026-10-21), and the
  * row and column handles only over a cell, its padding included. A press in a
@@ -23,8 +23,9 @@ import { createExtension, createStore, type BlockNoteEditor } from '@blocknote/c
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { SCROLL_VIEWPORT } from '@web/spaces/document/document-body-autoscroll';
-import { tableStripLeft } from '@web/spaces/document/document-strip-alignment';
+import { STRIP_SIZE, tableStripLeft } from '@web/spaces/document/document-strip-alignment';
 import { cellDepthOf, DOC_TABLE } from '@web/spaces/document/document-table-nodes';
 
 /** The cell the handles stand on, and the boxes they are placed by. */
@@ -171,19 +172,22 @@ class TableHoverView {
 
   /**
    * The table at the pointer's height, off its cells: from where the table's
-   * own strip stands out to the frame's right edge, the body's.
+   * own strip stands out to the frame's far edge, the body's.
    * @param event - The move.
    * @returns The table's frame, or null when no table is there.
    */
   private tableAt(event: MouseEvent): Element | null {
     const left = tableStripLeft(this.view.dom);
-    if (left === undefined || event.clientX < left) return null;
+    if (left === undefined) return null;
+    const rtl = runsRightToLeft(this.view.dom);
+    const x = alongReading(event.clientX, rtl);
+    if (x < readingExtent({ left, right: left + STRIP_SIZE }, rtl).start) return null;
     for (const frame of this.view.dom.querySelectorAll(FRAME)) {
       const body = frame.querySelector('tbody');
       if (body === null) continue;
       const box = body.getBoundingClientRect();
       if (event.clientY < box.top || event.clientY > box.bottom) continue;
-      if (event.clientX <= frame.getBoundingClientRect().right) return frame;
+      if (x <= readingExtent(frame.getBoundingClientRect(), rtl).end) return frame;
     }
     return null;
   }

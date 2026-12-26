@@ -22,6 +22,7 @@ import { expandTemplate } from '@shared/canvas/template-expansion.js';
 import { GENERATION_TEMPLATES } from '@shared/canvas/generation-templates.js';
 import { templateStyleKey } from '@shared/canvas/template-styles.js';
 import { EVERY_LOCALE_KEYS, getLocale, mergeLocaleMessages, resetLocales, setLocale, setLocaleMessages, t } from '@shared/i18n/index.js';
+import { INTERFACE_LOCALE_CODES } from '@shared/i18n/interface-locales.js';
 
 /** A style identity, as the matcher returns it. */
 interface StyleIdentity {
@@ -40,7 +41,7 @@ interface Placed {
 /** The matcher under test, read off the shared entry so a missing export fails as "not a function". */
 const matchTemplateStyle = (shared as unknown as { matchTemplateStyle: (text: string, placed?: Placed) => StyleIdentity | null }).matchTemplateStyle;
 
-const LOCALES = ['en', 'ja', 'ko', 'zh-CN', 'zh-TW'] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 const LOCALES_DIR = resolve(import.meta.dirname, '../../../../../locales');
 
 /**

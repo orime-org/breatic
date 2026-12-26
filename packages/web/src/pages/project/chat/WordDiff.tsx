@@ -65,7 +65,7 @@ export const WordDiff = React.memo(function WordDiff({ before, after, testIdPref
   // Compared once per pair of texts: a comparison may take up to DIFF_TIMEOUT_MS on the page's thread.
   const changes = React.useMemo(() => wordChanges(before, after), [before, after]);
   return (
-    <div className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
+    <div dir='auto' className='[unicode-bidi:plaintext] whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
       {changes.map((part, i) =>
         part.removed ? (
           <Marked key={i} value={part.value}>

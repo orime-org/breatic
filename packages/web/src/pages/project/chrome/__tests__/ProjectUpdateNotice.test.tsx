@@ -4,9 +4,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { OFFICIAL_HOME_URL } from '@web/lib/official-home';
-import { getLocale, setLocale } from '@breatic/shared';
+import { changelogUrl, OFFICIAL_HOME_URL } from '@web/lib/official-home';
+import { setLocale } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { ProjectUpdateNotice } from '../ProjectUpdateNotice';
 
@@ -75,10 +76,11 @@ describe('Project update notice', () => {
 
   it('updates an open notice link when the language changes without losing the target', () => {
     renderNotice();
-    for (const [locale, label] of [['zh-CN', '更新记录'], ['zh-TW', '更新記錄'], ['ja', '更新履歴'], ['ko', '업데이트 내역'], ['en', 'Changelog']]) {
-      act(() => setLocale(locale!));
-      const prefix = getLocale() === 'en' ? '' : `${getLocale()}/`;
-      expect(screen.getByRole('link', { name: label! })).toHaveAttribute('href', `${OFFICIAL_HOME_URL}${prefix}changelog/v0.0.36/`);
+    // English last, so every step changes the language.
+    for (const [locale, catalog] of LOCALE_CATALOGS.toReversed()) {
+      act(() => setLocale(locale));
+      const label = String(readPath(catalog, 'project.update.changelog'));
+      expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', changelogUrl(locale, '0.0.36'));
       expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     }
     expect(release.dismiss).not.toHaveBeenCalled();

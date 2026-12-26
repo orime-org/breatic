@@ -34,8 +34,8 @@ interface NodeResolutionBadgeProps {
 }
 
 /**
- * The pixel-resolution badge floated above a media node's top-right corner,
- * mirroring the `NodeHeader` name (top-left): same `text-xs` size and the
+ * The pixel-resolution badge floated above a media node's end corner,
+ * mirroring the `NodeHeader` name at the start corner: same `text-xs` size and the
  * same selected/muted foreground tokens, so both read as one label pair. Pure
  * presentational — the anchoring + zoom counter-scale live in the parent frame
  * (mirroring how the name header's anchor lives in `ContentNodeFrame`).
@@ -52,6 +52,7 @@ export function NodeResolutionBadge({
 }: NodeResolutionBadgeProps): React.JSX.Element {
   return (
     <div
+      dir='ltr'
       data-testid='node-resolution-badge'
       className={cn(
         // `whitespace-nowrap` keeps `1920×1080` on one line, so it leaves the name's line whole when it does not fit there.

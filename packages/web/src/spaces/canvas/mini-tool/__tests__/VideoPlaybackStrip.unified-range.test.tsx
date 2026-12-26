@@ -9,7 +9,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PlaybackStrip } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { setLocale, t } from '@breatic/shared';
+import { PlaybackStrip, secondsLabel } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 /** The track's on-screen width in the cases; jsdom lays nothing out, so the track is given this box. */
 const TRACK_WIDTH = 200;
@@ -72,6 +77,46 @@ describe('PlaybackStrip range thumbs', () => {
     fireEvent.pointerUp(window, { clientX: 40, pointerId: 1 });
     expect(onSeek).not.toHaveBeenCalled();
     expect(onRangeChange).not.toHaveBeenCalled();
+  });
+});
+
+// The strip sits in panels that run with the interface, and its span, head and dimmed ends are placed from the left.
+describe('PlaybackStrip on a right-to-left page', () => {
+  it('runs time from the left: the span with its thumbs, the marks above it and the times under it', () => {
+    turnPageRightToLeft();
+    const { rerender } = render(<PlaybackStrip background={null} duration={10} presentedTime={0} range={{ start: 2, end: 6 }} onRangeChange={vi.fn()} marks={<span data-testid='mark' />} />, { wrapper: RightToLeftRoot });
+    const span = { ...sliderRuns(screen.getByTestId('video-playback-track')), marks: directionAt(screen.getByTestId('mark')) };
+    rerender(<PlaybackStrip background={null} duration={10} presentedTime={0} />);
+    expect({ ...span, times: directionAt(screen.getByTestId('video-playback-times')) }).toEqual({ dir: 'ltr', from: 'left', marks: 'ltr', times: 'ltr' });
+  });
+
+  it('keeps the time after an Arabic word together with its unit (inner#2466)', () => {
+    setLocale('ar');
+    const { rerender } = render(<PlaybackStrip background={null} duration={10} presentedTime={1.25} />);
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · \u20681.25 ث\u2069`);
+    rerender(<PlaybackStrip background={null} duration={10} presentedTime={1.25} range={{ start: 2, end: 6 }} rangeLabel='المدة' />);
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent('المدة · \u20684.00 ث\u2069');
+  });
+});
+
+describe('the strip\'s times in the interface language (inner#2466)', () => {
+  it.each([['en', '1.50 s', '0.00 s'], ['de', '1,50\u00a0s', '0,00\u00a0s']])('writes two decimals as %s does', (locale, time, start) => {
+    setLocale(locale);
+    expect([secondsLabel(1.5), secondsLabel(-0.001), secondsLabel(0)]).toEqual([time, start, start]);
+    render(<PlaybackStrip background={null} duration={10} presentedTime={1.5} />);
+    expect(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · ${time.replace('\u00a0', ' ')}`);
+  });
+
+  it.each([
+    ['en', '1.50 s', '4 s'],
+    ['zh-CN', '1.50 秒', '4 秒'],
+    ['ru', '1,50\u00a0с', '4\u00a0с'],
+    ['ar', '\u20681.50 ث\u2069', '4 ث'],
+  ])('writes the unit %s uses, on a time and on the range\'s length', (locale, time, length) => {
+    setLocale(locale);
+    expect.soft(secondsLabel(1.5)).toBe(time);
+    mountStrip();
+    expect.soft(screen.getByTestId('video-range-length').textContent?.replace(/[\u2068\u2069]/g, '')).toBe(length);
   });
 });
 

@@ -9,6 +9,8 @@
 
 import type { FrameRate } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
+
 /** The grid facts the browser reads: fps and frame count (P.display). */
 export interface BrowserFrameGrid { fps: FrameRate; frameCount: number }
 
@@ -69,7 +71,7 @@ export function gridSeconds(grid: Pick<BrowserFrameGrid, 'fps'>, index: number):
  * @throws {never} Never.
  */
 export function hundredths(seconds: number, round: (value: number) => number): string {
-  return (round(seconds * 100 + (round === Math.ceil ? -1e-9 : 1e-9)) / 100).toFixed(2);
+  return formatDecimal(round(seconds * 100 + (round === Math.ceil ? -1e-9 : 1e-9)) / 100, 2, 2);
 }
 
 /**

@@ -19,6 +19,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
+import { valuesLine } from '@web/lib/values-line';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 
 /** Attr key on a reference-mention node marking a mention of an optional template input. */
@@ -96,7 +97,7 @@ export const OptionalParagraphs = Extension.create<OptionalParagraphsOptions>({
                   // The words stay readable in the muted text colour; the chip fades the
                   // way a chip of a kind the mode cannot use does.
                   class: 'text-muted-foreground [&_.reference-mention]:opacity-40 [&_.reference-mention]:grayscale',
-                  [HELD_BACK_ATTR]: held.map((row) => row.sourceNodeName).join(', '),
+                  [HELD_BACK_ATTR]: valuesLine(held.map((row) => row.sourceNodeName)),
                 }),
               );
             });

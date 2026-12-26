@@ -51,6 +51,15 @@ describe('StripNoteTab', () => {
     expect(screen.getByTestId('tab').querySelector('span')).toHaveClass('bg-muted-foreground');
   });
 
+  it('clamps the note\'s words in their own direction (inner#2466)', async () => {
+    tab();
+    await userEvent.setup().hover(screen.getByTestId('tab'));
+    await screen.findByRole('tooltip');
+    const clamped = document.querySelector('.line-clamp-3');
+    expect(clamped).toHaveTextContent('Fix the logo');
+    expect(clamped).toHaveAttribute('dir', 'auto');
+  });
+
   it('names its note on hover and picks it on a press', async () => {
     const user = userEvent.setup();
     const onPick = tab();

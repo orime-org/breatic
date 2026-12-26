@@ -35,6 +35,7 @@ import {
   sharedDoc,
   type HarnessEditor,
 } from './bubble-bar-harness';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const HREF = 'https://a.example/docs';
 
@@ -208,6 +209,13 @@ describe('which state a press opens', () => {
     expect(screen.getByTestId('doc-link-edit')).toBeInTheDocument();
     expect(screen.getByTestId('doc-link-remove')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-link-input')).not.toBeInTheDocument();
+  });
+
+  it('cuts a long address at its end (inner#2466)', async () => {
+    const editor = mount(ONE_LINK);
+    await openPopoverOver(editor, 3, 11);
+
+    expectCutAtItsEnd(screen.getByTestId('doc-link-url'));
   });
 
   it('makes the address in the view state the thing you open', async () => {

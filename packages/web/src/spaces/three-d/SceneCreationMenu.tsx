@@ -120,7 +120,7 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
   const showControls = React.useCallback((): void => setControlsOpen(true), [setControlsOpen]);
   React.useEffect(() => () => { setAddOpen(false); setAiOpen(false); setControlsOpen(false); }, [setAddOpen, setAiOpen, setControlsOpen]);
   return <>
-    <nav className='absolute left-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm' data-testid='scene-left-menu'>
+    <nav className='absolute inset-s-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm' data-testid='scene-left-menu'>
       {readOnlyRole ? <SceneIconButton label={t('spaces.threeD.add')} rail active aria-disabled className='opacity-50' onClick={sayReadOnly}>{icons.add}</SceneIconButton>
         : <DropdownMenu modal={false} open={addOpen} onOpenChange={setAddOpen}><DropdownMenuTrigger asChild><SceneIconButton label={t('spaces.threeD.add')} rail active disabled={!canEdit}>{icons.add}</SceneIconButton></DropdownMenuTrigger>
           <DropdownMenuContent side='right' align='start'><DropdownMenuItem onSelect={() => onAdd('box')}><Box />{t('spaces.threeD.addBox')}</DropdownMenuItem><DropdownMenuItem onSelect={() => onAdd('figure')}><Accessibility />{t('spaces.threeD.addFigure')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}

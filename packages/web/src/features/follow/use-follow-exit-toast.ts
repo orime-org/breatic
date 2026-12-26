@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useFollowStore } from '@web/stores/follow';
 
@@ -27,8 +28,8 @@ export function useFollowExitToast(): void {
     else if (stopped.reason === 'space') toast.info(t('members.follow.stoppedSpace'));
     else if (stopped.reason === 'leaderFollows') {
       toast.info(stopped.other === 'you'
-        ? t('members.follow.stoppedLeaderFollowsYou', { name: stopped.name })
-        : t('members.follow.stoppedLeaderFollows', { name: stopped.name, other: stopped.other.name }));
-    } else if (stopped.reason === 'offline') toast.warning(t('members.follow.stoppedOffline', { name: stopped.name }));
+        ? withNames(t, 'members.follow.stoppedLeaderFollowsYou', { name: stopped.name })
+        : withNames(t, 'members.follow.stoppedLeaderFollows', { name: stopped.name, other: stopped.other.name }));
+    } else if (stopped.reason === 'offline') toast.warning(withNames(t, 'members.follow.stoppedOffline', { name: stopped.name }));
   }, [stopped, t]);
 }

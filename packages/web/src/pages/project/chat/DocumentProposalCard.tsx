@@ -7,6 +7,7 @@ import { useParams } from 'react-router-dom';
 import { hasWords, type DocumentProposal } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { withNames } from '@web/lib/slotted-text';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { docName } from '@web/data/yjs/manager';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -54,6 +55,9 @@ const APPLIED_KEY: Readonly<Record<PressKind, string>> = {
   insert: 'chat.documentProposal.appliedInsert',
 };
 
+
+/** Words quoted from the document: the rule stands where their own direction starts them. */
+const QUOTE = 'line-clamp-2 border-s border-border ps-2 text-xs text-muted-foreground'; // direction:allow -- the rule belongs to the quoted words
 
 /** A rewrite's or an insert's body, read once with the document's schema. */
 interface ReadBody {
@@ -151,7 +155,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
 
   // A setting card is added like an insert, after a block or at the end.
   const adds = proposal.kind === 'insert' || proposal.kind === 'card';
-  const where = t(adds ? 'chat.documentProposal.whereInsert' : 'chat.documentProposal.where', {
+  const where = withNames(t, adds ? 'chat.documentProposal.whereInsert' : 'chat.documentProposal.where', {
     name: proposal.spaceName,
   });
   const place =
@@ -174,19 +178,17 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
       data-state={state}
       className='mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5'
     >
-      <div className='text-sm font-semibold text-foreground'>{proposal.title}</div>
+      <div className='text-sm font-semibold text-foreground'><bdi>{proposal.title}</bdi></div>
       <div data-testid='document-proposal-where' className='text-xs text-muted-foreground'>
-        {place === '' ? where : `${where} · ${place}`}
+        {where}
+        {place === '' ? null : <> · <bdi>{place}</bdi></>}
       </div>
       {proposal.kind === 'comment' ? (
         <>
-          <div
-            data-testid='document-proposal-quote'
-            className='line-clamp-2 border-l border-border pl-2 text-xs text-muted-foreground'
-          >
+          <div data-testid='document-proposal-quote' dir='auto' className={QUOTE}>
             {proposal.quote}
           </div>
-          <div className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
+          <div dir='auto' className='[unicode-bidi:plaintext] whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
             {proposal.body}
           </div>
         </>
@@ -204,10 +206,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           <div data-testid='document-proposal-anchor-label' className='text-xs text-muted-foreground'>
             {t('chat.documentProposal.insertAfter')}
           </div>
-          <div
-            data-testid='document-proposal-anchor'
-            className='line-clamp-2 border-l border-border pl-2 text-xs text-muted-foreground'
-          >
+          <div data-testid='document-proposal-anchor' dir='auto' className={QUOTE}>
             {hasWords(proposal.original)
               ? proposal.original
               : t(BLOCK_NAME_KEY[proposal.blockType ?? ''] ?? 'spaces.document.commands.paragraph')}

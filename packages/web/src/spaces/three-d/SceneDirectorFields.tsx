@@ -8,6 +8,7 @@ import {
   SCENE_FOCAL_LENGTH_MAX, SCENE_FOCAL_LENGTH_MIN, SCENE_LIGHT_INTENSITY, SCENE_SPOT_ANGLE_DEFAULT, SCENE_SPOT_ANGLE_MAX,
   SCENE_SPOT_ANGLE_MIN, VIEWFINDER_RATIOS, isSceneCamera, isSceneLight, type SceneObject,
 } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -19,6 +20,8 @@ import type { SceneSession } from '@web/data/yjs/scene-session';
 import { useTranslation } from '@web/i18n/use-translation';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import { useEditRightLost } from '@web/lib/edit-right';
+import { parseDecimal } from '@web/lib/parse-decimal';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import type { SceneField, SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
 import { keepOnSpaceTab } from '@web/spaces/three-d/SceneRightPanel';
 import { takeStepKey } from '@web/spaces/three-d/slider-step-key';
@@ -194,8 +197,15 @@ export const SceneColorField = React.memo(function SceneColorField({ value, disa
       // there it opens next to the swatch.
       const trigger = swatch.current;
       const panel = trigger?.closest<HTMLElement>('[data-testid="scene-right-panel"]') ?? null;
-      const inset = trigger && panel ? trigger.getBoundingClientRect().left - panel.getBoundingClientRect().left : 0;
-      const room = panel && outlet ? panel.getBoundingClientRect().left - outlet.getBoundingClientRect().left : 0;
+      const rtl = trigger !== null && runsRightToLeft(trigger);
+      /**
+       * Where an element's side next to the scene is, along the way the picker opens.
+       * @param element - The element.
+       * @returns The distance.
+       */
+      const edge = (element: HTMLElement): number => (rtl ? -element.getBoundingClientRect().right : element.getBoundingClientRect().left);
+      const inset = trigger && panel ? edge(trigger) - edge(panel) : 0;
+      const room = panel && outlet ? edge(panel) - edge(outlet) : 0;
       setSideOffset(room >= PICKER_WIDTH + PICKER_GAP ? inset + PICKER_GAP : PICKER_GAP);
       return;
     }
@@ -266,9 +276,9 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
     const next = text.trim();
     return next === '' || session.execute({ type: 'patch', patches: [{ id: object.id, name: next }] }).ok;
   }, [session, object.id]);
-  const commitFocal = React.useCallback((text: string): boolean => {
-    const value = Number(text);
-    if (text.trim() === '' || !Number.isFinite(value)) return false;
+  const commitFocal = React.useCallback((text: string, locale: string): boolean => {
+    const value = parseDecimal(text, locale);
+    if (value === null || !Number.isFinite(value)) return false;
     return session.execute({ type: 'patch', patches: [{ id: object.id, focalLength: Math.min(SCENE_FOCAL_LENGTH_MAX, Math.max(SCENE_FOCAL_LENGTH_MIN, value)) }] }).ok;
   }, [session, object.id]);
   const toggleLock = React.useCallback((locked: boolean): void => { session.execute({ type: 'lock', ids: [object.id], locked }); }, [session, object.id]);
@@ -290,12 +300,12 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
           onValueChange={(next) => { if (next !== CUSTOM) patch({ focalLength: Number(next) }); }}>
           <SelectTrigger aria-labelledby={`${ids}-focal`} className='h-[var(--btn-inline)] w-auto min-w-20 gap-2 px-2 text-xs'><SelectValue /></SelectTrigger>
           <SelectContent>
-            {FOCAL_PRESETS.map((value) => <SelectItem key={value} value={String(value)}>{`${value} mm`}</SelectItem>)}
+            {FOCAL_PRESETS.map((value) => <SelectItem key={value} value={String(value)}><bdi>{`${value} mm`}</bdi></SelectItem>)}
             <SelectItem value={CUSTOM}>{t('spaces.threeD.director.customFocal')}</SelectItem>
           </SelectContent>
         </Select>
         <div className='w-16'>
-          <Field key={`${object.id}:focal`} label='mm' numeric value={String(Number(object.focalLength.toFixed(1)))} disabled={disabled} spaceId={spaceId}
+          <Field key={`${object.id}:focal`} label='mm' numeric value={formatDecimal(object.focalLength, 1)} disabled={disabled} spaceId={spaceId}
             draftKey={`${object.id}:focal`} draft={fieldDrafts.get(`${object.id}:focal`)} onFieldDraftChange={onFieldDraftChange} onCommit={commitFocal} />
         </div>
       </Row>
@@ -323,7 +333,7 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
     <Row label={t('spaces.threeD.intensity')} labelId={`${ids}-intensity`}>
       <Slider aria-labelledby={`${ids}-intensity`} className='w-28' min={0} max={max} step={step} value={[object.intensity]} disabled={disabled}
         onValueChange={([value]) => { if (value !== undefined) continuous.preview({ intensity: value }); }} onPointerDown={continuous.begin} onKeyDown={continuous.stepKey} onPointerUp={continuous.commit} />
-      <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>{Number(object.intensity.toFixed(1))}</span>
+      <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{formatDecimal(object.intensity, 1)}</span>
     </Row>
     {/* The director's light row carries the shadow switch itself. */}
     {compact ? null : <Row label={t('spaces.threeD.castShadow')} labelId={`${ids}-shadow`}>
@@ -332,7 +342,7 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
     {object.model.type === 'spot' ? <Row label={t('spaces.threeD.angle')} labelId={`${ids}-angle`}>
       <Slider aria-labelledby={`${ids}-angle`} className='w-28' min={SCENE_SPOT_ANGLE_MIN} max={SCENE_SPOT_ANGLE_MAX} step={1} value={[object.angle ?? SCENE_SPOT_ANGLE_DEFAULT]}
         disabled={disabled} onValueChange={([value]) => { if (value !== undefined) continuous.preview({ angle: value }); }} onPointerDown={continuous.begin} onKeyDown={continuous.stepKey} onPointerUp={continuous.commit} />
-      <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>{`${Math.round(object.angle ?? SCENE_SPOT_ANGLE_DEFAULT)}°`}</span>
+      <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{`${Math.round(object.angle ?? SCENE_SPOT_ANGLE_DEFAULT)}°`}</span>
     </Row> : null}
     {lock}
   </div>;

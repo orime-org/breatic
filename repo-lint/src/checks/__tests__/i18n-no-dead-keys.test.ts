@@ -382,7 +382,7 @@ describe("i18n-no-dead-keys", () => {
   });
 
   it("sees a key whose segment starts with a digit", () => {
-    // `canvas.nodePlaceholder.3d` is in all five catalogs and was invisible
+    // `canvas.nodePlaceholder.3d` is in every catalog and was invisible
     // here: every segment had to begin with a letter, so a plain call
     // naming it counted as no use at all and the key read as dead. The one
     // file that does read it builds the id by interpolation, which is why

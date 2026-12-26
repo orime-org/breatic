@@ -16,6 +16,12 @@ Tokens live in `packages/web/src/theme/tokens.css`. `:root` holds the neutral ra
 - **Stock `shadow`, `shadow-sm` and `shadow-md` are redefined with `@utility` near the end of `tokens.css`, because Tailwind 4's built-ins ignore `@theme --shadow-*`.** A new shadow token needs its own `@utility` block or the class keeps Tailwind's hard-coded value.
 - **A bare `border` has no token colour in Tailwind 4; always pair it with `border-border` or another border token.** Without it the border is drawn in `currentColor`.
 
+## Sides of a line
+
+- **Write the logical class: `ms- me- ps- pe- inset-s- inset-e- text-start text-end border-s border-e rounded-s rounded-e`; `breatic/logical-direction` reports the physical ones.** In this repo's Tailwind the position classes are `inset-s-*` and `inset-e-*`. `cn()` treats `ms-2` and `ml-2` as different groups, so a logical class does not override a physical one left on a primitive; change the primitive.
+- **`rtl:` matches the nearest region's direction, not the page's (the override is in `src/index.css`), so an icon inside a `DirectionRegion dir='ltr'` does not flip.**
+  Check: does this offset, translate or shadow have a side and no logical form? Then add an `rtl:` one.
+
 ## How `cn()` merges classes
 
 - **`cn()` (`src/lib/utils.ts`) dedupes a custom token class only if it is registered in its `extendTailwindMerge` config.** An unregistered one is not recognised as part of its group, both classes ship, and CSS source order decides (this is how `rounded-md` once beat `rounded-chrome`). Register every new radius or colour key there.

@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import {
   Dialog,
@@ -40,10 +41,10 @@ import {
 const CORNERS: readonly CropHandle[] = ['nw', 'ne', 'se', 'sw'];
 
 const CORNER_POSITION: Readonly<Record<string, string>> = {
-  nw: '-left-1 -top-1 cursor-nwse-resize',
-  ne: '-right-1 -top-1 cursor-nesw-resize',
-  se: '-bottom-1 -right-1 cursor-nwse-resize',
-  sw: '-bottom-1 -left-1 cursor-nesw-resize',
+  nw: '-inset-s-1 -top-1 cursor-nwse-resize',
+  ne: '-inset-e-1 -top-1 cursor-nesw-resize',
+  se: '-bottom-1 -inset-e-1 cursor-nwse-resize',
+  sw: '-bottom-1 -inset-s-1 cursor-nesw-resize',
 };
 
 /** How far one arrow-key press nudges the selection, in display pixels. */
@@ -386,7 +387,9 @@ export function ImageCropDialog({
           <DialogDescription>{t(hintKey)}</DialogDescription>
         </DialogHeader>
         <DialogBody className='flex flex-col gap-3'>
-          <div
+          {/* The selection and the dimming are placed from the picture's left edge. */}
+          <DirectionRegion
+            dir='ltr'
             ref={frameRef}
             className='relative flex h-72 items-center justify-center overflow-hidden rounded-chrome bg-muted'
           >
@@ -424,7 +427,7 @@ export function ImageCropDialog({
                 />
                 <div
                   aria-hidden='true'
-                  className='pointer-events-none absolute left-0 bg-black/40'
+                  className='pointer-events-none absolute inset-s-0 bg-black/40'
                   style={{
                     top: box.y + rect.y,
                     height: rect.height,
@@ -433,7 +436,7 @@ export function ImageCropDialog({
                 />
                 <div
                   aria-hidden='true'
-                  className='pointer-events-none absolute right-0 bg-black/40'
+                  className='pointer-events-none absolute inset-e-0 bg-black/40'
                   style={{
                     top: box.y + rect.y,
                     height: rect.height,
@@ -494,7 +497,7 @@ export function ImageCropDialog({
                 </div>
               </>
             ) : null}
-          </div>
+          </DirectionRegion>
           {shown === null ? null : (
             <p
               role='alert'

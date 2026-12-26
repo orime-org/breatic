@@ -933,6 +933,8 @@
       "refuseInsertTypeUnused": "이 모델은 참조로 {kind, select, image {이미지를} audio {오디오를} video {동영상을} other {이런 종류의 소재를}} 받지 않습니다",
       "exit": "종료",
       "promptPlaceholder": "생성할 이미지를 설명하세요. @ 로 참조 추가",
+      "panoramaPromptPlaceholder": "장면을 설명하세요. @ 로 장면 이미지를 참조로 추가",
+      "panoramaTextPromptPlaceholder": "장면을 설명하세요. 어디인지, 무엇이 있는지, 빛은 어떤지",
       "mentionEmpty": "참조할 수 있는 항목이 없습니다",
       "voicePlaceholder": "음성 미선택",
       "voiceSearchPlaceholder": "음성 검색…",
@@ -1237,6 +1239,7 @@
       "mode": {
         "t2i": "텍스트를 이미지로",
         "i2i": "이미지를 이미지로",
+        "panorama": "VR 이미지",
         "t2v": "텍스트를 동영상으로",
         "i2v": "이미지를 동영상으로",
         "first_last": "첫·마지막 프레임",
@@ -1281,7 +1284,8 @@
       "download": "다운로드",
       "understand": "내용 읽기",
       "transcribe": "받아쓰기",
-      "openSourceAnimation": "원본 애니메이션 열기"
+      "openSourceAnimation": "원본 애니메이션 열기",
+      "viewPanorama": "VR 이미지 보기"
     },
     "replaceContent": {
       "pickBanner": "같은 유형의 노드를 클릭해 그 내용으로 바꾸기",
@@ -2057,6 +2061,7 @@
         "transitionTooShort": "클립이 너무 짧아 전환을 추가할 수 없음",
         "timelineSlotHint": "동영상 하나를 선택하면 현재 동영상과 전환으로 이어집니다.",
         "clipDuration": "클립 길이",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "최대 {limit}(짧은 클립 길이의 절반).",
         "transitionDurationInvalid": "{min}~{max}초 사이의 값을 입력하세요.",
         "selectedClip": "선택한 클립",
@@ -4032,7 +4037,16 @@
       "UPSCALE": "업스케일",
       "VOCALS": "보컬",
       "VOICE": "음성강화",
-      "WOODWINDS": "목관"
+      "WOODWINDS": "목관",
+      "VIEW": "뷰"
+    },
+    "panorama": {
+      "hint": "드래그로 둘러보기, 스크롤로 확대/축소",
+      "saveView": "현재 뷰 저장",
+      "saveAround": "주변 뷰 한 번에 저장",
+      "savedView": "뷰를 캔버스에 추가했습니다",
+      "savedAround": "주변 뷰 {count}개를 캔버스에 추가했습니다",
+      "saveFailed": "뷰를 저장하지 못했습니다"
     }
   },
   "auth": {
@@ -4346,7 +4360,7 @@
         "deleteLocked": "잠긴 스페이스는 삭제할 수 없습니다",
         "deleteLastSpace": "프로젝트에는 스페이스가 최소 1개 필요합니다",
         "deleteConfirmTitle": "스페이스 \"{name}\"을(를) 삭제하시겠습니까?",
-        "deleteConfirmDescription": "이 스페이스와 콘텐츠는 소프트 삭제됩니다. 소유자는 프로젝트 메시지 채널에서 복원할 수 있습니다.",
+        "deleteConfirmDescription": "이 스페이스와 콘텐츠는 소프트 삭제됩니다. 소유자는 ‘프로젝트 활동’에서 복원할 수 있습니다.",
         "lockFail": "잠금에 실패했습니다",
         "unlockFail": "잠금 해제에 실패했습니다",
         "deleteFail": "삭제에 실패했습니다"

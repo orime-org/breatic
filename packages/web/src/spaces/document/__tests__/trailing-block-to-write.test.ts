@@ -17,9 +17,11 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import * as Y from 'yjs';
+import { TextSelection } from '@tiptap/pm/state';
 
 import { documentBodyFragment, encodeInitialSpaceContent } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import { ARABIC, layOutRightToLeft } from '@web/spaces/document/__tests__/rtl-fixtures';
 
 const live: ReturnType<typeof buildDocumentEditor>[] = [];
 const containers: HTMLElement[] = [];
@@ -174,5 +176,49 @@ describe('the presses it acts on', () => {
       'codeBlock',
       'paragraph',
     ]);
+  });
+});
+
+describe('the arrows with the caret at the end of the body (inner#2466)', () => {
+  /**
+   * Presses an arrow with the caret in the last line.
+   * @param words - The last line's words.
+   * @param key - The arrow.
+   * @param options - How it is pressed.
+   * @param options.shift - Whether Shift is held.
+   * @param options.fromEnd - How far before the end of the line the caret is.
+   * @returns Whether the editor kept the key from the browser, which would move the caret.
+   */
+  async function kept(words: string, key: string, { shift = false, fromEnd = 0 } = {}): Promise<boolean> {
+    const { editor } = await open([{ type: 'paragraph', content: 'first' }, { type: 'paragraph', content: words }]);
+    const view = editor.prosemirrorView!;
+    const end = TextSelection.atEnd(view.state.doc).head;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end - fromEnd)));
+    const event = new KeyboardEvent('keydown', { key, shiftKey: shift, bubbles: true, cancelable: true });
+    const handled = view.someProp('handleKeyDown', (handler) => handler(view, event)) ?? false;
+    expect(event.defaultPrevented).toBe(handled);
+    return handled;
+  }
+
+  it.each([
+    ['an Arabic line on an English page', 'ltr', ARABIC.below, 'ArrowLeft', 'ArrowRight'],
+    ['an Arabic line on an Arabic page', 'rtl', ARABIC.below, 'ArrowLeft', 'ArrowRight'],
+    ['an English line on an English page', 'ltr', 'last', 'ArrowRight', 'ArrowLeft'],
+    ['an English line on an Arabic page', 'rtl', 'last', 'ArrowRight', 'ArrowLeft'],
+  ] as const)('stop only where they point past the end of %s', async (_line, page, words, past, back) => {
+    if (page === 'rtl') layOutRightToLeft();
+
+    expect(await kept(words, past)).toBe(true);
+    expect(await kept(words, 'ArrowDown')).toBe(true);
+    expect(await kept(words, back)).toBe(false);
+    expect(await kept(words, past, { fromEnd: 1 })).toBe(false);
+  });
+
+  it.each([
+    ['Arabic', ARABIC.below],
+    ['English', 'last'],
+  ])('go to the browser with Shift held, sideways, in an %s line', async (_line, words) => {
+    expect(await kept(words, 'ArrowLeft', { shift: true })).toBe(false);
+    expect(await kept(words, 'ArrowRight', { shift: true })).toBe(false);
   });
 });

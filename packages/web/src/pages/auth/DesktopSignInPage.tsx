@@ -111,7 +111,7 @@ export function DesktopSignInView({ openLink = navigateTo }: DesktopSignInPagePr
   }
 
   return (
-    <AuthCardShell title={t('auth.desktop.title', { app })} subtitle={<EmailInSentence text={t('auth.desktop.signingInAs', { email })} email={email} />}>
+    <AuthCardShell title={t('auth.desktop.title', { app })} subtitle={<EmailInSentence message='auth.desktop.signingInAs' email={email} />}>
       <div className='flex flex-col gap-3'>
         <Button type='button' className='w-full' loading={stage === 'processing'} disabled={!scheme} onClick={() => void handOff()}>
           {t('auth.desktop.continue')}

@@ -18,9 +18,8 @@ beforeAll(() => {
   initCore(process.env);
 });
 
-/** Each model that takes shots, with the modes it takes them in. */
+/** Each model whose makers document prompts of several shots, with the modes it takes them in (inner#2444). */
 const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["gemini-omni-1.1-flash-text-to-video", ["t2v"]],
   ["wan-3.0-text-to-video", ["t2v"]],
   ["seedance-2.5-text-to-video", ["t2v", "ref"]],
   ["seedance-2.6-text-to-video", ["t2v", "ref"]],
@@ -31,7 +30,6 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["kling-v4.0-flash-text-to-video", ["t2v"]],
   ["magi-2-text-to-video", ["t2v"]],
   ["seedance-2.0-fast-text-to-video", ["t2v", "ref"]],
-  ["gemini-omni-1.1-flash-image-to-video", ["i2v"]],
   ["minimax-h3-image-to-video", ["i2v"]],
   ["wan-3.0-image-to-video", ["i2v"]],
   ["seedance-2.5-image-to-video", ["i2v"]],
@@ -43,12 +41,20 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["magi-2-image-to-video", ["i2v"]],
   ["seedance-2.0-fast-image-to-video", ["i2v"]],
   ["minimax-h3-reference-to-video", ["ref"]],
-  ["gemini-omni-1.1-flash-reference-to-video", ["ref"]],
   ["wan-3.0-reference-to-video", ["ref"]],
-  ["happyhorse-1.1-reference-to-video", ["ref"]],
   ["kling-v4.0-reference-to-video", ["ref"]],
   ["kling-v4.0-flash-reference-to-video", ["ref"]],
   ["magi-2-reference-to-video", ["ref"]],
+  ["happywan-text-to-video", ["t2v"]],
+  ["happywan-image-to-video", ["i2v"]],
+  ["happywan-reference-to-video", ["ref"]],
+  ["kling-v4.5-preview-text-to-video", ["t2v"]],
+  ["kling-v4.5-preview-image-to-video", ["i2v"]],
+  ["muse-video-2-text-to-video", ["t2v"]],
+  ["muse-video-2-image-to-video", ["i2v"]],
+  ["muse-video-2-reference-to-video", ["ref"]],
+  ["pixverse-v7-text-to-video", ["t2v"]],
+  ["pixverse-v7-image-to-video", ["i2v"]],
 ];
 
 /**
@@ -181,9 +187,9 @@ describe("the model each mode opens on", () => {
   // The panel opens a mode on the first model the catalog lists for it, so an
   // entry placed ahead of these would change what every user sees.
   it.each([
-    ["t2v", "gemini-omni-1.1-flash-text-to-video"],
-    ["i2v", "gemini-omni-1.1-flash-image-to-video"],
-    ["first_last", "gemini-omni-1.1-flash-image-to-video"],
+    ["t2v", "muse-video-2-text-to-video"],
+    ["i2v", "muse-video-2-image-to-video"],
+    ["first_last", "minimax-h3-image-to-video"],
     ["ref", "minimax-h3-reference-to-video"],
   ])("%s opens on %s", (mode, name) => {
     const first = getFullModelConfig("video").models.find((m) => modesOf(m).includes(mode));

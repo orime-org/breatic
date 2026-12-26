@@ -5,6 +5,7 @@ import * as React from 'react';
 import { Lock } from 'lucide-react';
 
 import { getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS, SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio, canEditContent } from '@breatic/shared';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import type { SpaceTask } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
@@ -51,7 +52,7 @@ import { pageSceneUploads } from '@web/spaces/three-d/scene-uploads';
 import { SceneTaskList } from '@web/spaces/three-d/SceneTaskList';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 
-// The gap between the object toolbar and the controls, stacked (mb-2) or in one row (ml-2), and below the failed-model
+// The gap between the object toolbar and the controls, stacked (mb-2) or in one row (ms-2), and below the failed-model
 // notice.
 const STACK_GAP = 8;
 // The minimap's distance above the stage bottom: the bottom controls, 10 + 42, and a 9px gap.
@@ -99,6 +100,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
 const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, archived, userId, session, snapshot, connection,
   namedPeers, readObjects, ownsKeyboard, UnlockIcon }: SceneEditorProps): React.JSX.Element {
   const t = useTranslation();
+  const rtl = useInterfaceDirection() === 'rtl';
   const figureName = t('spaces.threeD.figure');
   const boxName = t('spaces.threeD.box');
   const loadingText = t('spaces.threeD.loading');
@@ -770,13 +772,13 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       return;
     }
     const freeOpen = viewfinder.phase !== 'off';
-    const frame = freeOpen ? viewfinder.frame : largestFrame(viewfinderRatioValue(SAVED_CAMERA_FRAME) ?? 1, sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift));
+    const frame = freeOpen ? viewfinder.frame : largestFrame(viewfinderRatioValue(SAVED_CAMERA_FRAME) ?? 1, sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift, rtl));
     if (frame.width <= 0 || frame.height <= 0) return;
     const pose = cameraFromView(view.current, frame, stageSize);
     const ratio = freeOpen ? viewfinder.ratio : SAVED_CAMERA_FRAME;
     session.execute({ type: 'create', objects: [{ ...base, ...pose, frame: ratio,
       ...(ratio === 'Free' ? { freeRatio: clampFreeRatio(frame.width / frame.height) } : {}) } satisfies SceneObject] });
-  }, [session, t, lookCamera, viewfinder, stageSize, rightOpen, chrome.lift]);
+  }, [session, t, lookCamera, viewfinder, stageSize, rightOpen, chrome.lift, rtl]);
   const onSaveView = React.useCallback((): void => { void saveView(); }, [saveView]);
   /**
    * Add a light of one type aimed at the orbit centre (design 3.6); through a camera, or on its still, the centre and
@@ -803,8 +805,8 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     const camera = session.getSnapshot().objects.find((object) => object.id === id);
     if (!camera || !isSceneCamera(camera)) return;
     pilotControl.current?.flush();
-    dispatchViewfinder({ type: 'look', id, view: view.current, frame: largestFrame(cameraFrameRatio(camera), sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift)) });
-  }, [session, stageSize, rightOpen, chrome.lift]);
+    dispatchViewfinder({ type: 'look', id, view: view.current, frame: largestFrame(cameraFrameRatio(camera), sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift, rtl)) });
+  }, [session, stageSize, rightOpen, chrome.lift, rtl]);
   /**
    * Follow a monitor card's canvas.
    * @param id - The camera.
@@ -890,7 +892,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
             setRendererFailed(false); setRendererRevision((value) => value + 1); void controls.refetch();
           }}>{t('spaces.threeD.retry')}</Button></div>
             : controls.isPending ? <div className='grid h-full place-items-center text-sm'>{t('spaces.threeD.loading')}</div>
-              : <React.Suspense fallback={viewportFallback}>
+              : <DirectionRegion dir='ltr' className='contents'><React.Suspense fallback={viewportFallback}>
                 <SceneViewport key={`${userId}:${spaceId}:${rendererRevision}`} objects={snapshot.objects} selectedIds={snapshot.selectedIds}
                   overviewHost={overviewHost} mode={mode} readOnly={!mutable} view={view.current} focusRevision={focusRevision} cancelRevision={snapshot.cancelRevision}
                   remotePeers={snapshot.remotePeers} scaleSensitivity={controls.data.scaleSensitivity} importLimits={controls.data.import} modelRetryRevision={modelRetryRevision}
@@ -902,12 +904,12 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
                   onCapture={onCapture} viewLocked={shotTaken} cameraView={cameraView} viewFrame={viewFrame} environment={environment} director={director}
                   onPilotPreview={onPilotPreview} onPilotEnd={onPilotEnd} onPilotLocked={onPilotLocked} onPilotControl={onPilotControl}
                   onLightPlan={setLightPlan} monitors={monitors} />
-              </React.Suspense>}
+              </React.Suspense></DirectionRegion>}
       {/* The notice spans to the stage margin and an open right panel starts below it; the frame may reach the stage's
         top, so the notice is put away while the viewfinder is open, as the minimap is. */}
       {(failedModels || lookRetry || lookOver) && !framing ? <div ref={setModelNotice} data-testid='scene-model-notice'
-        className='absolute left-20 top-3 flex max-w-[calc(100%_-_5rem_-_var(--space-5))] items-center justify-between gap-2 rounded-chrome border border-border bg-background p-2 text-xs'>
-        <span className='min-w-0'>{failedModels ? <>{t('spaces.threeD.modelFailed')}{cause && <> {t(importErrorKey(cause.code))}{cause.budget && <> {budgetText(t, cause.budget, getLocale())}</>}{cause.detail && <span className='block break-all text-muted-foreground'>{cause.detail}</span>}</>}</> : null}
+        className='absolute inset-s-20 top-3 flex max-w-[calc(100%_-_5rem_-_var(--space-5))] items-center justify-between gap-2 rounded-chrome border border-border bg-background p-2 text-xs'>
+        <span className='min-w-0'>{failedModels ? <>{t('spaces.threeD.modelFailed')}{cause && <> {t(importErrorKey(cause.code))}{cause.budget && <> {budgetText(t, cause.budget, getLocale())}</>}{cause.detail && <span className='block break-all text-muted-foreground'><bdi dir='ltr'>{cause.detail}</bdi></span>}</>}</> : null}
           {lookRetry ? <span className='block' data-testid='scene-look-image-failed'>{t('spaces.threeD.look.imageFailed')}</span> : null}
           {lookOver ? <span className='block' data-testid='scene-look-image-over-limit'>{t('spaces.threeD.look.imageOverLimit')}</span> : null}</span>
         {((failedModels && modelRetryable) || lookRetry) && <Button size='sm' variant='ghost' onClick={() => setModelRetryRevision((value) => value + 1)}>{t('spaces.threeD.retry')}</Button>}
@@ -922,8 +924,8 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       actions={panelActions}>
       {panelContent}
     </SceneRightPanel>
-    <div className='absolute right-[var(--space-5)] z-10' data-testid='scene-map-holder' style={{ bottom: MAP_BOTTOM + chrome.lift }}>
-      {minimap && !framing ? <div ref={setOverviewHost} data-testid='scene-map' style={{ height: MAP_HEIGHT }} className='w-[202px] overflow-hidden rounded-overlay border border-border bg-popover shadow' /> : null}
+    <div className='absolute inset-e-[var(--space-5)] z-10' data-testid='scene-map-holder' style={{ bottom: MAP_BOTTOM + chrome.lift }}>
+      {minimap && !framing ? <DirectionRegion dir='ltr' ref={setOverviewHost} data-testid='scene-map' style={{ height: MAP_HEIGHT }} className='w-[202px] overflow-hidden rounded-overlay border border-border bg-popover shadow' /> : null}
     </div>
     {/* One bottom row: the object toolbar is centred while it fits, yields to the controls on the right, and stacks
         above them when the two do not fit side by side. */}
@@ -932,7 +934,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
         <SceneObjectToolbar mode={mode} jointMode={jointMode} mutable={mutable} canRotate={canRotate} canScale={canScale} canDuplicate={snapshot.canEdit}
           onMode={onMode} onFocus={onFocus} onDuplicate={duplicate} onDelete={onDelete} />
       </div> : null}
-      <div className={cn('pointer-events-auto col-start-3 mb-[var(--space-5)] ml-2 justify-self-end', chrome.stacked && 'row-start-2')}>
+      <div className={cn('pointer-events-auto col-start-3 mb-[var(--space-5)] ms-2 justify-self-end', chrome.stacked && 'row-start-2')}>
         <SceneViewportToolbar undo={snapshot.canEdit && snapshot.canUndo} redo={snapshot.canEdit && snapshot.canRedo}
           onHistory={onHistory} hasSelection={selected.length > 0} onPanel={showPanel} minimap={minimap} minimapDisabled={framing} onMinimap={toggleMinimap} viewfinderHost={setViewfinderHost}
           runningTasks={runningTasks} openPanel={rightOpen ? panel : null} />

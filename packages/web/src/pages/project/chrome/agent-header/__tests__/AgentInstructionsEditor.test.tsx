@@ -419,13 +419,13 @@ describe('the editor body (#1400)', () => {
     const words = lastEditedWords();
     expect(words.length).toBeGreaterThan(0);
     expect(editor).toHaveTextContent(words);
-    expect(within(editor).getByText(/Mei Tan/)).toHaveTextContent(words);
+    expect(within(editor).getByText(/Mei Tan/).parentElement).toHaveTextContent(words);
   });
 
   it('writes the last-edited time as a short date and time, without seconds', async () => {
     const m = await mount(WRITTEN);
     await open(m, WRITTEN);
-    const footer = within(screen.getByTestId('agent-instructions-editor')).getByText(/Mei Tan/);
+    const footer = within(screen.getByTestId('agent-instructions-editor')).getByText(/Mei Tan/).parentElement!;
     const at = new Date(WRITTEN.updatedAt!);
     const short = at.toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
     const withSeconds = at.toLocaleString(getLocale());
@@ -676,10 +676,11 @@ describe('saving (#1400)', () => {
 });
 
 describe('the copy (#1400)', () => {
-  it('writes the limit through {max, number} in every locale, the way the counter beside it formats it', () => {
+  // A plural writes its `#` as {max, number} does, so a language whose noun follows the number may use one.
+  it('writes the limit through {max, number} or a plural in every locale, the way the counter beside it formats it', () => {
     for (const [tag, catalog] of LOCALE_CATALOGS) {
       const line = (catalog as { chat?: { instructions?: { atLimit?: unknown } } }).chat?.instructions?.atLimit;
-      expect(line, `${tag} chat.instructions.atLimit`).toContain('{max, number}');
+      expect(line, `${tag} chat.instructions.atLimit`).toMatch(/\{max, number\}|\{max, plural,.*#/);
     }
   });
 

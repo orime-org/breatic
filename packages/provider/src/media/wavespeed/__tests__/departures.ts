@@ -15,7 +15,7 @@ const SUNO = ["suno-generate-song", "suno-cover", "suno-extend", "suno-stems", "
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0", ...SUNO]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer", "gemini-omni-1.1-flash-text-to-video", "gemini-omni-1.1-flash-image-to-video", "gemini-omni-1.1-flash-reference-to-video"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -24,12 +24,12 @@ export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-s
  * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
 export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
-  // Google deprecates control strings such as <IMAGE_REF_0> and asks for plain words (inner#2040); the prompt before provider wrote images as <IMAGE_REF_0>, ... from 0.
-  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/<IMAGE_REF_(\d+)>/g, (_m, i: string) => `the reference image ${Number(i) + 1}`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
+  // Alibaba documents no prompt of several shots for HappyHorse 1.1, so the catalog no longer takes shots for it (inner#2444).
+  "happyhorse-1.1-reference-to-video": { omit: ["shots"] },
   "elevenlabs-v3": { omit: ["similarity"] },
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
@@ -76,6 +76,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seedance-2.6-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.6-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
   // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
+  // inner#1696: panoramas and the repair of their seam; their bodies are checked in `panorama.test.ts`.
+  "seedream-v5.5-panorama": ["aspect_ratio", "images", "resolution", "transparency"],
+  "gpt-image-2.6-sunburst-panorama": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-panorama": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-sunburst-seam-repair": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
@@ -158,9 +163,10 @@ const TEN_PERCENT_OFF = 0.9;
 
 /**
  * Models whose WaveSpeed charge changed after the fixture froze, by model: what WaveSpeed charges for a run now,
- * from the model's page and `/model/price` (pnpm provider:prices, read 2026-11-13). Their estimate is that charge.
+ * from the model's page and `/model/price` (pnpm provider:prices). Their estimate is that charge. `before` is the
+ * charge the fixture froze, for a model whose discount alone changed.
  */
-export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
+export const REPRICED: Readonly<Record<string, (run: Run, before: number) => number>> = {
   // https://wavespeed.ai/models/x-ai/grok-imagine-image-v2.0/text-to-image: medium quality, "1k ... $0.06", "2k ... $0.08".
   "grok-imagine-image-v2.0-text-to-image": (r) => (r.params.resolution === "1k" ? 0.06 : 0.08),
   // https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio: "$0.02 per generated second per sample".
@@ -174,7 +180,47 @@ export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
     const seconds = Math.max(4, Math.min(Math.ceil(r.durations?.audio?.[0] ?? 0), 120));
     return seconds * (r.params.resolution === "480p" ? 0.22 : 0.44) * TEN_PERCENT_OFF;
   },
+  // inner#2440: Wan 3.0 went from 5% off to 10%, its video edit from full price to 10% off.
+  "wan-3.0-text-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-image-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-reference-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
+  "wan-3.0-video-edit": (_r, before) => before * TEN_PERCENT_OFF,
+  // Per second of output: 720p $0.14, 1080p $0.18.
+  "happyhorse-1.1-reference-to-video": (r) => (r.params.resolution === "1080p" ? 0.18 : 0.14) * Number(r.params.duration),
+  "lyria-3-pro-music": () => 0.1,
+  // 4k is 8 times 480p, and the reference or source seconds billed are at least two thirds of the output, rounded up.
+  "seedance-2.5-image-to-video": (r) => 0.18 * seedance25Scale(r) * Number(r.params.duration) * TEN_PERCENT_OFF,
+  "seedance-2.5-text-to-video": (r) => (isPresent(r.params.videos)
+    ? seedance25WithClips(r, r.durations?.videos ?? [])
+    : 0.18 * seedance25Scale(r) * Number(r.params.duration) * TEN_PERCENT_OFF),
+  "seedance-2.5-video-extend": (r) => seedance25WithClips(r, r.durations?.video ?? []),
+  // Per second of video, at least 3: 720p $0.02, 1080p $0.04, 2k $0.06, 4k $0.08.
+  "seedvr2-video": (r) => {
+    const perSecond: Readonly<Record<string, number>> = { "720p": 0.02, "1080p": 0.04, "2k": 0.06, "4k": 0.08 };
+    return Math.max(3, Math.ceil(r.durations?.video?.[0] ?? 0)) * perSecond[String(r.params.target_resolution)]!;
+  },
 };
+
+/**
+ * What a resolution of Seedance 2.5 costs against 480p.
+ * @param run - The run.
+ * @returns The factor.
+ */
+function seedance25Scale(run: Run): number {
+  return { "480p": 1, "720p": 2, "1080p": 5, "4k": 8 }[String(run.params.resolution)]!;
+}
+
+/**
+ * Seedance 2.5's charge for a run that reads clips: $0.11 a second at 480p of the clips' seconds and the output's.
+ * @param run - The run.
+ * @param clips - The clips' seconds.
+ * @returns The charge in USD.
+ */
+function seedance25WithClips(run: Run, clips: readonly number[]): number {
+  const output = Number(run.params.duration ?? 5);
+  const read = Math.min(30, Math.ceil(clips.reduce((sum, s) => sum + s, 0)));
+  return 0.11 * seedance25Scale(run) * (Math.max(2, read, Math.ceil((output * 2) / 3)) + output) * TEN_PERCENT_OFF;
+}
 
 /**
  * Nano Banana 2 edit's charge for a run: its price for the resolution, at WaveSpeed's 10% off.
@@ -191,8 +237,6 @@ function nanoBananaEdit(run: Run): number {
  * them on every upstream. The code before provider estimated them on WaveSpeed.
  */
 export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
-  // Google: "Video references support a maximum of 3 clips, up to 3 seconds each."
-  "gemini-omni-1.1-flash-reference-to-video": (r) => (r.durations?.videos ?? []).some((s) => s > 3),
   // Mureka's upload: reference "[30,30] seconds", melody "[5,60] seconds"; melody_id "does not support combination with other control options".
   "mureka-v9.5-generate-song": (r) => (r.durations?.song ?? []).some((s) => s < 30) || (r.durations?.melody ?? []).some((s) => s < 5)
     || (isPresent(r.params.melody) && (isPresent(r.params.song) || isPresent(r.params.vocal) || (r.prompt ?? "") !== "")),

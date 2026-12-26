@@ -245,7 +245,7 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
     expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toBeUndefined();
 
     canvasSpace.setNodeSlotValue(PID, SID, picture, 'styleImageUrls', [PHOTO_URL]);
-    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toEqual({ t2i: { style_images: [PHOTO_URL] }, i2i: { style_images: [PHOTO_URL] } });
+    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toEqual({ t2i: { style_images: [PHOTO_URL] }, i2i: { style_images: [PHOTO_URL] }, panorama: { style_images: [PHOTO_URL] } });
   });
 
   it('keeps apart two modes\' slots that share a param name', () => {

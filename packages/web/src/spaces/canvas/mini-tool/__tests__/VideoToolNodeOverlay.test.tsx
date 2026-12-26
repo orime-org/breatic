@@ -135,7 +135,7 @@ describe('the selection status chip position', () => {
   it('sits at the top left of the video with the size label\'s border and padding', () => {
     render(<VideoToolNodeOverlay {...props} />);
     const chip = screen.getByTestId('video-tool-selection-status');
-    for (const name of ['top-1', 'left-1', 'border', 'border-border', 'px-1.5', 'py-0.5']) expect(chip.className.split(' ')).toContain(name);
+    for (const name of ['top-1', 'inset-s-1', 'border', 'border-border', 'px-1.5', 'py-0.5']) expect(chip.className.split(' ')).toContain(name);
   });
 });
 

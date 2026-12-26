@@ -16,7 +16,7 @@
 
 import * as React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -26,23 +26,32 @@ import {
   COUNTS_CELL_PADDING,
 } from '@web/spaces/canvas/overlay-scale';
 import { TaskCountColumn } from '@web/spaces/canvas/tasks/TaskCountColumn';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 /**
  * The column under the app's single tooltip provider, which is where the
  * counts hang their per-state tip.
  * @param props - The column's own inputs.
+ * @param root - What the page is wrapped in.
  * @returns The rendered tree.
  */
-function renderColumn(props: React.ComponentProps<typeof TaskCountColumn>): ReturnType<typeof render> {
+function renderColumn(props: React.ComponentProps<typeof TaskCountColumn>, root?: typeof RightToLeftRoot): ReturnType<typeof render> {
   return render(
     // The app's own delay (`App.tsx`), so a tip opens in the time a hover in the product takes.
     <TooltipProvider delayDuration={100}>
       <TaskCountColumn {...props} />
     </TooltipProvider>,
+    { wrapper: root },
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const COUNTS = { running: 2, done: 1, failed: 0, expired: 3 };
 
@@ -190,6 +199,24 @@ describe('TaskCountColumn', () => {
 
     expect(screen.getByTestId('task-count-done')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('task-count-running')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  // The canvas does not mirror: the column stands right of its node whatever
+  // the page's direction, so a tip on its left would cover the node.
+  it('opens a tip away from the node on a page laid out right to left', async () => {
+    turnPageRightToLeft();
+    // Room on every side: jsdom measures the window at zero, and an overlay
+    // with no room where it was asked for flips to the other side.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'task-count-running' ? new DOMRect(500, 400, 24, 24) : new DOMRect();
+    });
+    renderColumn({ counts: COUNTS, endedShown: true, openFor: null, onOpen: vi.fn() }, RightToLeftRoot);
+
+    await userEvent.setup().hover(screen.getByTestId('task-count-running'));
+
+    await waitFor(() => expect(document.querySelector('[data-radix-popper-content-wrapper] [data-side]')).toHaveAttribute('data-side', 'right'));
   });
 });
 

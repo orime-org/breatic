@@ -24,6 +24,7 @@ import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { expiresInLabel } from '@web/lib/expires-in';
 import { formatLocalDay } from '@web/lib/format-day';
@@ -301,15 +302,15 @@ export default function DecisionLandingPage(): React.JSX.Element {
             <dt className='text-muted-foreground'>{t('decision.field.requester')}</dt>
             <dd className='text-foreground'>
               {view.actorHandle === null
-                ? view.actorName
-                : t('decision.actorWithHandle', { name: view.actorName, handle: view.actorHandle })}
+                ? <bdi>{view.actorName}</bdi>
+                : withNames(t, 'decision.actorWithHandle', { name: view.actorName, handle: view.actorHandle })}
             </dd>
             <dt className='text-muted-foreground'>{t('decision.field.project')}</dt>
-            <dd className='text-foreground'>{view.entityName}</dd>
+            <dd className='text-foreground'><bdi>{view.entityName}</bdi></dd>
             {view.message !== null && view.message !== '' && (
               <>
                 <dt className='text-muted-foreground'>{t('decision.field.message')}</dt>
-                <dd className='whitespace-pre-wrap break-words text-foreground'>{view.message}</dd>
+                <dd dir='auto' className='[unicode-bidi:plaintext] whitespace-pre-wrap break-words text-foreground'>{view.message}</dd>
               </>
             )}
             {view.expiresAt !== null && (
@@ -323,10 +324,10 @@ export default function DecisionLandingPage(): React.JSX.Element {
           </dl>
         ) : (
           <>
-            <p className='text-sm text-muted-foreground'>{t('decision.body', vars)}</p>
+            <p className='text-sm text-muted-foreground'>{withNames(t, 'decision.body', vars)}</p>
             {view.message !== null && view.message !== '' && (
               <p className='text-sm text-muted-foreground'>
-                {t('decision.reason', { message: view.message })}
+                {withNames(t, 'decision.reason', { message: view.message })}
               </p>
             )}
             {/* The bell's own formatter, so the two surfaces can never disagree

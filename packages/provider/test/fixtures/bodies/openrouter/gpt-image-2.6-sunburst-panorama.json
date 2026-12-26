@@ -1,0 +1,190 @@
+{
+  "model": "gpt-image-2.6-sunburst-panorama",
+  "upstream": "openrouter",
+  "model_id": "openai/gpt-image-2.6-sunburst",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "high"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "low",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "low",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "high"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "high",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "high",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "high"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "xhigh",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "xhigh",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "high"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "max",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "max",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "high"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "resolution": "1k",
+        "complexity": "low",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "low"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "resolution": "1k",
+        "complexity": "medium",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "quality": "medium",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "medium"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    }
+  ],
+  "steps": []
+}

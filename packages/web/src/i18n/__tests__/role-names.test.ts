@@ -42,15 +42,16 @@ describe('project role names', () => {
 
   /**
    * The left menu's disabled comment tool names the role a Viewer lacks, Commenter (inner#2291 R4-4). It is the
-   * same sentence as `menu.disabledTooltip` with the role swapped, each role named as the catalog names it (inner#2384).
+   * same sentence as `menu.disabledTooltip` with the role swapped, each role named as the catalog names it (inner#2384);
+   * inside a sentence a language may write the role in lower case and add a case ending to it, and French shortens the
+   * "de" before a role that starts with a vowel.
    */
   describe('the disabled comment tool tooltip names the Commenter role as the catalog does', () => {
     for (const [locale, catalog] of LOCALE_CATALOGS) {
       it(`${locale}: menu.commentDisabledTooltip is menu.disabledTooltip with the Commenter role for the Editor role`, () => {
-        const editor = readPath(catalog, 'role.editor') as string;
-        const editorLine = readPath(catalog, 'menu.disabledTooltip') as string;
-        expect(editorLine).toContain(editor);
-        expect(readPath(catalog, 'menu.commentDisabledTooltip')).toBe(editorLine.replace(editor, readPath(catalog, 'role.commenter') as string));
+        const written = (key: string): string => (readPath(catalog, key) as string).toLocaleLowerCase(locale).replace(/(?<!\p{L})d’/gu, 'de ');
+        expect(written('menu.disabledTooltip')).toContain(written('role.editor'));
+        expect(written('menu.commentDisabledTooltip')).toBe(written('menu.disabledTooltip').replace(written('role.editor'), written('role.commenter')));
       });
     }
   });

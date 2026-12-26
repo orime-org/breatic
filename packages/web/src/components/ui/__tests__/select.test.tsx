@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+
+import { ownDirection } from '@web/test-utils/own-direction';
 
 import {
   Select,
@@ -56,6 +58,40 @@ describe('Select', () => {
   it('shows the currently selected value (defaultValue=a)', () => {
     setup(false);
     expect(screen.getByText('Option A')).toBeInTheDocument();
+  });
+
+  // inner#2466: the closed trigger cuts its value at the end of the value's own words. Radix writes a `dir` on parts
+  // around it, so the element holding the words is read itself.
+  it('reads the shown value in the direction of its own words', () => {
+    render(
+      <Select defaultValue='a'>
+        <SelectTrigger data-testid='trigger'><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value='a'>مشهد الميناء</SelectItem></SelectContent>
+      </Select>,
+    );
+    const value = within(screen.getByTestId('trigger')).getByText('مشهد الميناء');
+    expect(value.parentElement).toBe(screen.getByTestId('trigger'));
+    expect(value).toHaveAttribute('dir', 'auto');
+  });
+
+  it('lets a caller give the shown value another direction (inner#2466)', () => {
+    render(
+      <Select defaultValue='a'>
+        <SelectTrigger data-testid='trigger'><SelectValue dir='ltr' /></SelectTrigger>
+        <SelectContent><SelectItem value='a'>1920 x 1080</SelectItem></SelectContent>
+      </Select>,
+    );
+    expect(within(screen.getByTestId('trigger')).getByText('1920 x 1080')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('reads an option in the direction of its own words (inner#2466)', () => {
+    render(
+      <Select open>
+        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value='a'>مشهد الميناء</SelectItem></SelectContent>
+      </Select>,
+    );
+    expect(ownDirection(screen.getByRole('option'), 'مشهد الميناء')).toEqual({ dir: 'auto', from: 'مشهد الميناء' });
   });
 
   it('renders all options when open=true', () => {

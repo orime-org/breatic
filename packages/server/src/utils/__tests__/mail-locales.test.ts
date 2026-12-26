@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Every product email renders in each of the five languages, in the branded
+ * Every product email renders in every interface language, in the branded
  * layout (#286).
  *
  * Three things are pinned. Every `server.mail.*` key in `en.json` exists in the
- * other four catalogs — `tRich` falls back to English for a missing key, so a
+ * other catalogs — `tRich` falls back to English for a missing key, so a
  * gap would ship an English line inside a translated mail without failing
  * anything else. And every builder renders in every language with hostile
  * names: markup can come only from the catalog, so a name carrying `<b>`,
@@ -26,7 +26,7 @@ vi.mock("@server/config/limits.js", () => ({
   getDecisionWindowDays: () => 3,
 }));
 
-import { getMailLayout, loadLocales, MONOREPO_ROOT } from "@breatic/core";
+import { getMailLayout, loadLocales, MONOREPO_ROOT, runWithLocale } from "@breatic/core";
 import {
   buildStudioInvitationMail,
   buildProjectInvitationMail,
@@ -39,17 +39,19 @@ import {
 } from "@server/utils/notification-mail.js";
 import { buildStorageQuotaExceededMail, escapeHtml, type RenderedMail } from "@breatic/domain";
 import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
+import { directionOf, INTERFACE_LOCALE_CODES, t, type InterfaceLocale } from "@breatic/shared";
 
 loadLocales();
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
-/** Each role's name in each language, from the glossary every catalog follows (inner#2384). */
-const ROLE_NAMES: Record<(typeof LOCALES)[number], Record<"admin" | "maintainer" | "editor", string>> = {
-  en: { admin: "Admin", maintainer: "Maintainer", editor: "Editor" },
-  "zh-CN": { admin: "管理员", maintainer: "维护者", editor: "编辑者" },
-  "zh-TW": { admin: "管理員", maintainer: "維護者", editor: "編輯者" },
-  ja: { admin: "管理者", maintainer: "メンテナー", editor: "編集者" },
-  ko: { admin: "관리자", maintainer: "유지관리자", editor: "편집자" },
+const LOCALES = INTERFACE_LOCALE_CODES;
+/** The languages whose sentences end in a full-width stop, with no space after it. */
+const FULL_WIDTH_STOPS: readonly InterfaceLocale[] = ["zh-CN", "zh-TW", "ja"];
+/** The language that puts no mark at the end of a sentence, only a space. */
+const NO_STOPS: readonly InterfaceLocale[] = ["th"];
+/** The marketing site's path for each of its 14 languages: English at the root, every other under /<code>. */
+const WEBSITE_PATH: Record<string, string> = {
+  en: "", "zh-CN": "/zh-CN", "zh-TW": "/zh-TW", ja: "/ja", ko: "/ko", es: "/es", "pt-BR": "/pt-BR",
+  de: "/de", fr: "/fr", ar: "/ar", ru: "/ru", uk: "/uk", tr: "/tr", th: "/th",
 };
 const SIGNUP_CODE = "048213";
 const NAME = "A<b>&_*`x";
@@ -60,6 +62,17 @@ const WITH_ACTION = [
   "studioInvite", "projectInvite", "studioTransfer", "projectTransfer",
   "roleUpgrade", "projectJoin", "passwordReset",
 ];
+
+/**
+ * A name as a mail in some language holds it: in one piece where the language
+ * reads right to left (inner#2466), as it is elsewhere.
+ * @param locale - The recipient's language.
+ * @param name - The name.
+ * @returns The name.
+ */
+function named(locale: string, name: string): string {
+  return directionOf(locale) === "rtl" ? `\u2068${name}\u2069` : name;
+}
 
 /**
  * Reads the `server.mail` subtree of one catalog.
@@ -189,11 +202,16 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   });
 
   it("puts the links, bold names and roles where the catalog marks them", () => {
-    expect(mails.studioInvite!.html).toContain(`<strong>${ESCAPED}</strong>`);
-    const role = ROLE_NAMES[locale];
+    expect(mails.studioInvite!.html).toContain(`<strong>${named(locale, ESCAPED)}</strong>`);
+    // Each role as the member lists name it (inner#2384).
+    const role = runWithLocale(locale, () => ({
+      admin: t("studio.container.members.roleAdmin"),
+      maintainer: t("studio.container.members.roleMaintainer"),
+      editor: t("role.editor"),
+    }));
     expect(mails.studioInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.maintainer}</code>`));
     expect(mails.projectInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
-    expect(mails.roleUpgrade!.html).toContain(`<em>${ESCAPED}</em>`);
+    expect(mails.roleUpgrade!.html).toContain(`<em>${named(locale, ESCAPED)}</em>`);
     expect(mails.roleUpgrade!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
     expect(mails.studioTransfer!.html).toMatch(new RegExp(`<code[^>]*>${role.admin}</code>`));
   });
@@ -229,9 +247,8 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   it.each(KINDS)("%s ends with the help, social, legal and copyright rows", (kind) => {
     const { html, text } = mails[kind]!;
     const layout = getMailLayout();
-    // The marketing site serves English at its root and every other language
-    // under /<locale>/ (checked against https://breatic.ai, 2026-09-29).
-    const site = locale === "en" ? layout.siteUrl : `${layout.siteUrl}/${locale}`;
+    // A language missing from the website table fails the link assertions.
+    const site = `${layout.siteUrl}${WEBSITE_PATH[locale] ?? "/missing-from-the-website-table"}`;
     const legal = catalogValue(locale, "legal") as Record<string, string>;
     const year = new Date().getUTCFullYear();
     for (const [page, word] of [["about", legal.about], ["terms", legal.terms], ["privacy", legal.privacy]]) {
@@ -266,9 +283,9 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
     for (const style of rows) expect(style).toContain("line-height:24px");
   });
 
-  // Korean separates words with spaces and keeps each word whole across a
-  // line end; Chinese and Japanese break between any two characters.
-  it.each(KINDS)("%s keeps words whole exactly when the language spaces them", (kind) => {
+  // Korean separates words with spaces, and a browser would break inside one;
+  // Chinese and Japanese are meant to break there, and the rest never do.
+  it.each(KINDS)("%s asks for whole words in Korean alone", (kind) => {
     const styles = [...mails[kind]!.html.matchAll(/<div\s+style="([^"]*)"/g)]
       .map((m) => m[1]!.replace(/\s/g, ""))
       .filter((style) => /font-size:(12|13|15|20)px;/.test(style));
@@ -315,6 +332,19 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   });
 });
 
+// Only well-formed tags: a malformed one is refused by Intl while the mail
+// renders, before any link is built.
+describe("a language the marketing site does not have", () => {
+  it.each(["xx", "it", "zh-cn", "pt-br"])("links %j to the English pages", async (locale) => {
+    const { siteUrl } = getMailLayout();
+    const mail = await buildMembershipEndedMail({ locale, recipientEmail: "to@example.test", tier: "pro" });
+    for (const page of ["tutorials", "about", "terms", "privacy"]) {
+      expect(mail.html).toContain(`href="${siteUrl}/${page}/"`);
+      expect(mail.text).toContain(`${siteUrl}/${page}/`);
+    }
+  });
+});
+
 describe("the inbox preview is the first sentence alone", () => {
   it.each(LOCALES)("%s keeps a requester's message out of the preview", async (locale) => {
     const mail = await buildRoleUpgradeRequestMail({
@@ -336,11 +366,11 @@ describe("sentences are joined the way each language writes them", () => {
     return mail.text.split("\n\n")[1]!;
   };
 
-  it.each(["zh-CN", "zh-TW", "ja"])("%s puts no space after the full stop", async (locale) => {
+  it.each(FULL_WIDTH_STOPS)("%s puts no space after the full stop", async (locale) => {
     expect(await joined(locale)).not.toMatch(/。\s/);
   });
 
-  it.each(["en", "ko"])("%s puts one space between the sentences", async (locale) => {
+  it.each(LOCALES.filter((code) => !FULL_WIDTH_STOPS.includes(code) && !NO_STOPS.includes(code)))("%s puts one space between the sentences", async (locale) => {
     expect(await joined(locale)).toMatch(/\. \S/);
   });
 
@@ -350,15 +380,16 @@ describe("sentences are joined the way each language writes them", () => {
       repaidCredits: "20.000000", availableCredits: "80.000000", studioName: "Hold",
     });
     const body = mail.text.split("\n\n")[1]!;
-    if (locale === "en" || locale === "ko") expect(body).not.toMatch(/\.\S/);
-    else expect(body).not.toMatch(/。\s/);
+    if (FULL_WIDTH_STOPS.includes(locale)) expect(body).not.toMatch(/。\s/);
+    else expect(body).not.toMatch(/\.\S/);
   });
 });
 
 describe("the language actually changes", () => {
   it("renders each language's own words, not English", async () => {
-    const words: Record<string, string> = {
-      "zh-CN": "邀请", "zh-TW": "邀請", ja: "招待", ko: "초대",
+    const words: Record<Exclude<InterfaceLocale, "en">, string> = {
+      "zh-CN": "邀请", "zh-TW": "邀請", ja: "招待", ko: "초대", ru: "приглаша", uk: "запрошу", th: "เชิญ",
+      es: "te invitó", "pt-BR": "convidou", de: "eingeladen", fr: "vous invite", ar: "دعوة", tr: "davet",
     };
     for (const [locale, word] of Object.entries(words)) {
       const { studioInvite } = await allMails(locale);

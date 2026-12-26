@@ -9,6 +9,8 @@
  * `textContent`.
  */
 
+import { directionOf, matchInterfaceLocale } from "@breatic/shared";
+
 /** What the page shows, every string already in the user's language. */
 export interface UnreachablePage {
   lang: string;
@@ -30,7 +32,7 @@ export interface UnreachablePage {
  * refers to nothing outside its own body.
  * @param page - What to show.
  */
-function renderUnreachable(page: UnreachablePage): void {
+function renderUnreachable(page: UnreachablePage & { dir: "ltr" | "rtl" }): void {
   // The web app's token values (packages/web/src/theme/tokens.css), written out: the page's default-src 'none' CSP keeps the app's stylesheet out. render.test.ts holds them equal.
   const css = `
 :root { color-scheme: light dark; --bg: #f0f0f0; --text: #1e1e1e; --muted: #5f5f5f; --primary: #1e1e1e; --primary-text: #f0f0f0; --error: #dc3e42; }
@@ -51,6 +53,7 @@ button:disabled { opacity: 0.6; cursor: default; }
   const doc = document;
   const bridge = (window as unknown as { breaticDesktop?: { retry?: (automatic?: boolean) => Promise<void> } }).breaticDesktop;
   doc.documentElement.lang = page.lang;
+  doc.documentElement.dir = page.dir;
   doc.title = page.title;
   if (!doc.querySelector("meta[data-desktop-unreachable]")) {
     const policy = doc.createElement("meta");
@@ -96,5 +99,6 @@ button:disabled { opacity: 0.6; cursor: default; }
  * @returns The fixed function called with the page as JSON.
  */
 export function unreachableScript(page: UnreachablePage): string {
-  return `(${renderUnreachable.toString()})(${JSON.stringify(page)});`;
+  const dir = directionOf(matchInterfaceLocale(page.lang) ?? "en");
+  return `(${renderUnreachable.toString()})(${JSON.stringify({ ...page, dir })});`;
 }

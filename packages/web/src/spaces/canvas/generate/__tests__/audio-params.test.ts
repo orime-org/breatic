@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect } from 'vitest';
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, t as translate, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import {
   audioParamControls,
@@ -217,11 +217,17 @@ describe('formatAudioParam — a value reads in its own unit', () => {
     expect(formatAudioParam('volume', 0.5, t)).toBe('0.50x');
   });
 
+  it('writes the decimals as German does (inner#2466)', () => {
+    setLocale('de');
+    expect([formatAudioParam('stability', 0.5, t), formatAudioParam('similarity', 0.75, t), formatAudioParam('speed', 1.25, t), formatAudioParam('volume', 1, t), formatAudioParam('duration', 2.5, translate)])
+      .toEqual(['0,50', '0,75', '1,25x', '1,00x', '2,5\u00a0s']);
+  });
+
   it('falls back to the bare number for a param it does not know', () => {
     expect(formatAudioParam('latency_mode', 2, t)).toBe('2');
   });
 
-  // A clip length reads in the user's own language: all five catalogs carry
+  // A clip length reads in the user's own language: every catalog carries
   // a translation for it, while `x` and `dB` have none — which is what makes
   // those two symbols rather than words.
   it('reads a clip length through the translator', () => {

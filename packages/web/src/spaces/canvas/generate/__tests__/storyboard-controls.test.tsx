@@ -10,7 +10,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import fc from 'fast-check';
 import type * as React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import * as Y from 'yjs';
 import { setLocale } from '@breatic/shared';
 import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
@@ -18,6 +18,8 @@ import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { AddShotRow, ShotList, nextOpenShot } from '@web/spaces/canvas/generate/storyboard-controls';
 
 const NOOP = (): void => {};
+
+type OnStep = React.ComponentProps<typeof ShotList>['onStep'];
 
 afterEach(() => {
   setLocale('en');
@@ -102,7 +104,7 @@ describe('the shot list', () => {
     fireEvent.click(screen.getByTestId('generate-storyboard-shot-2-less'));
     fireEvent.click(screen.getByTestId('generate-storyboard-shot-2-remove'));
 
-    expect(onStep).toHaveBeenCalledWith('s1', -1);
+    expect(onStep).toHaveBeenCalledWith('s1', -1, false);
     expect(onRemove).toHaveBeenCalledWith('s1');
     expect(onExpand).not.toHaveBeenCalled();
   });
@@ -147,6 +149,102 @@ describe('the shot list', () => {
     expect(screen.queryByRole('button', { name: /Shot 1/ })).toBeNull();
     expect(screen.getByTestId('generate-storyboard-shot-1-remove')).toBeDisabled();
     expect(screen.getByTestId('box-s0')).toBeVisible();
+  });
+});
+
+describe('holding a shot\'s minus or plus', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  /**
+   * The first shot's minus and the steps it asks for.
+   * @returns The button, the spy and the render result.
+   */
+  function minus(): { button: HTMLElement; onStep: Mock<OnStep>; view: ReturnType<typeof render> } {
+    const onStep = vi.fn<OnStep>();
+    const view = shotList({ onStep });
+    return { button: screen.getByTestId('generate-storyboard-shot-1-less'), onStep, view };
+  }
+
+  it('steps once on the press, then keeps stepping after a wait until the release', () => {
+    const { button, onStep } = minus();
+
+    fireEvent.pointerDown(button, { button: 0 });
+    expect(onStep.mock.calls).toEqual([['s0', -1, false]]);
+    vi.advanceTimersByTime(399);
+    expect(onStep).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(onStep).toHaveBeenLastCalledWith('s0', -1, true);
+    vi.advanceTimersByTime(120);
+    expect(onStep).toHaveBeenCalledTimes(4);
+
+    fireEvent.pointerUp(button);
+    vi.advanceTimersByTime(5000);
+    expect(onStep).toHaveBeenCalledTimes(4);
+  });
+
+  it('counts a mouse press once, and a press by key once', () => {
+    const { button, onStep } = minus();
+
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.pointerUp(button);
+    fireEvent.click(button, { detail: 1 });
+    expect(onStep).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(button, { detail: 0 });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['the pointer leaves the button', (button: HTMLElement) => fireEvent.pointerLeave(button)],
+    ['the pointer is cancelled', (button: HTMLElement) => fireEvent.pointerCancel(button)],
+    ['the context menu opens', (button: HTMLElement) => fireEvent.contextMenu(button)],
+  ])('stops when %s', (_, end) => {
+    const { button, onStep } = minus();
+
+    fireEvent.pointerDown(button, { button: 0 });
+    end(button);
+    vi.advanceTimersByTime(5000);
+
+    expect(onStep).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops for good when the shot has no more to give, and when the list goes away', () => {
+    const { button, onStep, view } = minus();
+    const at = (first: number): React.JSX.Element => (
+      <ShotList
+        shots={[
+          { id: 's0', duration: first, prompt: words('') },
+          { id: 's1', duration: 6 - first, prompt: words('') },
+        ]}
+        expanded='s0'
+        onExpand={NOOP}
+        placeholder=''
+        onStep={onStep}
+        onRemove={NOOP}
+        renderEditor={() => null}
+      />
+    );
+    fireEvent.pointerDown(button, { button: 0 });
+    view.rerender(at(1));
+    view.rerender(at(3));
+    vi.advanceTimersByTime(5000);
+    expect(onStep).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerDown(screen.getByTestId('generate-storyboard-shot-1-less'), { button: 0 });
+    view.unmount();
+    vi.advanceTimersByTime(5000);
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the other mouse buttons alone', () => {
+    const { button, onStep } = minus();
+
+    fireEvent.pointerDown(button, { button: 2 });
+    vi.advanceTimersByTime(5000);
+
+    expect(onStep).not.toHaveBeenCalled();
   });
 });
 

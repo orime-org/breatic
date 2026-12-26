@@ -155,6 +155,7 @@ models:
         # Han at 4.3 with the iteration and closing marks and compatibility ideographs (48 Han, 11.11 s), Kana at 6.7 with
         # Katakana's small and halfwidth forms (59 Kana, 8.8 s), Hangul at 5.9 with its compatibility jamo (46 Hangul and
         # 19 spaces and stops, 9.34 s); the input counted as four ASCII or one other character a token (inner#2160).
+        # The prices already hold the discount the endpoint states: a run was charged exactly them (inner#2440).
         pricing:
           kind: formula
           base_price: 9

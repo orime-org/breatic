@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
+
 /**
  * The element a wide table holding some words scrolls sideways in, if they
  * are in one (`DocumentTableScroller`).
@@ -26,10 +28,11 @@ export function revealInTable(target: HTMLElement): void {
   if (frame === null || viewport === null) return;
   const edge = frame.querySelector<HTMLElement>('.doc-table-overflow-edge')?.offsetWidth ?? 0;
   const cell = target.closest<HTMLElement>('td, th') ?? target;
-  const box = viewport.getBoundingClientRect();
-  const at = cell.getBoundingClientRect();
-  const left = box.left + edge;
-  const right = box.right - edge;
-  const by = at.left < left ? at.left - left : Math.min(Math.max(at.right - right, 0), at.left - left);
-  if (by !== 0) viewport.scrollTo({ left: viewport.scrollLeft + by, behavior: 'instant' });
+  const rtl = runsRightToLeft(viewport);
+  const box = readingExtent(viewport.getBoundingClientRect(), rtl);
+  const at = readingExtent(cell.getBoundingClientRect(), rtl);
+  const start = box.start + edge;
+  const end = box.end - edge;
+  const by = at.start < start ? at.start - start : Math.min(Math.max(at.end - end, 0), at.start - start);
+  if (by !== 0) viewport.scrollTo({ left: viewport.scrollLeft + alongReading(by, rtl), behavior: 'instant' });
 }

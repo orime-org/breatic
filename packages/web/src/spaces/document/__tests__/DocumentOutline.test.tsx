@@ -29,6 +29,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { readUserPreferences } from '@web/lib/user-preferences-storage';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { useDocumentViewStore } from '@web/stores/document-view';
 
@@ -227,6 +228,11 @@ describe('DocumentOutline', () => {
     Object.defineProperty(bodyViewport(), 'scrollTo', { configurable: true, value: scrollTo });
     return (mode) => rerender(ui(mode));
   }
+
+  it('cuts a heading at the end of its own words (inner#2466)', () => {
+    renderWith([h('a', 1, 'One')]);
+    expect(ownDirection(row('One'), 'One')).toEqual({ dir: 'auto', from: 'One' });
+  });
 
   describe('A6 — follows the document', () => {
     it('shows a heading as soon as its words change and drops it once deleted', () => {

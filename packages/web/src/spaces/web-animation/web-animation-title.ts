@@ -8,6 +8,8 @@
  * conflict list all read it.
  */
 
+import { getLocale, isolate } from '@breatic/shared';
+
 /** A request with the base it modified, when it did. */
 interface TitledRequest {
   request: string;
@@ -32,7 +34,7 @@ export type TitleTranslator = (key: string, params?: Record<string, string>) => 
  */
 export function requestTitle(row: TitledRequest, t: TitleTranslator): string {
   if (row.base === undefined) return row.request;
-  return t('spaces.webAnimation.titleModifiedFrom', { base: row.base.request, request: row.request });
+  return t('spaces.webAnimation.titleModifiedFrom', { base: isolate(row.base.request, getLocale()), request: isolate(row.request, getLocale()) });
 }
 
 /**
@@ -43,5 +45,5 @@ export function requestTitle(row: TitledRequest, t: TitleTranslator): string {
  * @throws {never} Never.
  */
 export function webAnimationTitle(row: WebAnimationTitleSource, t: TitleTranslator): string {
-  return row.kind === 'web_animation_export' ? t('spaces.webAnimation.titleVideo', { source: requestTitle(row.source, t) }) : requestTitle(row, t);
+  return row.kind === 'web_animation_export' ? t('spaces.webAnimation.titleVideo', { source: isolate(requestTitle(row.source, t), getLocale()) }) : requestTitle(row, t);
 }

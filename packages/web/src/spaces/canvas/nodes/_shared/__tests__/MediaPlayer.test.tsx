@@ -11,6 +11,10 @@ import {
   MediaPlayer,
   type MediaPlayerHandle,
 } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { RightToLeftRoot, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 beforeAll(() => {
   HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -90,6 +94,14 @@ describe('MediaPlayer', () => {
     const el = screen.getByTestId('media-element') as HTMLAudioElement;
     await user.click(screen.getByTestId('play-toggle'));
     expect(el.play).toHaveBeenCalledTimes(1);
+  });
+
+  // Time runs left to right in every language. Outside the canvas (full
+  // screen, a hover preview, the document body) nothing around the player says so.
+  it.each(['audio', 'video'] as const)('%s: the progress bar starts at the left on a right-to-left page', (modality) => {
+    turnPageRightToLeft();
+    render(<MediaPlayer modality={modality} src='/clip' />, { wrapper: RightToLeftRoot });
+    expect(sliderRuns(screen.getByTestId('seek'))).toEqual({ dir: 'ltr', from: 'left' });
   });
 
   // --- final layout (acceptance items 12-17) ---

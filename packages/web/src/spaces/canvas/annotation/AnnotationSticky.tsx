@@ -232,7 +232,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     },
     [nodeId, projectId, spaceId, sendGroup, notify, t],
   );
-  const leadAsMe = React.useCallback(() => <span className='font-medium'>{myName}</span>, [myName]);
+  const leadAsMe = React.useCallback(() => <span dir='auto' className='font-medium'>{myName}</span>, [myName]);
 
   /**
    * Remove this note, or one of its replies, through collab.

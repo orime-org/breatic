@@ -374,7 +374,7 @@ function ReferenceMentionChip({
         // align value: measured on the real machine to put the chip's
         // centerline exactly on the TEXT centerline (numeric vertical-align;
         // `align-middle` sat it ~1.2px low under Inter 13px metrics).
-        className='reference-mention inline-flex h-[18px] max-w-[10rem] select-none items-center gap-1 overflow-hidden rounded-content-xs border border-border bg-chip pl-1 align-[-1.25px] text-xs text-foreground'
+        className='reference-mention inline-flex h-[18px] max-w-[10rem] select-none items-center gap-1 overflow-hidden rounded-content-xs border border-border bg-chip ps-1 pe-1.5 align-[-1.25px] text-xs text-foreground'
         contentEditable={false}
       >
         {typeof thumbnail === 'string' && thumbnail.length > 0 ? (
@@ -387,7 +387,7 @@ function ReferenceMentionChip({
         ) : (
           <FallbackIcon className='h-3 w-3 shrink-0' aria-hidden='true' />
         )}
-        <span className='truncate pr-1.5'>{label}</span>
+        <span dir='auto' className='truncate'>{label}</span>
       </NodeViewWrapper>
     </HoverPreview>
   );

@@ -24,6 +24,14 @@ import {
 } from '@web/spaces/canvas/nodes/_shared/node-peer-activity-context';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
 
+/**
+ * Match the element whose own sentence reads as given, a name in it set apart.
+ * @param words - The sentence.
+ * @returns A matcher for the text queries.
+ */
+const saying = (words: string) => (_: string, element: Element | null): boolean =>
+  element?.textContent === words && [...element.children].every((child) => child.textContent !== words);
+
 const NAMES: CollaboratorNames = {
   resolve: (userId: string) => (userId === 'bob' ? 'Bob' : null),
   members: [],
@@ -55,19 +63,19 @@ beforeEach(() => {
 describe('an empty node someone else is filling', () => {
   it('says who is uploading in place of the call to action', () => {
     renderAmong(new Map([['n1', { userId: 'bob', action: 'upload', at: 1 }]]));
-    expect(screen.getByText('Bob is uploading')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is uploading'))).toBeInTheDocument();
     expect(screen.queryByText(/double-click to upload/i)).toBeNull();
     expect(screen.getByText(/right-click to generate/i)).toBeInTheDocument();
   });
 
   it('says who is reading a file', () => {
     renderAmong(new Map([['n1', { userId: 'bob', action: 'readText', at: 1 }]]));
-    expect(screen.getByText('Bob is reading the file')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is reading the file'))).toBeInTheDocument();
   });
 
   it('names the tool someone is running', () => {
     renderAmong(new Map([['n1', { userId: 'bob', action: 'image.grid', at: 1 }]]));
-    expect(screen.getByText('Bob is running Grid split')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is running Grid split'))).toBeInTheDocument();
   });
 
   it('keeps the call to action for someone the roster cannot name', () => {
@@ -77,7 +85,7 @@ describe('an empty node someone else is filling', () => {
 
   it('keeps the call to action on a node with tasks', () => {
     renderAmong(new Map([['n1', { userId: 'bob', action: 'upload', at: 1 }]]), true);
-    expect(screen.queryByText('Bob is uploading')).toBeNull();
+    expect(screen.queryByText(saying('Bob is uploading'))).toBeNull();
   });
 
   it('keeps the call to action when the activity is on another node', () => {
@@ -91,7 +99,7 @@ describe('an empty node someone else is filling', () => {
     });
     renderAmong(new Map([['n1', { userId: 'bob', action: 'upload', at: 1 }]]));
     expect(screen.getByTestId('node-upload-skeleton')).toBeInTheDocument();
-    expect(screen.queryByText('Bob is uploading')).toBeNull();
+    expect(screen.queryByText(saying('Bob is uploading'))).toBeNull();
   });
 
   // The viewer's failure line is about an operation that ended; someone
@@ -103,7 +111,7 @@ describe('an empty node someone else is filling', () => {
       useUploadMarksStore.getState().fail('', 'n1', id, { key: 'canvas.upload.failed' });
     });
     const rendered = renderAmong(new Map([['n1', { userId: 'bob', action: 'upload', at: 1 }]]));
-    expect(screen.getByText('Bob is uploading')).toBeInTheDocument();
+    expect(screen.getByText(saying('Bob is uploading'))).toBeInTheDocument();
     expect(screen.queryByTestId('node-upload-error')).toBeNull();
     rendered.unmount();
     renderAmong(new Map());

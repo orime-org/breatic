@@ -125,11 +125,14 @@ function ringOrRefuse(): ProviderKeyRing {
 }
 
 /**
- * Every media model's bound upstreams, from the provider configuration.
+ * Every media model's bound upstreams, from the provider configuration. A model that only follows another's call is left
+ * out: it goes out on the key and route of the model picked, so a choice of its own would change nothing.
  * @returns The upstreams, by model.
  */
 function mediaBindings(): Map<string, string[]> {
-  return new Map(Object.entries(provider().config.models).map(([model, bindings]) => [model, bindings.map((b) => b.upstream)]));
+  const { models, followedBy } = provider().config;
+  const followers = new Set(Object.values(followedBy).map((followed) => followed.model));
+  return new Map(Object.entries(models).filter(([model]) => !followers.has(model)).map(([model, bindings]) => [model, bindings.map((b) => b.upstream)]));
 }
 
 /**

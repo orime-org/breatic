@@ -459,10 +459,10 @@ describe("list_generation_models says which settings set the price (breatic#1361
 
 describe("what the rendered answer tells the model", () => {
   it("prices a model by its contract at its defaults", async () => {
-    // Gemini Omni text-to-video: $0.10 a second, 8 seconds at 720p by default.
+    // Muse Video 2 text-to-video, 5 seconds by default, on its cheaper upstream: WaveSpeed at $0.08 a second.
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /\(gemini-omni-1\.1-flash-text-to-video\) \(80 credits at its defaults, up to 600s\)/,
+      /\(muse-video-2-text-to-video\) \(40 credits at its defaults, up to 600s\)/,
     );
   });
 
@@ -507,7 +507,7 @@ describe("what the rendered answer tells the model", () => {
   // @'d in the prompt or in the shot that speaks of it.
   it("says a node wired into a model that takes shots is @'d in the prompt, or in a shot on a node with shots", async () => {
     const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "ref" }));
-    const line = said.split("\n- ").find((l) => l.includes("(happyhorse-1.1-reference-to-video)")) ?? "";
+    const line = said.split("\n- ").find((l) => l.includes("(wan-3.0-reference-to-video)")) ?? "";
     expect(line).toMatch(/Takes shots here:/);
     expect(line).toMatch(/images: [^\n]*then a mention of it in the prompt, or a shot on a node with shots\./);
   });

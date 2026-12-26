@@ -286,6 +286,9 @@ export function applyCaretName(
   }
   const label = document.createElement('div');
   label.classList.add(LABEL_CLASS);
+  // The name runs its own way, and so says nothing about which way the line of
+  // text around the caret runs (`dir='auto'`).
+  label.dir = 'auto';
   label.style.backgroundColor = color;
   // A text node, never markup: the name is server data but it travels through
   // the roster, and the caret is the one place it lands in the DOM.

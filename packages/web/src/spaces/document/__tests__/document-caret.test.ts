@@ -6,7 +6,7 @@
  *
  * BlockNote's cursor extension writes `awareness.setLocalStateField('user',
  * ...)` in its factory body the moment it finds an awareness through
- * `options.provider` (`YCursorPlugin.ts:72-86`), and that write is the one
+ * `options.provider` (`YCursorPlugin.ts`), and that write is the one
  * thing #1886 delivered the opposite of: this client never states who it is.
  * So the awareness never reaches BlockNote, and the cursor plugin is
  * registered here instead — same plugin, same renderers, without the write.

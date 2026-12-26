@@ -3,13 +3,16 @@
 
 import * as React from 'react';
 import {
-  TIMELINE_LAYER_TRANSFORM_LIMITS, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
+  TIMELINE_LAYER_TRANSFORM_LIMITS, getLocale, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
 } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
+import { parseDecimal } from '@web/lib/parse-decimal';
+import { cn } from '@web/lib/utils';
 import { shownTransformValue, timelineTransformValues, type TimelineTransformField as Field, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 
 /** One clip's position, scale and rotation. */
@@ -33,7 +36,6 @@ const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
   { field: 'rotation', testId: 'timeline-clip-rotation', label: 'timeline.edit.rotation' },
 ];
 const LABEL = 'text-xs text-muted-foreground';
-const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
 
 /**
@@ -45,10 +47,8 @@ const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
  * @throws {never} Never.
  */
 function parsedOf(field: Field, text: string): number | null {
-  const trimmed = text.trim();
-  if (!DECIMAL.test(trimmed)) return null;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value)) return null;
+  const value = parseDecimal(text, getLocale());
+  if (value === null || !Number.isFinite(value)) return null;
   if (field === 'scaleX' || field === 'scaleY') {
     const ratio = value / 100;
     return ratio < scale.min || ratio > scale.max ? null : ratio;
@@ -56,8 +56,8 @@ function parsedOf(field: Field, text: string): number | null {
   return value;
 }
 
-/** One field's text, the shown value it started from, and whether it was judged invalid. */
-interface FieldDraft { shown: string; value: string; error: boolean }
+/** One field's stored value as it shows it, the user's text when they typed one, and whether it was judged invalid. */
+interface FieldDraft { stored: number; text: string | null; error: boolean }
 
 /**
  * The drafts for the stored transform: a field keeps the user's text while its stored value is unchanged.
@@ -70,11 +70,11 @@ function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: TimelineTr
   let changed = drafts === null;
   const next = {} as Record<Field, FieldDraft>;
   for (const { field } of FIELDS) {
-    const shown = String(shownTransformValue(field, values[field]));
+    const stored = shownTransformValue(field, values[field]);
     const kept = drafts?.[field];
-    if (kept?.shown === shown) next[field] = kept;
+    if (kept?.stored === stored) next[field] = kept;
     else {
-      next[field] = { shown, value: shown, error: false };
+      next[field] = { stored, text: null, error: false };
       changed = true;
     }
   }
@@ -109,10 +109,12 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
   }, []);
   const commit = React.useCallback((field: Field): void => {
     const draft = current[field];
-    if (draft.value === draft.shown) { if (draft.error) update(field, { error: false }); return; }
-    const value = parsedOf(field, draft.value);
+    if (draft.text === null || draft.text === formatDecimal(draft.stored)) { if (draft.text !== null) update(field, { text: null, error: false }); return; }
+    // Refused and not touched since: another language could read it as another number.
+    if (draft.error) return;
+    const value = parsedOf(field, draft.text);
     if (value === null) { update(field, { error: true }); return; }
-    update(field, { value: draft.shown, error: false });
+    update(field, { text: null, error: false });
     const next: TimelineLayerTransform = { ...transform };
     if (field === 'x') next.frameX = value / frameWidth;
     else if (field === 'y') next.frameY = value / frameHeight;
@@ -123,7 +125,7 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
     const sent = normalizeTimelineLayerTransform(next);
     if (!sameTimelineLayerTransform(sent, transform)) onCommit(sent);
   }, [current, transform, frameWidth, frameHeight, locked, onCommit, update]);
-  const restore = React.useCallback((field: Field): void => update(field, { value: current[field].shown, error: false }), [current, update]);
+  const restore = React.useCallback((field: Field): void => update(field, { text: null, error: false }), [update]);
   /**
    * The error shown under a field: the accepted range for a scale, otherwise a request for a number.
    * @param field - The field.
@@ -137,21 +139,23 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
   return <div className='flex flex-col gap-2'>
     <span className='text-xs font-semibold'>{t('timeline.edit.transform')}</span>
     {!atFrame && <span data-testid='timeline-clip-off-frame' className={LABEL}>{t('timeline.edit.offFrame')}</span>}
-    <div className='grid grid-cols-2 gap-2'>
+    {/* Each field spans three rows of this grid (label, box, error), so a label that wraps lowers the box beside it too. */}
+    <div className='grid grid-cols-2 gap-x-2 gap-y-1'>
       {FIELDS.map(({ field, testId, label }) => {
         const id = `${testId}-${spaceId}`;
         const draft = current[field];
-        return <div key={field} className='flex flex-col gap-1'>
-          <Label htmlFor={readOnly ? undefined : id} className={LABEL}>{t(label)}</Label>
+        const shown = formatDecimal(draft.stored);
+        return <div key={field} className='row-span-3 grid grid-rows-subgrid'>
+          <Label htmlFor={readOnly ? undefined : id} className={cn(LABEL, 'self-end')}>{t(label)}</Label>
           {readOnly
-            ? <span data-testid={testId} className='flex h-8 items-center text-sm tabular-nums'>{draft.shown}</span>
-            : <Input id={id} data-testid={testId} type='text' inputMode='decimal' autoComplete='off' value={draft.value} className='h-8 w-full tabular-nums'
-              aria-invalid={draft.error} onChange={(event) => update(field, { value: event.target.value, error: false })} onBlur={() => commit(field)}
+            ? <span data-testid={testId} className='flex h-8 items-center text-sm tabular-nums'>{shown}</span>
+            : <Input id={id} data-testid={testId} type='text' inputMode='decimal' autoComplete='off' value={draft.text ?? shown} className='h-8 w-full tabular-nums'
+              aria-invalid={draft.error} onChange={(event) => update(field, { text: event.target.value, error: false })} onBlur={() => commit(field)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') { event.preventDefault(); commit(field); }
                 if (event.key === 'Escape') { event.preventDefault(); restore(field); }
               }} />}
-          {draft.error && <span data-testid='timeline-clip-field-error' className='text-xs text-status-error-foreground'>{errorOf(field)}</span>}
+          {!readOnly && draft.error && <span data-testid='timeline-clip-field-error' className='text-xs text-status-error-foreground'>{errorOf(field)}</span>}
         </div>;
       })}
     </div>

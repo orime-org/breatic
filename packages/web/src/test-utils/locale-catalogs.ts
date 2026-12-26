@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The five shipped locale catalogs, plus the one way to read a key out of
+ * Every shipped locale catalog, plus the one way to read a key out of
  * them.
  *
  * Four suites had each imported the JSON by hand-counted relative path; two of
@@ -12,12 +12,8 @@
  * fell back to English and passed for the wrong reason, with nothing going red.
  * A hand-written list is a list that gets missed, and the miss is silent.
  *
- * This is the list for tests. Production keeps its own, in
- * `web/src/i18n/locale-bootstrap.ts` (the English import, the
- * `CATALOG_LOADERS` table, `SUPPORTED_LOCALES` and a prefix-matching `if`
- * chain) and in the server's
- * `middleware/i18n.ts`. Adding a sixth locale still means editing those by
- * hand; collapsing them onto one source is tracked separately.
+ * This is the list for tests: `INTERFACE_LOCALES` in `@breatic/shared` with
+ * each language's catalog imported beside it.
  */
 
 import type { Locale } from '@breatic/shared';
@@ -27,6 +23,15 @@ import zhCN from '@locales/zh-CN.json';
 import zhTW from '@locales/zh-TW.json';
 import ja from '@locales/ja.json';
 import ko from '@locales/ko.json';
+import es from '@locales/es.json';
+import ptBR from '@locales/pt-BR.json';
+import de from '@locales/de.json';
+import fr from '@locales/fr.json';
+import ar from '@locales/ar.json';
+import ru from '@locales/ru.json';
+import uk from '@locales/uk.json';
+import tr from '@locales/tr.json';
+import th from '@locales/th.json';
 
 /**
  * Every locale we ship, paired with its parsed catalog.
@@ -46,10 +51,41 @@ export const LOCALE_CATALOGS = [
   ['zh-TW', zhTW],
   ['ja', ja],
   ['ko', ko],
+  ['es', es],
+  ['pt-BR', ptBR],
+  ['de', de],
+  ['fr', fr],
+  ['ar', ar],
+  ['ru', ru],
+  ['uk', uk],
+  ['tr', tr],
+  ['th', th],
 ] as const satisfies ReadonlyArray<readonly [Locale, unknown]>;
 
 /** The tags above, as a union — a mistyped locale is a compile error. */
 export type LocaleTag = (typeof LOCALE_CATALOGS)[number][0];
+
+/**
+ * The part of each glossary noun that stays the same in every form a sentence puts it in, for the languages that
+ * decline nouns by changing their end or a vowel inside. In every other language the noun stands as the glossary
+ * writes it, whatever its case.
+ */
+const DECLINED_NOUNS: Partial<Record<LocaleTag, Record<'studio' | 'space', string>>> = {
+  ru: { studio: 'студи', space: 'пространств' },
+  uk: { studio: 'студі', space: 'прост[іо]р' },
+  ar: { studio: 'استوديو', space: 'مساح' },
+};
+
+/**
+ * What a sentence of one language holds when it names a product noun by the glossary's word for it.
+ * @param tag - The language.
+ * @param noun - The noun, by its key under `glossary`.
+ * @returns A pattern for the noun in any form.
+ */
+export function glossaryNoun(tag: LocaleTag, noun: 'studio' | 'space'): RegExp {
+  const catalog = LOCALE_CATALOGS.find(([code]) => code === tag)?.[1];
+  return new RegExp(DECLINED_NOUNS[tag]?.[noun] ?? String(readPath(catalog, `glossary.${noun}`)), 'iu');
+}
 
 /**
  * Resolve a dotted key path against a parsed locale catalog.

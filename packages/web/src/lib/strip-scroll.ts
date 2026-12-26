@@ -18,7 +18,7 @@ const EDGE_TOLERANCE = 1;
  * @param span.start - Its leading edge.
  * @param visible - What stretch of the strip is on screen.
  * @param visible.start - The strip's leading edge.
- * @returns True when part of it is off to the left.
+ * @returns True when part of it is off past that edge.
  */
 export function startsBefore(
   span: { start: number },
@@ -33,7 +33,7 @@ export function startsBefore(
  * @param span.end - Its trailing edge.
  * @param visible - What stretch of the strip is on screen.
  * @param visible.end - The strip's trailing edge.
- * @returns True when part of it is off to the right.
+ * @returns True when part of it is off past that edge.
  */
 export function endsAfter(
   span: { end: number },

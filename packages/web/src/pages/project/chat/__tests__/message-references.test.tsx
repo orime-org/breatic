@@ -13,6 +13,7 @@ import { attachmentMarker } from '@breatic/shared';
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
+import { ownDirection } from '@web/test-utils/own-direction';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 
 const said: ChatMessage = {
@@ -22,12 +23,27 @@ const said: ChatMessage = {
   attachments: [{ id: 'a1', type: 'image', name: 'cover.png', data_snapshot: { url: 'u' } }],
 };
 
+describe('a sent message of several paragraphs', () => {
+  it('reads each in the direction of its own words (inner#2466)', () => {
+    renderWithTooltips(<MessageBubble message={{ id: 'm2', role: 'user', content: 'اكتب مشهدا\nin a harbour' }} />);
+    const words = screen.getByTestId('message-bubble-content');
+    for (const line of ['اكتب مشهدا', 'in a harbour']) expect(ownDirection(words, line)).toEqual({ dir: 'auto', from: line });
+  });
+});
+
 describe('a sent message with references', () => {
   it('shows a reference to one of its attachments as a block with the name', () => {
     renderWithTooltips(<MessageBubble message={said} />);
 
     expect(screen.getByTestId('message-reference')).toHaveTextContent('cover.png');
     expect(screen.getByTestId('message-bubble-content')).not.toHaveTextContent(attachmentMarker('a1'));
+  });
+
+  it('cuts the name at the end of its own words, whatever language the message is in (inner#2466)', () => {
+    renderWithTooltips(<MessageBubble message={said} />);
+    const block = screen.getByTestId('message-reference');
+    expect(block).toHaveClass('text-ellipsis', 'overflow-hidden');
+    expect(block).toHaveAttribute('dir', 'auto');
   });
 
   it('marks the block with its kind as an icon, and previews the attachment on hover', () => {

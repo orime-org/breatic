@@ -70,7 +70,7 @@ export function NodeShell({
         <div
           aria-hidden='true'
           data-testid='node-lock-indicator'
-          className='absolute right-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
+          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
         >
           <Lock className='h-3 w-3' />
         </div>

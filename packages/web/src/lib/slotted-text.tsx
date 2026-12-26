@@ -43,3 +43,66 @@ export function renderSlottedText(
     ),
   );
 }
+
+type Translate = (key: string, params?: Record<string, string | number | Date>) => string;
+type Params = Readonly<Record<string, string | number>>;
+
+/** The placeholders that carry words a user or the Agent wrote, or an address: a name, a file, a request, an email. */
+const USER_WORDS = new Set([
+  'actor', 'base', 'basis', 'contract', 'document', 'email', 'entity', 'file', 'filename', 'from', 'host', 'inviterName', 'message', 'name',
+  'newSlug', 'note', 'oldSlug', 'oldSpaceName', 'other', 'project', 'query', 'request', 'scenes', 'space', 'spaceName', 'studio', 'style',
+  'targetName', 'to',
+]);
+
+/**
+ * A translated sentence whose user-written parts each stand in a `<bdi>`, so a
+ * name in another direction never reorders the words around it (inner#2466).
+ * A message that branches on one of these placeholders keeps `t()`: here it
+ * would branch on the marker.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @returns The sentence's words and names in order.
+ */
+export function withNames(t: Translate, key: string, params: Params = {}): React.ReactNode[] {
+  return named(t, key, params, (name, value) => <bdi key={name}>{value}</bdi>);
+}
+
+/**
+ * The same sentence on one line too narrow for it: each name is cut at its own
+ * end, and a short one leaves its room to the others. It goes in an element with `flex whitespace-pre`.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @returns The sentence's words and names in order.
+ */
+export function cutNames(t: Translate, key: string, params: Params): React.ReactNode[] {
+  return named(t, key, params, (name, value) => <span key={name} dir='auto' className='min-w-0 max-w-max flex-1 truncate'>{value}</span>);
+}
+
+/**
+ * A translated sentence with a node for each part a user wrote.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @param node - Draws one of those parts from its placeholder and its words.
+ * @returns The sentence's words and nodes in order.
+ */
+function named(t: Translate, key: string, params: Params, node: (name: string, value: string | number) => React.ReactNode): React.ReactNode[] {
+  const names = Object.entries(params).filter(([name, value]) => USER_WORDS.has(name) && typeof value === 'string');
+  return renderSlottedText(
+    t(key, { ...params, ...Object.fromEntries(names.map(([name]) => [name, slotMarker(name)])) }),
+    Object.fromEntries(names.map(([name, value]) => [name, node(name, value)])),
+  );
+}
+
+/**
+ * The words a sentence reads as on screen.
+ * @param sentence - What `renderSlottedText` or `withNames` built.
+ * @returns Its text.
+ */
+export function plainWords(sentence: React.ReactNode): string {
+  if (Array.isArray(sentence)) return sentence.map(plainWords).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(sentence)) return plainWords(sentence.props.children);
+  return typeof sentence === 'string' || typeof sentence === 'number' ? String(sentence) : '';
+}

@@ -5,6 +5,8 @@
  * How typing after a trigger narrows the slash menu (inner#1125 design 5.3).
  */
 
+import { includesIgnoringCase } from '@web/lib/text-case';
+
 /**
  * The entries whose names hold the query, in the order given. Each entry is
  * matched against every name it has (the interface language's and the
@@ -19,9 +21,8 @@ export function filterInsertEntries<Id extends string>(
   query: string,
   namesOf: (id: Id) => readonly string[],
 ): Id[] {
-  const wanted = query.toLowerCase();
-  if (wanted === '') return [...ids];
-  return ids.filter((id) => namesOf(id).some((name) => name.toLowerCase().includes(wanted)));
+  if (query === '') return [...ids];
+  return ids.filter((id) => namesOf(id).some((name) => includesIgnoringCase(name, query)));
 }
 
 /** What the close rule reads. */

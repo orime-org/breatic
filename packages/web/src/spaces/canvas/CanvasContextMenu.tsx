@@ -76,7 +76,7 @@ export const CanvasContextMenu = React.memo(function CanvasContextMenu({
               data-testid='canvas-menu-paste'
               onSelect={onPaste}
             >
-              <Clipboard className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Clipboard className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.contextMenu.paste')}
               <DropdownMenuShortcut>
                 {formatShortcut(CANVAS_KEY_SHORTCUTS.paste)}

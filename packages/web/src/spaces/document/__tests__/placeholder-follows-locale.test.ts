@@ -26,7 +26,7 @@ import * as Y from 'yjs';
 
 import { TextSelection } from '@tiptap/pm/state';
 
-import { getLocale, setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, getLocale, setLocale, t, type InterfaceLocale } from '@breatic/shared';
 
 import {
   _resetDocumentEditorCacheForTests,
@@ -35,9 +35,6 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 
-/** The five the product ships. */
-const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const;
-
 /**
  * Opens a document editor on the page, in one language.
  * @param locale - Which language to open in.
@@ -45,7 +42,7 @@ const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const;
  * @returns The handle and the element it was mounted into.
  */
 async function openOn(
-  locale: (typeof LOCALES)[number],
+  locale: InterfaceLocale,
   name: string,
 ): Promise<{ handle: DocumentEditorHandle; container: HTMLElement }> {
   setLocale(locale);
@@ -113,7 +110,7 @@ describe('the document placeholder', () => {
     expect(bodyPlaceholder()).not.toBe(englishBody);
   });
 
-  it('reads in each of the five languages', async () => {
+  it('reads in every interface language', async () => {
     const { container } = await openOn('en', 'project-p/document-five');
     const placeholder = (): string =>
       container
@@ -121,22 +118,22 @@ describe('the document placeholder', () => {
         ?.getAttribute('data-block-placeholder') ?? '';
 
     const seen = new Map<string, string>();
-    for (const locale of LOCALES) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       act(() => setLocale(locale));
       await new Promise((resolve) => setTimeout(resolve, 20));
       const text = placeholder();
       expect(text, `${locale} draws a placeholder`).not.toBe('');
       // The dictionary this locale supplies, not merely "something else than
-      // the last one": five locales each showing a different wrong string
+      // the last one": many locales each showing a different wrong string
       // would satisfy an inequality.
       expect(text, `${locale} draws its own`).toBe(
         t('spaces.document.placeholder'),
       );
       seen.set(locale, text);
     }
-    // And five distinct strings, which is what says the switch reached the
+    // And as many distinct strings, which is what says the switch reached the
     // decoration each time rather than once.
-    expect(new Set(seen.values()).size).toBe(LOCALES.length);
+    expect(new Set(seen.values()).size).toBe(INTERFACE_LOCALE_CODES.length);
   });
 
   it('keeps the editor, its undo stack and its selection across a switch', async () => {

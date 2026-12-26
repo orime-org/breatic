@@ -8,6 +8,7 @@ import { invalidateProjectListings, projectsApi } from '@web/data/api';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toastFailure } from '@web/features/project-manage/toast-failure';
 import { reportConversion } from '@web/data/analytics';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 /** A project's server-side management actions, each settling with a toast. */
@@ -46,7 +47,7 @@ export function useProjectActions(projectId: string): ProjectActions {
     onSuccess: (copy) => {
       if (copy.isFirst === true) reportConversion('first_project', `first-project:${copy.createdByUserId}`);
       void invalidateProjectListings(queryClient, projectId);
-      toast.success(t('studio.container.card.duplicated', { name: copy.name }));
+      toast.success(withNames(t, 'studio.container.card.duplicated', { name: copy.name }));
     },
     onError: toastFailure(t('studio.container.card.duplicateFailed')),
   });

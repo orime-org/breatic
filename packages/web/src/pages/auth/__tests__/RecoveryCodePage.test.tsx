@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import RecoveryCodePage from '@web/pages/auth/RecoveryCodePage';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 function renderAt(state: { code: string; next: string } | null) {
   return render(
@@ -27,6 +28,12 @@ describe('RecoveryCodePage', () => {
   it('shows the recovery code from navigation state', () => {
     renderAt({ code: 'AAAA-BBBB-CCCC-DDDD', next: '/choose-slug' });
     expect(screen.getByText('AAAA-BBBB-CCCC-DDDD')).toBeInTheDocument();
+  });
+
+  // On an Arabic page a first group of digits alone is drawn after the others, and this code is shown once (inner#2466).
+  it('runs the code left to right whatever the page does', () => {
+    renderAt({ code: '2345-ABCD-EFGH-IJ67', next: '/choose-slug' });
+    expect(ownDirection(document.body, '2345-ABCD-EFGH-IJ67').dir).toBe('ltr');
   });
 
   it('redirects to /login when reached without a code (direct nav / refresh)', () => {

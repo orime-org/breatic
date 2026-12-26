@@ -40,6 +40,7 @@ import type { DocumentScope } from '@web/data/api/documents';
 import { docName } from '@web/data/yjs/manager';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cutNames, withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
@@ -54,6 +55,7 @@ import { createDocumentVersionStorage, type ShownRef, type SnapshotMetadata } fr
 import { buildVersionPreview, versioningOf, type VersioningController } from '@web/spaces/document/document-version-view';
 import type { DocumentVersions } from '@web/spaces/document/use-document-versions';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { valuesLine } from '@web/lib/values-line';
 
 type Live = DocumentEditorHandle['editor'];
 type Preview = ReturnType<typeof buildVersionPreview>;
@@ -385,52 +387,56 @@ export default function DocumentVersionArea({
           the body's gutters. */}
       <div data-testid='doc-version-preview' className='flex min-w-0 flex-1 flex-col'>
         {comparing !== undefined ? (
-          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-popover px-4 py-2 text-sm'>
-            <span className='min-w-0 flex-1 truncate'>
-              {t('spaces.document.versions.comparing', { from: nameOf(comparing), to: nameOf(displayed) })}
+          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-popover px-4 py-2 text-sm'>
+            <span className='flex min-w-0 flex-auto whitespace-pre'>
+              {cutNames(t, 'spaces.document.versions.comparing', { from: nameOf(comparing), to: nameOf(displayed) })}
             </span>
-            <span className='flex shrink-0 items-center gap-2 text-xs'>
-              <span className='doc-version-legend-insert rounded-chrome px-1'>{t('spaces.document.versions.legendInsert')}</span>
-              <span className='doc-version-legend-delete'>{t('spaces.document.versions.legendDelete')}</span>
-              <span className='doc-version-legend-format rounded-chrome px-1'>{t('spaces.document.versions.legendFormat')}</span>
-            </span>
-            <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-compare' onClick={() => void select(displayed)}>
-              {t('spaces.document.versions.exitCompare')}
-            </Button>
+            <div className='flex flex-wrap items-center gap-3'>
+              <span className='flex shrink-0 items-center gap-2 text-xs'>
+                <span className='doc-version-legend-insert rounded-chrome px-1'>{t('spaces.document.versions.legendInsert')}</span>
+                <span className='doc-version-legend-delete'>{t('spaces.document.versions.legendDelete')}</span>
+                <span className='doc-version-legend-format rounded-chrome px-1'>{t('spaces.document.versions.legendFormat')}</span>
+              </span>
+              <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-compare' onClick={() => void select(displayed)}>
+                {t('spaces.document.versions.exitCompare')}
+              </Button>
+            </div>
           </div>
         ) : displayed.type === 'snapshot' ? (
-          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
-            <span className='min-w-0 flex-1 truncate'>
-              {t('spaces.document.versions.viewing', { name: nameOf(displayed) })}
-              {shownDetail.length > 0 && <span className='text-muted-foreground'>{` · ${shownDetail.join(' · ')}`}</span>}
+          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
+            <span className='flex min-w-0 flex-auto whitespace-pre'>
+              {cutNames(t, 'spaces.document.versions.viewing', { name: nameOf(displayed) })}
+              {shownDetail.length > 0 && <><span className='text-muted-foreground'>{' · '}</span><span dir='auto' className='max-w-max flex-1 truncate text-muted-foreground'>{valuesLine(shownDetail)}</span></>}
             </span>
-            <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
-              {t('spaces.document.versions.compareWithCurrent')}
-            </Button>
-            {!readOnly && (
-              <Button size='sm' icon={<Undo2 />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
-                {t('spaces.document.versions.restore')}
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
+                {t('spaces.document.versions.compareWithCurrent')}
               </Button>
-            )}
-            <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-preview' onClick={() => void select({ type: 'current' })}>
-              {t('spaces.document.versions.exitPreview')}
-            </Button>
+              {!readOnly && (
+                <Button size='sm' icon={<Undo2 className='rtl:-scale-x-100' />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
+                  {t('spaces.document.versions.restore')}
+                </Button>
+              )}
+              <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-preview' onClick={() => void select({ type: 'current' })}>
+                {t('spaces.document.versions.exitPreview')}
+              </Button>
+            </div>
           </div>
         ) : null}
-        <div className='flex flex-1 flex-col pr-[var(--doc-body-gutter)]' style={columnStyle}>
+        <div className='flex flex-1 flex-col pe-[var(--doc-body-gutter)]' style={columnStyle}>
           <div ref={host} data-testid='doc-version-preview-body' className='doc-body-editor mx-auto w-full max-w-3xl [&_.ProseMirror]:outline-none' />
           <FoldRows preview={preview} host={host} />
           <DocumentMediaViews editor={preview} readOnly viewport={viewport} />
         </div>
       </div>
-      <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
+      <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-s border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
           {readOnly ? null : (
             <Button
               variant='chrome-ghost'
               size='icon'
-              className='ml-auto size-5.5 shrink-0'
+              className='ms-auto size-5.5 shrink-0'
               aria-label={t('spaces.document.versions.saveSnapshot')}
               data-testid='doc-version-save'
               disabled={restoring}
@@ -442,7 +448,7 @@ export default function DocumentVersionArea({
           <Button
             variant='chrome-ghost'
             size='icon'
-            className={readOnly ? 'ml-auto size-5.5 shrink-0' : 'size-5.5 shrink-0'}
+            className={readOnly ? 'ms-auto size-5.5 shrink-0' : 'size-5.5 shrink-0'}
             aria-label={t('spaces.document.versions.close')}
             data-testid='doc-version-close'
             disabled={restoring}
@@ -516,7 +522,7 @@ export default function DocumentVersionArea({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('spaces.document.versions.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('spaces.document.versions.deleteBody', { name: deleting === null ? '' : labelOf(deleting) })}
+              {withNames(t, 'spaces.document.versions.deleteBody', { name: deleting === null ? '' : labelOf(deleting) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -580,22 +586,22 @@ const RowButton = React.memo(function RowButton({ testId, active, title, by, at,
         disabled={disabled}
         onClick={onPress}
         className={cn(
-          'flex w-full flex-col items-start gap-0.5 rounded-chrome border px-2.5 py-2 text-left',
+          'flex w-full flex-col items-start gap-0.5 rounded-chrome border px-2.5 py-2 text-start',
           active ? 'border-active-border bg-accent' : 'border-transparent hover-enabled:bg-accent',
         )}
       >
-        <span className='w-full truncate pr-6 text-sm'>{title}</span>
+        <span className='flex w-full pe-6 text-sm'><span dir='auto' className='w-full truncate'>{title}</span></span>
         {by || at ? (
           // The name gives way; when stays whole, as on a comment card.
           <span className={cn('flex w-full gap-1 text-xs', active ? 'text-foreground-secondary' : 'text-muted-foreground')}>
-            {by ? <span className='min-w-0 truncate'>{by}</span> : null}
+            {by ? <span dir='auto' className='min-w-0 truncate'>{by}</span> : null}
             {by && at ? <span className='shrink-0'>·</span> : null}
             {at ? <span className='shrink-0 whitespace-nowrap'>{at}</span> : null}
           </span>
         ) : null}
       </Button>
       {children ? (
-        <div className='absolute right-1.5 top-1.5 opacity-0 group-hover:opacity-100 has-[[data-state=open]]:opacity-100'>{children}</div>
+        <div className='absolute inset-e-1.5 top-1.5 opacity-0 group-hover:opacity-100 has-[[data-state=open]]:opacity-100'>{children}</div>
       ) : null}
     </div>
   );

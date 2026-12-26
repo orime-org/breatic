@@ -26,6 +26,7 @@ import { CollaboratorNamesProvider } from '@web/features/collab-editor/collabora
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { TaskRow } from '@web/spaces/canvas/tasks/TaskRow';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 afterEach(cleanup);
 
@@ -130,9 +131,25 @@ describe('TaskRow', () => {
     const long = 'alexandria-montgomery-fitzwilliam-the-third';
     renderRow({}, {}, { 'u-1': long });
     const starter = screen.getByText(long);
-    expect(starter).toHaveClass('truncate', 'max-w-28');
+    expect(starter.closest('.truncate')).not.toBeNull();
+    expect(starter.closest('.max-w-28')).not.toBeNull();
     await userEvent.hover(starter);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(long);
+  });
+
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts what the task acted on and its starter in their own direction (inner#2466)', () => {
+    renderRow({}, {}, { 'u-1': 'Alexandra Montgomery-Smith' });
+    for (const name of ['holiday.mp4', 'Alexandra Montgomery-Smith']) {
+      expect(screen.getByText(name).closest('.truncate'), name).toHaveAttribute('dir', 'auto');
+    }
+  });
+
+  // A side class on the name follows the name: a Latin one left the row's end in Arabic, an Arabic one left it in English.
+  it('keeps the starter at the end of the row whatever script the name is in (inner#2466)', () => {
+    renderRow({}, {}, { 'u-1': 'ليلى' });
+    expect.soft(sidesTurnedByWords(screen.getByTestId('node-task-row'))).toEqual([]);
+    expect(rowBoxWith(screen.getByText('ليلى'), /^ms-auto$/)).not.toBeNull();
   });
 
   // inner#1968 visual round 3: what the task acted on takes its width before the starter.
@@ -141,7 +158,9 @@ describe('TaskRow', () => {
     // jsdom lays nothing out: the name never shrinks and stops 3rem short, the 40px floor the starter keeps plus the gap.
     const detail = screen.getByTestId('task-detail').parentElement!;
     expect(detail).toHaveClass('shrink-0', 'max-w-[calc(100%-3rem)]');
-    expect(screen.getByText('alexandria-montgomery-fitzwilliam-the-third')).toHaveClass('min-w-10', 'max-w-28', 'truncate');
+    const starter = screen.getByText('alexandria-montgomery-fitzwilliam-the-third');
+    expect(starter.closest('.truncate')).not.toBeNull();
+    expect(starter.closest('.max-w-28')).toHaveClass('min-w-10');
   });
 
   // inner#1968 visual round 3: the user's own task says "You", as the 3D task list does.

@@ -20,6 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { timelineApi, timelineMediaQueryKey } from '@web/data/api/timeline';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { timelineVideoName } from '@web/spaces/timeline/prepare-media-placement';
 import { timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
@@ -63,14 +64,14 @@ function ProjectVideoChoice({ asset, selected, disabled, onSelect }: ProjectVide
   const t = useTranslation();
   const choose = React.useCallback((): void => onSelect(asset), [onSelect, asset]);
   return <Button type='button' data-testid={`timeline-project-video-${asset.assetId}`} variant={null} size={null} disabled={disabled} onClick={choose} aria-pressed={selected}
-    className={cn('flex w-full min-w-0 justify-start gap-3 rounded-chrome border border-border p-3 text-left hover-enabled:bg-accent', selected && 'border-active-border')}>
+    className={cn('flex w-full min-w-0 justify-start gap-3 rounded-chrome border border-border p-3 text-start hover-enabled:bg-accent', selected && 'border-active-border')}>
     {asset.kind === 'image' ? <img src={asset.fileUrl} alt='' className={TILE} />
       : asset.kind === 'video' && asset.coverUrl !== null ? <img src={asset.coverUrl} alt='' className={TILE} />
         : <span className={cn(TILE, 'flex items-center justify-center bg-muted text-muted-foreground')}>{asset.kind === 'audio' ? <Music className='size-4' /> : <Film className='size-4' />}</span>}
     <span className='flex min-w-0 flex-1 flex-col gap-1'>
-      <span className='min-w-0 truncate leading-normal'>{timelineVideoName(asset) ?? t('timeline.video', { kind: asset.kind })}</span>
+      <span dir='auto' className='min-w-0 truncate leading-normal'>{timelineVideoName(asset) ?? t('timeline.video', { kind: asset.kind })}</span>
       {asset.kind === 'image'
-        ? asset.width !== null && asset.height !== null && <span className='text-xs tabular-nums text-muted-foreground'>{t('timeline.material.size', { width: asset.width, height: asset.height })}</span>
+        ? asset.width !== null && asset.height !== null && <span className='text-xs tabular-nums text-muted-foreground'><bdi>{t('timeline.material.size', { width: asset.width, height: asset.height })}</bdi></span>
         : <span className='text-xs text-muted-foreground'>{asset.durationSeconds === null ? t('timeline.material.durationPending') : t('timeline.material.duration', { seconds: asset.durationSeconds })}</span>}
     </span>
   </Button>;
@@ -127,7 +128,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
         <div className='flex shrink-0 items-center gap-2 px-4 pt-4'>
           <Button data-testid='timeline-material-project' type='button' variant='outline' onClick={chooseProject} disabled={state.busy} aria-pressed={state.mode === 'project'} className={state.mode === 'project' ? 'border-active-border' : undefined}>{t('timeline.material.project')}</Button>
           <Button data-testid='timeline-material-local' type='button' variant='outline' onClick={chooseLocal} disabled={state.busy} aria-pressed={state.mode === 'local'} className={state.mode === 'local' ? 'border-active-border' : undefined}>{t('timeline.material.local')}</Button>
-          <Tabs value={kind} onValueChange={chooseKind} className='ml-auto'>
+          <Tabs value={kind} onValueChange={chooseKind} className='ms-auto'>
             <TabsList>
               {KINDS.map((item) => <TabsTrigger key={item} data-testid={`timeline-material-kind-${item}`} value={item} disabled={state.busy} className='px-3'>{t('timeline.video', { kind: item })}</TabsTrigger>)}
             </TabsList>
@@ -143,8 +144,8 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
           </div> : <div className='flex flex-col items-start gap-3 py-4'>
             {/* One input per kind: a kind change clears the chosen file, so choosing that file again is read. */}
             <Input key={kind} ref={fileInput} data-testid='timeline-file-input' type='file' accept={ACCEPT[kind]} onChange={changeFile} disabled={state.busy} className='hidden' />
-            <Button type='button' variant='outline' onClick={chooseFile} disabled={state.busy} icon={<Upload className='mr-2 size-4' />}>{t('timeline.material.chooseFile', { kind })}</Button>
-            <p className='max-w-full break-words text-sm text-muted-foreground'>{state.file?.name ?? t('timeline.material.fileEmpty', { kind })}</p>
+            <Button type='button' variant='outline' onClick={chooseFile} disabled={state.busy} icon={<Upload className='me-2 size-4' />}>{t('timeline.material.chooseFile', { kind })}</Button>
+            <p className='max-w-full break-words text-sm text-muted-foreground'>{state.file ? <bdi>{state.file.name}</bdi> : t('timeline.material.fileEmpty', { kind })}</p>
           </div>}
         </ScrollArea>
         <div className='flex shrink-0 flex-col gap-3 border-t border-border p-4'>
@@ -157,7 +158,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
             </Select>
             <Label htmlFor={`timeline-start-${spaceId}`}>{t('timeline.startFrame')}</Label><Input id={`timeline-start-${spaceId}`} data-testid='timeline-start-frame' type='text' inputMode='numeric' autoComplete='off' value={state.startFrame} onChange={changeFrame} disabled={state.busy} />
           </div>
-          {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : t('timeline.material.insertAfter', { name: beforeName })}</p>}
+          {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : withNames(t, 'timeline.material.insertAfter', { name: beforeName })}</p>}
           {canWrite && state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
           {!canWrite && <p className='text-sm text-muted-foreground'>{t(archived ? 'project.archived.banner' : 'timeline.errors.readonly')}</p>}
         </div>

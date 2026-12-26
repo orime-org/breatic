@@ -934,7 +934,8 @@ export const tasks = pgTable(
 /**
  * The upstream calls one task makes, in order (#2156): a Mureka upload, a
  * cloned voice or vocal, then the model's own call (one result step per
- * result when a canvas generation asks for several, inner#2037), and after it the
+ * request when a canvas generation asks for several results, inner#2037, or makes a
+ * second call, inner#1696, with one more step per request for its first), and after it the
  * speech for Voice Cloning or the rig for a 3D generation asked to rig a skeleton. Written by the worker on the task's first run
  * and advanced only by its step executor, so a redelivered job resumes from
  * the first step that is not done and never submits a step twice.

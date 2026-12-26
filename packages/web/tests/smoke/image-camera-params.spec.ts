@@ -16,6 +16,7 @@ import { expect } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { openGenerate, seedNode, registerCanvasStage } from '../helpers/audio-panel';
+import { rowNamesWhole } from '../helpers/second-panel-rows';
 
 registerCanvasStage();
 
@@ -107,6 +108,21 @@ for (const [model, name] of [['nano-banana-2', 'Nano Banana 2'], ['nano-banana-3
     });
   });
 }
+
+test('the camera row shows its name whole beside a short and a long value, in every interface language (inner#2466)', async ({ page }) => {
+  const nodeId = crypto.randomUUID();
+  await seedNode(nodeId, 'image', undefined, -350);
+  await openGenerate(nodeId, 'generate-execute');
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId('generate-model-option-nano-banana-2').click();
+  await page.getByTestId('generate-ratio-trigger').click();
+  const row = page.getByTestId('generate-camera-row');
+  await rowNamesWhole(page, [row]);
+  await row.click();
+  await page.getByTestId('generate-camera-toggle').click();
+  await expect(row).toContainText('Canon EOS R5');
+  await rowNamesWhole(page, [row]);
+});
 
 test('a model without a camera has no camera row', async ({ page }) => {
   const nodeId = crypto.randomUUID();

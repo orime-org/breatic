@@ -135,11 +135,11 @@ export function CellAttributeMenus({
         if (pos === null) return { align: undefined, fill: undefined };
         const fill = sharedCellAttr(state.doc, pos, scope, 'backgroundColor');
         return {
-          align: cellsAlignFace(state.doc, pos, scope),
+          align: cellsAlignFace(state.doc, pos, scope, editor.prosemirrorView),
           fill: fill === DEFAULT_FILL ? NO_COLOUR : (fill as string | undefined),
         };
       },
-      [scope],
+      [editor, scope],
     ),
     (a, b) => a.align === b.align && a.fill === b.fill,
   );
@@ -184,7 +184,7 @@ export function CellAttributeMenus({
                 }}
               >
                 <ItemIcon />
-                <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                 <MenuTick on={ticks} />
               </DropdownMenuItem>
             );

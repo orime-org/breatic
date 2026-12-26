@@ -10,6 +10,7 @@
 import type { CommentBody, ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
+import { cutNames } from '@web/lib/slotted-text';
 import type { AssignedThread } from '@web/spaces/document/ThreadStoreCard';
 import { canComment, type AnnotationTarget, type MediaAnnotationAnchor, type MediaAnnotationNodeType, type ProjectRole, readMediaAnnotationAnchor } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
@@ -69,13 +70,14 @@ import { postThreadWrite } from '@web/spaces/document/document-comment-thread-st
 import { annotationSendGroup, useAnnotationLanded, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * The frame rate a video is treated at until its presentation says its own: the steps and the
  * frame a pin belongs to are rounded on it meanwhile.
  */
 const FPS_BEFORE_PRESENTATION = 30;
-/** A picture tool's button: a held tool keeps a fill and the active line, as the panel toggles do (`MiniToolPanel.tsx:942`). */
+/** A picture tool's button: a held tool keeps a fill and the active line, as the orient toggles in `MiniToolPanel.tsx` do. */
 const TOOL_CLASS = 'border border-transparent aria-disabled:opacity-50 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong';
 
 export interface MediaAnnotationDialogProps {
@@ -316,11 +318,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } }),
       text,
       // What its row will say once written (MediaAnnotationList Item): where it points, and that it has a pin or a drawing.
-      label: [
-        timeLabel(anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null),
-        anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
-        anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
-      ].filter((part): part is string => part !== null).join(' · '),
+      label: valuesLine([
+        timeLabel(anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : undefined),
+        anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : undefined,
+        anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : undefined,
+      ]),
       failedMessage: t('canvas.mediaAnnotation.failed'),
       onLanded: (result) => {
         const threadId = (result as { threadId: string }).threadId;
@@ -538,7 +540,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         }}
       >
         <DialogHeader className='shrink-0 border-b border-border'>
-          <DialogTitle className='truncate'>{t('canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
+          <DialogTitle className='flex min-w-0 whitespace-pre'>{cutNames(t, 'canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
         </DialogHeader>
         <div className='flex min-h-0 flex-1'>
           <div className='flex min-w-0 flex-1 flex-col bg-background'>
@@ -548,12 +550,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 <div data-testid='media-annotation-tool-row' className='flex min-h-9 flex-wrap items-center gap-1 py-1'>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'}
                     aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('pin')}>
-                    <MapPin className='mr-1 h-4 w-4' aria-hidden='true' />
+                    <MapPin className='me-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'}
                     aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('draw')}>
-                    <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
+                    <Pencil className='me-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}
                   </Button>
                   {tool === 'draw' ? <><span aria-hidden='true' className='mx-2 h-4 w-px bg-border' /><MarkControls store={drawing} /></> : null}

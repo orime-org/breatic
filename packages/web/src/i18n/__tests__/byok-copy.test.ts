@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The BYOK settings copy (inner#1953): every sentence the dialog and the generation panel show, in all five locales.
+ * The BYOK settings copy (inner#1953): every sentence the dialog and the generation panel show, in every locale.
  *
  * `i18n-no-missing-keys` reads only the English catalog, so a key missing from another locale shows its user a bare
- * key; this pins all five. Each language names BYOK and the product noun "Studio" in its own words (the glossary in
+ * key; this pins them all. Each language names BYOK and the product noun "Studio" in its own words (the glossary in
  * inner#2384), and each `{upstream}` placeholder survives translation.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { glossaryNoun, LOCALE_CATALOGS, readPath, type LocaleTag } from '@web/test-utils/locale-catalogs';
 
 /** Every BYOK key, with its English sentence; the component tests find elements by these. */
 const ENGLISH: Record<string, string> = {
@@ -53,10 +53,11 @@ const ENGLISH_CARRIES: Record<string, RegExp> = {
 const KEYS = [...Object.keys(ENGLISH), ...Object.keys(ENGLISH_CARRIES)];
 
 /** How each language names BYOK, as every BYOK sentence of that catalog does. */
-const BYOK_NAME = { en: 'BYOK', 'zh-CN': '自带密钥', 'zh-TW': '自帶金鑰', ja: 'API キー', ko: '자체 키' } as const;
-
-/** The glossary name of the product noun Studio in each language (inner#2384). */
-const STUDIO_NAME = { en: 'Studio', 'zh-CN': '工作室', 'zh-TW': '工作室', ja: 'スタジオ', ko: '스튜디오' } as const;
+const BYOK_NAME: Record<LocaleTag, string> = {
+  en: 'BYOK', 'zh-CN': '自带密钥', 'zh-TW': '自帶金鑰', ja: 'API キー', ko: '자체 키',
+  ru: 'собственных ключей', uk: 'власних ключів', th: 'คีย์ของคุณ',
+  es: 'BYOK', 'pt-BR': 'BYOK', de: 'BYOK', fr: 'BYOK', ar: 'مفاتيحك الخاصة', tr: 'API anahtarı',
+};
 
 describe.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {
   it.each(KEYS)('has %s, not empty', (key) => {
@@ -88,7 +89,7 @@ describe.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {
 
   it('names BYOK in the heading and Studio by the language\'s own words', () => {
     expect(readPath(catalog, 'byok.heading') as string).toContain(BYOK_NAME[tag]);
-    expect(readPath(catalog, 'canvas.generatePanel.usesStudioKey') as string).toContain(STUDIO_NAME[tag]);
+    expect(readPath(catalog, 'canvas.generatePanel.usesStudioKey') as string).toMatch(glossaryNoun(tag, 'studio'));
   });
 });
 

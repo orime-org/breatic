@@ -212,6 +212,16 @@ describe('the bubble bar over cells (A9)', () => {
     expect(alignFace(editor)).toBe(MIXED_ALIGNMENT);
   });
 
+  it('stores the left of the screen for selected cells sent there (inner#2466)', () => {
+    const editor = open();
+    selectCells(editor, 'a1', 'b1');
+
+    runAlignment(editor, 'left');
+
+    expect(blockAlign(editor)).toEqual({ a1: 'screen-left', b1: 'screen-left', a2: 'left', b2: 'left' });
+    expect(alignFace(editor)).toBe('left');
+  });
+
   it('aligns the block a text selection in a cell sits in', () => {
     const editor = open();
     const view = editor.prosemirrorView;

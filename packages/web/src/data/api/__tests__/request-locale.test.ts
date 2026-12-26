@@ -19,7 +19,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { setLocale, getLocale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, getLocale } from '@breatic/shared';
 import type { AxiosRequestConfig } from 'axios';
 
 import { request } from '@web/data/api/request';
@@ -69,7 +69,7 @@ describe('every request carries the language the user chose', () => {
 
   it('follows the user to a different language', async () => {
     // What the language switcher does, and what has to reach the server.
-    for (const locale of ['ja', 'ko', 'zh-TW', 'en'] as const) {
+    for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN')) {
       setLocale(locale);
       const headers = await headersSentFor();
       expect(headers['Accept-Language']).toBe(locale);

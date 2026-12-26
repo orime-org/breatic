@@ -11,12 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { DocumentProposal } from '@breatic/shared';
+import { setLocale, t, type DocumentProposal } from '@breatic/shared';
 
 import { seedSpaceEntry } from '@web/data/yjs/__tests__/meta-doc-fixtures';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useDocumentProposals } from '@web/stores/document-proposals';
+import { expectOnNeighboursSide, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -356,6 +357,29 @@ describe('an insert card', () => {
   });
 });
 
+// inner#2466: the rule beside a quote belongs to the words, so it stands on the side they start at.
+describe('the rule beside a quoted passage', () => {
+  it.each([
+    ['the passage a comment is on', BASE, 'document-proposal-quote'],
+    ['the passage an insert goes after', { ...BASE, kind: 'insert' as const, quote: undefined, body: 'She waits.' } as DocumentProposal, 'document-proposal-anchor'],
+  ])('follows the direction of %s', (_, proposal, id) => {
+    draw(proposal);
+    const words = screen.getByTestId(id);
+    const own = words.closest('[dir]')!;
+    expect(own.textContent).toBe(words.textContent);
+    expect(own).toHaveAttribute('dir', 'auto');
+    expect(own).toHaveClass('border-s', 'ps-2', 'line-clamp-2');
+    expect(own.parentElement!.closest('.border-s')).toBeNull();
+  });
+});
+
+describe('the title', () => {
+  it('starts on the side of the card, whatever language it is in (inner#2466)', () => {
+    draw({ ...BASE, title: 'تعليق على المشهد' });
+    expectOnNeighboursSide(screen.getByTestId('document-proposal-card'), 'تعليق على المشهد');
+  });
+});
+
 describe('after a press', () => {
   it('waits on the pressed button with the other one held', async () => {
     const { quote: _quote, ...rewrite } = { ...BASE, kind: 'rewrite' as const };
@@ -503,10 +527,25 @@ describe('a setting card proposal (inner#2322 design 4.2)', () => {
     const preview = screen.getByTestId('doc-proposal-setting-card');
     expect(preview).toHaveTextContent('Character');
     expect(preview).toHaveTextContent('Script · scenes 1, 3, 7');
+    // A long name breaks inside the card's head and does not run past its edge.
+    expect(within(preview).getByText('Script · scenes 1, 3, 7')).toHaveClass('min-w-0', 'wrap-anywhere');
     expect(preview).toHaveTextContent('Forrest');
     expect(preview).toHaveTextContent('crew cut');
     expect(preview).toHaveTextContent('Not filled');
-    expect(within(preview).getByText('simple, steadfast').tagName).toBe('STRONG');
+    expect(within(preview).getByText('simple, steadfast').closest('strong')).not.toBeNull();
+  });
+
+  it.each(['en', 'ar'])('sets the suggestion and its basis apart in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    draw(CARD);
+    const value = 'simple, steadfast';
+    const basis = 'scenes 3 and 7';
+    expectPartsApart(screen.getByTestId('doc-proposal-setting-card'), t('spaces.document.settings.suggestion', { value }) + t('spaces.document.settings.basis', { basis }), [value, basis]);
+  });
+
+  it('starts the card\'s name on the side of its fields (inner#2466)', () => {
+    draw(CARD);
+    expectOnNeighboursSide(screen.getByTestId('doc-proposal-setting-card'), 'Forrest');
   });
 
   it('offers to write it into the document, and no comment', () => {

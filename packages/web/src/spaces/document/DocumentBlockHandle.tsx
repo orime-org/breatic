@@ -8,7 +8,7 @@
  * Handed to `SideMenuController` in place of the library's own strip, which
  * cannot serve here for two reasons: its handle draws a `react-icons` glyph at
  * a fixed size where the demo asks for lucide at 16 (A2), and its handle sits
- * inside `Components.Generic.Menu.Trigger` (`DragHandleButton.tsx:46`), which
+ * inside `Components.Generic.Menu.Trigger` (`DragHandleButton.tsx`), which
  * comes from a `ComponentsContext` this build does not provide. A menu
  * trigger is also the one thing the handle must not be: Radix's calls
  * `preventDefault()` on `onPointerDown`, which stops the browser from ever
@@ -37,6 +37,7 @@ import * as React from 'react';
 
 import {
   useBlockNoteEditor,
+  useEditorState,
   useExtension,
   useExtensionState,
 } from '@blocknote/react';
@@ -162,8 +163,9 @@ export interface StripHold {
  */
 export function DocumentBlockHandle(): React.JSX.Element | null {
   const sideMenu = useExtension(SideMenuExtension);
-  const block = useExtensionState(SideMenuExtension, {
-    selector: (state) => state?.block,
+  const blockId = useExtensionState(SideMenuExtension, { selector: (state) => state?.blockId });
+  const block = useEditorState({
+    selector: ({ editor }) => (blockId === undefined ? undefined : editor?.getBlock(blockId)),
   }) as PressedBlock | undefined;
   const hold = React.useMemo<StripHold>(
     () => ({ freeze: () => sideMenu.freezeMenu(), unfreeze: () => sideMenu.unfreezeMenu() }),
@@ -201,16 +203,16 @@ export function BlockStrip({ block, hold }: { block: PressedBlock | undefined; h
 
   // A1: a user holding a selection is served by the bubble bar, and the two
   // are never on screen together. The library's side menu answers to the
-  // pointer alone (`SideMenu.ts:314-338` — its `mousemove` listener straight
+  // pointer alone (`SideMenu.ts` — its `mousemove` listener straight
   // to `update`, with no selection in the judgement; it hides only while a key
-  // is pressed in the body, `:360-370`), so this gate is
+  // is pressed in the body), so this gate is
   // ours. It reads whether the bubble bar is up rather than the selection
   // behind it: a selection the body let go of stays in the editor without
   // being drawn, and nothing stands over it (inner#1127, `document-bars.ts`).
   const holdsSelection = useDocumentBars(editor).bubbleBarUp;
 
-  // Read off the document on every change: the side menu's own snapshot is not
-  // refreshed while the pointer stays on the same row.
+  // Read off the document on every change: the side menu's state names the
+  // row by its id only.
   const rowNow = useRowNow(editor as never, block?.id);
   const row = useEditorSnapshot(
     editor as never,

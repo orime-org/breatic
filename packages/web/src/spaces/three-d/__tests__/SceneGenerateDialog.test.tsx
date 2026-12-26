@@ -16,6 +16,7 @@ import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { SceneGenerateDialog } from '@web/spaces/three-d/SceneGenerateDialog';
 import { toastsShown } from '@web/test-utils/shown-toasts';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { I23D, MODE_LABEL, MULTIVIEW, PROJECT, RAW_CATALOG, SPACE, T23D, projectImage, valueLabel } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -429,6 +430,12 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     renderDialog();
     await ready();
     expect(screen.getByTestId('scene-generate-model')).toHaveTextContent('Tripo H3.1');
+  });
+
+  it('cuts the model\'s name at the end of its own words (inner#2466)', async () => {
+    renderDialog();
+    await ready();
+    expect(ownDirection(screen.getByTestId('scene-generate-model'), 'Tripo H3.1')).toEqual({ dir: 'auto', from: 'Tripo H3.1' });
   });
 
   it('stays open with every input kept when the credits are not enough', async () => {

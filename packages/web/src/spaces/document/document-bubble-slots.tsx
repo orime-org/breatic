@@ -122,7 +122,7 @@ interface SlotShellProps extends Omit<SlotProps, 'editor'> {
   id: string;
   /** Read out for the opener. */
   label: string;
-  /** What the opener draws to the left of its chevron. */
+  /** What the opener draws before its chevron. */
   face: React.ReactNode;
   /**
    * Extra attributes for the opener, for the slots that carry any.
@@ -329,17 +329,17 @@ export const BlockTypeSlot = React.memo(function BlockTypeSlot({
               <Icon />
               {/* The demo gives the label the row's spare width
                   (`.row .name { flex: 1 }`), so the shortcut and the tick sit
-                  at the right edge on every row. Leaving it to
-                  `DropdownMenuShortcut`'s own `ml-auto` would right-align only
-                  the rows that print a chord. */}
-              <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                  at the end of every row. Leaving it to
+                  `DropdownMenuShortcut`'s own `ms-auto` would push only the rows
+                  that print a chord to the end. */}
+              <span className='flex-1 text-start'>{t(item.labelKey)}</span>
               {shortcut ? (
                 <DropdownMenuShortcut data-testid={`${id}-shortcut-${item.id}`}>
                   {formatShortcut(shortcut)}
                 </DropdownMenuShortcut>
               ) : null}
               {/* The tick goes after the shortcut, where the demo draws it
-                  (the demo's `.row .tick`), rather than on the left the way
+                  (the demo's `.row .tick`), rather than at the start the way
                   `components/ui/dropdown-menu`'s checkbox item puts its
                   mark. */}
               <MenuTick
@@ -410,7 +410,7 @@ export const AlignSlot = React.memo(function AlignSlot({
           {t(item.labelKey)}
           {/* The label here is left at its own width, so the column is pushed
               over rather than following a grown label. */}
-          <MenuTick on={item.id === active} className='ml-auto' />
+          <MenuTick on={item.id === active} className='ms-auto' />
         </BubbleMenuRow>
       ))}
     </SlotShell>
@@ -549,7 +549,7 @@ interface AiSubItem {
 }
 
 /**
- * The items of a second level of the AI menu: the five languages of the text
+ * The items of a second level of the AI menu: the interface languages of the text
  * tool's contract, each named in its own language as the language switcher
  * names it, or the five tones.
  * @param which - Which second level.
@@ -667,7 +667,7 @@ interface AiSecondLevelProps {
 }
 
 /**
- * A row of the AI menu that opens a second level on its right: its trigger is
+ * A row of the AI menu that opens a second level beside it: its trigger is
  * a row of the first menu that does not close it, and a press on an item of
  * the second level runs the command and closes both.
  * @param props - See {@link AiSecondLevelProps}.

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { liveModuleUrl, YJS_MANAGER } from '../helpers/live-module';
@@ -34,7 +35,7 @@ async function setRunning(page: Page, spaceId: string, running: number): Promise
   }, { at: managerAt, pid: smokeProjectId(), sid: spaceId, count: running });
 }
 
-test('background node activity leads the tab in five languages and both themes', async ({ page }, testInfo) => {
+test('background node activity leads the tab in every interface language and both themes', async ({ page }, testInfo) => {
   const made: string[] = [];
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -59,7 +60,7 @@ test('background node activity leads the tab in five languages and both themes',
     await expect(page.getByTestId(`space-tab-busy-${other}`)).toHaveCount(0);
     localeAt = await liveModuleUrl(page, 'i18n/locale-bootstrap.ts');
     for (const theme of ['light', 'dark'] as const) {
-      for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+      for (const locale of INTERFACE_LOCALE_CODES) {
         await page.evaluate(async ({ at, nextLocale, nextTheme }) => {
           const i18n = await import(/* @vite-ignore */ at) as { changeLocale: (value: string) => Promise<unknown> };
           await i18n.changeLocale(nextLocale);
@@ -72,11 +73,16 @@ test('background node activity leads the tab in five languages and both themes',
           const owner = mark.closest('[role="tab"]');
           const icon = mark.nextElementSibling;
           const label = owner?.querySelector('[data-testid^="space-tab-name-"]');
+          const comesBefore = (next: Element | null | undefined): boolean => {
+            if (!next) return false;
+            const [one, other] = [mark.getBoundingClientRect(), next.getBoundingClientRect()];
+            return document.documentElement.dir === 'rtl' ? one.left >= other.right : one.right <= other.left;
+          };
           return {
             width: style.width, height: style.height, animation: style.animationName,
             leading: owner?.firstElementChild === mark,
-            beforeIcon: icon !== null && mark.getBoundingClientRect().right <= icon.getBoundingClientRect().left,
-            beforeName: label !== undefined && label !== null && mark.getBoundingClientRect().right <= label.getBoundingClientRect().left,
+            beforeIcon: comesBefore(icon),
+            beforeName: comesBefore(label),
             tabWidth: owner?.getBoundingClientRect().width ?? 0,
           };
         });

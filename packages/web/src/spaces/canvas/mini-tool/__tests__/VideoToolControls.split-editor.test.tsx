@@ -14,10 +14,11 @@ import * as React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import { planVideoSplit, type MiniToolAnalysisRecord, type VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolControls, type VideoToolControlsProps } from '../video/VideoToolControls';
 import { VideoNumericInput } from '../video/VideoNumericInput';
+import { useTranslation } from '@web/i18n/use-translation';
 import { frameIndexOfMediaTime } from '../../video-presentation/frame-grid-time';
 
 // The real plan, spied on, so a test can count the whole plans the panel makes.
@@ -90,6 +91,15 @@ describe('split panel rows (demo main.tsx split branch)', () => {
     mount({ grid: null });
     expect(screen.getByTestId('video-detect-scenes')).toBeInTheDocument();
     for (const id of ['video-playback-strip', 'video-cut-count', 'video-cut-0', 'video-segment-0', 'video-cut-handle-0']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+});
+
+describe('the unit after a cut\'s time (inner#2466)', () => {
+  it.each([['zh-CN', '秒'], ['ru', 'с']])('is the one %s uses, on a cut outside the video too', (locale, unit) => {
+    setLocale(locale);
+    mount({ draft: draftWith([25, 200]) });
+    expect(screen.getByTestId('video-cut-outside-remove-0')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: t('canvas.miniTool.videoUI.removeCut') }).map((remove) => remove.previousElementSibling?.textContent)).toEqual([unit, unit]);
   });
 });
 
@@ -266,6 +276,14 @@ describe('segment preview (canvas design §4 split row preview; demo CutEditor)'
     expect(screen.queryByTestId('video-segment-preview')).toBeNull();
   });
 
+  it('keeps each end of the segment together with its unit in Arabic (inner#2466)', () => {
+    setLocale('ar');
+    mount({ onPlayRange: vi.fn(() => ({ stop: vi.fn(), done: new Promise<void>(() => undefined) })) });
+    fireEvent.click(screen.getByTestId('video-segment-1'));
+    expect(screen.getByTestId('video-segment-preview')).toHaveTextContent(
+      t('canvas.miniTool.videoUI.segmentPreview', { start: '\u20681.00 ث\u2069', end: '\u20683.00 ث\u2069' }));
+  });
+
   it('says the media is unavailable when the player refuses to play', async () => {
     const onPlayRange = vi.fn(() => ({ stop: vi.fn(), done: Promise.reject(new Error('NotAllowedError')) }));
     mount({ onPlayRange });
@@ -346,6 +364,111 @@ describe('a numeric field reports what it shows', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(4);
     expect([...invalid]).toEqual([]);
     expect(screen.getByTestId('start')).toHaveValue('4');
+  });
+
+  it('takes a decimal comma in German and keeps it as typed (inner#2466)', () => {
+    setLocale('de');
+    const invalid = new Set<string>();
+    const report = (key: string, bad: boolean): void => { if (bad) invalid.add(key); else invalid.delete(key); };
+    const onChange = vi.fn();
+    const onSettle = vi.fn();
+    render(<VideoNumericInput value={0} label='Start' testId='start' min={0} max={3} disabled={false} onInvalidChange={report} onChange={onChange} onSettle={onSettle} />);
+    act(() => (screen.getByTestId('start') as HTMLInputElement).focus());
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '1,5' } });
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(screen.getByTestId('start')).toHaveValue('1,5');
+    expect([...invalid]).toEqual([]);
+    act(() => (screen.getByTestId('start') as HTMLInputElement).blur());
+    expect(onSettle).toHaveBeenLastCalledWith(1.5);
+    // The limits still hold.
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '3,5' } });
+    expect([...invalid]).toEqual(['start']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens in the notation it reads, also when the stored value changes elsewhere (inner#2466)', () => {
+    setLocale('de');
+    const invalid = new Set<string>();
+    const report = (key: string, bad: boolean): void => { if (bad) invalid.add(key); else invalid.delete(key); };
+    const onChange = vi.fn();
+    const view = render(<VideoNumericInput value={1.5} label='Start' testId='start' min={0} disabled={false} onInvalidChange={report} onChange={onChange} />);
+    expect(screen.getByTestId('start')).toHaveValue('1,5');
+    // Milliseconds are the finest a seconds field shows (`fieldSeconds`).
+    view.rerender(<VideoNumericInput value={1234.125} label='Start' testId='start' min={0} disabled={false} onInvalidChange={report} onChange={onChange} />);
+    expect(screen.getByTestId('start')).toHaveValue('1234,125');
+    expect([...invalid]).toEqual([]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('when the interface language changes while it is open (inner#2466)', () => {
+    /**
+     * A tool that holds the value, and draws again in the new language as every tool does.
+     * @param props - The value it opens with and who hears of a change and of a refused text.
+     * @returns The box.
+     */
+    function Tool({ value, onChange, onInvalidChange }: { value: number; onChange: (value: number) => void; onInvalidChange: (key: string, bad: boolean) => void }): React.JSX.Element {
+      useTranslation();
+      const [held, setHeld] = React.useState(value);
+      return <VideoNumericInput value={held} label='Start' testId='start' min={0} max={3} disabled={false} onInvalidChange={onInvalidChange}
+        onChange={(next) => { onChange(next); setHeld(next); }} />;
+    }
+
+    /**
+     * Opens the box on 1.5 in a language.
+     * @param locale - The language.
+     * @returns The box, the refused fields and who hears of a change.
+     */
+    function openIn(locale: string): { box: () => HTMLElement; invalid: Set<string>; onChange: ReturnType<typeof vi.fn<(value: number) => void>> } {
+      setLocale(locale);
+      const invalid = new Set<string>();
+      const onChange = vi.fn<(value: number) => void>();
+      render(<Tool value={1.5} onChange={onChange} onInvalidChange={(key, bad) => { if (bad) invalid.add(key); else invalid.delete(key); }} />);
+      return { box: () => screen.getByTestId('start'), invalid, onChange };
+    }
+
+    it.each([['de', '1,5', 'en', '1.5'], ['en', '1.5', 'de', '1,5'], ['de', '1,5', 'fr', '1,5'], ['ru', '1,5', 'ar', '1.5']])(
+      'writes the value it opened with in %s as %s, in %s as %s', (from, opened, to, shown) => {
+        const { box, invalid, onChange } = openIn(from);
+        expect(box()).toHaveValue(opened);
+
+        act(() => { setLocale(to); });
+
+        expect(box()).toHaveValue(shown);
+        expect(box()).toHaveAttribute('aria-invalid', 'false');
+        expect([...invalid]).toEqual([]);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+    it('writes a value typed in the old one the new way', () => {
+      const { box, invalid, onChange } = openIn('de');
+      fireEvent.change(box(), { target: { value: '2,25' } });
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(2.25);
+
+      act(() => { setLocale('en'); });
+
+      expect(box()).toHaveValue('2.25');
+      expect([...invalid]).toEqual([]);
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['', '-', '1e3', 'abc'])('leaves %j, which is not a number, as it was typed', (typed) => {
+      const { box, invalid, onChange } = openIn('de');
+      fireEvent.change(box(), { target: { value: typed } });
+
+      act(() => { setLocale('en'); });
+
+      expect(box()).toHaveValue(typed);
+      expect([...invalid]).toEqual(['start']);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  it('takes no comma in English, where it groups (inner#2466)', () => {
+    const onChange = vi.fn();
+    render(<VideoNumericInput value={0} label='Start' testId='start' min={0} disabled={false} onChange={onChange} />);
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '1,5' } });
+    expect(screen.getByTestId('start')).toHaveAttribute('aria-invalid', 'true');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('shows a stored value changed elsewhere and writes nothing back', () => {

@@ -92,7 +92,7 @@ export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerCla
         className={cn('flex h-8 items-center gap-1 whitespace-nowrap border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
           onLocked !== undefined && 'opacity-50', triggerClassName)}>
         {/* Falls back to the raw value when the held one is not offered, so it still reads as something. */}
-        <span className='truncate'>{heldLabel}</span>
+        <span dir='auto' className='truncate'>{heldLabel}</span>
         <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
       </Button>
     </PopoverTrigger>
@@ -102,7 +102,7 @@ export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerCla
       {nameOnHover ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent side='top'>{heldLabel}</TooltipContent>
+          <TooltipContent side='top' dir='auto'>{heldLabel}</TooltipContent>
         </Tooltip>
       ) : trigger}
       <PopoverContent side={side} align='start' avoidCollisions={avoidCollisions} className={cn('w-auto min-w-[10rem] p-1 shadow-md', contentClassName)}>

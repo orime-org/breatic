@@ -5,7 +5,7 @@ import * as React from 'react';
 import * as Y from 'yjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
+import { setLocale, t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
 import en from '@locales/en.json';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
@@ -14,6 +14,7 @@ import { SceneInspector } from '@web/spaces/three-d/SceneInspector';
 import { SceneDirectorFields } from '@web/spaces/three-d/SceneDirectorFields';
 import { SceneLookPanel } from '@web/spaces/three-d/SceneLookPanel';
 import { SceneField, type SceneFieldDraft } from '@web/spaces/three-d/SceneField';
+import { setApart } from '@web/test-utils/own-direction';
 import { POSE_PRESETS } from '@web/spaces/three-d/viewport/pose-presets';
 
 const NAME = 'project-p1/3d-s1';
@@ -209,5 +210,146 @@ describe('pose controls follow the transform fields\' disabled rule (inner#1692)
     for (const name of PRESETS) expect(screen.getByTestId(`scene-pose-preset-${name}`)).toBeEnabled();
     expect(screen.getByTestId('scene-pose-reset')).toBeEnabled();
     expect(screen.getByTestId('scene-pose-joint-mode')).toBeEnabled();
+  });
+});
+
+describe('the numbers several objects share (inner#2466)', () => {
+  it('stand apart from their label, so a minus stays before its number in Arabic', () => {
+    const { doc, session } = setup();
+    act(() => {
+      applySceneCommand(doc, { type: 'patch', patches: [ID, SECOND].map((id) => ({ id, position: [-2, 0, 3.5] as [number, number, number] })) }, Symbol('fixture'), true, NAME);
+      session.select(SECOND, true);
+    });
+    expect(setApart(screen.getByTestId('scene-properties-panel'))).toEqual(['-2, 0, 3.5', '0, 0, 0', '1, 1, 1']);
+  });
+});
+
+// inner#2466: a German types 1,5 for one and a half.
+describe('a number typed in the interface language', () => {
+  /**
+   * Type into one box of the selected object and leave it.
+   * @param legend - The row's name.
+   * @param axis - X, Y or Z.
+   * @param text - The typed text.
+   */
+  function enter(legend: string, axis: string, text: string): void {
+    const box = within(screen.getByRole('group', { name: legend })).getByRole('textbox', { name: axis });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  }
+
+  /**
+   * The selected object as stored.
+   * @param doc - The Space.
+   * @returns The object.
+   */
+  const stored = (doc: Y.Doc): SceneObject => readSceneDocument(doc).objects.find((object) => object.id === ID)!;
+
+  /**
+   * Adds a 50 mm camera and selects it.
+   * @param doc - The Space.
+   * @param session - Its session.
+   * @returns The camera's id.
+   */
+  function addCamera(doc: Y.Doc, session: SceneSession): string {
+    const camera = '33333333-3333-4333-8333-333333333333';
+    act(() => {
+      const objects = [{ id: camera, name: 'Camera 1', model: { kind: 'camera' }, number: 1, focalLength: 50, frame: '16:9', position: [0, 1, 4], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false } as SceneObject];
+      expect(applySceneCommand(doc, { type: 'create', objects }, Symbol('fixture'), true, NAME).ok).toBe(true);
+      session.select(camera, false);
+    });
+    return camera;
+  }
+
+  /**
+   * A camera's lens as stored.
+   * @param doc - The Space.
+   * @param camera - The camera's id.
+   * @returns Its focal length.
+   */
+  const focalLengthOf = (doc: Y.Doc, camera: string): number | undefined =>
+    (readSceneDocument(doc).objects.find((object) => object.id === camera) as { focalLength?: number }).focalLength;
+
+  it('takes a decimal comma for position, rotation and scale in German', () => {
+    setLocale('de');
+    const { doc } = setup();
+    enter(t('spaces.threeD.position'), 'X', '1,5');
+    expect(stored(doc).position).toEqual([1.5, 0, 0]);
+    enter(t('spaces.threeD.scale'), 'Y', '0,25');
+    expect(stored(doc).scale).toEqual([1, 0.25, 1]);
+    enter(t('spaces.threeD.rotation'), 'Z', '22,5');
+    expect(2 * Math.asin(stored(doc).rotation[2]!) * 180 / Math.PI).toBeCloseTo(22.5, 6);
+    expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
+  });
+
+  it.each([['en', ['1.5', '-0.25', '0'], ['1', '0.3333', '1']], ['de', ['1,5', '-0,25', '0'], ['1', '0,3333', '1']]] as const)('opens the boxes as %s writes them and leaves an untouched one alone', (locale, position, scale) => {
+    setLocale(locale);
+    const { doc, session } = setup();
+    act(() => { applySceneCommand(doc, { type: 'patch', patches: [{ id: ID, position: [1.5, -0.25, 0], scale: [1, 1 / 3, 1] }] }, Symbol('fixture'), true, NAME); });
+    const boxes = (legend: string): HTMLInputElement[] => within(screen.getByRole('group', { name: legend })).getAllByRole('textbox') as HTMLInputElement[];
+    expect(boxes(t('spaces.threeD.position')).map((box) => box.value)).toEqual(position);
+    expect(boxes(t('spaces.threeD.scale')).map((box) => box.value)).toEqual(scale);
+    const execute = vi.spyOn(session, 'execute');
+    for (const box of [...boxes(t('spaces.threeD.position')), ...boxes(t('spaces.threeD.scale'))]) {
+      fireEvent.focus(box);
+      fireEvent.keyDown(box, { key: 'Enter' });
+    }
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('takes a number typed with an Arabic keyboard\'s digits', () => {
+    setLocale('ar');
+    const { doc } = setup();
+    enter(t('spaces.threeD.position'), 'X', '-١٫٥');
+    expect(stored(doc).position).toEqual([-1.5, 0, 0]);
+    expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
+  });
+
+  it('takes no comma in English, keeps it in its box and says so', () => {
+    const { doc } = setup();
+    enter(t('spaces.threeD.position'), 'X', '1,5');
+    expect(stored(doc).position).toEqual([0, 0, 0]);
+    expect(screen.getByDisplayValue('1,5')).toBeInTheDocument();
+    expect(screen.getByText(t('spaces.threeD.valueFailed'))).toBeInTheDocument();
+  });
+
+  it.each(['position', 'rotation', 'scale'] as const)('writes no %s refused in English when the box is only visited in German', (field) => {
+    const { doc } = setup();
+    enter(t(`spaces.threeD.${field}`), 'X', '1,920');
+    const before = stored(doc);
+    act(() => setLocale('de'));
+    const box = screen.getByDisplayValue('1,920');
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect.soft(stored(doc)).toEqual(before);
+    expect.soft(box).toHaveAttribute('aria-invalid', 'true');
+    enter(t(`spaces.threeD.${field}`), 'X', '1,5');
+    expect(stored(doc)).not.toEqual(before);
+  });
+
+  it('writes no focal length refused in English when the box is only visited in German', () => {
+    const { doc, session } = setup();
+    const camera = addCamera(doc, session);
+    const box = screen.getByDisplayValue('50');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '35,500' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    act(() => setLocale('de'));
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(focalLengthOf(doc, camera)).toBe(50);
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it.each([['de', '35,5', 35.5], ['de', '35.5', 35.5], ['en', '35,5', 50]])('in %s reads %j as a lens of %d mm', (locale, text, length) => {
+    setLocale(locale);
+    const { doc, session } = setup();
+    const camera = addCamera(doc, session);
+    const box = screen.getByDisplayValue('50');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(focalLengthOf(doc, camera)).toBe(length);
   });
 });

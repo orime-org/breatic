@@ -5,11 +5,23 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 import { GroupNode } from '@web/spaces/canvas/nodes/GroupNode';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('GroupNode', () => {
   it('renders the group container', () => {
     render(<GroupNode data={{ }} />);
     expect(screen.getByTestId('group-node')).toBeInTheDocument();
+  });
+
+  it('reads its name in the direction of its own words (inner#2466)', () => {
+    render(<GroupNode data={{ name: 'لقطات اليوم' }} />);
+    expect(ownDirection(screen.getByTestId('group-node'), 'لقطات اليوم')).toEqual({ dir: 'auto', from: 'لقطات اليوم' });
+  });
+
+  it('the rename box carries an empty placeholder, so CSS can tell when it is empty (inner#2466)', () => {
+    render(<GroupNode data={{ name: 'Day one' }} onRename={vi.fn()} />);
+    fireEvent.doubleClick(screen.getByTestId('group-name'));
+    expect(screen.getByTestId('group-name-input').getAttribute('placeholder')).toBe('');
   });
 
   it('shows a lock indicator when the group is locked', () => {
@@ -116,16 +128,16 @@ describe('GroupNode', () => {
     expect(screen.getByTestId('group-name-input')).toBeInTheDocument();
   });
 
-  it('rename input aligns with the node-name box: -ml-1 pairs px-1 (no shift) + a min-width edit target (#1770)', () => {
-    // `px-1` (fill breathing room) without a compensating `-ml-1` jumps the name
-    // 4px right on entering edit; `min-w-[3rem]` keeps a usable edit target for a
+  it('rename input aligns with the node-name box: -mx-1 pairs px-1 (no shift) + a min-width edit target (#1770)', () => {
+    // `px-1` (fill breathing room) without a compensating `-mx-1` jumps the name
+    // 4px sideways on entering edit; `min-w-[3rem]` keeps a usable edit target for a
     // very short / empty name. NodeHeader (the node-name rename) has both — the
     // group must match. Guards against dropping either alignment.
     render(<GroupNode data={{ }} onRename={vi.fn()} />);
     fireEvent.doubleClick(screen.getByTestId('group-name'));
     const input = screen.getByTestId('group-name-input');
     expect(input.className).toContain('px-1');
-    expect(input.className).toContain('-ml-1');
+    expect(input.className).toContain('-mx-1');
     expect(input.className).toContain('min-w-[3rem]');
   });
 

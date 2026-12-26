@@ -60,7 +60,7 @@ function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
     <span
       data-testid='status-mark'
       data-mark={mark}
-      className='pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-background p-0.5'
+      className='pointer-events-none absolute -bottom-0.5 -inset-e-0.5 flex size-3.5 items-center justify-center rounded-full bg-background p-0.5'
     >
       {mark === 'running' ? (
         // A 2px arc at the mark's 10px, as heavy as the solid dots beside it;
@@ -151,7 +151,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
       <span
         aria-hidden
         className={cn(
-          'absolute left-0 top-1/2 w-1 -translate-y-1/2 rounded-r-full bg-foreground transition-all',
+          'absolute inset-s-0 top-1/2 w-1 -translate-y-1/2 rounded-e-full bg-foreground transition-all',
           selected ? 'h-8' : 'h-0 group-hover/agent:h-3',
         )}
       />
@@ -181,7 +181,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                 </ContextMenuTrigger>
                 {/* Portalled: the rail scrolls, and its edge would cut the tip off. */}
                 <TooltipContent side='right' portal className='flex flex-col gap-0.5'>
-                  <span className='font-medium'>{row.title ?? t('chat.agent.untitled')}</span>
+                  <span className='font-medium'><bdi>{row.title ?? t('chat.agent.untitled')}</bdi></span>
                   {mark === undefined ? null : <span data-testid='tip-status'>{t(MARK_TEXT_KEY[mark])}</span>}
                   <span className='opacity-70'>{t(ROLE_NAME_KEY[row.role.template])}</span>
                 </TooltipContent>
@@ -199,7 +199,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                   // A 24px target around the 16px circle, inside the rail's
                   // edge so the rail never scrolls sideways to show it.
                   className={cn(
-                    'absolute -right-1 -top-1 flex size-6 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover-enabled:text-foreground group-hover/agent:opacity-100 data-[state=open]:opacity-100',
+                    'absolute -inset-e-1 -top-1 flex size-6 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover-enabled:text-foreground group-hover/agent:opacity-100 data-[state=open]:opacity-100',
                     isDragging && 'invisible',
                   )}
                 >

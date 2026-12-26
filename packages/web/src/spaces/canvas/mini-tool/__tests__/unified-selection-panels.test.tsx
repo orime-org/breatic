@@ -17,9 +17,11 @@ import { miniToolById, type MiniToolSpec, type VideoToolDraftById } from '@breat
 vi.mock('@web/spaces/canvas/mini-tool/use-audio-peaks', () => ({ useAudioPeaks: () => ({ kind: 'missing' }) }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { ExpandSizeRow } from '@web/spaces/canvas/mini-tool/ExpandSizeRow';
 import { MiniToolPanel, type MiniToolPanelProps } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { VideoToolControls } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { setApart } from '@web/test-utils/own-direction';
 
 afterEach(() => { cleanup(); canvasSessions.clear(); });
 
@@ -82,6 +84,11 @@ describe('the expand size is read in the panel', () => {
     render(<VideoToolControls toolId='video.expand' draft={expand} analyses={[]} grid={{ fps: { numerator: 25, denominator: 1 }, frameCount: 125 }} presentedTime={0}
       disabled={false} onAnalyse={vi.fn()} analysing={false} onChange={vi.fn()} />);
     expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('1440×540');
+  });
+
+  it('sets the size apart from its label (inner#2466)', () => {
+    render(<ExpandSizeRow width={1440} height={540} />);
+    expect(setApart(screen.getByTestId('mini-tool-expand-size'))).toEqual(['1440×540']);
   });
 
   // Execution design §10.5 geometry row: a video expansion's size is shared videoExpandLayout's, each side rounded up to even.

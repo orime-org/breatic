@@ -373,12 +373,12 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
 }
 
 /** A character of a script that puts spaces between words, where a name runs on only into a longer word. */
-const SPACED_SCRIPT = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
+const SPACED_SCRIPT = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{N}]/u;
 
 /**
  * Whether words hold an @ and a name, not the start of a longer word: in a
- * script that spaces its words the name must end there; Chinese, Japanese and
- * Korean run a name straight into the words after it.
+ * script that spaces its words the name must end there; Chinese, Japanese,
+ * Korean and Thai run a name straight into the words after it.
  * @param words - The words.
  * @param name - The name.
  * @returns True when they do.

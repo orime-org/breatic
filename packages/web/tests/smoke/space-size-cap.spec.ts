@@ -59,7 +59,7 @@ const PNG =
  */
 function noticeText(template: string, s: DocSizeState): string {
   const known = knownSize(s);
-  return template.replace('{used}', formatBytes(known.bytes)).replace('{limit}', formatBytes(known.limit));
+  return template.replace('{used}', formatBytes(known.bytes, 'en')).replace('{limit}', formatBytes(known.limit, 'en'));
 }
 
 /**

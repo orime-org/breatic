@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { Textarea } from '@web/components/ui/textarea';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { withNames } from '@web/lib/slotted-text';
 import type { CreationDraftInput, CreationDraftState } from '@web/spaces/web-animation/creation-draft';
 import { WEB_ANIMATION_ENGINE_NAMES, isWebAnimationAspect, isWebAnimationEngine } from '@web/spaces/web-animation/execution-text';
 import { PreviewUnavailable, playable } from '@web/spaces/web-animation/motion-parts';
@@ -98,7 +99,7 @@ export function WebAnimationDialog({ projectId, spaceId, draft, limits, baseRow,
                     frame={Math.floor(webAnimationDurationFrames(base.input) / 2)} />}
               </div>
               <span className='flex min-w-0 flex-col gap-0.5'>
-                <span className='break-words text-foreground'>{t('spaces.webAnimation.dialog.modifyDescription', { base: input.base?.request ?? '' })}</span>
+                <span className='break-words text-foreground'>{withNames(t, 'spaces.webAnimation.dialog.modifyDescription', { base: input.base?.request ?? '' })}</span>
                 <span className='text-xs text-muted-foreground'>{t('spaces.webAnimation.dialog.modifyKeepsOriginal')}</span>
               </span>
             </div>

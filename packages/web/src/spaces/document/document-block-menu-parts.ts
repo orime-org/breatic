@@ -16,6 +16,7 @@ import type {
   DropdownMenuItem,
   DropdownMenuSubTrigger,
 } from '@web/components/ui/dropdown-menu';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { UNAVAILABLE_KEYBOARD_FOCUS_ONLY } from '@web/spaces/document/document-unavailable-control';
 
 /**
@@ -28,16 +29,16 @@ import { UNAVAILABLE_KEYBOARD_FOCUS_ONLY } from '@web/spaces/document/document-u
 export const TYPE_MENU_WIDTH = 'min-w-[10rem]';
 
 /**
- * The keys Radix opens a submenu with, reading left to right.
+ * The keys Radix opens a submenu with besides the arrow that points at it.
  *
- * `MenuSubTrigger`'s own handler opens on these three and cancels the event;
+ * `MenuSubTrigger`'s own handler opens on these and cancels the event;
  * cancelling them first is what keeps a row out of reach from opening. Every
  * other key is left alone, so arrowing up and down the menu still works on a
  * greyed row — which is the whole reason it is `aria-disabled` rather than
  * Radix's `disabled` (the ARIA authoring practices: "Disabled menu items are
  * focusable but cannot be activated").
  */
-const OPENS_SUBMENU = new Set(['ArrowRight', 'Enter', ' ']);
+const OPENS_SUBMENU = new Set(['Enter', ' ']);
 
 /**
  * What every row out of reach carries, trigger or item: dimmed, reachable by
@@ -83,7 +84,8 @@ export function whenOutOfReach(
       event.preventDefault();
     },
     onKeyDown: (event) => {
-      if (OPENS_SUBMENU.has(event.key)) {
+      const towards = runsRightToLeft(event.currentTarget) ? 'ArrowLeft' : 'ArrowRight';
+      if (event.key === towards || OPENS_SUBMENU.has(event.key)) {
         event.preventDefault();
       }
     },

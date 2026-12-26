@@ -4,10 +4,16 @@ import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 import type { MessageFormatElement } from "@formatjs/icu-messageformat-parser";
 
 import type { Check, CheckContext, Finding } from "#repo-lint/check";
-import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_PHRASES, KEPT_ENGLISH_WORDS } from "#repo-lint/product-noun-denylist";
+import { englishOf, flatten } from "#repo-lint/catalog-english";
+import { neighbourLetters, pluralGaps, punctuationOf } from "#repo-lint/catalog-grammar";
+import { scriptOf } from "#repo-lint/catalog-words";
+import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_PHRASES, KEPT_ENGLISH_WORDS, KEPT_SAME_WORDS } from "#repo-lint/product-noun-denylist";
+
+/** Where the kept words are listed. */
+const WORD_LISTS = "repo-lint/src/product-noun-denylist.ts";
 
 /** A non-English catalog of any family; the capture is its language. */
-export const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(zh-CN|zh-TW|ja|ko)\.json$/;
+export const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(?!en\.json$)([^/]+)\.json$/;
 
 /**
  * The style catalogs. Only what a menu shows (a style's name, a category's
@@ -32,7 +38,7 @@ export const MODEL_READ_KEY = /^canvas\.template\..*\.(?:prompt|text|shot\.\d+|l
  * written as the user types or reads it in the address bar, so it is the same
  * in every language.
  */
-const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
+const ADDRESS = /(?:^|(?<=[\s(\uFF08\u200E]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
 /** Chinese writes these half-width marks full-width beside its script, a space between them or not. */
 const CHINESE_MARKS = { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ };
@@ -86,23 +92,11 @@ export const PROMPT_NOTE = /\(💡[^)]*\)/gu;
  */
 const GLOSSARY_KEY = /^(?:glossary|role)\.|^spaces\.kind\.(?:canvas|document|timeline|threeD|webAnimation)$/;
 
+/** A word in any script, accents included. */
+const ANY_WORD = /[\p{L}\p{M}\p{N}]+/gu;
+
 /** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;
-
-/**
- * Reads every leaf string in a catalog, keyed by its dotted path.
- * @param value - A parsed catalog or one of its subtrees.
- * @param prefix - The dotted path so far.
- * @param out - Where the leaves go.
- * @returns Every leaf, keyed by dotted path.
- */
-export function flatten(value: unknown, prefix = "", out: Record<string, string> = {}): Record<string, string> {
-  if (typeof value === "string") out[prefix] = value;
-  else if (value !== null && typeof value === "object") {
-    for (const [key, child] of Object.entries(value)) flatten(child, prefix === "" ? key : `${prefix}.${key}`, out);
-  }
-  return out;
-}
 
 /**
  * The text the user sees in parsed ICU: literals and the branches of select
@@ -239,18 +233,77 @@ export function readable(message: string): string {
 }
 
 /**
- * Whether an English word may stay in a translated catalog.
+ * Whether an English word may stay in a catalog.
  * @param word - The word.
+ * @param own - The words this language keeps, in lower case.
  * @returns True for a kept word, a single letter or a word with a digit.
  */
-function kept(word: string): boolean {
-  return word.length === 1 || /\d/.test(word) || KEPT_ENGLISH_WORDS.has(word);
+function kept(word: string, own: ReadonlySet<string>): boolean {
+  return word.length === 1 || /\d/.test(word) || KEPT_ENGLISH_WORDS.has(word) || own.has(word.toLowerCase());
+}
+
+/**
+ * The part of a message that should be in the catalog's language: what the
+ * user sees, less addresses, kept phrases and a prompt's text for the model.
+ * @param shown - The message as the user sees it.
+ * @param modelRead - Whether the model reads the message.
+ * @returns The text to look for English in.
+ */
+function translatable(shown: string, modelRead: boolean): string {
+  let text = shown.replace(ADDRESS, " ");
+  for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
+  return modelRead ? text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ") : text;
+}
+
+/**
+ * English left in a language written in Latin letters, where a word's
+ * letters do not tell: a text the same as its English, or a word of it.
+ * @param text - The translation, as {@link translatable} leaves it.
+ * @param english - The English of the same key, likewise.
+ * @param own - The words this language keeps, in lower case.
+ * @returns What each finding says of the message.
+ */
+function leftoverWords(text: string, english: string, own: ReadonlySet<string>): string[] {
+  const words = (text.match(ANY_WORD) ?? []).filter((word) => !kept(word, own));
+  if (text === english) {
+    return words.some((word) => word !== word.toUpperCase()) ? ["is identical to the English: translate it, or keep its words for this language"] : [];
+  }
+  const source = new Set((english.match(ANY_WORD) ?? []).map((word) => word.toLowerCase()));
+  return words
+    .filter((word) => word.length >= 3 && source.has(word.toLowerCase()))
+    .map((word) => `reads "${word}": write it in the catalog's language, or keep the word for this language`);
+}
+
+/**
+ * English left in a language of another script: any word in Latin letters.
+ * @param text - The translation, as {@link translatable} leaves it.
+ * @param own - The words this language keeps, in lower case.
+ * @returns What each finding says of the message.
+ */
+function latinWords(text: string, own: ReadonlySet<string>): string[] {
+  return (text.match(WORD) ?? [])
+    .filter((word) => /[A-Za-z]/.test(word) && !kept(word, own))
+    .map((word) => `reads "${word}": write it in the catalog's language`);
+}
+
+/**
+ * The words a language keeps that none of its texts uses.
+ * @param language - The language.
+ * @param used - Every word its catalogs hold, in lower case.
+ * @returns One finding per word.
+ */
+function unusedWords(language: string, used: ReadonlySet<string>): Finding[] {
+  return [...(KEPT_SAME_WORDS[language] ?? [])]
+    .filter((word) => !used.has(word.toLowerCase()))
+    .map((word) => ({ file: WORD_LISTS, message: `"${word}" is kept for ${language}, which no text of that language uses: drop it.` }));
 }
 
 /**
  * A translated catalog reads in its own language (inner#2384): an English
  * word in it is reported unless it is a kept word, and so is a second name
- * for a term the glossary names once.
+ * for a term the glossary names once. In a language written in Latin letters
+ * a word counts as English when the key's English has it (inner#2466). Its
+ * punctuation, letters and plural branches are the language's own.
  */
 export const translatedCatalogReadsInItsLanguage = {
   name: "translated-catalog-reads-in-its-language",
@@ -258,9 +311,15 @@ export const translatedCatalogReadsInItsLanguage = {
   run(context: CheckContext): Finding[] {
     const catalogs = context.files((path) => TRANSLATED_CATALOG.test(path), "non-English locale catalogs");
     const findings: Finding[] = [];
+    const wordsUsed = new Map<string, Set<string>>();
     for (const catalog of catalogs) {
       const language = TRANSLATED_CATALOG.exec(catalog)?.[1] ?? "";
       const synonyms = GLOSSARY_SYNONYMS.get(language) ?? new Map<string, string>();
+      const own = new Set([...(KEPT_SAME_WORDS[language] ?? [])].map((word) => word.toLowerCase()));
+      const used = wordsUsed.get(language) ?? new Set<string>();
+      wordsUsed.set(language, used);
+      const family = /^locales\/([a-z-]+\/)?/.exec(catalog)?.[1] ?? "";
+      const english = scriptOf(language) === "Latn" ? englishOf(context, family) : null;
       const strings = Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown));
       const glossaryNames = strings.filter(([key]) => GLOSSARY_KEY.test(key)).map(([, name]) => name);
       for (const [key, value] of strings) {
@@ -269,19 +328,21 @@ export const translatedCatalogReadsInItsLanguage = {
         const modelRead = MODEL_READ_KEY.test(key);
         const promptText = modelRead || styleText || ROLE_CATALOG.test(catalog);
         findings.push(...punctuation(catalog, language, key, value, shown.replace(PROMPT_NOTE, " "), promptText));
+        const faults = [...punctuationOf(language, value), ...neighbourLetters(language, shown), ...pluralGaps(language, value)];
+        findings.push(...faults.map((fault) => ({ file: catalog, message: `${key} ${fault}. Found: ${value}` })));
         if (styleText) continue;
-        let text = shown.replace(ADDRESS, " ");
-        for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
-        if (modelRead) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");
-        for (const word of text.match(WORD) ?? []) {
-          if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
-        }
+        const text = translatable(shown, modelRead);
+        for (const word of text.match(ANY_WORD) ?? []) used.add(word.toLowerCase());
+        const source = family === "model-catalog/" && key.startsWith("values.") ? key.slice("values.".length) : english?.[key];
+        const leftovers = english === null ? latinWords(text, own) : leftoverWords(text, translatable(readable(source ?? ""), modelRead), own);
+        findings.push(...leftovers.map((leftover) => ({ file: catalog, message: `${key} ${leftover}. Found: ${value}` })));
         const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
           if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });
         }
       }
     }
+    for (const [language, used] of wordsUsed) findings.push(...unusedWords(language, used));
     return findings;
   },
 } satisfies Check;

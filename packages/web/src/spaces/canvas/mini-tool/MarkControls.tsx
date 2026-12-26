@@ -7,17 +7,16 @@ import {
   Minus,
   MousePointer2,
   Pencil,
-  Redo2,
   Square,
   Trash2,
   Type,
-  Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import * as React from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 
+import { MirroredRedo2, MirroredUndo2 } from '@web/components/MirroredIcons';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
@@ -92,8 +91,8 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
         <span aria-hidden='true' className='mx-1 h-4 w-px bg-border' />
         {(
           [
-            { id: 'undo', Icon: Undo2, can: markCanUndo(mark), act: () => store.getState().undoMark() },
-            { id: 'redo', Icon: Redo2, can: markCanRedo(mark), act: () => store.getState().redoMark() },
+            { id: 'undo', Icon: MirroredUndo2, can: markCanUndo(mark), act: () => store.getState().undoMark() },
+            { id: 'redo', Icon: MirroredRedo2, can: markCanRedo(mark), act: () => store.getState().redoMark() },
             { id: 'clear', Icon: Trash2, can: markCanClear(mark), act: () => store.getState().clearMark() },
           ] as const
         ).map(({ id, Icon, can, act }) => (

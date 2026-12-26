@@ -123,7 +123,7 @@ function ModelPickerInner({ conversationId, projectId }: ModelPickerProps): Reac
           icon={<ChevronDown className='order-last h-3 w-3 shrink-0' />}
           className='h-[var(--btn-inline)] min-w-0 max-w-[11rem] shrink gap-1 bg-transparent px-1.5 text-xs'
         >
-          <span className='truncate'>{shown.name}</span>
+          <span dir='auto' className='truncate'>{shown.name}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent side='top' align='end' className='w-auto min-w-48 p-1'
@@ -146,7 +146,7 @@ function ModelPickerInner({ conversationId, projectId }: ModelPickerProps): Reac
               onClick={() => choose(m.id)}
               data-testid={`chat-model-option-${m.id}`}
             >
-              {m.name}
+              <bdi>{m.name}</bdi>
             </Button>
           ))}
         </div>

@@ -6,7 +6,7 @@
  * dot can spring toward the cursor without moving the wire attachment point:
  *
  *   1. ANCHOR — the 8px `<Handle>` element itself, invisible, shifted 4px inward
- *      (!right-1 / !left-1) so its OUTER edge — the point xyflow attaches the
+ *      (!inset-e-1 / !inset-s-1) so its OUTER edge — the point xyflow attaches the
  *      edge to (Position.Right → x + width) — sits ON the node border, flush,
  *      no gap (user 2026-07-12 P1). The wire always starts/ends here regardless
  *      of where the visible dot has drifted.
@@ -204,33 +204,33 @@ export function MagneticHandle({
   //
   // Border-pinned anchor (user 2026-07-12 P1): xyflow attaches the edge at the
   // handle's OUTER edge (Position.Right → x + width), so an 8px handle CENTERED
-  // on the border put the wire 4px OUTSIDE it — a visible gap. `!right-1` /
-  // `!left-1` shift the anchor 4px inward so its outer edge (the attachment
+  // on the border put the wire 4px OUTSIDE it — a visible gap. `!inset-e-1` /
+  // `!inset-s-1` shift the anchor 4px inward so its outer edge (the attachment
   // point) sits ON the border and the wire is flush against it. The visible dot
-  // is offset back OUT by 4px (source left-1, target -left-1) so its CENTRE sits
+  // is offset back OUT by 4px (source inset-s-1, target -inset-s-1) so its CENTRE sits
   // ON the border, straddling it (user 2026-07-12 A — restores the pre-P1 look
   // where the dot midpoint is on the line, while keeping the wire flush). The
-  // ::before offsets gain +4px (source left-1→left-2, target -left-8→-left-9) so
+  // ::before offsets gain +4px (source inset-s-1→inset-s-2, target -inset-s-8→-inset-s-9) so
   // the 36px zone still spans exactly the border → border+36 outside. Vertically
   // centered (top-1/2 + -translate-y-1/2).
   const sideZoneClass =
     type === 'source'
-      ? '!h-2 !w-2 !right-1 !border-0 !bg-transparent before:absolute before:left-2 before:top-1/2 before:-translate-y-1/2 before:content-[""]'
-      : '!h-2 !w-2 !left-1 !border-0 !bg-transparent before:absolute before:top-1/2 before:-translate-y-1/2 before:content-[""]';
+      ? '!h-2 !w-2 !inset-e-1 !border-0 !bg-transparent before:absolute before:inset-s-2 before:top-1/2 before:-translate-y-1/2 before:content-[""]'
+      : '!h-2 !w-2 !inset-s-1 !border-0 !bg-transparent before:absolute before:top-1/2 before:-translate-y-1/2 before:content-[""]';
   // A target's zone ends at the border, so it starts its own width left of it.
   const zoneClass = plus
-    ? `${sideZoneClass} ${EMPHASIZED_ZONE_CLASS}${type === 'source' ? '' : ' before:left-[calc(var(--handle-zone)*-1)]'}${takesDrop ? ' handle-plus-zone' : ''}`
-    : `${sideZoneClass} before:h-9 before:w-9${type === 'source' ? '' : ' before:-left-9'}`;
+    ? `${sideZoneClass} ${EMPHASIZED_ZONE_CLASS}${type === 'source' ? '' : ' before:inset-s-[calc(var(--handle-zone)*-1)]'}${takesDrop ? ' handle-plus-zone' : ''}`
+    : `${sideZoneClass} before:h-9 before:w-9${type === 'source' ? '' : ' before:-inset-s-9'}`;
 
   // The 8px dot, offset +4px OUTWARD from the anchor so its centre straddles the
-  // border (source left-1, target -left-1) — the anchor's outer edge is the
+  // border (source inset-s-1, target -inset-s-1) — the anchor's outer edge is the
   // border, and half the dot sits each side of it. It springs further out via
   // transform (written by `chase`), back to this base on rest. The emphasized
   // dot keeps the same chase box and draws nothing itself; the plus inside it
   // is the visual.
   const dotClass = `pointer-events-none absolute inset-y-0 w-2 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
     plus ? '' : 'rounded-full border border-border bg-muted '
-  }${type === 'source' ? 'left-1' : '-left-1'}`;
+  }${type === 'source' ? 'inset-s-1' : '-inset-s-1'}`;
   const handleStyle = React.useMemo<React.CSSProperties | undefined>(
     () =>
       plus
@@ -268,7 +268,7 @@ export function MagneticHandle({
             // the chase moves the dot around it.
             <span
               data-testid='handle-plus'
-              className='absolute left-1/2 top-1/2 flex size-5 items-center justify-center rounded-full border border-border bg-popover text-foreground'
+              className='absolute inset-s-1/2 top-1/2 flex size-5 items-center justify-center rounded-full border border-border bg-popover text-foreground'
               style={{
                 transform: `translate(calc(-50% + ${type === 'source' ? restOut : -restOut}px), -50%) scale(${scale})`,
               }}

@@ -163,20 +163,23 @@ export function ToggleTool({
  * could not hold (#1946).
  * @param root0 - Component props.
  * @param root0.tip - The tooltip text.
+ * @param root0.dir - `auto` when it is a name or begins with one.
  * @param root0.children - The button the tooltip describes.
  * @returns The tooltip-wrapped button.
  */
 export function ToolTip({
   tip,
+  dir,
   children,
 }: {
   tip: string;
+  dir?: 'auto';
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side='top'>{tip}</TooltipContent>
+      <TooltipContent side='top' dir={dir}>{tip}</TooltipContent>
     </Tooltip>
   );
 }
@@ -248,7 +251,7 @@ interface SlotToolProps {
  * Clicking a filled one-file slot re-enters the pick (the next selection
  * REPLACES the copy); in a slot holding several, clicking starts a pick in
  * which each canvas click adds one more (or ends a running one), and starts
- * nothing once the slot is full. A ✕ badge at the top-right clears it; the ✕ is a SIBLING button
+ * nothing once the slot is full. A ✕ badge at the top end corner clears it; the ✕ is a SIBLING button
  * positioned over the corner — never nested inside the main button
  * (button-in-button reparents silently). The ✕ stays active even when picking
  * is gated off, so a stale copy can always be removed. The filled button keeps
@@ -340,9 +343,9 @@ export function SlotTool({
         className={'h-4 w-4' + (painting === undefined ? '' : ' invisible')}
         aria-hidden='true'
       />
-      <span className={painting === undefined ? undefined : 'invisible'}>
+      <bdi className={painting === undefined ? undefined : 'invisible'}>
         {label}
-      </span>
+      </bdi>
       {painting === undefined ? null : (
         <PreviewImg
           src={painting}
@@ -394,7 +397,7 @@ export function SlotTool({
           // counts from inside the 1px border: 14 + 2 * 5 = 24. The badge sits
           // inside its own tile's corner, so that area ends inside the row gap
           // and never takes a click meant for the tile beside it.
-          className='absolute right-0.5 top-0.5 z-10 flex h-4 w-4 after:absolute after:-inset-[5px] items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+          className='absolute inset-e-0.5 top-0.5 z-10 flex h-4 w-4 after:absolute after:-inset-[5px] items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
         >
           <X className='h-2.5 w-2.5' aria-hidden='true' />
         </Button>

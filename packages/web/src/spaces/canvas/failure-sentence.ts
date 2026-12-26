@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { inputRefusalText, readTaskFailure, uploadableFormatList } from '@breatic/shared';
+import { getLocale, inputRefusalText, isolate, readTaskFailure, uploadableFormatList } from '@breatic/shared';
 
 import { getCachedUnderstandMaxBytes } from '@web/data/api/canvas';
 import { whoseKey, type KeyFailureWords } from '@web/features/byok/key-failure-words';
@@ -19,8 +19,9 @@ type Medium = 'image' | 'video' | 'audio';
  * belongs. `none` is the word the catalogs' `select` arms are written
  * against; this file spells it twice — here for the name and the format, and
  * in {@link failureSentence} for the size, whose value is a number this does
- * not hold. Changing the word means changing both, and the ten catalog arms
- * that read it.
+ * not hold. Changing the word means changing both, and the two messages
+ * that read it (`understand_over_cap`, `understand_unsupported_type`) in every
+ * catalog.
  * @param about - What the refusal carried, from either gate.
  * @param about.file - What the file is called, when the refusal named it.
  * @param about.type - What format it is in, when the refusal named that.
@@ -30,7 +31,7 @@ export function refusalClause(about: {
   file?: string | null;
   type?: string | null;
 }): { file: string; type: string } {
-  return { file: about.file ?? 'none', type: about.type ?? 'none' };
+  return { file: about.file == null ? 'none' : isolate(about.file, getLocale()), type: about.type ?? 'none' };
 }
 
 /**
@@ -108,7 +109,7 @@ export function failureSentence(
     person: held.person === undefined ? 'none' : String(held.person),
     // The lip-sync model's own words about its failure (inner#2047); `none` selects the arm that quotes nothing. Always
     // a value: ICU throws on a select with none.
-    said: held.said ?? 'none',
+    said: held.said === undefined ? 'none' : isolate(held.said, getLocale()),
     // The kind of track a separation answered without (inner#2082). Always a value: ICU throws on a select with none.
     track: held.track ?? 'other',
     // How many days a draft can be finished, for a final asked of an older one (inner#2410).

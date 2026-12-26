@@ -110,9 +110,9 @@ const StudioRow = React.memo(function StudioRow({ studio, charging }: StudioRowP
               fallback is for a row whose name really did not come back. */}
           {studio.studioName === ''
             ? t('credits.deletedStudio')
-            : studio.studioName}
+            : <bdi>{studio.studioName}</bdi>}
           {studio.deleted ? (
-            <Badge variant='secondary' className='ml-2 align-middle'>
+            <Badge variant='secondary' className='ms-2 align-middle'>
               {t('credits.deletedBadge')}
             </Badge>
           ) : null}

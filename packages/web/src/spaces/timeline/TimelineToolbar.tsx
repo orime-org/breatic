@@ -68,14 +68,14 @@ interface TimelineToolbarButton {
  */
 export function toolbarButton(button: TimelineToolbarButton): TimelineToolbarEntry {
   const { testId, group, end, label, icon, onClick, shortcut, pressed, disabled = false, unavailable = false } = button;
-  const content = <>{icon}{label}{shortcut !== undefined && <DropdownMenuShortcut className='pl-4'>{shortcut}</DropdownMenuShortcut>}</>;
+  const content = <>{icon}{label}{shortcut !== undefined && <DropdownMenuShortcut className='ps-4'>{shortcut}</DropdownMenuShortcut>}</>;
   return {
     id: testId,
     group,
     end,
     bar: <BarButton testId={testId} label={label} icon={icon} shortcut={shortcut} pressed={pressed} disabled={disabled} unavailable={unavailable} onClick={onClick} />,
     row: pressed === undefined
-      ? <DropdownMenuItem data-testid={`${testId}-item`} disabled={disabled} onSelect={onClick} className={cn('pl-8', unavailable && 'opacity-50')}>{content}</DropdownMenuItem>
+      ? <DropdownMenuItem data-testid={`${testId}-item`} disabled={disabled} onSelect={onClick} className={cn('ps-8', unavailable && 'opacity-50')}>{content}</DropdownMenuItem>
       : <DropdownMenuCheckboxItem data-testid={`${testId}-item`} checked={pressed} disabled={disabled} onCheckedChange={onClick}>{content}</DropdownMenuCheckboxItem>,
   };
 }
@@ -140,12 +140,12 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({ label, more
     rows.push(<React.Fragment key={entries[index]!.id}>{entries[index]!.row}</React.Fragment>);
   }
   return <div ref={toolbar} role='toolbar' aria-label={label} className='relative flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-1.5'>
-    {entries.slice(0, count).map((entry, index) => <div key={entry.id} data-toolbar-entry={entry.id} className={cn('flex shrink-0 items-center gap-1.5', index === pushed && 'ml-auto')}>
+    {entries.slice(0, count).map((entry, index) => <div key={entry.id} data-toolbar-entry={entry.id} className={cn('flex shrink-0 items-center gap-1.5', index === pushed && 'ms-auto')}>
       {index !== pushed && opensGroup(entries, index) && <Separator orientation='vertical' className='mx-1 h-5' />}
       {entry.bar}
     </div>)}
     {/* Kept mounted while unused so its width is known before the first control has to move behind it. */}
-    <span data-toolbar-more='' inert={!overflowing} className={cn('inline-flex shrink-0', pushed === count && 'ml-auto', !overflowing && 'invisible absolute')}>
+    <span data-toolbar-more='' inert={!overflowing} className={cn('inline-flex shrink-0', pushed === count && 'ms-auto', !overflowing && 'invisible absolute')}>
       <DropdownMenu open={open && overflowing} onOpenChange={setOpen}>
         {/* Focus comes back here as the menu closes; its tooltip opens on hover only, so it does not cover the play bar above. */}
         <DropdownMenuTrigger asChild onFocusCapture={suppressTooltipFocusOpen}>

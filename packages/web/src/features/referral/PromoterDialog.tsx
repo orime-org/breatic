@@ -11,6 +11,7 @@ import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { PromoterApplyDialog } from '@web/features/referral/PromoterApplyDialog';
 import { useAccountReferral, zheOf } from '@web/features/referral/referral-query';
@@ -117,7 +118,7 @@ function PromoterBody({ view }: { view: AccountReferral }): React.JSX.Element {
         ) : (
           <>
             <div className='flex items-center gap-2'>
-              <Input readOnly value={promoter.link} aria-label={t('promoter.copyLink')} className='text-muted-foreground' />
+              <Input readOnly dir='ltr' value={promoter.link} aria-label={t('promoter.copyLink')} className='text-muted-foreground' />
               <Button type='button' variant='outline' size='form' className='gap-1.5' icon={<Copy className='h-3.5 w-3.5' />} onClick={() => void copy(promoter.link, t('promoter.copied'), t('promoter.copyFailed'))}>
                 {t('promoter.copyLink')}
               </Button>
@@ -145,7 +146,7 @@ function PromoterBody({ view }: { view: AccountReferral }): React.JSX.Element {
       <div className={card}>
         <div className='flex flex-col gap-0.5'>
           <span className='text-sm'>{t('promoter.rejected')}</span>
-          {promoter.note ? <span className='text-xs text-foreground-secondary'>{t('promoter.rejectedNote', { note: promoter.note })}</span> : null}
+          {promoter.note ? <span className='text-xs text-foreground-secondary'>{withNames(t, 'promoter.rejectedNote', { note: promoter.note })}</span> : null}
         </div>
         {program.open ? <Button type='button' variant='outline' onClick={() => setOpen(true)}>{t('promoter.applyAgain')}</Button> : null}
         {dialog}

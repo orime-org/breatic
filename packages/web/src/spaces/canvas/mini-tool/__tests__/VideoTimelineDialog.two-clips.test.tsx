@@ -24,9 +24,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t, type FrameRate } from '@breatic/shared';
+import { setLocale, t, type FrameRate } from '@breatic/shared';
 import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
@@ -37,6 +39,8 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useCanvasStore } from '@web/stores/canvas';
+import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+import { TIMELINE_TRACK_HEADER_PX } from '@web/spaces/timeline/timeline-zoom';
 import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
 
 type Draft = VideoToolDraftById['video.transitions'];
@@ -159,6 +163,17 @@ describe('two tracks, current video first (§13.5 preview row; tools design §2 
     expect(tracks).toHaveLength(2);
     expect(within(tracks[0]!).getByTestId(`timeline-clip-${HOST_CLIP}`)).toBeInTheDocument();
     expect(within(tracks[1]!).getByTestId(`timeline-clip-${PICKED_CLIP}`)).toBeInTheDocument();
+  });
+
+  // A dialog runs with the interface wherever it is opened from, so the tracks say their own direction.
+  it('runs the tracks from the left in a right-to-left dialog', () => {
+    turnPageRightToLeft();
+    open(twoClips().draft);
+    expect({
+      ruler: directionAt(screen.getByTestId('timeline-ruler')),
+      clip: directionAt(screen.getByTestId(`timeline-clip-${HOST_CLIP}`)),
+      lengths: directionAt(screen.getByTestId('video-clip-lengths')),
+    }).toEqual({ ruler: 'ltr', clip: 'ltr', lengths: 'rtl' });
   });
 
   it('offers no new track, no track deletion and commits nothing when a clip body is dragged', async () => {
@@ -327,7 +342,7 @@ describe('Export says what it costs', () => {
 });
 
 describe('a trimmed end has room to be dragged back into', () => {
-  // Before the lane is laid out a frame is four pixels, beside a 112 px header: the tracks are as wide as their last frame.
+  // Before the lane is laid out a frame is four pixels, beside the header: the tracks are as wide as their last frame.
   const tracksWidth = (): number => Number.parseFloat((screen.getByTestId('timeline-lane-transition-clip-1').closest('[style*="width"]:has([data-testid^="timeline-track-"])') as HTMLElement).style.width);
 
   it('lays the second clip out to its source\'s end, at its own rate too', () => {
@@ -335,13 +350,13 @@ describe('a trimmed end has room to be dragged back into', () => {
     // frames trimmed off the first clip's head stand before it.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 30, out: 60 }] } });
-    expect(tracksWidth()).toBe((30 + 105 + 120 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 120 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('lays an untrimmed second clip out to its end alone', () => {
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 0 }, { ...picked, in: 0, out: 150 }] } });
-    expect(tracksWidth()).toBe((135 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((135 + 150 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('counts a second clip at another rate in output frames', () => {
@@ -349,7 +364,7 @@ describe('a trimmed end has room to be dragged back into', () => {
     const { draft, picked } = twoClips(film);
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 24 }] } }, film);
     // Five seconds of 24 fps are 120 of its own frames and 150 output frames.
-    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('says no frame before the timeline while the first start is dragged back', () => {
@@ -367,7 +382,7 @@ describe('a trimmed end has room to be dragged back into', () => {
     // 60 + 30 frames with a 15-frame fade keep 75 frames; 90 frames were trimmed off the head and 120 off the tail.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });
-    expect(tracksWidth()).toBe((75 + 75 + 75 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((75 + 75 + 75 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('keeps short pieces of two long videos a third of the tracks wide', () => {
@@ -379,7 +394,7 @@ describe('a trimmed end has room to be dragged back into', () => {
       draft={{ ...draft, params: { clips: [{ ...hostClip, in: 17910, out: 18000 }, { ...picked, in: 0, out: 90 }] } }} onChange={vi.fn()}
       inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} inputGrids={new Map([[CURRENT_INPUT, long], [PICKED_INPUT, long]])}
       disabled={false} onRun={vi.fn()} /></TooltipProvider></QueryClientProvider>);
-    expect(tracksWidth()).toBe((kept * 3 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((kept * 3 + 1) * 4 + TIMELINE_TRACK_HEADER_PX);
   });
 
   it('takes back at most the kept length of a long trimmed head in one drag', async () => {
@@ -389,6 +404,30 @@ describe('a trimmed end has room to be dragged back into', () => {
     fireEvent.focus(screen.getByTestId(`timeline-clip-${HOST_CLIP}`));
     await drag(screen.getByTestId(`timeline-trim-start-${HOST_CLIP}`), -400);
     expect(lastDraft(onChange).params.clips[0]!.in).toBe(15);
+  });
+});
+
+describe('the ruler\'s seconds (inner#2466)', () => {
+  /**
+   * The ruler's labels.
+   * @returns Their texts.
+   */
+  function rulerLabels(): (string | null)[] {
+    return [...screen.getByTestId('timeline-ruler').querySelectorAll('span')].map((label) => label.textContent);
+  }
+
+  it.each([['en', '5 s'], ['zh-CN', '5 秒'], ['ru', '5\u00a0с']])('carry the unit %s uses', (locale, label) => {
+    setLocale(locale);
+    open(twoClips().draft);
+    expect(rulerLabels()[5]).toBe(label);
+  });
+
+  it('leave out one with less than 40 px before the tracks end', () => {
+    // 112 + 150 frames with a 15-frame fade keep 247, and the tracks are 248 long at 4 px a frame: second 8 starts at
+    // frame 240, 32 px before their end.
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [{ ...hostClip, in: 0, out: 112 }, { ...picked, in: 0, out: 150 }] } });
+    expect(rulerLabels().at(-1)).toMatch(/^7/);
   });
 });
 
@@ -467,8 +506,8 @@ describe('the trim lane reads at a glance (visual review round 2)', () => {
     for (const band of after) expect(band.style.left).toBe(`${(30 + 135) * 4}px`);
     // Ruler seconds past the composition end (4.5 s) read as outside it; those inside do not.
     const ruler = screen.getByTestId('timeline-ruler');
-    expect(within(ruler).getByText('6s')).toHaveAttribute('data-outside', 'true');
-    expect(within(ruler).getByText('2s')).not.toHaveAttribute('data-outside', 'true');
+    expect(within(ruler).getByText('6 s')).toHaveAttribute('data-outside', 'true');
+    expect(within(ruler).getByText('2 s')).not.toHaveAttribute('data-outside', 'true');
   });
 
   it('item 6: a lane with no trimmed room draws no bands', () => {

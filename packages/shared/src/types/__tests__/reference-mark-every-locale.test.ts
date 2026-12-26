@@ -5,7 +5,7 @@
  * A reference mark a collaborator wrote in another language is read back to
  * its bare label even when that language's full catalog was never downloaded
  * (breatic#1374): the web app registers English in full and the reference
- * wording of the other four through the every-locale table.
+ * wording of the others through the every-locale table.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resetLocales, setEveryLocaleMessages, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
 import { markedSegments } from "@shared/types/canvas-proposal";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 /**
  * Parse a shipped locale catalog from the repository root.
@@ -39,7 +40,7 @@ const REFERENCE_KEY = "canvas.promptMark.reference";
 beforeEach(() => {
   resetLocales();
   setLocaleMessages("en", catalog("en"));
-  for (const locale of ["zh-CN", "zh-TW", "ja", "ko"]) {
+  for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== "en")) {
     setEveryLocaleMessages(locale, { [REFERENCE_KEY]: referenceOf(catalog(locale)) });
   }
   setLocale("en");

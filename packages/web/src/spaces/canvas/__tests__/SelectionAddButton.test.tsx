@@ -8,21 +8,26 @@
  */
 
 import type * as React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReactFlowProvider } from '@xyflow/react';
 
 import { SelectionAddButton } from '@web/spaces/canvas/SelectionAddButton';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 const TYPES = ['text', 'image', 'audio', 'video'] as const;
 
 /**
  * Renders the plus with defaults the test can override.
  * @param overrides - Props to override.
+ * @param root - What the page is wrapped in.
  * @returns The callbacks handed in.
  */
-function setup(overrides: Partial<React.ComponentProps<typeof SelectionAddButton>> = {}): {
+function setup(overrides: Partial<React.ComponentProps<typeof SelectionAddButton>> = {}, root?: typeof RightToLeftRoot): {
   onPick: ReturnType<typeof vi.fn>;
   onAddToAgent: ReturnType<typeof vi.fn>;
   onOpenChange: ReturnType<typeof vi.fn>;
@@ -42,9 +47,12 @@ function setup(overrides: Partial<React.ComponentProps<typeof SelectionAddButton
         {...overrides}
       />
     </ReactFlowProvider>,
+    { wrapper: root },
   );
   return { onPick, onAddToAgent, onOpenChange };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('SelectionAddButton', () => {
   it('shows the plus and no menu while closed, and asks to open on a press', async () => {
@@ -135,5 +143,20 @@ describe('SelectionAddButton', () => {
     expect(screen.getByTestId('selection-add-to-agent')).toHaveAttribute('data-disabled');
     fireEvent.click(screen.getByTestId('selection-add-to-agent'));
     expect(onAddToAgent).not.toHaveBeenCalled();
+  });
+
+  // The canvas does not mirror: the plus stands right of the selection
+  // whatever the page's direction, so a menu on its left would cover it.
+  it('opens the menu away from the selection on a page laid out right to left', async () => {
+    turnPageRightToLeft();
+    // Room on every side: jsdom measures the window at zero, and an overlay
+    // with no room where it was asked for flips to the other side.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'selection-add-button' ? new DOMRect(500, 400, 24, 24) : new DOMRect();
+    });
+    setup({}, RightToLeftRoot);
+    await waitFor(() => expect(screen.getByRole('menu')).toHaveAttribute('data-side', 'right'));
   });
 });

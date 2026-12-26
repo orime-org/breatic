@@ -6,6 +6,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, type CreditOverview } from '@breatic/shared';
 import { OverviewSection } from '@web/features/credits/sections/OverviewSection';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 /**
  * Supply the approved wire representation independently of the current DTO type.
@@ -34,6 +35,12 @@ function overview(assignedCredits: string, unassignedCredits: string, values: re
   } as unknown as CreditOverview;
 }
 
+/**
+ * The legend under the distribution bar.
+ * @returns Each line's text, in order.
+ */
+const legend = (): (string | null)[] => screen.getAllByRole('listitem').map((line) => line.textContent);
+
 beforeEach(() => { setLocale('en'); });
 afterEach(cleanup);
 
@@ -56,8 +63,13 @@ describe('exact credit overview rendering', () => {
     expect(weights.every(Number.isFinite)).toBe(true);
     const sum = weights.reduce((total, value) => total + value, 0);
     expect(weights.map(value => value / sum)).toEqual(shares);
-    expect(screen.getByText('Studio 1 1')).toBeInTheDocument();
-    expect(screen.getByText(second)).toBeInTheDocument();
+    expect(legend()).toEqual(['Studio 1 1', second]);
+  });
+
+  it('keeps a Studio\'s name apart from the credits beside it (inner#2466)', () => {
+    render(<OverviewSection overview={overview('4.000000', '0.000000', ['1.000000', '3.000000'])} />);
+    // The name ends in a digit, as the credits after it start with one.
+    expectOnNeighboursSide(screen.getAllByRole('listitem')[0]!, 'Studio 1');
   });
 
   it('M19 renders an empty distribution when its exact total is zero', () => {
@@ -80,8 +92,7 @@ describe('exact credit overview rendering', () => {
       ['99999999999999.990000', '99999999999999.990000'],
     )} />);
     expect(screen.getAllByText('199,999,999,999,999.98')).toHaveLength(2);
-    expect(screen.getByText('Studio 1 99,999,999,999,999.99')).toBeInTheDocument();
-    expect(screen.getByText('Studio 2 99,999,999,999,999.99')).toBeInTheDocument();
+    expect(legend()).toEqual(['Studio 1 99,999,999,999,999.99', 'Studio 2 99,999,999,999,999.99']);
     const weights = [...container.querySelectorAll<HTMLElement>('span[style*="flex-grow"]')]
       .map(element => Number(element.style.flexGrow));
     expect(weights).toHaveLength(2);

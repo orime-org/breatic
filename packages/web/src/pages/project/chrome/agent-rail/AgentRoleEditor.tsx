@@ -148,7 +148,7 @@ export function AgentRoleEditor({ draft }: AgentRoleEditorProps): React.JSX.Elem
           )}
         </ScrollArea>
       </div>
-      <div data-testid='role-count' className='text-right text-2xs text-muted-foreground'>
+      <div data-testid='role-count' className='text-end text-2xs text-muted-foreground'>
         {`${(text ?? '').length} / ${AGENT_ROLE_PROMPT_MAX_CHARS}`}
       </div>
     </div>

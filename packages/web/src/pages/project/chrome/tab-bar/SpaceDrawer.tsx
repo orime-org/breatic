@@ -30,6 +30,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@web/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
@@ -64,7 +66,7 @@ interface SpaceDrawerProps {
 // in from the row's edge, which the row's own 16px pad already covers half
 // of), plus an 8px gap: the Editing mark ends against it and the name
 // truncates before it.
-const ROW_BODY = 'flex min-w-0 flex-1 items-start gap-3 pr-8 text-left';
+const ROW_BODY = 'flex min-w-0 flex-1 items-start gap-3 pe-8 text-start';
 
 /**
  * "All Spaces" drawer — every Space in the project, with status chip,
@@ -367,6 +369,8 @@ function SpaceDrawerRow({
         <span className='flex min-h-5 items-center gap-2'>
           {renaming ? (
             <input
+              dir='auto'
+              placeholder=''
               ref={box}
               autoComplete='off'
               data-testid={`space-drawer-rename-input-${space.id}`}
@@ -386,14 +390,21 @@ function SpaceDrawerRow({
               onBlur={(e) => commit(e.currentTarget.value)}
             />
           ) : (
-            <span
-              // Set as the conversation history sets its names (user
-              // 2026-10-14).
-              className='truncate text-sm font-normal text-foreground'
-              data-testid={`space-drawer-name-${space.id}`}
-            >
-              {name}
-            </span>
+            // A long mark beside the name can cut it; the tooltip has it whole.
+            <Tooltip disableHoverableContent>
+              <TooltipTrigger asChild>
+                <span
+                  // Set as the conversation history sets its names (user
+                  // 2026-10-14).
+                  className='truncate text-sm font-normal text-foreground'
+                  data-testid={`space-drawer-name-${space.id}`}
+                  dir='auto'
+                >
+                  {name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent portal dir='auto' className='max-w-sm break-words'>{name}</TooltipContent>
+            </Tooltip>
           )}
           {space.locked ? (
             <Lock
@@ -410,7 +421,7 @@ function SpaceDrawerRow({
       {/* Centred on the row's two lines like the type icon, at the right end
           against the room kept for the menu button (user 2026-10-14). */}
       {isActive ? (
-        <span className='ml-auto shrink-0 self-center rounded-chrome border border-border px-1 py-px text-2xs font-medium text-foreground-secondary'>
+        <span className='ms-auto shrink-0 self-center rounded-chrome border border-border px-1 py-px text-2xs font-medium text-foreground-secondary'>
           {t('spaces.drawer.status.editing')}
         </span>
       ) : null}
@@ -452,13 +463,13 @@ function SpaceDrawerRow({
           </Button>
         )}
         <div
-          // Out of the flow and over the room the row button keeps free on
-          // its right (`pr-8`), so the name truncates before it rather than
+          // Out of the flow and over the room the row button keeps free at
+          // its end (`pe-8`), so the name truncates before it rather than
           // running under it. Shown while the row is hovered, while keyboard
           // focus is inside it, while its menu is open and while its name is
           // being renamed.
           className={cn(
-            'absolute right-2 top-1/2 -translate-y-1/2 transition-opacity group-hover:opacity-100 has-focus-visible:opacity-100',
+            'absolute inset-e-2 top-1/2 -translate-y-1/2 transition-opacity group-hover:opacity-100 has-focus-visible:opacity-100',
             menuOpen || renaming ? 'opacity-100' : 'opacity-0',
           )}
           data-testid={`space-drawer-actions-${space.id}`}
@@ -499,7 +510,7 @@ function SpaceDrawerRow({
                 data-testid={`space-drawer-view-${space.id}`}
                 onSelect={onActivate}
               >
-                <Eye className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Eye className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('spaces.drawer.action.view')}
               </DropdownMenuItem>
               {onRenameSpace ? (
@@ -513,7 +524,7 @@ function SpaceDrawerRow({
                     chose.current = 'rename';
                   }}
                 >
-                  <Pencil className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
+                  <Pencil className='me-2 mt-0.5 h-4 w-4' aria-hidden='true' />
                   <span className='flex flex-col'>
                     {t('spaces.drawer.action.rename')}
                     {space.locked ? (
@@ -531,9 +542,9 @@ function SpaceDrawerRow({
                   onSelect={() => void onToggleLock()}
                 >
                   {space.locked ? (
-                    <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Unlock className='me-2 h-4 w-4' aria-hidden='true' />
                   ) : (
-                    <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Lock className='me-2 h-4 w-4' aria-hidden='true' />
                   )}
                   {space.locked
                     ? t('spaces.drawer.action.unlock')
@@ -555,7 +566,7 @@ function SpaceDrawerRow({
                     chose.current = 'delete';
                   }}
                 >
-                  <Trash2 className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
+                  <Trash2 className='me-2 mt-0.5 h-4 w-4' aria-hidden='true' />
                   <span className='flex flex-col'>
                     {t('spaces.drawer.action.delete')}
                     {deleteBlocked !== null ? (
@@ -576,7 +587,7 @@ function SpaceDrawerRow({
             >
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {t('spaces.drawer.action.deleteConfirmTitle', {
+                  {withNames(t, 'spaces.drawer.action.deleteConfirmTitle', {
                     name: space.name,
                   })}
                 </AlertDialogTitle>

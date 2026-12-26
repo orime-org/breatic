@@ -3,7 +3,7 @@
 
 /**
  * Publishing a release to the update feed (inner#2041, design §9.3). Only a
- * `desktop-v{version}` tag publishes, and its version must be the package's:
+ * `desktop-v{version}` tag publishes, and the packed app must carry its version:
  * clients compare versions to decide there is an update. Installers, zips and
  * blockmaps go up first and the manifests last, so a client that reads a new
  * manifest finds the files it names.
@@ -16,7 +16,7 @@ const SCRIPT = join(import.meta.dirname, "..", "..", "..", "scripts", "publish.m
 
 /** The publish helpers. */
 type Module = {
-  releaseVersion: (tag: string, packageVersion: string) => string;
+  releaseVersion: (tag: string, packedVersion: string) => string;
   publishOrder: (files: string[]) => string[];
   missingPublishSettings: (env: Record<string, string | undefined>) => string[];
 };
@@ -30,15 +30,16 @@ async function load(): Promise<Module> {
 }
 
 describe("releaseVersion", () => {
-  it("takes the version a desktop tag names when the package says the same", async () => {
+  it("takes the version a desktop tag names when the packed app carries it", async () => {
     expect((await load()).releaseVersion("desktop-v0.2.0", "0.2.0")).toBe("0.2.0");
   });
 
   it.each([
     ["desktop-v0.2.1", "0.2.0", /0\.2\.1.*0\.2\.0/],
+    ["desktop-v0.2.0", "0.0.0-dev", /0\.2\.0.*0\.0\.0-dev/],
     ["v0.2.0", "0.2.0", /desktop-v/],
     ["", "0.2.0", /desktop-v/],
-  ])("refuses tag %j for package version %s", async (tag, version, message) => {
+  ])("refuses tag %j for a packed app of version %s", async (tag, version, message) => {
     const { releaseVersion } = await load();
     expect(() => releaseVersion(tag, version)).toThrow(message);
   });

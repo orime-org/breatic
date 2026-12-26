@@ -67,8 +67,8 @@ export function NodeMediaInset({
         // so neither changes on screen with the zoom. The annotation mark, which
         // can stay on screen, takes the corner; the full-screen button, shown
         // on hover, sits under it.
-        <ZoomCounterScaled className='absolute right-1 top-1 origin-top-right'>
-          <div className='flex flex-col items-end gap-1 pr-1.5 pt-1.5'>
+        <ZoomCounterScaled className='absolute inset-e-1 top-1 origin-top-right'>
+          <div className='flex flex-col items-end gap-1 pe-1.5 pt-1.5'>
             {badge}
             {onFullscreen ? <MediaFullscreenButton onOpen={onFullscreen} /> : null}
           </div>

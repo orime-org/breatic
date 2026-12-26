@@ -459,7 +459,7 @@ for (const [owner, downloads] of owners) {
 const LAZY_ON_PROJECT_PAGE = [THREE_JS, FABRIC, DOCUMENT_VERSIONS];
 
 /** Lazy chunks a page loads that are allowed to name it, each by its page. */
-const PAGE_LAZY_CHILDREN = [{ page: /^ProjectPage-/, child: /^DocumentVersionArea-/ }];
+const PAGE_LAZY_CHILDREN = [{ page: /^ProjectPage-/, child: /^(DocumentVersionArea|panorama-scene)-/ }];
 const projectChunk = chunkOf(RENDERS_A_SPACE);
 if (projectChunk !== undefined) {
   try {
@@ -487,7 +487,7 @@ if (projectChunk !== undefined) {
 // a library; raising it is a decision to make on purpose. The size on any
 // build is the number this prints when it trips, so it is not repeated here to
 // drift. Raised from 1,200,000 to 1,800,000 on purpose, when the entry still
-// carried the strings of all five locales; every new feature's copy lands in
+// carried the strings of every locale; every new feature's copy lands in
 // the English catalog and in each user's own. Raised to 2,048,000 on purpose
 // when the copy of proposals that change nodes already on a canvas, and the
 // proposal schema fields they carry, took it past 1,800,000. Raised to

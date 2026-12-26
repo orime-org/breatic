@@ -10,6 +10,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { Button } from '@web/components/ui/button';
 import { COOKIE_SETTINGS_AVAILABLE, openCookieSettings } from '@web/data/analytics';
 import { PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL, TUTORIALS_URL } from '@web/lib/official-home';
+import { cn } from '@web/lib/utils';
 import { BrandHomeLink } from '@web/ui/BrandHomeLink';
 import { TopBar } from '@web/ui/TopBar';
 
@@ -141,7 +142,7 @@ function AuthPageFooter(): React.JSX.Element {
         {t('chrome.help.contact')}
       </a>
       {COOKIE_SETTINGS_AVAILABLE ? (
-        <Button type='button' variant={null} size={null} onClick={openCookieSettings} className={FOOTER_LINK_CLASS}>
+        <Button type='button' variant={null} size={null} onClick={openCookieSettings} className={cn('text-xs font-normal', FOOTER_LINK_CLASS)}>
           {t('consent.link')}
         </Button>
       ) : null}

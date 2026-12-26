@@ -18,9 +18,12 @@
 import { describe, it, expect } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
+import { setLocale } from '@breatic/shared';
+
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import { toChatMessage } from '@web/pages/project/chat/to-chat-message';
 import type { ToolCall } from '@web/pages/project/chat/types';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 /**
  * A tool call in flight.
@@ -239,13 +242,14 @@ describe('the line a failed tool step leaves (inner#1620)', () => {
   /**
    * A search that ended in an error.
    * @param errorText - What the wire carried.
+   * @param query - What it looked for.
    * @returns The part.
    */
-  const failedSearch = (errorText = 'chat.tool.failure.busy'): unknown => ({
+  const failedSearch = (errorText = 'chat.tool.failure.busy', query = 'poster'): unknown => ({
     type: 'tool-web_search',
     toolCallId: 's1',
     state: 'output-error',
-    input: { query: 'poster' },
+    input: { query },
     errorText,
   });
 
@@ -255,6 +259,13 @@ describe('the line a failed tool step leaves (inner#1620)', () => {
     expect(screen.getByTestId('message-bubble-tool-failed').textContent).toBe(
       'Search for “poster” didn\'t finish: the service ran into an error, try again later',
     );
+  });
+
+  it.each([['ar', 'poster'], ['en', 'ملصق']])('keeps what it looked for in one piece in %s (inner#2466)', (locale, query) => {
+    setLocale(locale);
+    drawn([failedSearch(undefined, query)]);
+
+    expect(pulledApart(screen.getByTestId('message-bubble-tool-failed'), [query])).toEqual([]);
   });
 
   it('draws it the moment the step fails, while the reply is still arriving', () => {

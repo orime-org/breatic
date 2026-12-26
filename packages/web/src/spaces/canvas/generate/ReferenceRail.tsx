@@ -182,7 +182,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
             // no opacity on this subtree reaches it, and that is the wanted
             // outcome — a dark row still shows its picture at full strength
             // (user 2026-08-13).
-            className='group relative flex items-center gap-1.5 rounded-overlay border border-border bg-background/60 py-1 pl-1 pr-1.5'
+            className='group relative flex items-center gap-1.5 rounded-overlay border border-border bg-background/60 py-1 ps-1 pe-1.5'
           >
             <HoverPreview
               // The row's REAL modality, so audio and video preview as
@@ -265,7 +265,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
                     <NodeIcon className='h-3.5 w-3.5' aria-hidden='true' />
                   </span>
                 )}
-                <span className='max-w-[7rem] truncate text-xs text-foreground'>
+                <span dir='auto' className='max-w-[7rem] truncate text-xs text-foreground'>
                   {ref.sourceNodeName}
                 </span>
               </Button>

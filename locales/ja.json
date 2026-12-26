@@ -933,6 +933,8 @@
       "refuseInsertTypeUnused": "このモデルの参照は{kind, select, image {画像} audio {音声} video {動画} other {この種類の素材}}を受け付けません",
       "exit": "終了",
       "promptPlaceholder": "生成したい画像を説明してください。@ で参照を追加",
+      "panoramaPromptPlaceholder": "シーンを説明してください。@ でシーンの画像を参照に追加",
+      "panoramaTextPromptPlaceholder": "シーンを説明してください。場所、そこにあるもの、光の具合など",
       "mentionEmpty": "参照できるものがありません",
       "voicePlaceholder": "音声が未選択",
       "voiceSearchPlaceholder": "音声を検索…",
@@ -1237,6 +1239,7 @@
       "mode": {
         "t2i": "テキストから画像",
         "i2i": "画像から画像",
+        "panorama": "VR 画像",
         "t2v": "テキストから動画",
         "i2v": "画像から動画",
         "first_last": "最初・最後のフレーム",
@@ -1281,7 +1284,8 @@
       "download": "ダウンロード",
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
-      "openSourceAnimation": "元のアニメーションを開く"
+      "openSourceAnimation": "元のアニメーションを開く",
+      "viewPanorama": "VR 画像を表示"
     },
     "replaceContent": {
       "pickBanner": "同じ種類のノードをクリックして、その内容に置き換え",
@@ -2057,6 +2061,7 @@
         "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
         "timelineSlotHint": "動画を 1 つ選ぶと、現在の動画とトランジションでつながります。",
         "clipDuration": "クリップの長さ",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
         "transitionDurationInvalid": "{min}〜{max} 秒の値を入力してください。",
         "selectedClip": "選択中のクリップ",
@@ -4032,7 +4037,16 @@
       "UPSCALE": "アップスケール",
       "VOCALS": "ボーカル",
       "VOICE": "声の強調",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "ビュー"
+    },
+    "panorama": {
+      "hint": "ドラッグで見回す、スクロールでズーム",
+      "saveView": "今のビューを保存",
+      "saveAround": "周囲のビューをまとめて保存",
+      "savedView": "ビューをキャンバスに追加しました",
+      "savedAround": "周囲のビュー {count} 枚をキャンバスに追加しました",
+      "saveFailed": "ビューを保存できませんでした"
     }
   },
   "auth": {
@@ -4346,7 +4360,7 @@
         "deleteLocked": "ロックされたスペースは削除できません",
         "deleteLastSpace": "プロジェクトにはスペースが少なくとも 1 つ必要です",
         "deleteConfirmTitle": "スペース「{name}」を削除しますか？",
-        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーはプロジェクトメッセージチャンネルから復元できます。",
+        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーは「プロジェクトアクティビティ」から復元できます。",
         "lockFail": "ロックに失敗しました",
         "unlockFail": "ロック解除に失敗しました",
         "deleteFail": "削除に失敗しました"
@@ -4724,7 +4738,7 @@
         "styles": "スタイル設定"
       },
       "extract": {
-        "read": "ドキュメント「{document}」全文を読みました",
+        "read": "「{document}」の全文を読みました",
         "applyStyle": "スタイル",
         "noStyle": "スタイルなし",
         "stylesGroup": "スタイル設定のスタイル",

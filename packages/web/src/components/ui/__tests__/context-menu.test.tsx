@@ -51,12 +51,12 @@ describe('ContextMenu', () => {
     expect(sep.className).toContain('bg-border');
   });
 
-  it('ContextMenuShortcut renders muted-foreground + ml-auto', () => {
+  it('ContextMenuShortcut renders muted-foreground + ms-auto', () => {
     render(<ContextMenuShortcut data-testid='sc'>⌘K</ContextMenuShortcut>);
     const sc = screen.getByTestId('sc');
     expect(sc).toHaveTextContent('⌘K');
     expect(sc.className).toContain('text-muted-foreground');
-    expect(sc.className).toContain('ml-auto');
+    expect(sc.className).toContain('ms-auto');
   });
 
   it('ContextMenuShortcut merges custom className (tailwind-merge)', () => {

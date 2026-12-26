@@ -29,6 +29,7 @@ import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import type { SceneUploads } from '@web/spaces/three-d/scene-uploads';
 import { useSpaceTasks } from '@web/spaces/three-d/use-space-tasks';
+import { valuesLine } from '@web/lib/values-line';
 
 interface SceneTaskListProps {
   projectId: string;
@@ -254,9 +255,9 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
   const filterCount = [filters.running, filters.kind !== 'all', filters.starter !== 'all', filters.origin !== 'all'].filter(Boolean).length;
   const filterMenu = <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>
-      <Button type='button' variant='ghost' size='compact' data-testid='scene-task-filter' icon={<ListFilter className='mr-1.5 size-4' />}>
+      <Button type='button' variant='ghost' size='compact' data-testid='scene-task-filter' icon={<ListFilter className='me-1.5 size-4' />}>
         {t('spaces.threeD.taskList.filter')}
-        {filterCount > 0 ? <span data-testid='scene-task-filter-count' className='ml-1.5 rounded-content-xs bg-accent px-1 text-xs tabular-nums'>{filterCount}</span> : null}
+        {filterCount > 0 ? <span data-testid='scene-task-filter-count' className='ms-1.5 rounded-content-xs bg-accent px-1 text-xs tabular-nums'>{filterCount}</span> : null}
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align='end'>
@@ -346,8 +347,8 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
               {waiting ? <Hourglass data-testid='task-waiting-mark' aria-hidden className='size-3 text-muted-foreground' />
                 : <span className={cn('size-2 rounded-full', DOT_CLASS[hasResult ? 'done' : task.status])} />}
             </span>
-            <Tooltip><TooltipTrigger asChild><span className='min-w-0 flex-1 truncate font-medium'>{task.label}</span></TooltipTrigger>
-              <TooltipContent portal side='top' className='max-w-sm break-words'>{generation && task.prompt ? task.prompt : task.label}</TooltipContent></Tooltip>
+            <Tooltip><TooltipTrigger asChild><span dir='auto' className='min-w-0 flex-1 truncate font-medium'>{task.label}</span></TooltipTrigger>
+              <TooltipContent portal side='top' dir='auto' className='max-w-sm break-words'>{generation && task.prompt ? task.prompt : task.label}</TooltipContent></Tooltip>
             {generation ? <KindBadge icon={Sparkles} label={t('spaces.threeD.taskList.kindGeneration')} colorClassName='text-muted-foreground' />
               : <KindBadge icon={Upload} label={t('spaces.threeD.taskList.kind')} colorClassName='text-muted-foreground' />}
           </div>
@@ -360,21 +361,21 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
             </div> : null}
             <p className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'>
               {task.origin === 'agent' ? <Bot className='size-3 shrink-0' aria-hidden='true' /> : null}
-              {`${task.model.displayName} · ${starter} · ${task.origin === 'agent' ? t('spaces.threeD.taskList.originAgent') : t('spaces.threeD.taskList.originSpace')}`}
+              {valuesLine([task.model.displayName, starter, task.origin === 'agent' ? t('spaces.threeD.taskList.originAgent') : t('spaces.threeD.taskList.originSpace')])}
             </p>
             <p className='mt-0.5 text-xs text-muted-foreground'>{state}</p>
             {waiting ? <p className='mt-0.5 text-pretty text-xs text-muted-foreground'>{waitReason(t, task.slotWaitLimit, task.startedByUserId === userId ? 'own' : 'other')}</p> : null}
             {rigNote === null ? null : <p data-testid='scene-task-rig-note'
               className={cn('mt-0.5 text-pretty text-xs', rigNote === 'rigFailed' ? 'text-status-warning-foreground' : 'text-muted-foreground')}>
               {t(`spaces.threeD.taskList.${rigNote}`)}</p>}
-          </> : <p className='mt-1 text-xs text-muted-foreground'>{`${starter} · ${state}`}</p>}
+          </> : <p className='mt-1 text-xs text-muted-foreground'>{valuesLine([starter, state])}</p>}
           {task.status === 'running' && percent !== undefined && own?.phase !== 'registering'
             ? <Progress value={percent} className='mt-1.5' indicatorClassName='rounded-full' /> : null}
           {failure === null ? null : <p className='mt-1 break-words text-xs text-status-error'>{failure}</p>}
           {placeable || locatable || removable || retryable || cancellable ? <div className='mt-2 flex flex-wrap gap-1.5'>
             {cancellable ? <Button size='compact' variant='outline' loading={cancelling.has(task.id)} onClick={() => cancel(task)}>{t('common.cancel')}</Button> : null}
             {placeable ? <Button size='compact' loading={placing.has(task.id)} onClick={() => place(task)}>{t('spaces.threeD.taskList.place')}</Button> : null}
-            {locatable ? <Button size='compact' variant='outline' icon={<Crosshair className='mr-1.5 size-3.5' />} onClick={() => onLocate(modelUrl!)}>{t('spaces.threeD.taskList.locate')}</Button> : null}
+            {locatable ? <Button size='compact' variant='outline' icon={<Crosshair className='me-1.5 size-3.5' />} onClick={() => onLocate(modelUrl!)}>{t('spaces.threeD.taskList.locate')}</Button> : null}
             {retryable ? <Button size='compact' variant='outline' loading={generation ? checking.has(task.id) : own?.phase === 'retrying'}
               onClick={() => (generation ? retryGeneration(task) : retry(task))}>{t('spaces.threeD.taskList.retry')}</Button> : null}
             {removable ? <Button size='compact' variant='outline' loading={removing.has(task.id)} onClick={() => remove(task)}>{t('spaces.threeD.taskList.remove')}</Button> : null}

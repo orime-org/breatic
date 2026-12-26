@@ -4,7 +4,7 @@
 /** The selected clip's start, in-point and duration fields (inner#1708 P4). */
 
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { TIMELINE_LAYER_TRANSFORM_LIMITS, setLocale, t, type TimelineClip, type TimelineDocumentV1, type TimelineVideoClip } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, TIMELINE_LAYER_TRANSFORM_LIMITS, setLocale, t, type TimelineClip, type TimelineDocumentV1, type TimelineVideoClip } from '@breatic/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 
@@ -439,6 +439,26 @@ describe('TimelineClipProperties names the source length and rate (inner#1708 vi
     expect(screen.getByTestId('timeline-clip-source')).toHaveTextContent(t('timeline.sourceExtent', { kind: 'video', frames: SOURCE.extentFrames, fps: 29.97 }));
   });
 
+  // inner#2466: a rate handed over as text read NaN wherever the decimal mark is a comma.
+  it.each(INTERFACE_LOCALE_CODES)('writes a fractional rate as %s writes numbers', (locale) => {
+    act(() => { setLocale(locale); });
+    const ntsc = { num: 30000, den: 1001 };
+    const base = timeline([SELECTED]);
+    const document: TimelineDocumentV1 = { ...base, settings: { ...base.settings, fps: ntsc }, sources: { [SOURCE.id]: { ...SOURCE, timebase: ntsc } } };
+    renderWithTooltips(<TimelineClipProperties spaceId='space' document={document} clip={SELECTED} name='Clip'
+      labels={LABELS} readOnly={false} placement={OFF} atFrame onCommit={vi.fn()} />);
+
+    const shown = screen.getByTestId('timeline-clip-source').textContent!;
+    expect(shown).toMatch(['de', 'es', 'pt-BR', 'fr', 'ru', 'uk', 'tr'].includes(locale) ? /(?<!\d)29,97(?!\d)/ : /(?<!\d)29\.97(?!\d)/);
+    expect(shown).not.toContain('NaN');
+  });
+
+  it.each(['de', 'en'])('writes a whole rate without decimals in %s', (locale) => {
+    act(() => { setLocale(locale); });
+    showLive();
+    expect(screen.getByTestId('timeline-clip-source').textContent).toMatch(/· 24 fps$/);
+  });
+
   it('shows no source line when the source is missing', () => {
     showLive(clip(cid(8), V2, 10, 14, { sourceId: '10000000-0000-4000-8000-0000000000fe' }));
     expect(screen.queryByTestId('timeline-clip-source')).toBe(null);
@@ -673,6 +693,115 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     act(() => { setLocale('en'); });
   });
 
+  it('takes a position typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    act(() => { setLocale('ar'); });
+    const onCommit = showPlaced();
+    typeAndEnter('timeline-clip-x', '١٩٫٢');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameX: 0.01 }));
+  });
+
+  // A field that opened with a point beside notes written with a comma asked a German for the wrong mark.
+  it('opens the fields as the language writes them, and a Viewer reads the same (inner#2466)', () => {
+    act(() => { setLocale('de'); });
+    const shown = ['100', '-51', '33,3', '25,7', '12,3'];
+    const onCommit = showPlaced();
+    expect(FIELDS.map(fieldText)).toEqual(shown);
+    for (const field of FIELDS) fireEvent.keyDown(screen.getByTestId(field), { key: 'Enter' });
+    expect(onCommit).not.toHaveBeenCalled();
+    cleanup();
+    showPlaced(PLACED, true);
+    expect(FIELDS.map((field) => screen.getByTestId(field).textContent)).toEqual(shown);
+  });
+
+  // Arabic writes a mark that shows nothing before the minus; the field holds it, and the text still reads as its number.
+  it('commits an Arabic field with its minus kept', () => {
+    act(() => { setLocale('ar'); });
+    const onCommit = showPlaced();
+    const box = screen.getByTestId<HTMLInputElement>('timeline-clip-y');
+    fireEvent.change(box, { target: { value: `${box.value}2` } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    // -512 / 1080
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameY: -0.47407 }));
+  });
+
+  it('keeps a number refused in English refused in German, until the user types another (inner#2466)', () => {
+    const onCommit = showPlaced();
+    typeAndBlur('timeline-clip-x', '1,920');
+    act(() => { setLocale('de'); });
+    const box = screen.getByTestId('timeline-clip-x');
+    fireEvent.focus(box);
+    fireEvent.blur(box);
+    expect.soft(onCommit).not.toHaveBeenCalled();
+    expect.soft(fieldText('timeline-clip-x')).toBe('1,920');
+    expect.soft(noteBeside('timeline-clip-x')).toBe(true);
+    onCommit.mockClear();
+    typeAndBlur('timeline-clip-x', '19,2');
+    // 19.2 / 1920
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameX: 0.01 }));
+  });
+
+  // The stored 12.34 reads 12.3 in English and 12,3 in German: the new writing alone must not take the text away.
+  it('keeps a refused text and its error when the language writes the stored value another way (inner#2466)', () => {
+    const onCommit = showPlaced();
+    typeAndBlur('timeline-clip-rotation', '1,920');
+    expect(noteBeside('timeline-clip-rotation')).toBe(true);
+    act(() => { setLocale('de'); });
+    const box = screen.getByTestId('timeline-clip-rotation');
+    for (const visit of ['unvisited', 'left again']) {
+      if (visit === 'left again') { fireEvent.focus(box); fireEvent.blur(box); }
+      expect.soft(fieldText('timeline-clip-rotation'), visit).toBe('1,920');
+      expect.soft(box, visit).toHaveAttribute('aria-invalid', 'true');
+      expect.soft(noteBeside('timeline-clip-rotation'), visit).toBe(true);
+    }
+    // The fields nobody touched read as German writes them.
+    expect.soft([fieldText('timeline-clip-scale-x'), fieldText('timeline-clip-scale-y')]).toEqual(['33,3', '25,7']);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect.soft(fieldText('timeline-clip-rotation')).toBe('12,3');
+    expect.soft(box).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.blur(box);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('gives a refused text up for the value another user stores after the language changed (inner#2466)', () => {
+    const { onCommit, show } = showLive(PLACED);
+    typeAndBlur('timeline-clip-rotation', '1,920');
+    act(() => { setLocale('de'); });
+    expect.soft(fieldText('timeline-clip-rotation')).toBe('1,920');
+    show({ ...PLACED, transform: { ...STORED, rotation: 45.5 } });
+    expect(fieldText('timeline-clip-rotation')).toBe('45,5');
+    expect(screen.getByTestId('timeline-clip-rotation')).toHaveAttribute('aria-invalid', 'false');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it.each([['timeline-clip-x', '100'], ['timeline-clip-scale-x', '33.3']])('shows only the stored value of %s, with no error, while a refused text cannot be edited (inner#2466)', (testId, stored) => {
+    const { show } = showLive(PLACED);
+    typeAndBlur(testId, '1,920');
+    expect(noteBeside(testId)).toBe(true);
+    show(PLACED, { readOnly: true });
+    expect.soft(screen.getByTestId(testId).textContent).toBe(stored);
+    expect.soft(noteBeside(testId)).toBe(false);
+    // Editable again, an error stands only beside the text it was given for.
+    show(PLACED);
+    expect(noteBeside(testId)).toBe(fieldText(testId) === '1,920');
+  });
+
+  it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
+    act(() => { setLocale('de'); });
+    const inGerman = showPlaced();
+    typeAndEnter('timeline-clip-x', '19,2');
+    // 19.2 / 1920
+    expect(inGerman).toHaveBeenLastCalledWith(setTransform({ ...STORED, frameX: 0.01 }));
+    typeAndEnter('timeline-clip-rotation', '-1,5');
+    expect(inGerman).toHaveBeenLastCalledWith(setTransform({ ...STORED, rotation: -1.5 }));
+    expect(screen.queryByTestId('timeline-clip-field-error')).toBe(null);
+    cleanup();
+    act(() => { setLocale('en'); });
+    const inEnglish = showPlaced();
+    typeAndEnter('timeline-clip-rotation', '-1,5');
+    expect(inEnglish).not.toHaveBeenCalled();
+    expect(noteBeside('timeline-clip-rotation')).toBe(true);
+  });
+
   describe('field errors name what each field takes', () => {
     it.each([
       ['timeline-clip-scale-x', 'abc'], ['timeline-clip-scale-x', '0'], ['timeline-clip-scale-x', '20000'],
@@ -790,10 +919,11 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
    * Render the panel for one clip on a frame of the given size.
    * @param selected - The clip.
    * @param frame - The frame width and height.
+   * @param readOnly - Whether the user is a Viewer.
    * @returns The commit callback.
    * @throws {Error} When rendering fails.
    */
-  function showKind(selected: TimelineClip, frame = { width: 1920, height: 1080 }): ReturnType<typeof vi.fn<(command: TimelineEditCommand) => void>> {
+  function showKind(selected: TimelineClip, frame = { width: 1920, height: 1080 }, readOnly = false): ReturnType<typeof vi.fn<(command: TimelineEditCommand) => void>> {
     const onCommit = vi.fn<(command: TimelineEditCommand) => void>();
     const document = {
       schemaVersion: 3,
@@ -803,7 +933,7 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
       sources: { [SOURCE.id]: SOURCE, [IMAGE_SOURCE.id]: IMAGE_SOURCE, [AUDIO_SOURCE.id]: AUDIO_SOURCE },
     } as unknown as TimelineDocumentV1;
     renderWithTooltips(<TimelineClipProperties spaceId='space' document={document} clip={selected} name='Clip'
-      labels={LABELS} readOnly={false} placement={OFF} atFrame onCommit={onCommit} />);
+      labels={LABELS} readOnly={readOnly} placement={OFF} atFrame onCommit={onCommit} />);
     return onCommit;
   }
 
@@ -923,6 +1053,17 @@ describe('TimelineClipProperties for text, picture and sound clips (inner#1709 d
       expect(screen.queryByTestId('timeline-clip-x')).toBe(null);
       expect(screen.getByTestId('timeline-clip-in')).toBeInTheDocument();
       expect(screen.getByTestId('timeline-clip-source')).toHaveTextContent('音频共 336 帧 · 24 fps');
+    });
+
+    it.each([
+      ['en', '60%'], ['tr', '%60'], ['de', '60 %'],
+    ])('writes the volume as %s writes a percentage, beside the slider and for a Viewer (inner#2466)', (locale, text) => {
+      act(() => { setLocale(locale); });
+      for (const readOnly of [false, true]) {
+        showKind(AUDIO, undefined, readOnly);
+        expect.soft(screen.getByTestId('timeline-clip-gain').textContent!.replace(/[\u00a0\u202f]/u, ' '), `readOnly ${String(readOnly)}`).toBe(text);
+        cleanup();
+      }
     });
 
     it('refuses a duration past the end of the sound file', () => {

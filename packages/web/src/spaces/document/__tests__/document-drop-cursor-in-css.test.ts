@@ -5,7 +5,7 @@
  * #113 A20 for the landing line a text drag draws.
  *
  * The colour comes from `index.css` alone: the extension is configured with
- * none of its own (`build-document-editor.ts`), and `DropCursor.ts:121` writes
+ * none of its own (`build-document-editor.ts`), and `DropCursor.ts` writes
  * an inline colour only when it was given one. Which class it puts on the
  * element depends on where the drop would land —
  * `applyOrientationClasses` (`DropCursor/utils.ts:141-170`) marks a text drop

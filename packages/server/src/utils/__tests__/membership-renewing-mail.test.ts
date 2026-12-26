@@ -8,6 +8,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadLocales } from "@breatic/core";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 import { buildMembershipRenewingMail } from "../notification-mail.js";
 
 const CHARGE_AT = "2027-01-24T12:30:00.000Z";
@@ -50,13 +51,13 @@ describe("buildMembershipRenewingMail", () => {
     expect(mail.text).not.toContain("每月");
   });
 
-  it.each(["en", "zh-TW", "ja", "ko"])("renders real %s copy with the date and the amount", async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== "zh-CN"))("renders real %s copy with the date and the amount", async (locale) => {
     const mail = await buildMembershipRenewingMail({ ...INPUT, locale });
     expect(mail.subject).toContain("7");
     expect(mail.subject).not.toMatch(/server\.mail\./);
     expect(mail.text).not.toMatch(/server\.mail\./);
     expect(mail.text).toContain(`${new Date(CHARGE_AT).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`);
-    expect(mail.text).toContain("21.59");
+    expect(mail.text).toMatch(/21[.,]59/);
     expect(mail.text).not.toContain("你的专业版会员");
   });
 });

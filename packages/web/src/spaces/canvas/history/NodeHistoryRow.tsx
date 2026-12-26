@@ -297,6 +297,7 @@ export const NodeHistoryRow = React.memo(function NodeHistoryRow({
             colorClassName={secondaryText}
           />
           <span
+            dir='auto'
             className={
               'min-w-0 flex-1 truncate text-xs ' +
               (failed ? 'text-status-error' : secondaryText)
@@ -337,7 +338,7 @@ export const NodeHistoryRow = React.memo(function NodeHistoryRow({
           {entry.operatorName ? (
             <>
               <span aria-hidden='true'>·</span>
-              <span className='truncate'>{entry.operatorName}</span>
+              <span dir='auto' className='truncate'>{entry.operatorName}</span>
             </>
           ) : null}
         </div>

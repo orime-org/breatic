@@ -15,6 +15,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLocale } from '@breatic/shared';
 
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
@@ -27,6 +28,7 @@ vi.mock('@web/data/api/studios', () => ({
 import { TransferStudioSection } from '@web/pages/studio/container/tabs/settings/TransferStudioSection';
 import { studiosApi } from '@web/data/api/studios';
 import type { StudioMember } from '@web/pages/studio/container/container-types';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const SLUG = 'acme';
 const TRANSFER = 't-1';
@@ -183,6 +185,39 @@ describe('TransferStudioSection', () => {
     settle();
     await waitFor(() => expect(send).not.toHaveAttribute('aria-busy'));
     expect(screen.getByTestId('settings-transfer-dialog')).toBeInTheDocument();
+  });
+});
+
+describe('the person in the transfer list (inner#2466)', () => {
+  /**
+   * Open the list.
+   * @param members - The Studio's members.
+   * @returns Mo Maintainer in it.
+   */
+  async function person(members = MEMBERS): Promise<HTMLElement> {
+    vi.mocked(studiosApi.liveTransfer).mockReset().mockResolvedValue(null);
+    const user = userEvent.setup();
+    renderSection(<TransferStudioSection slug={SLUG} members={members} />);
+    await user.click(await screen.findByTestId('settings-transfer-open'));
+    await user.click(await screen.findByTestId('settings-transfer-select'));
+    return screen.findByRole('option', { name: /Mo Maintainer/ });
+  }
+
+  it('keeps the name and the e-mail in one piece each in Arabic', async () => {
+    setLocale('ar');
+    expect(pulledApart(await person(), ['Mo Maintainer', 'mo@e.com'])).toEqual([]);
+  });
+
+  it('is found by typing the start of the name in Arabic', async () => {
+    setLocale('ar');
+    const nadia = { id: 'u-n', name: 'Nadia', email: 'nadia@e.com', studioRole: 'maintainer' } as unknown as StudioMember;
+    const mo = await person([nadia, ...MEMBERS]);
+    await userEvent.keyboard('mo');
+    await waitFor(() => expect(mo).toHaveFocus());
+  });
+
+  it('reads as a plain line in English', async () => {
+    expect((await person()).textContent).toBe('Mo Maintainer · mo@e.com');
   });
 });
 

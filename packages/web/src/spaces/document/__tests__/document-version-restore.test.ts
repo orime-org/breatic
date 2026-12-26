@@ -21,6 +21,7 @@ import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import { restoreSnapshot, snapshotOf } from '@web/spaces/document/document-version-restore';
+import { ARABIC } from '@web/spaces/document/__tests__/rtl-fixtures';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
@@ -367,6 +368,18 @@ describe('snapshotOf', () => {
     const lines: string[] = [];
     node.firstChild!.forEach((block) => lines.push(block.textContent));
     expect(lines).toEqual(['before', 'child one', 'child two', 'after']);
+  });
+
+  it('holds the body’s JSON and no key beside its type and content (inner#2466)', () => {
+    const { editor } = open([
+      { type: 'paragraph', content: ARABIC.lead, props: { textAlignment: 'right' } },
+      { type: 'paragraph', content: 'words', props: { textAlignment: 'screen-left' } },
+    ]);
+
+    const { content } = snapshotOf(editor.prosemirrorState.doc);
+
+    expect(Object.keys(content).sort()).toEqual(['content', 'type']);
+    expect(content).toEqual(json(editor));
   });
 
   it('does not change the body it reads', () => {

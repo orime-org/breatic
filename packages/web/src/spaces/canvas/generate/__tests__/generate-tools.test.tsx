@@ -30,6 +30,7 @@ import { SlotTool, ToggleTool } from '@web/spaces/canvas/generate/generate-tools
 import * as overlayFocus from '@web/lib/overlay-focus';
 import { resetPreviewRecords } from '@web/lib/preview-src';
 import * as nodeIcon from '@web/spaces/canvas/lib/node-icon';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
   HoverPreview: ({
@@ -182,6 +183,11 @@ describe('SlotTool — a filled slot covers its button with what it holds', () =
     const { container } = slot();
     expect(iconClasses(container)).toContain('lucide-audio-lines');
     expect(screen.getByText('Driving audio')).toBeVisible();
+  });
+
+  it.each([['shown', undefined], ['under a picture', IMAGE_PICK]])('sets its words apart, which hold a node\'s name in lip-sync, %s (inner#2466)', (_where, pick) => {
+    slot({ label: 'محمد 2', pick });
+    expectOnNeighboursSide(screen.getByTestId('slot'), 'محمد 2');
   });
 
   it('leaves the border at rest while empty — nothing is held', () => {

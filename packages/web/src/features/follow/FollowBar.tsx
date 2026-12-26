@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cutNames } from '@web/lib/slotted-text';
 import { userPaletteColor } from '@web/lib/user-color';
 import { stopFollowing, useFollowStore } from '@web/stores/follow';
 
@@ -50,7 +51,7 @@ export function FollowBar({ spaceType }: { spaceType: SpaceType | null }): React
         className={`${spaceType !== null && BAR_OVER_SPACE[spaceType] ? 'absolute inset-x-0 top-0' : 'relative shrink-0'} z-20 flex h-8 items-center justify-center gap-2 text-xs text-[color:var(--color-on-palette)]`}
         style={{ background: leaderColor }}
       >
-        <span className='truncate font-semibold'>{t('members.follow.bar', { name: leaderName })}</span>
+        <span className='flex min-w-0 whitespace-pre font-semibold'>{cutNames(t, 'members.follow.bar', { name: leaderName })}</span>
         <Button
           variant={null}
           size='compact'

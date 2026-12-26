@@ -19,10 +19,10 @@
  * the first time it is seen; a fact that changed later is a problem and is not
  * overwritten (`priceFactDrift`), so it is reported until the formula is
  * rewritten by hand and the stored fact updated with it.
- * WaveSpeed: lists where the live base price differs from the binding's, and
- * where the binding's price for the catalog's default run differs from what
+ * WaveSpeed: lists where the binding's price for a run differs from what
  * WaveSpeed's `/model/price` charges for it (`discounted_price`), without
- * rewriting either.
+ * rewriting it. The runs (`sampleRuns`) carry real clips, since many of its
+ * prices follow the clips' seconds, and cover every setting the catalog offers.
  * OpenRouter media (inner#2160), read from its public endpoints without a key: each binding's snapshot is the
  * request schema of the binding's API in OpenRouter's OpenAPI document (`openapi.json`), narrowed to what the model
  * states it takes (an image model's `supported_parameters` at its cheapest endpoint in
@@ -47,7 +47,7 @@
  *
  * Every problem (a model the upstream no longer has, a changed price fact) is listed at the
  * end and makes the run exit non-zero; whatever could be synced is written
- * first. The WaveSpeed base-price and default-run differences are only printed.
+ * first. The WaveSpeed price differences are only printed.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -62,11 +62,13 @@ import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config
 import { buildBody } from "../packages/provider/src/media/body.js";
 import { assess } from "../packages/provider/src/pricing/estimate.js";
 import { createProvider } from "../packages/provider/src/provider.js";
+import type { CatalogGate, CatalogModel } from "../packages/provider/src/config/__tests__/shipped.js";
+import type { MediaBinding } from "../packages/provider/src/config/schema.js";
 import { syncedLlmYaml } from "./provider-llm-prices.mjs";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
 
 // The test helpers read `__dirname`, which only a CommonJS load of them has.
-const { catalog, resolvedParams } = createRequire(import.meta.url)("../packages/provider/src/config/__tests__/shipped.ts") as typeof import("../packages/provider/src/config/__tests__/shipped.js");
+const { catalog, coveredValues, gateHolds, resolvedParams } = createRequire(import.meta.url)("../packages/provider/src/config/__tests__/shipped.ts") as typeof import("../packages/provider/src/config/__tests__/shipped.js");
 
 interface Pricing { kind: "formula"; base_price: number; formula: string; discount_rate: number }
 interface Binding {
@@ -91,7 +93,6 @@ const PRICES = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices");
 const MODALITIES = ["image", "video", "audio", "tts", "three_d"] as const;
 /** Our catalog's models by name, read once. */
 const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
-const MICRO = 1_000_000;
 
 const WAVESPEED = "https://api.wavespeed.ai/api/v3";
 const OPENROUTER_API = "https://openrouter.ai/api/v1";
@@ -101,6 +102,16 @@ const LLM = resolve(ROOT, "config/provider/llm.yaml");
 
 /** The prompt of a default run. */
 const SAMPLE_PROMPT = "a red fox running through fresh snow at dawn";
+
+/** A public sample of each kind of source and, for a clip, its seconds. */
+const SAMPLES: Readonly<Record<string, { url: string; seconds?: number }>> = {
+  image: { url: "https://download.samplelib.com/jpeg/sample-city-park-400x300.jpg" },
+  // Short, so that a price with a floor on the clip's seconds against the output's shows it.
+  video: { url: "https://download.samplelib.com/mp4/sample-5s.mp4", seconds: 5.758549 },
+  audio: { url: "https://download.samplelib.com/mp3/sample-12s.mp3", seconds: 12.782585 },
+};
+/** How many prices are asked for at once. */
+const PRICE_REQUESTS = 8;
 
 const problems: string[] = [];
 
@@ -217,48 +228,98 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   }
   process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 
-  // A copy's price is a branch of the binding's formula, which the default runs below price.
-  const originals = list.filter((b) => !b.copy);
-  const differences: string[] = [];
-  for (const { model, binding } of originals) {
-    const priced: [string, Pricing | undefined][] = [[binding.model_id, binding.pricing], ...(binding.extra_steps ?? []).map((s): [string, Pricing | undefined] => [s.endpoint, s.pricing])];
-    for (const [endpoint, pricing] of priced) {
-      const usd = byId.get(endpoint)?.base_price;
-      if (usd === undefined || pricing === undefined) continue;
-      if (Math.round(usd * MICRO) !== pricing.base_price) differences.push(`${model} ${endpoint}: live base_price ${Math.round(usd * MICRO)}, binding ${pricing.base_price}`);
-    }
-  }
-  process.stdout.write(`${upstream}: ${differences.length} live base prices differ from the binding's\n${differences.map((d) => `  ${d}\n`).join("")}`);
-
-  // The binding's price for the catalog's default run against what WaveSpeed charges for it; listed, never rewritten.
-  const media = Object.assign({}, ...mediaModels) as ProviderConfigInput["media"]["models"];
+  // The binding's price for each sample run against what WaveSpeed charges for it; listed, never rewritten. A step after
+  // the model is a call of its own with a price of its own, and so is a call that follows on another model (inner#1696),
+  // so the bindings are priced without either.
+  const media = Object.fromEntries(mediaModels.flatMap((m) => Object.entries(m)).map(([model, entry]) =>
+    [model, { ...entry, followed_by: undefined, upstreams: entry.upstreams.map((b) => ({ ...b, extra_steps: undefined })) }])) as unknown as ProviderConfigInput["media"]["models"];
   const provider = createProvider({ config: { upstreams: upstreams as ProviderConfigInput["upstreams"], media: { models: media } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
-  const charged: string[] = [];
-  for (const { model } of originals) {
+  // A copy's price is a branch of the binding's formula, which the runs of its switch's values price.
+  const runs = [...new Set(list.map(({ model }) => model))].flatMap((model) => {
     const binding = provider.config.models[model]?.find((b) => b.upstream === upstream);
-    if (binding === undefined) continue;
-    const catalogModel = catalogModels.get(model)!;
-    // The default run, and the same run with each value of the model's switch, which another model prices.
-    const chosen = binding.switch_param === undefined ? [] : Object.keys(binding.model_id_by ?? {}).map((key) =>
-      ({ [binding.switch_param!]: ((catalogModel.params[binding.switch_param!] as { values?: unknown[] }).values ?? []).find((v) => String(v) === key) ?? key }));
-    for (const given of [{}, ...chosen]) {
-      const params = resolvedParams(catalogModel, given);
-      const prompt = binding.prompt_field === undefined ? "" : SAMPLE_PROMPT;
+    return binding === undefined ? [] : sampleRuns(catalogModels.get(model)!, binding).map((params) => ({ model, binding, params }));
+  });
+  const differences: string[] = [];
+  let priced = 0;
+  const queue = runs.values();
+  await Promise.all(Array.from({ length: PRICE_REQUESTS }, async () => {
+    for (const { model, binding, params } of queue) {
+      const promptWhen = catalogModels.get(model)!.prompt_when as CatalogGate | undefined;
+      const prompt = binding.prompt_field === undefined || (promptWhen !== undefined && !gateHolds(promptWhen, params)) ? "" : SAMPLE_PROMPT;
+      const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: clipSeconds(params), placeholders: [], durationsMissing: [] });
+      if (read === undefined || "refusals" in read) continue;
+      priced += 1;
       const inputs = buildBody(binding, { params, prompt });
       const modelId = modelIdOf(binding, params);
-      const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
-      const local = read === undefined ? "no rule" : "refusals" in read ? `refused (${JSON.stringify(read.refusals[0])})` : read.estimate.usd;
       let live: number | string;
       try {
-        const answer = await json(`${WAVESPEED}/model/price`, { method: "POST", headers, body: JSON.stringify({ model_id: modelId, inputs }) });
-        live = statedPrice(answer);
+        live = statedPrice(await json(`${WAVESPEED}/model/price`, { method: "POST", headers, body: JSON.stringify({ model_id: modelId, inputs }) }));
       } catch (error) {
         live = `not priced (${(error as Error).message.slice(0, 120)})`;
       }
-      if (typeof local !== "number" || typeof live !== "number" || Math.abs(local - live) > 1e-9) charged.push(`${model} ${modelId} ${JSON.stringify(inputs)}: WaveSpeed ${live}, binding ${local}`);
+      if (typeof live !== "number" || Math.abs(read.estimate.usd - live) > 1e-6) differences.push(`${model} ${modelId} ${JSON.stringify(inputs)}: WaveSpeed ${live}, binding ${read.estimate.usd}`);
+    }
+  }));
+  process.stdout.write(`${upstream}: ${differences.length} of ${priced} runs priced differently from what WaveSpeed charges\n${differences.sort().map((d) => `  ${d}\n`).join("")}`);
+}
+
+/** The param of the catalog, as far as a sample run reads it. */
+interface SampledParam { accepts?: string; values?: unknown[]; type?: string; min_items?: number; optional?: boolean; remote_source?: string; fill?: string; default?: unknown; when?: CatalogGate }
+
+/**
+ * The runs whose price is compared: with each set of sources (the ones the model requires, then each other source beside
+ * them), each length at each resolution; and with the required sources, each value of every other param.
+ * @param model - The catalog model.
+ * @param binding - Its binding.
+ * @returns The runs' params, each run once.
+ */
+function sampleRuns(model: CatalogModel, binding: MediaBinding): Record<string, unknown>[] {
+  const params = Object.entries(model.params as Record<string, SampledParam>);
+  const isSource = (p: SampledParam | undefined): p is SampledParam & { accepts: string } => p?.accepts !== undefined && SAMPLES[p.accepts] !== undefined;
+  const sample = (p: SampledParam & { accepts: string }): unknown => (p.type === "list" ? Array<string>(Math.max(1, p.min_items ?? 1)).fill(SAMPLES[p.accepts]!.url) : SAMPLES[p.accepts]!.url);
+  const base: Record<string, unknown> = {};
+  for (const [name, p] of params) {
+    if (isSource(p)) {
+      if (p.optional !== true) base[name] = sample(p);
+    } else if (p.default === undefined || p.default === null) {
+      if (p.fill === "editor") base[name] = SAMPLE_PROMPT;
+      else if (p.remote_source !== undefined) base[name] = coveredValues(name, p, binding)[0];
     }
   }
-  process.stdout.write(`${upstream}: ${charged.length} default runs priced differently from what WaveSpeed charges\n${charged.map((d) => `  ${d}\n`).join("")}`);
+  const byName = Object.fromEntries(params);
+  const group = model.source_groups?.[0]?.any_of ?? [];
+  const seeded = group.some((name) => base[name] !== undefined) ? undefined : byName[group[0] ?? ""];
+  if (isSource(seeded)) base[group[0]!] = sample(seeded);
+
+  const values = (name: string): unknown[] => (byName[name] === undefined ? [] : coveredValues(name, byName[name], binding));
+  const size = byName.target_resolution === undefined ? "resolution" : "target_resolution";
+  const runs: Record<string, unknown>[] = [];
+  const settings = [{}, ...(binding.switch_param === undefined ? [] : values(binding.switch_param).map((value) => ({ [binding.switch_param!]: value })))];
+  const sources = [{}, ...params.flatMap(([name, p]) => (isSource(p) && base[name] === undefined ? [{ [name]: sample(p) }] : []))];
+  for (const setting of settings) {
+    for (const source of sources) {
+      for (const duration of [undefined, ...values("duration")]) {
+        for (const resolution of [undefined, ...values(size)]) runs.push({ ...base, ...source, ...setting, duration, [size]: resolution });
+      }
+    }
+  }
+  for (const [name, p] of params) {
+    if (isSource(p) || p.remote_source !== undefined || ["duration", size, binding.switch_param].includes(name)) continue;
+    for (const value of values(name)) runs.push({ ...base, ...(p.when?.flag_on === undefined ? {} : { [p.when.flag_on]: true }), ...p.when?.equals, [name]: value });
+  }
+  const resolved = runs.map((given) => resolvedParams(model, given));
+  return [...new Map(resolved.map((run) => [JSON.stringify(run), run])).values()];
+}
+
+/**
+ * The clip lengths of a sample run's sources.
+ * @param params - The run's params.
+ * @returns The seconds of each clip, by param.
+ */
+function clipSeconds(params: Readonly<Record<string, unknown>>): Record<string, number[]> {
+  const secondsOf = new Map(Object.values(SAMPLES).map((s) => [s.url, s.seconds]));
+  return Object.fromEntries(Object.entries(params).map(([name, value]): [string, number[]] =>
+    [name, (Array.isArray(value) ? value : [value]).flatMap((url) => secondsOf.get(url as string) ?? [])]).filter(([, seconds]) => seconds.length > 0));
 }
 
 /**

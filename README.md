@@ -30,6 +30,8 @@ Bring your brief, scenes and media into one project. Write in Document Spaces, g
 
 The hosted service has a free Starter plan. AI generation credits are purchased separately and are not included in membership plans. See [pricing and credits][hosted-pricing].
 
+The interface is available in 14 languages: English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, العربية, Русский, Українська, Türkçe and ไทย.
+
 ## One project, four collaborative creative spaces
 
 In Breatic, you can revise the script, try different visuals, stage scenes, and arrange shots as you go. When you work with a team, everyone can work in the same project at the same time.

@@ -62,7 +62,7 @@ export function CreatableNodeMenuItems({
             className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
             onSelect={() => onPick(type)}
           >
-            <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+            <Icon className='me-2 h-4 w-4' aria-hidden='true' />
             {modalityName(type)}
           </DropdownMenuItem>
         );

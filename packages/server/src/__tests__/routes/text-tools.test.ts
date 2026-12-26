@@ -119,6 +119,7 @@ import { provider } from "@breatic/domain";
 import { parse } from "yaml";
 import { createApp } from "../../app.js";
 import { mocks } from "../helpers/mock-core.js";
+import { INTERFACE_LOCALE_CODES, INTERFACE_LOCALES } from "@breatic/shared";
 
 const AUTH = { Cookie: "breatic_session=valid-token", "Content-Type": "application/json" };
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -300,14 +301,14 @@ describe("the contract", () => {
     expect(model.calls).toHaveLength(0);
   });
 
-  it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("translates into %s", async (language) => {
+  it.each(INTERFACE_LOCALE_CODES)("translates into %s", async (language) => {
     const res = await post(bodyFor("translate", { language }));
     await res.text();
 
     expect(res.status).toBe(200);
   });
 
-  it.each(["fr", "Japanese", "", "zh"])("refuses translating into %j", async (language) => {
+  it.each(["nl", "Japanese", "", "zh"])("refuses translating into %j", async (language) => {
     const res = await post(bodyFor("translate", { language }));
 
     expect(res.status).toBe(422);
@@ -536,13 +537,7 @@ describe("the model call", () => {
     expect(model.calls[0]).not.toHaveProperty("experimental_transform");
   });
 
-  it.each([
-    ["en", "English"],
-    ["zh-CN", "Simplified Chinese"],
-    ["zh-TW", "Traditional Chinese"],
-    ["ja", "Japanese"],
-    ["ko", "Korean"],
-  ])("asks for a translation into %s by name, without the same-language instruction", async (language, name) => {
+  it.each(INTERFACE_LOCALES)("asks for a translation into $code by name, without the same-language instruction", async ({ code: language, englishName: name }) => {
     await run(bodyFor("translate", { language }));
 
     const prompt = promptOf(model.calls[0]);

@@ -121,7 +121,7 @@ export function TextNodeFullscreen({ nodeId, name, exists, locked }: TextNodeFul
           />
         </div>
       ) : (
-        <div data-testid='text-fullscreen-readonly' className='min-h-[60vh] select-text whitespace-break-spaces break-words'>
+        <div dir='auto' data-testid='text-fullscreen-readonly' className='[unicode-bidi:plaintext] min-h-[60vh] select-text whitespace-break-spaces break-words'>
           {text}
         </div>
       )}

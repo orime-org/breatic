@@ -94,7 +94,7 @@ function MessageSkeleton(): React.JSX.Element {
               the answer has no bubble, so it keeps the component's own. */}
           <Skeleton
             data-skeleton-bar
-            className='ml-auto mb-2 h-4 rounded-lg'
+            className='ms-auto mb-2 h-4 rounded-lg'
             style={{ width: `${56 + round * 9}%` }}
           />
           <Skeleton data-skeleton-bar className='mb-1 h-4' style={{ width: '93%' }} />

@@ -21,6 +21,7 @@ import { EditorState, Selection, TextSelection } from '@tiptap/pm/state';
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { AttachmentKindIcon } from '@web/pages/project/chat/AttachmentChip';
 import { attachmentLabel } from '@web/pages/project/chat/attachment-label';
 import type { BrowseDirection } from '@web/pages/project/chat/browse-sent';
@@ -109,9 +110,8 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
           suggestion: makeMentionSuggestion<TrayItem>({
             resolveList: (query) => {
               const ready = live.current.attachments.filter((a) => a.status === 'ready');
-              const q = query.toLowerCase();
               return {
-                items: ready.filter((a) => labelOf(a).toLowerCase().includes(q)),
+                items: ready.filter((a) => includesIgnoringCase(labelOf(a), query)),
                 emptyLabel: t('chat.composer.atEmpty'),
               };
             },
@@ -140,8 +140,9 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
           tabindex: '0',
           class:
             // The placeholder keeps to one line, as the textarea's did: wrapped,
-            // its second line hangs below the empty box and makes it scroll.
-            'block w-full whitespace-pre-wrap break-words px-3 pb-1 pt-2.5 text-sm leading-normal text-foreground outline-none [&_.is-editor-empty::before]:max-w-full [&_.is-editor-empty::before]:truncate',
+            // its second line hangs below the empty box and makes it scroll. It has
+            // no height of its own, so only its width may be clipped.
+            'block w-full whitespace-pre-wrap break-words px-3 pb-1 pt-2.5 text-sm leading-normal text-foreground outline-none [&_.is-editor-empty::before]:max-w-full [&_.is-editor-empty::before]:overflow-x-clip [&_.is-editor-empty::before]:text-ellipsis [&_.is-editor-empty::before]:whitespace-nowrap',
         },
         handleDOMEvents: {
           // Copying or cutting nothing leaves the clipboard as it was, as in a
@@ -330,7 +331,7 @@ function AttachmentRow({ item, label }: { item: TrayItem; label: string }): Reac
   return (
     <>
       <AttachmentKindIcon type={item.type} />
-      <span className='truncate'>{label}</span>
+      <span dir='auto' className='truncate'>{label}</span>
     </>
   );
 }

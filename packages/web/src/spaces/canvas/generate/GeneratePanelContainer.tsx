@@ -43,6 +43,7 @@ import { allGenerationModels, modelsForModality } from '@web/spaces/canvas/gener
 import {
   IMAGE_MODE_OPTIONS,
   resolveMode,
+  promptPlaceholderKey,
 } from '@web/spaces/canvas/generate/image-mode-selection';
 import {
   asContentView,
@@ -579,7 +580,7 @@ function GeneratePanelBody({
     }
     if (verdict != null) {
       // Both keys are written out here so the check that every id reaches a
-      // real message in all five catalogs can see them.
+      // real message in every catalog can see them.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;
@@ -638,11 +639,11 @@ function GeneratePanelBody({
   // only what the editor does on arrival: the mention labels are baked into its
   // extensions and force a rebuild, while the placeholder is read live through
   // a ref and republished in place.
-  const promptPlaceholder = t('canvas.generatePanel.promptPlaceholder');
   const mentionEmptyLabel = t('canvas.generatePanel.mentionEmpty');
   // The model's pool says which `@` chips it uses; text-to-image models take
   // none, so there every media chip contributes nothing and greys (§2.4 C).
   const referenceKinds = useReferenceKinds(vm.pool);
+  const promptPlaceholder = t(promptPlaceholderKey(vm.mode, referenceKinds.includes('image')));
   // A media chip's words follow the pool, and a new record on every derive
   // would rebuild the prompt slot each time the canvas moves.
   const stableMentionTokens = useContentStable(vm.mentionTokens);

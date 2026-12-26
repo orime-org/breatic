@@ -7,6 +7,7 @@ import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODER
 import { ChevronDown, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -71,8 +72,8 @@ interface ModelParamControlsProps {
   /** The rule a param's value breaks, said under its control (inner#1691). */
   errors?: Readonly<Record<string, string>>;
   /**
-   * Each choice and whole number on one row, its name left and a menu or box
-   * right, as a dialog lays its settings out in columns (inner#1691); a wider
+   * Each choice and whole number on one row, its name at the start and a menu
+   * or box at the end, as a dialog lays its settings out in columns (inner#1691); a wider
    * control spans every column.
    */
   inline?: boolean;
@@ -81,22 +82,12 @@ interface ModelParamControlsProps {
 }
 
 /**
- * A 0–1 value as a whole percentage; rounded, so 0.55 reads 55% and not the
- * float it multiplies out to.
- * @param value - The value.
- * @returns The percentage.
- */
-function asPercent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
-/**
  * A factor read as times larger.
  * @param value - The factor.
  * @returns The factor with its times sign.
  */
 function asTimes(value: number): string {
-  return `${String(value)}x`;
+  return `${formatDecimal(value)}x`;
 }
 
 /**
@@ -376,7 +367,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
+          format={control.display === 'percent' ? formatPercent : control.display === 'times' ? asTimes : formatDecimal}
           origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'
@@ -533,7 +524,7 @@ function LanguageChoice({ name, label, options, shown, onChange, lockedReason }:
             aria-disabled={lockedReason === undefined ? undefined : true}
             className={cn('flex h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-overlay border border-border bg-transparent px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               lockedReason !== undefined && 'opacity-50')}>
-            <span className='truncate'>{heldLabel}</span>
+            <span dir='auto' className='truncate'>{heldLabel}</span>
             <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
           </Button>
         </PopoverTrigger>
@@ -646,7 +637,7 @@ function SwatchRow({ name, label, options, shown, custom, customShown, onChange,
     <div>
       <div className='mb-1.5 flex items-center justify-between gap-2 text-xs font-medium'>
         <span className='text-muted-foreground'>{label}</span>
-        <span data-testid={`generate-param-${name}-value`} className='truncate text-foreground'>
+        <span data-testid={`generate-param-${name}-value`} dir='auto' className='truncate text-foreground'>
           {named}
         </span>
       </div>

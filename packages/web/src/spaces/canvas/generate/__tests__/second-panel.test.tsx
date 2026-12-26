@@ -4,7 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-import { useSecondPanelSide } from '@web/spaces/canvas/generate/second-panel';
+import { setLocale } from '@breatic/shared';
+
+import { DirectionRegion } from '@web/components/DirectionRegion';
+import { SecondPanelFrame, useSecondPanelSide } from '@web/spaces/canvas/generate/second-panel';
 
 /**
  * Renders a first panel and reports which side the second one opens on.
@@ -81,5 +84,42 @@ describe('useSecondPanelSide (#2254)', () => {
     render(<Probe openKey={null} maxWidth={AUDIO} />);
     expect(spy).not.toHaveBeenCalled();
     expect(screen.getByTestId('first')).toHaveAttribute('data-left', 'false');
+  });
+});
+
+describe('the side a second panel opens on, by the way the page reads (inner#2466)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { locale: 'en', room: 'both sides', at: [500, 800], left: false },
+    { locale: 'ar', room: 'both sides', at: [500, 800], left: true },
+    { locale: 'en', room: 'the right only', at: [100, 400], left: false },
+    { locale: 'ar', room: 'the right only', at: [100, 400], left: false },
+    { locale: 'en', room: 'the left only', at: [1000, 1300], left: true },
+    { locale: 'ar', room: 'the left only', at: [1000, 1300], left: true },
+    { locale: 'en', room: 'neither side', at: [100, 1300], left: false },
+    { locale: 'ar', room: 'neither side', at: [100, 1300], left: true },
+  ] as const)('in $locale, with room on $room', ({ locale, at: [from, to], left }) => {
+    setLocale(locale);
+    place(from, to, 1400);
+    render(<DirectionRegion dir='interface'><Probe openKey='voice' maxWidth={AUDIO} /></DirectionRegion>);
+    expect(screen.getByTestId('first')).toHaveAttribute('data-left', String(left));
+  });
+});
+
+// The side is measured on the window, so it is a side of the screen: the frame stands there on a page laid out either way.
+describe.each(['ltr', 'rtl'] as const)('SecondPanelFrame on a page that runs %s (inner#2466)', (dir) => {
+  it.each([
+    { side: 'left', onLeft: true, place: ['right-full', 'mr-2'], other: ['left-full', 'ml-2'] },
+    { side: 'right', onLeft: false, place: ['left-full', 'ml-2'], other: ['right-full', 'mr-2'] },
+  ])('stands on the $side it was measured to fit on', ({ side, onLeft, place: classes, other }) => {
+    render(<DirectionRegion dir={dir}><SecondPanelFrame onLeft={onLeft} maxWidth={AUDIO} testId='frame'>Voices</SecondPanelFrame></DirectionRegion>);
+    const frame = screen.getByTestId('frame');
+    expect(frame).toHaveAttribute('data-side', side);
+    expect(frame).toHaveClass(...classes);
+    for (const name of [...other, 'inset-e-full', 'inset-s-full', 'me-2', 'ms-2']) expect(frame, name).not.toHaveClass(name);
   });
 });

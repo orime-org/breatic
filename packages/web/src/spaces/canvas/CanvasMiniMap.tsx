@@ -4,13 +4,15 @@
 import { MiniMap } from '@xyflow/react';
 import * as React from 'react';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
+import { cn } from '@web/lib/utils';
 import { CanvasMiniMapNode } from '@web/spaces/canvas/CanvasMiniMapNode';
 import { useTranslation } from '@web/i18n/use-translation';
 import { minimapNodeColor } from '@web/spaces/canvas/minimap-node-color';
 
 /**
  * The canvas bird's-eye minimap (#1548) — ReactFlow's MiniMap in the
- * viewport's bottom-right, spaced and rounded as the zoom popover's twin
+ * viewport's bottom corner on the toolbar's side, spaced and rounded as the zoom popover's twin
  * (66px = the toolbar's 58px top edge + the popover's sideOffset-8 gap;
  * `rounded-overlay`), painted as a floating overlay and colored by the
  * 7-color palette node-type mapping. Pannable + zoomable: dragging inside
@@ -28,9 +30,11 @@ import { minimapNodeColor } from '@web/spaces/canvas/minimap-node-color';
  */
 export const CanvasMiniMap = React.memo(function CanvasMiniMap(): React.JSX.Element {
   const t = useTranslation();
+  // The canvas runs left to right in every language; the toolbar this map stands above is at the end of the interface's line.
+  const rtl = useInterfaceDirection() === 'rtl';
   return (
     <MiniMap
-      position='bottom-right'
+      position={rtl ? 'bottom-left' : 'bottom-right'}
       pannable
       zoomable
       ariaLabel={t('canvas.minimap.label')}
@@ -55,13 +59,16 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap(): React.JSX.Elem
       // overflow-hidden clips the right-angled inner SVG to the rounded
       // frame (without it the corners read square — the "radius mismatch"
       // the user saw; radius + shadow are byte-identical to the popover's).
-      // The right inset is the canvas chrome's gutter, `--space-5`, the one
+      // The side inset is the canvas chrome's gutter, `--space-5`, the one
       // the rail, the viewport toolbar and the chat composer all sit on. At
-      // 16px this map's right edge landed 6px inside the toolbar's, and the
+      // 16px this map's outer edge landed 6px inside the toolbar's, and the
       // map sits directly above it (the 61px bottom margin clears the
       // toolbar's 58px top edge) — a stepped edge where the bottom margin had
       // been measured for a flush one.
-      className='!m-0 !mr-[var(--space-5)] !mb-[61px] overflow-hidden rounded-overlay border border-border shadow'
+      className={cn(
+        '!m-0 !mb-[61px] overflow-hidden rounded-overlay border border-border shadow',
+        rtl ? '!ms-[var(--space-5)]' : '!me-[var(--space-5)]',
+      )}
     />
   );
 });

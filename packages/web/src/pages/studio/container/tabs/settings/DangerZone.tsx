@@ -15,6 +15,7 @@ import {
 } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { ChangeSlugSection } from '@web/pages/studio/container/tabs/settings/ChangeSlugSection';
 import { DANGER_BUTTON } from '@web/pages/studio/container/tabs/settings/danger-button';
 import { TransferStudioSection } from '@web/pages/studio/container/tabs/settings/TransferStudioSection';
@@ -131,7 +132,7 @@ export function DangerZone({
         <AlertDialogContent data-testid='settings-leave-dialog'>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t('studio.container.settings.leaveTitle', {
+              {withNames(t, 'studio.container.settings.leaveTitle', {
                 studio: studio.name,
               })}
             </AlertDialogTitle>
@@ -139,7 +140,7 @@ export function DangerZone({
               {t('studio.container.settings.leaveBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className='list-disc pl-5 text-xs text-muted-foreground'>
+          <ul className='list-disc ps-5 text-xs text-muted-foreground'>
             <li>{t('studio.container.settings.leaveLosesProjects')}</li>
             <li>{t('studio.container.settings.leaveHandsOver')}</li>
           </ul>

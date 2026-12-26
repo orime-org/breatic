@@ -94,7 +94,7 @@ export const i18nNoMissingKeys = {
         findings.push({
           file,
           line,
-          message: `${key} is asked of the catalog and ${SOURCE_CATALOG} has no message there, so the runtime falls back to printing the key and the user reads it as text. Either the key is misspelled — separator style is the usual cause, and it is not uniform: every key under server.* is snake_case, most of the rest is camelCase, and a few outside server.* are not, so read the catalog rather than guess — or the message was never added, in which case add it to all five catalogs.`,
+          message: `${key} is asked of the catalog and ${SOURCE_CATALOG} has no message there, so the runtime falls back to printing the key and the user reads it as text. Either the key is misspelled — separator style is the usual cause, and it is not uniform: every key under server.* is snake_case, most of the rest is camelCase, and a few outside server.* are not, so read the catalog rather than guess — or the message was never added, in which case add it to every catalog.`,
         });
       }
     }

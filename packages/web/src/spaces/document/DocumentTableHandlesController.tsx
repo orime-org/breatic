@@ -11,8 +11,8 @@
  *
  * The placement is BlockNote's own `TableHandlesController`, its row and
  * column handles alone (the cell button is drawn on its own, rows and columns
- * are added from the handles' menus): the row handle at the table's left line
- * level with the cell, the column handle at its top line over the cell, both
+ * are added from the handles' menus): the row handle at the line the table starts
+ * at, level with the cell, the column handle at its top line over the cell, both
  * hidden on a scroll unless a menu or a drag holds them.
  */
 
@@ -23,6 +23,7 @@ import { autoUpdate, offset, type ReferenceElement } from '@floating-ui/react';
 import * as React from 'react';
 
 import type { HandleEditor } from '@web/spaces/document/document-handle-commands';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { stripPlacement } from '@web/spaces/document/document-strip-alignment';
 import {
   documentTableHandlesExtension,
@@ -130,7 +131,10 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
     column: state?.show === true && !card && state.colIndex !== undefined && (only === undefined || only === 'column'),
     table: state?.show === true && !fullscreen && (only === undefined || only === 'table'),
   };
+  const rtl = editor.domElement != null && runsRightToLeft(editor.domElement);
   const options = React.useMemo<Record<'row' | 'column', FloatingUIOptions>>(() => {
+    // floating-ui's sides are the screen's.
+    const start = rtl ? 'right' : 'left';
     /**
      * One handle's floating options.
      * @param which - The row or the column.
@@ -140,7 +144,7 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
     const of = (which: 'row' | 'column', shown: boolean): FloatingUIOptions => ({
       useFloatingOptions: {
         open: shown,
-        placement: which === 'row' ? 'left' : 'top',
+        placement: which === 'row' ? start : 'top',
         // Half the handle's 12px thickness back over the line: centred on it.
         middleware: [offset(-HANDLE_THICKNESS / 2)],
         whileElementsMounted,
@@ -149,7 +153,7 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
       elementProps: { style: { zIndex: 10 } },
     });
     return { row: of('row', open.row), column: of('column', open.column) };
-  }, [open.row, open.column, whileElementsMounted]);
+  }, [open.row, open.column, rtl, whileElementsMounted]);
 
   const placement = React.useMemo(() => stripPlacement(() => editor.domElement ?? undefined), [editor]);
   const tableOptions = React.useMemo<FloatingUIOptions>(
@@ -157,14 +161,14 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
       useFloatingOptions: {
         ...placement.useFloatingOptions,
         open: open.table,
-        placement: 'left-start',
+        placement: rtl ? 'right-start' : 'left-start',
         whileElementsMounted,
       },
       focusManagerProps: { disabled: true },
       // The side menu's own layer.
       elementProps: { style: { zIndex: 20 } },
     }),
-    [placement, open.table, whileElementsMounted],
+    [placement, open.table, rtl, whileElementsMounted],
   );
   // The side menu is held too, as it is for its own strip: a frozen side
   // menu is what keeps BlockNote's drop handling on the row in flight

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { officialSiteLocale } from '@breatic/shared';
+
 /** Official brand destination for all deployments; the website selects the language. */
 export const OFFICIAL_HOME_URL = 'https://breatic.ai/';
 
@@ -37,7 +39,8 @@ export function readReleaseVersion(value: unknown): string | null {
  * @returns An official localized index or a stable-version detail URL.
  */
 export function changelogUrl(locale: string, releaseVersion?: unknown): string {
-  const prefix = ['zh-CN', 'zh-TW', 'ja', 'ko'].includes(locale) ? `${locale}/` : '';
+  const language = officialSiteLocale(locale);
+  const prefix = language === 'en' ? '' : `${language}/`;
   const version = readReleaseVersion(releaseVersion);
   return new URL(`${prefix}changelog/${version === null ? '' : `v${version}/`}`, OFFICIAL_HOME_URL).href;
 }

@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { setLocale, t } from '@breatic/shared';
 import { notificationHeadline } from '@web/features/notifications/notification-headline';
 import { EMPTY_RESOLVED, type Notification } from '@web/data/api/notifications';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const payload = {
   version: 1, fromStoredTier: 'pro', toStoredTier: 'base', asOf: '2026-11-30T04:00:00.000Z',
@@ -21,20 +22,16 @@ function headline(event: Record<string, unknown>): string {
 }
 
 describe('factual subscription settlement bell', () => {
-  it.each([
-    { locale: 'en', title: 'Subscription-related membership status updated', status: 'No active subscription', source: 'Manual', team: 'Team' },
-    { locale: 'zh-CN', title: '订阅相关会员状态已更新', status: '当前无有效订阅', source: '人工', team: '团队版' },
-    { locale: 'zh-TW', title: '訂閱相關會員狀態已更新', status: '目前沒有有效訂閱', source: '人工', team: '團隊版' },
-    { locale: 'ja', title: 'サブスクリプション関連のメンバーシップ情報を更新しました', status: '有効なサブスクリプションはありません', source: '手動', team: 'チーム' },
-    { locale: 'ko', title: '구독 관련 멤버십 상태가 업데이트되었습니다', status: '유효한 구독이 없습니다', source: '수동', team: '팀' },
-  ])('shows event-time Team and its manual expiry in $locale', ({ locale, title, status, source, team }) => {
+  it.each(LOCALE_CATALOGS)('shows event-time Team and its manual expiry in %s', (locale, catalog) => {
     setLocale(locale);
     const text = headline(payload);
-    expect(text).toContain(title);
-    expect(text).toContain(status);
-    expect(text).toContain(source);
-    expect(text).toContain(team);
-    expect(text).toContain('2099');
+    const word = (key: string): string => String(readPath(catalog, key));
+    expect(text).toContain(word('notifications.subscriptionSettled.title'));
+    expect(text).toContain(word('notifications.subscriptionSettled.situation.none'));
+    for (const part of word('notifications.subscriptionSettled.source.manual').split(/\{\w+\}/)) expect(text).toContain(part);
+    expect(text).toContain(word('membership.tier.team'));
+    // The year in the language's own calendar: Thai counts it from the Buddha.
+    expect(text).toContain(new Intl.DateTimeFormat(locale, { year: 'numeric' }).formatToParts(new Date(payload.survivingSources[0]!.expiresAt)).find((part) => part.type === 'year')!.value);
     expect(text).not.toContain('membership.subscription_settled');
   });
 

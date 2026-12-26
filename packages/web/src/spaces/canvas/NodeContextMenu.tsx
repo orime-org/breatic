@@ -15,6 +15,7 @@ import {
   MessageSquarePlus,
   Mic,
   Pencil,
+  RectangleGoggles,
   Replace,
   ScanText,
   SkipBack,
@@ -74,7 +75,7 @@ export function ToolMenuItems({
           <React.Fragment key={tool.id}>
             {index > 0 && tool.model !== tools[index - 1].model ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem data-testid={`${testIdPrefix}${tool.id}`} onSelect={() => onPick(tool.id)}>
-              <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Icon className='me-2 h-4 w-4' aria-hidden='true' />
               {t(tool.labelKey)}
             </DropdownMenuItem>
           </React.Fragment>
@@ -226,7 +227,11 @@ interface NodeContextMenuProps {
   addToAgentDisabled?: boolean;
   /** Open the node's annotations (image, video and audio nodes); absent leaves the item out. */
   onAnnotate?: () => void;
-  /** The person may only read: the menu holds Annotations and nothing else that changes the node. */
+  /** Whether this node is a picture, which can be a panorama (inner#1696). */
+  panoramaOffered?: boolean;
+  /** Look around the panorama this node shows; absent disables the item rather than hiding it: the node holds none, or its size is not read yet. */
+  onViewPanorama?: () => void;
+  /** The person may only read: the menu holds the panorama viewer and Annotations, and nothing that changes the node. */
   readOnly?: boolean;
 }
 
@@ -244,8 +249,8 @@ interface NodeContextMenuProps {
  * Generate is dropped with its handler, because an item greyed on every text
  * node forever says "not right now" about something never on offer. Whether
  * THIS node can act on an item it is offered is answered by greying it:
- * Snapshot, Download, Understand and Tools render without their handler and
- * disable, the work being built and only the
+ * Snapshot, Download, Understand, Tools and the panorama viewer render without
+ * their handler and disable, the work being built and only the
  * material missing, which is also why their cursor refuses rather than saying
  * nothing. The rest — generate, reset, history, copy, duplicate, rename,
  * delete — render only when their handler is supplied.
@@ -288,7 +293,9 @@ interface NodeContextMenuProps {
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
  * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
- * @param root0.readOnly - The person may only read: the menu holds Annotations alone.
+ * @param root0.panoramaOffered - Whether the node is a picture, which can be a panorama.
+ * @param root0.onViewPanorama - Look around the panorama this node shows; absent disables the item rather than hiding it.
+ * @param root0.readOnly - The person may only read: the menu holds the panorama viewer and Annotations alone.
  * @returns The cursor-anchored node / group action menu.
  */
 export const NodeContextMenu = React.memo(function NodeContextMenu({
@@ -328,6 +335,8 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onAddToAgent,
   addToAgentDisabled = false,
   onAnnotate,
+  panoramaOffered = false,
+  onViewPanorama,
   readOnly = false,
 }: NodeContextMenuProps): React.JSX.Element {
   const t = useTranslation();
@@ -359,7 +368,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
         }}
       >
         {/* Someone who may only read is offered what reads and nothing that
-            changes the node: Annotations alone (inner#2222). */}
+            changes the node: the panorama viewer and Annotations (inner#2222). */}
         {!readOnly && !isGroup && onUpload ? (
           <>
             {/* Generate is on the menu of a node kind that generates and
@@ -369,23 +378,23 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-generate'
                 onSelect={onGenerate}
               >
-                <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Sparkles className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.generate')}
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem data-testid='node-menu-upload' onSelect={onUpload}>
-              <Upload className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Upload className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.upload')}
             </DropdownMenuItem>
             {onReplace ? (
               <DropdownMenuItem data-testid='node-menu-replace' onSelect={onReplace}>
-                <Replace className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Replace className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.replace')}
               </DropdownMenuItem>
             ) : null}
             {onRecord ? (
               <DropdownMenuItem data-testid='node-menu-record' onSelect={onRecord}>
-                <Mic className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Mic className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.record')}
               </DropdownMenuItem>
             ) : null}
@@ -394,7 +403,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-reset-image'
                 onSelect={onResetImage}
               >
-                <ImagePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                <ImagePlus className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.resetEmpty')}
               </DropdownMenuItem>
             ) : null}
@@ -403,7 +412,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-history'
                 onSelect={onOpenHistory}
               >
-                <History className='mr-2 h-4 w-4' aria-hidden='true' />
+                <History className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.history')}
               </DropdownMenuItem>
             ) : null}
@@ -414,7 +423,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                 onSelect={onSnapshot}
               >
-                <Bookmark className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Bookmark className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.snapshot')}
               </DropdownMenuItem>
             ) : null}
@@ -427,7 +436,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 missing is something to act on, so the pointer says "not
                 here, not now" rather than reading as an inert label. The
                 primitive turns pointer events off on a disabled item
-                (`dropdown-menu.tsx:43`), which hands the cursor back to the
+                (`data-[disabled]:pointer-events-none`), which hands the cursor back to the
                 menu underneath; turning them on again is what lets the
                 cursor show. Radix still refuses the press: `onSelect` never
                 fires on a disabled item. */}
@@ -439,7 +448,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                   onSelect={onDownload}
                 >
-                  <Download className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Download className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.download')}
                 </DropdownMenuItem>
                 {/* What it produces lands on a new text node of its own,
@@ -452,9 +461,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   onSelect={onUnderstand}
                 >
                   {understanding ? (
-                    <Loader2 className='mr-2 h-4 w-4 animate-spin' aria-hidden='true' />
+                    <Loader2 className='me-2 h-4 w-4 animate-spin' aria-hidden='true' />
                   ) : (
-                    <ScanText className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <ScanText className='me-2 h-4 w-4' aria-hidden='true' />
                   )}
                   {t('canvas.nodeMenu.understand')}
                 </DropdownMenuItem>
@@ -467,7 +476,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                     className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                     onSelect={onTranscribe}
                   >
-                    <Captions className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Captions className='me-2 h-4 w-4' aria-hidden='true' />
                     {t('canvas.nodeMenu.transcribe')}
                   </DropdownMenuItem>
                 ) : null}
@@ -480,7 +489,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                     className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed aria-disabled:opacity-50'
                     onSelect={() => onFrame?.(frame)}
                   >
-                    <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Icon className='me-2 h-4 w-4' aria-hidden='true' />
                     {t(`canvas.miniTool.videoUI.${frame}`)}
                   </DropdownMenuItem>
                 )) : null}
@@ -488,7 +497,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             ) : null}
             {onOpenSourceAnimation ? (
               <DropdownMenuItem data-testid='node-menu-open-source-animation' onSelect={onOpenSourceAnimation}>
-                <Undo2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Undo2 className='me-2 h-4 w-4 rtl:-scale-x-100' aria-hidden='true' />
                 {t('canvas.nodeMenu.openSourceAnimation')}
               </DropdownMenuItem>
             ) : null}
@@ -499,7 +508,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   data-testid='node-menu-tools'
                   className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                 >
-                  <Wrench className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Wrench className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.tools')}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
@@ -510,10 +519,21 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
+        {!isGroup && panoramaOffered ? (
+          <DropdownMenuItem
+            disabled={!onViewPanorama}
+            data-testid='node-menu-view-panorama'
+            className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
+            onSelect={onViewPanorama}
+          >
+            <RectangleGoggles className='me-2 h-4 w-4' aria-hidden='true' />
+            {t('canvas.nodeMenu.viewPanorama')}
+          </DropdownMenuItem>
+        ) : null}
         {!isGroup && onAnnotate ? (
           <>
             <DropdownMenuItem data-testid='node-menu-annotate' onSelect={onAnnotate}>
-              <MessageCircle className='mr-2 h-4 w-4' aria-hidden='true' />
+              <MessageCircle className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.annotate')}
             </DropdownMenuItem>
             {readOnly ? null : <DropdownMenuSeparator />}
@@ -524,7 +544,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <>
               {onCopy ? (
                 <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
-                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Copy className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.contextMenu.copy')}
                   <DropdownMenuShortcut>
                     {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
@@ -536,7 +556,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   data-testid='node-menu-duplicate'
                   onSelect={onDuplicate}
                 >
-                  <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <CopyPlus className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.contextMenu.duplicate')}
                   <DropdownMenuShortcut>
                     {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
@@ -552,7 +572,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-ungroup'
                 onSelect={onUngroup}
               >
-                <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Ungroup className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.group.ungroup')}
                 <DropdownMenuShortcut>
                   {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
@@ -568,7 +588,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 renamePending.current = true;
               }}
             >
-              <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Pencil className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.contextMenu.rename')}
             </DropdownMenuItem>
           ) : null}
@@ -577,9 +597,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             onSelect={onToggleLock}
           >
             {locked ? (
-              <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Unlock className='me-2 h-4 w-4' aria-hidden='true' />
             ) : (
-              <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Lock className='me-2 h-4 w-4' aria-hidden='true' />
             )}
             {locked
               ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
@@ -593,7 +613,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 disabled={addToAgentDisabled}
                 onSelect={onAddToAgent}
               >
-                <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                <MessageSquarePlus className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.contextMenu.addToAgent')}
               </DropdownMenuItem>
             </>
@@ -605,7 +625,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-delete'
                 onSelect={onDelete}
               >
-                <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Trash2 className='me-2 h-4 w-4' aria-hidden='true' />
                 {t(
                   isGroup
                     ? 'canvas.contextMenu.deleteGroup'

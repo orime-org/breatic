@@ -3,12 +3,13 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
-const catalogs = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'].map((code) => ({ code,
+const catalogs = INTERFACE_LOCALE_CODES.map((code) => ({ code,
   threeD: (JSON.parse(readFileSync(resolve(__dirname, '../../../../locales', `${code}.json`), 'utf8')) as { spaces: { threeD: Record<string, string> } }).spaces.threeD,
 }));
 

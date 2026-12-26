@@ -9,6 +9,7 @@
 import { normalizeEmail, type PendingProjectInvitationSummary, type ProjectRole, type StudioMemberSummary } from '@breatic/shared';
 import type { Member } from '@web/data/api/members';
 import { looksLikeEmail } from '@web/lib/looks-like-email';
+import { includesIgnoringCase } from '@web/lib/text-case';
 
 /** Whether a candidate can be picked, or why not. */
 export type InviteCandidateState =
@@ -87,7 +88,7 @@ export function buildInviteCandidates(input: InviteCandidateInput): InviteCandid
   const settled: InviteCandidate[] = [];
   for (const member of input.studioMembers) {
     const email = normalizeEmail(member.email);
-    const matchesQuery = member.name.toLowerCase().includes(query) || email.includes(query);
+    const matchesQuery = includesIgnoringCase(member.name, input.query.trim()) || email.includes(query);
     if (!matchesQuery && !input.picked.includes(email)) continue;
     const row: InviteCandidate = {
       key: member.userId, email, name: member.name, avatarUrl: member.avatarUrl, external: false, matchesQuery,

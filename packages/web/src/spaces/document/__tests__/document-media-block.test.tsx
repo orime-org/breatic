@@ -510,7 +510,7 @@ describe('the toolbar', () => {
 
     fireEvent.click(within(toolbar(editor)).getByTestId('doc-media-align-left'));
 
-    expect(media(editor).props['textAlignment']).toBe('left');
+    expect(media(editor).props['textAlignment']).toBe('screen-left');
     expect(within(toolbar(editor)).getByTestId('doc-media-align-left').className).toContain('bg-accent-strong');
     expect(within(toolbar(editor)).getByTestId('doc-media-align-center').className).not.toContain('bg-accent-strong');
     // A rule after the last alignment sets the group apart, as in the

@@ -31,7 +31,6 @@ import {
   getNodeById,
   type BlockNoteEditor,
 } from '@blocknote/core';
-import { ReadOnlyExtension } from '@blocknote/core/extensions';
 import { Extension } from '@tiptap/core';
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
@@ -184,6 +183,8 @@ function annotatedMath(source: string, display: boolean): HTMLElement {
  */
 function externalFormula(source: string, display: boolean): HTMLElement {
   const host = document.createElement(display ? 'div' : 'span');
+  // How our own parser tells a formula of its own line from one in a sentence, and how KaTeX marks it.
+  if (display) host.className = 'katex-display';
   const rendered = source === '' ? null : renderFormula(source, display, 'mathml').html;
   if (rendered === null) host.appendChild(annotatedMath(source, display));
   else host.innerHTML = rendered;
@@ -365,6 +366,7 @@ interface FaceActions {
  * @param event - The key.
  * @param field - The text field.
  * @param inline - Whether the formula sits inside a line.
+ * @param rtl - Whether that line runs right to left; the source itself never does.
  * @param actions - The node view's actions.
  * @param ended - The field's composition ends.
  * @returns Whether the key was taken.
@@ -373,6 +375,7 @@ function boxKey(
   event: React.KeyboardEvent<HTMLTextAreaElement>,
   field: HTMLTextAreaElement,
   inline: boolean,
+  rtl: boolean,
   actions: FaceActions,
   ended: CompositionEnd,
 ): boolean {
@@ -393,8 +396,8 @@ function boxKey(
     return true;
   }
   if (event.shiftKey || mod || event.altKey || from !== to) return false;
-  if (event.key === 'ArrowLeft' && inline && from === 0) actions.close('before');
-  else if (event.key === 'ArrowRight' && inline && from === value.length) actions.close('after');
+  if (event.key === 'ArrowLeft' && inline && from === 0) actions.close(rtl ? 'after' : 'before');
+  else if (event.key === 'ArrowRight' && inline && from === value.length) actions.close(rtl ? 'before' : 'after');
   else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && inline) actions.close('after');
   else if (event.key === 'ArrowUp' && from === 0) actions.close('above');
   else if (event.key === 'ArrowDown' && from === value.length) actions.close('below');
@@ -589,7 +592,7 @@ const MathFace = React.memo(function MathFace({
           ref={refs.setFloating}
           data-formula-box
           style={floatingStyles}
-          className='z-20 flex w-[min(560px,calc(100vw-2rem))] flex-col rounded-overlay border border-border bg-popover text-left text-popover-foreground shadow-md'
+          className='z-20 flex w-[min(560px,calc(100vw-2rem))] flex-col rounded-overlay border border-border bg-popover text-start text-popover-foreground shadow-md'
           onFocus={() => {
             actions.focused(true);
           }}
@@ -610,6 +613,7 @@ const MathFace = React.memo(function MathFace({
           <div className='p-3'>
             <Textarea
               ref={field}
+              dir='ltr'
               value={draft}
               spellCheck={false}
               aria-invalid={error !== null || undefined}
@@ -628,7 +632,8 @@ const MathFace = React.memo(function MathFace({
                 actions.write(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
-                if (boxKey(event, event.currentTarget, inline, actions, ended)) event.preventDefault();
+                const rtl = inline && getComputedStyle(host.parentElement ?? host).direction === 'rtl';
+                if (boxKey(event, event.currentTarget, inline, rtl, actions, ended)) event.preventDefault();
               }}
             />
             {error !== null && <p className='mt-1.5 text-xs text-status-error-foreground'>{error}</p>}
@@ -747,11 +752,13 @@ function mountFormula(
 ): FormulaView {
   const dom = document.createElement(inline ? 'span' : 'div');
   dom.setAttribute(FORMULA_HOST, '');
+  // A formula runs left to right, and its letters say nothing about the line
+  // around it: `dir='auto'` there skips an element with a direction of its own.
+  dom.dir = 'ltr';
   // A block formula spans its line, which BlockNote lays out as a flex row.
   if (!inline) dom.className = 'w-full min-w-0';
   let node = initial;
   let boxHasFocus = false;
-  const readOnly = editor.getExtension(ReadOnlyExtension)!;
   const store = faceStore({
     source: formulaSource(node),
     open: false,
@@ -825,7 +832,7 @@ function mountFormula(
     const editable = editor.isEditable;
     store.set(editable ? { editable } : { editable, open: false });
   };
-  const stopReadOnly = readOnly.store.subscribe(syncEditable);
+  const stopReadOnly = editor.onEditableChange(syncEditable);
   openers.set(dom, actions.open);
   const root: Root = createRoot(dom);
   root.render(<MathFace store={store} actions={actions} inline={inline} host={dom} />);

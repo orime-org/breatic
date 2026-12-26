@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { readPpm, writePpm } from "../seam-join.js";
 import { runUpright, type UprightDeps } from "../upright-probe.js";
 import type { UprightOrder, UprightWriteTarget } from "@ingest/upright-run.js";
 
@@ -43,8 +44,8 @@ function deps(over: Partial<{ turned: Buffer | null; writeStatus: number }> = {}
       return new ReadableStream<Uint8Array>();
     },
     runTool: async (program: string, args: string[], run: { maxBytes: number }) => {
-      if (program === "vips" && args[0] === "autorot") {
-        record.steps.push(`turn:${run.maxBytes}`);
+      if (program === "vips" && (args[0] === "autorot" || args[0] === "wrap")) {
+        record.steps.push(`${args[0] === "wrap" ? "roll" : "turn"}:${run.maxBytes}`);
         return turned;
       }
       if (program === "ffprobe") {
@@ -98,6 +99,66 @@ describe("turning a picture upright in the container", () => {
       headers: { "x-upright-width": "3000", "x-upright-height": "4000" },
       body: new Uint8Array(Buffer.from("upright-bytes")),
     });
+  });
+
+  it("rolls it half its width instead when that is what was ordered", async () => {
+    const d = deps();
+
+    const ran = await runUpright("http://r2.local/k.jpg", ORDER, { ...AHEAD, roll: true }, AbortSignal.timeout(60_000), d);
+
+    expect(d.steps).toContain(`roll:${ORDER.maxBytes}`);
+    expect(d.steps).not.toContain(`turn:${ORDER.maxBytes}`);
+    expect(ran.outcome).toEqual({ state: "written" });
+  });
+
+  // inner#1696: the model that closed the seam redrew the whole picture, so only its middle is taken.
+  it("lays a repaired picture into the one it was repaired from before rolling it", async () => {
+    /**
+     * A grey wall as vips hands it over.
+     * @param post - The level of what stands in the middle of it.
+     * @returns The PPM.
+     */
+    const wall = (post: number): Buffer =>
+      writePpm({ width: 400, height: 200, data: Uint8Array.from({ length: 400 * 200 * 3 }, (_, i) => (Math.abs((Math.floor(i / 3) % 400) - 200) < 5 ? post : 100)) });
+    const d = deps();
+    const opened: string[] = [];
+    const runs: { args: string[]; input: unknown }[] = [];
+    d.openObject = async (url) => {
+      opened.push(url);
+      return new ReadableStream<Uint8Array>();
+    };
+    const { runTool } = d;
+    d.runTool = async (program, args, run) => {
+      runs.push({ args, input: run.input });
+      if (args[2] !== ".ppm") return runTool(program, args, run);
+      // The picture it was repaired from is read first, at its own size.
+      return args.includes("force") ? wall(20) : wall(100);
+    };
+
+    const ran = await runUpright("http://r2.local/repaired.png", ORDER, { ...AHEAD, roll: { repairOf: "http://r2.local/first.png" } }, AbortSignal.timeout(60_000), d);
+
+    expect(ran.outcome).toEqual({ state: "written" });
+    expect(opened).toEqual(["http://r2.local/first.png", "http://r2.local/repaired.png"]);
+    expect(runs[1]!.args).toEqual(expect.arrayContaining(["400", "200", "force"]));
+    const rolled = readPpm(runs.find(({ args }) => args[0] === "wrap")!.input as Buffer)!;
+    const middleRow = rolled.data.subarray(100 * 400 * 3, 101 * 400 * 3);
+    expect([middleRow[0], middleRow[200 * 3], middleRow[399 * 3]]).toEqual([100, 20, 100]);
+  });
+
+  it.each([
+    ["the picture it was repaired from is gone", "http://r2.local/first.png"],
+    ["the repaired one is", "http://r2.local/repaired.png"],
+  ])("answers a failed turn when %s", async (_what, gone) => {
+    const d = deps();
+    d.openObject = async (url) => (url === gone ? null : new ReadableStream<Uint8Array>());
+    const { runTool } = d;
+    d.runTool = async (program, args, run) =>
+      args[2] === ".ppm" ? writePpm({ width: 400, height: 200, data: new Uint8Array(400 * 200 * 3) }) : runTool(program, args, run);
+
+    const ran = await runUpright("http://r2.local/repaired.png", ORDER, { ...AHEAD, roll: { repairOf: "http://r2.local/first.png" } }, AbortSignal.timeout(60_000), d);
+
+    expect(ran.outcome).toEqual({ state: "failed", step: "turn" });
+    expect(d.written).toBeNull();
   });
 
   it("answers a failed turn, and writes nothing", async () => {

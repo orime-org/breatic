@@ -64,8 +64,9 @@ export interface HoverPreviewProps {
    * zooms (#1814 node history, which lives inside the canvas). Activity-feed
    * usage omits it — its Sheet is screen-space and never transforms. When set,
    * the card opens to the `top` and does not flip on collision (clip-not-jump,
-   * matching the canvas pickers); otherwise it opens to the `left` (toward
-   * screen centre, since the activity Sheet hugs the right edge) and may flip.
+   * matching the canvas pickers); otherwise it opens to the `left`, the
+   * right in a right-to-left interface (toward screen centre, since the
+   * activity Sheet hugs the end edge), and may flip.
    */
   followCanvas?: boolean;
   /**
@@ -224,7 +225,7 @@ export function HoverPreview({
     content = <PreviewImg src={src} alt={alt} draggable={false} className='block w-full' style={TRANSPARENCY_BACKDROP} />;
   } else if (previewText) {
     content = (
-      <div className='max-h-[220px] overflow-hidden whitespace-pre-wrap p-1 text-xs text-popover-foreground'>
+      <div dir='auto' className='[unicode-bidi:plaintext] max-h-[220px] overflow-hidden whitespace-pre-wrap p-1 text-xs text-popover-foreground'>
         {previewText}
       </div>
     );
@@ -279,7 +280,7 @@ export function HoverPreview({
             <div className='group/media relative w-[220px]'>
               {content}
               {fullscreenSource ? (
-                <MediaFullscreenButton onOpen={openFullscreen} className='absolute right-1.5 top-1.5' />
+                <MediaFullscreenButton onOpen={openFullscreen} className='absolute inset-e-1.5 top-1.5' />
               ) : null}
             </div>
           </HoverCardContent>

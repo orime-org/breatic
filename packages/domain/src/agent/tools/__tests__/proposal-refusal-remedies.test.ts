@@ -80,7 +80,7 @@ const SUNO = "suno-generate-song";
 const TTS = "realtime-tts-2";
 const SHOTS = "kling-v4.0-text-to-video";
 const VID = "minimax-h3-image-to-video";
-const OMNI_SHOTS = "gemini-omni-1.1-flash-image-to-video";
+const H3_SHOTS = "minimax-h3-image-to-video";
 const DUO = "gemini-3.8-flash-text-to-speech";
 
 /** A note, as every to-do on a card is. */
@@ -782,10 +782,10 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([EMPTY_PIC, EDIT_POOL], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
   }, {
     // With shots, notes go in a shot.
-    meets: group([EMPTY_PIC, gen("video", "i2v", OMNI_SHOTS, { prompt: undefined, params: { duration: 5 }, shots: TWO_SHOTS })], [{ fromIndex: 0, toIndex: 1, into: "image" }]),
+    meets: group([EMPTY_PIC, gen("video", "i2v", H3_SHOTS, { prompt: undefined, params: { duration: 5 }, shots: TWO_SHOTS })], [{ fromIndex: 0, toIndex: 1, into: "image" }]),
     states: ['On node 1 ("Gen"), give each one a note in the shot'],
     noCopies: "edge-repeated",
-    fix: group([EMPTY_PIC, gen("video", "i2v", OMNI_SHOTS, { prompt: undefined, params: { duration: 5 }, shots: [{ ...TWO_SHOTS[0] as (typeof TWO_SHOTS)[number], prompt: [{ text: "A paper boat." }, NOTE] }, TWO_SHOTS[1] as (typeof TWO_SHOTS)[number]] })], [{ fromIndex: 0, toIndex: 1, into: "image" }]),
+    fix: group([EMPTY_PIC, gen("video", "i2v", H3_SHOTS, { prompt: undefined, params: { duration: 5 }, shots: [{ ...TWO_SHOTS[0] as (typeof TWO_SHOTS)[number], prompt: [{ text: "A paper boat." }, NOTE] }, TWO_SHOTS[1] as (typeof TWO_SHOTS)[number]] })], [{ fromIndex: 0, toIndex: 1, into: "image" }]),
   }],
   "shot-empty": [{
     meets: group([{ ...STORY, shots: [{ prompt: [], duration: 2 }, TWO_SHOTS[1] as (typeof TWO_SHOTS)[number]] }]),
@@ -947,9 +947,9 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([STORY]),
   }],
   "param-storyboard-other-mode": [{
-    meets: group([gen("video", "first_last", OMNI_SHOTS, { params: { shots: "x" } })]),
-    states: [`"shots" is set by shots, and "${OMNI_SHOTS}" takes no shots in "first_last". On node 0 ("Gen"), leave "shots" out of params.`],
-    fix: group([gen("video", "first_last", OMNI_SHOTS)]),
+    meets: group([gen("video", "first_last", H3_SHOTS, { params: { shots: "x" } })]),
+    states: [`"shots" is set by shots, and "${H3_SHOTS}" takes no shots in "first_last". On node 0 ("Gen"), leave "shots" out of params.`],
+    fix: group([gen("video", "first_last", H3_SHOTS)]),
   }],
   "param-no-control": [{
     meets: group([EMPTY_PIC, gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE], params: { output_format: "png" } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),

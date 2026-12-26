@@ -7,12 +7,13 @@
  * starts this brand's executable, macOS zip next to the dmg, and an update
  * feed under the brand's directory only on builds whose platform can prove
  * who made the update: macOS and Windows only when signed, Linux whenever a
- * feed is set.
+ * feed is set; a build that is no release carries none.
  */
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 import type { Configuration } from "electron-builder";
 
 import { NEW_WINDOW_ARG } from "@desktop/main/new-window.js";
@@ -21,6 +22,8 @@ import { desktopText } from "@desktop/main/strings.js";
 const PACKAGE = join(import.meta.dirname, "..", "..", "..");
 const ACME = join(import.meta.dirname, "fixtures", "acme");
 const FEED = "https://updates.example.test/desktop";
+/** A release build that is told where updates are. */
+const RELEASE_FEED = { BREATIC_RELEASE_BUILD: "1", BREATIC_UPDATE_BASE_URL: FEED };
 const SIGNED_WINDOWS = { AZURE_SIGNING_ENDPOINT: "e", AZURE_SIGNING_ACCOUNT: "a", AZURE_SIGNING_PROFILE: "p", AZURE_PUBLISHER_NAME: "Orime, Inc." };
 
 /**
@@ -54,11 +57,10 @@ describe("electron-builder configuration", () => {
     const desktop = (await configFor({})).deb?.desktop;
     expect(desktop?.entry?.Actions).toBe("NewWindow;");
     expect(desktop?.desktopActions?.NewWindow).toEqual({
-      Name: desktopText("en", "breatic")["desktop.menu.newWindow"],
-      "Name[zh_CN]": desktopText("zh-CN", "breatic")["desktop.menu.newWindow"],
-      "Name[zh_TW]": desktopText("zh-TW", "breatic")["desktop.menu.newWindow"],
-      "Name[ja]": desktopText("ja", "breatic")["desktop.menu.newWindow"],
-      "Name[ko]": desktopText("ko", "breatic")["desktop.menu.newWindow"],
+      ...Object.fromEntries(INTERFACE_LOCALE_CODES.map((code) => [
+        code === "en" ? "Name" : `Name[${code.replace("-", "_")}]`,
+        desktopText(code, "breatic")["desktop.menu.newWindow"],
+      ])),
       Exec: `/opt/Breatic/breatic ${NEW_WINDOW_ARG}`,
     });
   });
@@ -82,7 +84,7 @@ describe("electron-builder configuration", () => {
   });
 
   it("writes no update feed without BREATIC_UPDATE_BASE_URL, or with a blank one", async () => {
-    for (const env of [{}, { BREATIC_UPDATE_BASE_URL: "  " }] as Record<string, string>[]) {
+    for (const env of [{ BREATIC_RELEASE_BUILD: "1" }, { ...RELEASE_FEED, BREATIC_UPDATE_BASE_URL: "  " }] as Record<string, string>[]) {
       const config = await configFor({ ...env, CSC_LINK: "cert", ...SIGNED_WINDOWS });
       expect([config.mac?.publish, config.win?.publish, config.linux?.publish]).toEqual([null, null, null]);
     }
@@ -90,16 +92,22 @@ describe("electron-builder configuration", () => {
 
   it("writes the feed under the brand's directory, on macOS and Windows only when signed", async () => {
     const entry = [{ provider: "generic", url: `${FEED}/acme/` }];
-    const unsigned = await configFor({ BREATIC_BRAND_DIR: ACME, BREATIC_UPDATE_BASE_URL: FEED });
+    const unsigned = await configFor({ BREATIC_BRAND_DIR: ACME, ...RELEASE_FEED });
     expect([unsigned.mac?.publish, unsigned.win?.publish, unsigned.linux?.publish]).toEqual([null, null, entry]);
-    const signed = await configFor({ BREATIC_BRAND_DIR: ACME, BREATIC_UPDATE_BASE_URL: `${FEED}/`, CSC_LINK: "cert", ...SIGNED_WINDOWS });
+    const signed = await configFor({ BREATIC_BRAND_DIR: ACME, ...RELEASE_FEED, BREATIC_UPDATE_BASE_URL: `${FEED}/`, CSC_LINK: "cert", ...SIGNED_WINDOWS });
     expect([signed.mac?.publish, signed.win?.publish, signed.linux?.publish]).toEqual([entry, entry, entry]);
   });
 
   it("writes no Windows feed when the publisher name is missing: installed clients could not check who signed an update", async () => {
     const { AZURE_PUBLISHER_NAME: _name, ...withoutName } = SIGNED_WINDOWS;
-    const config = await configFor({ ...withoutName, BREATIC_UPDATE_BASE_URL: FEED });
+    const config = await configFor({ ...withoutName, ...RELEASE_FEED });
     expect(config.win?.publish).toBeNull();
+  });
+
+  // Its version is 0.0.0-dev, for which a client would ask the feed for a dev manifest that nobody publishes.
+  it("writes no feed into a build that is no release", async () => {
+    const config = await configFor({ BREATIC_UPDATE_BASE_URL: FEED, CSC_LINK: "cert", ...SIGNED_WINDOWS });
+    expect([config.mac?.publish, config.win?.publish, config.linux?.publish]).toEqual([null, null, null]);
   });
 
   it("names the Windows publisher so an update signed by anyone else is refused", async () => {

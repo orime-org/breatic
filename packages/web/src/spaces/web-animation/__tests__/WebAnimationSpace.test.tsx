@@ -46,7 +46,12 @@ import { useCurrentUserStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -165,19 +170,21 @@ function listing(succeeded: Array<Record<string, unknown>>, { running = [], fail
 /**
  * Render the Motion Space for an Editor or a Viewer.
  * @param readOnly - Whether the user is a Viewer.
+ * @param wrapper - What stands around the page, when a test needs it.
  * @returns The Space's element.
  */
-function show(readOnly = false): HTMLElement {
-  showInActivity(readOnly);
+function show(readOnly = false, wrapper?: typeof RightToLeftRoot): HTMLElement {
+  showInActivity(readOnly, wrapper);
   return screen.getByTestId('space-region');
 }
 
 /**
  * Render the Motion Space inside a React Activity, as the Project page keeps a Space tab that is not shown.
  * @param readOnly - Whether the user is a Viewer.
+ * @param wrapper - What stands around the page, when a test needs it.
  * @returns Hides or shows the Space again.
  */
-function showInActivity(readOnly = false): (mode: 'visible' | 'hidden') => void {
+function showInActivity(readOnly = false, wrapper?: typeof RightToLeftRoot): (mode: 'visible' | 'hidden') => void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   clients.push(client);
   const tree = (mode: 'visible' | 'hidden'): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={CONNECTED}>
@@ -187,7 +194,7 @@ function showInActivity(readOnly = false): (mode: 'visible' | 'hidden') => void 
       </React.Activity>
     </div>
   </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
-  const { rerender } = render(tree('visible'));
+  const { rerender } = render(tree('visible'), { wrapper });
   return (mode) => rerender(tree(mode));
 }
 
@@ -321,6 +328,18 @@ describe('the preview', () => {
     useSpaceOpenRequestStore.setState({ state: { status: 'opened', request: { type: 'web_animation', select: OLDER }, spaceId: SPACE } });
     show();
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+  });
+});
+
+describe('on a right-to-left page', () => {
+  // Pins sit at their share of the frame from its left edge, and time runs as on the Timeline.
+  it('keeps the frame and the seek bar left to right', async () => {
+    turnPageRightToLeft();
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    show(false, RightToLeftRoot);
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    expect({ frame: directionAt(screen.getByTestId('motion-preview')), seek: sliderRuns(screen.getByRole('slider', { name: t('timeline.seek') })) })
+      .toEqual({ frame: 'ltr', seek: { dir: 'ltr', from: 'left' } });
   });
 });
 
@@ -994,6 +1013,19 @@ describe('the result a modification started from', () => {
     return user;
   }
 
+  /**
+   * Check that a button's request and the words after it run on as one sentence. Straight in the button, a flex box,
+   * each would be a column of its own.
+   * @param button - The button.
+   * @param sentence - All it says.
+   */
+  function expectRunningSentence(button: HTMLElement, sentence: string): void {
+    const line = button.querySelector('bdi')!.parentElement!;
+    expect(line).not.toBe(button);
+    expect(line.textContent).toBe(sentence);
+    expect(line).toHaveClass('wrap-anywhere');
+  }
+
   it('opens the original result\'s annotations at its earliest open one', async () => {
     await seedThreads([
       { text: 'Later open note', executionId: OLDER, timeSeconds: 3 },
@@ -1004,7 +1036,9 @@ describe('the result a modification started from', () => {
     const settled = [...store.getThreads().values()].find((thread) => commentBodyText(thread.comments[0]!.body) === 'Settled note')!;
     await store.resolveThread({ threadId: settled.id });
     const user = await onModification();
-    await user.click(await screen.findByRole('button', { name: t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }) }));
+    const button = await screen.findByRole('button', { name: t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }) });
+    expectRunningSentence(button, t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }));
+    await user.click(button);
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', OLDER));
     expect(await screen.findByTestId('motion-panel-annotations')).toBeInTheDocument();
     expect(screen.getByTestId('motion-bottom-bar')).toHaveTextContent('0:02.0 / 0:04.0');
@@ -1023,7 +1057,9 @@ describe('the result a modification started from', () => {
 
   it('shows the original result when it has no open annotation', async () => {
     const user = await onModification();
-    await user.click(await screen.findByRole('button', { name: 'Older logo' }));
+    const button = await screen.findByRole('button', { name: 'Older logo' });
+    expectRunningSentence(button, 'Older logo');
+    await user.click(button);
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', OLDER));
     expect(screen.queryByTestId('motion-panel-annotations')).toBeNull();
     await waitFor(() => expect(screen.queryByText(t('timeline.webAnimation.usageLabel'))).toBeNull());
@@ -2051,7 +2087,7 @@ describe('annotation marks on the frame and the play bar', () => {
   it('anchors a saved pin by its tip, the bottom-left corner, on the point', async () => {
     const { ids: [id] } = await onNewer([{ text: 'Point note', executionId: NEWER, timeSeconds: 0, point: { x: 0.25, y: 0.5 } }]);
     const pin = await screen.findByTestId(`motion-pin-${id}`);
-    expect(pin).toHaveClass('rounded-bl-none', '-translate-y-full');
+    expect(pin).toHaveClass('rounded-es-none', '-translate-y-full');
     expect(pin).not.toHaveClass('-translate-x-1/2');
     expect(pin.style.left).toBe('25%');
     expect(pin.style.top).toBe('50%');
@@ -2064,7 +2100,7 @@ describe('annotation marks on the frame and the play bar', () => {
     vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 200 }));
     fireEvent.click(preview, { clientX: 100, clientY: 100 });
     const draft = await screen.findByTestId('motion-draft-pin');
-    expect(draft).toHaveClass('size-5', 'rounded-bl-none', '-translate-y-full', 'bg-comment-outline');
+    expect(draft).toHaveClass('size-5', 'rounded-es-none', '-translate-y-full', 'bg-comment-outline');
     expect(draft).not.toHaveClass('-translate-x-1/2');
     expect(draft.style.left).toBe('25%');
     const props = popoverContentProps.filter((item) => item['data-testid'] === 'motion-annotation-draft').at(-1)!;
@@ -2103,6 +2139,35 @@ describe('the details popover', () => {
     expect(screen.queryByText(t('timeline.webAnimation.dialog.prompt'))).toBeNull();
   });
 
+  it('starts its heading on the side of the rows under it (inner#2466)', async () => {
+    listing([done(NEWER, 'شعار يدور', '2026-11-15T09:00:00.000000Z')]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    await userEvent.setup().click(screen.getByTestId('motion-details'));
+    const rows = (await screen.findByText(t('timeline.webAnimation.usageLabel'))).closest('dl')!;
+    expectOnNeighboursSide(rows.parentElement!, 'شعار يدور');
+  });
+
+  it('starts what it was modified from on the side of the rows around it (inner#2466)', async () => {
+    listing([{ ...done(NEWER, 'Make the logo bigger', '2026-11-15T09:30:00.000000Z'), kind: 'web_animation_modify', base: { executionId: OLDER, request: 'شعار يدور' } }]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    await userEvent.setup().click(screen.getByTestId('motion-details'));
+    expectOnNeighboursSide((await screen.findByText(t('spaces.webAnimation.modifiedFromLabel'))).closest('dl')!, 'شعار يدور');
+  });
+
+  // The web offers no Motion, so no browser case reaches this; a button does not wrap unless its class says so.
+  it('wraps a long request it was modified from (inner#2466)', async () => {
+    const request = 'Make the logo turn slowly in the middle of the page and let every letter of the name come in one after another';
+    listing([{ ...done(NEWER, 'Make the logo bigger', '2026-11-15T09:30:00.000000Z'), kind: 'web_animation_modify', base: { executionId: OLDER, request } }]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    await userEvent.setup().click(screen.getByTestId('motion-details'));
+    const opens = await screen.findByRole('button', { name: request });
+    expect(opens).toHaveClass('whitespace-normal');
+    expect(opens).not.toHaveClass('whitespace-nowrap');
+  });
+
   it('has no Status row, as the preview only holds finished results', async () => {
     listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
     show();
@@ -2121,7 +2186,9 @@ describe('the details popover', () => {
     await user.click(screen.getByTestId('motion-action-view-video'));
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', EXPORT));
     await user.click(screen.getByTestId('motion-details'));
-    expect(await screen.findByText(t('spaces.webAnimation.sourceLabel'))).toBeInTheDocument();
+    const label = await screen.findByText(t('spaces.webAnimation.sourceLabel'));
+    // On the side of the other rows' answers, whatever language it is in (inner#2466).
+    expectOnNeighboursSide(label.closest('dl')!, 'Newer logo');
   });
 });
 

@@ -33,6 +33,7 @@ import { Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { BlockNoteEditor } from '@blocknote/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
+import { arrowGoesBack, lineRunsRightToLeft, runsRightToLeft } from '@web/lib/reading-direction';
 import { takeAwayCellContent } from '@web/spaces/document/document-cell-content-selection';
 import { squareSelectedTable } from '@web/spaces/document/document-table-nodes';
 import { cellAt, wholeEmptyTableSelected } from '@web/spaces/document/document-table-run';
@@ -43,6 +44,7 @@ import {
   deleteCellSelection,
   goToNextCell,
   isInTable,
+  nextCell,
 } from '@tiptap/pm/tables';
 import { cellDepthOf, isTableCell, tableAround } from '@web/spaces/document/document-table-nodes';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
@@ -247,28 +249,45 @@ function deleteSelectedCells(editor: KeysEditor): boolean {
  * cell's edge (`prosemirror-tables` `arrow`, `dist/index.js:2140-2143`), and the
  * words Tab and Shift-Tab select always reach both edges.
  * @param view - The editor view.
- * @param dir - -1 for left, 1 for right.
+ * @param back - Toward the start of the text.
  * @returns Whether the key was claimed.
  */
-function collapseInCell(view: EditorView, dir: -1 | 1): boolean {
+function collapseInCell(view: EditorView, back: boolean): boolean {
   const { selection } = view.state;
   if (!(selection instanceof TextSelection) || selection.empty || !isInTable(view.state)) return false;
-  const at = dir < 0 ? selection.from : selection.to;
+  const at = back ? selection.from : selection.to;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
   return true;
 }
 
-/** Which arrow leaves a table, and on which side. */
-type EdgeArrow = 'up' | 'down' | 'left' | 'right';
+/** The way a caret leaves a table: by lines, or back or on in its text. */
+type EdgeArrow = 'up' | 'down' | 'backward' | 'forward';
+
+/**
+ * Whether a caret is at the start or the end of its cell: its block the
+ * cell's first or last at every level down from the cell, a nested one
+ * included (`prosemirror-tables` `atEndOfCell`), and at that end of it as far
+ * as the view says.
+ * @param view - The editor view.
+ * @param $head - The caret.
+ * @param depth - The cell's depth.
+ * @param dir - Which end: up and back the start, down and on the end.
+ * @returns Whether it is.
+ */
+function atCellEnd(view: EditorView, $head: ResolvedPos, depth: number, dir: EdgeArrow): boolean {
+  const before = dir === 'up' || dir === 'backward';
+  for (let d = $head.depth - 1; d > depth; d -= 1) {
+    if (before ? $head.index(d) !== 0 : $head.indexAfter(d) !== $head.node(d).childCount) return false;
+  }
+  return dir === 'up' || dir === 'down' ? headOnEdgeLine(view, $head.pos, dir === 'up' ? -1 : 1) : view.endOfTextblock(dir);
+}
 
 /**
  * Where a caret on its way out of a table leaves it: with no cell above it
  * going up or below it going down (the map's next cell skips the missing
- * cells of short rows), at the start of the first cell going left or the end
- * of the last going right in reading order, as Tab and the table plugin's own
- * horizontal arrow move — its block the cell's first or last at every
- * level down from the cell, a nested one included (`prosemirror-tables`
- * `atEndOfCell`), and on that line as far as the view says.
+ * cells of short rows), at the start of the first cell going back or the end
+ * of the last going on in reading order, as Tab and the table plugin's own
+ * horizontal arrow move — and at that end of the cell.
  * @param view - The editor view.
  * @param $head - The caret.
  * @param dir - Which arrow.
@@ -278,19 +297,14 @@ function tableExit(view: EditorView, $head: ResolvedPos, dir: EdgeArrow): { bloc
   const cell = cellAround($head);
   const at = cell === null ? null : cellAt(view.state.doc, cell.pos);
   if (cell === null || at === null) return null;
-  const before = dir === 'up' || dir === 'left';
-  let edgeLine = true;
-  for (let d = $head.depth - 1; d > cell.depth; d -= 1) {
-    if (before ? $head.index(d) !== 0 : $head.indexAfter(d) !== $head.node(d).childCount) edgeLine = false;
-  }
-  // Left and right read the table from the selection, the empty one
+  const before = dir === 'up' || dir === 'backward';
+  // Back and on read the table from the selection, the empty one
   // `leaveEdgeTable` holds when it asks about them.
   const edgeCell =
     dir === 'up' || dir === 'down'
       ? at.map.nextCell(cell.pos - at.tableStart, 'vert', before ? -1 : 1) === null
       : !goToNextCell(before ? -1 : 1)(view.state);
-  const onEdgeLine = dir === 'up' || dir === 'down' ? headOnEdgeLine(view, $head.pos, dir === 'up' ? -1 : 1) : view.endOfTextblock(dir);
-  if (!edgeLine || !edgeCell || !onEdgeLine) return null;
+  if (!edgeCell || !atCellEnd(view, $head, cell.depth, dir)) return null;
   return { blockId: at.blockId, edge: before ? cell.before(cell.depth - 1) : cell.after(cell.depth - 1) };
 }
 
@@ -312,7 +326,7 @@ function leaveEdgeTable(editor: KeysEditor, dir: EdgeArrow): boolean {
   if (inTableFullscreen(view.state)) return false;
   const exit = selection.empty ? tableExit(view, selection.$head, dir) : null;
   if (exit === null) return false;
-  const before = dir === 'up' || dir === 'left';
+  const before = dir === 'up' || dir === 'backward';
   // Past the table that way, anything a selection can stand on — a block
   // nested under the table, a divider — means the body goes on.
   if (Selection.findFrom(view.state.doc.resolve(exit.edge), before ? -1 : 1) !== null) return false;
@@ -320,6 +334,56 @@ function leaveEdgeTable(editor: KeysEditor, dir: EdgeArrow): boolean {
   if (opened === undefined) return false;
   editor.setTextCursorPosition(opened, 'start');
   return true;
+}
+
+/**
+ * Takes a sideways arrow from one cell to the next where text reads right to
+ * left. The table plugin's own arrows take left for back
+ * (`prosemirror-tables` `handleKeyDown`), so they are left to lines and
+ * tables that read left to right.
+ * @param view - The editor view.
+ * @param key - The arrow.
+ * @param extend - Whether Shift is held.
+ * @returns Whether the key was claimed.
+ */
+function arrowAcrossCells(view: EditorView, key: 'ArrowLeft' | 'ArrowRight', extend: boolean): boolean {
+  const { selection, doc } = view.state;
+  const step = key === 'ArrowLeft' ? 1 : -1;
+  let next: Selection | null;
+  if (selection instanceof CellSelection) {
+    const { $anchorCell, $headCell } = selection;
+    // Cells stand the way the table is laid out, whatever their words.
+    const drawn = view.nodeDOM($headCell.pos);
+    if (!(drawn instanceof Element) || !runsRightToLeft(drawn)) return false;
+    const $next = extend ? nextCell($headCell, 'horiz', step) : null;
+    next = extend ? $next && new CellSelection($anchorCell, $next) : Selection.near($headCell, step);
+  } else {
+    const { $head, anchor } = selection;
+    const $cell = selection instanceof TextSelection ? cellAround($head) : null;
+    if ($cell === null || !lineRunsRightToLeft(view) || !atCellEnd(view, $head, $cell.depth, step < 0 ? 'backward' : 'forward')) return false;
+    const $next = extend ? nextCell($cell, 'horiz', step) : null;
+    next = $next !== null ? new CellSelection($cell, $next) : Selection.near(doc.resolve($head.pos + step), step);
+    // Past the row the end goes on into the text, as the browser takes it.
+    if (extend && $next === null) next = bodyEdgeBetween(doc, anchor, next.head);
+  }
+  if (next !== null && !next.eq(selection)) view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+  return true;
+}
+
+/**
+ * A sideways arrow with nothing held: out of words selected in a cell, or out
+ * of a table at an end of the body.
+ * @param editor - The editor.
+ * @param key - The arrow.
+ * @returns Whether the key was claimed.
+ */
+function sidewaysArrow(editor: KeysEditor, key: 'ArrowLeft' | 'ArrowRight'): boolean {
+  const back = arrowGoesBack(editor.prosemirrorView, key);
+  return (
+    collapseInCell(editor.prosemirrorView, back) ||
+    leaveEdgeTable(editor, back ? 'backward' : 'forward') ||
+    arrowAcrossCells(editor.prosemirrorView, key, false)
+  );
 }
 
 /** How a key that extends a selection reaches past the line its head is on. */
@@ -334,6 +398,8 @@ type Reach =
 /** A key that extends a selection: which way, and how it reaches past a line. */
 interface Extending {
   readonly back: boolean;
+  /** The sideways arrow in it, whose way follows the line's direction. */
+  readonly arrow?: 'ArrowLeft' | 'ArrowRight';
   readonly reach: Reach;
 }
 
@@ -343,18 +409,18 @@ interface Extending {
  * (`document-keyboard-move.ts`).
  */
 const EXTENDING: Readonly<Record<string, Extending>> = {
-  'Shift-ArrowLeft': { back: true, reach: 'block' },
-  'Shift-ArrowRight': { back: false, reach: 'block' },
+  'Shift-ArrowLeft': { back: true, arrow: 'ArrowLeft', reach: 'block' },
+  'Shift-ArrowRight': { back: false, arrow: 'ArrowRight', reach: 'block' },
   'Shift-ArrowUp': { back: true, reach: 'line' },
   'Shift-ArrowDown': { back: false, reach: 'line' },
-  'Shift-Alt-ArrowLeft': { back: true, reach: 'block' },
-  'Shift-Alt-ArrowRight': { back: false, reach: 'block' },
+  'Shift-Alt-ArrowLeft': { back: true, arrow: 'ArrowLeft', reach: 'block' },
+  'Shift-Alt-ArrowRight': { back: false, arrow: 'ArrowRight', reach: 'block' },
   'Shift-Alt-ArrowUp': { back: true, reach: 'block' },
   'Shift-Alt-ArrowDown': { back: false, reach: 'block' },
-  'Shift-Ctrl-ArrowLeft': { back: true, reach: 'block' },
-  'Shift-Ctrl-ArrowRight': { back: false, reach: 'block' },
-  'Shift-Meta-ArrowLeft': { back: true, reach: null },
-  'Shift-Meta-ArrowRight': { back: false, reach: null },
+  'Shift-Ctrl-ArrowLeft': { back: true, arrow: 'ArrowLeft', reach: 'block' },
+  'Shift-Ctrl-ArrowRight': { back: false, arrow: 'ArrowRight', reach: 'block' },
+  'Shift-Meta-ArrowLeft': { back: true, arrow: 'ArrowLeft', reach: null },
+  'Shift-Meta-ArrowRight': { back: false, arrow: 'ArrowRight', reach: null },
   'Shift-Home': { back: true, reach: null },
   'Shift-End': { back: false, reach: null },
 };
@@ -470,16 +536,22 @@ export const documentTableKeysExtension = createExtension(() => ({
         'Alt-d',
       ].map((key) => [key, ({ editor }: { editor: KeysEditor }) => takeAwayHeldTables(editor.prosemirrorView) || takeAwayCellContent(editor.prosemirrorView)]),
     ),
-    ArrowLeft: ({ editor }: { editor: KeysEditor }) =>
-      collapseInCell(editor.prosemirrorView, -1) || leaveEdgeTable(editor, 'left'),
-    ArrowRight: ({ editor }: { editor: KeysEditor }) =>
-      collapseInCell(editor.prosemirrorView, 1) || leaveEdgeTable(editor, 'right'),
+    ArrowLeft: ({ editor }: { editor: KeysEditor }) => sidewaysArrow(editor, 'ArrowLeft'),
+    ArrowRight: ({ editor }: { editor: KeysEditor }) => sidewaysArrow(editor, 'ArrowRight'),
     ArrowUp: ({ editor }: { editor: KeysEditor }) => leaveEdgeTable(editor, 'up'),
     ArrowDown: ({ editor }: { editor: KeysEditor }) => leaveEdgeTable(editor, 'down'),
     ...Object.fromEntries(
       Object.entries(EXTENDING).map(([name, key]) => [
         name,
-        ({ editor }: { editor: KeysEditor }) => extendAcrossTable(editor.prosemirrorView, key),
+        ({ editor }: { editor: KeysEditor }) => {
+          const view = editor.prosemirrorView;
+          if (key.arrow === undefined) return extendAcrossTable(view, key);
+          return (
+            extendAcrossTable(view, { ...key, back: arrowGoesBack(view, key.arrow) }) ||
+            // Only Shift alone takes in whole cells, as with the plugin's own.
+            (name === `Shift-${key.arrow}` && arrowAcrossCells(view, key.arrow, true))
+          );
+        },
       ]),
     ),
   },

@@ -22,6 +22,7 @@ import { SceneGenerationProposalCard } from '@web/pages/project/chat/SceneGenera
 import { useSceneProposals } from '@web/stores/scene-proposals';
 import { fillFromProposal } from '@web/spaces/three-d/scene-generation';
 import { RAW_CATALOG } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -189,6 +190,11 @@ describe('what the card shows', () => {
     expect(screen.getByText(/\bImage to 3D\b/)).toBeInTheDocument();
     const shown = Array.from(container.querySelectorAll('img')).map((img) => img.getAttribute('src'));
     expect(shown).toEqual(['https://cdn.test/front.png', 'https://cdn.test/left.png']);
+  });
+
+  it('starts the Agent\'s reason on the side of the card, whatever language it is in (inner#2466)', () => {
+    draw(TEXT_TO_3D, true);
+    expectOnNeighboursSide(screen.getByTestId('scene-proposal-card'), TEXT_TO_3D.rationale!);
   });
 
   it('names no Space anywhere but the button', async () => {

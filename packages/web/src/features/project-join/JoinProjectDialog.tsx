@@ -22,6 +22,7 @@ import { projectJoinRequestsApi } from '@web/data/api/project-join-requests';
 import type { MyJoinRequest } from '@web/data/api/project-join-requests';
 import { ApiException } from '@web/data/api/types';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 interface JoinProjectDialogProps {
@@ -138,7 +139,7 @@ export function JoinProjectDialog({
     content = (
       <>
         <DialogHeader>
-          <DialogTitle>{projectName}</DialogTitle>
+          <DialogTitle><bdi>{projectName}</bdi></DialogTitle>
           <DialogDescription>{t('projectJoin.archived')}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -169,7 +170,7 @@ export function JoinProjectDialog({
         <DialogHeader>
           <DialogTitle>{t('projectJoin.pendingTitle')}</DialogTitle>
           <DialogDescription>
-            {t('projectJoin.pendingBody', { project: projectName, date })}
+            {withNames(t, 'projectJoin.pendingBody', { project: projectName, date })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -194,7 +195,7 @@ export function JoinProjectDialog({
         <DialogHeader>
           <DialogTitle>{t('projectJoin.title')}</DialogTitle>
           {loading ? null : (
-            <DialogDescription>{t('projectJoin.body', { project: projectName })}</DialogDescription>
+            <DialogDescription>{withNames(t, 'projectJoin.body', { project: projectName })}</DialogDescription>
           )}
         </DialogHeader>
         <DialogBody className='flex flex-col gap-1.5'>

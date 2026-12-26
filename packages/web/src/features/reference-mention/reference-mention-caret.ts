@@ -56,6 +56,7 @@ import {
 import { compareRelativePositions } from 'yjs';
 import type { Doc as YDoc, RelativePosition, XmlFragment } from 'yjs';
 
+import { arrowGoesBack } from '@web/lib/reading-direction';
 import {
   chipAt,
   chipDeletionUnit,
@@ -653,35 +654,21 @@ export function createReferenceMentionCaret(): Plugin {
         // cursor, so a chip + its spaces is crossed in ONE press to the next
         // stoppable position. Take over ONLY when the arrow is about to enter a
         // chip region; plain-text moves stay native (grapheme clusters / RTL).
-        if (event.key === 'ArrowRight') {
-          const entersChip =
-            chipAt(doc, pos) !== null ||
-            (isSpaceAt(doc, pos) && chipAt(doc, pos + 1) !== null);
-          if (!entersChip) return false;
-          const target = findNextStoppable(doc, pos, 'forward');
-          if (target === null) return false;
-          view.dispatch(
-            view.state.tr
-              .setSelection(TextSelection.create(doc, target))
-              .scrollIntoView(),
-          );
-          return true;
-        }
-        if (event.key === 'ArrowLeft') {
-          const entersChip =
-            chipAt(doc, pos - 1) !== null ||
-            (isSpaceAt(doc, pos - 1) && chipAt(doc, pos - 2) !== null);
-          if (!entersChip) return false;
-          const target = findNextStoppable(doc, pos, 'backward');
-          if (target === null) return false;
-          view.dispatch(
-            view.state.tr
-              .setSelection(TextSelection.create(doc, target))
-              .scrollIntoView(),
-          );
-          return true;
-        }
-        return false;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+        const back = arrowGoesBack(view, event.key);
+        const beside = back ? pos - 1 : pos;
+        const entersChip =
+          chipAt(doc, beside) !== null ||
+          (isSpaceAt(doc, beside) && chipAt(doc, back ? pos - 2 : pos + 1) !== null);
+        if (!entersChip) return false;
+        const target = findNextStoppable(doc, pos, back ? 'backward' : 'forward');
+        if (target === null) return false;
+        view.dispatch(
+          view.state.tr
+            .setSelection(TextSelection.create(doc, target))
+            .scrollIntoView(),
+        );
+        return true;
       },
       handleClick: (view, pos, event): boolean => {
         const target = event.target;

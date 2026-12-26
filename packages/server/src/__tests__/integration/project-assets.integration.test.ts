@@ -249,8 +249,8 @@ describe("Project registered media HTTP reads", () => {
     const limits = await readData<Record<string, unknown>>(limitsPath!, fixture.cookie);
     // The approved values pin each key; toEqual against config alone would accept a key missing on both sides.
     expect(limits["media"]).toEqual({ imageDurationSeconds: 5, textDurationSeconds: 5, textSize: 0.06 });
-    // INGEST_BASE_URL in the integration environment is https://ingest.test.invalid; font set version 3.
-    expect(limits["text"]).toEqual({ fontBaseUrl: "https://ingest.test.invalid/web-animation/fonts/v3/" });
+    // INGEST_BASE_URL in the integration environment is https://ingest.test.invalid; font set version 4.
+    expect(limits["text"]).toEqual({ fontBaseUrl: "https://ingest.test.invalid/web-animation/fonts/v4/" });
   });
 
   it("gives web the multi-video preview sync thresholds from config/timeline.yaml (#1410 design §6.4)", async () => {

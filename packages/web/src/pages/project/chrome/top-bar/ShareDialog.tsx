@@ -35,7 +35,7 @@ import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
-import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import { renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
 import {
   buildInviteCandidates,
   emailsToSend,
@@ -201,7 +201,7 @@ export function ShareDialog({
         toast.success(only === undefined
           ? t('share.invitesSent', { count: sent.length })
           : sent[0]?.pendingSignup
-            ? t('share.inviteSentPendingSignup', { email: only })
+            ? withNames(t, 'share.inviteSentPendingSignup', { email: only })
             : t('share.inviteSent'));
         setOpen(false);
         return;
@@ -289,7 +289,7 @@ export function ShareDialog({
               className='w-full'
               disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
               loading={inviteSubmitting}
-              icon={<Send className='mr-2 h-4 w-4' />}
+              icon={<Send className='me-2 h-4 w-4 rtl:-scale-x-100' />}
               onClick={handleSendInvite}
               data-testid='share-send-invite'
             >
@@ -521,22 +521,22 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         {/* An outside address fills the row without widening the popover; a member's text stops at 224px. */}
         <div className={external ? 'w-0 min-w-0 flex-1' : 'min-w-0 max-w-56 flex-1'}>
           {external ? (
-            <div className='truncate text-sm'>
+            <div className='flex whitespace-pre text-sm'>
               {renderSlottedText(t('share.inviteEmailRow', { email: slotMarker('email') }), {
-                email: <span className='font-semibold'>{email}</span>,
+                email: <span dir='ltr' className='min-w-0 truncate font-semibold'>{email}</span>,
               })}
             </div>
           ) : (
             <>
-              <div className='truncate text-sm font-semibold'>{name}</div>
-              <div className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
+              <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
+              <div dir='ltr' className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
             </>
           )}
         </div>
         {stateLabel === null ? null : (
           <Badge
             variant='outline'
-            className='ml-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
+            className='ms-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
             data-testid='share-row-state'
           >
             {stateLabel}
@@ -544,7 +544,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         )}
       </div>
       {error === undefined ? null : (
-        <p role='alert' className='pl-6 text-xs text-status-error-foreground'>{error}</p>
+        <p role='alert' className='ps-6 text-xs text-status-error-foreground'>{error}</p>
       )}
     </CommandItem>
   );
@@ -590,13 +590,13 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
           >
-            <div className='truncate text-sm font-semibold'>{name}</div>
+            <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
             {invitation.awaitingSignup ? null : (
-              <div className='truncate text-xs text-muted-foreground'>{invitation.email}</div>
+              <div dir='ltr' className='truncate text-xs text-muted-foreground'>{invitation.email}</div>
             )}
           </div>
         </TooltipTrigger>
-        <TooltipContent portal className='max-w-sm break-all'>{invitation.email}</TooltipContent>
+        <TooltipContent portal dir='ltr' className='max-w-sm break-all'>{invitation.email}</TooltipContent>
       </Tooltip>
       <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
         {invitation.awaitingSignup ? `${role} · ${t('share.awaitingSignup')}` : t('share.pendingBadge', { role })}
@@ -655,7 +655,7 @@ function RoleSelect({
       onValueChange={(v) => onChange(v as InvitableProjectRole)}
       disabled={disabled}
     >
-      <SelectTrigger className='w-28 text-xs' data-testid={testId}>
+      <SelectTrigger className='w-auto min-w-28 shrink-0 gap-1 text-xs' data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

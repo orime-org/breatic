@@ -201,7 +201,7 @@ function facesFor(editor: HandleEditor, blockId: string): StyleFaces {
     const over = selectionOverBlockContent(tr.doc, blockId);
     const media = mediaFaceOf(tr.doc, blockId);
     return {
-      align: alignFaceOver(tr.doc, over),
+      align: alignFaceOver(tr.doc, over, editor.prosemirrorView),
       colour: colourFaceOver(tr.doc, over),
       canComment: canCommentOver(tr.doc, over),
       hasContent: media !== 'pending' && rowHoldsContent(tr.doc, blockId),
@@ -409,7 +409,7 @@ export function DocumentBlockMenu({
                         })}
                       >
                         <ItemIcon />
-                        <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                        <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                         {/* What the block already is (A5). */}
                         <MenuTick
                           on={ticked.has(item.id)}
@@ -484,7 +484,7 @@ export function DocumentBlockMenu({
                       }}
                     >
                       <ItemIcon />
-                      <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                      <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                       {/* The row the block is on. */}
                       <MenuTick on={ticks} />
                     </DropdownMenuItem>

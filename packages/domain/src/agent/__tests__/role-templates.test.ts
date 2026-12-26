@@ -6,7 +6,7 @@
  * design 2.2): one catalog per interface language under
  * `locales/agent-roles/<code>.json`, six templates each under
  * `chat.agent.roleTemplate`. English is the source, worded as the
- * design approved it; the four translations keep its structure, so every
+ * design approved it; the translations keep its structure, so every
  * paragraph, numbered step and list item has its counterpart in the same
  * place. Each paragraph, step and item is one line, because the user edits
  * the text in a box. The text is plain words for the model: no ICU
@@ -16,9 +16,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { APPROVED_EN_TEMPLATES_WRAPPED, unwrapped } from "@domain/agent/__tests__/approved-role-templates.js";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 
 const ROOT = new URL("../../../../../", import.meta.url);
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 const KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist", "character"] as const;
 const MAX_CHARS = 12000;
 
@@ -64,6 +65,26 @@ function productNouns(locale: string): Record<string, string> {
     Canvas: kind.canvas!, Document: kind.document!, Timeline: kind.timeline!, Motion: kind.webAnimation!,
     Space: glossary.space!, Agent: glossary.agent!, Project: glossary.project!, Studio: glossary.studio!,
   };
+}
+
+/** The languages whose sentences write a product noun in lower case, unlike its label on screen, and change none of its letters. */
+const LOWER_CASE_NOUNS: readonly string[] = ["es", "pt-BR", "fr", "tr"];
+
+/**
+ * A product noun as a sentence may write it. Russian and Ukrainian write it in
+ * lower case and decline it: the vowel it ends in changes, a case ending
+ * follows, and the last і of a Ukrainian noun may turn into о. Spanish,
+ * Portuguese, French and Turkish write it in lower case and keep its letters;
+ * Arabic puts the article before each word of it and an ending after the first.
+ * @param locale - The interface language.
+ * @param noun - The noun as the interface names it.
+ * @returns A pattern for any form of it.
+ */
+function inAnyForm(locale: string, noun: string): RegExp {
+  if (locale === "ar") return new RegExp(noun.split(" ").map((word) => word.replace(/ة$/u, "")).join("\\p{L}*\\s+(?:ال)?"), "u");
+  if (locale !== "ru" && locale !== "uk") return new RegExp(noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), LOWER_CASE_NOUNS.includes(locale) ? "iu" : "u");
+  const stems = noun.split(" ").map((word) => word.replace(/[аеиіїйоуьюя]+$/u, "").replace(/і(?=[^аеиіїоуюя]+$)/u, "[іо]"));
+  return new RegExp(stems.join("\\p{L}*\\s+"), "iu");
 }
 
 /**
@@ -176,7 +197,7 @@ describe("the translations", () => {
     const named = productNouns(locale);
     for (const key of KEYS) {
       for (const noun of Object.keys(named).filter((n) => new RegExp(`\\b${n}\\b`).test(template("en", key)))) {
-        expect(template(locale, key), `${locale}.${key} lost ${noun}`).toContain(named[noun]);
+        expect(template(locale, key), `${locale}.${key} lost ${noun}`).toMatch(inAnyForm(locale, named[noun]!));
       }
     }
   });

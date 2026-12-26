@@ -77,16 +77,16 @@ describe('TimelineToolbar (inner#1709)', () => {
     sizeToolbar(4 * ENTRY);
     const { container } = render(<TimelineToolbar label='Tracks' moreLabel='More' entries={[entry('a'), entry('b'), entry('m', true), entry('z', true)]} />, { wrapper: TooltipProvider });
     const start = container.querySelector('[data-toolbar-entry="m"]')!;
-    expect(start.classList.contains('ml-auto')).toBe(true);
+    expect(start.classList.contains('ms-auto')).toBe(true);
     expect(start.querySelector('[data-orientation="vertical"]')).toBeNull();
-    expect(container.querySelector('[data-toolbar-entry="z"]')!.classList.contains('ml-auto')).toBe(false);
+    expect(container.querySelector('[data-toolbar-entry="z"]')!.classList.contains('ms-auto')).toBe(false);
   });
 
   it('pushes More to the end of the row once the whole right-aligned part is behind it', () => {
     sizeToolbar(2 * ENTRY + MORE);
     const { container } = render(<TimelineToolbar label='Tracks' moreLabel='More' entries={[entry('a'), entry('b'), entry('m', true), entry('z', true)]} />, { wrapper: TooltipProvider });
     expect(onBar(container)).toEqual(['a', 'b']);
-    expect(container.querySelector('[data-toolbar-more]')!.classList.contains('ml-auto')).toBe(true);
+    expect(container.querySelector('[data-toolbar-more]')!.classList.contains('ms-auto')).toBe(true);
   });
 
   it('keeps More\'s tooltip closed when focus comes back to it as its menu closes', () => {

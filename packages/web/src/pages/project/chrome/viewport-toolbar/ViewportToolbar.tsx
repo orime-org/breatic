@@ -11,8 +11,10 @@ import {
   Scan,
   Undo2,
 } from 'lucide-react';
+import { getLocale } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { Input } from '@web/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import {
   Popover,
@@ -21,6 +23,8 @@ import {
 } from '@web/components/ui/popover';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { cn } from '@web/lib/utils';
+import { formatPercent } from '@web/lib/format-decimal';
+import { parseDecimal } from '@web/lib/parse-decimal';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -73,7 +77,7 @@ interface ViewportToolbarProps {
 }
 
 /**
- * Floating overlay sitting in the canvas viewport's bottom-right.
+ * Floating overlay sitting in the canvas viewport's bottom end corner.
  *
  * Eight buttons in four groups separated by 1px dividers:
  *   1. History:  ↶ undo  ↷ redo
@@ -141,7 +145,7 @@ export function ViewportToolbar({
       // Concealment slides, never unmounts (state survives the pick).
       inert={concealed}
       className={cn(
-        'absolute bottom-[var(--space-5)] right-[var(--space-5)] z-10 flex rounded-md border border-border bg-popover py-1 shadow transition-transform',
+        'absolute bottom-[var(--space-5)] inset-e-[var(--space-5)] z-10 flex rounded-md border border-border bg-popover py-1 shadow transition-transform',
         concealed && 'translate-y-24',
       )}
     >
@@ -152,7 +156,7 @@ export function ViewportToolbar({
           onClick={onUndo}
           disabled={!canUndo}
         >
-          <Undo2 className='h-3.5 w-3.5' />
+          <Undo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />
         </VtButton>
         <VtButton
           aria-label={t('viewportToolbar.redo')}
@@ -160,7 +164,7 @@ export function ViewportToolbar({
           onClick={onRedo}
           disabled={!canRedo}
         >
-          <Redo2 className='h-3.5 w-3.5' />
+          <Redo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />
         </VtButton>
       </Group>
       <Group>
@@ -245,7 +249,7 @@ function Group({
     <div
       className={cn(
         'flex items-center gap-0.5 px-1',
-        !last && 'border-r border-border',
+        !last && 'border-e border-border',
       )}
     >
       {children}
@@ -296,7 +300,7 @@ function VtButton({
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='top'>{tooltip}</TooltipContent>
+      <TooltipContent side='top'>{tooltip}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }
@@ -334,12 +338,12 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState('');
 
-  // Seed the draft with the current zoom each time the popover opens.
+  // Seed the draft with the number the readout shows each time the popover opens.
   // No focus race here — the `<input autoFocus>` handles focus, and
   // we deliberately do not auto-select() so a `user.type()` test can
   // append characters without fighting an asynchronous selection.
   React.useEffect(() => {
-    if (open) setDraft(String(Math.round(zoom * 100)));
+    if (open) setDraft(formatPercent(zoom).replace(/\D/g, ''));
   }, [open, zoom]);
 
   /**
@@ -358,8 +362,8 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
    * closes the popover when the input is not a positive number.
    */
   const applyDraft = (): void => {
-    const parsed = Number.parseFloat(draft.replace('%', '').trim());
-    if (Number.isFinite(parsed) && parsed > 0) {
+    const parsed = parseDecimal(draft.replace('%', ''), getLocale());
+    if (parsed !== null && Number.isFinite(parsed) && parsed > 0) {
       apply(parsed / 100);
     } else {
       setOpen(false);
@@ -380,7 +384,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
               onFocusCapture={suppressTooltipFocusOpen}
               className='inline-flex h-8 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-2xs tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
             >
-              <span data-testid='zoom-readout'>{Math.round(zoom * 100)}%</span>
+              <span data-testid='zoom-readout'>{formatPercent(zoom)}</span>
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -398,7 +402,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
         <div className='flex flex-col gap-0.5'>
           {ZOOM_PRESETS.map((preset) => {
             const isCurrent = Math.abs(preset - zoom) < 0.001;
-            const label = `${Math.round(preset * 100)}%`;
+            const label = formatPercent(preset);
             return (
               <Button
                 key={preset}
@@ -420,8 +424,8 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
           })}
         </div>
         <div className='my-1 h-px bg-border' />
-        <div className='flex items-center gap-1 px-1 py-1'>
-          <input
+        <div dir='ltr' className={cn('flex items-center gap-1 px-1 py-1', formatPercent(1).startsWith('%') && 'flex-row-reverse')}>
+          <Input
             autoComplete='off'
             // eslint-disable-next-line jsx-a11y/no-autofocus -- popover custom-zoom input; users open the popover expecting to type a value immediately
             autoFocus
@@ -441,7 +445,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
             aria-label={t('viewportToolbar.zoomCustomAria')}
             placeholder='100'
             data-testid='zoom-custom-input'
-            className='h-7 w-full rounded-chrome border border-border bg-transparent px-2 text-xs tabular-nums text-foreground outline-none transition-colors focus:border-active-border'
+            className='h-7 px-2 text-xs tabular-nums text-foreground md:text-xs'
           />
           <span className='text-xs text-muted-foreground'>%</span>
         </div>

@@ -14,6 +14,7 @@
 
 import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import {
+  INTERFACE_LOCALE_CODES,
   t,
   setLocale,
   getLocale,
@@ -43,13 +44,8 @@ describe("i18n loader", () => {
   });
 
   describe("locale discovery", () => {
-    it("should discover 5 locales", () => {
-      const locales = getAvailableLocales();
-      expect(locales).toContain("en");
-      expect(locales).toContain("zh-CN");
-      expect(locales).toContain("zh-TW");
-      expect(locales).toContain("ja");
-      expect(locales).toContain("ko");
+    it("discovers every interface language", () => {
+      expect(getAvailableLocales().sort()).toEqual([...INTERFACE_LOCALE_CODES].sort());
     });
 
     it("should default to en", () => {
@@ -124,7 +120,7 @@ describe("i18n loader", () => {
       expect(getLocale()).toBe("en");
       // After reset, t() will reload locales lazily
       loadLocales(resolve(import.meta.dirname, "../../../../locales"));
-      expect(getAvailableLocales().length).toBe(5);
+      expect(getAvailableLocales().length).toBe(INTERFACE_LOCALE_CODES.length);
     });
   });
 
@@ -136,12 +132,10 @@ describe("i18n loader", () => {
     // `loadLocales()` with no arg loaded zero locales and t() fell
     // back to raw keys. The default now anchors on MONOREPO_ROOT.
     // This asserts the no-arg call (what server boot uses) works.
-    it("loadLocales() with no argument discovers all 5 locales", () => {
+    it("loadLocales() with no argument discovers every interface language", () => {
       resetLocales();
       loadLocales();
-      expect(getAvailableLocales().sort()).toEqual(
-        ["en", "ja", "ko", "zh-CN", "zh-TW"].sort(),
-      );
+      expect(getAvailableLocales().sort()).toEqual([...INTERFACE_LOCALE_CODES].sort());
       // And a real key resolves (not the raw key fallback).
       expect(t("server.auth.invalid_credentials")).not.toBe(
         "server.auth.invalid_credentials",

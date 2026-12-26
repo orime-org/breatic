@@ -15,6 +15,7 @@ import * as React from 'react';
 import { DocumentPendingMedia } from '@web/spaces/document/DocumentPendingMedia';
 import type { PendingStatus } from '@web/spaces/document/document-pending-status';
 import type { PendingFailureReason, UploadFailure } from '@web/spaces/document/document-upload-controller';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 afterEach(() => {
   cleanup();
@@ -59,6 +60,7 @@ describe('the frame', () => {
     draw({ kind: 'uploading', progress: null }, 'Hero');
     const caption = screen.getByTestId('doc-media-caption');
     expect(caption).toHaveTextContent('Hero');
+    expectOnNeighboursSide(caption.parentElement!, 'Hero');
     expect(root().compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(root().contains(caption)).toBe(false);
   });

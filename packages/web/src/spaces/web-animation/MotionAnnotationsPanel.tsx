@@ -16,6 +16,7 @@ import { threadSummary } from '@web/lib/comment-body-text';
 import type { AnnotationFilter } from '@web/spaces/web-animation/use-motion-annotations';
 import { MotionPanel, formatMotionTime } from '@web/spaces/web-animation/motion-parts';
 import { webAnimationTitle } from '@web/spaces/web-animation/web-animation-title';
+import { valuesLine } from '@web/lib/values-line';
 
 /** One listed thread. */
 interface AnnotationItemProps {
@@ -39,19 +40,19 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
   const t = useTranslation();
   const open = React.useCallback((): void => onOpen(item.id), [onOpen, item.id]);
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
-  const details = [
+  const details = valuesLine([
     author,
-    comments.length > 1 ? t('spaces.webAnimation.replies', { count: comments.length - 1 }) : null,
-    item.anchor.point !== null ? t('spaces.webAnimation.hasPoint') : null,
-  ].filter((part): part is string => part !== null).join(' · ');
+    comments.length > 1 ? t('spaces.webAnimation.replies', { count: comments.length - 1 }) : undefined,
+    item.anchor.point !== null ? t('spaces.webAnimation.hasPoint') : undefined,
+  ]);
   // Recessive text one step stronger on the hovered or chosen fill, where muted-foreground falls under 4.5:1.
   const secondary = active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted';
   return <Button type='button' variant={null} size={null} data-testid={`motion-annotation-${item.id}`} data-thread-id={item.id} aria-current={active ? 'true' : undefined} onClick={open}
-    className={cn('group/row flex w-full gap-2 px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
+    className={cn('group/row flex w-full gap-2 px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
     <span className={cn('mt-0.5 w-10 shrink-0 text-2xs tabular-nums', secondary)}>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
-      {details !== '' && <span className={cn('truncate text-2xs', secondary)}>{details}</span>}
+      <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
+      {details !== '' && <span dir='auto' className={cn('truncate text-2xs', secondary)}>{details}</span>}
     </span>
   </Button>;
 });
@@ -74,10 +75,10 @@ const SendingItem = React.memo(function SendingItem({ item, active, onOpen }: Se
   const open = React.useCallback((): void => onOpen(item.id), [onOpen, item.id]);
   const { status, text } = item.entry;
   return <Button type='button' variant={null} size={null} data-testid={`motion-sending-${item.id}`} data-thread-id={item.id} aria-current={active ? 'true' : undefined} onClick={open}
-    className={cn('flex w-full gap-2 px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
+    className={cn('flex w-full gap-2 px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
     <span className='mt-0.5 w-10 shrink-0 text-2xs tabular-nums text-muted-foreground'>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className={cn('line-clamp-2 text-xs', status === 'sending' && 'opacity-60')}>{text}</span>
+      <span dir='auto' className={cn('line-clamp-2 text-xs', status === 'sending' && 'opacity-60')}>{text}</span>
       <span className={cn('text-2xs', status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground')}>{t(status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}</span>
     </span>
   </Button>;
@@ -140,7 +141,7 @@ export const MotionAnnotationsPanel = React.memo(function MotionAnnotationsPanel
         : groups.map((group) => {
           const row = rowOf(group.executionId);
           return <section key={group.executionId}>
-            <h4 className='truncate px-3 pb-1 pt-2.5 text-2xs font-medium text-muted-foreground'>{row === undefined ? t('spaces.webAnimation.unlistedResult') : webAnimationTitle(row, t)}</h4>
+            <h4 dir='auto' className='truncate px-3 pb-1 pt-2.5 text-2xs font-medium text-muted-foreground'>{row === undefined ? t('spaces.webAnimation.unlistedResult') : webAnimationTitle(row, t)}</h4>
             {group.threads.map((item) => <AnnotationItem key={item.id} item={item} author={profiles.get(item.thread.comments[0]?.userId ?? '')?.name ?? null}
               active={item.id === activeThreadId} onOpen={onOpen} />)}
             {sending.filter((item) => item.anchor.executionId === group.executionId).map((item) => <SendingItem key={item.id} item={item} active={item.id === activeThreadId} onOpen={onOpen} />)}

@@ -30,9 +30,12 @@ import {
   TIMELINE_MAX_GAIN,
   AUDIO_GENERATION_MODES,
   IMAGE_GENERATION_MODES,
+  INTERFACE_LOCALES,
   VIDEO_GENERATION_MODES,
   canConnect,
   canGenerate,
+  directionOf,
+  getActiveLocale,
   modelValueName,
   t,
   templateGoalsFor,
@@ -67,7 +70,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
@@ -176,6 +179,15 @@ function assignsToAgent(entry: string, thing: string, column = "opens the Agent 
 }
 
 /**
+ * A side's name at the start of a sentence.
+ * @param side - The side.
+ * @returns It, capitalised.
+ */
+function sentenceStart(side: string): string {
+  return side.charAt(0).toUpperCase() + side.slice(1);
+}
+
+/**
  * A message as the user's screen shows it, quoted.
  * @param message - The message, already translated.
  * @returns The message between double quotes.
@@ -188,6 +200,7 @@ function quoted(message: string): string {
 const MODE_NAMES: Readonly<Record<string, () => string>> = {
   t2i: () => t("canvas.generatePanel.mode.t2i"),
   i2i: () => t("canvas.generatePanel.mode.i2i"),
+  panorama: () => t("canvas.generatePanel.mode.panorama"),
   t2v: () => t("canvas.generatePanel.mode.t2v"),
   i2v: () => t("canvas.generatePanel.mode.i2v"),
   first_last: () => t("canvas.generatePanel.mode.first_last"),
@@ -467,6 +480,10 @@ export function renderProductGuide(): string {
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.bounce")),
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.remap")),
   ];
+  // Where a line starts and ends in the user's language: the interface around the canvas, the players and the 3D view is
+  // laid out that way, while those run left to right in every language and keep the plain words. What hangs above a card
+  // on the canvas follows the interface too: its name at the start, its size, draft badge and full-screen button at the end.
+  const [start, end] = directionOf(getActiveLocale()) === "rtl" ? ["right", "left"] : ["left", "right"];
   // How long a draft can be finished, as the badge counts it.
   const draftDays = getNodeTaskConfig().draft_valid_days;
   // The video models with the draft switch and the resolutions each one's final offers, read from the catalog (inner#2425).
@@ -481,11 +498,11 @@ export function renderProductGuide(): string {
   const sampleAddress = "name@example.com";
   return [
     "## The top bar",
-    `Left to right: the brand mark, which opens our website in a new tab; an arrow with the word ${quoted(t("glossary.studio"))}, which ` +
+    `${sentenceStart(start)} to ${end}: the brand mark, which opens our website in a new tab; an arrow with the word ${quoted(t("glossary.studio"))}, which ` +
       `goes back to the studio; the project's name, which the project's ${quoted(t("role.owner"))} or the studio's admin renames by ` +
       "double-clicking it (Enter or clicking away saves, Esc or an empty name keeps the old one); and the user's role, " +
       `${quoted(t("role.owner"))} or ${quoted(t("role.editor"))}.`,
-    "On the right: the members' pictures with a small arrow, which open " +
+    `On the ${end}: the members' pictures with a small arrow, which open ` +
       `${quoted(t("members.popover.title"))}. Each member's row says ${quoted(t("members.popover.online"))} or ` +
       `${quoted(t("members.popover.offline"))}. Every role can follow another member who is online: pressing ` +
       `${quoted(t("members.popover.follow"))} on their row takes the user to the Space they have in front, and on ` +
@@ -528,7 +545,7 @@ export function renderProductGuide(): string {
       `${quoted(t("notifications.expiresLabel.days", { count: 6 }))}, and offers ` +
       `${quoted(t("members.modal.transferWithdraw"))}; once it reads ` +
       `${quoted(t("notifications.expiresLabel.expired"))} it can no longer be accepted. Then a globe with the ` +
-      "current language, which lists the five languages; an icon for the theme, which offers " +
+      `current language, which lists the ${INTERFACE_LOCALES.length} languages; an icon for the theme, which offers ` +
       `${quoted(t("preferences.themeMode.light"))}, ${quoted(t("preferences.themeMode.dark"))} and ` +
       `${quoted(t("preferences.themeMode.system"))}; and a star with the credits left in the studio this ` +
       "project belongs to, which everyone generating here draws on, less what generations, readings and tools still running hold " +
@@ -595,7 +612,7 @@ export function renderProductGuide(): string {
       "update notes on the official website in a separate tab without refreshing or postponing this page; " +
       "when that deployment has no supported release version, the link opens the update history instead. " +
       `After ${quoted(t("project.update.later"))}, a ` +
-      `${quoted(t("project.update.available"))} button with a blue dot stays on the right and opens it again; the ` +
+      `${quoted(t("project.update.available"))} button with a blue dot stays on the ${end} and opens it again; the ` +
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +
       `only button is ${quoted(t("app.staleRelease.refresh"))}, and it says ` +
@@ -619,7 +636,7 @@ export function renderProductGuide(): string {
       "open, even none. A space someone else makes, or one brought back, does not become a tab by itself: open " +
       `it from ${quoted(t("spaces.drawer.title"))}, which lists every space. Each tab shows a ` +
       "type icon and the " +
-      "space's name, and hovering a tab shows its full name. A small spinning mark at the far left means this " +
+      `space's name, and hovering a tab shows its full name. A small spinning mark at the far ${start} means this ` +
       "browser currently knows of ongoing work in that space, including collaborator tasks reflected in its " +
       `current state; its tooltip also shows ${quoted(t("canvas.task.status.running"))}. ` +
       "The mark keeps updating while another space is shown. Click a tab to switch to it; switching back finds " +
@@ -629,19 +646,19 @@ export function renderProductGuide(): string {
       "to rename it: Enter or clicking away saves, Esc or an empty name keeps the old one. A locked space shows a " +
       `small padlock after its name, and trying to rename it shows ${quoted(t("spaces.rename.locked"))} ` +
       "Locking a space only stops it being renamed or deleted; what is in it stays editable. Hovering a tab " +
-      "also shows a small X at its right end, which closes the tab; the space stays in the project. While this page " +
+      `also shows a small X at its ${end} end, which closes the tab; the space stays in the project. While this page ` +
       `is still sending an upload into that space, closing it shows ${quoted(t("canvas.close.operationInProgress"))} ` +
       "Drag a tab sideways to reorder the tabs. When the tabs do not fit, arrows at either end scroll them. Just " +
-      "right of the tabs a crosshair button scrolls the current tab into view; it is greyed while that tab is " +
+      `${end} of the tabs a crosshair button scrolls the current tab into view; it is greyed while that tab is ` +
       "already in view.",
-    "To the right of the tabs, past a thin divider, are three icon buttons. The first, a plus sign, opens " +
+    `To the ${end} of the tabs, past a thin divider, are three icon buttons. The first, a plus sign, opens ` +
       `${quoted(t("spaces.create.title"))}: pick the ${quoted(t("spaces.kind.canvas"))}, ${quoted(t("spaces.kind.document"))}, ` +
       `${quoted(t("spaces.kind.threeD"))} or ${quoted(t("spaces.kind.timeline"))} card (${quoted(t("spaces.kind.canvas"))} is selected when it opens). ` +
-      "The four cards show an icon and name in one row that starts at the left and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, " +
+      `The four cards show an icon and name in one row that starts at the ${start} and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, ` +
       "and the mouse wheel scrolls the row. " +
       `Hovering them shows ${quoted(t("spaces.kind.canvasSub"))}, ` +
       `${quoted(t("spaces.kind.documentSub"))}, ${quoted(t("spaces.kind.threeDSub"))} and ${quoted(t("spaces.kind.timelineSub"))}, respectively. ` +
-      `The ${quoted(t("spaces.kind.threeD"))} and ${quoted(t("spaces.kind.timeline"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top right to mark them as in development. ` +
+      `The ${quoted(t("spaces.kind.threeD"))} and ${quoted(t("spaces.kind.timeline"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top ${end} to mark them as in development. ` +
       `Type a name under ${quoted(t("spaces.create.nameLabel"))} ` +
       "(a counter shows how many characters are left) and press " +
       `${quoted(t("spaces.create.submit"))}, which stays greyed until there is a name, or ` +
@@ -652,8 +669,8 @@ export function renderProductGuide(): string {
     "The second, three lines with the number of spaces beside them, opens " +
       `${quoted(t("spaces.drawer.title"))}: every space in the project, newest first, each with its type icon, ` +
       `name and when it was made; the space whose tab is showing now is marked ` +
-      `${quoted(t("spaces.drawer.status.editing"))} at the right of its row, and no other row is marked. Clicking a row opens that space as a tab. ` +
-      `Hovering a row shows three dots at its right end, which open a menu: ${quoted(t("spaces.drawer.action.view"))}, ` +
+      `${quoted(t("spaces.drawer.status.editing"))} at the ${end} of its row, and no other row is marked. Clicking a row opens that space as a tab. ` +
+      `Hovering a row shows three dots at its ${end} end, which open a menu: ${quoted(t("spaces.drawer.action.view"))}, ` +
       `${quoted(t("spaces.drawer.action.rename"))}, ` +
       `${quoted(t("spaces.drawer.action.lock"))} (${quoted(t("spaces.drawer.action.unlock"))} on a locked space) and ` +
       `${quoted(t("spaces.drawer.action.delete"))}, which asks whether to delete the space by name, says the ` +
@@ -680,14 +697,14 @@ export function renderProductGuide(): string {
     `With every tab closed, the space area shows ${quoted(t("project.space.noActive"))}`,
     "",
     "## The chat panel",
-    "This chat panel sits to the left of whichever space is open. The first button at the far left of the tab " +
+    `This chat panel sits to the ${start} of whichever space is open. The first button at the far ${start} of the tab ` +
       "bar, a panel icon, hides or shows it; dragging the line between it and the space makes it wider or " +
       "narrower. Each conversation is an Agent of its own, with its own name, avatar, role and chat history, and " +
       "only the user who made it sees it; what the user's Agents remember about the Project is shared by all of " +
       "that user's Agents in it. A narrow column of round avatars runs down the panel's " +
-      "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
+      `${start} edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows ` +
       `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
-      "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
+      `first message names the Agent; an avatar with a small pencil at its bottom ${end}, which dims on hover and ` +
       `shows ${quoted(t("chat.agent.avatar.change"))}, and opens the avatar choices when clicked; and a role, ` +
       "picked from six templates, two cards to a row, " +
       `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
@@ -707,12 +724,12 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.dialog.create"))} puts the new Agent at the top and switches to it. Click an avatar ` +
       "to switch to that Agent; a bar beside it and a ring around it mark the one on screen. Hovering an avatar " +
       `shows its name (${quoted(t("chat.agent.untitled"))} while it has none), what it is doing and its role. ` +
-      "A small mark at the bottom right of an avatar says what that Agent is doing, whether on this page or in " +
+      `A small mark at the bottom ${end} of an avatar says what that Agent is doing, whether on this page or in ` +
       "another tab or on another device: a spinning green circle while it works " +
       `(${quoted(t("chat.agent.status.running"))} on hover), an orange dot while it waits for the user to ` +
       `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
-      "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
+      `goes once the user opens that Agent. At the top of the chat, ${start} to ${end}: the Agent's small avatar; its ` +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
       `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens ` +
       `${quoted(t("chat.instructions.title"))}.`,
@@ -755,11 +772,11 @@ export function renderProductGuide(): string {
       `older ones, up to the last ${String(getAgentConfig().composer_history_max_messages)} of the conversation; on the last line ` +
       "the down arrow key goes back towards the newest and then to what was being written. A message comes back with " +
       "its attachments and can be changed; nothing goes until it is sent. The " +
-      `dark square button with an upward arrow at the right of the box (hovering it shows ` +
+      `dark square button with an upward arrow at the ${end} of the box (hovering it shows ` +
       `${quoted(t("chat.composer.send"))}) sends too. A message goes only when the box has some words and every ` +
       "attachment has finished uploading; otherwise Enter does nothing and the button is greyed. While a message " +
       "is on its way the box cannot be changed and a spinner stands in place of the button; once it has gone the " +
-      "box empties. While a reply is being written the user can go on writing and sending: a red square left of " +
+      `box empties. While a reply is being written the user can go on writing and sending: a red square ${start} of ` +
       `the send button (hovering it shows ${quoted(t("chat.composer.stop"))}) stops the reply, and the send button ` +
       `then shows ${quoted(t("chat.composer.sendWhileRunning"))} on hover. A message sent meanwhile is read by the ` +
       "Agent at its next step, " +
@@ -774,7 +791,7 @@ export function renderProductGuide(): string {
       "leaving the page does not stop a reply: it goes on, and coming back shows it caught up. A " +
       `message holds up to ${CHAT_MESSAGE_MAX_CHARS.toLocaleString("en")} characters; at the limit a short message at the top ` +
       "of the screen says so, and again for each key the full box turns away.",
-    "Left of that button, the name of the model that answers this conversation shows with a small downward " +
+    `${sentenceStart(start)} of that button, the name of the model that answers this conversation shows with a small downward ` +
       `arrow. Clicking it opens a menu headed ${quoted(t("chat.modelPicker.label"))} that lists the models the ` +
       "user can pick, the current one highlighted. After a pick a spinner shows beside the name until it is " +
       "saved, and then the name changes; a pick takes effect from the next message, and a reply " +
@@ -787,7 +804,7 @@ export function renderProductGuide(): string {
       `stay in the box. When the site has a newer version ${quoted(t("app.staleRelease.title"))} opens; after the ` +
       "update the words are still there and the name shows the model the conversation answers on. Otherwise the name " +
       `shows that model at once, and for a message a short message says ${quoted(t("server.chat.model_unavailable"))}`,
-    "The plus sign at the bottom left of the box attaches up to " +
+    `The plus sign at the bottom ${start} of the box attaches up to ` +
       `${String(getAgentConfig().attachment_max_items)} pictures, videos, sounds, PDF, Word (.docx), Excel or ` +
       "plain text files to the next message; pasting such files into the box (a screenshot, a copied file) " +
       "attaches them the same way. Canvas nodes are handed over with " +
@@ -864,7 +881,7 @@ export function renderProductGuide(): string {
       "clicking opens it. Pictures found for the user appear as a row of squares, the last showing a plus and " +
       "a number when there are more; clicking one opens it large. Hovering a picture square (not the one with the " +
       "number) shows a copy icon at its " +
-      `top-right corner, and the large view has ${quoted(t("chat.action.copy"))} beside its close button; pasting ` +
+      `top-${end} corner, and the large view has ${quoted(t("chat.action.copy"))} beside its close button; pasting ` +
       "the copy onto the canvas with Cmd/Ctrl+V makes a picture node, which shows the picture once it has been " +
       "fetched into the project. Under a finished reply are a copy icon and, " +
       `when it used sources, a button such as ${quoted(t("chat.sources.count", { count: 3 }))}, which lists ` +
@@ -926,7 +943,7 @@ export function renderProductGuide(): string {
       "or screenshot at the spot you clicked, a step down and to " +
       "the right while another node already starts at that spot; a file copied from the computer's file browser " +
       "pastes there as its name in a text node, so paste files with Cmd/Ctrl+V.",
-    "- On a canvas space a floating menu of icons runs along the left edge; each names itself when hovered. " +
+    `- On a canvas space a floating menu of icons runs along the ${start} edge; each names itself when hovered. ` +
       `${quoted(t("menu.item.nodes"))} (a sparkle) opens a list of the same types; the node appears in the ` +
       "middle of the view.",
     "- Drop files onto the canvas, or paste one. Pictures, videos and sounds become nodes of their kind; one in " +
@@ -957,7 +974,7 @@ export function renderProductGuide(): string {
     "- Paste with Cmd/Ctrl+V: a copied node, a file or screenshot, or plain text, which becomes a text node. " +
       "Pictures, videos and sounds copied in a document's body, with nothing else selected, paste as nodes of " +
       "their kind named after their caption or file name, several at once four to a row inside a new group " +
-      "named like 2 files; one still uploading when it was copied is left out, and a message counts it and says to copy it again once the upload finishes. A copy " +
+      `named like ${quoted(t("canvas.defaultName.batch", { count: 2 }))}; one still uploading when it was copied is left out, and a message counts it and says to copy it again once the upload finishes. A copy ` +
       "from the body that also holds words pastes as one text node. " +
       "Nodes copied on this canvas land just beside the originals while those are in view; anything else, nodes " +
       "copied on another canvas included, lands in the middle of the view. While another node already starts " +
@@ -978,10 +995,10 @@ export function renderProductGuide(): string {
       "double-clicking it, or the text of a text node that has some, lets you type (an empty one then shows " +
       `${quoted(t("canvas.textNode.editorPlaceholder"))}); Esc or clicking elsewhere ends typing. Pointing at a text ` +
       `node shows ${quoted(t("canvas.textFullscreen.edit"))} (two arrows pointing out to opposite corners) above its ` +
-      `top-right corner, ${quoted(t("canvas.textFullscreen.view"))} on a locked node or for someone who may only view: ` +
+      `top-${end} corner, ${quoted(t("canvas.textFullscreen.view"))} on a locked node or for someone who may only view: ` +
       "it opens the text in a large window over the page, to read and to type in, with " +
       `${quoted(t("canvas.textFullscreen.readOnly"))} after the title when the text cannot be changed; ` +
-      `${quoted(t("canvas.textFullscreen.exit"))} at the window's top right, Esc or clicking outside it closes it. From the ` +
+      `${quoted(t("canvas.textFullscreen.exit"))} at the window's top ${end}, Esc or clicking outside it closes it. From the ` +
       "keyboard, Tab moves onto a node, and Enter there only selects it, except on a text node, where it starts " +
       "typing. On an empty picture, video or sound node, press Tab once more to reach its " +
       `${quoted(t("canvas.nodePlaceholder.image"))} line, and Enter or Space there opens the file picker. To replace ` +
@@ -1006,17 +1023,17 @@ export function renderProductGuide(): string {
     "Apart from that placeholder, a running, failed or expired task changes nothing on the node, which keeps " +
       "showing what it holds, or its empty look; what its tasks did is in the column of task icons described under Generating. A picture or " +
       "video node shows its width × " +
-      "height just outside its top-right corner, on the line its name is on; zoomed out until the two do not fit side by side, it is left out. Video and sound nodes have their own play, time and volume " +
+      `height just outside its top-${end} corner, on the line its name is on; zoomed out until the two do not fit side by side, it is left out. Video and sound nodes have their own play, time and volume ` +
       "controls. Hovering a picture or video node shows a full-screen button (two arrows pointing out to " +
       "opposite corners) over the top-right corner of the picture; it opens the picture or video large over a " +
-      "dark backdrop, a video going on from where it was, and an X at the top right of the screen, Escape or " +
+      `dark backdrop, a video going on from where it was, and an X at the top ${end} of the screen, Escape or ` +
       "a click on the dark area closes it. The large preview that pops up on hovering a small picture or video " +
       "anywhere (a generate panel slot, an @ reference, node history, a chat attachment) has the same button " +
-      "at its top-right corner. A video node's player also has a camera button at the end of its controls; " +
+      `at its top-${end} corner. A video node's player also has a camera button at the end of its controls; ` +
       `its menu offers ${quoted(t("canvas.miniTool.videoUI.first"))}, ${quoted(t("canvas.miniTool.videoUI.last"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",
-    "Every picture, video, sound and text node shows its name just above its top-left corner, after a type " +
+    `Every picture, video, sound and text node shows its name just above its top-${start} corner, after a type ` +
     "icon. A new node is named by its kind as the screen of whoever made it names it, " +
       `${quoted(t("canvas.handle.nodeText"))}, ${quoted(t("canvas.handle.nodeImage"))}, ${quoted(t("canvas.handle.nodeAudio"))}, ` +
       `${quoted(t("canvas.handle.nodeVideo"))}, ${quoted(t("canvas.handle.node3d"))} or ${quoted(t("canvas.handle.nodeWeb"))}, a new sticky note ` +
@@ -1028,7 +1045,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.nodeMenu.transcribe"))} makes one named ${quoted(t("canvas.nodeNamePrefix.TRANSCRIBE"))}, a hyphen and the source node's name; ` +
       "a node a mini-tool makes is named with a word for what the tool did, a hyphen and the source node's name. " +
       "Double-click the name to rename it: Enter or clicking away saves, Esc or an empty name keeps the old one. " +
-      "A group's name sits at its top-left and renames the same way. A locked node's or group's name cannot be " +
+      `A group's name sits at its top-${start} and renames the same way. A locked node's or group's name cannot be ` +
       "changed, and double-clicking it does nothing.",
     "",
     "## Node menus",
@@ -1077,7 +1094,7 @@ export function renderProductGuide(): string {
       `its words) and shows ${quoted(t("canvas.history.snapshotKept"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.download"))}, which saves the file (on a deployment whose ` +
       "files are served from a domain without a download rule it opens the file in a new tab instead; in the desktop client the system asks where " +
-      `to save it, and the download then shows in a ${quoted(t("desktopDownloads.title"))} panel at the bottom left of the page's ` +
+      `to save it, and the download then shows in a ${quoted(t("desktopDownloads.title"))} panel at the bottom ${start} of the page's ` +
       "working area, which the user can drag anywhere in the window by its title bar and which stays where it was dragged: " +
       "its title bar says how many are downloading or failed, each row shows the file's name and progress, " +
       "a finished row names the folder it was saved in, with " +
@@ -1123,10 +1140,19 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.viewPanorama"))}, which everyone on ` +
+      "the project sees, greyed unless the node holds a picture twice as wide as it is tall, generated or uploaded: it opens the picture over the page as a scene seen from where its camera stood, the way a 360° " +
+      `picture is meant to be seen. Dragging looks around, and the wheel or a pinch zooms, as ${quoted(t("canvas.panorama.hint"))} under it says; the X ` +
+      `at its top ${end}, Esc or clicking outside closes it. For anyone who can edit, ${quoted(t("canvas.panorama.saveView"))} ` +
+      `puts what is in view on the canvas as an ordinary 1920 × 1080 picture, and ${quoted(t("canvas.panorama.saveAround"))} puts four, ` +
+      "level and a quarter turn apart starting from where the user is looking, in a new group. They land in new nodes right of the VR image, " +
+      `connected from it and named with ${quoted(t("canvas.nodeNamePrefix.VIEW"))}, a hyphen and its name (numbered when there are four); one undo takes a save back. ` +
+      "A video model takes these as pictures of the place, which it cannot do with the whole VR image. On a locked node saving is " +
+      `refused with ${quoted(t("canvas.gate.locked"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
-      "sees, Commenters and Viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      "sees, Commenters and Viewers too (with the VR image item, the only ones on their menu): it opens the node's picture, video or sound full " +
       `screen, headed with the word for annotations and the node's name, and a list down ` +
-      `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
+      `the ${end} with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
       `filmstrip under it; a sound shows its time large, with ${quoted(t("canvas.mediaAnnotation.audioHint"))} under it ` +
       "for anyone who can write there, and its waveform below. Each note with a time shows on that strip as a mark, a " +
@@ -1216,7 +1242,7 @@ export function renderProductGuide(): string {
     `Once recording has begun, clicking elsewhere on the canvas does not close the panel: a click on another node only selects it, and neither that ` +
       `click nor placing a proposal opens a panel by itself. Closing the panel, or opening another one, asks ` +
       `${quoted(t("canvas.record.discardTitle"))} with ${quoted(t("canvas.record.keep"))} and ${quoted(t("canvas.record.discard"))}. ` +
-      `From the countdown until the recording is used or discarded, the undo and redo buttons at the bottom right are greyed, and the undo and redo ` +
+      `From the countdown until the recording is used or discarded, the undo and redo buttons at the bottom ${end} are greyed, and the undo and redo ` +
       `keys and deleting the node are stopped with ${quoted(t("canvas.record.held"))} While the recording is on its way into the node, ` +
       `the keys, deleting the node and opening another panel are stopped with ${quoted(t("canvas.record.using"))}`,
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
@@ -1225,7 +1251,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first, which ${quoted(t("applicationError.reload"))} there does.`,
     "",
     "## Notes",
-    `${quoted(t("menu.item.comment"))} (a speech bubble) in the left menu leaves a note on the canvas: press it, ` +
+    `${quoted(t("menu.item.comment"))} (a speech bubble) in the ${start} menu leaves a note on the canvas: press it, ` +
       "and the button turns solid and the pointer turns into a speech bubble; click a spot and a small box in " +
       `the note colour opens there with ${quoted(t("canvas.annotation.placeholder"))}. Shift+Enter starts a new ` +
       "line; Enter posts the note (with nothing typed it does nothing); Esc or clicking away drops it. Before " +
@@ -1251,7 +1277,7 @@ export function renderProductGuide(): string {
       assignsToAgent("a robot icon before the note's own three dots", "note") +
       "Deleting someone else's note from the canvas, unless you own the project, shows " +
       `${quoted(t("canvas.gate.notYours"))}`,
-    `Below a thin line the left menu has a keyboard icon, ${quoted(t("menu.item.shortcuts"))}, which opens a ` +
+    `Below a thin line the ${start} menu has a keyboard icon, ${quoted(t("menu.item.shortcuts"))}, which opens a ` +
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
       "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A Commenter or Viewer can open it too and " +
@@ -1261,7 +1287,7 @@ export function renderProductGuide(): string {
       "browser, and a Commenter or Viewer does not see them.",
     "",
     "## Moving around the canvas",
-    "At the bottom right of a canvas is a bar, left to right: " +
+    `At the bottom ${end} of a canvas is a bar, ${start} to ${end}: ` +
       `${quoted(t("viewportToolbar.undo"))} and ${quoted(t("viewportToolbar.redo"))} (curved arrows); ` +
       `${quoted(t("viewportToolbar.zoomOut"))} (a minus), the zoom percentage and ` +
       `${quoted(t("viewportToolbar.zoomIn"))} (a plus); ${quoted(t("viewportToolbar.fit"))} (four corner ` +
@@ -1270,7 +1296,7 @@ export function renderProductGuide(): string {
       `${quoted(t("viewportToolbar.minimap.label"))} (on at first), each a solid square while on. Clicking the ` +
       `percentage (hovering it shows ${quoted(t("viewportToolbar.zoomReset"))}) lists 10%, 25%, 50%, 100%, 150%, ` +
       "200%, 400% and 800%, and has a box to type any value from 10 " +
-      "to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The left menu " +
+      `to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The ${start} menu ` +
       "and this bar slide out of sight while nodes are being picked for a panel. Each space reopens where you " +
       "left it; one never opened before frames all its nodes.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
@@ -1300,7 +1326,7 @@ export function renderProductGuide(): string {
       "one selected (sticky notes beside it do not count) opens it too, unless " +
       `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the shortcuts list; dragging a node, drawing a box ` +
       "or clicking with Cmd/Ctrl or Shift held selects without opening it. The canvas does not move when it opens: " +
-      "if part of it is out of view, drag the canvas. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
+      `if part of it is out of view, drag the canvas. The panel closes with the X at its top-${end}, once a run you started is accepted, when another ` +
       "panel opens on the canvas, or when the node stops being selected; while you are picking nodes for it, " +
       "clicking other nodes keeps it open. Esc inside the panel does not close it; right after the node itself " +
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
@@ -1318,12 +1344,12 @@ export function renderProductGuide(): string {
       `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT-RESULTS")}- and ` +
       "the node's name, a line from the node to each. Each press makes another such group further right; one " +
       "undo takes a split back.",
-    `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
+    `${sentenceStart(start)} of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
       "box) in a large window over the page, where it is typed in as in the panel, @ included, while the box in the " +
       `panel reads ${quoted(t("canvas.textFullscreen.inProgress"))}; ${quoted(t("canvas.textFullscreen.exit"))} at the ` +
-      "window's top right, Esc or clicking outside it closes it.",
-    `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
+      `window's top ${end}, Esc or clicking outside it closes it.`,
+    `${sentenceStart(start)} of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
       "opens a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, " +
       "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
       "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
@@ -1336,8 +1362,8 @@ export function renderProductGuide(): string {
       `shows a small picture for each style, four to a row; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
-      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
-      "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
+      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line along " +
+      "one side, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
       "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
       "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
       "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
@@ -1377,7 +1403,7 @@ export function renderProductGuide(): string {
       "files of its own places them as nodes to the left as well, connected and @'d, and one with steps to take " +
       "after it generates also places a text node listing them. Picking it " +
       "again on the same node reuses what it placed before. When the nodes or the panel, grown around the prompt, " +
-      "reach under the left menu, the toolbar at the bottom right or the minimap, the view moves them into " +
+      `reach under the ${start} menu, the toolbar at the bottom ${end} or the minimap, the view moves them into ` +
       "sight, zooming out only as far as that takes. The new nodes go beside the node even where other nodes " +
       "already are, so they may cover them. Inside a group, the new nodes join the group; outside one, they join " +
       "the unlocked group the template's nodes from an earlier pick are in, or else two or more " +
@@ -1388,7 +1414,7 @@ export function renderProductGuide(): string {
       `would need a new node, nothing changes either and it shows ${quoted(t("canvas.template.groupLocked"))} ` +
       `If placing fails, it shows ${quoted(t("canvas.template.applyFailed"))} When the prompt has places left to fill, the message ` +
       `${quoted(t("canvas.generatePanel.editProposalMarks"))} appears. They can change anything after.`,
-    "Fill in what the panel asks for, then press the round button with an upward arrow at the right end of the " +
+    `Fill in what the panel asks for, then press the round button with an upward arrow at the ${end} end of the ` +
       "panel's bottom row. Usually that is the prompt; some modes also need a source slot filled, a voice or " +
       "speakers picked, or a connected node mentioned in the prompt (see Mentions). If something is missing, " +
       "pressing it shows a message saying what, such as " +
@@ -1434,7 +1460,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.kind.upload"))} with an up arrow, followed by the file's name; ` +
       `${quoted(t("canvas.task.kind.generate"))} with a sparkle, ${quoted(t("canvas.task.kind.understand"))}, ` +
       `or ${quoted(t("canvas.task.kind.transcribe"))} with a caption icon, each ` +
-      "followed by the model's name; or a tool's own icon and name, with nothing after it. At the line's right end is who started it, " +
+      `followed by the model's name; or a tool's own icon and name, with nothing after it. At the line's ${end} end is who started it, ` +
       `${quoted(t("canvas.task.you"))} for your own. A done row offers ` +
       `${quoted(t("canvas.task.action.finish"))}, which takes the row away (its result is already on the ` +
       `node); a failed one says why and offers ${quoted(t("canvas.task.action.retry"))} for an upload still at ` +
@@ -1456,7 +1482,7 @@ export function renderProductGuide(): string {
     "",
     "## Inside the generation panel",
     opensGenerationPanel() +
-      "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
+      `The top row holds the tool buttons, each an icon over its name, with an X at the far ${end} that closes the ` +
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
@@ -1468,11 +1494,11 @@ export function renderProductGuide(): string {
       "and folds the open one. The style box is the open one when the panel opens. Suno shows one box: " +
       `${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} while ${quoted(t("canvas.generatePanel.param.mode"))} ` +
       `is ${modelValueName("Description")}, ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} while it is ${modelValueName("Own lyrics")}.`,
-    `The bottom row, left to right: the mode (for example ${modeName("t2i")}); the ` +
+    `The bottom row, ${start} to ${end}: the mode (for example ${modeName("t2i")}); the ` +
       `model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · ${modelValueName("Medium")}, or ` +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
       "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
-      "whole name or every setting); then at the right end the credit " +
+      `whole name or every setting); then at the ${end} end the credit ` +
       "estimate, a star with a number that may read ≥ or ≤ a number, or so much per 1K characters, and is missing " +
       "when no estimate is available; and the round button with an upward arrow. On the picture panel a model " +
       `with no settings shows the pill as ${quoted(t("canvas.generatePanel.imageParams"))}; on the video and ` +
@@ -1488,6 +1514,10 @@ export function renderProductGuide(): string {
     `The mode list of a picture node holds ${IMAGE_GENERATION_MODES.map(modeName).join(", ")}; of a video node, ` +
       `${VIDEO_GENERATION_MODES.map(modeName).join(", ")}; of a sound node, ${AUDIO_GENERATION_MODES.map(modeName).join(", ")}, ` +
       "each shown only while a model this deployment reaches backs it.",
+    `${modeName("panorama")} makes one picture, twice as wide as it is tall, of everything around a spot, to be looked around in from the node's menu ` +
+      `(${quoted(t("canvas.nodeMenu.viewPanorama"))}, see the Node menus section). The prompt only describes the place and where one stands in it; the ` +
+      "shape and the way the picture closes on itself are seen to. To keep a place the user has a picture of, connect that picture and @ it in the " +
+      "prompt, with a model that says it takes a reference image: one picture at most.",
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
       "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
@@ -1562,7 +1592,7 @@ export function renderProductGuide(): string {
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
       "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
       "estimate is the 480p one. A node showing a draft has " +
-      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} above its top-right corner, on the line its name is on, ` +
+      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} above its top-${end} corner, on the line its name is on, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished ` +
       "(left out while the node is zoomed out too narrow for it); " +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
@@ -1608,7 +1638,7 @@ export function renderProductGuide(): string {
       `cards, in the middle, is ${quoted(t("canvas.generatePanel.storyboard.addShot"))}. The shots' seconds keep ` +
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
       "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
-      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
+      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. Holding either down keeps moving seconds until it is let go or greyed. In the " +
       "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +
@@ -1658,7 +1688,7 @@ export function renderProductGuide(): string {
       "the names are put in front when it is sent, so no name or colon is typed. A line with no words yet shows " +
       "in grey the name of whoever says it, as a hint to write their line. Enter at the end of a line starts " +
       `a new line for the other speaker, and so does ${quoted(t("canvas.generatePanel.dialogueAddLine"))} under the ` +
-      "lines; pointing at a line shows an X at its right end that deletes it, except on the only line. Words " +
+      `lines; pointing at a line shows an X at its ${end} end that deletes it, except on the only line. Words ` +
       "already in the box stay when switching between one voice and the dialogue; a line typed or pasted as a " +
       "speaker's name and a colon goes to that speaker with the name taken off. Pressing generate with no line " +
       `written shows ${quoted(t("canvas.generatePanel.refuseExecuteNoLines"))}, and with the speakers not filled in ` +
@@ -1734,7 +1764,7 @@ export function renderProductGuide(): string {
     "",
     "## Mini-tools",
     `Right-click a picture, video or sound node and point at ${quoted(t("canvas.nodeMenu.tools"))}: a list opens to ` +
-      "its right with every tool for that kind of node, each an icon and a name. Text, 3D and web nodes, groups and " +
+      `its ${end} with every tool for that kind of node, each an icon and a name. Text, 3D and web nodes, groups and ` +
       "notes have no such row. The tools are:",
     ...miniToolLines(),
     "What each video tool's panel holds, how video tools keep their settings and how they wait for a video being " +
@@ -1833,14 +1863,14 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a medium ` +
       "shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
       `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))} ` +
-      `${quoted(t("canvas.miniTool.image.relight.label"))} opens a wider panel in two columns: on the left a ` +
+      `${quoted(t("canvas.miniTool.image.relight.label"))} opens a wider panel in two columns: on the ${start} a ` +
       `${quoted(t("canvas.miniTool.relight.lightTitle"))} sphere, whose dot is the light, glowing in the colour chosen, with ` +
       `${quoted(t("canvas.generatePanel.param.light_azimuth"))} and ${quoted(t("canvas.generatePanel.param.light_elevation"))} ` +
-      `sliders; on the right a ${quoted(t("canvas.miniTool.relight.referenceTitle"))} box for a picture whose light to copy, ` +
+      `sliders; on the ${end} a ${quoted(t("canvas.miniTool.relight.referenceTitle"))} box for a picture whose light to copy, ` +
       `then ${quoted(t("canvas.generatePanel.param.light_color"))} as a row of colour dots named on hover, the last of ` +
       "which opens a colour picker for any colour, " +
       `${quoted(t("canvas.generatePanel.param.light_intensity"))}, ${quoted(t("canvas.generatePanel.param.light_quality"))} ` +
-      `and ${quoted(t("canvas.generatePanel.param.resolution"))}. With a reference picked, it shows large on the left in ` +
+      `and ${quoted(t("canvas.generatePanel.param.resolution"))}. With a reference picked, it shows large on the ${start} in ` +
       `place of the sphere, the ${quoted(t("canvas.miniTool.relight.lightTitle"))} heading keeps its name with ` +
       `${quoted(t("canvas.miniTool.relight.sourceFromReference"))} beside it, and the ` +
       `light comes from it; colour, intensity and quality left on ${modelValueName("Auto")} follow it too, and ` +
@@ -1993,7 +2023,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
       "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
       `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the ${end} of the row under the selection modes, tracks the ` +
       "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
       "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
       "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
@@ -2009,9 +2039,9 @@ export function renderProductGuide(): string {
       "video with transparency, such as a background removal result.",
     retakeParagraph(),
     `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
-      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
+      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the ${start}, ` +
       `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +
-      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the right. The dropdown and slot initially say ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the ${end}. The dropdown and slot initially say ` +
       `${quoted(t("canvas.miniTool.videoUI.choosePerson"))} and ${quoted(t("canvas.miniTool.videoUI.chooseDialogueAudio"))}. ` +
       `${quoted(t("canvas.miniTool.videoUI.redetectPeople"))} identifies people again on the current frame, which takes no credits; choose a person for each row. ` +
       "An identification that failed says why on the video node's task row, and the same sentence in the panel, with " +
@@ -2021,7 +2051,7 @@ export function renderProductGuide(): string {
       "being edited (the first row, the row last focused, or a newly added row), only that row's person is drawn selected, " +
       "and a person over the limit is dimmed there too. " +
       "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
-      "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
+      `Escape also leaves selection, keeping its current audio, and the top-${end} X clears that audio. ` +
       `A filled slot shows the audio node's name (${quoted(t("canvas.connection.kindAudio"))} once that node is deleted); hover it to listen in the preview. ` +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
@@ -2037,7 +2067,7 @@ export function renderProductGuide(): string {
       "drag either end of a clip on its track to set its in and out points, or into the hatched trimmed footage to bring frames back. " +
       `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
       "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
-      `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
+      `The column on the ${end} holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${cut}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
@@ -2110,7 +2140,7 @@ export function renderProductGuide(): string {
       "nodes whose centres end up inside. Drag a node into an unlocked group to add it: it joins when its centre " +
       "ends inside the group, and dragging it until its centre leaves takes it out. A group grows to fit a " +
       "member that pokes out.",
-    "Undo is Cmd/Ctrl+Z; redo is Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y; the bar at the bottom right has both. The " +
+    `Undo is Cmd/Ctrl+Z; redo is Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y; the bar at the bottom ${end} has both. The ` +
       "keys work when the canvas was the last thing clicked and no box is being typed in: after pressing a " +
       "button in this chat, click empty canvas first, or use the bar. Undo takes back only the user's own " +
       "changes: adding, deleting and moving nodes, connections and groups, a group's size and colour, names, " +
@@ -2153,7 +2183,7 @@ export function renderProductGuide(): string {
       "which canvas again and places another group. A proposal kept from before its shape changed shows " +
       `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
       `After ${quoted(t("chat.proposal.place"))} with one generating node its panel opens by itself, and the view instead moves once to show the nodes, ` +
-      "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
+      `their names and the panel clear of the ${start} menu, the toolbar at the bottom ${end} and the minimap, ` +
       `zooming out only as far as that takes; after ${quoted(t("chat.proposal.run"))} that node is selected and no panel opens; ` +
       "with several, the group is selected. After " +
       `${quoted(t("chat.proposal.place"))} the user generates each node by right-clicking it and choosing ` +
@@ -2339,7 +2369,7 @@ export function renderProductGuide(): string {
       "Each clip shows an icon for its kind and its name, with its length below as a timecode (hours:minutes:seconds:frames), as does the position beside the play button: " +
       "a video is blue with a film icon, a picture green with a picture icon and a sound pink with a music note, each named after its file; a text is orange with a T icon and named by its first line; " +
       "a web animation copy is violet with a code icon. Click a clip to select it, or an empty part of a track to clear the selection; " +
-      `the panel on the right shows its kind's icon and its name (a text's reads ${quoted(t("timeline.video", { kind: "text" }))} and a web animation copy's reads ${quoted(t("timeline.webAnimation.copy"))}), ` +
+      `the panel on the ${end} shows its kind's icon and its name (a text's reads ${quoted(t("timeline.video", { kind: "text" }))} and a web animation copy's reads ${quoted(t("timeline.webAnimation.copy"))}), ` +
       `${quoted(t("timeline.edit.track"))} (a menu of every track and ${quoted(t("timeline.edit.newTrack"))}), ${quoted(t("timeline.startFrame"))}, ` +
       `${quoted(t("timeline.edit.inPoint"))} (for a video, a sound or a web animation copy only) and ${quoted(t("timeline.edit.duration"))}. ` +
       "Type a whole frame and press Enter or leave the field to apply it. " +
@@ -2365,9 +2395,9 @@ export function renderProductGuide(): string {
       `then two curved arrows, ${quoted(t("timeline.edit.undo"))} and ${quoted(t("timeline.edit.redo"))}, faded when there is nothing to undo or redo; ` +
       `then scissors, ${quoted(t("timeline.edit.split"))} (splits the selected clip at the playhead), two sheets, ` +
       `${quoted(t("timeline.edit.duplicate"))} (places a copy right after it) and a bin, ${quoted(t("timeline.edit.delete"))}, which with no clip selected say to select one first; ` +
-      `then, pushed to the right end of the toolbar, three switches that look pressed while on, a magnet, ${quoted(t("timeline.edit.magnet"))}, an arrow to a line, ${quoted(t("timeline.edit.snap"))} and a chain link, ` +
+      `then, pushed to the ${end} end of the toolbar, three switches that look pressed while on, a magnet, ${quoted(t("timeline.edit.magnet"))}, an arrow to a line, ${quoted(t("timeline.edit.snap"))} and a chain link, ` +
       `${quoted(t("timeline.edit.linkage"))}, and last the ${quoted(t("timeline.edit.zoom"))} slider, named on hover too. ` +
-      `When the toolbar is too narrow, its rightmost controls move in order into a menu behind ${quoted(t("timeline.edit.more"))}, a button with three dots at its end, ` +
+      `When the toolbar is too narrow, its ${end}most controls move in order into a menu behind ${quoted(t("timeline.edit.more"))}, a button with three dots at its end, ` +
       `where each shows its icon, name and shortcut, the switches as ticked rows and the zoom as a slider row; they come back to the toolbar as it widens. The switches are yours and are kept for your account in this browser. ` +
       `A Commenter or Viewer sees ${quoted(t("timeline.addMedia"))} and the editing buttons faded, and no ${quoted(t("timeline.edit.addText"))}. ` +
       `With ${quoted(t("timeline.edit.magnet"))} on, clips on ${quoted(t("timeline.mainTrack"))} play end to end: a dropped clip is inserted ` +
@@ -2385,7 +2415,7 @@ export function renderProductGuide(): string {
       "that is free for that long, or on a new top track, without moving or trimming any other clip. The new text is selected, with the cursor in its " +
       `${quoted(t("timeline.text.body"))} box ready for typing. The preview draws a text's lines centred in the frame, then places it by its position, size and angle like any layer.`,
     `${quoted(t("timeline.addMedia"))} opens a form with ` +
-      `${quoted(t("timeline.material.project"))} and ${quoted(t("timeline.material.local"))}, and at the right of that row a switch of three parts, ` +
+      `${quoted(t("timeline.material.project"))} and ${quoted(t("timeline.material.local"))}, and at the ${end} of that row a switch of three parts, ` +
       `${quoted(t("timeline.video", { kind: "video" }))}, ${quoted(t("timeline.video", { kind: "image" }))} and ${quoted(t("timeline.video", { kind: "audio" }))}, to choose the kind. ` +
       "The Project list shows the Project's registered files of that kind, a picture with its width and height, a video or a sound with its length; " +
       `${quoted(t("timeline.material.more"))} reads its next page. ` +
@@ -2444,7 +2474,7 @@ export function renderProductGuide(): string {
       `A new one cannot be made on the web for now: ${quoted(t("spaces.create.title"))} and ${quoted(t("studio.container.projects.new"))} show no such card, and a Timeline offers no way to make one; ` +
       "a Motion Space a Project already has opens from its tab or the Space list and works the same way. " +
       "The selected web animation fills the Space. Every control is on one floating bar at the bottom, as icon buttons named on hover: play and the time first, then a " +
-      "slider with a small mark for each annotation (hovering a mark shows what it says, pressing it opens it), then what the shown result offers, then a details button (three dots), and at the right end " +
+      `slider with a small mark for each annotation (hovering a mark shows what it says, pressing it opens it), then what the shown result offers, then a details button (three dots), and at the ${end} end ` +
       `${quoted(t("spaces.webAnimation.executions"))}, ${quoted(t("spaces.webAnimation.annotations"))} and ${quoted(t("spaces.webAnimation.new"))}. ` +
       `With no finished web animation yet the middle says ${quoted(t("spaces.webAnimation.empty"))} with ${quoted(t("spaces.webAnimation.new"))}; otherwise the newest finished one is shown. ` +
       `A result whose page cannot be loaded shows ${quoted(t("timeline.webAnimation.unavailable"))} with ${quoted(t("timeline.retry"))}.`,
@@ -2452,7 +2482,7 @@ export function renderProductGuide(): string {
       `${quoted(t("timeline.webAnimation.dialog.aspect"))} (16:9, 9:16 or 1:1) and ${quoted(t("timeline.webAnimation.dialog.duration"))}. ${quoted(t("timeline.webAnimation.dialog.execute"))} starts it; ` +
       "if it is refused, for example because the Studio has no credits left, the dialog keeps what you typed and shows why. Usage is charged when the run ends. " +
       `The middle keeps showing what it showed; the list opens on the ${quoted(t("spaces.webAnimation.inProgress"))} tab with the new run highlighted.`,
-    `${quoted(t("spaces.webAnimation.executions"))} and ${quoted(t("spaces.webAnimation.annotations"))} each open a panel on the right of the Space, one at a time; pressing the button again, ` +
+    `${quoted(t("spaces.webAnimation.executions"))} and ${quoted(t("spaces.webAnimation.annotations"))} each open a panel on the ${end} of the Space, one at a time; pressing the button again, ` +
       `the panel's X or Esc closes it. The ${quoted(t("spaces.webAnimation.executions"))} button shows how many are in progress. Its panel has ${quoted(t("spaces.webAnimation.completed"))}, ` +
       `${quoted(t("spaces.webAnimation.inProgress"))} and ${quoted(t("spaces.webAnimation.failed"))} with their counts; each row shows the name, frame, length and time. ` +
       "Only a finished web animation or video shows in the middle: pressing a row in the first tab shows it. " +
@@ -2486,7 +2516,7 @@ export function renderProductGuide(): string {
     `${quoted(t("spaces.kind.threeD"))} is a collaborative scene alongside Canvas and Document, opened as a Space tab. ` +
       "The new Project and new Space dialogs offer the same type picker. The scene is shared; the viewing camera and selection are personal. " +
       "This interface arranges built-in objects, imported models and generated models.",
-    `The floating left rail starts with a plus icon, ${quoted(t("spaces.threeD.add"))}. Its menu offers ` +
+    `The floating ${start} rail starts with a plus icon, ${quoted(t("spaces.threeD.add"))}. Its menu offers ` +
       `${quoted(t("spaces.threeD.addBox"))} and ${quoted(t("spaces.threeD.addFigure"))}, which place a ` +
       `${quoted(t("spaces.threeD.box"))} or ${quoted(t("spaces.threeD.figure"))}. ` +
       `The upload-arrow icon below it, ${quoted(t("spaces.threeD.importModel.title"))}, opens the import dialog; it is unavailable while you cannot edit. ` +
@@ -2500,13 +2530,13 @@ export function renderProductGuide(): string {
       "While a file is still being sent, closing this Space's tab is held back and leaving the page asks first. " +
       `The sparkle icon below it, ${quoted(t("spaces.threeD.generate"))}, opens the generation dialog described below. ` +
       `The dimmed speech-bubble entry shows ${quoted(t("spaces.threeD.annotationsLater"))} on hover. ` +
-      `The keyboard icon at the bottom of the left rail opens ${quoted(t("spaces.threeD.controls"))}, which says ${quoted(t("spaces.threeD.helpBody"))}`,
+      `The keyboard icon at the bottom of the ${start} rail opens ${quoted(t("spaces.threeD.controls"))}, which says ${quoted(t("spaces.threeD.helpBody"))}`,
     `The ${quoted(t("spaces.threeD.generate"))} dialog makes a 3D model; the 3D Space only generates 3D models, and pictures are generated on a Canvas. ` +
       "It opens in the middle of the screen over the 3D Space, with its title and a one-line description at its top. " +
       `When the model list cannot be loaded, it closes at once and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or, when offline, ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))} ` +
       `Opened from the rail it starts empty and says ${quoted(t("spaces.threeD.generateDialog.descriptionBlank"))} ` +
-      `On top, under ${quoted(t("spaces.threeD.generateDialog.common"))}, are the model's settings both modes share, in two columns with each setting's name at the left of its row: switches, choices that show the value set and list every value when clicked, and number boxes. ` +
+      `On top, under ${quoted(t("spaces.threeD.generateDialog.common"))}, are the model's settings both modes share, in two columns with each setting's name at the ${start} of its row: switches, choices that show the value set and list every value when clicked, and number boxes. ` +
       `The last switch, ${quoted(t("canvas.generatePanel.param.rig_skeleton"))}, is off by default; turned on, the finished model also gets a skeleton so it can be posed, and the estimate includes that step. ` +
       "A setting another choice holds is locked; clicking it shows why in a short message, such as " +
       `${quoted(t("spaces.threeD.force.low_poly_skips_parts"))} ${quoted(t("spaces.threeD.force.pbr_needs_texture"))} ${quoted(t("spaces.threeD.force.parts_geometry_only"))} or ${quoted(t("spaces.threeD.force.fast_uses_v35"))} ` +
@@ -2519,7 +2549,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.generateDialog.viewsHint"))} The slot to fill next has a plus button whose menu offers ` +
       `${quoted(t("spaces.threeD.generateDialog.upload"))} (a picture from the computer) and ${quoted(t("spaces.threeD.generateDialog.pickProject"))}; ` +
       `a slot after it shows a dash whose tooltip says ${quoted(t("spaces.threeD.generateDialog.fillEarlier"))}. ` +
-      "A filled slot shows its picture with a small button at its top right, whose menu offers the same two plus " +
+      `A filled slot shows its picture with a small button at its top ${end}, whose menu offers the same two plus ` +
       `${quoted(t("spaces.threeD.generateDialog.removeView"))}; removing a view moves the later ones forward. ` +
       `An upload shows a progress bar in its slot; one that fails stays in its place saying ${quoted(t("spaces.threeD.generateDialog.uploadFailed"))}, ` +
       "with the plus button and its menu, and the next slot opens only once it is replaced or removed. " +
@@ -2527,8 +2557,8 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.picker.project"))} lists this Project's pictures, and ${quoted(t("spaces.threeD.picker.more"))} reads the next page; ` +
       `${quoted(t("spaces.threeD.picker.local"))} takes ${quoted(t("spaces.threeD.picker.formats"))} through ${quoted(t("spaces.threeD.picker.chooseFile"))}, which uploads into the slot. ` +
       "Clicking a picture or choosing a file closes it and fills the slot. " +
-      `The bottom row has a rounded mode button at the left showing ${modeName("t23d")} or ${modeName("i23d")}, whose list opens upward to switch, ` +
-      "followed by the model that runs, Tripo H3.1; at the right, a star with the credit " +
+      `The bottom row has a rounded mode button at the ${start} showing ${modeName("t23d")} or ${modeName("i23d")}, whose list opens upward to switch, ` +
+      `followed by the model that runs, Tripo H3.1; at the ${end}, a star with the credit ` +
       "estimate and the round button with an upward arrow, which generates. That button is unavailable while a view is uploading, a setting is not accepted, " +
       `the prompt is empty (${modeName("t23d")}), no view is filled or a view's upload failed (${modeName("i23d")}). ` +
       `On the answer it closes and the ${quoted(t("spaces.threeD.tasks"))} panel opens on the new row, clearing the panel's filters if they would hide it; a generation that could not start gets its row too, with the reason and ${quoted(t("spaces.threeD.taskList.retry"))}. ` +
@@ -2537,18 +2567,18 @@ export function renderProductGuide(): string {
       `A generation waiting its turn, past the number of tasks one person runs at once, says ${quoted(t("canvas.task.status.waiting"))} on its row, counts no minutes, ` +
       `offers ${quoted(t("common.cancel"))} and says why it waits. Your own task's row says ${quoted(t("canvas.task.waitReasonLimit", { limit: 2 }))} ` +
       `Someone else's says ${quoted(t("canvas.task.waitReasonOtherLimit", { limit: 2 }))} One that has started running cannot be cancelled.`,
-    `The floating bar at the bottom right orders ${quoted(t("spaces.threeD.undo"))}, ${quoted(t("spaces.threeD.redo"))}, ` +
+    `The floating bar at the bottom ${end} orders ${quoted(t("spaces.threeD.undo"))}, ${quoted(t("spaces.threeD.redo"))}, ` +
       `${quoted(t("spaces.threeD.properties"))}, ${quoted(t("spaces.threeD.objects"))}, ${quoted(t("spaces.threeD.tasks"))}, ` +
       `${quoted(t("spaces.threeD.director.open"))} (a clapperboard icon), ${quoted(t("spaces.threeD.viewfinder.open"))} (four frame corners) and ` +
       `${quoted(t("spaces.threeD.minimap"))}. The open panel's button shows selected. ` +
       `${quoted(t("spaces.threeD.tasks"))} carries how many imports and generations run, waiting ones included (99+ past 99; none at 0). ` +
-      "Click one to open its panel on the right; click the same button again to close it, or another to switch content. " +
+      `Click one to open its panel on the ${end}; click the same button again to close it, or another to switch content. ` +
       `An X with the ${quoted(t("spaces.threeD.closePanel"))} tooltip also closes the panel. Its content scrolls above the minimap. ` +
       "Opening a header menu while the panel is open keeps keyboard focus in that new menu. " +
       "The minimap button toggles the scene's top view; clicking that map navigates your personal viewing camera. It is unavailable while the viewfinder is open.",
     `The frame button in that bar, ${quoted(t("spaces.threeD.viewfinder.open"))}, takes a still of the scene to use for picture and video generation; it is unavailable to a Commenter or Viewer. ` +
-      "Clicking it shows a frame over the view with everything outside it dimmed; an open right panel closes and is not reopened when the viewfinder closes (its own buttons still open it meanwhile), the minimap and the left rail are put away until it closes, and selecting an object no longer opens its panel by itself. " +
-      "The frame starts as the largest one of the chosen aspect ratio that fits, and moves back into place when the window, the chat column or the right panel changes the view's size. " +
+      `Clicking it shows a frame over the view with everything outside it dimmed; an open ${end} panel closes and is not reopened when the viewfinder closes (its own buttons still open it meanwhile), the minimap and the ${start} rail are put away until it closes, and selecting an object no longer opens its panel by itself. ` +
+      `The frame starts as the largest one of the chosen aspect ratio that fits, and moves back into place when the window, the chat column or the ${end} panel changes the view's size. ` +
       `Dragging any of its four corners resizes it with the opposite corner fixed: square corners keep the ratio, round corners (under ${quoted(t("common.freeRatio"))}) change width and height separately. ` +
       "The view still turns and zooms, and objects can still be selected and moved. " +
       `Under the frame, a menu offers the aspect ratio (${quoted(t("common.freeRatio"))}, 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 and 2:3, starting at 16:9), the still's size in pixels (its long edge is ${String(getSceneConfig().capture.long_edge_px)}), ` +
@@ -2574,7 +2604,7 @@ export function renderProductGuide(): string {
       `A locked camera does not move, and a drag on it says ${quoted(t("spaces.threeD.director.cameraLocked"))} ` +
       "A Commenter or Viewer can look through a camera and leave it, but cannot move it, change its ratio or take a still. " +
       `If the camera is deleted meanwhile, a still already taken stays, the view otherwise goes back, and a message says ${quoted(t("spaces.threeD.director.cameraDeleted"))} ` +
-      "Escape first stops a drag in progress, then steps the viewfinder back, and only then closes the right panel. " +
+      `Escape first stops a drag in progress, then steps the viewfinder back, and only then closes the ${end} panel. ` +
       `${quoted(t("spaces.threeD.viewfinder.confirm"))} takes the still with the camera's own lens. When you cannot edit, the still offers only ${quoted(t("spaces.threeD.viewfinder.copy"))}.`,
     `The ${quoted(t("spaces.threeD.director.open"))} panel is where cameras and lights are set up; while it is open, selecting an object in the scene keeps it open instead of switching to ${quoted(t("spaces.threeD.properties"))}. ` +
       `Under ${quoted(t("spaces.threeD.director.cameras"))}, the plus icon ${quoted(t("spaces.threeD.director.saveView"))} saves what you see as a new camera, 16:9, aimed and zoomed to match the largest 16:9 frame of the view; ` +
@@ -2639,7 +2669,7 @@ export function renderProductGuide(): string {
       `and ${quoted(t("spaces.threeD.delete"))} removes the selection. The viewport's mouse controls orbit, pan and zoom your own view; ` +
       "they do not move another user's camera. Your last view is kept for this account and scene on this browser. " +
       `If it cannot be stored, ${quoted(t("spaces.threeD.viewFailed"))} appears.`,
-    `Selecting objects automatically opens the right ${quoted(t("spaces.threeD.properties"))} panel; changing the selection updates it. ` +
+    `Selecting objects automatically opens the ${end} ${quoted(t("spaces.threeD.properties"))} panel; changing the selection updates it. ` +
       "Clearing the selection closes its properties panel. The properties button is available with a selection. " +
       `For one object it shows ${quoted(t("spaces.threeD.name"))}, ${quoted(t("spaces.threeD.position"))}, ` +
       `${quoted(t("spaces.threeD.rotation"))} and ${quoted(t("spaces.threeD.scale"))}, with X, Y and Z boxes. ` +
@@ -2663,7 +2693,7 @@ export function renderProductGuide(): string {
       `each preset, reset or joint drag is one undo step. Choosing ${quoted(t("spaces.threeD.move"))}, ${quoted(t("spaces.threeD.rotate"))} or ${quoted(t("spaces.threeD.scale"))}, ` +
       "changing the selection, a lock, losing editing access or switching or closing the panel turns joint adjustment off; while it is on, none of those three shows as the current tool. " +
       "These controls are greyed for a Commenter or Viewer and on a locked object, like the position boxes.",
-    `The padlock button in the properties header, just left of its X, shows an open or closed lock using the ordinary button colours. ` +
+    `The padlock button in the properties header, just ${start} of its X, shows an open or closed lock using the ordinary button colours. ` +
       `Its tooltip is ${quoted(t("spaces.threeD.lock"))} or ${quoted(t("spaces.threeD.unlock"))}. ` +
       `${quoted(t("spaces.threeD.lock"))} protects selected objects from movement, renaming and deletion; ` +
       `${quoted(t("spaces.threeD.unlock"))} is available to a user with editing access, even if another user set the lock and left. ` +
@@ -2691,9 +2721,9 @@ export function renderProductGuide(): string {
       `with no reload button, and says ${quoted(t("spaces.threeD.unsupportedOld"))}`,
     "",
     "## 3D appearance",
-    `Selecting an object opens the properties panel on the right, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom right opens it too. ` +
+    `Selecting an object opens the properties panel on the ${end}, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom ${end} opens it too. ` +
       `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, it has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
-      `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the right, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
+      `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the ${end}, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
       `the part's name from the model (a part without a name, or with the name of an earlier part, is called ${quoted(t("spaces.threeD.look.part", { index: 1 }))} and so on by its place in the list), and a dot on parts that were changed. ` +
       `Parts are listed in the model's order; ${quoted(t("spaces.threeD.look.defaultPart"))} holds whatever has no material of its own and comes last. Built-in models name every part by number. ` +
       `While the model loads the section says it is reading the parts; when the model did not load it says ${quoted(t("spaces.threeD.look.partsUnavailable"))}. ` +
@@ -2715,7 +2745,7 @@ export function renderProductGuide(): string {
     `An image larger than the largest size a part shows is scaled down to it. Images have a size limit per object, counting the model's own textures and every image put on its parts; an image over it is not used and a message says how large the images would be and what the limit is. ` +
       `When an image cannot be read, because the file changed or the connection failed, nothing is put on and a message names the image and asks to try again. ` +
       `When an image is uploaded but cannot be put on the part, because the object was deleted or locked, another image was put on that part or the model's own image on it was turned off meanwhile, or the object already has changes on its ${String(SCENE_LOOK_MAX_PARTS)} parts, a message says so and the image stays in the Project's pictures. ` +
-      `When some part images do not load, the notice at the top left says ${quoted(t("spaces.threeD.look.imageFailed"))} with ${quoted(t("spaces.threeD.retry"))}; ` +
+      `When some part images do not load, the notice at the top ${start} says ${quoted(t("spaces.threeD.look.imageFailed"))} with ${quoted(t("spaces.threeD.retry"))}; ` +
       `when some are over the object's limit it says ${quoted(t("spaces.threeD.look.imageOverLimit"))} Those parts show the model's own image meanwhile, with their other changes. ` +
       `Copies keep the look and are changed on their own afterwards. Everyone in the Space sees the same look, two people can change different settings of one part at once, and undo only takes back your own changes.`,
     "",
@@ -2752,10 +2782,10 @@ export function renderProductGuide(): string {
       "keeping their headings, lists and other blocks; pasted with the " +
       "caret in a cell, it fills the cells from that one instead. Pasting an image, video or audio file uploads it (as this section says of media); any other " +
       "file is refused with a message.",
-    "- Selecting text shows a bar, left to right: an icon of the current block type with a small arrow, an " +
+    `- Selecting text shows a bar, ${start} to ${end}: an icon of the current block type with a small arrow, an ` +
       "alignment icon with an arrow, bold B, italic I, strikethrough S and underline U icons, a link icon, a code " +
       "icon, the letter A with an arrow (colour), a speech bubble with a plus (add to Agent), a sparkle with the word " +
-      `${quoted(t("spaces.document.commands.ai"))} and an arrow, and alone at the far right a speech-bubble icon ` +
+      `${quoted(t("spaces.document.commands.ai"))} and an arrow, and alone at the far ${end} a speech-bubble icon ` +
       "(comment). Hovering a button with no arrow shows its name, greyed or not: " +
       `${quoted(t("spaces.document.commands.bold"))}, ${quoted(t("spaces.document.commands.italic"))}, ` +
       `${quoted(t("spaces.document.commands.strike"))}, ${quoted(t("spaces.document.commands.underline"))}, ` +
@@ -2780,7 +2810,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} ` +
       `and ${quoted(t("spaces.document.commands.ai_tone"))}; then ` +
       `${quoted(t("spaces.document.commands.ai_custom"))}. Shots come from shot extraction (see Document setting cards). Hovering ` +
-      `${quoted(t("spaces.document.commands.ai_translate"))} opens a list on its right of the five interface ` +
+      `${quoted(t("spaces.document.commands.ai_translate"))} opens a list on its ${end} of the ${INTERFACE_LOCALES.length} interface ` +
       "languages, each written in its own language; hovering " +
       `${quoted(t("spaces.document.commands.ai_tone"))} opens ${quoted(t("spaces.document.ai.tone.professional"))}, ` +
       `${quoted(t("spaces.document.ai.tone.casual"))}, ${quoted(t("spaces.document.ai.tone.straightforward"))}, ` +
@@ -2808,7 +2838,7 @@ export function renderProductGuide(): string {
       "shows a box to write the instruction in: Enter or the " +
       `${quoted(t("spaces.document.ai.start"))} button under it starts (it is greyed until something is written), ` +
       "Shift+Enter starts a new line, and the instruction " +
-      "then stays as a line above the result. An X at the top right of the panel, or Escape, closes it and stops " +
+      `then stays as a line above the result. An X at the top ${end} of the panel, or Escape, closes it and stops ` +
       "the run; clicking elsewhere does not. A run that fails shows a message and leaves only the X and " +
       `${quoted(t("spaces.document.ai.retry"))}. Picking another AI command while the panel is open closes it and ` +
       "opens a new one. With several table cells selected the bar has no AI button. Each run uses the Studio's " +
@@ -2828,7 +2858,7 @@ export function renderProductGuide(): string {
       `the slash and the letters after it), also ${quoted(t("spaces.document.commands.quote"))} on a line already ` +
       `in a quote and ${quoted(t("spaces.document.commands.table"))} on a line with lines nested under it; ` +
       `${quoted(t("spaces.document.commands.columns"))} is greyed where the Document columns section says.`,
-    "- Hovering an empty paragraph, with no text selected, shows a plus at its left; clicking it lists the " +
+    `- Hovering an empty paragraph, with no text selected, shows a plus at its ${start}; clicking it lists the ` +
       `same entries as ${quoted(t("spaces.document.blockHandle.insertBelow"))}, and the one picked turns that ` +
       "line itself into it (a divider, or the files picked for an image, audio or video entry, go above the line, " +
       "which stays empty). " +
@@ -2857,7 +2887,7 @@ export function renderProductGuide(): string {
       "Shift+Enter line break closes it and " +
       "keeps what was typed; one undo after a pick brings the slash and its letters back. It does not open in a " +
       "code block.",
-    "- Hovering any other line, with no text selected, shows a handle of six dots at its left. Drag it to move the " +
+    `- Hovering any other line, with no text selected, shows a handle of six dots at its ${start}. Drag it to move the ` +
       `block; click it for a menu with ${quoted(t("spaces.document.commands.blockType"))}, ` +
       `${quoted(t("spaces.document.blockHandle.duplicate"))}, ` +
       `${quoted(t("spaces.document.blockHandle.insertBelow"))}, ${quoted(t("spaces.document.commands.align"))}, ` +
@@ -2916,7 +2946,7 @@ export function renderProductGuide(): string {
       "picture or video is narrower than the page; audio is always as wide as the page), " +
       `${quoted(t("spaces.document.media.caption"))} (a T), which opens a line under it for a caption, ` +
       `${quoted(t("common.mediaViewer.fullscreen"))} (two arrows pointing out to opposite corners, pictures and videos; ` +
-      "double-clicking a picture does the same; a video goes on from where it was, and an X at the top right of the " +
+      `double-clicking a picture does the same; a video goes on from where it was, and an X at the top ${end} of the ` +
       "screen closes it), " +
       `${quoted(t("spaces.document.media.download"))} (an arrow into a tray), which downloads the file, ` +
       `${quoted(t("canvas.contextMenu.addToAgent"))} (a bubble with a plus), ` +
@@ -2933,9 +2963,9 @@ export function renderProductGuide(): string {
       "draft stays copyable if permission becomes read-only or the media is removed; undoing the " +
       "removal restores its field. Copy a retained draft before closing the Space. Enter or blur saves " +
       "an editable changed caption; Escape cancels it to the latest shared caption.",
-    "- A table shows a table icon left of its first row instead of the six dots, whenever the pointer is " +
-      "over the table or beside it at its height. Over a cell, or just left of the first column, the dots " +
-      "of the block under the pointer show as well, just outside that cell's left edge, and the table icon " +
+    `- A table shows a table icon ${start} of its first row instead of the six dots, whenever the pointer is ` +
+      `over the table or beside it at its height. Over a cell, or just ${start} of the first column, the dots ` +
+      `of the block under the pointer show as well, just outside that cell's ${start} edge, and the table icon ` +
       "stands further out than those dots. Drag the table icon to move the " +
       `whole table; click it for a menu with ${quoted(t("spaces.document.table.fullscreen"))}, ` +
       `${quoted(t("spaces.document.blockHandle.insertBelow"))}, ` +
@@ -2953,9 +2983,9 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.table.fullscreen"))} lays that table alone over the whole window, for editing ` +
       "it with room to see every column: type in its cells and format the words, use the AI menu on selected " +
       "words, add, delete and move rows and columns, drag column widths, and merge or split cells. Escape, or " +
-      `the button at the top right named ${quoted(t("spaces.document.table.exitFullscreen"))}, goes back to the ` +
+      `the button at the top ${end} named ${quoted(t("spaces.document.table.exitFullscreen"))}, goes back to the ` +
       "document where the table stands.",
-    "- Hovering a cell, with no text selected, shows a small handle of dots at the left of its row and one above " +
+    `- Hovering a cell, with no text selected, shows a small handle of dots at the ${start} of its row and one above ` +
       "its column; dragging either moves the row or column, with a line showing where it will land. Clicking the " +
       `row's handle opens ${quoted(t("spaces.document.table.insertRowAbove"))}, ` +
       `${quoted(t("spaces.document.table.insertRowBelow"))}, ${quoted(t("canvas.contextMenu.copy"))}, ` +
@@ -2992,7 +3022,7 @@ export function renderProductGuide(): string {
       "column deletes the table. Rows and columns are added from these two menus, and Tab in the last cell adds " +
       "a row. While one of these " +
       "menus is open, the cells it acts on are tinted the way selected cells are. Dragging the line on a " +
-      "column's right side changes that column's width only; the other columns keep theirs and the table " +
+      `column's ${end} side changes that column's width only; the other columns keep theirs and the table ` +
       "grows. A table wider than the page scrolls sideways inside its own frame. When two people add a row and a " +
       "column to the same table at the same moment, a row can come out a cell short: the gap shows as an empty " +
       "cell that takes no typing, and Tab or any command from the table's menus fills it in first. A selection " +
@@ -3000,7 +3030,8 @@ export function renderProductGuide(): string {
       "cell out of the table, by Shift and an arrow or by dragging past the table's edge, takes the whole " +
       "table: every cell shows as selected, and typing or deleting takes the table away with the rest of the " +
       "selection.",
-    "- Hovering a cell also shows a small box with a down arrow at that cell's top right corner; the handles " +
+    "- Hovering a cell also shows a small box with a down arrow at that cell's top corner on the side its words end " +
+      `at (the right for English, the left for Arabic; an empty cell goes with the page: the ${end}); the handles ` +
       "and this box go when the pointer leaves the table. The box opens " +
       `${quoted(t("spaces.document.commands.align"))}, ${quoted(t("spaces.document.table.cellFill"))} and ` +
       `${quoted(t("spaces.document.table.splitCell"))} for that cell, and ` +
@@ -3019,7 +3050,7 @@ export function renderProductGuide(): string {
       `after the colour menu, named ${quoted(t("spaces.document.table.mergeCells"))} on hover, that merges them ` +
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
-    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
+    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top ${end} ` +
       "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
       "button (see the Document opening files section), then a line, then a speech bubble, " +
       `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
@@ -3033,13 +3064,13 @@ export function renderProductGuide(): string {
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
+    `- The heading outline: an icon at the top ${start} of the body, level with the first button of the column at the top ${end}, opens and shuts ` +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for anyone who " +
       "can edit it the caret lands at the start of that heading. The arrow in front of a heading folds the headings " +
       "under it. The heading being read is highlighted. When the document area is too narrow, the outline floats " +
-      "over the left of the body instead of taking its own column, and after a click on a heading it tucks away " +
+      `over the ${start} of the body instead of taking its own column, and after a click on a heading it tucks away ` +
       "until the outline icon is clicked again. Whether the outline is shown is remembered for each account in " +
       "this browser and applies to every document. With no headings yet the column says " +
       `${quoted(t("spaces.document.outline.empty"))}.`,
@@ -3069,7 +3100,7 @@ export function renderProductGuide(): string {
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user may no longer comment (a Commenter still may), it turns into ` +
       `${quoted(t("spaces.document.comment.cannotWrite"))} ` +
-      `The speech bubble in the column at the body's top right, ${quoted(t("spaces.document.rail.comments"))} on hover, opens the panel ` +
+      `The speech bubble in the column at the body's top ${end}, ${quoted(t("spaces.document.rail.comments"))} on hover, opens the panel ` +
       "without writing a comment. The panel's header has " +
       `${quoted(t("spaces.document.comment.filterOpen"))} (chosen when opening from the document menu), ` +
       `${quoted(t("spaces.document.comment.filterAll"))}, each followed by a small grey count of the cards ` +
@@ -3079,7 +3110,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.comment.fromAgent"))} on a comment that came from a document proposal), when, ` +
       "and what they wrote. " +
       "Clicking highlighted words opens the panel at their comment. A comment on media covers " +
-      "it whole: a bubble at its top right counts open ones (Viewers too; not in a " +
+      `it whole: a bubble at its top ${end} counts open ones (Viewers too; not in a ` +
       "full-screen table) and opens them; the item read is outlined; its card has a " +
       "thumbnail or the kind's icon and name. Deleted mid-comment, " +
       `the box says ${quoted(t("spaces.document.comment.mediaGone"))} and undo restores both. Copies drop ` +
@@ -3107,9 +3138,9 @@ export function renderProductGuide(): string {
       "caret in the first. It is greyed on a line in a column, on a line nested under another line and on a line " +
       `with lines nested under it, and pressing it there says ${quoted(t("spaces.document.columns.unavailable"))}`,
     "Dragging a line by its six dots (or a picture, video or audio by itself) onto the left or right " +
-      "edge of another line, or into the empty space beside it, the right page margin included, shows a vertical line " +
+      `edge of another line, or into the empty space beside it, the ${end} page margin included, shows a vertical line ` +
       "on that side; dropping puts the two lines side by side in two columns, or adds a column beside that line " +
-      "when it is already in columns, up to four. A line in a column shows its six dots in the gap left of its " +
+      `when it is already in columns, up to four. A line in a column shows its six dots in the gap ${start} of its ` +
       "column; dragging it below a line outside the columns takes it out. Hovering the middle of the gap between " +
       "two columns shows a thin line; dragging it changes the widths of those two columns, and one Cmd+Z puts " +
       "them back. When a column's last line goes the column goes with it, and when one column is left its lines " +
@@ -3122,12 +3153,12 @@ export function renderProductGuide(): string {
       `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
-    `A camera button at the top right of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Commenter or Viewer), or ` +
+    `A camera button at the top ${end} of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Commenter or Viewer), or ` +
       `${quoted(t("spaces.document.versions.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
       "as it is; media not finished uploading is left out and a notice says how many. When snapshots are " +
       "full, a notice says to delete old ones first. " +
-      `The clock button in the column at the top right of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +
-      `panel on the right: ${quoted(t("spaces.document.versions.current"))} on top, then each ` +
+      `The clock button in the column at the top ${end} of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +
+      `panel on the ${end}: ${quoted(t("spaces.document.versions.current"))} on top, then each ` +
       "snapshot, newest first, by its name (or save time) and who saved it, and " +
       `${quoted(t("spaces.document.versions.loadMore"))} at the end if there are more. Clicking one shows it in ` +
       "the body's place, read-only, under a bar with " +
@@ -3145,7 +3176,7 @@ export function renderProductGuide(): string {
       "Deleting a snapshot asks first and cannot be undone.",
     "",
     "## Document opening files",
-    `The open-folder button at the top of the column at the top right of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Commenter or Viewer), opens the computer's file ` +
+    `The open-folder button at the top of the column at the top ${end} of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Commenter or Viewer), opens the computer's file ` +
       "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
       "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
       "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
@@ -3156,12 +3187,12 @@ export function renderProductGuide(): string {
       "opened, and a message says which.",
     "",
     "## Document setting cards",
-    "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +
+    `The four extract buttons in the column at the top ${end} of the body (a person, a clapperboard, a box and a film ` +
       "strip, not shown to a Commenter or Viewer), named on hover " +
       `${quoted(t("spaces.document.rail.extract.character"))}, ${quoted(t("spaces.document.rail.extract.scene"))}, ` +
       `${quoted(t("spaces.document.rail.extract.prop"))} and ${quoted(t("spaces.document.rail.extract.shot"))}, read the whole ` +
       "document with AI and list in a panel above the text, under the button's name, every character, scene or prop that " +
-      "appears in it, however often, or, for shots, the whole document broken into shots in story order. An X at the top right " +
+      `appears in it, however often, or, for shots, the whole document broken into shots in story order. An X at the top ${end} ` +
       "of the extract panel, or Esc, closes it. " +
       "Each item arrives as it is found with a check box, already checked, its scenes and its fields, an empty one marked " +
       `${quoted(t("spaces.document.settings.missing"))}. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +

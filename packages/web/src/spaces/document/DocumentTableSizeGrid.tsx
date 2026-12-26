@@ -3,18 +3,19 @@
 
 /**
  * The grid a new table's size is picked from: nine rows of nine cells, lit
- * from the top left to the cell under the pointer, with the size named below.
+ * from the top corner a table starts in to the cell under the pointer, with the size named below.
  *
  * Each cell is a menu item, so the menu's own focus handling reaches it. The
  * menu moves the focus up and down one item at a time; the arrow keys here
- * move it across the grid instead, and ArrowLeft in the first column is left
- * to the menu, which closes the submenu.
+ * move it across the grid instead, and the one that leaves the first column is
+ * left to the menu, which closes the submenu.
  */
 
 import * as React from 'react';
 
 import { DropdownMenuItem } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 import type { TableSize } from '@web/spaces/document/document-insert-row';
 
@@ -27,7 +28,7 @@ const CELLS: readonly TableSize[] = Array.from({ length: GRID * GRID }, (_, inde
   cols: (index % GRID) + 1,
 }));
 
-/** How far each arrow key moves, in rows and columns. */
+/** How far each arrow key moves, in rows and columns, reading left to right. */
 const STEP: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
@@ -70,12 +71,13 @@ export const DocumentTableSizeGrid = React.memo(function DocumentTableSizeGrid({
     const step = STEP[event.key];
     if (step === undefined) return;
     const { rows, cols } = sizeOf(event.currentTarget);
-    // The first column's ArrowLeft goes to the menu, which closes this submenu.
-    if (event.key === 'ArrowLeft' && cols === 1) return;
+    const across = runsRightToLeft(event.currentTarget) ? 0 - step[1] : step[1];
+    // Out of the first column goes to the menu, which closes this submenu.
+    if (across < 0 && cols === 1) return;
     event.preventDefault();
     const next = {
       rows: Math.min(Math.max(rows + step[0], 1), GRID),
-      cols: Math.min(Math.max(cols + step[1], 1), GRID),
+      cols: Math.min(Math.max(cols + across, 1), GRID),
     };
     gridRef.current
       ?.querySelector<HTMLElement>(`[data-rows="${next.rows}"][data-cols="${next.cols}"]`)

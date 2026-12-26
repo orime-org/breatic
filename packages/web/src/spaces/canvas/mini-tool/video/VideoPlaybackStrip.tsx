@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { formatDecimal } from '@web/lib/format-decimal';
+import { secondsText } from '@web/lib/seconds-text';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
 import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
@@ -84,13 +87,13 @@ export interface VideoPlaybackStripProps extends Omit<PlaybackStripProps, 'backg
 const DRAG_RANGE_MIN_PX = 4;
 
 /**
- * Seconds as the strip's labels write them.
+ * Seconds as the strip's labels write them, the unit kept with its number.
  * @param seconds - The time.
  * @returns The label.
  * @throws {never} Never.
  */
 export function secondsLabel(seconds: number): string {
-  return `${Math.max(0, seconds).toFixed(2)} s`;
+  return secondsText(formatDecimal(Math.max(0, seconds), 2, 2));
 }
 
 /**
@@ -324,20 +327,20 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       if (key.key === 'Escape') end(false, false);
     }, { signal: ends.signal, capture: true });
   };
-  return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
+  return <DirectionRegion dir='ltr' className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
     {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
     <div ref={track} data-testid='video-playback-track' className={cn('relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted', range !== undefined && props.disabled === true && 'opacity-50')} onPointerDown={seekAt}>
       {background}
       {range === undefined ? null : <>
-        <span data-testid='video-playback-before' className='pointer-events-none absolute inset-y-0 left-0 bg-background/70' style={{ width: percent(range.start, duration) }} />
-        <span data-testid='video-playback-after' className='pointer-events-none absolute inset-y-0 right-0 bg-background/70' style={{ width: percent(duration - range.end, duration) }} />
+        <span data-testid='video-playback-before' className='pointer-events-none absolute inset-y-0 inset-s-0 bg-background/70' style={{ width: percent(range.start, duration) }} />
+        <span data-testid='video-playback-after' className='pointer-events-none absolute inset-y-0 inset-e-0 bg-background/70' style={{ width: percent(duration - range.end, duration) }} />
         <span data-testid='video-playback-range' className='pointer-events-none absolute inset-y-0 border border-status-selected' style={{ left: percent(range.start, duration), width: percent(range.end - range.start, duration) }} />
       </>}
       {/* The track clips at its padding edge: the head moves over a layer one pixel narrower, so its 1px line is drawn
           at any time, the end included, and its cap over a layer inset by half the cap, so the cap is drawn whole. */}
       {presentedTime === null ? null : <>
-        <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
-        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ml-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-y-0 inset-s-0 inset-e-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-s border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ms-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
       </>}
       {children}
       {/* The bars sit on the track. Only they take the pointer: Radix moves the nearest thumb to any press on its root
@@ -360,7 +363,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           if (span !== null) onRangeChange(span);
         }} />}
     </div>
-    {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
+    {range === undefined || onRangeChange === undefined ? null : <DirectionRegion dir='interface' data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
         <VideoNumericInput key={`start-${settles.start}`} value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={settling ? -Infinity : 0}
           {...(settling ? {} : { max: fieldSeconds(range.end), exclusiveMax: true })}
@@ -374,12 +377,12 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           onChange={(end) => { if (settling) return; const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }}
           {...(settling ? { onSettle: (value: number | null) => settle('end', value) } : {})} /></label>
       {/* The length closes the fields' row, at their precision (the approved demo). */}
-      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
-    </div>}
-    {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
+      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? <bdi>{secondsText(formatDecimal(fieldSeconds(range.end - range.start)))}</bdi> : label(range.end - range.start)}</span>
+    </DirectionRegion>}
+    {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' dir='auto' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
     {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
         : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}
     </div>}
-  </div>;
+  </DirectionRegion>;
 }

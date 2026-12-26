@@ -111,7 +111,7 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
 
 /** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
 const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
-  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "FIRST-FRAME", "LAST-FRAME", "CROP", "GRID"].includes(prefix))
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT-RESULTS", "VIEW", "FIRST-FRAME", "LAST-FRAME", "CROP", "GRID"].includes(prefix))
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 
@@ -176,6 +176,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.clearSelection": { excluded: REASONS.SCREEN_READER, look: /the round arrow after them in the panel/ },
   "canvas.miniTool.videoUI.timeRange": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.playhead": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.framesPerSecond": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.expandPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.trackingPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.transparentOutput": { described: /keeps the transparent source available for download and downstream tools/ },
@@ -248,6 +249,9 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.proposal.totalAtMost": { described: /up to when it can only be less/ },
   "chat.proposal.totalLeftOut": { described: /as about the figure followed by how many runs have no price/ },
   "canvas.task.cancelFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.panorama.savedView": { excluded: REASONS.ECHO },
+  "canvas.panorama.savedAround": { excluded: REASONS.ECHO },
+  "canvas.panorama.saveFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "credits.spendCap.member": { described: /for the person's own limit the message names its amount and the day it resets/ },
   "credits.spendCap.studio": { described: /for the Studio's total only the day it resets/ },
   "server.spend_cap.member": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -550,6 +554,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.paramField.target": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.paramField.voice": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.promptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.generatePanel.panoramaPromptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.generatePanel.panoramaTextPromptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.generatePanel.sourceRecordingTip": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.refAudioTip": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.referenceAddFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },

@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 
 import { attachmentSection, t } from '@breatic/shared';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import type { ChatAttachedChip } from '@breatic/shared';
 import { keepAcrossUpdate } from '@web/stores/reload-for-update';
@@ -384,7 +385,7 @@ function forget(conversationIds: readonly string[]): void {
  * @param notice - What happened.
  * @returns The sentence, in the user's language.
  */
-export function trayNoticeText(notice: TrayNotice): string {
+export function trayNoticeText(notice: TrayNotice): React.ReactNode {
   switch (notice.key) {
     case 'unavailable':
       return t('chat.composer.attachUnavailable');
@@ -395,11 +396,11 @@ export function trayNoticeText(notice: TrayNotice): string {
     case 'tooLong':
       return t('chat.composer.attachTooLong');
     case 'tooLarge':
-      return t('chat.composer.attachTooLarge', { filename: notice.filename });
+      return withNames(t, 'chat.composer.attachTooLarge', { filename: notice.filename });
     case 'unsupported':
-      return t('chat.composer.attachUnsupported', { filename: notice.filename });
+      return withNames(t, 'chat.composer.attachUnsupported', { filename: notice.filename });
     case 'unsupportedMedia':
-      return t('canvas.upload.unsupportedType', { filename: notice.filename, kind: notice.kind, formats: notice.formats });
+      return withNames(t, 'canvas.upload.unsupportedType', { filename: notice.filename, kind: notice.kind, formats: notice.formats });
   }
 }
 

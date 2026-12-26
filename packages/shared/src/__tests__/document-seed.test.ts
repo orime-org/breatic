@@ -16,7 +16,7 @@ import * as Y from "yjs";
 import {
   documentBodyFragment,
   encodeInitialSpaceContent,
-} from "@shared/document-body.js";
+} from "@shared/index.js";
 
 describe("Space content seeds", () => {
   it.each(["canvas", "timeline"] as const)(
@@ -68,5 +68,13 @@ describe("Space content seeds", () => {
       "blockGroup",
       "blockContainer",
     ]);
+  });
+
+  it("writes no root into a document but its body", () => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, encodeInitialSpaceContent("document"));
+    const body = documentBodyFragment(doc);
+    expect([...doc.share.values()]).toEqual([body]);
+    doc.destroy();
   });
 });

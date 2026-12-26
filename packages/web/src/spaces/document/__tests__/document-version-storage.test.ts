@@ -110,6 +110,15 @@ describe('createDocumentVersionStorage', () => {
     expect(api.get).toHaveBeenCalledWith(scope, 'v1', signal);
   });
 
+  it('hands a snapshot as it was saved, its right-aligned Arabic lines included (inner#2466)', async () => {
+    const line = { type: 'paragraph', attrs: { textAlignment: 'right' }, content: [{ type: 'text', text: 'مقدمة' }] };
+    const content = { type: 'doc', content: [line] };
+    api.get.mockResolvedValueOnce({ version: row, content: structuredClone(content) });
+    const { storage: s } = storage();
+
+    expect(await s.getContent('v1', signal)).toEqual({ ok: true, value: content });
+  });
+
   it('clears a name when the controller passes none', async () => {
     api.rename.mockResolvedValueOnce(undefined);
 

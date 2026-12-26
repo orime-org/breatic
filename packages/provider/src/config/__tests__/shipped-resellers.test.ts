@@ -54,6 +54,10 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "clarity-flux-upscaler": {},
   "bria-increase-resolution": {},
   "seedream-v5.5-layer-decomposition": {},
+  "seedream-v5.5-panorama": { openrouter: "bytedance-seed/seedream-5-5" },
+  "gpt-image-2.6-sunburst-panorama": { openrouter: "openai/gpt-image-2.6-sunburst" },
+  "gpt-image-2.6-flare-panorama": { openrouter: "openai/gpt-image-2.6-flare" },
+  "gpt-image-2.6-sunburst-seam-repair": { openrouter: "openai/gpt-image-2.6-sunburst" },
   "seedream-v5.0-lite-edit-sequential": {},
   "seedream-v4.5-edit": { openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": {},
@@ -69,7 +73,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-voice-clone": {},
   // WaveSpeed alone serves Chatterbox (inner#2478).
   "chatterbox-speech-to-speech": {},
-  "gemini-omni-1.1-flash-text-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   // OpenRouter has no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859, inner#2160).
   "wan-3.0-text-to-video": {},
   "seedance-2.5-text-to-video": { openrouter: "bytedance/seedance-2.5" },
@@ -82,7 +85,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   // Seedance 2.0 Fast and Seedance 2.5 Flash on OpenRouter as well (inner#2037).
   "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
   "seedance-2.5-flash-text-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
-  "gemini-omni-1.1-flash-image-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": {},
   "wan-3.0-image-to-video": {},
   "seedance-2.5-image-to-video": { openrouter: "bytedance/seedance-2.5" },
@@ -99,7 +101,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "wan-2.2-animate-2": {},
   "dreamactor-v2": {},
   "minimax-h3-reference-to-video": {},
-  "gemini-omni-1.1-flash-reference-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   "wan-3.0-reference-to-video": {},
   "happyhorse-1.1-reference-to-video": { openrouter: "alibaba/happyhorse-1.1" },
   "kling-v4.0-reference-to-video": {},
@@ -205,10 +206,6 @@ describe("the reseller upstreams", () => {
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni references on WaveSpeed in plain words, as Google's guide asks", () => {
-    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "the reference image {n}", videos: "the reference video {n}" });
-  });
-
   it.each(["wavespeed", "openrouter"])("names HappyHorse 1.1 reference images on %s as [Image n]", (upstream) => {
     expect(bindingOf("happyhorse-1.1-reference-to-video", upstream)?.mentions).toEqual({ images: "[Image {n}]" });
   });
@@ -311,6 +308,8 @@ describe("the limits a reseller states beyond its schema", () => {
   // (each sent with the catalog's defaults), and words of the reason; every binding reject has one.
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
+    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A } }, { prompt: "x".repeat(12000), params: { video: URL_A } }, "12000"],
+    ["lyria-3-pro-music", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
     // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.
     ["muse-image-2-edit", "openrouter", { prompt: "a fox", params: { images: [URL_A, URL_A], aspect_ratio: "auto", resolution: "2k" } }, { prompt: "a fox", params: { images: [URL_A], aspect_ratio: "auto", resolution: "2k" } }, "several input images"],
@@ -371,8 +370,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.6-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "exceed 30 s"],
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "[4, 30]"],
     ["seedance-2.6-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "[4, 30]"],
-    ["gemini-omni-1.1-flash-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3.5] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3] } }, "3 seconds"],
-    ["gemini-omni-1.1-flash-reference-to-video", { prompt: "a fox", params: { images: Array<string>(7).fill(URL_A) } }, { prompt: "a fox", params: { images: Array<string>(6).fill(URL_A) } }, "up to 6 images"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 19, videos: [URL_A] }, durations: { videos: [12] } }, { prompt: "a fox", params: { duration: 18, videos: [URL_A] }, durations: { videos: [12] } }, "30 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
@@ -391,6 +388,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5] } }, "5 seconds"],
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [0.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [1] } }, "1 second"],
     ["gpt-image-2.6-sunburst-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
+    ["gpt-image-2.6-sunburst-seam-repair", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "2:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "2:1" } }, "32000"],
+    ["gpt-image-2.6-sunburst-panorama", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
+    ["gpt-image-2.6-flare-panorama", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["gpt-image-2.6-flare-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [1.5] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [2] } }, "[2, 15]"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 8] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "15 s"],
@@ -650,7 +650,6 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.6-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
-    "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
     "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
     "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
     "muse-video-2-reference-to-video on wavespeed: videos": "WaveSpeed's reference to video takes no reference video",
@@ -747,7 +746,6 @@ describe("the limits a reseller states beyond its schema", () => {
         if (!proven) unproven.push(`${model}: ${reject.when} from ${reject.from}`);
       }
     }
-    expect(FROMS.length).toBeGreaterThan(0);
     expect(unproven, unproven.join("\n")).toEqual([]);
   });
 

@@ -241,6 +241,32 @@ describe("CHROMIUM_ARGS", () => {
   });
 });
 
+describe("the fonts a new composition is written with", () => {
+  // Without a family of their own, Thai, Arabic, Turkish and Ukrainian letters fall to a system font and the package check refuses the page (inner#2466).
+  it("starts from a stage that lists every sans family, and says which one Thai, Arabic, Turkish and Ukrainian text needs", { timeout: REPORT_WITHIN_MS + 5_000 }, async () => {
+    const keep = `#!/bin/sh\ncp index.html "${join(dir, "seen-index.html")}"\ncp AGENTS.md "${join(dir, "seen-agents.md")}"\nexit 0\n`;
+    await runAndReport(await image(await serveFakeCdp("socket_closes"), keep));
+
+    const stage = /#main\s*\{[^}]*font-family:([^;}]*)/.exec(await readFile(join(dir, "seen-index.html"), "utf8"))?.[1] ?? "";
+    const listed = [...stage.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    expect(listed.filter((family) => family !== "Inter")).toEqual([
+      "Noto Sans SC", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", "Noto Sans Arabic",
+    ]);
+    // The only family with the Ukrainian letters; behind the first, so the other languages keep the glyphs they have.
+    expect.soft(listed.indexOf("Inter")).toBeGreaterThan(0);
+
+    const agents = (await readFile(join(dir, "seen-agents.md"), "utf8")).replace(/\s+/g, " ");
+    const allowed = /Text uses only the font families ([^.]*)\./.exec(agents)?.[1] ?? "";
+    for (const family of ["Noto Sans Thai", "Noto Sans Arabic"]) expect(allowed).toContain(`"${family}"`);
+    // What each is for, beside the lines on Japanese, Traditional Chinese and Korean.
+    expect(agents).toMatch(/\bThai text\b[^.]*"Noto Sans Thai"/);
+    expect(agents).toMatch(/\bArabic text\b[^.]*"Noto Sans Arabic"/);
+    expect(agents).toMatch(/\bUkrainian text\b[^.;,]*"Inter"/);
+    // No other family stands between the word and its own.
+    expect(agents).toMatch(/\bTurkish\b[^.;,"]*"Inter"/);
+  });
+});
+
 describe("a modification", () => {
   const BASE = "<!doctype html>\n<html>\n<head><title>base</title></head>\n<body>\n<div id=\"main\" data-composition-id=\"main\" data-start=\"0\" data-duration=\"4\" data-width=\"1920\" data-height=\"1080\"><p>Logo</p></div>\n</body>\n</html>\n";
   const BASE_URL = "http://r2.local/web-animation/p/base/index.html";

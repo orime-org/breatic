@@ -28,7 +28,11 @@
 # (HappyWan's Prime) names it in `model_by`: the switch param and, for each value
 # that changes the model, the gateway's model id; each binding's `model_id_by`
 # names its upstream's model for exactly those values, in place of `model_id`.
-# The switch param itself is sent to no upstream. `mentions` is
+# The switch param itself is sent to no upstream; a switch on `"*"`, any value there is, is material of the run and is
+# sent. `gateway_model` is the gateway's id for a catalog model that runs one of its models under an id of our own.
+# `followed_by` is a second call a run makes on another model once `param` is filled: the first call's picture is its
+# `images`, `params` go as they are and `values` give it each of the run's own params; an upstream takes the run only
+# when it takes both calls, and its estimate is both. `mentions` is
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
 # `pricing` is the upstream's contract: base_price in millionths of a USD, a
 # JSONata formula (empty means base_price per call), discount_rate the percentage
@@ -239,8 +243,8 @@ models:
           aperture: "*"
         pricing:
           kind: formula
-          base_price: 50000
-          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 60000 : resolution = "4k" ? 120000 : resolution = "8k" ? 350000 : base_price) + (enable_web_search ? 15000 : 0) + (enable_image_search ? 15000 : 0)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 2
@@ -803,10 +807,10 @@ models:
             field: resolution
           output_format:
             field: output_format
-        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/text-to-image).
+        # WaveSpeed charges $0.01 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/text-to-image).
         pricing:
           kind: formula
-          base_price: 12000
+          base_price: 10000
           formula: ""
           discount_rate: 100
       - upstream: openrouter
@@ -881,10 +885,10 @@ models:
           style_images: "*"
         mentions:
           images: "@Image{n}"
-        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/edit).
+        # WaveSpeed charges $0.01 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/edit).
         pricing:
           kind: formula
-          base_price: 12000
+          base_price: 10000
           formula: ""
           discount_rate: 100
       - upstream: openrouter
@@ -967,8 +971,8 @@ models:
           images: image {n}
         pricing:
           kind: formula
-          base_price: 50000
-          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + 5000 * $count(images) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 60000 : resolution = "4k" ? 120000 : resolution = "8k" ? 350000 : base_price) + 2000 * $count(images) + (enable_web_search ? 15000 : 0) + (enable_image_search ? 15000 : 0)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 2
@@ -1467,4 +1471,254 @@ models:
           kind: formula
           base_price: 20000
           formula: '{"total_price": (resolution = "2k" ? 35000 : base_price) + 8000 * $count(input_references)}'
+          discount_rate: 100
+  seedream-v5.5-panorama:
+    gateway_model: seedream-v5.5-text-to-image
+    model_by:
+      param: images
+      values:
+        "*": seedream-v5.5-edit
+    # The edge behind the camera breaks more often with a reference image, so a run with one is drawn, turned half way
+    # round and its middle repainted (inner#1696).
+    followed_by:
+      param: images
+      model: gpt-image-2.6-sunburst-seam-repair
+      params: { aspect_ratio: "2:1", quality: low, complexity: low, background_mode: opaque }
+      values:
+        resolution: { 1k: 1k, 1.5k: 2k, 2k: 2k }
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedream-v5.5
+        model_id_by: { "*": bytedance/seedream-v5.5/edit }
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          images:
+            field: images
+          resolution:
+            field: resolution
+          transparency:
+            field: background
+            values:
+              "false": opaque
+        mentions:
+          images: image {n}
+        pricing:
+          kind: formula
+          base_price: 20000
+          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
+          discount_rate: 95
+      - upstream: openrouter
+        weight: 2
+        model_id: bytedance-seed/seedream-5-5
+        model_id_by: { "*": bytedance-seed/seedream-5-5 }
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+            values:
+              1k: 1K
+              1.5k: 1.5K
+              2k: 2K
+          transparency:
+            field: background
+            values:
+              "false": opaque
+        mentions:
+          images: image {n}
+        fixed:
+          # WaveSpeed's default.
+          output_format: png
+        # OpenRouter's output_image price and its high_resolution one, taken as 2K's as WaveSpeed prices 2K alone
+        # higher, and its input_image price for each reference (images/models/bytedance-seed/seedream-5-5/endpoints); to be measured (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 20000
+          formula: '{"total_price": (resolution = "2k" ? 35000 : base_price) + 8000 * $count(input_references)}'
+          discount_rate: 100
+  gpt-image-2.6-sunburst-panorama:
+    gateway_model: gpt-image-2.6-sunburst-text-to-image
+    rejects:
+      - when: $length(prompt) > 32000
+        limit: { field: prompt, measure: characters, max: 32000 }
+        reason: 'OpenAI GPT Image prompt: "The maximum length is 32000 characters"'
+        source: https://developers.openai.com/api/reference/resources/images/methods/generate.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: openai/gpt-image-2.6-sunburst/text-to-image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          quality:
+            field: quality
+          resolution:
+            field: resolution
+          complexity:
+            field: complexity
+          background_mode:
+            field: background
+        # WaveSpeed's price per image by quality and resolution before its 10% discount
+        # (https://wavespeed.ai/models/openai/gpt-image-2.6-sunburst/text-to-image/llms.txt).
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": ($t := {"low": {"1k": 30000, "2k": 60000, "4k": 100000}, "medium": {"1k": 50000, "2k": 100000, "4k": 180000}, "high": {"1k": 60000, "2k": 120000, "4k": 210000}, "xhigh": {"1k": 110000, "2k": 210000, "4k": 380000}, "max": {"1k": 250000, "2k": 470000, "4k": 850000}}; $lookup($lookup($t, quality), resolution))}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: openai/gpt-image-2.6-sunburst
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          quality:
+            field: quality
+          complexity:
+            field: provider.options.openai.complexity
+          background_mode:
+            field: background
+        drops:
+          resolution:
+            values: ["1k"]
+            equivalent: "OpenRouter's image API takes an aspect ratio and no size; OpenAI draws at 1024 pixels on the short side (developers.openai.com/api/docs/guides/image-generation, recommended sizes), which is 1K"
+        # OpenRouter bills OpenAI's token prices (images/models/openai/gpt-image-2.6-sunburst/endpoints); the per-image figures
+        # are OpenAI's own as WaveSpeed lists them before its discount, since OpenAI states its tokens per image only in a calculator.
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": ($t := {"low": {"1k": 30000, "2k": 60000, "4k": 100000}, "medium": {"1k": 50000, "2k": 100000, "4k": 180000}, "high": {"1k": 60000, "2k": 120000, "4k": 210000}, "xhigh": {"1k": 110000, "2k": 210000, "4k": 380000}, "max": {"1k": 250000, "2k": 470000, "4k": 850000}}; $lookup($lookup($t, quality), resolution))}'
+          discount_rate: 100
+  gpt-image-2.6-flare-panorama:
+    gateway_model: gpt-image-2.6-flare-text-to-image
+    rejects:
+      - when: $length(prompt) > 32000
+        limit: { field: prompt, measure: characters, max: 32000 }
+        reason: 'OpenAI GPT Image prompt: "The maximum length is 32000 characters"'
+        source: https://developers.openai.com/api/reference/resources/images/methods/generate.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: openai/gpt-image-2.6-flare/text-to-image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          quality:
+            field: quality
+          resolution:
+            field: resolution
+          complexity:
+            field: complexity
+          background_mode:
+            field: background
+        # WaveSpeed's price per image by quality and resolution before its 10% discount
+        # (https://wavespeed.ai/models/openai/gpt-image-2.6-flare/text-to-image/llms.txt).
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": ($t := {"low": {"1k": 30000, "2k": 60000, "4k": 100000}, "medium": {"1k": 50000, "2k": 100000, "4k": 180000}, "high": {"1k": 60000, "2k": 120000, "4k": 210000}, "xhigh": {"1k": 110000, "2k": 210000, "4k": 380000}, "max": {"1k": 250000, "2k": 470000, "4k": 850000}}; $lookup($lookup($t, quality), resolution))}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: openai/gpt-image-2.6-flare
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          quality:
+            field: quality
+          complexity:
+            field: provider.options.openai.complexity
+          background_mode:
+            field: background
+        drops:
+          resolution:
+            values: ["1k"]
+            equivalent: "OpenRouter's image API takes an aspect ratio and no size; OpenAI draws at 1024 pixels on the short side (developers.openai.com/api/docs/guides/image-generation, recommended sizes), which is 1K"
+        # OpenRouter bills OpenAI's token prices (images/models/openai/gpt-image-2.6-flare/endpoints); the per-image figures
+        # are OpenAI's own as WaveSpeed lists them before its discount, since OpenAI states its tokens per image only in a calculator.
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": ($t := {"low": {"1k": 30000, "2k": 60000, "4k": 100000}, "medium": {"1k": 50000, "2k": 100000, "4k": 180000}, "high": {"1k": 60000, "2k": 120000, "4k": 210000}, "xhigh": {"1k": 110000, "2k": 210000, "4k": 380000}, "max": {"1k": 250000, "2k": 470000, "4k": 850000}}; $lookup($lookup($t, quality), resolution))}'
+          discount_rate: 100
+  gpt-image-2.6-sunburst-seam-repair:
+    gateway_model: gpt-image-2.6-sunburst-edit
+    rejects:
+      - when: $length(prompt) > 32000
+        limit: { field: prompt, measure: characters, max: 32000 }
+        reason: 'OpenAI GPT Image prompt: "The maximum length is 32000 characters"'
+        source: https://developers.openai.com/api/reference/resources/images/methods/edit.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: openai/gpt-image-2.6-sunburst/edit
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          images:
+            field: images
+          quality:
+            field: quality
+          resolution:
+            field: resolution
+          complexity:
+            field: complexity
+          background_mode:
+            field: background
+        mentions:
+          images: image {n}
+        # WaveSpeed's price per image by quality and resolution before its 10% discount, each input image past the first adding $0.015
+        # (https://wavespeed.ai/models/openai/gpt-image-2.6-sunburst/edit/llms.txt).
+        pricing:
+          kind: formula
+          base_price: 65000
+          formula: '{"total_price": ($t := {"low": {"1k": 45000, "2k": 75000, "4k": 115000}, "medium": {"1k": 65000, "2k": 115000, "4k": 195000}, "high": {"1k": 75000, "2k": 135000, "4k": 225000}, "xhigh": {"1k": 125000, "2k": 225000, "4k": 395000}, "max": {"1k": 265000, "2k": 485000, "4k": 865000}}; $lookup($lookup($t, quality), resolution) + ($count(images) - 1) * 15000)}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: openai/gpt-image-2.6-sunburst
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          quality:
+            field: quality
+          complexity:
+            field: provider.options.openai.complexity
+          background_mode:
+            field: background
+        drops:
+          resolution:
+            values: ["1k"]
+            equivalent: "OpenRouter's image API takes an aspect ratio and no size; OpenAI draws at 1024 pixels on the short side (developers.openai.com/api/docs/guides/image-generation, recommended sizes), which is 1K"
+        mentions:
+          images: image {n}
+        # OpenRouter bills OpenAI's token prices (images/models/openai/gpt-image-2.6-sunburst/endpoints); the per-image figures
+        # are OpenAI's own as WaveSpeed lists them before its discount, since OpenAI states its tokens per image only in a calculator.
+        pricing:
+          kind: formula
+          base_price: 65000
+          formula: '{"total_price": ($t := {"low": {"1k": 45000, "2k": 75000, "4k": 115000}, "medium": {"1k": 65000, "2k": 115000, "4k": 195000}, "high": {"1k": 75000, "2k": 135000, "4k": 225000}, "xhigh": {"1k": 125000, "2k": 225000, "4k": 395000}, "max": {"1k": 265000, "2k": 485000, "4k": 865000}}; $lookup($lookup($t, quality), resolution) + ($count(input_references) - 1) * 15000)}'
           discount_rate: 100

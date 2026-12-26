@@ -30,6 +30,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 import * as Y from 'yjs';
 import type { CanvasNodeFields } from '@breatic/shared';
@@ -45,6 +46,7 @@ import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context'
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { TextNode } from '@web/spaces/canvas/nodes/TextNode';
 import { TEXT_BODY_BOX } from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { ownDirection } from '@web/test-utils/own-direction';
 import type { TextNodeView } from '@web/data/yjs/node-view';
 
 vi.mock('sonner', () => ({
@@ -698,5 +700,36 @@ describe('TextNode', () => {
       expect(toast.warning).toHaveBeenCalledTimes(1);
     });
 
+  });
+});
+
+/** Each paragraph reads in the direction of its own words, and the shared body never hears of it (inner#2466). */
+describe('TextNode — the direction of its words', () => {
+  const ARABIC = 'مشهد في الميناء';
+  const ENGLISH = 'Scene two, the dock.';
+
+  beforeEach(() => {
+    _resetForTests();
+  });
+
+  it('follows each paragraph while it is read', () => {
+    seedNode(`${ARABIC}\n${ENGLISH}`);
+    renderNode();
+    const shown = screen.getByTestId('text-node-body');
+    for (const line of [ARABIC, ENGLISH]) expect(ownDirection(shown, line)).toEqual({ dir: 'auto', from: line });
+  });
+
+  it('follows each paragraph while it is written, and stores the words alone', () => {
+    seedNode(ARABIC);
+    renderNode();
+    enterByDoubleClick();
+    const box = editor() as HTMLElement & { editor: Editor };
+    act(() => {
+      box.editor.commands.focus('end');
+      box.editor.view.someProp('handleKeyDown', (press) => press(box.editor.view, new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+      box.editor.view.dispatch(box.editor.state.tr.insertText(ENGLISH));
+    });
+    for (const line of [ARABIC, ENGLISH]) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
+    expect(body().toString()).toBe(`<paragraph>${ARABIC}</paragraph><paragraph>${ENGLISH}</paragraph>`);
   });
 });

@@ -17,7 +17,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CanvasProposal, GenerationTemplate, ModelCatalog, ProposalNode } from '@breatic/shared';
-import { setLocaleMessages, t, templateGuideNode } from '@breatic/shared';
+import { setLocale, setLocaleMessages, t, templateGuideNode } from '@breatic/shared';
 import en from '@locales/en.json';
 
 import { formatCredits } from '@breatic/shared';
@@ -31,6 +31,7 @@ import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { PANEL_EDITOR_PARAM } from '@breatic/shared';
+import { expectOnNeighboursSide, pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 
 const listModels = vi.fn();
@@ -318,6 +319,25 @@ describe('a flow that is more than one thing', () => {
     expect(heads).toEqual(['Your copy', 'Your subtitle']);
   });
 
+  it('starts a node\'s name on the side of the card, whatever language it is in (inner#2466)', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({ ...COPY, nodes: [{ ...(COPY.nodes[0] as ProposalNode), name: 'نص الإعلان' }] });
+
+    expectOnNeighboursSide(screen.getByTestId('proposal-card'), 'نص الإعلان');
+  });
+
+  it.each([
+    ['its heading', PAIR.rationale],
+    ['a chip\'s node', 'Your product photo'],
+    ['the note beside the model', PAIR.modelNote!],
+  ])('starts %s on the side of the card, whatever language it is in (inner#2466)', async (_what, words) => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await screen.findByText('Some Model');
+
+    expectOnNeighboursSide(screen.getByTestId('proposal-card'), words);
+  });
+
   it('draws nothing about a model the catalog does not carry', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard({
@@ -359,6 +379,20 @@ describe('a flow that is more than one thing', () => {
     expect(group?.textContent).toContain('On white');
   });
 
+  it.each(['en', 'ar'])('heads a to-do two nodes share with both names, each in one piece in Arabic (%s, inner#2466)', (locale) => {
+    setLocale(locale);
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...PAIR,
+      nodes: [...PAIR.nodes, { ...PAIR.nodes[1]!, name: '45 degrees' }],
+      edges: [...PAIR.edges, { fromIndex: 0, toIndex: 2 }],
+    });
+
+    const heading = screen.getAllByTestId('proposal-todo-group')[0]!.firstElementChild!;
+    if (locale === 'en') expect(heading.textContent).toBe('On white · 45 degrees');
+    else expect(pulledApart(heading, ['On white', '45 degrees'])).toEqual([]);
+  });
+
   it('stacks the chips of one layer, the way the demo draws them', () => {
     // Three takes of one thing stand under each other, so the eye reads them
     // as three of a kind rather than as a chain running left to right.
@@ -374,8 +408,7 @@ describe('a flow that is more than one thing', () => {
       edges: [{ fromIndex: 0, toIndex: 1 }, { fromIndex: 0, toIndex: 2 }, { fromIndex: 0, toIndex: 3 }],
     });
 
-    const chip = screen.getByText('Overhead');
-    const layer = chip.parentElement;
+    const layer = screen.getByText('Overhead').closest('[data-testid="proposal-chip"]')!.parentElement;
     expect(layer?.className).toContain('flex-col');
   });
 
@@ -1223,6 +1256,9 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
     ]);
     expect(rows).toEqual([['old-style.png', '@Cat']]);
+    // On an Arabic page a bare `@` before a Latin name is drawn behind it, so the two stand apart together (inner#2466).
+    const after = screen.getByTestId('proposal-change-new');
+    expect([after, ...after.querySelectorAll('*')].filter((one) => one.matches('bdi, [dir]')).map((one) => one.textContent)).toContain('@Cat');
   });
 
   it('diffs the words against the mode the node switches to', () => {

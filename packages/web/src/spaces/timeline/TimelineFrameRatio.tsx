@@ -37,7 +37,7 @@ function labelOf(preset: TimelineFramePreset): React.JSX.Element {
   const { width, height } = TIMELINE_FRAME_PRESETS[preset];
   // The space between the parts is its own text node: an accessible name trims each element's text, so a space inside a
   // span would be lost and the option would no longer be named "9:16 · 1080×1920".
-  return <><span className='inline-block min-w-[4ch]'>{preset}</span>{' '}<span className='text-muted-foreground tabular-nums'>{`· ${width}×${height}`}</span></>;
+  return <><span className='inline-block min-w-[4ch]'>{preset}</span>{' '}<span className='text-muted-foreground tabular-nums'>· <bdi>{`${width}×${height}`}</bdi></span></>;
 }
 
 /**
@@ -66,10 +66,10 @@ export const TimelineFrameRatio = React.memo(function TimelineFrameRatio({ width
   // The icon form hides the trigger's own chevron (its last child), so the control is a square like the icon-only Play.
   const trigger = form === 'icon'
     ? <SelectTrigger data-testid='timeline-frame-ratio' aria-label={name} className='h-[var(--btn-inline)] w-[var(--btn-inline)] shrink-0 justify-center px-0 [&>svg:last-child]:hidden'><Ratio className='size-4' /></SelectTrigger>
-    : <SelectTrigger data-testid='timeline-frame-ratio' className='h-[var(--btn-inline)] w-auto shrink-0 gap-2 text-xs tabular-nums data-[placeholder]:text-muted-foreground'><SelectValue placeholder={`${width}×${height}`}>{shown}</SelectValue></SelectTrigger>;
+    : <SelectTrigger data-testid='timeline-frame-ratio' className='h-[var(--btn-inline)] w-auto shrink-0 gap-2 text-xs tabular-nums data-[placeholder]:text-muted-foreground'><SelectValue placeholder={<bdi>{`${width}×${height}`}</bdi>}>{shown}</SelectValue></SelectTrigger>;
   return <Select value={current ?? ''} onValueChange={choose} disabled={readOnly}>
     {/* The tooltip sits on a wrapper so a disabled control still names itself on hover. */}
-    {form === 'icon' ? <Tooltip><TooltipTrigger asChild><span className='inline-flex shrink-0'>{trigger}</span></TooltipTrigger><TooltipContent>{name}</TooltipContent></Tooltip> : trigger}
+    {form === 'icon' ? <Tooltip><TooltipTrigger asChild><span className='inline-flex shrink-0'>{trigger}</span></TooltipTrigger><TooltipContent>{t('timeline.frameRatio')} · <bdi>{current ?? `${width}×${height}`}</bdi></TooltipContent></Tooltip> : trigger}
     <SelectContent>{TIMELINE_FRAME_PRESET_KEYS.map((preset) => <SelectItem key={preset} value={preset}>{labelOf(preset)}</SelectItem>)}</SelectContent>
   </Select>;
 });

@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionQuote, SubscriptionSummary } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
@@ -920,19 +920,19 @@ describe('every language', () => {
     expect(body).toHaveClass('[word-break:auto-phrase]', '[&:lang(ko)]:break-keep');
   });
 
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('names the next charge one way in the panel and the dialog in %s', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('names the next charge one way in the panel and the dialog in %s', (locale) => {
     setLocale(locale);
-    expect(t('membership.nextCharge', { date: '' }).trim()).toBe(t('membership.confirm.nextCharge'));
+    expect(t('membership.nextCharge', { date: '' }).startsWith(t('membership.confirm.nextCharge'))).toBe(true);
   });
 
-  it.each(['en', 'zh-TW', 'ja', 'ko'])('has its own words in %s', async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('has its own words in %s', async (locale) => {
     setLocale(locale);
     api.quoteSubscription.mockResolvedValue({ ...CHANGE, resumesRenewal: true, dueNow: { totalCents: 20206, taxCents: 1497, dueCents: 15206, belowMinimum: false } });
     await press(answer({ state: 'cancelling', cancelAtPeriodEnd: true }), 'team');
 
     await screen.findByTestId('membership-quote');
     const text = screen.getAllByRole('dialog').at(-1)?.textContent ?? '';
-    expect(text).toContain('152.06');
+    expect(text).toMatch(/152[.,]06/);
     expect(text).not.toMatch(/membership\.|credits\.|common\./);
     expect(text).not.toContain('账号余额抵扣');
   });

@@ -18,8 +18,9 @@ import {
   setLocaleMessages,
   tInEveryLocale,
 } from "@shared/i18n/index.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
-const OTHERS = ["zh-CN", "zh-TW", "ja", "ko"] as const;
+const OTHERS = INTERFACE_LOCALE_CODES.filter((code) => code !== "en");
 
 /**
  * Parse a shipped locale catalog from the repository root.
@@ -53,7 +54,7 @@ afterEach(() => {
 });
 
 describe("every-locale messages", () => {
-  it("formats the key in all five languages, the active one first, with only English as a full catalog", () => {
+  it("formats the key in every interface language, the active one first, with only English as a full catalog", () => {
     setLocale("ja");
     const wordings = tInEveryLocale("canvas.promptMark.reference", { label: "X" });
     const expected = ["en", ...OTHERS].map((locale) => referenceOf(catalog(locale)).replace("{label}", "X"));

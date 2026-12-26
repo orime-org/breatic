@@ -17,6 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Browser, type Page } from 'playwright/test';
 import { test, stateFile } from '../helpers/slot';
 
@@ -1194,9 +1195,11 @@ test('A17: a row and a column added at once leave one placeholder, and typing on
     await expect.poll(() => grids(second.p)).toEqual(shown);
     await expect(first.p.locator(`${EDITOR} [data-doc-table-missing]`)).toHaveCount(1);
 
-    await clickAndSettle(first.p, cell(first.p, 'a1'));
+    // By place: a peer's caret may stand in the cell, and its name tag is part
+    // of the cell's text.
+    await clickAndSettle(first.p, first.p.locator(`${EDITOR} td`).nth(0));
     await first.p.keyboard.press('End');
-    await clickAndSettle(second.p, cell(second.p, 'b2'));
+    await clickAndSettle(second.p, second.p.locator(`${EDITOR} td`).nth(4));
     await second.p.keyboard.press('End');
     for (let round = 0; round < 3; round += 1) {
       first.hold(true);
@@ -1645,7 +1648,7 @@ for (const theme of ['light', 'dark']) {
         await peer.close();
       }
       await resizeDocumentColumn(page, target, 80);
-      for (const code of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+      for (const code of INTERFACE_LOCALE_CODES) {
         await page.getByTestId('lang-trigger').click();
         await page.getByTestId(`lang-option-${code}`).click();
         await expect(page.getByTestId('lang-popover')).toHaveCount(0);

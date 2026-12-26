@@ -28,6 +28,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { creditLedgerKey } from '@web/features/credits/account-reads';
+import { valuesLine } from '@web/lib/values-line';
 
 /** Whose spending, and which studios there are to narrow to. */
 interface LedgerSectionProps {
@@ -125,7 +126,7 @@ export function LedgerSection({
               <h3 className='text-sm font-semibold'>
                 {t('credits.allSpending')}
               </h3>
-              <div className='ml-auto'>
+              <div className='ms-auto'>
                 <Select value={studioId} onValueChange={setStudioId}>
                   <SelectTrigger
                     className='h-7 w-auto gap-2 text-sm'
@@ -137,16 +138,14 @@ export function LedgerSection({
                     <SelectItem value={ALL_STUDIOS}>
                       {t('credits.allStudios')}
                     </SelectItem>
-                    {overview.studios.map((studio) => (
-                      <SelectItem key={studio.studioId} value={studio.studioId}>
-                        {studio.studioName === ''
-                          ? t('credits.deletedStudio')
-                          : studio.studioName}
-                        {studio.deleted
-                          ? ` · ${t('credits.deletedBadge')}`
-                          : ''}
-                      </SelectItem>
-                    ))}
+                    {overview.studios.map((studio) => {
+                      const name = studio.studioName === '' ? t('credits.deletedStudio') : studio.studioName;
+                      return (
+                        <SelectItem key={studio.studioId} value={studio.studioId} textValue={name}>
+                          {valuesLine([name, studio.deleted ? t('credits.deletedBadge') : undefined])}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -159,7 +158,7 @@ export function LedgerSection({
             <SectionEmpty message={t('credits.ledgerEmpty')} />
           ) : (
             <>
-              <table className='w-full border-collapse text-left text-sm'>
+              <table className='w-full border-collapse text-start text-sm'>
                 <TableHead columns={columns} />
                 <tbody>
                   {paging.rows.map((row) => (
@@ -201,9 +200,9 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
       <td className='py-2.25 text-muted-foreground'>
         {formatLocalDay(row.createdAt)}
       </td>
-      <td className='py-2.25'>{row.actorName ?? '—'}</td>
+      <td className='py-2.25'><bdi>{row.actorName ?? '—'}</bdi></td>
       <td className='py-2.25 text-muted-foreground'>
-        {row.studioName ?? '—'}
+        <bdi>{row.studioName ?? '—'}</bdi>
       </td>
       {/* A repayment has no project and no model. Naming what it is fills
           those two columns with the answer rather than with a dash. */}
@@ -214,7 +213,7 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
       ) : (
         <>
           <td className='py-2.25 text-muted-foreground'>
-            {row.projectName ?? '—'}
+            <bdi>{row.projectName ?? '—'}</bdi>
           </td>
           <td className='py-2.25 text-muted-foreground'>{row.model ?? '—'}</td>
         </>
@@ -223,9 +222,9 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
           a line that drew on none it is what the run would have cost and
           nothing moved, which the number alone cannot say — so that line
           carries the word. */}
-      <td className='py-2.25 text-right tabular-nums'>
+      <td className='py-2.25 text-end tabular-nums'>
         {row.kind === 'unbilled' ? (
-          <Badge variant='secondary' className='mr-2 align-middle'>
+          <Badge variant='secondary' className='me-2 align-middle'>
             {t('credits.eventUnbilled')}
           </Badge>
         ) : null}

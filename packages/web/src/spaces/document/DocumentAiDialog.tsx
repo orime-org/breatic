@@ -45,6 +45,7 @@ import * as Y from 'yjs';
 
 import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { Button } from '@web/components/ui/button';
 import { WaitingDot } from '@web/components/WaitingDot';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -95,6 +96,8 @@ import { mediaUrlsOf, ourMediaPrefix, ourMediaPrefixReady, withMediaUrls } from 
 import { inPlaceOf } from '@web/spaces/document/document-preview-styles';
 import { frameStaticTable } from '@web/spaces/document/document-table-nodes';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import { valuesLine } from '@web/lib/values-line';
 
 /** How often, at most, the preview parses the result while it streams. */
 const PREVIEW_THROTTLE_MS = 80;
@@ -171,7 +174,7 @@ function titleOf(command: AiCommand, t: (key: string) => string): string {
     case 'custom':
       return t('spaces.document.ai.customTitle');
     case 'translate': {
-      return `${t('spaces.document.commands.ai_translate')} · ${langFor(command.language).nativeName}`;
+      return valuesLine([t('spaces.document.commands.ai_translate'), langFor(command.language).nativeName]);
     }
     case 'tone':
       return `${t('spaces.document.commands.ai_tone')} · ${t(TONE_LABEL_KEYS[command.style])}`;
@@ -349,7 +352,7 @@ export function DocumentAiDialog({ editor, viewport, children }: DocumentAiDialo
         base: { project_id: projectId, selection: sent, document: aiContextOf(editor, config.contextMaxChars) },
         revealCharsPerSecond: config.revealCharsPerSecond,
         insertBlockId: captured.insertId,
-        frozen: bar === null ? null : { x: bar.left, y: bar.bottom },
+        frozen: bar === null ? null : { x: runsRightToLeft(view.dom) ? bar.right : bar.left, y: bar.bottom },
       };
       openedRef.current = next;
       setOpened(next);
@@ -440,18 +443,19 @@ function anchorBox(editor: ViewedEditor, opened: Opened): DOMRect | null {
   const view = viewOf(editor);
   if (view === null) return null;
   // The panel lines up with the text column, under the line it follows.
-  const left = view.dom.getBoundingClientRect().left;
+  const column = view.dom.getBoundingClientRect();
+  const start = runsRightToLeft(view.dom) ? column.right : column.left;
   const last = aiCoverIn(view.state)?.to;
   if (last !== undefined) {
     // The line of the last selected character: a range ending at the start of
     // a line would otherwise measure the line after it.
     const line = view.coordsAtPos(last, -1);
-    return new DOMRect(left, line.top, 0, line.bottom - line.top);
+    return new DOMRect(start, line.top, 0, line.bottom - line.top);
   }
   const block = view.dom.querySelector(`[data-id="${CSS.escape(opened.insertBlockId)}"]`);
   if (block === null) return null;
   const box = block.getBoundingClientRect();
-  return new DOMRect(left, box.top, 0, box.height);
+  return new DOMRect(start, box.top, 0, box.height);
 }
 
 /**
@@ -638,10 +642,10 @@ function AiPanel({
           !isPositioned && 'invisible',
         )}
       >
-        <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-1.5'>
+        <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 ps-3 pe-1.5'>
           <span id='doc-ai-title' data-testid='doc-ai-title' className='flex min-w-0 items-center gap-1.5 text-sm font-medium'>
             <Sparkles className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-            <span className='truncate'>{title}</span>
+            <span dir='auto' className='truncate'>{title}</span>
           </span>
           <Button
             variant='ghost'
@@ -682,8 +686,8 @@ function AiPanel({
                   size='sm'
                   data-testid={buttons.stop ? 'doc-ai-stop' : 'doc-ai-retry'}
                   icon={buttons.stop
-                    ? <Square className='mr-1.5 h-3.5 w-3.5' />
-                    : <RotateCcw className='mr-1.5 h-3.5 w-3.5' />}
+                    ? <Square className='me-1.5 h-3.5 w-3.5' />
+                    : <RotateCcw className='me-1.5 h-3.5 w-3.5' />}
                   onPointerDown={() => {
                     pressedAsStop.current = buttons.stop;
                   }}
@@ -887,15 +891,15 @@ function Composer({
  */
 function InstructionLine({ text }: { text: string }): React.JSX.Element {
   const t = useTranslation();
-  const line = t('spaces.document.ai.instruction', { text });
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div data-testid='doc-ai-instruction' className='shrink-0 truncate border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
-          {line}
+        {/* The label keeps its spaces and its width; the instruction gives way. */}
+        <div data-testid='doc-ai-instruction' className='flex shrink-0 whitespace-pre border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
+          {renderSlottedText(t('spaces.document.ai.instruction', { text: slotMarker('text') }), { text: <span dir='auto' className='min-w-0 truncate'>{text}</span> })}
         </div>
       </TooltipTrigger>
-      <TooltipContent portal className='max-w-sm whitespace-pre-wrap'>{text}</TooltipContent>
+      <TooltipContent portal dir='auto' className='max-w-sm whitespace-pre-wrap [unicode-bidi:plaintext]'>{text}</TooltipContent>
     </Tooltip>
   );
 }

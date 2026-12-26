@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import { notificationHeadline } from '@web/features/notifications/notification-headline';
 import { EMPTY_RESOLVED, type Notification } from '@web/data/api/notifications';
 
@@ -69,11 +69,12 @@ describe('the membership.renewing bell', () => {
     expect(headline({ ...PAYLOAD, period: 'year' })).toContain(`21.59${year}`);
   });
 
-  it.each(['en', 'zh-TW', 'ja', 'ko'])('renders real %s copy', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('renders real %s copy', (locale) => {
     setLocale(locale);
     const text = headline(PAYLOAD);
-    expect(text).toContain('2027');
-    expect(text).toContain('21.59');
+    // The year in the language's own calendar: Thai counts it from the Buddha.
+    expect(text).toContain(locale === 'th' ? '2570' : '2027');
+    expect(text).toMatch(/21[.,]59/);
     expect(text).not.toMatch(/notifications\./);
     expect(text).not.toContain('你的专业版会员');
   });

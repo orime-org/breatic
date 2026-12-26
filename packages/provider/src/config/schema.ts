@@ -7,7 +7,7 @@ import { messagesSpeakerOf } from "@provider/llm/upstreams/messages.js";
 import { hasLlmAdapter } from "@provider/llm/vendors.js";
 import { mediaAdapter } from "@provider/media/adapters.js";
 import { dialogueSchema } from "@provider/pricing/dialogue.js";
-import { pricingRuleSchema, rejectSchema, vendorRejectSchema, type Reject } from "@provider/pricing/estimate.js";
+import { chosenKey, followedBySchema, pricingRuleSchema, rejectSchema, vendorRejectSchema, type FollowedBy, type Reject } from "@provider/pricing/estimate.js";
 import { formulaProblem } from "@provider/pricing/evaluate.js";
 import { hasKey, type KeySet } from "@provider/keys.js";
 import type { Candidate } from "@provider/routing/route.js";
@@ -111,7 +111,9 @@ const STEP_AT = {
 
 /**
  * A param of ours that chooses which model a run is sent to (HappyWan's Prime switch, inner#2350): each value listed
- * sends the run to that model instead; a value not listed, or no value, keeps the default.
+ * sends the run to that model instead; a value not listed, or no value, keeps the default. `"*"` alone stands for any
+ * value there is (a reference picture sends the run to the vendor's edit model, inner#1696): that param is material of
+ * the run, so it is sent to the upstream as well.
  */
 const modelSwitchSchema = z.strictObject({
   param: z.string().min(1),
@@ -282,6 +284,10 @@ const inputSchema = z.strictObject({
       rejects: z.array(vendorRejectSchema).optional(),
       /** The param that chooses the model, and the model id the exclusive gateway knows for each value it lists. */
       model_by: modelSwitchSchema.optional(),
+      /** The model id the exclusive gateway knows, for a catalog model of ours that runs one of its models; our own id otherwise. */
+      gateway_model: z.string().min(1).optional(),
+      /** The second call a run makes on another model once a param is filled. */
+      followed_by: followedBySchema.optional(),
       upstreams: z.array(bindingSchema),
       /** The model runs only on the exclusive gateway: it writes no binding, and the gateway's binding is generated (inner#2370). */
       gateway_only: z.literal(true).optional(),
@@ -320,6 +326,8 @@ export interface ProviderConfig {
   rejects: Record<string, Reject[]>;
   /** The param that chooses each model's upstream model, by model; a model without one is absent. */
   switches: Record<string, ModelSwitch>;
+  /** The second call each model's run makes once a param is filled, by model; a model without one is absent. */
+  followedBy: Record<string, FollowedBy>;
   /** The LLM routing file, every field filled but `openrouter_prices_at`, which a file that never synced lacks. */
   llm: Required<Omit<z.infer<typeof llmSchema>, "openrouter_prices_at">> & Pick<z.infer<typeof llmSchema>, "openrouter_prices_at">;
   /**
@@ -481,10 +489,15 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   const models: Record<string, MediaBinding[]> = {};
   const rejects: Record<string, Reject[]> = {};
   const switches: Record<string, ModelSwitch> = {};
+  const followedBy: Record<string, FollowedBy> = {};
+  const gatewayNames: Record<string, string> = {};
   const gatewayOnly: Record<string, GatewayStep[]> = {};
   const hasExclusive = Object.values(raw.upstreams).some((u) => u.exclusive === true);
-  for (const [model, { rejects: vendor, model_by: modelBy, upstreams, gateway_only: onlyGateway, extra_steps: ownSteps }] of Object.entries(raw.media.models)) {
+  for (const [model, { rejects: vendor, model_by: modelBy, upstreams, gateway_only: onlyGateway, gateway_model: gatewayModel, followed_by: followed, extra_steps: ownSteps }] of Object.entries(raw.media.models)) {
     if (modelBy !== undefined) switches[model] = modelBy;
+    if (modelBy !== undefined && byPresence(modelBy) && Object.keys(modelBy.values).length > 1) problems.push(`${model}: the switch on "${modelBy.param}" lists "*" (any value) beside other values`);
+    if (gatewayModel !== undefined) gatewayNames[model] = gatewayModel;
+    if (followed !== undefined) followedBy[model] = followed;
     if (onlyGateway === true) {
       if (upstreams.length > 0) problems.push(`${model}: a gateway_only model is bound on the gateway alone; it writes no binding`);
       if (!hasExclusive) problems.push(`${model}: a gateway_only model needs an exclusive upstream, and none is declared`);
@@ -530,6 +543,13 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
       }
     }
     models[model] = [...bindings].sort((a, b) => a.weight - b.weight);
+  }
+  for (const [model, { model: next }] of Object.entries(followedBy)) {
+    if (models[next] === undefined) problems.push(`${model}: followed_by names "${next}", which has no bindings`);
+    if (followedBy[next] !== undefined) problems.push(`${model}: followed_by names "${next}", which another call follows`);
+    for (const { upstream } of models[next] === undefined ? [] : models[model]!) {
+      if (!models[next]!.some((b) => b.upstream === upstream)) problems.push(`${model}: it is bound to "${upstream}", which "${next}" (followed_by) is not`);
+    }
   }
   for (const name of Object.keys(raw.routing?.models ?? {})) {
     if (models[name] === undefined) problems.push(`${name}: the override names a model that has no bindings`);
@@ -584,15 +604,15 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   };
   checkRoutes(llm.routes, raw.routing?.llm, hasLlmAdapter, "route", "LLM");
   checkRoutes(llm.understand_routes, raw.routing?.understand, hasUnderstandAdapter, "understand route", "understand");
-  const exclusive = exclusiveOf(raw.upstreams, models, switches, gatewayOnly, llm, problems);
+  const exclusive = exclusiveOf(raw.upstreams, models, { switches, gatewayNames, gatewayOnly }, llm, problems);
   if (problems.length > 0) throw new ProviderConfigError(problems);
-  return { upstreams: raw.upstreams, models, rejects, switches, llm, gatewayOnly, ...(exclusive === undefined ? {} : { exclusive }) };
+  return { upstreams: raw.upstreams, models, rejects, switches, followedBy, llm, gatewayOnly, ...(exclusive === undefined ? {} : { exclusive }) };
 }
 
 /**
  * The problems with how one binding follows its model's switch: a binding of a switched model names its upstream's model
  * for exactly the values the switch lists, and never binds or drops the switch param, which only chooses the model and
- * is sent to no upstream.
+ * is sent to no upstream; a param switched on by any value (`"*"`) is material of the run, so every binding sends it.
  * @param model - The model.
  * @param binding - One of its bindings, as written.
  * @param modelBy - The model's switch, when it has one.
@@ -609,9 +629,22 @@ function switchProblems(model: string, binding: z.infer<typeof bindingSchema>, m
     ...Object.keys(named).filter((value) => !Object.hasOwn(modelBy.values, value))
       .map((value) => `${at} names a model for value "${value}" of "${modelBy.param}", which the model does not switch on`),
   ];
+  if (byPresence(modelBy)) {
+    if (binding.params?.[modelBy.param] === undefined) problems.push(`${at} does not bind "${modelBy.param}", which it is sent as well as switched by`);
+    return problems;
+  }
   if (binding.params?.[modelBy.param] !== undefined) problems.push(`${at} binds "${modelBy.param}", which only chooses the model`);
   if (binding.drops?.[modelBy.param] !== undefined) problems.push(`${at} drops "${modelBy.param}", which only chooses the model`);
   return problems;
+}
+
+/**
+ * Whether a switch goes by the param being filled at all (`"*"`) rather than by its value.
+ * @param modelBy - The switch.
+ * @returns True for a switch on any value.
+ */
+function byPresence(modelBy: ModelSwitch): boolean {
+  return Object.hasOwn(modelBy.values, "*");
 }
 
 /**
@@ -623,11 +656,8 @@ function switchProblems(model: string, binding: z.infer<typeof bindingSchema>, m
  */
 export function modelIdOf(binding: MediaBinding, params: Readonly<Record<string, unknown>>): string {
   const ids = binding.model_id_by;
-  const value = ids === undefined || binding.switch_param === undefined ? undefined : params[binding.switch_param];
-  if (ids === undefined || value === undefined || value === null) return binding.model_id;
-  // The value comes from a request: read only the switch's own keys.
-  const key = String(value);
-  return Object.hasOwn(ids, key) ? ids[key]! : binding.model_id;
+  const key = ids === undefined || binding.switch_param === undefined ? undefined : chosenKey(ids, params[binding.switch_param]);
+  return ids === undefined || key === undefined ? binding.model_id : ids[key]!;
 }
 
 /**
@@ -644,13 +674,15 @@ function orList(words: readonly string[]): string {
  * speaks every kind of call, and no file binds a model or lists a route on it by hand.
  * @param upstreams - The declared upstreams.
  * @param models - Each media model's bindings, weights applied.
- * @param switches - Each model's switch (`model_by`): its param and the gateway's model id for each value, by model.
- * @param gatewayOnly - The models only the gateway serves, each with its own steps.
+ * @param declared - What the files say of the gateway's side of a model, by model.
+ * @param declared.switches - Its switch (`model_by`): the param and the gateway's model id for each value.
+ * @param declared.gatewayNames - The gateway's id for it (`gateway_model`), where it differs from ours.
+ * @param declared.gatewayOnly - Its own steps, for a model only the gateway serves.
  * @param llm - The LLM routes, weights applied.
  * @param problems - Where problems go.
  * @returns The exclusive upstream, or undefined when none is declared or it cannot carry every call.
  */
-function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<string, MediaBinding[]>, switches: Record<string, ModelSwitch>, gatewayOnly: Record<string, GatewayStep[]>, llm: ProviderConfig["llm"], problems: string[]): ProviderConfig["exclusive"] {
+function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<string, MediaBinding[]>, { switches, gatewayNames, gatewayOnly }: { switches: Record<string, ModelSwitch>; gatewayNames: Record<string, string>; gatewayOnly: Record<string, GatewayStep[]> }, llm: ProviderConfig["llm"], problems: string[]): ProviderConfig["exclusive"] {
   for (const [name, decl] of Object.entries(upstreams)) {
     if (decl.price_refresh_ms !== undefined && decl.exclusive !== true) problems.push(`upstream "${name}" sets price_refresh_ms, which only the exclusive upstream reads`);
   }
@@ -693,7 +725,7 @@ function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<str
     const binding: MediaBinding = {
       upstream,
       weight: 0,
-      model_id: model,
+      model_id: Object.hasOwn(gatewayNames, model) ? gatewayNames[model]! : model,
       ...(Object.hasOwn(switches, model) ? { model_id_by: switches[model]!.values, switch_param: switches[model]!.param } : {}),
       prompt_field: "prompt",
       passthrough: true,
@@ -809,7 +841,7 @@ function valuesByProblems(at: string, param: string, bound: ParamBinding, params
  */
 function coverageProblems(model: string, binding: MediaBinding, params: CatalogShape["models"][number]["params"], kind: string | undefined): string[] {
   const problems: string[] = [];
-  // The switch param chooses the model and is sent to no upstream (`switchProblems`).
+  // A switch param chooses the model and is sent to no upstream, but for one switched on by any value (`switchProblems`).
   const chooser = binding.switch_param;
   const at = `${model}: "${binding.upstream}"`;
   for (const param of Object.keys(binding.drops ?? {})) {
@@ -862,9 +894,30 @@ function switchValueProblems(model: string, modelBy: ModelSwitch | undefined, pa
   const declared = params[modelBy.param];
   if (declared === undefined) return [`${model}: the model switches by param "${modelBy.param}", which the model does not have`];
   const offered = declared.values === undefined ? undefined : new Set(declared.values.map(String));
-  return Object.entries(modelBy.values).flatMap(([value, id]) => (offered === undefined || offered.has(value)
+  return Object.entries(modelBy.values).flatMap(([value, id]) => (value === "*" || offered === undefined || offered.has(value)
     ? []
     : [`${model}: the model switches to "${id}" for value "${value}" of "${modelBy.param}", which the param does not offer`]));
+}
+
+/**
+ * The problems with a model's second call against the catalog: the param that asks for it exists, every value it gives
+ * the second model is one that model offers, and a param it carries over has a value for each of its own.
+ * @param model - The model.
+ * @param followed - Its `followed_by`, when it has one.
+ * @param catalog - Our models and their params.
+ * @returns The problem lines.
+ */
+function followedProblems(model: CatalogShape["models"][number], followed: FollowedBy | undefined, catalog: CatalogShape): string[] {
+  if (followed === undefined) return [];
+  const next = catalog.models.find((m) => m.name === followed.model)?.params ?? {};
+  const given = [...Object.entries(followed.params), ...Object.entries(followed.values).flatMap(([param, table]) => Object.values(table).map((value) => [param, value] as const))];
+  return [
+    ...(model.params[followed.param] === undefined ? [`${model.name}: followed_by waits for param "${followed.param}", which the model does not have`] : []),
+    ...given.filter(([param, value]) => !(next[param]?.values ?? []).some((v) => v === value))
+      .map(([param, value]) => `${model.name}: followed_by gives "${followed.model}" "${String(value)}" for "${param}", which it does not offer`),
+    ...Object.entries(followed.values).flatMap(([param, table]) => (model.params[param]?.values ?? []).filter((v) => !Object.hasOwn(table, String(v)))
+      .map((v) => `${model.name}: followed_by has no value of "${param}" for "${String(v)}"`)),
+  ];
 }
 
 /**
@@ -875,7 +928,8 @@ function switchValueProblems(model: string, modelBy: ModelSwitch | undefined, pa
  */
 export function assertBindsCatalog(config: ProviderConfig, catalog: CatalogShape): void {
   const problems: string[] = [];
-  for (const { name, params } of catalog.models) {
+  for (const model of catalog.models) {
+    const { name, params } = model;
     const bindings = config.models[name];
     if (Object.hasOwn(config.gatewayOnly, name)) continue;
     if (bindings === undefined || bindings.length === 0) {
@@ -883,6 +937,7 @@ export function assertBindsCatalog(config: ProviderConfig, catalog: CatalogShape
       continue;
     }
     const pools = new Set(Object.values(params).flatMap((p) => (p.joins === undefined ? [] : [p.joins])));
+    problems.push(...followedProblems(model, Object.hasOwn(config.followedBy, name) ? config.followedBy[name] : undefined, catalog));
     problems.push(...switchValueProblems(name, Object.hasOwn(config.switches, name) ? config.switches[name] : undefined, params));
     for (const binding of bindings) {
       problems.push(...coverageProblems(name, binding, params, config.upstreams[binding.upstream]?.kind));

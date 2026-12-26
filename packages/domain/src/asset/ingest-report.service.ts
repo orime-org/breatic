@@ -249,11 +249,11 @@ export type IngestReportOutcome = IngestSideEffects &
     } & RegisteredMedia)
   | { status: "rejected"; reason: "over_cap" | "empty" }
   | { status: "voided" }
-  /** A transfer upload (inner#1006) finished: no row was written for it. */
+  /** A transfer (inner#1006) or an intermediate picture (inner#1696) finished: no row was written for it. */
   | { status: "transferred" }
   /**
-   * The consumed grant's original asset is unavailable, or a transfer finish
-   * has a grant that was already voided.
+   * The consumed grant's original asset is unavailable, or the finish of a
+   * transfer or an intermediate has a grant that was already voided.
    */
     | { status: "stale" });
 
@@ -768,9 +768,10 @@ export async function applyIngestReport(
     return announceUploadTerminal(await settleUploadTerminal(grant.storageKey, { kind: "failed", reason }));
   }
 
-  // A transfer (inner#1006) never becomes a row: its own finish settles it,
-  // so a completed report for one has nothing to register.
-  if (grant.assetSource === "transfer") return { status: "stale" };
+  // A transfer (inner#1006) or an intermediate (inner#1696) never becomes a
+  // row: its own finish settles it, so a completed report for one has nothing
+  // to register.
+  if (uploadGrantRepo.isUnfiled(grant.assetSource)) return { status: "stale" };
 
   const adapter = await getStorageAdapter();
   const contentType = report.contentType;

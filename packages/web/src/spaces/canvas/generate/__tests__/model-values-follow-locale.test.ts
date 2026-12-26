@@ -5,14 +5,14 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { modelDescriptionText, modelLabel, modelValueName, setLocale, setLocaleMessages, setModelWords } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, modelDescriptionText, modelLabel, modelValueName, setLocale, setLocaleMessages, setModelWords } from '@breatic/shared';
 import type { ParamDescriptor } from '@breatic/shared';
 
 import { optionLabel } from '@web/spaces/canvas/generate/model-controls';
 
 const CONFIG = resolve(process.cwd(), '../../config/models');
 const LOCALES = resolve(process.cwd(), '../../locales');
-const TRANSLATED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
+const TRANSLATED = INTERFACE_LOCALE_CODES.filter((code) => code !== 'en');
 
 interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[]; variant?: string; voices?: { id: string; description?: string }[] }
 

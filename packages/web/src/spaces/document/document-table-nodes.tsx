@@ -7,7 +7,7 @@
  *
  * - Rows and cells draw native frames (`<tr>`, `<td>`, `<th>`): a React
  *   frame's view is wrapped in a `display: contents` element
- *   (`ReactBlockSpec.tsx:477`), and prosemirror-tables' `selectedCell`
+ *   (`ReactBlockSpec.tsx`), and prosemirror-tables' `selectedCell`
  *   decoration would land on the wrapper instead of the cell.
  * - The table frame sits in the horizontal frame of `DocumentTableScroller`
  *   and draws its `<colgroup>` the way prosemirror-tables'
@@ -268,7 +268,7 @@ function mountScroller(host: HTMLElement, table: HTMLElement, scrollLeft = 0): R
           if (slot === null || table.parentElement === slot) return;
           moveKeepingSelection(table, slot);
           const viewport = slot.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
-          if (viewport !== null && scrollLeft > 0) viewport.scrollLeft = scrollLeft;
+          if (viewport !== null && scrollLeft !== 0) viewport.scrollLeft = scrollLeft;
         }}
       />
     </DocumentTableScroller>,

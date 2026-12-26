@@ -16,6 +16,7 @@ import { toast } from '@web/lib/toast';
 import { setLocale, t } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const api = vi.hoisted(() => ({ listSpaceTasks: vi.fn(), removeSpaceTask: vi.fn() }));
 vi.mock('@web/data/api/scene', async (importOriginal) => ({
@@ -166,6 +167,13 @@ describe('the 3D Space task list (inner#1690)', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.hover(within(await rowOf('long')).getByText(label));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(label);
+  });
+
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts a row\'s name in its own direction (inner#2466)', async () => {
+    api.listSpaceTasks.mockResolvedValue(listed(row({ id: 'long', label: 'Cathedral interior.glb' })));
+    renderList();
+    expect(within(await rowOf('long')).getByText('Cathedral interior.glb').closest('.truncate')).toHaveAttribute('dir', 'auto');
   });
 
   it('shows this page\'s own percent and registration for the uploads it sends', async () => {
@@ -384,6 +392,20 @@ describe('the 3D Space task list with generation rows (inner#1691)', () => {
     expect(await rowOf('broken')).toHaveTextContent(failureSentence('internal', t));
     expect(await rowOf('import')).toHaveTextContent('Import');
     expect(await rowOf('import')).not.toHaveTextContent(t('spaces.threeD.taskList.kindGeneration'));
+  });
+
+  it('keeps the model, the starter and the origin of a row in one piece each in Arabic (inner#2466)', async () => {
+    setLocale('ar');
+    api.listSpaceTasks.mockResolvedValue(listed(generation({ id: 'text', startedByUserId: 'user-zhang', origin: 'agent' })));
+    renderList();
+    expect(pulledApart(await rowOf('text'), ['Tripo H3.1', 'Zhang', t('spaces.threeD.taskList.originAgent')])).toEqual([]);
+  });
+
+  it('keeps the starter of an import and its state in one piece each in Arabic (inner#2466)', async () => {
+    setLocale('ar');
+    api.listSpaceTasks.mockResolvedValue(listed(row({ id: 'import', status: 'done', assetId: 'x', startedByUserId: 'user-zhang' })));
+    renderList();
+    expect(pulledApart(await rowOf('import'), ['Zhang', t('spaces.threeD.taskList.done')])).toEqual([]);
   });
 
   it('filters by running only, kind, starter and origin, counting the filters set', async () => {

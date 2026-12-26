@@ -307,8 +307,8 @@ describe('SpaceReadOnlyNotice', () => {
     // Asserts what the component PUTS ON SCREEN against each catalog, not that
     // two named keys exist. The difference is measurable: round 5 pointed the
     // component at `spaces.document.loading` — so the capsule read "Loading
-    // editor…" — and the key-existence version of this test stayed green in all
-    // five languages. Reading the expected text out of the catalog rather than
+    // editor…" — and the key-existence version of this test stayed green in
+    // every language. Reading the expected text out of the catalog rather than
     // hard-coding it keeps this from becoming a second place to edit the copy.
     try {
       for (const [tag, catalog] of LOCALE_CATALOGS) {

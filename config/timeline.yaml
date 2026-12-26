@@ -33,7 +33,7 @@ web_animation:
   # How long past the drain a job's last report may still arrive.
   report_grace_ms: 10000
   max_package_bytes: 5000000
-  font_set_version: 3
+  font_set_version: 4
   preview_token_ttl_ms: 3600000
   player_load_timeout_ms: 15000
   # The preview loads a video, sound or picture clip's element, a text's font slices or a web copy's page this far ahead

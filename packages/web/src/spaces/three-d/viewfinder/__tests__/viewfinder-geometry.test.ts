@@ -172,6 +172,17 @@ describe('the menu under the frame', () => {
   it('centres in the Space when the menu is wider than it', () => {
     expect(menuCentre({ x: 20, y: 0, width: 120, height: 120 }, 900, 600, 20)).toBe(300);
   });
+
+  // inner#2466: right to left the open panel stands at the left, so the room the menu has starts where that ends.
+  it('stays off what covers the left of the Space, and off its right side as before', () => {
+    expect(menuCentre({ x: 340, y: 0, width: 120, height: 120 }, 400, 1200, 20, 320)).toBe(540);
+    expect(menuCentre({ x: 700, y: 0, width: 200, height: 100 }, 400, 1200, 20, 320)).toBe(800);
+    expect(menuCentre({ x: 1060, y: 0, width: 120, height: 120 }, 400, 1200, 20, 320)).toBe(980);
+  });
+
+  it('centres in the room it has when it is wider than that', () => {
+    expect(menuCentre({ x: 340, y: 0, width: 120, height: 120 }, 900, 1200, 20, 320)).toBe(760);
+  });
 });
 
 describe('the captured image size', () => {

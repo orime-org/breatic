@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@web/components/ui/alert-dialog';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 
 interface LeaveProjectDialogProps {
   open: boolean;
@@ -49,7 +50,7 @@ export function LeaveProjectDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent data-testid='leave-project-dialog'>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('project.leave.title', { name })}</AlertDialogTitle>
+          <AlertDialogTitle>{withNames(t, 'project.leave.title', { name })}</AlertDialogTitle>
           <AlertDialogDescription>{t('project.leave.body')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

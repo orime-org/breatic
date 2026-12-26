@@ -4,7 +4,7 @@
 import { cleanup as cleanupAll, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { ADJUST_RANGES, defaultAdjustValue, setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
+import { ADJUST_RANGES, defaultAdjustValue, setLocale, t, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import type { CameraAngleSphereProps } from '@web/spaces/canvas/generate/camera-angle-sphere-props';
 
@@ -37,6 +37,9 @@ import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MiniToolPanel, type MiniToolPanelProps } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { DirectionRegion } from '@web/components/DirectionRegion';
+import { setApart } from '@web/test-utils/own-direction';
+import { directionAt, sliderRuns } from '@web/test-utils/right-to-left';
 
 afterEach(() => canvasSessions.clear());
 
@@ -82,7 +85,8 @@ function mount(over: Partial<MiniToolPanelProps> = {}): MiniToolPanelProps {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <MiniToolPanel {...props} />
+        {/* The panel floats over the canvas in a region of the interface's own direction (`InterfaceToolbar`). */}
+        <DirectionRegion dir='interface'><MiniToolPanel {...props} /></DirectionRegion>
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -108,6 +112,13 @@ describe('MiniToolPanel', () => {
   });
 
   // The flips are named in the interface language; the turns by their angle (inner#2384).
+  it('stands the turns over the flips, two to a row, so a long flip name fits (inner#2466)', () => {
+    mount();
+    const buttons = screen.getAllByTestId(/^mini-tool-orient-/);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual(['left', 'right', 'flipX', 'flipY'].map((id) => `mini-tool-orient-${id}`));
+    expect(buttons[0]?.parentElement).toHaveClass('grid', 'grid-cols-2');
+  });
+
   it('names the flip buttons in the interface language and the turns by their angle', () => {
     setLocale('zh-CN');
     try {
@@ -119,6 +130,11 @@ describe('MiniToolPanel', () => {
     } finally {
       setLocale('en');
     }
+  });
+
+  it('sets the angle of each turn button apart (inner#2466)', () => {
+    mount();
+    expect(['left', 'right'].map((id) => setApart(screen.getByTestId(`mini-tool-orient-${id}`)))).toEqual([['−90°'], ['90°']]);
   });
 
   // A9: a locked ratio puts the largest rectangle of it on the source.
@@ -179,6 +195,15 @@ describe('MiniToolPanel', () => {
     expect(width).toHaveValue('1600');
   });
 
+  it('takes a side typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const props = mount({ spec: tool('image.crop'), params: { aspect: 'free', rect: null } });
+    const width = screen.getByTestId('mini-tool-rect-w');
+    fireEvent.change(width, { target: { value: '٥٠٠' } });
+    expect(width).toHaveValue('500');
+    fireEvent.blur(width);
+    expect(props.onParams).toHaveBeenLastCalledWith({ rect: { x: 0, y: 0, w: 500, h: 1000 } });
+  });
+
   // The upscale tool's size reads as tiers with the size each comes to.
   it('offers output sizes with their pixel size, holding back one that cannot be used', () => {
     const props = mount({
@@ -204,6 +229,11 @@ describe('MiniToolPanel', () => {
     expect(screen.getByText('≈6144×8192')).toHaveClass('text-muted-foreground');
     fireEvent.click(screen.getByTestId('mini-tool-size-target_megapixels-8K'));
     expect(props.onParams).toHaveBeenCalledWith({ target_megapixels: '8K' });
+  });
+
+  it('sets the pixel size of a size tier apart (inner#2466)', () => {
+    mount({ spec: tool('image.upscale'), params: {}, sizeTiers: [{ key: 'target_megapixels', selected: '1K', options: [{ label: '1K', width: 1024, height: 768, megapixels: 0.79, usable: true }] }] });
+    expect(setApart(screen.getByTestId('mini-tool-size-target_megapixels-1K'))).toEqual(['≈1024×768']);
   });
 
   it('names a required slot and starts its pick', () => {
@@ -492,6 +522,13 @@ describe('the batch-four panels', () => {
     expect(within(left).getByTestId('mini-tool-reference-preview')).toHaveAttribute('src', expect.stringContaining('ref.png'));
   });
 
+  it('cuts the source over the reference at the end of its own words (inner#2466)', () => {
+    mountRelight({ light_reference: { url: REFERENCE } });
+    const source = within(screen.getByTestId('mini-tool-column-left')).getByText(t('canvas.miniTool.relight.sourceFromReference'));
+    expect(source).toHaveClass('truncate');
+    expect(source).toHaveAttribute('dir', 'auto');
+  });
+
   it('marks the style slot required where the model lets it stay empty', () => {
     mount({
       spec: tool('image.restyle'),
@@ -604,7 +641,7 @@ describe('the batch-four panels', () => {
       modelControls: [{ kind: 'choice', name: 'method', options: [{ value: 'detail', label: 'Detail' }], stack: true }],
       params: { method: 'detail' },
     });
-    expect(screen.getByTestId('generate-param-method-option-detail')).toHaveClass('justify-start', 'text-left');
+    expect(screen.getByTestId('generate-param-method-option-detail')).toHaveClass('justify-start', 'text-start');
   });
 
   // inner#2441: every upscale way makes the same one node, so the line naming the nodes says nothing.
@@ -813,6 +850,20 @@ describe('the batch-five panels', () => {
     expect(screen.getByTestId('mini-tool-param-amount-value')).toHaveTextContent('50%');
   });
 
+  it.each([['en', '50%', '1.5×'], ['tr', '%50', '1,5×'], ['de', '50\u00a0%', '1,5×']])('writes a percent param as %s writes a percentage, any other unit after its number (inner#2466)', (locale, percent, rate) => {
+    setLocale(locale);
+    for (const [id, key, params, text] of [
+      ['audio.pan', 'width', { pan: 0, width: 50 }, percent],
+      ['audio.reverb', 'amount', { room: 'large_room', amount: 50 }, percent],
+      ['audio.voice', 'intensity', { intensity: 50 }, percent],
+      ['audio.speed', 'rate', { rate: 1.5, keepPitch: true }, rate],
+    ] as const) {
+      mount({ spec: tool(id), params, source: AUDIO });
+      expect.soft(screen.getByTestId(`mini-tool-param-${key}-value`).textContent, id).toBe(text);
+      cleanupAll();
+    }
+  });
+
   it('lists the loudness targets one to a row', () => {
     mount({ spec: tool('audio.normalize'), params: { target: '-16' }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-target--16').parentElement).toHaveAttribute('data-layout', 'stack');
@@ -903,6 +954,12 @@ describe('the point on the waveform', () => {
     expect(screen.getByText('Continue from')).toBeInTheDocument();
   });
 
+  it('keeps a clock-style time as it is where a comma marks the decimals (inner#2466)', () => {
+    setLocale('de');
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80.5 }, source: AUDIO });
+    expect(screen.getByTestId('mini-tool-point-reading')).toHaveTextContent('01:20.5 / 01:40.0');
+  });
+
   it('heads the lyrics box like the settings below it, and leaves a tool\'s plain prompt unheaded', () => {
     mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-prompt-label')).toHaveTextContent('Lyrics');
@@ -926,5 +983,51 @@ describe('the point on the waveform', () => {
   it('draws nothing until the source length is known', () => {
     mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
     expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();
+  });
+});
+
+// inner#2466: a sound's time and its two ears keep their sides in every language; the words around them follow the page.
+describe('what keeps its left and right in Arabic', () => {
+  const AUDIO = { duration: 100, url: 'https://cdn/a.m4a', sizeBytes: 4_000_000 };
+  const LTR = { dir: 'ltr', from: 'left' };
+  const RTL = { dir: 'rtl', from: 'right' };
+
+  it('picks Extend\'s point on a waveform that still runs left to right', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const band = screen.getByTestId('mini-tool-point-band');
+    expect(directionAt(band)).toBe('ltr');
+    expect(sliderRuns(within(band).getByTestId('mini-tool-point'))).toEqual(LTR);
+    // The dimmed part starts at the handle, both counted from the left.
+    const after = band.querySelector<HTMLElement>('[data-part="after"]')!.style.left;
+    expect(Number.parseFloat(within(band).getByRole('slider').parentElement!.style.left.replace('calc(', ''))).toBeCloseTo(Number.parseFloat(after), 3);
+    expect(directionAt(screen.getByTestId('mini-tool-point-reading'))).toBe('rtl');
+  });
+
+  it('keeps the left ear at the left of the balance slider, its label and reading in the interface\'s direction', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    const slider = screen.getByTestId('mini-tool-param-pan-slider');
+    expect(sliderRuns(slider)).toEqual(LTR);
+    // The fill runs from the centre to the handle, so it is counted from the same side.
+    const fill = slider.querySelector<HTMLElement>('[data-slot="slider-origin-fill"]')!;
+    expect([fill.style.left, fill.style.right, fill.style.width]).toEqual(['50%', '', '15%']);
+    const reading = screen.getByTestId('mini-tool-param-pan-value');
+    expect(directionAt(reading)).toBe('rtl');
+    expect(directionAt(reading.previousElementSibling!)).toBe('rtl');
+  });
+
+  it('mirrors every other slider with the page', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    expect(sliderRuns(screen.getByTestId('mini-tool-param-width-slider'))).toEqual(RTL);
+    cleanupAll();
+    mount({ spec: tool('audio.pitch'), params: { semitones: 3, cents: -20 }, source: AUDIO });
+    expect(sliderRuns(screen.getByTestId('mini-tool-param-semitones-slider'))).toEqual(RTL);
+  });
+
+  it('runs them all left to right in English', () => {
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    for (const name of ['pan', 'width']) expect(sliderRuns(screen.getByTestId(`mini-tool-param-${name}-slider`)), name).toEqual(LTR);
   });
 });

@@ -4,7 +4,7 @@
 /** Timeline entry, localized material controls and desktop layout (inner#1707). */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Locale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, type Locale } from '@breatic/shared';
 import { expect, type Locator, type Page } from 'playwright/test';
 
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
@@ -33,7 +33,6 @@ interface LayoutReading {
   pageOverflowX: number;
 }
 
-const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const;
 const THEMES = ['light', 'dark'] as const;
 
 test.use({ viewport: { width: 1680, height: 1100 } });
@@ -138,7 +137,7 @@ async function expectDialogOperations(dialog: Locator): Promise<LayoutReading> {
   return layout;
 }
 
-for (const locale of LOCALES) {
+for (const locale of INTERFACE_LOCALE_CODES) {
   for (const theme of THEMES) {
     test(`Timeline entry and material controls fit ${locale} in ${theme}`, async ({ page }, testInfo) => {
       const errors = watchTimelineErrors(page);

@@ -30,6 +30,10 @@
    (same `(hover: hover)` media wrapping) minus the two states a press does
    nothing in. A Button waiting for a reply is `aria-disabled="true"`, not
    natively disabled, so `:disabled` alone would keep its hover colour. */
+/* The element's own direction, so a region that stays left to right inside a
+   right-to-left page keeps its icons as drawn; Tailwind's variant answers to
+   any ancestor that carries `dir`. */
+@custom-variant rtl (&:where(:dir(rtl)));
 @custom-variant hover-enabled {
   @media (hover: hover) {
     &:not(:disabled):not([aria-disabled='true']):hover {
@@ -162,10 +166,14 @@ body {
 [data-sonner-toaster][data-x-position='center'] [data-sonner-toast] {
   translate: -50% 0;
 }
+/* On a right-to-left page a toast ends at the centre line (inner#2466). */
+[data-sonner-toaster][data-x-position='center'][dir='rtl'] [data-sonner-toast] {
+  translate: 50% 0;
+}
 
 /* Toast type accent (2026-07-15, design B). The toast surface stays the neutral
    compact popover bar (bg set inline in components/ui/sonner.tsx); type is
-   signalled by a 3px colored LEFT border + a colored type icon, keyed on
+   signalled by a 3px colored START border + a colored type icon, keyed on
    sonner's `data-type` (set by toast.error / .warning / .success / .info —
    plain toast() has none and stays neutral). Colors come from the design status
    tokens (the five defined status hues), so error/warning/success/info read
@@ -175,16 +183,16 @@ body {
    (App.tsx); this is the single
    source of toast coloring. */
 [data-sonner-toast][data-type='error'] {
-  border-left: 3px solid var(--color-status-error) !important;
+  border-inline-start: 3px solid var(--color-status-error) !important;
 }
 [data-sonner-toast][data-type='warning'] {
-  border-left: 3px solid var(--color-status-warning) !important;
+  border-inline-start: 3px solid var(--color-status-warning) !important;
 }
 [data-sonner-toast][data-type='success'] {
-  border-left: 3px solid var(--color-status-success) !important;
+  border-inline-start: 3px solid var(--color-status-success) !important;
 }
 [data-sonner-toast][data-type='info'] {
-  border-left: 3px solid var(--color-status-info) !important;
+  border-inline-start: 3px solid var(--color-status-info) !important;
 }
 [data-sonner-toast][data-type='error'] [data-icon] {
   color: var(--color-status-error) !important;
@@ -312,6 +320,8 @@ body {
 }
 /* Indeterminate fill of `components/ui/progress.tsx`: a band sliding across the track. */
 .progress-indeterminate {
+  position: absolute;
+  left: 0;
   width: 30%;
   animation: progress-indeterminate 1.1s ease-in-out infinite;
 }
@@ -617,6 +627,41 @@ body {
     padding-bottom: 0.096em;
   }
 }
+@layer base {
+  /* The browser centres a column's head unless it is told otherwise; ours start
+     where their column does (inner#2466). */
+  th {
+    text-align: start;
+  }
+  /* A number runs left to right in every language, and stands at the side of
+     its box the interface starts from (inner#2466). Chrome reads the second. */
+  input[inputmode='decimal'],
+  input[inputmode='numeric'] {
+    text-align: match-parent;
+    text-align: -webkit-match-parent;
+  }
+  /* An empty box has no letter to take a direction from, and would then run
+     left to right on a right-to-left page (inner#2466). */
+  [dir='auto']:placeholder-shown,
+  p[dir='auto']:has(> br:only-child),
+  .dialogue-line > p.is-empty[dir='auto'],
+  .bn-inline-content[dir='auto']:has(> br:only-child),
+  [data-line-empty] > .bn-inline-content[dir='auto'] {
+    direction: inherit;
+  }
+  /* Formulas and code read left to right in any language. */
+  .katex,
+  code {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  /* A name cut off on one line reads in its own direction and still starts on
+     the side its row starts on. Chromium knows only the prefixed value. */
+  .truncate[dir] {
+    text-align: match-parent;
+    text-align: -webkit-match-parent;
+  }
+}
 /* Empty-editor placeholder. The Placeholder extension only marks the empty
    paragraph — `data-placeholder` plus the `is-editor-empty` class — and
    something else has to draw it. That renderer used to be a chain of arbitrary
@@ -629,7 +674,7 @@ body {
 .ProseMirror .prompt-note + p.is-empty:last-child::before,
 .ProseMirror .dialogue-line > p.is-empty::before {
   content: attr(data-placeholder);
-  float: left;
+  float: inline-start;
   height: 0;
   pointer-events: none;
   color: var(--color-muted-foreground);
@@ -655,6 +700,21 @@ body {
 .ProseMirror-focused .prompt-note.prompt-note--selected {
   background-color: color-mix(in srgb, var(--color-status-selected) 35%, transparent);
 }
+@layer base {
+  /* An aligned line stands at that side of the screen for everybody, whatever
+     its words: BlockNote paints `right` at the side they end, and `screen-left`
+     is ours (`document-align-run.ts`). In BlockNote's own layer, since among
+     `!important` rules the earlier layer wins. */
+  .doc-body [data-text-alignment='screen-left'] {
+    text-align: left !important;
+    justify-content: left !important;
+  }
+  .doc-body [data-text-alignment='right'] {
+    text-align: right !important;
+    justify-content: right !important;
+  }
+}
+
 @layer components {
   /* ---- A node-selected block is not drawn ----
      This Space shows nothing around a block ProseMirror marks with this class
@@ -732,8 +792,8 @@ body {
      line answers the question that drag is asking.
 
      ALL THREE ORIENTATIONS are named, because the colour comes from here alone:
-     `DropCursor.ts:139` writes an inline colour only when it was given one, and
-     `applyOrientationClasses` (`DropCursor/utils.ts:141-170`) marks a text drop
+     `DropCursor.ts` writes an inline colour only when it was given one, and
+     `applyOrientationClasses` (`DropCursor/utils.ts`) marks a text drop
      with `-inline` and a drop beside a column with `-vertical`. The library's
      own stylesheet gives those two transitions and no colour, so a selector
      naming `-block` alone left a text drag with no visible landing line at
@@ -931,11 +991,11 @@ body {
      is more specific than any attribute selector can be; the box below outranks
      the two bare `.bn-block-content:before` rules on specificity alone.
 
-     Every number starts at its box's left edge (user 2026-09-07). Centred, a
+     Every number starts at its box's start edge (user 2026-09-07). Centred, a
      number narrower than the box floated in the room left over: measured on
      three numbered headings, `1` in a 24px box began about 3.5px right of `1.1`
      (26.1px) and `1.1.1` (36.1px), which fill their boxes and so begin at the
-     edge. Numbers read from the left, the same as the text they label.
+     edge. Numbers start on the side the text they label starts on.
 
      The gap between a number and that text is 8px, whichever block carries it
      and however long the number runs (user 2026-09-08). This box used to carry
@@ -974,7 +1034,7 @@ body {
        24px floor on an ordered item's marker. Drop it and a one-digit number
        takes a 24px box again. */
     min-width: 0;
-    padding-right: 8px;
+    padding-inline-end: 8px;
     flex-shrink: 0;
     /* Inter's digits are proportional by default, so `1.` measured 18.4px and
        `2.` 21.5px and the text beside them started at two different x's down one
@@ -1055,11 +1115,11 @@ body {
      circles sat 8.13px in from the gutter's edge while the square, which carries
      a size, sat at 1px: the two rounds were centred and the square was not.
 
-     The circles fill a 7px box at the gutter's left edge, so their ink begins
+     The circles fill a 7px box at the gutter's start edge, so their ink begins
      where every other marker does. The square's 6px box is placed a pixel
-     further in, which puts its RIGHT edge where theirs is — the gap a user
-     sees is the one between a shape's right edge and its words, and left-aligned
-     the 6px square stood a pixel further from them (user 2026-09-08). The left
+     further in, which puts its END edge where theirs is — the gap a user
+     sees is the one between a shape's end edge and its words, and start-aligned
+     the 6px square stood a pixel further from them (user 2026-09-08). The start
      edges then differ by that pixel, inside a 24px gutter. */
   .bn-block-content[data-bullet-level='0']::before {
     background-image: radial-gradient(
@@ -1068,7 +1128,7 @@ body {
       transparent 3.5px
     );
     background-size: 7px 7px;
-    background-position: left center;
+    background-position: var(--doc-mark-edge, 0%) center;
   }
 
   /* The ring is 1.4px thick — two fifths of the radius, which is what leaves a
@@ -1082,13 +1142,41 @@ body {
       transparent 3.5px
     );
     background-size: 7px 7px;
-    background-position: left center;
+    background-position: var(--doc-mark-edge, 0%) center;
   }
 
   .bn-block-content[data-bullet-level='2']::before {
     background-image: linear-gradient(currentcolor, currentcolor);
     background-size: 6px 6px;
-    background-position: 1px center;
+    background-position: var(--doc-square-edge, 1px) center;
+  }
+
+  /* ---- Which side a line's own marks stand on ----
+     A line runs the way its words do (`dir='auto'` on the element they are drawn
+     in), so its bullet, number, to-do box and quote rule stand where its words
+     start, and its nested items go in from there (inner#2466). An empty line has
+     no words and runs with the page; `:dir()` calls it left to right, so it is
+     named by the mark `document-empty-line.ts` puts on it. */
+  .doc-body .bn-block-content:dir(rtl),
+  .doc-body .bn-block-content:has(> .bn-inline-content:dir(rtl)) {
+    direction: rtl;
+    --doc-mark-edge: 100%;
+    --doc-square-edge: calc(100% - 1px);
+  }
+  .doc-body .bn-block-content:has(> .bn-inline-content:dir(ltr)):not([data-line-empty]) {
+    direction: ltr;
+    --doc-mark-edge: 0%;
+    --doc-square-edge: 1px;
+  }
+  /* Margins only: a table inside takes its columns' order from the page, not
+     from the item it is nested under. */
+  .doc-body .bn-block:where(:has(> .bn-block-content > .bn-inline-content:dir(rtl))) > .bn-block-group {
+    margin-left: 0;
+    margin-right: var(--doc-indent-step);
+  }
+  .doc-body .bn-block:where(:has(> .bn-block-content:not([data-line-empty]) > .bn-inline-content:dir(ltr))) > .bn-block-group {
+    margin-left: var(--doc-indent-step);
+    margin-right: 0;
   }
 
   /* ---- The document Space's body typography ----
@@ -1349,7 +1437,7 @@ body {
      of the box. Outliners do — Logseq, Roam, Workflowy — and this is a document
      editor. */
   .doc-body .bn-block-group .bn-block-outer::before {
-    border-left: none;
+    border-inline: none;
   }
   .doc-body {
     padding-inline: 0;
@@ -1400,7 +1488,7 @@ body {
   }
 
   [data-table-fullscreen] .doc-body .bn-block-outer:has([data-fullscreen-table]) > .bn-block > .bn-block-group {
-    margin-left: 0;
+    margin-inline: 0;
   }
 
   /* A table in a column (inner#1314): the group's other columns and the
@@ -1885,7 +1973,7 @@ body {
     /* The same lift the box takes. This element's middle is the line box's, and
        the box no longer sits there. */
     top: calc(50% - var(--doc-tick-lift));
-    left: 2px;
+    inset-inline-start: 2px;
     width: 12px;
     height: 12px;
     transform: translateY(-50%);
@@ -1963,6 +2051,18 @@ body {
        less its margins, so the negative one is added back by the layout and the
        line a user writes on ends where every other line ends. */
     width: auto;
+  }
+
+  /* The negative margin above takes back an indent on the line's own side. Under
+     an item that runs the other way there is none there to take back, and the
+     rule would stand outside the body. The depth is written on the element, so
+     only `!important` reaches it.
+     ponytail: one such item among several levels clears the whole depth, so the
+     rule then stands an indent in from its run's; counting per side needs the
+     decoration to know each line's direction. */
+  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(rtl)) [data-quoted-run]:has(> .bn-inline-content:dir(ltr)):not(:dir(rtl)[data-line-empty]),
+  .doc-body .bn-block:has(> .bn-block-content:not([data-line-empty]) > .bn-inline-content:dir(ltr)) [data-quoted-run]:is(:has(> .bn-inline-content:dir(rtl)), :dir(rtl)[data-line-empty]) {
+    --quote-depth: 0 !important;
   }
 
   /* A RUN READS AS ONE RULE (user 2026-09-01: a quote must read as continuous top to bottom).
@@ -2054,12 +2154,15 @@ body {
      The wrapper is what carries a block's indentation, so it is what moves;
      moving the content element alone would leave the rule beside a quoted block
      standing still while its words slid out from under it. */
+  .doc-body:dir(rtl) {
+    --doc-tab-shift: calc(-1 * var(--doc-indent-step));
+  }
   @keyframes doc-tab-blocked {
     0% {
       transform: translateX(0);
     }
     45% {
-      transform: translateX(var(--doc-indent-step));
+      transform: translateX(var(--doc-tab-shift, var(--doc-indent-step)));
     }
     100% {
       transform: translateX(0);
@@ -2223,9 +2326,9 @@ body {
     border-width: 1px;
     border-color: var(--color-border);
     font-weight: bold;
-    /* The browser centres a th; a header starts at the left as its column's
-       cells do and as the Alignment menu reads it, and the menu centres it. */
-    text-align: left;
+    /* The browser centres a th; a header starts where its column's cells do
+       and as the Alignment menu reads it, and the menu centres it. */
+    text-align: start;
     padding: var(--space-3) var(--space-5);
     background-color: var(--color-muted);
   }
@@ -2403,7 +2506,10 @@ body {
      and as the column divider draws; BlockNote's is 4px. */
   .doc-body .column-resize-handle {
     width: 1px;
-    right: -1px;
+    /* The library's own rule names the right; in a body that runs right to
+       left the column ends at the left. */
+    right: auto; /* direction:allow -- clears the library's side */
+    inset-inline-end: -1px;
     background-color: var(--color-ring);
   }
 
@@ -2424,6 +2530,15 @@ body {
 
   .doc-body .doc-table-drop-column-after {
     box-shadow: inset -2px 0 0 var(--color-status-selected);
+  }
+
+  /* A shadow has no start or end side of its own to name. */
+  .doc-body .doc-table-drop-column-before:dir(rtl) {
+    box-shadow: inset -2px 0 0 var(--color-status-selected);
+  }
+
+  .doc-body .doc-table-drop-column-after:dir(rtl) {
+    box-shadow: inset 2px 0 0 var(--color-status-selected);
   }
 
   /* A row or column handle always moves off the spot the library places its
@@ -2964,7 +3079,12 @@ body {
   .chat-markdown ul,
   .chat-markdown ol {
     margin: 0.85em 0;
-    padding-inline-start: 1.5em;
+  }
+
+  /* The item is indented, not the list: a marker stands at the side its own
+     item starts from, which need not be the list's (inner#2466). */
+  .chat-markdown li {
+    margin-inline-start: 1.5em;
   }
 
   /* Preflight clears these to none; without writing them back a list has its
@@ -2993,7 +3113,10 @@ body {
      drawn in place of the checkbox the browser would render. */
   .chat-markdown ul.contains-task-list {
     list-style-type: none;
-    padding-inline-start: 0.2em;
+  }
+
+  .chat-markdown ul.contains-task-list > li {
+    margin-inline-start: 0.2em;
   }
 
   .chat-markdown-task-mark {
@@ -3094,7 +3217,7 @@ body {
   .chat-markdown td {
     border: 1px solid var(--color-border);
     padding: 0.35em 0.6em;
-    text-align: left;
+    text-align: start;
     min-width: 6em;
   }
 
@@ -3260,12 +3383,15 @@ body {
   .annotation-body ul,
   .annotation-body ol {
     margin: 0.5em 0;
-    /* Room for the marker preflight took away, and no more: 200px of sticky
-       does not have an indent to spare. */
-    padding-inline-start: 1.2em;
     /* A list inside `pre-wrap` would otherwise keep the newline that ended the
        line before it, and the gap between marker and text doubles. */
     white-space: normal;
+  }
+
+  /* Room for the marker preflight took away, and no more: 200px of sticky does
+     not have an indent to spare. On the item, as in a chat reply. */
+  .annotation-body li {
+    margin-inline-start: 1.2em;
   }
 
   .annotation-body ul {

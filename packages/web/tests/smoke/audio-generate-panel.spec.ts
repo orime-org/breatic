@@ -24,6 +24,8 @@ import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { creditFigure, openGenerate, seedNode, registerCanvasStage, voiceRowCount } from '../helpers/audio-panel';
+import { changeLanguage } from '../helpers/language';
+import { rowNamesWhole } from '../helpers/second-panel-rows';
 import { visibleSpace } from '../helpers/space';
 
 registerCanvasStage();
@@ -508,6 +510,7 @@ test('a Gemini dialogue is written one line per turn, the speaker picked, and se
   await voices.nth(1).click();
   await expect(first).toContainText('Ava ·');
   await expect(secondSpeaker).toContainText('Leo ·');
+  await rowNamesWhole(page, [first, secondSpeaker]);
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(pill).toHaveAttribute('aria-expanded', 'false', { timeout: 500 });
@@ -527,6 +530,21 @@ test('a Gemini dialogue is written one line per turn, the speaker picked, and se
   await page.getByTestId('dialogue-add-line').click();
   await expect(speakers).toHaveText(['Ava', 'Leo', 'Ava']);
   await expect(lines.nth(2).locator('p.is-empty')).toHaveAttribute('data-placeholder', 'Ava\'s line');
+
+  // An empty line runs the way the interface reads, so its placeholder starts beside its speaker; words take their own way (inner#2466).
+  const empty = lines.nth(2).locator('p');
+  for (const [language, runs, words, wordsRun] of [['ar', 'rtl', 'Go', 'ltr'], ['en', 'ltr', 'مرحبا', 'rtl']] as const) {
+    await changeLanguage(page, language);
+    await expect.soft(empty, `an empty line in ${language}`).toHaveCSS('direction', runs);
+    await expect.soft(lines.first().locator('p'), `a written line in ${language}`).toHaveCSS('direction', 'ltr');
+    await empty.click();
+    await expect(prompt.locator('.ProseMirror')).toBeFocused();
+    await page.keyboard.type(words);
+    await expect(empty).toHaveText(words);
+    await expect.soft(empty, `a line of "${words}" in ${language}`).toHaveCSS('direction', wordsRun);
+    for (const _ of words) await page.keyboard.press('Backspace');
+    await expect(empty).toHaveClass(/is-empty/);
+  }
   await lines.nth(2).hover();
   await lines.nth(2).getByTestId('dialogue-line-remove').click();
   await expect(speakers).toHaveText(['Ava', 'Leo']);

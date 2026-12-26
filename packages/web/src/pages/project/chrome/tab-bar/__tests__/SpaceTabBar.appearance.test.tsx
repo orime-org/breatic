@@ -18,6 +18,7 @@ import { SpaceTabBar } from '@web/pages/project/chrome/tab-bar/SpaceTabBar';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 const render = (ui: React.ReactElement, options?: RenderOptions) => {
   const client = new QueryClient({
@@ -40,12 +41,15 @@ const SPACES: ProjectSpace[] = [
   { id: 's2', name: 'Notes', type: 'document' },
 ];
 
-/** Renders the bar with two tabs, the first one active. */
-function setup(): void {
+/**
+ * Renders the bar with two tabs, the first one active.
+ * @param spaces - The Spaces to show.
+ */
+function setup(spaces: ProjectSpace[] = SPACES): void {
   render(
     <SpaceTabBar
-      spaces={SPACES}
-      allSpaces={SPACES}
+      spaces={spaces}
+      allSpaces={spaces}
       activeSpaceId='s1'
       projectId='p1'
       onActivate={vi.fn()}
@@ -88,6 +92,21 @@ describe('SpaceTabBar appearance', () => {
     setup();
     const row = screen.getByRole('tablist');
     expect(row.style.gap).toBe('var(--space-3)');
+  });
+
+  it('reads each name in the direction of its own words (inner#2466)', () => {
+    setup([{ id: 's1', name: 'لوحة القصة', type: 'canvas' }, SPACES[1]!]);
+    expect(ownDirection(screen.getByRole('tablist'), 'لوحة القصة')).toEqual({ dir: 'auto', from: 'لوحة القصة' });
+  });
+
+  // By the line, not by a side of the screen: right to left the divider is at the right of this group.
+  it('keeps the space of the buttons at the end of the bar on the side of their divider (inner#2466)', () => {
+    setup();
+    const group = screen.getByTestId('space-header-right');
+    expect(group).toHaveClass('border-s');
+    expect(group.style.paddingInlineStart).toBe('var(--space-4)');
+    expect(group.style.marginInlineStart).toBe('var(--space-2)');
+    for (const side of ['paddingLeft', 'paddingRight', 'marginLeft', 'marginRight'] as const) expect(group.style[side], side).toBe('');
   });
 
   it('gives the close key no width until the tab is pointed at', () => {

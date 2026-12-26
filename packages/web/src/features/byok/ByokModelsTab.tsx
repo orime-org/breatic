@@ -16,6 +16,7 @@ import { BYOK_MODALITIES } from '@web/features/byok/ByokUpstreamTab';
 import { ModelIcon } from '@web/components/ModelIcon';
 import { useTranslation } from '@web/i18n/use-translation';
 import { serverMessage } from '@web/data/api/server-message';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { toast } from '@web/lib/toast';
 
 /** The select value standing for the platform key; never an upstream id. */
@@ -77,15 +78,15 @@ export function ByokModelsTab({
     );
   }
 
-  const needle = query.trim().toLowerCase();
-  const hits = usable.filter((m) => m.label.toLowerCase().includes(needle));
+  const needle = query.trim();
+  const hits = usable.filter((m) => includesIgnoringCase(m.label, needle));
   const rows = hits.filter((m) => m.entry.modality === modality);
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <div className='flex shrink-0 flex-col gap-3 px-4 pb-3'>
         <p className='text-xs text-muted-foreground'>{t('byok.modelsIntro')}</p>
-        <div className='flex items-center gap-3'>
+        <div className='flex items-center justify-between gap-3'>
           <Tabs value={modality} onValueChange={changeModality}>
             <TabsList className='w-fit'>
               {BYOK_MODALITIES.map((m) => (
@@ -97,7 +98,7 @@ export function ByokModelsTab({
             </TabsList>
           </Tabs>
           <Input
-            className='ml-auto h-8 w-56'
+            className='h-8 w-56'
             autoComplete='off'
             value={query}
             placeholder={t('byok.searchModels')}
@@ -159,8 +160,8 @@ const ModelRow = React.memo(function ModelRow({
   return (
     <div className='flex items-center gap-3 py-2' data-testid={`byok-model-${entry.name}`}>
       <ModelIcon name={entry.icon} className='h-4 w-4 shrink-0' />
-      <span className='min-w-0 truncate text-sm'>{label}</span>
-      <div className='ml-auto w-60 shrink-0'>
+      <span dir='auto' className='min-w-0 truncate text-sm'>{label}</span>
+      <div className='ms-auto w-60 shrink-0'>
         <Select
           value={shown}
           onValueChange={(next) => set.mutate(next === PLATFORM ? null : next)}

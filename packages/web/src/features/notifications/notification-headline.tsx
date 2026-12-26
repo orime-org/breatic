@@ -249,7 +249,7 @@ function actorNode(
   t: ReturnType<typeof useTranslation>,
 ): React.ReactNode {
   const label = name || t('notifications.actorFallback');
-  if (!handle) return label;
+  if (!handle) return <bdi>{label}</bdi>;
   return (
     <Link
       to={studioPath(handle)}
@@ -257,8 +257,8 @@ function actorNode(
       rel='noopener noreferrer'
       className='font-medium text-foreground underline-offset-2 hover:underline'
     >
-      {label}
-      <span className='ml-1 text-muted-foreground'>@{handle}</span>
+      <bdi>{label}</bdi>
+      <span className='ms-1 inline-block text-muted-foreground'><bdi dir='ltr'>@{handle}</bdi></span>
     </Link>
   );
 }
@@ -406,9 +406,10 @@ export function notificationHeadline(
     const key = n.type === 'annotation.mention' ? 'annotationMention' : target?.surface === 'document' ? 'commentReply' : 'annotationReply';
     const localized = t(`notifications.headline.${key}`, {
       actor: slotMarker('actor'),
-      space: typeof space?.name === 'string' ? space.name : '',
+      space: slotMarker('space'),
     });
     return renderSlottedText(localized, {
+      space: <bdi>{typeof space?.name === 'string' ? space.name : ''}</bdi>,
       actor: actorNode(writer?.name ?? '', writer && !writer.deleted ? writer.slug : '', t),
     });
   }
@@ -424,10 +425,10 @@ export function notificationHeadline(
       rel='noopener noreferrer'
       className='font-medium text-foreground underline-offset-2 hover:underline'
     >
-      {parts.entityLabel}
+      <bdi>{parts.entityLabel}</bdi>
     </Link>
   ) : (
-    parts.entityLabel
+    <bdi>{parts.entityLabel}</bdi>
   );
 
   const localized = t(`notifications.headline.${parts.key}`, {

@@ -6,8 +6,8 @@ import * as React from 'react';
 import { cn } from '@web/lib/utils';
 
 /**
- * What a membership confirmation states, one fact a line: its name on the
- * left, its value at the right edge.
+ * What a membership confirmation states, one fact a line: its name at the
+ * start of the line, its value at the end.
  * @param props - The facts.
  * @param props.children - The {@link PurchaseFact} lines.
  * @returns The list.
@@ -43,7 +43,7 @@ export const PurchaseFact = React.memo(function PurchaseFact({
   return (
     <div className={cn('col-span-2 grid grid-cols-subgrid items-baseline', dueToday && 'text-base', summed && 'border-t border-border pt-2')}>
       <dt className={dueToday ? 'text-foreground' : 'text-muted-foreground'}>{name}</dt>
-      <dd className='text-right font-semibold text-foreground'>{value}</dd>
+      <dd className='text-end font-semibold text-foreground'>{value}</dd>
     </div>
   );
 });

@@ -223,7 +223,7 @@ preview carry these for web-animation execution and export:
 | FFmpeg (render container) | Debian bookworm's `ffmpeg` package; the image's `/usr/share/ffmpeg-source/SOURCE` records the exact version | **GPL-2.0-or-later** as Debian builds it, with its licences at `/usr/share/doc/ffmpeg/copyright` | A separate program the producer and the runner start to encode, measure and cut the cover; none of its libraries is loaded into our process | `https://snapshot.debian.org/package/ffmpeg/` at the recorded version |
 | `@hyperframes/producer` and its `@hyperframes/*` packages (`core`, `engine`, `lint`, `parsers`, `studio-server`) | `0.8.186` | Reported as **Unknown**, because their `package.json` names no licence; each tarball's `LICENSE` is **Apache-2.0** | Installed beside the render container's bundled service, which imports the producer | https://github.com/heygen-com/hyperframes |
 | The producer's other dependencies | as installed by `npm install @hyperframes/producer@0.8.186` | MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause and 0BSD, and `argparse` (**Python-2.0**); `sharp` and its native `@img/*` packages (libvips is LGPL-3.0) are removed while the image is built | Installed beside the bundled service | — |
-| `@fontsource-variable/noto-sans-sc`, `@fontsource-variable/noto-serif-sc`, `@fontsource-variable/inter`, `@fontsource-variable/noto-sans-kr`, `@fontsource-variable/noto-sans-jp`, `@fontsource-variable/noto-sans-tc` | `5.3.1`, `5.3.1`, `5.3.0`, `5.3.1`, `5.3.1`, `5.3.1` | **OFL-1.1** | Their `wght-normal` woff2 files are served as the ingest Worker's static assets and carried by the image; each package's licence text travels beside the files as `<package>-OFL.txt` | https://github.com/notofonts/noto-cjk, https://github.com/rsms/inter |
+| `@fontsource-variable/noto-sans-sc`, `@fontsource-variable/noto-serif-sc`, `@fontsource-variable/inter`, `@fontsource-variable/noto-sans-kr`, `@fontsource-variable/noto-sans-jp`, `@fontsource-variable/noto-sans-tc`, `@fontsource-variable/noto-sans-thai`, `@fontsource-variable/noto-sans-arabic` | `5.3.1`, `5.3.1`, `5.3.0`, `5.3.1`, `5.3.1`, `5.3.1`, `5.3.1`, `5.3.1` | **OFL-1.1** | Their `wght-normal` woff2 files are served as the ingest Worker's static assets and carried by the image; each package's licence text travels beside the files as `<package>-OFL.txt` | https://github.com/notofonts/noto-cjk, https://github.com/rsms/inter, https://github.com/notofonts/thai, https://github.com/notofonts/arabic |
 
 The runner bundles nothing but Node and our own code
 (`breatic/media-container-own-code-only` holds it to that, as for the media
@@ -231,7 +231,7 @@ container). The render container's service is bundled the same way and imports
 only the producer installed beside it; the producer reaches `sharp` only through
 `@hyperframes/studio-server`'s thumbnails, which a render never loads, so the
 image ships without it. The OFL's one prohibition, selling the fonts on their own, is not
-something Breatic does, and none of the six copyright lines declares a
+something Breatic does, and none of the eight copyright lines declares a
 Reserved Font Name.
 
 `@hyperframes/player` 0.8.186 declares `@hyperframes/core` as a dependency
@@ -266,7 +266,7 @@ its packages under other licences are listed after the server-side ones.
 | Package | Version | Reached through | Licence | Source |
 |---|---|---|---|---|
 | `@sesamecare-oss/redlock` | `1.4.0` | `packages/collab` → `@hocuspocus/extension-redis` | Reported as **UNLICENSED**, which is what its `package.json` declares. The published tarball carries a `LICENSE.md`, and that file is the MIT licence. The metadata is wrong about the package, not the other way round | https://github.com/sesamecare/redlock |
-| `@blocknote/core` | `0.56.0` | Declared by `packages/collab`, which writes annotation threads with its `YjsThreadStore` | **MPL-2.0**, file-level copyleft; installed with the same patch the front end uses, `patches/@blocknote__core@0.56.0.patch`, offered under MPL-2.0 like the files it changes (see BlockNote below) | https://github.com/TypeCellOS/BlockNote |
+| `@blocknote/core` | `0.58.0` | Declared by `packages/collab`, which writes annotation threads with its `YjsThreadStore` | **MPL-2.0**, file-level copyleft; installed with the same patch the front end uses, `patches/@blocknote__core@0.58.0.patch`, offered under MPL-2.0 like the files it changes (see BlockNote below) | https://github.com/TypeCellOS/BlockNote |
 | `json-schema` | `0.4.0` | `packages/provider` → `@ai-sdk/*` → `@ai-sdk/provider` | AFL-2.1 **or** BSD-3-Clause, at the recipient's option. **Our election: BSD-3-Clause** | https://github.com/kriszyp/json-schema |
 | `postgres` | `4.1.0` | Declared by `packages/core`; also the peer `drizzle-orm` resolves | **Unlicense**, a dedication to the public domain, which asks nothing of us | https://github.com/porsager/postgres |
 | `argparse` | `2.0.1` | `packages/server` → `mjml` → `mjml-core` → `htmlnano` → `cosmiconfig` | **Python-2.0**; the tarball's `LICENSE` is the PSF licence text | https://github.com/nodeca/argparse |
@@ -373,7 +373,7 @@ SOFTWARE.
 | What | The style names and descriptions of the film style set the generation templates pick from: each style's look, its camera and its sound |
 | Where it lives here | [locales/template-styles/](./locales/template-styles/), under `canvas.template.styleSet.film-styles`; the browser receives the notice below in [packages/web/public/template-styles-third-party-licences.txt](./packages/web/public/template-styles-third-party-licences.txt) |
 | Copied from | `styleboard/opuscar98_styles.json` and `styles/<slug>/STYLE.md` of https://github.com/lemomo-ai/lemo-opuscar at commit `8814b84c4e0f2c02884ea815eb43b67334aedeb1` |
-| Changes | Rewritten as generic medium-and-technique descriptions, the names of people, films, publications, companies, brands and characters left out, and translated into five languages |
+| Changes | Rewritten as generic medium-and-technique descriptions, the names of people, films, publications, companies, brands and characters left out, and translated into the interface languages |
 | Licence | **MIT**, Copyright (c) 2026 LemoLab |
 
 ```
@@ -486,7 +486,7 @@ The full dependency notices travel with the generated front-end licence file.
 
 | | |
 |---|---|
-| Version | `0.56.0` |
+| Version | `0.58.0` |
 | Packages | `@blocknote/core`, `@blocknote/react` |
 | Reached through | Declared by `packages/web`; the editor a Document Space runs in |
 | Licence | **MPL-2.0** |
@@ -495,9 +495,10 @@ The full dependency notices travel with the generated front-end licence file.
 MPL-2.0's copyleft is per file: the condition attaches to the files the licence
 covers and to modifications of those files, and a larger work that merely
 includes them is licensed on its own terms. `@blocknote/react` reaches the
-bundle as published. `@blocknote/core` reaches it with two of its files
-modified, `dist/extensions-D_WkAfSt.cjs` and `dist/extensions-BbM81hHa.js`;
-the modification is `patches/@blocknote__core@0.56.0.patch` in this
+bundle as published. `@blocknote/core` reaches it with five of its built
+files modified, `dist/blocknote.js`, `dist/blocks-Bj3Zt5ca.js`,
+`dist/extensions-iHXD90Xc.js`, `dist/getDefaultSlashMenuItems-t8yEKfLJ.js` and
+`dist/src-DSFx1Cz4.js`, and the three type files that declare what they export; the modification is `patches/@blocknote__core@0.58.0.patch` in this
 repository, offered under MPL-2.0 like the files it changes. What is left is
 to say what is in there, under which licence, and where the source is — which
 this entry does, and this file travels with
@@ -548,6 +549,21 @@ button's label as Google's branding guidelines set it. The copyright line
 declares no Reserved Font Name, and Breatic does not sell the font files on
 their own. The copyright notice and licence travel with the fonts in
 `third-party-licences.txt`, which the browser fetches at
+`/third-party-licences.txt`, as for Inter above.
+
+### @fontsource-variable/noto-sans-arabic, @fontsource-variable/noto-sans-thai
+
+| | |
+|---|---|
+| Version | `5.3.1` |
+| Reached through | Declared by `packages/web`; `packages/web/src/theme/script-fonts.css` loads the Arabic and the Thai subset |
+| Licence | **OFL-1.1** (SIL Open Font License 1.1) |
+| Source | https://github.com/notofonts/arabic, https://github.com/notofonts/thai |
+
+The font files are served to the browser as published, on a page that shows the
+script. Neither copyright line declares a Reserved Font Name, and Breatic does
+not sell the font files on their own. The copyright notices and licences travel
+with the fonts in `third-party-licences.txt`, which the browser fetches at
 `/third-party-licences.txt`, as for Inter above.
 
 ### jszip

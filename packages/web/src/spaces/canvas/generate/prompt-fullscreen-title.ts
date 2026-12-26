@@ -3,6 +3,7 @@
 
 import type { Modality } from '@web/data/yjs/node-view';
 import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * A prompt box's full-screen title (inner#2115): the node's name as its
@@ -14,5 +15,5 @@ import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
  */
 export function promptFullscreenTitle(nodeName: string | undefined, modality: Modality, boxName?: string): string {
   const node = nodeName && nodeName.length > 0 ? nodeName : modalityName(modality);
-  return boxName ? `${node} · ${boxName}` : node;
+  return boxName ? valuesLine([node, boxName]) : node;
 }

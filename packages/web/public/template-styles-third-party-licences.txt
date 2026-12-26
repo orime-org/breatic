@@ -7,7 +7,7 @@ from Lemo-Opuscar (https://github.com/lemomo-ai/lemo-opuscar) at commit
 styles/<slug>/STYLE.md. At that commit the code and docs are licensed under MIT.
 Changed: rewritten as generic medium-and-technique descriptions with the names
 of people, films, publications, companies, brands and characters left out,
-and translated into five languages.
+and translated into the interface's languages.
 The npm dependency notices are in third-party-licences.txt.
 
 MIT License

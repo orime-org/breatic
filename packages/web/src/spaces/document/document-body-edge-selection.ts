@@ -25,6 +25,7 @@ import { CellSelection } from '@tiptap/pm/tables';
 import type { Mappable } from '@tiptap/pm/transform';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { arrowGoesBack } from '@web/lib/reading-direction';
 import { bodyEdgeAt, bodyEdgePos, type BodyEdge } from '@web/spaces/document/document-body-edge-pos';
 import { replaceHeld, swapHeld, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
 import { tableAround } from '@web/spaces/document/document-table-nodes';
@@ -591,13 +592,17 @@ export function headOnEdgeLine(view: EditorView, head: number, dir: -1 | 1): boo
     : middle <= view.coordsAtPos($head.start()).bottom;
 }
 
-/** The arrow keys: which way each goes, and whether it goes by lines. */
-const ARROWS: Readonly<Record<string, { dir: 1 | -1; vertical: boolean }>> = {
-  ArrowUp: { dir: -1, vertical: true },
-  ArrowDown: { dir: 1, vertical: true },
-  ArrowLeft: { dir: -1, vertical: false },
-  ArrowRight: { dir: 1, vertical: false },
-};
+/**
+ * Which way an arrow goes in the text, and whether it goes by lines.
+ * @param view - The view.
+ * @param key - The key.
+ * @returns The arrow's way, or null for any other key.
+ */
+function arrowOf(view: EditorView, key: string): { dir: 1 | -1; vertical: boolean } | null {
+  if (key === 'ArrowUp' || key === 'ArrowDown') return { dir: key === 'ArrowUp' ? -1 : 1, vertical: true };
+  if (key === 'ArrowLeft' || key === 'ArrowRight') return { dir: arrowGoesBack(view, key) ? -1 : 1, vertical: false };
+  return null;
+}
 
 /**
  * The end of the body a selection that holds the whole document stands on:
@@ -705,13 +710,14 @@ function movingEnds(view: EditorView, dir: 1 | -1): { anchor: number; head: numb
  * would collapse or lose (prosemirror-view `capturekeys.ts:19-55`); and on a
  * text selection whose head has no text left that way.
  * @param view - The view.
- * @param key - The arrow.
+ * @param arrow - The arrow's way.
+ * @param arrow.dir - Back or on in the text.
+ * @param arrow.vertical - Whether it goes by lines.
  * @returns The new selection, the current one when nothing changes, or null
  *   when the key is left to ProseMirror and the browser.
  */
-function arrowOnEdge(view: EditorView, key: string): Selection | null {
+function arrowOnEdge(view: EditorView, { dir, vertical }: { dir: 1 | -1; vertical: boolean }): Selection | null {
   const { doc, selection } = view.state;
-  const { dir, vertical } = ARROWS[key]!;
   const edge: BodyEdge = dir > 0 ? 'end' : 'start';
   // The whole document already runs to the end; there is nothing past it.
   if (selection instanceof AllSelection && dir > 0) return selection;
@@ -736,11 +742,12 @@ function arrowOnEdge(view: EditorView, key: string): Selection | null {
  * The caret plain Left or Right leaves a selection reaching past an end at:
  * its start or its end, in text, as for any range.
  * @param selection - The selection.
- * @param key - The arrow.
+ * @param arrow - The arrow's way.
+ * @param arrow.dir - Back or on in the text.
+ * @param arrow.vertical - Whether it goes by lines.
  * @returns The caret, or null when the key is left to ProseMirror.
  */
-function collapseOnEdge(selection: Selection, key: string): Selection | null {
-  const { dir, vertical } = ARROWS[key]!;
+function collapseOnEdge(selection: Selection, { dir, vertical }: { dir: 1 | -1; vertical: boolean }): Selection | null {
   if (!(selection instanceof BodyEdgeSelection) || vertical) return null;
   return caretAt(selection, dir);
 }
@@ -753,8 +760,10 @@ function collapseOnEdge(selection: Selection, key: string): Selection | null {
  * @returns True when the key was taken.
  */
 function onKeyDown(view: EditorView, event: KeyboardEvent): boolean {
-  if (event.metaKey || event.ctrlKey || event.altKey || !Object.hasOwn(ARROWS, event.key)) return false;
-  const next = event.shiftKey ? arrowOnEdge(view, event.key) : collapseOnEdge(view.state.selection, event.key);
+  if (event.metaKey || event.ctrlKey || event.altKey) return false;
+  const arrow = arrowOf(view, event.key);
+  if (arrow === null) return false;
+  const next = event.shiftKey ? arrowOnEdge(view, arrow) : collapseOnEdge(view.state.selection, arrow);
   if (next === null) return false;
   if (!next.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
   return true;

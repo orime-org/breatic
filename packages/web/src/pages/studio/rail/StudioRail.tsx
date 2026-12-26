@@ -52,7 +52,7 @@ export function StudioRail({
   return (
     <nav
       aria-label={t('studio.rail.navLabel')}
-      className='hidden w-60 shrink-0 flex-col border-r border-border bg-background md:flex'
+      className='hidden w-60 shrink-0 flex-col border-e border-border bg-background md:flex'
     >
       {/* ScrollArea (#1773): overlay scrollbar — appears only while
           scrolling, no layout space, hover changes color only. `min-h-0`

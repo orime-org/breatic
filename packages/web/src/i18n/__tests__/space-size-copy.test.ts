@@ -3,22 +3,23 @@
 
 /**
  * Space document size cap, second design (inner#1790), web test spec N-09 to
- * N-11: the size-cap sentences in the five catalogs.
+ * N-11: the size-cap sentences in every catalog.
  *
  * The spec fixes the sentences, not the key names (answer Q1: the keys are
  * renamed for the second design and the first design's keys are deleted). So
  * each sentence's key is found by matching the English template, with
  * `{used}` and `{limit}` left as placeholders, against the English catalog;
  * the same key must render the Simplified Chinese sentence word for word, and
- * exist in ja, ko and zh-TW with the same placeholders and that language's
- * glossary name for Space (inner#2384).
+ * exist in every other language with the same placeholders and that
+ * language's glossary name for Space (inner#2384).
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatBytes, t } from '@breatic/shared';
+import { t } from '@breatic/shared';
 
 import { changeLocale } from '@web/i18n/locale-bootstrap';
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { formatBytes } from '@web/lib/format-bytes';
+import { glossaryNoun, LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import {
   COPY_V2_EN,
   COPY_V2_ZH_CN,
@@ -38,9 +39,6 @@ const FIGURES: Partial<Record<Code, DocSizePushV2>> = {
 };
 
 const CODES = Object.keys(COPY_V2_EN) as Code[];
-
-/** The glossary name of the product noun Space in ja, ko and zh-TW (inner#2384). */
-const SPACE_NAME = { ja: 'スペース', ko: '스페이스', 'zh-TW': '空間' } as const;
 
 /** The first design's keys, which Q1 deletes from every catalog. */
 const V1_KEYS = [
@@ -148,8 +146,8 @@ describe('N-09 every size-cap sentence in en and zh-CN', () => {
   });
 });
 
-describe('N-10 ja, ko and zh-TW carry every size-cap key', () => {
-  const others = LOCALE_CATALOGS.filter(([tag]) => tag === 'ja' || tag === 'ko' || tag === 'zh-TW');
+describe('N-10 every other language carries every size-cap key', () => {
+  const others = LOCALE_CATALOGS.filter(([tag]) => tag !== 'en' && tag !== 'zh-CN');
 
   it.each(CODES)('N-10 %s exists, non-empty, with the English placeholders and the glossary name of Space', (code) => {
     const keys = keysFor(code);
@@ -162,7 +160,7 @@ describe('N-10 ja, ko and zh-TW carry every size-cap key', () => {
         expect(typeof message, `${tag} ${key}`).toBe('string');
         expect((message as string).trim(), `${tag} ${key}`).not.toBe('');
         expect(placeholders(message as string), `${tag} ${key}`).toEqual(placeholders(english));
-        expect(message as string, `${tag} ${key}`).toContain(SPACE_NAME[tag as keyof typeof SPACE_NAME]);
+        expect(message as string, `${tag} ${key}`).toMatch(glossaryNoun(tag, 'space'));
         changeLocale(tag);
         expect(() => t(key, paramsFor(code)), `${tag} ${key}`).not.toThrow();
       }

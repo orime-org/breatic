@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { loadLocales } from "@breatic/core";
 import {
+  INTERFACE_LOCALE_CODES,
   expandTemplate,
   GENERATION_TEMPLATES,
   proposalMarkSegments,
@@ -47,8 +48,8 @@ import {
   STEPPED,
 } from "./template-fixtures.js";
 
-/** The five interface languages every template has words in. */
-const LOCALES = ["en", "ja", "ko", "zh-CN", "zh-TW"];
+/** The interface languages every template has words in. */
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 // Once for the file: no case changes the catalogs or the environment, and redoing both before each of several hundred cases kept the single fork busy past vitest's RPC timeout.
 beforeAll(() => {

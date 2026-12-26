@@ -268,7 +268,7 @@ export function StudioAccountMenu(): React.JSX.Element {
             // invisible. Opacity also leaves the element's box untouched — this
             // button is the menu's anchor, and anything that resizes it
             // (a scale, a border) makes the menu jump on hover.
-            className='group/account ml-1 flex size-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-0'
+            className='group/account ms-1 flex size-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-0'
           >
             <StudioAvatar
               name={user?.name ?? '?'}
@@ -309,13 +309,13 @@ export function StudioAccountMenu(): React.JSX.Element {
                 own muted class says nothing, because both halves paint the
                 same grey. Whose account this is should be the loudest thing in
                 the header, not the quietest. */}
-              <span className='truncate text-sm font-medium text-foreground'>
+              <span dir='auto' className='truncate text-sm font-medium text-foreground'>
                 {user?.name}
               </span>
               {personalStudio === null ? null : (
               // The handle is how other people find this account, so it is
               // worth being able to read off without going anywhere.
-                <span className='truncate text-xs font-normal text-muted-foreground'>
+                <span dir='ltr' className='truncate text-xs font-normal text-muted-foreground'>
                 @{personalStudio.slug}
                 </span>
               )}
@@ -384,7 +384,7 @@ export function StudioAccountMenu(): React.JSX.Element {
                 <DropdownMenuItem key={href} asChild>
                   <a href={href} target='_blank' rel='noopener noreferrer'>
                     {t(labelKey)}
-                    <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+                    <ExternalLink className='ms-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
                   </a>
                 </DropdownMenuItem>
               ))}
@@ -405,7 +405,7 @@ export function StudioAccountMenu(): React.JSX.Element {
             data-testid='account-menu-sign-out'
             onSelect={handleSignOut}
           >
-            <LogOut className='h-4 w-4' />
+            <LogOut className='h-4 w-4 rtl:-scale-x-100' />
             {t('studio.topBar.signOut')}
           </DropdownMenuItem>
         </DropdownMenuContent>

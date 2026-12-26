@@ -37,8 +37,8 @@ function leafKeys(value: unknown, prefix = "", out: string[] = []): string[] {
  * path, covering strictly less, kept only for two keys.
  *
  * A segment may begin with a digit, which it could not until 2026-08-06. The
- * exclusion cost real coverage: `canvas.nodePlaceholder.3d` is in all five
- * locales and this pattern could not match it, so a plain
+ * exclusion cost real coverage: `canvas.nodePlaceholder.3d` is in every
+ * locale and this pattern could not match it, so a plain
  * `t('canvas.nodePlaceholder.3d')` counted as no use at all and the key read
  * as dead. It survived only because the one file that reads it builds the id
  * with a template literal, so `TEMPLATE_PREFIX` covered the namespace.
@@ -70,7 +70,7 @@ const TEMPLATE_PREFIX = new RegExp(
 /**
  * Every message in the catalogs is reachable from the code.
  *
- * A key nobody reads costs five translations and reads, to whoever finds it,
+ * A key nobody reads costs a translation in every language and reads, to whoever finds it,
  * as a feature that exists.
  *
  * A use means an application source names the key: a dotted literal anywhere

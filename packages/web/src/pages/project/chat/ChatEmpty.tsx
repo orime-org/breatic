@@ -5,6 +5,7 @@ import type * as React from 'react';
 import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { withNames } from '@web/lib/slotted-text';
 import { useCurrentUserStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -70,7 +71,7 @@ export function ChatEmpty({
   const t = useTranslation();
   const userName = useCurrentUserStore((s) => s.user?.name);
   const greeting = userName
-    ? t('chat.empty.greetingWithName', { name: userName })
+    ? withNames(t, 'chat.empty.greetingWithName', { name: userName })
     : t('chat.empty.greetingDefault');
   const intro = template === 'general' ? t('chat.empty.capabilities') : t(`chat.empty.role.${template}.intro`);
   const actions = template === 'general'

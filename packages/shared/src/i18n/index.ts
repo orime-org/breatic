@@ -34,7 +34,14 @@ import { IntlMessageFormat } from "intl-messageformat";
 export type Locale = string;
 
 const _locales = new Map<string, Record<string, unknown>>();
-const _formatterCache = new Map<string, IntlMessageFormat>();
+
+/** What a message's placeholders are given. */
+type Params = Record<string, string | number | Date>;
+
+/** Formats one message; the handlers are for its rich-text tags. */
+type Formatter = (params: Params, tags?: Record<string, (chunks: string[]) => string>) => string;
+
+const _formatterCache = new Map<string, Formatter>();
 let _currentLocale: Locale = "en";
 /** Counts every change to the full catalogs, for readers that index their messages. */
 let _catalogVersion = 0;
@@ -184,6 +191,7 @@ export function getAvailableLocales(): Locale[] {
  * Translate a key with optional parameter interpolation. Supports
  * full ICU MessageFormat syntax: `{count, plural, one {…} other {…}}`,
  * `{gender, select, male {…} female {…} other {…}}`, nested, etc.
+ * A number given to a plain `{x}` reads as the language writes numbers.
  *
  * Supports dot-notation keys: `t("server.auth.invalid_credentials")`
  * Falls back to English if the key is missing in the current locale,
@@ -194,11 +202,60 @@ export function getAvailableLocales(): Locale[] {
  */
 export function t(
   key: string,
-  params?: Record<string, string | number | Date>,
+  params?: Params,
 ): string {
   const message = resolveMessage(key);
   if (message === undefined) return key;
   return formatIn(activeLocale(), key, message, params);
+}
+
+type Ast = ReturnType<IntlMessageFormat["getAst"]>;
+
+/** The ICU parser's number for a plain argument, `{x}`; its enum is not exported to us. */
+const PLAIN_ARGUMENT = 1;
+
+/**
+ * A message with every plain argument renamed from `x` to `x#`, a name no
+ * message can write, so that it takes a value apart from the plural, select or
+ * number argument of the same name.
+ * @param ast - The parsed message.
+ * @returns The message.
+ */
+function apart(ast: Ast): Ast {
+  return ast.map((part) => {
+    if ("options" in part) {
+      return { ...part, options: Object.fromEntries(Object.entries(part.options).map(([name, option]) => [name, { ...option, value: apart(option.value) }])) };
+    }
+    if ("children" in part) return { ...part, children: apart(part.children) };
+    return part.type === PLAIN_ARGUMENT ? { ...part, value: `${part.value}#` } : part;
+  });
+}
+
+/**
+ * Parse a message once. A number given to a plain argument is written as the
+ * ICU standard has it, the way the language writes numbers
+ * (`intl-messageformat` prints it as JavaScript does), with no grouping and at
+ * most three decimals; a string stands as given.
+ * @param message - The raw ICU message.
+ * @param locale - The locale it is formatted in.
+ * @returns Its formatter, which throws when an argument is missing.
+ * @throws {SyntaxError} When the message is malformed.
+ */
+function formatterOf(message: string, locale: Locale): Formatter {
+  const plain = new IntlMessageFormat(message, locale);
+  const format = new IntlMessageFormat(apart(plain.getAst()), locale);
+  const numbers = new Intl.NumberFormat(locale, { useGrouping: false, signDisplay: "negative" });
+  return (params, tags) => {
+    const written = Object.entries(params).map(([name, value]) => [`${name}#`, typeof value === "number" ? numbers.format(value) : value]);
+    let formatted: unknown;
+    try {
+      formatted = format.format<string>({ ...params, ...Object.fromEntries(written), ...tags });
+    } catch {
+      // The message as written names a missing argument by its own name.
+      formatted = plain.format<string>({ ...params, ...tags });
+    }
+    return Array.isArray(formatted) ? formatted.join("") : String(formatted);
+  };
 }
 
 /**
@@ -213,14 +270,14 @@ function formatIn(
   locale: Locale,
   key: string,
   message: string,
-  params?: Record<string, string | number | Date>,
+  params?: Params,
 ): string {
   if (params === undefined || Object.keys(params).length === 0) return message;
   const cacheKey = `${locale}|${key}`;
   let formatter = _formatterCache.get(cacheKey);
   if (!formatter) {
     try {
-      formatter = new IntlMessageFormat(message, locale);
+      formatter = formatterOf(message, locale);
       _formatterCache.set(cacheKey, formatter);
     } catch {
       // Malformed ICU — return the raw message so a typo in a locale
@@ -229,8 +286,7 @@ function formatIn(
       return message;
     }
   }
-  const formatted = formatter.format(params);
-  return typeof formatted === "string" ? formatted : String(formatted);
+  return formatter(params);
 }
 
 /**
@@ -248,16 +304,12 @@ function formatIn(
  */
 export function tRich(
   key: string,
-  params: Record<string, string | number | Date>,
+  params: Params,
   tags: Record<string, (chunks: string[]) => string>,
 ): string {
   const message = resolveMessage(key);
   if (message === undefined) return key;
-  const formatted = new IntlMessageFormat(message, activeLocale()).format<string>({
-    ...params,
-    ...tags,
-  });
-  return Array.isArray(formatted) ? formatted.join("") : String(formatted);
+  return formatterOf(message, activeLocale())(params, tags);
 }
 
 /**
@@ -329,7 +381,7 @@ export function setEveryLocaleMessages(
  */
 export function tInEveryLocale(
   key: EveryLocaleKey,
-  params?: Record<string, string | number | Date>,
+  params?: Params,
 ): string[] {
   const active = activeLocale();
   const known = new Set([active, ..._locales.keys(), ..._everyLocale.keys()]);
@@ -346,7 +398,7 @@ export function tInEveryLocale(
  * A key's message in every locale whose full catalog is loaded,
  * unformatted. Like {@link tInEveryLocale} it reads back words that
  * may have been written in another language, but for any key, and only from
- * full catalogs: a node service loads all five, while the web app holds only
+ * full catalogs: a node service loads them all, while the web app holds only
  * English and the user's own, so no every-locale bundle grows for it.
  * @param key - The dotted key.
  * @returns Each distinct message found, possibly none.

@@ -9,9 +9,13 @@
  * upright copy is what the upload registers as. A picture already shown as it
  * is stored, an animated one (vips autorot writes out only its first frame),
  * and anything that is not a picture are left as they are.
+ *
+ * A picture asked for rolled half its width (inner#1696: a panorama whose seam
+ * is repaired in its middle) goes through the same run and the same key, and
+ * one that cannot be rolled fails.
  */
 
-import { previewKeyFor, uprightKeyFor, type MediaLimits, type UprightCopy } from "@breatic/shared";
+import { previewKeyFor, uprightKeyFor, type HalfWidthRoll, type MediaLimits, type UprightCopy } from "@breatic/shared";
 import { readImageOrientation, type RangeReader } from "@ingest/image-orientation.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
 import type { ObjectStore } from "@ingest/platform/types.js";
@@ -26,7 +30,8 @@ export type UprightFailure =
   | "refused"
   | "unfinished"
   | "turn_failed"
-  | "write_failed";
+  | "write_failed"
+  | "not_rollable";
 
 /** The stored picture a finish asks about. */
 export interface StoredPicture {
@@ -40,6 +45,8 @@ export interface StoredPicture {
   deadlineAt: number | null;
   /** What to turn it under, or null when the request named none. */
   limits: MediaLimits | null;
+  /** Roll it half its width, so its left and right edges meet in the middle, or back. */
+  rollHalfWidth?: HalfWidthRoll;
 }
 
 /** What the step decided. */
@@ -116,7 +123,7 @@ async function missingPreview(
 }
 
 /**
- * Turn a stored picture upright when its orientation says to.
+ * Turn a stored picture upright when its orientation says to, or roll it when the finish asks.
  * @param env - The Worker's bindings.
  * @param about - The stored picture.
  * @returns What was decided; a failure is written down here.
@@ -143,7 +150,8 @@ async function decide(
   about: StoredPicture,
 ): Promise<UprightStep> {
   const { storageKey, contentType } = about;
-  if (!contentType.startsWith("image/")) return { kind: "as_is" };
+  const roll = about.rollHalfWidth;
+  if (!contentType.startsWith("image/")) return roll !== undefined ? { kind: "failed", reason: "not_rollable" } : { kind: "as_is" };
 
   const header = await readImageOrientation(
     rangeReaderOf(env.store, storageKey),
@@ -156,7 +164,9 @@ async function decide(
   if (header.outOfBounds) {
     noteFailure("ingest_orientation_out_of_bounds", { storageKey }, undefined, { userInput: true });
   }
-  if (header.orientation === 1 || header.animated) return { kind: "as_is" };
+  // No model writes a tagged or animated picture: one run does one of the two, and vips reads one frame.
+  if (roll !== undefined && (header.orientation !== 1 || header.animated)) return { kind: "failed", reason: "not_rollable" };
+  if (roll === undefined && (header.orientation === 1 || header.animated)) return { kind: "as_is" };
 
   // An earlier delivery of this finish already turned it.
   const uprightKey = uprightKeyFor(storageKey);
@@ -182,6 +192,7 @@ async function decide(
         maxBytes: limits.uprightMaxBytes,
       },
       grant: { key: uprightKey, contentType, maxBytes: limits.uprightMaxBytes },
+      ...(roll !== undefined && { roll }),
     },
   });
   if (read.missed === "unfinished" || read.missed === "start_failed" || read.missed === "refused") {

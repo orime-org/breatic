@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  act,
+  fireEvent,
   render as rtlRender,
   screen,
   waitFor,
@@ -10,15 +12,20 @@ import {
 } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type * as React from 'react';
+import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { writeAgentPanelOpen } from '@web/lib/project-tabs-storage';
 import { useCurrentUserStore, useUIStore } from '@web/stores';
-import type { ProjectRole } from '@breatic/shared';
+import { setLocale, type ProjectRole } from '@breatic/shared';
 import { PAGE_MIN_WIDTH } from '@web/pages/project/agent-column-width';
+import { directionAt, RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 const PID = '11111111-1111-4111-8111-111111111111';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/data/yjs/project-meta', async () => {
   const actual = await vi.importActual<
@@ -81,7 +88,7 @@ function AllProviders({ children }: { children: React.ReactNode }) {
 const render = (ui: React.ReactElement, options?: RenderOptions) =>
   rtlRender(ui, { wrapper: AllProviders, ...options });
 
-function setup(role: ProjectRole): void {
+function setup(role: ProjectRole, root: React.JSXElementConstructor<{ children: React.ReactNode }> = React.Fragment): void {
   getMock.mockResolvedValue({
     id: PID,
     name: 'Demo project',
@@ -97,12 +104,13 @@ function setup(role: ProjectRole): void {
     canRestore: false,
   });
   membersListMock.mockResolvedValue({ members: [] });
+  const Root = root;
   render(
-    <MemoryRouter initialEntries={[`/project/demo-${PID}`]}>
+    <Root><MemoryRouter initialEntries={[`/project/demo-${PID}`]}>
       <Routes>
         <Route path='/project/:projectId' element={<ProjectPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter></Root>,
   );
 }
 
@@ -183,5 +191,114 @@ describe('ProjectPage — the two columns and the handle between them', () => {
     expect(scroller).not.toBeNull();
     expect(scroller?.getAttribute('data-scrollbars')).toBe('horizontal');
     expect(scroller?.querySelector('[data-radix-scroll-area-viewport]')).toContainElement(page);
+  });
+});
+
+/**
+ * A root that follows a language switch, as the app's does.
+ * @param props - Component props.
+ * @param props.children - The page.
+ * @returns The page, running with the interface.
+ */
+function InterfaceRoot({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <DirectionRegion dir='interface'>{children}</DirectionRegion>;
+}
+
+/** The window the two columns share, in pixels. */
+const GROUP_WIDTH = 1200;
+
+/**
+ * Lays the group out as a browser does, off what the page and the panel
+ * library put in the DOM: the handle 1px wide, the panels sharing the rest by
+ * their `flex-grow`, from the start of the group's own direction.
+ * @param element - An element of the page.
+ * @returns Its left edge and width; zero for anything outside the group.
+ */
+function boxOf(element: Element): { left: number; width: number } {
+  if (element.hasAttribute('data-group')) return { left: 0, width: GROUP_WIDTH };
+  const item = element.closest('[data-group] > *');
+  if (!item?.parentElement) return { left: 0, width: 0 };
+  const items = [...item.parentElement.children] as HTMLElement[];
+  const grow = (one: HTMLElement): number => (one.hasAttribute('data-separator') ? 0 : Number(one.style.flexGrow || 1));
+  const total = items.reduce((sum, one) => sum + grow(one), 0);
+  const widths = items.map((one) => (one.hasAttribute('data-separator') ? 1 : ((GROUP_WIDTH - 1) * grow(one)) / total));
+  const at = items.indexOf(item as HTMLElement);
+  const before = widths.slice(0, at).reduce((sum, width) => sum + width, 0);
+  const width = widths[at]!;
+  return { left: directionAt(item.parentElement) === 'rtl' ? GROUP_WIDTH - before - width : before, width };
+}
+
+describe('ProjectPage — the two columns on a page laid out right to left', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return boxOf(this).left; });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return boxOf(this).width; });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return boxOf(this).width; });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const { left, width } = boxOf(this);
+      return new DOMRect(left, 0, width, 600);
+    });
+    writeAgentPanelOpen('u-me', PID, true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * Where the two columns are.
+   * @returns The left edge and width of each, in whole pixels.
+   */
+  function columns(): { agent: { left: number; width: number }; space: { left: number; width: number } } {
+    const box = (element: Element): { left: number; width: number } => {
+      const { left, width } = boxOf(element);
+      return { left: Math.round(left) + 0, width: Math.round(width) };
+    };
+    return { agent: box(screen.getByTestId('agent-column')), space: box(document.querySelector('[data-region="space"]')!) };
+  }
+
+  /**
+   * Drags the handle between the columns.
+   * @param by - How far, in pixels; negative is towards the left.
+   */
+  function dragHandle(by: number): void {
+    const handle = screen.getByRole('separator');
+    const from = boxOf(handle).left;
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, buttons: 1, clientX: from, clientY: 100 });
+    fireEvent.pointerMove(handle, { pointerId: 1, buttons: 1, clientX: from + by, clientY: 100 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: from + by, clientY: 100 });
+  }
+
+  it('puts the Agent column on the right, and dragging the handle away from it widens it', async () => {
+    turnPageRightToLeft();
+    setup('owner', RightToLeftRoot);
+    await screen.findByTestId('agent-column');
+    expect(columns()).toEqual({ agent: { left: 880, width: 320 }, space: { left: 0, width: 879 } });
+
+    dragHandle(-100);
+    expect(columns()).toEqual({ agent: { left: 780, width: 420 }, space: { left: 0, width: 779 } });
+
+    dragHandle(50);
+    expect(columns()).toEqual({ agent: { left: 830, width: 370 }, space: { left: 0, width: 829 } });
+  });
+
+  it('runs what is in each column right to left', async () => {
+    turnPageRightToLeft();
+    setup('owner', RightToLeftRoot);
+    const column = await screen.findByTestId('agent-column');
+    expect(directionAt(column)).toBe('rtl');
+    expect(directionAt(screen.getByTestId('space-tab-bar'))).toBe('rtl');
+  });
+
+  it('does the same after the language is switched on the page', async () => {
+    setup('owner', InterfaceRoot);
+    await screen.findByTestId('agent-column');
+    act(() => {
+      turnPageRightToLeft();
+      setLocale('ja');
+    });
+    expect(columns().agent).toEqual({ left: 880, width: 320 });
+
+    dragHandle(-100);
+    expect(columns().agent).toEqual({ left: 780, width: 420 });
   });
 });

@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 
 import {
+  INTERFACE_LOCALE_CODES,
   GENERATION_NODE_BUCKETS,
   type ModelEntry,
   type ParamDescriptor,
@@ -283,7 +284,7 @@ describe('a model whose three params set one camera pose', () => {
 });
 
 describe('the camera-angle control\'s own words in every locale', () => {
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('%s has the title, reset and load failure, and no pose names', (lang) => {
+  it.each(INTERFACE_LOCALE_CODES)('%s has the title, reset and load failure, and no pose names', (lang) => {
     const json = JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), 'utf8')) as {
       canvas: { generatePanel: { cameraAngle?: Record<string, unknown> } };
     };
@@ -317,7 +318,7 @@ describe('every param a panel names has words in every locale', () => {
       .filter(([, spec]) => spec.fill === 'panel' && typeof spec.label === 'string')
       .map(([name, spec]) => ({ model: m.name, name, spec })),
   );
-  const locales = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'].map((lang) => {
+  const locales = INTERFACE_LOCALE_CODES.map((lang) => {
     const json = JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), 'utf8')) as {
       canvas: { generatePanel: { param?: Record<string, string>; paramField?: Record<string, string> } };
     };
@@ -438,7 +439,7 @@ describe('controlsForKeys with a custom colour', () => {
 
 describe('every param a model tool shows is named in every locale', () => {
   const keys = [...new Set(MINI_TOOLS.flatMap((tool) => toolParamKeys(tool)))];
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('%s', (lang) => {
+  it.each(INTERFACE_LOCALE_CODES)('%s', (lang) => {
     const json = JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), 'utf8')) as {
       canvas: { generatePanel: { param?: Record<string, string> } };
     };

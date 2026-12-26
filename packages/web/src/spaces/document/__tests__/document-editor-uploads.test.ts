@@ -11,9 +11,11 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
-import { encodeInitialSpaceContent } from '@breatic/shared';
+import { encodeInitialSpaceContent, t } from '@breatic/shared';
 
+import { toast } from '@web/lib/toast';
 import { serializeClipboard, type ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
+import { expectSaidApart } from '@web/test-utils/__tests__/one-piece';
 
 import { drop, settled } from './paste-harness';
 import { tableBlock } from './table-fixtures';
@@ -133,6 +135,15 @@ describe('a file pasted into a body built for a Space', () => {
     });
     expect(upload.media.mock.calls[0]![0]).toBe(file);
     expect(upload.media.mock.calls[0]![1]).toEqual({ projectId: 'p1', spaceId: 's1', uploadId: expect.any(String), uploadTarget: 'document' });
+  });
+
+  it('refused, is named apart from the sentence that refuses it (inner#2466)', async () => {
+    const warned = vi.spyOn(toast, 'warning').mockReturnValue('');
+    paste(openBody([{ type: 'paragraph', content: 'lead' }], 0), { files: [new File([], 'empty.png', { type: 'image/png' })] });
+    await vi.waitFor(() => expect(warned).toHaveBeenCalledTimes(1));
+    const [said] = warned.mock.calls[0]!;
+    warned.mockRestore();
+    expectSaidApart(said, t('canvas.upload.empty', { filename: 'empty.png' }), ['empty.png']);
   });
 
   it('on an empty line lands above it, and the caret stays in the line', () => {

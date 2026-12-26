@@ -137,18 +137,18 @@ function firePointerLeave(el: HTMLElement): void {
 // the cursor inside the zone) are three decoupled layers. Moving the dot must
 // never move the wire anchor.
 describe('MagneticHandle — anchor / zone / dot decoupling', () => {
-  it('keeps the anchor element 8px, pins its outer edge to the border (!right-1), with a 36px outside-only zone', () => {
+  it('keeps the anchor element 8px, pins its outer edge to the border (!inset-e-1), with a 36px outside-only zone', () => {
     const { handle } = mount();
     expect(handle.className).toContain('!h-2');
     expect(handle.className).toContain('!w-2');
     // Border-pinned anchor (P1): shifted 4px inward so its OUTER edge — where
     // xyflow attaches the wire — sits ON the border (no gap). The element then
     // spans border-8..border, so the fully-outside 36px zone starts at the
-    // border = element left + 8px (before:left-2).
-    expect(handle.className).toContain('!right-1');
+    // border = element left + 8px (before:inset-s-2).
+    expect(handle.className).toContain('!inset-e-1');
     expect(handle.className).toContain('before:h-9');
     expect(handle.className).toContain('before:w-9');
-    expect(handle.className).toContain('before:left-2');
+    expect(handle.className).toContain('before:inset-s-2');
     expect(handle.className).toContain('before:absolute');
     // The element itself is invisible — the visual lives in the dot child.
     expect(handle.className).toContain('!bg-transparent');
@@ -163,11 +163,11 @@ describe('MagneticHandle — anchor / zone / dot decoupling', () => {
     const handle = container.querySelector(
       '.react-flow__handle',
     ) as HTMLElement;
-    // Shifted 4px inward (!left-1) so the outer (left) edge sits on the border;
+    // Shifted 4px inward (!inset-s-1) so the outer (left) edge sits on the border;
     // element spans border..border+8, so a fully-outside 36px zone ends at the
-    // border = element left - 36px (before:-left-9).
-    expect(handle.className).toContain('!left-1');
-    expect(handle.className).toContain('before:-left-9');
+    // border = element left - 36px (before:-inset-s-9).
+    expect(handle.className).toContain('!inset-s-1');
+    expect(handle.className).toContain('before:-inset-s-9');
     expect(handle.className).toContain('before:w-9');
   });
 
@@ -352,7 +352,7 @@ describe('MagneticHandle — emphasized (the plus on a lone selected node)', () 
     expect(classes).not.toContain('handle-plus-zone');
     expect(classes.filter((c) => c.startsWith('before:h-'))).toEqual(['before:h-[var(--handle-zone)]']);
     expect(classes.filter((c) => c.startsWith('before:w-'))).toEqual(['before:w-[var(--handle-zone)]']);
-    expect(classes).toContain('before:left-2');
+    expect(classes).toContain('before:inset-s-2');
     expect(classes.filter((c) => c.startsWith('before:-left-') || c.startsWith('before:left-['))).toEqual([]);
     expect(classes.filter((c) => c.startsWith('after:'))).toEqual([]);
   });
@@ -361,8 +361,8 @@ describe('MagneticHandle — emphasized (the plus on a lone selected node)', () 
     const classes = classesOf(mountEmphasized(1, true, 'target').handle);
     expect(classes).toContain('z-23');
     expect(classes).not.toContain('handle-plus-zone');
-    expect(classes).toContain('before:left-[calc(var(--handle-zone)*-1)]');
-    expect(classes).not.toContain('before:-left-9');
+    expect(classes).toContain('before:inset-s-[calc(var(--handle-zone)*-1)]');
+    expect(classes).not.toContain('before:-inset-s-9');
     expect(classes.filter((c) => c.startsWith('before:h-'))).toEqual(['before:h-[var(--handle-zone)]']);
     expect(classes.filter((c) => c.startsWith('after:'))).toEqual([]);
   });
@@ -390,7 +390,7 @@ describe('MagneticHandle — emphasized (the plus on a lone selected node)', () 
     expect(handle.classList.contains('connectable')).toBe(true);
     expect(handle.classList.contains('connectablestart')).toBe(true);
     expect(handle.classList.contains('connectableend')).toBe(true);
-    expect(handle.className).toContain('!right-1');
+    expect(handle.className).toContain('!inset-e-1');
   });
 
   // Rest centre 14 out; it may go from 10 (near edge on the border) to 26
@@ -453,7 +453,7 @@ describe('MagneticHandle — emphasized (the plus on a lone selected node)', () 
 
   it('keeps a plain target zone 36px left of the border', () => {
     const classes = classesOf(mountEmphasized(1, false, 'target').handle);
-    expect(classes).toContain('before:-left-9');
+    expect(classes).toContain('before:-inset-s-9');
     expect(classes).toContain('before:h-9');
     expect(classes).toContain('before:w-9');
     expect(classes.filter((c) => c.startsWith('before:left-['))).toEqual([]);

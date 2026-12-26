@@ -16,6 +16,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { isolate, setLocale } from '@breatic/shared';
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import { TurnEnding } from '@web/pages/project/chat/TurnEnding';
 import type { ChatMessage } from '@web/pages/project/chat/types';
@@ -34,6 +35,13 @@ describe('the line of a turn whose content was refused (inner#2472)', () => {
 
     render(<TurnEnding message={refused({ reason: 'content_blocked', said: 'Flagged' })} />);
     expect(screen.getByTestId('message-bubble-error')).toHaveTextContent('The model said: “Flagged”');
+  });
+
+  it('keeps the model\'s words in their own direction on an Arabic page (inner#2466)', () => {
+    setLocale('ar');
+    render(<TurnEnding message={{ id: 'm', role: 'assistant', content: '', failed: true, callFailure: { reason: 'content_blocked', said: 'Flagged: rule 2.' } }} />);
+    expect(screen.getByTestId('message-bubble-error').textContent).toContain(`«${isolate('Flagged: rule 2.', 'ar')}»`);
+    expect(isolate('Flagged: rule 2.', 'ar')).not.toBe('Flagged: rule 2.');
   });
 });
 
@@ -301,7 +309,7 @@ describe('what pressing copy says back', () => {
     await press();
 
     const label = await screen.findByTestId('copy-answer');
-    expect(label.className).toMatch(/\bleft-0\b/);
+    expect(label.className).toMatch(/\binset-s-0\b/);
     expect(label.className).not.toMatch(/-translate-x-1\/2/);
   });
 
@@ -311,7 +319,7 @@ describe('what pressing copy says back', () => {
     await press();
 
     const label = await screen.findByTestId('copy-answer');
-    expect(label.className).toMatch(/\bright-0\b/);
+    expect(label.className).toMatch(/\binset-e-0\b/);
   });
 
   it('answers the same way under a user\'s own message', async () => {

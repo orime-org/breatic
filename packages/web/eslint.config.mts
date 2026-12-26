@@ -496,6 +496,17 @@ export default [
     },
   },
   {
+    // The interface also runs right to left, so a class names the start or
+    // the end of a line. The vendor primitives are ours to style and are
+    // scanned too.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
+    plugins: { breatic: breaticPlugin },
+    rules: {
+      'breatic/logical-direction': 'error',
+    },
+  },
+  {
     // The vendor primitives are exempt here: a checked checkbox border moves
     // together with its fill, so it is part of that system rather than an
     // independent activation indicator.

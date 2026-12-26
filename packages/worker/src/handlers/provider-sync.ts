@@ -8,8 +8,8 @@
  * the vendor answers the run done, this job runs the vendor-returned step itself, as the tasks job does when it sends
  * in place: the fact written, the outputs handed to the ingest Worker naming the tasks job as their waiter, since bytes
  * the vendor answered inline exist only in this process. Anything else goes back to the tasks job as a serializable
- * outcome. A cell of a generation asking for several results (inner#2037) sends the same way on its own result step,
- * its fact and outputs that cell's alone.
+ * outcome. A generation asking for several results (inner#2037) or making a second call (inner#1696) sends each call
+ * the same way on its own result step, its fact and outputs that step's alone.
  */
 
 import type { Job } from "bullmq";
@@ -174,7 +174,7 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   const runEnd = runContextOf(task, getStreamRedis());
   const tool = miniToolRunOf(runEnd.toolId, runEnd.params)?.outputs;
   const outputCount = tool?.length ?? data.outputCount ?? 1;
-  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId }, data.feature, outputCount, tool);
+  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId, ...(step !== undefined && { cell: step.position }) }, data.feature, outputCount, tool);
   const waiter = { queue: "tasks" as const, jobId: data.parentJobId };
   if (step !== undefined) {
     await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, step, fact: produce.fact!, waiter });

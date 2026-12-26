@@ -27,6 +27,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { BlockNoteEditor } from '@blocknote/core';
 import type { ComputeDropPositionContext } from '@blocknote/core/extensions';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { followCell, renameCell, type CellName } from '@web/spaces/document/document-table-cell-name';
 import { bodyScrollerOf, SCROLL_VIEWPORT } from '@web/spaces/document/document-body-autoscroll';
 import { columnCellOf } from '@web/spaces/document/document-table-nodes';
@@ -188,7 +189,8 @@ export function holdDropLineInTableDrags(next: DropPositionHook): DropPositionHo
 }
 
 /**
- * The edges of the rows or columns of the table a drag is in, on screen.
+ * The edges of the rows or columns of the table a drag is in, on screen;
+ * columns' counted along the reading direction (`alongReading`).
  * @param view - The editor view.
  * @param drag - The drag.
  * @returns The edges, or null when the table is not drawn.
@@ -207,16 +209,17 @@ function edgesOf(view: EditorView, drag: Drag): number[] | null {
   if (at === null) return null;
   // One cell per column, from the first row each column has a cell of its own in.
   const edges: number[] = [];
-  let right = 0;
+  let last = 0;
+  const rtl = runsRightToLeft(table);
   for (let col = 0; col < at.map.width; col += 1) {
     const rel = columnCellOf(at.map, at.table, col);
     const element = view.nodeDOM(at.tableStart + rel);
     if (!(element instanceof Element)) return null;
-    const box = element.getBoundingClientRect();
-    edges.push(box.left);
-    right = box.right;
+    const { start, end } = readingExtent(element.getBoundingClientRect(), rtl);
+    edges.push(start);
+    last = end;
   }
-  edges.push(right);
+  edges.push(last);
   return edges;
 }
 
@@ -234,7 +237,7 @@ export function tableFrameOf(view: EditorView, cellPos: number): HTMLElement | n
 /**
  * Where on screen a drag's lines can be seen, along the axis they move on: a
  * column's within its table frame, a row's within the body scroller. Past it
- * the edges the table lays out are clipped from view.
+ * the edges the table lays out are clipped from view. Counted as `edgesOf` counts.
  * @param view - The editor view.
  * @param drag - The drag.
  * @returns The start and end, or null when nothing clips them.
@@ -243,7 +246,9 @@ function shownRange(view: EditorView, drag: Drag): [number, number] | null {
   const clip = drag.orientation === 'column' ? tableFrameOf(view, drag.source) : bodyScrollerOf(view);
   if (clip === null) return null;
   const box = clip.getBoundingClientRect();
-  return drag.orientation === 'row' ? [box.top, box.bottom] : [box.left, box.right];
+  if (drag.orientation === 'row') return [box.top, box.bottom];
+  const { start, end } = readingExtent(box, runsRightToLeft(clip));
+  return [start, end];
 }
 
 /**
@@ -259,7 +264,7 @@ function shownRange(view: EditorView, drag: Drag): [number, number] | null {
 function gapUnder(view: EditorView, drag: Drag, event: MouseEvent): number | null {
   const edges = edgesOf(view, drag);
   if (edges === null) return null;
-  const pointer = drag.orientation === 'row' ? event.clientY : event.clientX;
+  const pointer = drag.orientation === 'row' ? event.clientY : alongReading(event.clientX, runsRightToLeft(view.dom));
   const [start, end] = shownRange(view, drag) ?? [-Infinity, Infinity];
   // A pixel either way: a table flush with its frame has its outer edges on
   // the frame's own, at fractional positions.

@@ -14,7 +14,7 @@
  * - renewing, upgrading and buying each open a confirmation that states the new end date, takes the period where
  *   there is one to take, and holds its pay button behind the prepaid consent (PD-17, PD-18).
  *
- * The other four languages are held to rendering their own copy rather than catalog keys or the auto-renewing
+ * The other languages are held to rendering their own copy rather than catalog keys or the auto-renewing
  * lines. An auto-renewing subscription keeps its lines (CP-26).
  */
 
@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionSummary } from '@breatic/shared';
 
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
@@ -164,7 +164,7 @@ describe('the line under the tier (PD-10)', () => {
     expect(document.body.textContent).not.toContain('下次扣款');
   });
 
-  it.each(['en', 'zh-TW', 'ja', 'ko'])('says it in %s without a catalog key or the auto-renewing lines', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('says it in %s without a catalog key or the auto-renewing lines', (locale) => {
     setLocale(locale);
     render(<SubscriptionLines subscription={prepaid()} />);
     const line = screen.getByTestId('subscription-billing-line').textContent ?? '';

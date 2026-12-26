@@ -32,7 +32,8 @@ vi.mock('@blocknote/react', () => ({
     blockDragStart: () => undefined,
     blockDragEnd: () => undefined,
   }),
-  useExtensionState: () => side.block,
+  useExtensionState: () => (side.block as { id?: string } | undefined)?.id,
+  useEditorState: () => side.block,
 }));
 
 const { BlockStrip, DocumentBlockHandle } = await import(

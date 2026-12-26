@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a5ef84ef19350970f3b8a04b5a28d5edc34688a5 100644
+index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a1faf00552fcb391e8f5af872ecca5c4a647da07 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -209,7 +209,45 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a5ef84ef19350970f3b8a04b5a28d5ed
  			const hasWidth = overrideCol == col ? overrideValue : colwidth && colwidth[j];
  			const cssWidth = hasWidth ? hasWidth + "px" : "";
  			totalWidth += hasWidth || defaultCellMinWidth;
-@@ -2460,7 +2500,8 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+@@ -2414,6 +2454,13 @@ var ResizeState = class ResizeState {
+ 		return state;
+ 	}
+ };
++/**
++* breatic (inner#2466): whether the body, and its tables with it, is laid out
++* right to left.
++*/
++function runsRightToLeft(view) {
++	return getComputedStyle(view.dom).direction === "rtl";
++}
+ function handleMouseMove(view, event, handleWidth, lastColumnResizable) {
+ 	if (!view.editable) return;
+ 	const pluginState = columnResizingPluginKey.getState(view.state);
+@@ -2423,8 +2470,12 @@ function handleMouseMove(view, event, handleWidth, lastColumnResizable) {
+ 		let cell = -1;
+ 		if (target) {
+ 			const { left, right } = target.getBoundingClientRect();
+-			if (event.clientX - left <= handleWidth) cell = edgeCell(view, event, "left", handleWidth);
+-			else if (right - event.clientX <= handleWidth) cell = edgeCell(view, event, "right", handleWidth);
++			// breatic (inner#2466): in a body laid out right to left a column starts at its right edge.
++			const rtl = runsRightToLeft(view);
++			const fromStart = rtl ? right - event.clientX : event.clientX - left;
++			const fromEnd = rtl ? event.clientX - left : right - event.clientX;
++			if (fromStart <= handleWidth) cell = edgeCell(view, event, "left", rtl ? -handleWidth : handleWidth);
++			else if (fromEnd <= handleWidth) cell = edgeCell(view, event, "right", rtl ? -handleWidth : handleWidth);
+ 		}
+ 		if (cell != pluginState.activeHandle) {
+ 			if (!lastColumnResizable && cell !== -1) {
+@@ -2453,14 +2504,16 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+ 	const width = currentColWidth(view, pluginState.activeHandle, cell.attrs);
+ 	view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: {
+ 		startX: event.clientX,
+-		startWidth: width
++		startWidth: width,
++		rtl: runsRightToLeft(view)
+ 	} }));
+ 	function finish(event$1) {
+ 		win.removeEventListener("mouseup", finish);
  		win.removeEventListener("mousemove", move);
  		const pluginState$1 = columnResizingPluginKey.getState(view.state);
  		if (pluginState$1 === null || pluginState$1 === void 0 ? void 0 : pluginState$1.dragging) {
@@ -219,7 +257,16 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a5ef84ef19350970f3b8a04b5a28d5ed
  			view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: null }));
  		}
  	}
-@@ -2561,7 +2602,8 @@ function handleDecorations(state, cell) {
+@@ -2512,7 +2565,7 @@ function edgeCell(view, event, side, handleWidth) {
+ 	return index % map.width == 0 ? -1 : start + map.map[index - 1];
+ }
+ function draggedWidth(dragging, event, resizeMinWidth) {
+-	const offset = event.clientX - dragging.startX;
++	const offset = dragging.rtl ? dragging.startX - event.clientX : event.clientX - dragging.startX;
+ 	return Math.max(resizeMinWidth, dragging.startWidth + offset);
+ }
+ function updateHandle(view, value) {
+@@ -2561,7 +2614,8 @@ function handleDecorations(state, cell) {
  	const col = map.colCount($cell.pos - start) + $cell.nodeAfter.attrs.colspan - 1;
  	for (let row = 0; row < map.height; row++) {
  		const index = col + row * map.width;
@@ -230,7 +277,7 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a5ef84ef19350970f3b8a04b5a28d5ed
  			const cellPos = map.map[index];
  			const pos = start + cellPos + table.nodeAt(cellPos).nodeSize - 1;
 diff --git a/dist/index.js b/dist/index.js
-index 5b4ac25594ba5722409332b1e5c812f108c9bf11..08b9b7b40ae8377442d55e72ef9ab4c170a9eb24 100644
+index 5b4ac25594ba5722409332b1e5c812f108c9bf11..d578bd92589247b2ef345f7d520e7608a0791a9a 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -440,7 +487,45 @@ index 5b4ac25594ba5722409332b1e5c812f108c9bf11..08b9b7b40ae8377442d55e72ef9ab4c1
  			const hasWidth = overrideCol == col ? overrideValue : colwidth && colwidth[j];
  			const cssWidth = hasWidth ? hasWidth + "px" : "";
  			totalWidth += hasWidth || defaultCellMinWidth;
-@@ -2460,7 +2500,8 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+@@ -2414,6 +2454,13 @@ var ResizeState = class ResizeState {
+ 		return state;
+ 	}
+ };
++/**
++* breatic (inner#2466): whether the body, and its tables with it, is laid out
++* right to left.
++*/
++function runsRightToLeft(view) {
++	return getComputedStyle(view.dom).direction === "rtl";
++}
+ function handleMouseMove(view, event, handleWidth, lastColumnResizable) {
+ 	if (!view.editable) return;
+ 	const pluginState = columnResizingPluginKey.getState(view.state);
+@@ -2423,8 +2470,12 @@ function handleMouseMove(view, event, handleWidth, lastColumnResizable) {
+ 		let cell = -1;
+ 		if (target) {
+ 			const { left, right } = target.getBoundingClientRect();
+-			if (event.clientX - left <= handleWidth) cell = edgeCell(view, event, "left", handleWidth);
+-			else if (right - event.clientX <= handleWidth) cell = edgeCell(view, event, "right", handleWidth);
++			// breatic (inner#2466): in a body laid out right to left a column starts at its right edge.
++			const rtl = runsRightToLeft(view);
++			const fromStart = rtl ? right - event.clientX : event.clientX - left;
++			const fromEnd = rtl ? event.clientX - left : right - event.clientX;
++			if (fromStart <= handleWidth) cell = edgeCell(view, event, "left", rtl ? -handleWidth : handleWidth);
++			else if (fromEnd <= handleWidth) cell = edgeCell(view, event, "right", rtl ? -handleWidth : handleWidth);
+ 		}
+ 		if (cell != pluginState.activeHandle) {
+ 			if (!lastColumnResizable && cell !== -1) {
+@@ -2453,14 +2504,16 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+ 	const width = currentColWidth(view, pluginState.activeHandle, cell.attrs);
+ 	view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: {
+ 		startX: event.clientX,
+-		startWidth: width
++		startWidth: width,
++		rtl: runsRightToLeft(view)
+ 	} }));
+ 	function finish(event$1) {
+ 		win.removeEventListener("mouseup", finish);
  		win.removeEventListener("mousemove", move);
  		const pluginState$1 = columnResizingPluginKey.getState(view.state);
  		if (pluginState$1 === null || pluginState$1 === void 0 ? void 0 : pluginState$1.dragging) {
@@ -450,7 +535,16 @@ index 5b4ac25594ba5722409332b1e5c812f108c9bf11..08b9b7b40ae8377442d55e72ef9ab4c1
  			view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: null }));
  		}
  	}
-@@ -2561,7 +2602,8 @@ function handleDecorations(state, cell) {
+@@ -2512,7 +2565,7 @@ function edgeCell(view, event, side, handleWidth) {
+ 	return index % map.width == 0 ? -1 : start + map.map[index - 1];
+ }
+ function draggedWidth(dragging, event, resizeMinWidth) {
+-	const offset = event.clientX - dragging.startX;
++	const offset = dragging.rtl ? dragging.startX - event.clientX : event.clientX - dragging.startX;
+ 	return Math.max(resizeMinWidth, dragging.startWidth + offset);
+ }
+ function updateHandle(view, value) {
+@@ -2561,7 +2614,8 @@ function handleDecorations(state, cell) {
  	const col = map.colCount($cell.pos - start) + $cell.nodeAfter.attrs.colspan - 1;
  	for (let row = 0; row < map.height; row++) {
  		const index = col + row * map.width;

@@ -8,8 +8,9 @@ import userEvent from '@testing-library/user-event';
 import { act } from '@testing-library/react';
 import { setLocale } from '@breatic/shared';
 import { HelpMenu } from '@web/features/help/HelpMenu';
-import { OFFICIAL_HOME_URL, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
+import { changelogUrl, OFFICIAL_HOME_URL, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 describe('HelpMenu', () => {
   it('points at the official user manual and the support mailbox', () => {
@@ -51,10 +52,11 @@ describe('HelpMenu', () => {
     const user = userEvent.setup();
     render(<HelpMenu />);
     await user.click(screen.getByTestId('help-menu-trigger'));
-    for (const [locale, label] of [['zh-CN', '更新记录'], ['zh-TW', '更新記錄'], ['ja', '更新履歴'], ['ko', '업데이트 내역'], ['en', 'Changelog']]) {
-      act(() => setLocale(locale!));
-      const prefix = locale === 'en' ? '' : `${locale}/`;
-      expect(screen.getByRole('menuitem', { name: label! })).toHaveAttribute('href', `${OFFICIAL_HOME_URL}${prefix}changelog/`);
+    // English last, so every step changes the language.
+    for (const [locale, catalog] of LOCALE_CATALOGS.toReversed()) {
+      act(() => setLocale(locale));
+      const label = String(readPath(catalog, 'chrome.help.changelog'));
+      expect(screen.getByRole('menuitem', { name: label })).toHaveAttribute('href', changelogUrl(locale));
     }
   });
 

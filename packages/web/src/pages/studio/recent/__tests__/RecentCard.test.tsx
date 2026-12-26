@@ -69,6 +69,15 @@ describe('RecentCard', () => {
     expect(screen.getByText(/^Opened\b/).className).toMatch(/\btruncate\b/);
   });
 
+  it('moves the role to a line below when the time and the role do not fit side by side (inner#2466)', () => {
+    setup();
+    const meta = screen.getByTestId('item-card-meta');
+    expect(meta).toHaveClass('flex', 'flex-wrap');
+    // A zero basis would let the time shrink forever, and the row would never wrap.
+    expect(meta.firstElementChild).toContainElement(screen.getByText(/^Opened\b/));
+    expect(meta.firstElementChild).not.toHaveClass('flex-1');
+  });
+
   it('links a project to /project/{slug}-{uuid}', () => {
     setup();
     expect(screen.getByRole('link')).toHaveAttribute(

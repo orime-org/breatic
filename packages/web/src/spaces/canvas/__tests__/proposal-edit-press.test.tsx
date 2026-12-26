@@ -68,6 +68,7 @@ import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { voicesApi } from '@web/data/api/voices';
+import { plainWords } from '@web/lib/slotted-text';
 
 const PID = 'p-edit';
 const SID = 's-edit';
@@ -194,7 +195,8 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
 
     await pressApply();
 
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`“Voice” ${said}`)));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expect(plainWords(vi.mocked(toast.warning).mock.calls[0]![0] as React.ReactNode)).toContain(`“Voice” ${said}`);
     expect(canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => [n.id, (n.data as { name?: string }).name])).toEqual([[voice, 'Voice'], [hero, 'Hero']]);
     act(() => {
       operations.unregister(SID, voice);
@@ -256,14 +258,14 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
     fireEvent.click(screen.getByTestId('proposal-apply-run'));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
-    expect(String(vi.mocked(toast.warning).mock.calls[0]![0])).toContain(t('chat.proposal.conflict.gone', { name: 'Poster' }));
+    expect(plainWords(vi.mocked(toast.warning).mock.calls[0]![0] as React.ReactNode)).toContain(t('chat.proposal.conflict.gone', { name: 'Poster' }));
     expect(createRun).toHaveBeenCalledTimes(2);
 
     canvasSpace.setNodeLandedBy(PID, SID, hero, { card: 'call-2', at: 0 });
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
     await pressApply();
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(2));
-    expect(String(vi.mocked(toast.warning).mock.calls[1]![0])).toContain(t('chat.proposal.conflict.model', { name: 'Hero' }));
+    expect(plainWords(vi.mocked(toast.warning).mock.calls[1]![0] as React.ReactNode)).toContain(t('chat.proposal.conflict.model', { name: 'Hero' }));
   });
 
   it('writes nothing when a node it changes was locked since, says so once naming it, and frees the card (acceptance 3)', async () => {
@@ -276,7 +278,7 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     await pressApply();
 
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
-    expect(String(vi.mocked(toast.warning).mock.calls[0]![0])).toContain('Hero');
+    expect(plainWords(vi.mocked(toast.warning).mock.calls[0]![0] as React.ReactNode)).toContain('Hero');
     expect(toast.error).not.toHaveBeenCalled();
     expect(Y.encodeStateVector(doc)).toEqual(before);
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());

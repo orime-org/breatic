@@ -104,11 +104,11 @@ const JoinTile = React.memo(function JoinTile({
             ) : (
               <PreviewImg src={clip.cover} alt='' draggable={false} className='absolute inset-0 h-full w-full object-cover' />
             )}
-            <span className='absolute bottom-0.5 left-0.5 rounded-chrome-sm border border-border bg-popover px-1 text-2xs font-semibold tabular-nums text-foreground'>
+            <span className='absolute bottom-0.5 inset-s-0.5 rounded-chrome-sm border border-border bg-popover px-1 text-2xs font-semibold tabular-nums text-foreground'>
               {index + 1}
             </span>
           </div>
-          <p className='mt-0.5 truncate text-2xs text-foreground'>{clip.name ?? ''}</p>
+          <p dir='auto' className='mt-0.5 truncate text-2xs text-foreground'>{clip.name ?? ''}</p>
           <p className='text-2xs tabular-nums text-muted-foreground'>
             {clip.duration === undefined ? '' : formatSeconds(clip.duration)}
           </p>
@@ -122,7 +122,7 @@ const JoinTile = React.memo(function JoinTile({
         disabled={!removable}
         onClick={() => onRemove(clip.nodeId)}
         // The slot tile's remove badge, which also stands down with too few clips.
-        className='absolute right-0.5 top-0.5 z-10 flex h-4 w-4 after:absolute after:-inset-[5px] items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-sm transition-colors hover-enabled:bg-accent hover-enabled:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+        className='absolute inset-e-0.5 top-0.5 z-10 flex h-4 w-4 after:absolute after:-inset-[5px] items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-sm transition-colors hover-enabled:bg-accent hover-enabled:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
       >
         <X className='h-2.5 w-2.5' aria-hidden='true' />
       </Button>

@@ -29,8 +29,9 @@ import type * as requestModule from '@web/data/api/request';
 import type * as toastModule from '@web/lib/toast';
 import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setLocale } from '@breatic/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { api, toasts } = vi.hoisted(() => ({
@@ -52,6 +53,8 @@ vi.mock('@web/lib/toast', async (importOriginal) => {
 
 import { ByokDialog } from '@web/features/byok/ByokDialog';
 import { ApiException } from '@web/data/api/types';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /** One upstream the deployment lists. */
 interface Upstream {
@@ -905,6 +908,12 @@ describe('ByokDialog', () => {
       expect(within(within(dialog).getByTestId('byok-model-seedream-5')).getByTestId('model-icon-seedream')).toBeInTheDocument();
     });
 
+    it('cuts a model\'s name at the end of its own words (inner#2466)', async () => {
+      const dialog = await mount();
+      await openModels(userEvent.setup(), dialog);
+      expect(ownDirection(within(dialog).getByTestId('byok-model-seedream-5'), 'Seedream 5.0')).toEqual({ dir: 'auto', from: 'Seedream 5.0' });
+    });
+
     it('shows the platform key in muted ink and a chosen upstream in normal ink', async () => {
       const user = userEvent.setup();
       serve(view({ models: [{ model: 'seedream-5', upstream: 'reseller' }] }));
@@ -945,6 +954,35 @@ describe('ByokDialog', () => {
 
       expect(within(dialog).getByTestId('byok-model-nano-banana-pro')).toBeInTheDocument();
       expect(within(dialog).queryByTestId('byok-model-seedream-5')).toBeNull();
+    });
+
+    // The box takes its direction from what is typed in it, so a margin by the line's start or end on it would change
+    // sides with the first letter: the row holds it at its end instead.
+    it('keeps the search box at the end of its row whatever is typed in it (inner#2466)', async () => {
+      const user = userEvent.setup();
+      const dialog = await mount();
+      await openModels(user, dialog);
+      const search = await within(dialog).findByPlaceholderText('Search models');
+      expect([...search.classList].filter((name) => /^-?m[sexlr]?-/.test(name))).toEqual([]);
+      expect(search.parentElement).toHaveClass('flex', 'justify-between');
+      expect(search.parentElement!.children).toHaveLength(2);
+    });
+
+    it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
+      const user = userEvent.setup();
+      const choices = Object.fromEntries(CASE_NAMES.map((name) => [name, ['wavespeed']]));
+      const image = CASE_NAMES.map((name) => entry(name, name, 'image', ['wavespeed']));
+      serve(view({ keys: [WAVESPEED_KEY], models: [], choices }), { ...CATALOG, image, video: [], total: image.length });
+      const dialog = await mount();
+      await openModels(user, dialog);
+      const shown = (): (string | undefined)[] => within(dialog).queryAllByTestId(/^byok-model-/).map((row) => row.dataset.testid?.replace('byok-model-', ''));
+      await waitFor(() => expect(shown()).toEqual(CASE_NAMES));
+      const search = within(dialog).getByPlaceholderText('Search models');
+
+      act(() => setLocale(locale));
+      fireEvent.change(search, { target: { value: typed } });
+
+      expect(shown()).toEqual(found);
     });
 
     it('names each model the way the generation panel does, searches that name and says it when saved', async () => {

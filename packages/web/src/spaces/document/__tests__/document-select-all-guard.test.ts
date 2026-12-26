@@ -15,7 +15,7 @@
  * firing a keydown.
  *
  * The zero-block cases the tiptap build carried are gone: BlockNote's schema
- * is `doc > blockGroup > blockGroupChild+` (`BlockGroup.ts:11`), so a document
+ * is `doc > blockGroup > blockGroupChild+` (`BlockGroup.ts`), so a document
  * with no blocks cannot exist. Clearing therefore leaves one empty paragraph.
  */
 
@@ -504,7 +504,7 @@ describe('what one whole block selected answers', () => {
   });
 
   it('leaves the document alone when a character is typed', () => {
-    // BlockNote's `NodeSelectionKeyboard.ts:35` calls `preventDefault` on any
+    // BlockNote's `NodeSelectionKeyboard.ts` calls `preventDefault` on any
     // single-character key while a node is selected, so typing over a whole
     // block writes nothing rather than replacing it.
     let asked = 0;

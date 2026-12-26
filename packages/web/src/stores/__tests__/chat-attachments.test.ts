@@ -16,7 +16,7 @@ beforeEach(() => {
   toastSpy.warning.mockClear();
 });
 
-import { attachmentSection, setLocale, uploadableFormatList } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, attachmentSection, setLocale, uploadableFormatList } from '@breatic/shared';
 import type { ChatAttachedChip } from '@breatic/shared';
 
 import {
@@ -25,6 +25,7 @@ import {
   type TrayItem,
   trayNoticeText,
 } from '@web/stores/chat-attachments';
+import { plainWords } from '@web/lib/slotted-text';
 
 /**
  * The last warning the user was shown.
@@ -61,11 +62,11 @@ beforeEach(() => {
 });
 
 describe('media format refusal notices', () => {
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const)('renders the filename and supported formats in %s', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('renders the filename and supported formats in %s', (locale) => {
     setLocale(locale);
     try {
       const formats = uploadableFormatList('image');
-      const message = trayNoticeText({ key: 'unsupportedMedia', filename: 'vector.svg', kind: 'image', formats });
+      const message = plainWords(trayNoticeText({ key: 'unsupportedMedia', filename: 'vector.svg', kind: 'image', formats }));
       expect(message).toContain('vector.svg');
       expect(message).toContain(formats);
       expect(message).not.toMatch(/\{(?:filename|formats|kind)\}|undefined|canvas\.upload/);

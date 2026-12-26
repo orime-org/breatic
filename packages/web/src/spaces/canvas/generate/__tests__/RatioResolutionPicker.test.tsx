@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import { RatioResolutionPicker } from '@web/spaces/canvas/generate/RatioResolutionPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
@@ -131,6 +131,16 @@ describe('RatioResolutionPicker — ratio + resolution from the current model pa
     render(<RatioResolutionPicker mode='t2i' model={FULL} value={{ aspect_ratio: '16:9', resolution: '2K' }} onChange={() => {}} />);
     fireEvent.pointerMove(screen.getByTestId('generate-ratio-trigger'), { pointerType: 'mouse' });
     expect((await screen.findByRole('tooltip')).textContent).toBe('2K · 16:9');
+  });
+
+  it('keeps each part together in Arabic, on the pill and on hover (inner#2466)', async () => {
+    setLocale('ar');
+    render(<RatioResolutionPicker mode='t2i' model={FULL} value={{ aspect_ratio: '16:9', resolution: '2K' }} onChange={() => {}} />);
+    const parts = '\u20682K\u2069 · \u206816:9\u2069';
+    const trigger = screen.getByTestId('generate-ratio-trigger');
+    expect.soft(trigger.textContent).toBe(parts);
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe(parts);
   });
 
   it('picking a resolution fires onChange with the resolution', () => {

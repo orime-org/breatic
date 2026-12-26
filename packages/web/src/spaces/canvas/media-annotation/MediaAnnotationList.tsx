@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The right side of a media annotation dialog (inner#2222 design §4): Open and All, the threads on
+ * What follows the picture in a media annotation dialog (inner#2222 design §4): Open and All, the threads on
  * the picture shown now in time order, the selected thread's card, and the box the next annotation
  * is written in with where it points.
  */
@@ -28,6 +28,7 @@ import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { valuesLine } from '@web/lib/values-line';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -72,12 +73,12 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
   const t = useTranslation();
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
   const when = timeLabel(item.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null);
-  const details = [
-    active ? null : author,
-    !active && comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : null,
-    item.anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
-    item.anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
-  ].filter((part): part is string => part !== null).join(' · ');
+  const details = valuesLine([
+    active ? undefined : author,
+    !active && comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : undefined,
+    item.anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : undefined,
+    item.anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : undefined,
+  ]);
   // Recessive text one step stronger on the hovered or chosen fill, where muted-foreground falls under 4.5:1.
   const secondary = active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted';
   return (
@@ -88,17 +89,17 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
       data-testid={`media-annotation-item-${item.id}`}
       aria-current={active ? 'true' : undefined}
       onClick={() => onOpen(item.id)}
-      className={cn('group/row flex w-full gap-2 whitespace-normal px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
+      className={cn('group/row flex w-full gap-2 whitespace-normal px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
     >
       <span className={cn('mt-0.5 w-4 shrink-0 text-2xs tabular-nums', secondary)}>{label}</span>
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {when !== null ? <span className={cn('text-2xs tabular-nums', secondary)}>{when}</span> : null}
         {active ? null : (
-          <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
+          <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
             {threadSummary(item.thread)}
           </span>
         )}
-        {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
+        {details !== '' ? <span dir='auto' className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
       </span>
     </Button>
   );
@@ -175,7 +176,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     if (entry !== undefined) revealWithin(scroller, entry);
   }, [selectedId]);
   return (
-    <aside data-testid='media-annotation-list' className='flex min-h-0 w-80 shrink-0 flex-col border-l border-border bg-card'>
+    <aside data-testid='media-annotation-list' className='flex min-h-0 w-80 shrink-0 flex-col border-s border-border bg-card'>
       <div className='flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2'>
         <FilterButton testId='media-annotation-filter-open' on={hideResolved} label={t('canvas.mediaAnnotation.filterOpen')} count={openCount} onPress={() => onHideResolved(true)} />
         <FilterButton testId='media-annotation-filter-all' on={!hideResolved} label={t('canvas.mediaAnnotation.filterAll')} count={listed.length} onPress={() => onHideResolved(false)} />
@@ -218,7 +219,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
           ))
         )}
         {/* Sent and not yet written: after the written ones, unnumbered (inner#2291 design 7.1). */}
-        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
+        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 ps-9' textClassName='line-clamp-2 text-xs' />
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).
