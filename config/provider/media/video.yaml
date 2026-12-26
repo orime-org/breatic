@@ -175,7 +175,7 @@ models:
           kind: formula
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $min([$max([$ceil(duration), 2]), 30]) / 5}'
-          discount_rate: 95
+          discount_rate: 90
   seedance-2.5-text-to-video:
     rejects:
       - when: get_duration(videos) > 30
@@ -230,7 +230,7 @@ models:
         pricing:
           kind: formula
           base_price: 900000
-          formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $count(reference_videos) > 0 ? ($reference_duration := $min([$ceil(get_duration(reference_videos, min=2, max=30, total=30)), 30]); 110000 * $scale * ($max([2, $reference_duration]) + (duration ? duration : $max([4, $reference_duration])))) : base_price * $scale * duration / 5)}'
+          formula: '{"total_price": ($scale := (resolution = "4k" ? 8 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $count(reference_videos) > 0 ? ($reference_duration := $min([$ceil(get_duration(reference_videos, min=2, max=30, total=30)), 30]); $output := duration ? duration : $max([4, $reference_duration]); 110000 * $scale * ($max([2, $reference_duration, $ceil($output * 2 / 3)]) + $output)) : base_price * $scale * duration / 5)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 4
@@ -450,7 +450,7 @@ models:
         pricing:
           kind: formula
           base_price: 600000
-          formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $refs := $ceil(get_duration(reference_videos, min=2, max=30, total=30)); $refs > 0 ? 75000 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration / 5)}'
+          formula: '{"total_price": ($scale := (resolution = "4k" ? 8 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $refs := $ceil(get_duration(reference_videos, min=2, max=30, total=30)); $refs > 0 ? 75000 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration / 5)}'
           discount_rate: 90
       - upstream: openrouter
         weight: 3
@@ -753,10 +753,10 @@ models:
           - when: $length(prompt) > 10000
             limit: { field: prompt, measure: characters, max: 10000 }
             reason: WaveSpeed prompt maxLength 10000
-        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price; its pages still said $0.088 on 2026-12-17).
+        # WaveSpeed's price per second of output (/model/price).
         pricing:
           kind: formula
-          base_price: 90000
+          base_price: 80000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
       - upstream: openrouter
@@ -805,10 +805,10 @@ models:
           - when: $length(prompt) > 9900
             limit: { field: prompt, measure: characters, max: 9900 }
             reason: WaveSpeed prompt maxLength 9900
-        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price; its pages still said $0.088 on 2026-12-17).
+        # WaveSpeed's price per second of output (/model/price).
         pricing:
           kind: formula
-          base_price: 90000
+          base_price: 80000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
   muse-video-2-reference-to-video:
@@ -860,10 +860,10 @@ models:
             reason: WaveSpeed prompt maxLength 10000
           - when: $count(reference_images) = 0 and $count(reference_audios) > 0
             reason: "WaveSpeed reference_images: 1 to 20 images, required beside reference audio"
-        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price); reference pictures and audio add nothing.
+        # WaveSpeed's price per second of output (/model/price); reference pictures and audio add nothing.
         pricing:
           kind: formula
-          base_price: 90000
+          base_price: 80000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
       - upstream: openrouter
@@ -1189,7 +1189,7 @@ models:
           kind: formula
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $min([$max([$ceil(duration), 2]), 30]) / 5}'
-          discount_rate: 95
+          discount_rate: 90
   seedance-2.5-image-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1221,7 +1221,7 @@ models:
         pricing:
           kind: formula
           base_price: 900000
-          formula: '{"total_price": 900000 * (resolution = "4k" ? 10 : (resolution = "1080p" ? 5 : (resolution = "720p" ? 2 : 1))) * duration / 5}'
+          formula: '{"total_price": 900000 * (resolution = "4k" ? 8 : (resolution = "1080p" ? 5 : (resolution = "720p" ? 2 : 1))) * duration / 5}'
           discount_rate: 90
       - upstream: openrouter
         weight: 4
@@ -1385,7 +1385,7 @@ models:
         pricing:
           kind: formula
           base_price: 600000
-          formula: '{"total_price": base_price * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * duration / 5}'
+          formula: '{"total_price": base_price * (resolution = "4k" ? 8 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * duration / 5}'
           discount_rate: 90
       - upstream: openrouter
         weight: 3
@@ -1944,7 +1944,7 @@ models:
           kind: formula
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * ($min([duration, 30]) + $ceil($min([get_duration(reference_videos, min=1, max=15, total=15), 15]))) / 5}'
-          discount_rate: 95
+          discount_rate: 90
   happyhorse-1.1-reference-to-video:
     rejects:
       - when: $length(prompt) > 5000
@@ -1979,7 +1979,7 @@ models:
         pricing:
           kind: formula
           base_price: 700000
-          formula: '{"total_price": 700000 * (resolution = "1080p" ? 1.35 : 1) * duration / 5}'
+          formula: '{"total_price": (resolution = "1080p" ? 900000 : base_price) * duration / 5}'
           discount_rate: 100
       - upstream: openrouter
         weight: 4
@@ -2080,8 +2080,8 @@ models:
         # OpenRouter's cents per second of output at 720p and 1080p (videos/models pricing_skus for black-forest-labs/flux-3-video).
         pricing:
           kind: formula
-          base_price: 170000
-          formula: '{"total_price": duration * (resolution = "1080p" ? 290000 : base_price)}'
+          base_price: 150000
+          formula: '{"total_price": duration * (resolution = "1080p" ? 240000 : base_price)}'
           discount_rate: 100
   seedance-2.5-video-extend:
     rejects:
@@ -2108,7 +2108,7 @@ models:
         pricing:
           kind: formula
           base_price: 1100000
-          formula: '{"total_price": 110000 * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * ($max([2, $min([$ceil(get_duration(video, min=2, max=30, total=30)), 30])]) + (duration ? duration : 5))}'
+          formula: '{"total_price": ($output := duration ? duration : 5; 110000 * (resolution = "4k" ? 8 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * ($max([2, $min([$ceil(get_duration(video, min=2, max=30, total=30)), 30]), $ceil($output * 2 / 3)]) + $output))}'
           discount_rate: 90
   # A draft's final runs only where the draft was made, on our gateway (inner#2410); no upstream is written for it.
   seedance-2.5-draft-final:
@@ -2167,7 +2167,7 @@ models:
           kind: formula
           base_price: 500000
           formula: '{"total_price": ($source := $min([$ceil(get_duration(video, min=1, max=15, total=15)), 15]); $output := $min([duration ? duration : $max([2, $source]), 15]); base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * ($source + $output) / 5)}'
-          discount_rate: 100
+          discount_rate: 90
   seedance-2.5-flash-motion-control:
     upstreams:
       - upstream: wavespeed
@@ -2247,7 +2247,7 @@ models:
         pricing:
           kind: formula
           base_price: 135000
-          formula: '{"total_price": $min([$ceil(get_duration(video)), 300]) * base_price}'
+          formula: '{"total_price": $min([$ceil(get_duration(audio)), 300]) * base_price}'
           discount_rate: 100
   infinitetalk-video-to-video:
     upstreams:
@@ -2360,7 +2360,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 600]); $rate := (target_resolution = "4k" ? 300000 : target_resolution = "2k" ? 250000 : target_resolution = "1080p" ? 200000 : 100000); $billed_duration / 5 * $rate)}'
+          formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 600]); $rate := (target_resolution = "4k" ? 400000 : target_resolution = "2k" ? 300000 : target_resolution = "1080p" ? 200000 : 100000); $billed_duration / 5 * $rate)}'
           discount_rate: 100
   video-restorer:
     rejects:
@@ -2426,6 +2426,10 @@ models:
             field: upscale_factor
           video:
             field: video
+        rejects:
+          - when: $length(prompt) > 12000
+            limit: { field: prompt, measure: characters, max: 12000 }
+            reason: WaveSpeed prompt maxLength 12000
         pricing:
           kind: formula
           base_price: 830000
@@ -2680,7 +2684,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 150000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
+          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2763,7 +2767,7 @@ models:
           kind: formula
           base_price: 100000
           formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6 * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
-          discount_rate: 100
+          discount_rate: 95
   happywan-talking-avatar:
     rejects:
       - when: $length(prompt) > 5000
@@ -2792,4 +2796,4 @@ models:
           kind: formula
           base_price: 100000
           formula: '{"total_price": prime = true ? 140000 * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
-          discount_rate: 100
+          discount_rate: 95

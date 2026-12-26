@@ -1,6 +1,17 @@
 {
   "source": "https://api.wavespeed.ai/api/v3/models",
   "fields": {
+    "delivery_mode": [
+      {
+        "type": "string",
+        "enum": [
+          "STABLE",
+          "BALANCED",
+          "CREATIVE"
+        ],
+        "default": "BALANCED"
+      }
+    ],
     "output_format": [
       {
         "type": "string",
@@ -18,14 +29,6 @@
       {
         "type": "number",
         "minimum": 0.5,
-        "maximum": 1.5,
-        "default": 1
-      }
-    ],
-    "temperature": [
-      {
-        "type": "number",
-        "minimum": 0.7,
         "maximum": 1.5,
         "default": 1
       }
