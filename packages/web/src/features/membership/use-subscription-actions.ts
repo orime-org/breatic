@@ -177,7 +177,7 @@ export function useSubscriptionActions(
           if (!charges) return changeSubscriptionPlan(body.offer, key, confirmation, body.returnUrl);
           setCharging(true);
           try {
-            return await changeSubscriptionPlan(body.offer, key, confirmation, undefined);
+            return await changeSubscriptionPlan(body.offer, key, confirmation);
           } finally {
             setCharging(false);
           }

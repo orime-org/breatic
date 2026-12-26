@@ -63,11 +63,14 @@ export function MembershipPanel({
   React.useEffect(() => {
     if (open) trackEvent('pricing_viewed', { surface: 'membership' });
   }, [open]);
-  // What was read last stays on screen, an open confirmation with it.
-  const { isRefetchError, errorUpdatedAt } = query;
+  // A read that fails later leaves what was read before on screen, an open
+  // confirmation with it, and is said once: the cache keeps the failure, and a
+  // closed panel on the next page still sees it there.
+  const { errorUpdatedAt } = query;
+  const rereadFailed = open && query.isRefetchError && !query.isFetching;
   React.useEffect(() => {
-    if (isRefetchError) toast.error(t('membership.loadFailed'));
-  }, [isRefetchError, errorUpdatedAt, t]);
+    if (rereadFailed) toast.error(t('membership.loadFailed'));
+  }, [rereadFailed, errorUpdatedAt, t]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Two rows: the current tier, which stays put, and everything under

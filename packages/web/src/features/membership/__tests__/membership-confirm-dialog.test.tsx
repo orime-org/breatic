@@ -19,6 +19,7 @@ import type { AccountMembership, MembershipLimits, SubscriptionQuote, Subscripti
 import { ApiException } from '@web/data/api/types';
 import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
+import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -284,7 +285,7 @@ describe('a plan change', () => {
 
     await waitFor(() => expect(replace.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 }, undefined);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 });
   });
 
   it('names a move to yearly on the same tier for what it is', async () => {
@@ -746,7 +747,7 @@ describe('a quote that is missing or no longer holds', () => {
   it.each([
     ['a billing service that gave no answer', { status: 503, message: '购买和会员服务暂时不可用，请稍后再试。', reason: 'billing_unavailable' }, '无法确认刚才的操作是否完成，请查看结果。'],
     ['a failure while it was stored', { status: 500, message: 'Internal server error' }, '无法确认刚才的操作是否完成，请查看结果。'],
-    ['a change that went through and shows later', { status: 503, message: '更改已完成，您的会员很快就会显示这项更改。', reason: 'change_went_through' }, '更改已完成，您的会员很快就会显示这项更改。', 'success' as const],
+    ['a change that went through and shows later', { status: 503, message: '更改已完成，你的会员很快就会显示这项更改。', reason: 'change_went_through' }, '更改已完成，你的会员很快就会显示这项更改。', 'success' as const],
   ])('closes, says what is known after %s, and reads the account again', async (_name, failure, said, tone: 'error' | 'success' = 'error') => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ ...failure, fromServer: true, idempotencyStatus: 'done' }));
@@ -883,5 +884,85 @@ describe('every language', () => {
     expect(text).toContain('152.06');
     expect(text).not.toMatch(/membership\.|credits\.|common\./);
     expect(text).not.toContain('账号余额抵扣');
+  });
+});
+
+describe('a later read of the membership that fails', () => {
+  const FAILED = [['没能加载你的会员信息，可能是网络问题。稍后再试一次。']];
+  const down = new ApiException({ status: 503, message: 'down', fromServer: true });
+
+  /**
+   * The panel over a client that already read the membership once.
+   * @returns The client, and what draws the panel open or closed on it.
+   */
+  async function readOnce(): Promise<{ client: QueryClient; panel: (open: boolean) => React.JSX.Element; redraw: (open: boolean) => void }> {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    /**
+     * The panel on that client.
+     * @param open - Whether it is open.
+     * @returns The panel.
+     */
+    const panel = (open: boolean): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <MembershipPanel open={open} onOpenChange={() => {}} />
+      </QueryClientProvider>
+    );
+    membershipMock.mockResolvedValue(answer());
+    const { rerender } = render(panel(true));
+    await screen.findByTestId('current-tier-name');
+    return { client, panel, redraw: (open) => rerender(panel(open)) };
+  }
+
+  /**
+   * Have the membership read again, and let the page draw what came of it.
+   * @param client - The client that holds it.
+   */
+  async function readAgain(client: QueryClient): Promise<void> {
+    await act(() => client.invalidateQueries({ queryKey: membershipQueryKey('u-auto') }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  }
+
+  it('is said each time, and leaves what was read before', async () => {
+    const { client } = await readOnce();
+    membershipMock.mockRejectedValue(down);
+
+    await readAgain(client);
+    expect(vi.mocked(toast.error).mock.calls).toEqual(FAILED);
+    await readAgain(client);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([...FAILED, ...FAILED]);
+    expect(screen.getByTestId('current-tier-name').textContent).toBe('专业版 · 月付');
+  });
+
+  it('is not said when the panel was closed before it failed', async () => {
+    const { client, redraw } = await readOnce();
+    let fail: (err: unknown) => void = () => {};
+    membershipMock.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+    act(() => void client.invalidateQueries({ queryKey: membershipQueryKey('u-auto') }));
+    await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+
+    redraw(false);
+    fail(down);
+    await waitFor(() => expect(client.getQueryState(membershipQueryKey('u-auto'))?.status).toBe('error'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  // The page was left and is back: the client still holds the failure.
+  it.each([
+    ['is not said again by a closed panel', false, false, []],
+    ['is not said again when the panel opens and the read succeeds', true, false, []],
+    ['is said when the panel opens and the read fails again', true, true, FAILED],
+  ] as const)('%s', async (_name, open, failsAgain, said) => {
+    const { client, panel } = await readOnce();
+    membershipMock.mockRejectedValue(down);
+    await readAgain(client);
+    cleanup();
+    vi.mocked(toast.error).mockClear();
+    if (!failsAgain) membershipMock.mockResolvedValue(answer());
+
+    render(panel(open));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(vi.mocked(toast.error).mock.calls).toEqual(said);
+    expect(membershipMock).toHaveBeenCalledTimes(open ? 3 : 2);
   });
 });
