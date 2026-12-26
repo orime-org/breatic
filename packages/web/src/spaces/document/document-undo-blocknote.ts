@@ -40,6 +40,7 @@ import { docNameOf } from '@web/data/yjs/manager';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import { SPACE_DELETE_META } from '@web/features/collab-editor/space-delete-executor';
 import { gatedHistoryCommand } from '@web/features/collab-editor/space-size-gate';
+import { boxHolding, boxOf, changedBox, itemsIn, leaveBox, type LeftBox, type UndoStep } from '@web/spaces/document/block-state';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
@@ -77,9 +78,6 @@ function protectedNodes(): Set<string> {
   }
 }
 
-/** One step on an undo or redo stack. */
-type UndoStep = NonNullable<ReturnType<Y.UndoManager['undo']>>;
-
 /**
  * What undo is allowed to delete.
  *
@@ -116,22 +114,6 @@ function isDeletableByUndo(item: Y.Item, popping: readonly UndoStep[]): boolean 
 }
 
 /**
- * Whether a type holds something the steps did not write.
- * @param type - The type.
- * @param steps - The steps.
- * @returns True when it does.
- */
-function holdsOthers(type: Y.AbstractType<unknown>, steps: readonly UndoStep[]): boolean {
-  for (let item = type._start; item !== null; item = item.right) {
-    const { id } = item;
-    if (item.deleted || !item.countable) continue;
-    if (!steps.some((step) => Y.isDeleted(step.insertions, id))) return true;
-    if (item.content instanceof Y.ContentType && holdsOthers(item.content.type, steps)) return true;
-  }
-  return false;
-}
-
-/**
  * The content item of a block, as opposed to the blocks nested in it.
  * @param item - The item.
  * @returns True when it is one.
@@ -157,14 +139,66 @@ function contentsOf(block: Y.XmlElement): Y.Item[] {
  * yjs only says which step it took once the step is done (`UndoManager.js`
  * `popStackItem`).
  *
- * Giving a block another type replaces its content, so taking that back puts
- * the old content beside the new. A block holds one, and y-prosemirror deletes
- * one that holds two, for everyone; so where somebody has written in the new
- * content since, that stays whole and the old one does not come back.
+ * What a step made stays whole once somebody else has changed it: taking it
+ * back would take their change along. So every step keeps how it left the
+ * blocks and tables it made, and the content it gave blocks that were there
+ * (giving a block another type replaces its content). Where such a content
+ * stays, the one it replaced does not come back: a block holds one, and
+ * y-prosemirror deletes one that holds two, for everyone.
  */
 class BodyUndoManager extends Y.UndoManager {
   /** The steps on the stack being taken back, while an undo or a redo runs. */
   popping: readonly UndoStep[] = [];
+
+  /** What stays whole of each of them. */
+  private kept: readonly ReadonlySet<Y.Item>[] = [];
+
+  /**
+   * Builds the manager.
+   * @param args - What yjs takes.
+   */
+  constructor(...args: ConstructorParameters<typeof Y.UndoManager>) {
+    super(...args);
+    /**
+     * Keeps how a step left what it made.
+     * @param event - What yjs says of the step.
+     * @param event.stackItem - The step.
+     */
+    const note = ({ stackItem }: { stackItem: UndoStep }): void => {
+      stackItem.meta.set(BodyUndoManager, itemsIn(this.doc, stackItem.insertions).flatMap((item) => {
+        if (item.deleted) return [];
+        const [made, holding] = [boxOf(item), boxHolding(item)];
+        return made === null && holding === null ? [] : [leaveBox(item, (made ?? holding)!, made !== null)];
+      }));
+    };
+    this.on('stack-item-added', note);
+    this.on('stack-item-updated', note);
+    this.doc.on('afterTransaction', this.closeStep);
+  }
+
+  /**
+   * Ends the step being written once somebody else changes what it made, so
+   * that it keeps how it was before that.
+   * @param tr - Their transaction.
+   */
+  private readonly closeStep = (tr: Y.Transaction): void => {
+    const top = this.undoStack.at(-1);
+    if (tr.local || top === undefined) return;
+    for (const type of tr.changed.keys()) {
+      for (let item = type._item; item !== null; item = (item.parent as Y.AbstractType<unknown>)._item) {
+        if (Y.isDeleted(top.insertions, item.id)) {
+          this.stopCapturing();
+          return;
+        }
+      }
+    }
+  };
+
+  /** Stops keeping steps. */
+  override destroy(): void {
+    this.doc.off('afterTransaction', this.closeStep);
+    super.destroy();
+  }
 
   /**
    * What an undo may delete, by this manager's own stack.
@@ -174,16 +208,17 @@ class BodyUndoManager extends Y.UndoManager {
   override deleteFilter = (item: Y.Item): boolean => !this.staysWhole(item) && isDeletableByUndo(item, this.popping);
 
   /**
-   * Whether an item belongs to the content of a block that stays whole: the
-   * one before it is back beside it, and somebody else has written in it.
+   * Whether an item lies in something of the step being taken back that stays.
    * @param item - The yjs item undo proposes to delete.
    * @returns True when it does.
    */
   private staysWhole(item: Y.Item): boolean {
-    let content: Y.Item | null = item;
-    while (content !== null && !isBlockContent(content)) content = (content.parent as Y.AbstractType<unknown>)._item;
-    if (content === null) return false;
-    return contentsOf(content.parent as Y.XmlElement).length > 1 && holdsOthers((content.content as Y.ContentType).type, this.popping);
+    // yjs takes the step off its stack first, and goes on to the one before when it changes nothing.
+    const kept = this.kept[(this.undoing ? this.undoStack : this.redoStack).length];
+    for (let one: Y.Item | null = item; one !== null; one = (one.parent as Y.AbstractType<unknown>)._item) {
+      if (kept?.has(one)) return true;
+    }
+    return false;
   }
 
   /**
@@ -201,16 +236,29 @@ class BodyUndoManager extends Y.UndoManager {
   };
 
   /**
+   * Takes back the last step of a stack.
+   * @param stack - The stack.
+   * @param pop - What takes it back.
+   * @returns The step, or null.
+   */
+  private take(stack: readonly UndoStep[], pop: () => UndoStep | null): UndoStep | null {
+    this.popping = [...stack];
+    // Read before anything is written: yjs puts back what a step deleted ahead of asking what may go.
+    this.kept = this.popping.map((step) => new Set((step.meta.get(BodyUndoManager) as LeftBox[] | undefined)?.map((left) => changedBox(this.doc, left)).filter((item) => item !== null)));
+    try {
+      return pop();
+    } finally {
+      this.popping = [];
+      this.kept = [];
+    }
+  }
+
+  /**
    * Undoes the last step.
    * @returns The step, or null.
    */
   override undo(): UndoStep | null {
-    this.popping = [...this.undoStack];
-    try {
-      return super.undo();
-    } finally {
-      this.popping = [];
-    }
+    return this.take(this.undoStack, () => super.undo());
   }
 
   /**
@@ -218,12 +266,7 @@ class BodyUndoManager extends Y.UndoManager {
    * @returns The step, or null.
    */
   override redo(): UndoStep | null {
-    this.popping = [...this.redoStack];
-    try {
-      return super.redo();
-    } finally {
-      this.popping = [];
-    }
+    return this.take(this.redoStack, () => super.redo());
   }
 }
 

@@ -1,0 +1,146 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * How a step left the blocks of a document's body (inner#2487, design 4.3).
+ * Taking a step back takes away what it made, and what others did in there
+ * with it; so every step keeps how its blocks looked, and a block that no
+ * longer looks that way has been worked on since.
+ */
+
+import * as Y from 'yjs';
+
+import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
+
+/** One step on an undo or redo stack. */
+export type UndoStep = Y.UndoManager['undoStack'][number];
+
+/** Attributes that are no user's edit: what the services write of a file, and the widths a table holds as it is drawn. */
+const WRITTEN_FOR_THE_USER = /^(url|mediaWidth|mediaHeight|upload.*|colwidth)$/;
+
+/** A box as a step left it: a block, a table, or a row or cell of one. */
+export interface LeftBox {
+  /** The box, or its content where the step made only that. */
+  at: Y.ID;
+  /** The box's own id. */
+  id: string;
+  /** What it holds itself. */
+  own: string;
+  /** What the boxes in it hold, for one the step made. */
+  inside?: string;
+}
+
+/**
+ * The items of a document in a step's insertions or deletions.
+ * @param doc - The document.
+ * @param changed - Which of it, by client and clock.
+ * @returns The items.
+ */
+export function itemsIn(doc: Y.Doc, changed: UndoStep['insertions']): Y.Item[] {
+  return [...changed.clients].flatMap(([client, ranges]) => {
+    const structs = doc.store.clients.get(client) ?? [];
+    return ranges.flatMap(({ clock, len }) => (len === 0 ? [] : structs.slice(Y.findIndexSS(structs, clock), Y.findIndexSS(structs, clock + len - 1) + 1)));
+  }).filter((struct) => struct instanceof Y.Item);
+}
+
+/**
+ * The element an item is.
+ * @param item - The item.
+ * @returns The element, or null when it is none.
+ */
+function elementOf(item: Y.Item): Y.XmlElement | null {
+  return item.content instanceof Y.ContentType && item.content.type instanceof Y.XmlElement ? item.content.type : null;
+}
+
+/**
+ * The box an item is.
+ * @param item - The item.
+ * @returns The box, or null when it is none.
+ */
+export function boxOf(item: Y.Item): Y.XmlElement | null {
+  const element = elementOf(item);
+  return element?.getAttribute('id') === undefined ? null : element;
+}
+
+/**
+ * The box an item is the content of: a block's text or file, beside the
+ * blocks nested in it.
+ * @param item - The item.
+ * @returns The box, or null when it is no box's content.
+ */
+export function boxHolding(item: Y.Item): Y.XmlElement | null {
+  const box = (item.parent as Y.AbstractType<unknown>)._item;
+  return item.parentSub !== null || box === null || elementOf(item) === null || holdsBoxes(elementOf(item)!) ? null : boxOf(box);
+}
+
+/**
+ * Whether a part of a box is a box of its own, or the list of those in it.
+ * @param part - The part.
+ * @returns True when it is.
+ */
+function holdsBoxes(part: unknown): boolean {
+  return part instanceof Y.XmlElement && (part.nodeName === 'blockGroup' || part.getAttribute('id') !== undefined);
+}
+
+/**
+ * Write out attributes or marks to compare them by.
+ * @param held - Them, by name.
+ * @returns The ones a user sets.
+ */
+function written(held: Record<string, unknown>): string {
+  return JSON.stringify(Object.entries(held)
+    // One that is not set, y-prosemirror writes in one editor and takes out in another.
+    .filter(([name, value]) => value !== undefined && value !== null && value !== 'undefined' && !WRITTEN_FOR_THE_USER.test(name) && name !== COMMENT_MARK && !name.startsWith(`${COMMENT_MARK}--`))
+    .sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Write out what a part of the body holds, to compare it by.
+ * @param part - The element or text.
+ * @returns It, without what users comment on in it.
+ */
+function read(part: Y.XmlElement | Y.XmlText): string {
+  if (part instanceof Y.XmlElement) return `${part.nodeName}${written(part.getAttributes())}{${part.toArray().map((one) => read(one as Y.XmlElement)).join()}}`;
+  const runs: [text: string, marks: string][] = [];
+  for (const { insert, attributes = {} } of part.toDelta() as { insert: unknown; attributes?: Record<string, unknown> }[]) {
+    const [text, marks] = [typeof insert === 'string' ? insert : JSON.stringify(insert), written(attributes)];
+    const last = runs.at(-1);
+    if (last?.[1] === marks) last[0] += text;
+    else runs.push([text, marks]);
+  }
+  return JSON.stringify(runs);
+}
+
+/**
+ * How a box is now.
+ * @param at - The item to know it by: the box's own, or that of its content.
+ * @param box - The box.
+ * @param made - Whether the step made the box, and not its content alone.
+ * @returns How it is.
+ */
+export function leaveBox(at: Y.Item, box: Y.XmlElement, made: boolean): LeftBox {
+  const parts = box.toArray() as (Y.XmlElement | Y.XmlText)[];
+  return {
+    at: at.id,
+    id: box.getAttribute('id')!,
+    own: written(box.getAttributes()) + parts.filter((part) => !holdsBoxes(part)).map(read).join(),
+    ...(made && { inside: parts.filter(holdsBoxes).map(read).join() }),
+  };
+}
+
+/**
+ * Whether somebody has changed a box since a step left it.
+ * @param doc - The document.
+ * @param left - The box, as the step left it.
+ * @returns Its item, or null when it is as it was, or gone: nothing of theirs is in it.
+ */
+export function changedBox(doc: Y.Doc, left: LeftBox): Y.Item | null {
+  let item: Y.Item | Y.GC = Y.getItem(doc.store, left.at);
+  // Undoing what deleted it brings it back as another item.
+  while (item instanceof Y.Item && item.redone !== null) item = Y.getItem(doc.store, item.redone);
+  if (!(item instanceof Y.Item) || item.deleted) return null;
+  const box = boxOf(item) ?? boxHolding(item);
+  if (box === null) return null;
+  const now = leaveBox(item, box, left.inside !== undefined);
+  return now.id === left.id && now.own === left.own && now.inside === left.inside ? null : item;
+}

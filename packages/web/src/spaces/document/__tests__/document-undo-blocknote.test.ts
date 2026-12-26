@@ -35,7 +35,12 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   createDocumentUndo,
 } from '@web/spaces/document/document-undo-blocknote';
+import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { historyBeside } from '@web/data/yjs/history-beside';
+import { nextHistoryStep } from '@web/data/yjs/history-step';
+import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { enterSize, realKind } from '@web/data/yjs/__tests__/helpers/history-fork-harness';
+import { P_FULL } from '@web/data/yjs/__tests__/helpers/size-v2-fixtures';
 import {
   clearDocument,
   documentSelectAllExtension,
@@ -47,6 +52,8 @@ afterEach(() => {
   mounted.splice(0).forEach((editor) => {
     editor.unmount();
   });
+  clearAllDocSizes();
+  _resetForTests();
 });
 
 /**
@@ -295,6 +302,160 @@ describe('a block the step gave another type, which replaces what it holds', () 
       }
     }), { numRuns: 150 });
   }, 60_000);
+});
+
+describe('undo and redo of blocks a step made or gave another type (inner#2487)', () => {
+  type Editor = ReturnType<typeof buildDocumentEditor>;
+
+  /** A block of an editor's document; the schema's own types come out as `never`. */
+  const blockAt = (editor: Editor, index: number): { id: string; children: { id: string }[] } => (editor.document as unknown as { id: string; children: { id: string }[] }[])[index]!;
+
+  /**
+   * Opens an editor on a document.
+   * @param doc - The document.
+   * @param extensions - What to register with it.
+   * @returns The editor.
+   */
+  function open(doc: Y.Doc, extensions: ReturnType<typeof createDocumentUndo>['extension'][] = []): Editor {
+    const editor = buildDocumentEditor({ fragment: documentBodyFragment(doc), extensions });
+    editor.mount(document.body.appendChild(document.createElement('div')));
+    mounted.push(editor);
+    return editor;
+  }
+
+  /** The body, without what an editor fills in by itself. */
+  const bodyOf = (doc: Y.Doc): string => documentBodyFragment(doc).toString().replaceAll(' number="undefined"', '');
+
+  /**
+   * Two users in one document that starts with two paragraphs.
+   * @param doc - The first one's document.
+   * @returns The user whose history it is, the other one, and the body.
+   */
+  function two(doc = new Y.Doc()): { me: Editor; peer: Editor; manager: Y.UndoManager; body: () => string } {
+    const theirs = new Y.Doc();
+    const { manager, extension } = createDocumentUndo(doc);
+    const me = open(doc, [extension]);
+    me.replaceBlocks(me.document, [{ type: 'paragraph', content: 'Zero words.' }, { type: 'paragraph', content: 'Tail.' }] as never);
+    manager.clear();
+    Y.applyUpdate(theirs, Y.encodeStateAsUpdate(doc));
+    doc.on('update', (update, origin) => { if (origin !== 'peer') Y.applyUpdate(theirs, update, 'main'); });
+    theirs.on('update', (update, origin) => { if (origin !== 'main') Y.applyUpdate(doc, update, 'peer'); });
+    return { me, peer: open(theirs), manager, body: () => bodyOf(doc) };
+  }
+
+  const retype = (type: string, props?: object) => (editor: Editor): void => { editor.updateBlock(blockAt(editor, 0).id, { type, props } as never); };
+  const dispatch = (edit: (tr: Editor['prosemirrorState']['tr'], schema: Editor['pmSchema']) => unknown) => (editor: Editor): void => {
+    const view = editor.prosemirrorView!;
+    const { tr } = view.state;
+    edit(tr, view.state.schema as never);
+    view.dispatch(tr);
+  };
+  const cut = dispatch((tr) => tr.delete(4, 8));
+  const bold = dispatch((tr, schema) => tr.addMark(4, 8, schema.marks['bold']!.create()));
+  const nestAfter = (index: number, content: string) => (editor: Editor): void => {
+    editor.insertBlocks([{ type: 'paragraph', content }] as never, blockAt(editor, index).id, 'after');
+    editor.setTextCursorPosition(blockAt(editor, index + 1).id);
+    editor.nestBlock();
+  };
+  const addAfterFirst = (editor: Editor): void => { editor.insertBlocks([{ type: 'paragraph', content: 'Mine is new.' }] as never, blockAt(editor, 0).id, 'after'); };
+  const cells = (...rows: string[][]): object => ({ type: 'table', content: { type: 'tableContent', rows: rows.map((row) => ({ cells: row })) } });
+
+  it.each<[string,((editor: Editor) => void)[]]>([
+    ['another type twice', [retype('heading'), retype('bulletListItem')]],
+    ['another type three times', [retype('bulletListItem'), retype('numberedListItem'), retype('checkListItem')]],
+    ['other levels', [retype('heading', { level: 1 }), retype('heading', { level: 2 }), retype('paragraph')]],
+    ['words taken out of it', [retype('heading'), cut]],
+    ['bold in it', [retype('heading'), bold]],
+    ['typing around it', [dispatch((tr) => tr.insertText('XX', 5)), retype('heading'), cut, retype('paragraph')]],
+    ['blocks nested in it', [nestAfter(0, 'Kid'), retype('heading'), (editor) => { editor.updateBlock(blockAt(editor, 0).children[0]!.id, { type: 'bulletListItem' } as never); }, retype('bulletListItem')]],
+    ['the block gone', [retype('heading'), (editor) => { editor.removeBlocks([blockAt(editor, 0).id]); }]],
+    ['a table in its place', [(editor) => { editor.replaceBlocks([blockAt(editor, 0).id], [cells(['a', 'b'], ['c', 'd'])] as never); }, (editor) => { editor.updateBlock(blockAt(editor, 0).id, cells(['a', 'bb'], ['c', 'd'], ['e', 'f']) as never); }]],
+  ])('goes through every state one user left, back, forth and back: %s', (_what, steps) => {
+    const { me, manager, body } = two();
+    const states = [body()];
+    for (const step of steps) {
+      manager.stopCapturing();
+      step(me);
+      states.push(body());
+    }
+    const back = states.slice(0, -1).reverse();
+    for (const [go, expected] of [['undo', back], ['redo', states.slice(1)], ['undo', back]] as const) {
+      for (const state of expected) {
+        manager[go]();
+        expect(body()).toBe(state);
+      }
+    }
+  });
+
+  /** What a user did, and what somebody else did in it. */
+  const changedByOthers: [string, (editor: Editor) => void, (editor: Editor) => void][] = [
+    ['took words out of the block it gave another type', retype('heading'), cut],
+    ['made words bold in it', retype('heading'), bold],
+    ['gave it another level', retype('heading'), (editor) => { editor.updateBlock(blockAt(editor, 0).id, { props: { level: 3 } } as never); }],
+    ['nested a block of their own in one it made', addAfterFirst, nestAfter(1, 'Theirs')],
+    ['moved a block past one it made', addAfterFirst, (editor) => { editor.setTextCursorPosition(blockAt(editor, 2).id); editor.moveBlocksUp(); }],
+    ['changed a cell of the table it made', (editor) => { editor.insertBlocks([cells(['a', 'b'])] as never, blockAt(editor, 0).id, 'after'); }, (editor) => {
+      let at = 0;
+      editor.prosemirrorState.doc.descendants((node, pos) => { if (node.text === 'a') at = pos + 1; });
+      dispatch((tr) => tr.insertText('PEER', at))(editor);
+    }],
+  ];
+
+  it.each(changedByOthers)('leaves it all as it is, whichever way the history goes, once somebody else %s', (_what, mine, theirs) => {
+    const { me, peer, manager, body } = two();
+    mine(me);
+    theirs(peer);
+    const left = body();
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(body()).toBe(left);
+      expect(bodyOf(documentOf(peer))).toBe(left);
+    }
+  });
+
+  it.each(changedByOthers)('is judged for a full Space as what it writes, once somebody else %s', (_what, mine, theirs) => {
+    const name = docName.documentSpace('p1', 's1');
+    const { me, peer, manager } = two(getDoc(name));
+    mine(me);
+    theirs(peer);
+    enterSize(name, P_FULL);
+    const judged = nextHistoryStep(manager, 'undo');
+    const wrote = realKind(manager, 'undo');
+    expect(judged).toBe(wrote === 'none' ? 'remove' : wrote);
+  });
+
+  /** The document an editor writes. */
+  const documentOf = (editor: Editor): Y.Doc => ySyncPluginKey.getState(editor.prosemirrorState).doc as Y.Doc;
+
+  it('undoes the rest of a step somebody else changed one block of', () => {
+    const { me, peer, manager, body } = two();
+    me.insertBlocks([{ type: 'paragraph', content: 'One.' }, { type: 'paragraph', content: 'Two.' }] as never, blockAt(me, 1).id, 'after');
+    dispatch((tr) => { tr.doc.descendants((node, pos) => { if (node.text === 'One.') tr.insertText('PEER ', pos); }); })(peer);
+    manager.undo();
+    expect(body()).toContain('PEER One.');
+    expect(body()).not.toContain('Two.');
+  });
+
+  it('still takes back a block somebody else only commented on', () => {
+    const { me, peer, manager, body } = two();
+    addAfterFirst(me);
+    dispatch((tr, schema) => { tr.doc.descendants((node, pos) => { if (node.text === 'Mine is new.') tr.addMark(pos, pos + 4, schema.marks['comment']!.create({ threadId: 't1', orphan: false })); }); })(peer);
+    expect(body()).toContain('comment');
+    manager.undo();
+    expect(body()).not.toContain('Mine');
+  });
+
+  it('keeps what the user goes on to write in a block somebody else has changed apart from what made it', () => {
+    const { me, peer, manager, body } = two();
+    retype('heading')(me);
+    cut(peer);
+    const left = body();
+    dispatch((tr) => tr.insertText('MINE', 5))(me);
+    manager.undo();
+    expect(body()).toBe(left);
+    manager.undo();
+    expect(body()).toBe(left);
+  });
 });
 
 describe('undoing a clear', () => {
