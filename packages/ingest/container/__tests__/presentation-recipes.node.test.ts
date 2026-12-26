@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runPlanJob, type PlanRunBody } from '@ingest/container/plan-run.js';
-import { resolveVideoColorMatrix } from '@ingest/container/physical-video-probe.js';
+import { resolveVideoColorMatrix } from '@ingest/shown-picture.js';
 import { packedCarrierWidth } from '@shared/mini-tools/video-encode-plan.js';
 import { gridOf, servedObject, type GridFacts } from './helpers/frame-grid-harness.js';
 import { coverArgs, coverDecoderArgs, probeArgs, readProbeOutput } from '@ingest/probe-command.js';

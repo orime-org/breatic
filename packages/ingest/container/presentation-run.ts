@@ -21,7 +21,8 @@ import { PRESENTATION_RUN_PATH, type PresentationProbeAnswer, type PresentationP
 import { classifyVideoAlpha } from '@ingest/video-alpha-classification.js';
 import { download } from '@ingest/container/mini-tool-run.js';
 import { PlanCommandExit, runPlanCommand, runPlanCommandWithStderr } from '@ingest/container/plan-command.js';
-import { packetProbeArgs, parsePackets, resolveVideoColorMatrix } from '@ingest/container/physical-video-probe.js';
+import { packetProbeArgs, parsePackets } from '@ingest/container/physical-video-probe.js';
+import { resolveVideoColorMatrix } from '@ingest/shown-picture.js';
 import { decodedDisplay, decodedSample } from '@ingest/container/decoded-display.js';
 import { PLAYBACK_GOP_SECONDS } from '@ingest/container/playback-command.js';
 

@@ -24,7 +24,7 @@ import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
 import type { ModelRecipe } from "@ingest/container/model-recipes.js";
 import type { LipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
-import { TAGGED_MATRICES } from "@ingest/container/physical-video-probe.js";
+import { TAGGED_MATRICES } from "@ingest/shown-picture.js";
 import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
 import { editEncode, editMuxer, editPicture } from "@ingest/container/edit-command.js";
 import { MFRA, alphaDecoderArgs, demuxerOptions, probeArgs, readProbeOutput } from "@ingest/probe-command.js";

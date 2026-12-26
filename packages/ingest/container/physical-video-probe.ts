@@ -8,9 +8,6 @@
  */
 import type { SourcePacket } from "@shared/upload/frame-grid.js";
 
-// The plan's matrix rule, which the container tools read a source by too.
-export { TAGGED_MATRICES, resolveVideoColorMatrix } from "@ingest/shown-picture.js";
-
 /**
  * The ffprobe arguments that read every packet of a stream with its time, duration and flags (no decoding).
  * @param input - The source path.

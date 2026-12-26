@@ -21,7 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { runAnalysisPipeline } from '@ingest/container/analysis-pipeline.js';
 import type * as frameGrid from '@shared/upload/frame-grid.js';
 import { runPlanJob, type PlanRunBody } from '@ingest/container/plan-run.js';
-import { resolveVideoColorMatrix } from '@ingest/container/physical-video-probe.js';
+import { resolveVideoColorMatrix } from '@ingest/shown-picture.js';
 import { FIXTURES, expectSlot, gridOf, oracleFrames, servedObject, type GridFacts } from './helpers/frame-grid-harness.js';
 
 vi.mock('@ingest/container/analysis-pipeline.js', () => ({ runAnalysisPipeline: vi.fn() }));
