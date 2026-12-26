@@ -232,6 +232,8 @@ async function queueSaid(c: Context<{ Variables: AuthVariables }>, conversation:
     await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" }, tx);
     return local ? chatQueue().leave(conversation.id, item) : chatQueue().enqueue(conversation.id, item);
   });
+  // Also a message with no room to wait says that the user wants it to go on.
+  if (conversation.computerId !== null) await localRun.goOn({ userId: user.id, projectId: body.project_id, conversationId: conversation.id, computerId: conversation.computerId });
   if (queued.status === "full") {
     return c.json({ error: { code: 409, message: t("server.chat.queue_full"), reason: "queue_full" } }, 409);
   }
@@ -246,7 +248,6 @@ async function queueSaid(c: Context<{ Variables: AuthVariables }>, conversation:
     }).opened;
     return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
   }
-  if (conversation.computerId !== null) await localRun.goOn({ userId: user.id, projectId: body.project_id, conversationId: conversation.id, computerId: conversation.computerId });
   const { active } = await chatQueue().peek(conversation.id);
   return c.json({ data: { status: queued.status, pending: pendingOf(queued.queue), running: active !== null } });
 }

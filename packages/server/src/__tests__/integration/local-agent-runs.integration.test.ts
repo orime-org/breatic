@@ -31,7 +31,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 import type * as CoreModule from "@breatic/core";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { env, getRedis, initCore, loadLocales } from "@breatic/core";
+import { env, getAgentConfig, getRedis, initCore, loadLocales } from "@breatic/core";
 import { initProvider } from "@breatic/domain";
 import type { Hono } from "hono";
 import { attach, keysOf, listIds, seedOwner, send, stop, sync, takeBack, turnFrames, until } from "./chat-run-harness.js";
@@ -507,6 +507,19 @@ describe("a run that cannot go on", () => {
     await send(app, who);
     expect((await online(who)).heard).toMatchObject([{ type: "work", conversationId: who.conversationId }]);
     expect((await started(app, who)).messages).toHaveLength(1);
+  });
+
+  it("goes on after a failure once the user sends again, though the waiting area is full and turns that message away", async () => {
+    const who = await failedWithOneWaiting();
+    const { chat_queue_max } = getAgentConfig();
+    const waiting = await getRedis().lrange(keysOf(who.conversationId).queue, 0, -1);
+    const more = Array.from({ length: chat_queue_max - waiting.length }, () => JSON.stringify({ ...(JSON.parse(waiting[0]!) as object), id: crypto.randomUUID() }));
+    await getRedis().rpush(keysOf(who.conversationId).queue, ...more);
+    const client = await online(who);
+    const refused = await ask(app, who.cookie, "POST", "/chat/message", { id: crypto.randomUUID(), project_id: who.projectId, conversation_id: who.conversationId, message: "go on" });
+    expect(refused).toMatchObject({ status: 409, json: { error: { reason: "queue_full" } } });
+    await client.next("work");
+    expect((await started(app, who)).messages.length).toBeGreaterThan(0);
   });
 
   it("holds nothing back in an Agent nothing waits for, nor for one that is deleted", async () => {
