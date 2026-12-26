@@ -51,7 +51,7 @@ describe('saving the current view', () => {
     expect(h.upload).toHaveBeenCalledExactlyOnceWith({ projectId: PID, spaceId: SID, nodeId: node.id }, expect.any(File), { modality: 'image' });
     const file = h.upload.mock.calls[0][1] as File;
     expect([file.name, file.type]).toEqual(['view-1.png', 'image/png']);
-    expect(h.success).toHaveBeenCalledOnce();
+    expect(h.success).toHaveBeenCalledExactlyOnceWith('View added to the canvas');
     expect(h.built).toHaveBeenCalledExactlyOnceWith([{ id: node.id, position: node.position, width: 288, height: 166.375 }], undefined);
   });
 
@@ -74,6 +74,7 @@ describe('saving all around', () => {
     expect(new Set(tiles.map((node) => node.position.y)).size).toBe(2);
     expect(made().filter((node) => node.type === 'group').map((node) => node.name)).toEqual(['VIEW-Room']);
     expect(h.upload).toHaveBeenCalledTimes(4);
+    expect(h.success).toHaveBeenCalledExactlyOnceWith('4 views added to the canvas');
     const group = made().find((node) => node.type === 'group');
     expect(h.built).toHaveBeenCalledExactlyOnceWith(expect.any(Array), expect.objectContaining({ id: group?.id, position: group?.position }));
 

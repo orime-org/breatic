@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "Este modelo no admite {kind, select, image {imágenes} audio {audio} video {vídeo} other {este tipo de material}} como referencia",
       "exit": "Salir",
       "promptPlaceholder": "Describe la imagen que quieres generar; escribe @ para añadir una referencia",
+      "panoramaPromptPlaceholder": "Describe la escena; escribe @ para añadir una imagen de ella como referencia",
+      "panoramaTextPromptPlaceholder": "Describe la escena: dónde está, qué hay en ella y cómo es la luz",
       "mentionEmpty": "No hay referencias disponibles",
       "voicePlaceholder": "Ninguna voz elegida",
       "voiceSearchPlaceholder": "Buscar voces…",
@@ -4035,7 +4037,7 @@
       "saveView": "Guardar vista actual",
       "saveAround": "Guardar vistas de alrededor",
       "savedView": "Vista añadida al lienzo",
-      "savedAround": "Vistas de alrededor añadidas al lienzo",
+      "savedAround": "{count, plural, one {# vista añadida} many {# de vistas añadidas} other {# vistas añadidas}} al lienzo",
       "saveFailed": "No se pudo guardar la vista"
     }
   },

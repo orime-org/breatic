@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "لا يقبل هذا النموذج {kind, select, image {الصور} audio {الصوت} video {الفيديو} other {هذا النوع من المواد}} كمرجع",
       "exit": "خروج",
       "promptPlaceholder": "وصف الصورة المطلوب توليدها، ويمكنك كتابة @ لإضافة مرجع",
+      "panoramaPromptPlaceholder": "وصف المشهد، ويمكنك كتابة @ لإضافة صورة له كمرجع",
+      "panoramaTextPromptPlaceholder": "وصف المشهد: مكانه وما فيه وإضاءته",
       "mentionEmpty": "لا توجد مراجع متاحة",
       "voicePlaceholder": "لم يتم اختيار صوت",
       "voiceSearchPlaceholder": "البحث عن أصوات…",
@@ -4035,7 +4037,7 @@
       "saveView": "حفظ المشهد الحالي",
       "saveAround": "حفظ المشاهد المحيطة",
       "savedView": "تمت إضافة المشهد إلى لوحة الرسم",
-      "savedAround": "تمت إضافة المشاهد المحيطة إلى لوحة الرسم",
+      "savedAround": "{count, plural, zero {تمت إضافة # مشهد} one {تمت إضافة مشهد واحد} two {تمت إضافة مشهدين} few {تمت إضافة # مشاهد} many {تمت إضافة # مشهدًا} other {تمت إضافة # مشهد}} إلى لوحة الرسم",
       "saveFailed": "تعذّر حفظ المشهد"
     }
   },

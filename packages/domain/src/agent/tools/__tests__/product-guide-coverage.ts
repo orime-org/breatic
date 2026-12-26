@@ -554,6 +554,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.paramField.target": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.paramField.voice": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.promptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.generatePanel.panoramaPromptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.generatePanel.panoramaTextPromptPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.generatePanel.sourceRecordingTip": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.refAudioTip": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.referenceAddFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },

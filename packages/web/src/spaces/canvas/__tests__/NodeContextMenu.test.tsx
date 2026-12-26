@@ -616,6 +616,8 @@ describe('NodeContextMenu — Replace (inner#2329)', () => {
     const onViewPanorama = vi.fn();
     const { unmount } = setup({ readOnly: true, onAnnotate: () => {}, panoramaOffered: true, onViewPanorama });
     expect(screen.getAllByRole('menuitem').map((item) => item.dataset.testid)).toEqual(['node-menu-view-panorama', 'node-menu-annotate']);
+    // Camera angle, among the tools, turns the picture around and holds Rotate3d.
+    expect(screen.getByTestId('node-menu-view-panorama').querySelector('svg')).toHaveClass('lucide-rectangle-goggles');
     fireEvent.click(screen.getByTestId('node-menu-view-panorama'));
     expect(onViewPanorama).toHaveBeenCalledOnce();
     unmount();

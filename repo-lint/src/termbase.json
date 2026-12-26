@@ -17986,6 +17986,8 @@
     "id": "scene-2",
     "sense": "scene: a setting or place depicted, or a picture or clip of it (scene card, scene plate, Scene A and B, document scene settings)",
     "keys": [
+      "canvas.generatePanel.panoramaPromptPlaceholder",
+      "canvas.generatePanel.panoramaTextPromptPlaceholder",
       "canvas.template.anime-scene.name",
       "canvas.template.anime-scene.node.scene.name",
       "canvas.template.anime-scene.prompt#note",

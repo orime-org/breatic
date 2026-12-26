@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "This model doesn't take {kind, select, image {images} audio {audio} video {video} other {this kind of material}} as a reference",
       "exit": "Exit",
       "promptPlaceholder": "Describe the image you want to generate, @ to add a reference",
+      "panoramaPromptPlaceholder": "Describe the scene, or @ a picture of it",
+      "panoramaTextPromptPlaceholder": "Describe the scene: where it is, what is in it, the light",
       "mentionEmpty": "No references available",
       "voicePlaceholder": "No voice chosen",
       "voiceSearchPlaceholder": "Search voices…",
@@ -4035,7 +4037,7 @@
       "saveView": "Save current view",
       "saveAround": "Save views all around",
       "savedView": "View added to the canvas",
-      "savedAround": "Views all around added to the canvas",
+      "savedAround": "{count, plural, one {# view} other {# views}} added to the canvas",
       "saveFailed": "Couldn't save the view"
     }
   },

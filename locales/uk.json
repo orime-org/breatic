@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "Ця модель не приймає {kind, select, image {зображення} audio {аудіо} video {відео} other {такий матеріал}} як референс",
       "exit": "Вийти",
       "promptPlaceholder": "Опишіть зображення, яке хочете згенерувати; @ — додати референс",
+      "panoramaPromptPlaceholder": "Опишіть сцену; @ — додати її зображення як референс",
+      "panoramaTextPromptPlaceholder": "Опишіть сцену: де вона розташована, що в ній є, яке там світло",
       "mentionEmpty": "Немає доступних референсів",
       "voicePlaceholder": "Голос не вибрано",
       "voiceSearchPlaceholder": "Пошук голосів…",
@@ -4035,7 +4037,7 @@
       "saveView": "Зберегти поточний вид",
       "saveAround": "Зберегти види навколо",
       "savedView": "Вид додано на полотно",
-      "savedAround": "Види навколо додано на полотно",
+      "savedAround": "{count, plural, one {# вид додано} few {# види додано} many {# видів додано} other {# виду додано}} на полотно",
       "saveFailed": "Не вдалося зберегти вид"
     }
   },

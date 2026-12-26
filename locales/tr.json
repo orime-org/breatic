@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "Bu model referans olarak {kind, select, image {görsel} audio {ses} video {video} other {bu türden malzeme}} kabul etmiyor",
       "exit": "Çık",
       "promptPlaceholder": "Üretmek istediğiniz görseli anlatın, referans eklemek için @ yazın",
+      "panoramaPromptPlaceholder": "Sahneyi anlatın, bir görselini referans olarak eklemek için @ yazın",
+      "panoramaTextPromptPlaceholder": "Sahneyi anlatın: nerede, içinde neler var, ışık nasıl",
       "mentionEmpty": "Kullanılabilir referans yok",
       "voicePlaceholder": "Konuşma sesi seçilmedi",
       "voiceSearchPlaceholder": "Konuşma sesi ara…",
@@ -4035,7 +4037,7 @@
       "saveView": "Geçerli görünümü kaydet",
       "saveAround": "Çevredeki görünümleri kaydet",
       "savedView": "Görünüm tuvale eklendi",
-      "savedAround": "Çevredeki görünümler tuvale eklendi",
+      "savedAround": "Çevredeki {count} görünüm tuvale eklendi",
       "saveFailed": "Görünüm kaydedilemedi"
     }
   },

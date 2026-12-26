@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Camera, LayoutGrid, Loader2 } from 'lucide-react';
+import { Camera, LayoutGrid } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
+import { Skeleton } from '@web/components/ui/skeleton';
 import { useTranslation } from '@web/i18n/use-translation';
 import { corsUrl } from '@web/lib/cors-url';
 import { toast } from '@web/lib/toast';
+import { cn } from '@web/lib/utils';
 import { FullscreenLayer } from '@web/spaces/canvas/nodes/_shared/FullscreenLayer';
 import type { PanoramaScene } from '@web/spaces/canvas/panorama/panorama-scene';
 import { START_VIEW, aroundViews, dragged, zoomed, type PanoramaView } from '@web/spaces/canvas/panorama/panorama-view';
@@ -121,7 +123,8 @@ export function PanoramaViewer({ src, name, canSave, onSave, onClose }: Panorama
   return (
     <FullscreenLayer onClose={onClose} name={name} className='w-[min(96vw,1600px,calc((90vh-56px)*16/9))]'>
       <div className='w-full'>
-        <div className='relative aspect-video w-full overflow-hidden bg-black text-white'>
+        {/* Solid while it loads, so the page behind does not show through the placeholder's tint. */}
+        <div className={cn('relative aspect-video w-full overflow-hidden text-white', picture === 'loading' && 'bg-[color-mix(in_srgb,white_19%,black)]')}>
           <canvas
             ref={setCanvas}
             data-testid='panorama-canvas'
@@ -141,9 +144,8 @@ export function PanoramaViewer({ src, name, canSave, onSave, onClose }: Panorama
             onPointerUp={() => { pulledFrom.current = null; }}
           />
           {picture === 'loading' ? (
-            <div data-testid='panorama-loading' className='absolute inset-0 flex items-center justify-center'>
-              <Loader2 aria-hidden='true' className='h-5 w-5 animate-spin' />
-            </div>
+            // A white tint, the backdrop being dark in both themes.
+            <Skeleton data-testid='panorama-loading' className='absolute inset-0 rounded-none [--color-foreground:white]' />
           ) : null}
           {picture === 'failed' ? (
             <p data-testid='panorama-error' className='absolute inset-0 flex items-center justify-center text-sm'>
@@ -152,7 +154,7 @@ export function PanoramaViewer({ src, name, canSave, onSave, onClose }: Panorama
           ) : null}
         </div>
         <div className='flex h-14 items-center justify-center gap-3 text-xs text-white'>
-          <span className='text-white/70'>{t('canvas.panorama.hint')}</span>
+          {picture === 'failed' ? null : <span className='text-white/70'>{t('canvas.panorama.hint')}</span>}
           {canSave ? SAVES.map(({ kind, Icon, label }) => (
             <Button
               key={kind}

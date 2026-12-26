@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "Ce modèle n’accepte pas {kind, select, image {les images} audio {les audios} video {les vidéos} other {ce type de contenu}} comme référence",
       "exit": "Quitter",
       "promptPlaceholder": "Décrivez l’image à générer, @ pour ajouter une référence",
+      "panoramaPromptPlaceholder": "Décrivez la scène, @ pour en ajouter une image comme référence",
+      "panoramaTextPromptPlaceholder": "Décrivez la scène : le lieu, ce qui s’y trouve, la lumière",
       "mentionEmpty": "Aucune référence disponible",
       "voicePlaceholder": "Aucune voix choisie",
       "voiceSearchPlaceholder": "Rechercher une voix…",
@@ -4035,7 +4037,7 @@
       "saveView": "Enregistrer la vue actuelle",
       "saveAround": "Enregistrer les vues tout autour",
       "savedView": "Vue ajoutée au canevas",
-      "savedAround": "Vues tout autour ajoutées au canevas",
+      "savedAround": "{count, plural, one {# vue ajoutée} many {# de vues ajoutées} other {# vues ajoutées}} au canevas",
       "saveFailed": "Impossible d’enregistrer la vue"
     }
   },

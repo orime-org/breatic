@@ -15,8 +15,8 @@ import {
   MessageSquarePlus,
   Mic,
   Pencil,
+  RectangleGoggles,
   Replace,
-  Rotate3d,
   ScanText,
   SkipBack,
   SkipForward,
@@ -526,7 +526,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
             onSelect={onViewPanorama}
           >
-            <Rotate3d className='me-2 h-4 w-4' aria-hidden='true' />
+            <RectangleGoggles className='me-2 h-4 w-4' aria-hidden='true' />
             {t('canvas.nodeMenu.viewPanorama')}
           </DropdownMenuItem>
         ) : null}

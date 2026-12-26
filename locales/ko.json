@@ -925,6 +925,8 @@
       "refuseInsertTypeUnused": "이 모델은 참조로 {kind, select, image {이미지를} audio {오디오를} video {동영상을} other {이런 종류의 소재를}} 받지 않습니다",
       "exit": "종료",
       "promptPlaceholder": "생성할 이미지를 설명하세요. @ 로 참조 추가",
+      "panoramaPromptPlaceholder": "장면을 설명하세요. @ 로 장면 이미지를 참조로 추가",
+      "panoramaTextPromptPlaceholder": "장면을 설명하세요. 어디인지, 무엇이 있는지, 빛은 어떤지",
       "mentionEmpty": "참조할 수 있는 항목이 없습니다",
       "voicePlaceholder": "음성 미선택",
       "voiceSearchPlaceholder": "음성 검색…",
@@ -4035,7 +4037,7 @@
       "saveView": "현재 뷰 저장",
       "saveAround": "주변 뷰 한 번에 저장",
       "savedView": "뷰를 캔버스에 추가했습니다",
-      "savedAround": "주변 뷰를 캔버스에 추가했습니다",
+      "savedAround": "주변 뷰 {count}개를 캔버스에 추가했습니다",
       "saveFailed": "뷰를 저장하지 못했습니다"
     }
   },

@@ -73,5 +73,5 @@ export async function savePanoramaViews(source: PanoramaSource, pictures: readon
   });
   const footprint = { width: EMPTY_NODE_SIZE.width, height: nodeHeight(SAVED_VIEW) };
   onBuilt(placed.nodes.map((node) => ({ id: node.id, position: node.position, ...footprint })), placed.group);
-  toast.success(t(blobs.length > 1 ? 'canvas.panorama.savedAround' : 'canvas.panorama.savedView'));
+  toast.success(blobs.length > 1 ? t('canvas.panorama.savedAround', { count: blobs.length }) : t('canvas.panorama.savedView'));
 }

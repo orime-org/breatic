@@ -925,6 +925,8 @@
       "refuseInsertTypeUnused": "這個模型的參考不收{kind, select, image {圖片} audio {音訊} video {影片} other {這類素材}}",
       "exit": "結束",
       "promptPlaceholder": "描述你想要生成的圖片內容，@ 新增參考",
+      "panoramaPromptPlaceholder": "描述這個場景，或輸入 @ 引用一張場景圖片",
+      "panoramaTextPromptPlaceholder": "描述這個場景：在哪裡，有什麼，什麼光線",
       "mentionEmpty": "沒有可引用的參考內容",
       "voicePlaceholder": "未選音色",
       "voiceSearchPlaceholder": "搜尋音色…",
@@ -4035,7 +4037,7 @@
       "saveView": "儲存目前畫面",
       "saveAround": "一鍵儲存四周畫面",
       "savedView": "畫面已新增到畫布",
-      "savedAround": "四周畫面已新增到畫布",
+      "savedAround": "{count} 張四周畫面已新增到畫布",
       "saveFailed": "畫面沒有儲存成功"
     }
   },

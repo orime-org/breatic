@@ -57,9 +57,19 @@ describe('while the picture loads', () => {
     expect(h.options?.url).toBe('https://a.test/room.png?cors=1');
   });
 
-  it('says so when the picture cannot be shown, and closes as ever', async () => {
+  it('holds a solid placeholder for the picture, telling already how to look around', async () => {
+    await open();
+    const placeholder = screen.getByTestId('panorama-loading');
+    expect(placeholder).toHaveClass('skeleton-shimmer');
+    expect(placeholder.parentElement?.className).toContain('bg-');
+    expect(screen.getByText('Drag to look around, scroll to zoom')).toBeInTheDocument();
+  });
+
+  it('says so when the picture cannot be shown, no longer tells how to look around, and closes as ever', async () => {
     await open();
     act(() => h.options?.onFailed());
+    expect(screen.queryByText('Drag to look around, scroll to zoom')).toBeNull();
+    expect(screen.getByTestId('panorama-error').parentElement?.className).not.toContain('bg-');
     expect(screen.getByTestId('panorama-error')).toHaveTextContent('Can\'t load this file');
     expect(screen.queryByTestId('panorama-loading')).toBeNull();
     expect(one()).toBeDisabled();

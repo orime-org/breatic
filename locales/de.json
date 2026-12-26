@@ -948,6 +948,8 @@
       "refuseInsertTypeUnused": "Dieses Modell nimmt {kind, select, image {keine Bilder} audio {kein Audio} video {kein Video} other {kein Material dieser Art}} als Referenz an",
       "exit": "Beenden",
       "promptPlaceholder": "Beschreibe das Bild, das du generieren möchtest; mit @ fügst du eine Referenz hinzu",
+      "panoramaPromptPlaceholder": "Beschreibe die Szene; mit @ fügst du ein Bild davon als Referenz hinzu",
+      "panoramaTextPromptPlaceholder": "Beschreibe die Szene: wo sie liegt, was dort zu sehen ist und wie das Licht ist",
       "mentionEmpty": "Keine Referenzen verfügbar",
       "voicePlaceholder": "Keine Stimme ausgewählt",
       "voiceSearchPlaceholder": "Stimmen suchen…",
@@ -4035,7 +4037,7 @@
       "saveView": "Aktuelle Ansicht speichern",
       "saveAround": "Rundum-Ansichten speichern",
       "savedView": "Ansicht zur Arbeitsfläche hinzugefügt",
-      "savedAround": "Rundum-Ansichten zur Arbeitsfläche hinzugefügt",
+      "savedAround": "{count, plural, one {# Ansicht} other {# Ansichten}} zur Arbeitsfläche hinzugefügt",
       "saveFailed": "Ansicht konnte nicht gespeichert werden"
     }
   },

@@ -925,6 +925,8 @@
       "refuseInsertTypeUnused": "このモデルの参照は{kind, select, image {画像} audio {音声} video {動画} other {この種類の素材}}を受け付けません",
       "exit": "終了",
       "promptPlaceholder": "生成したい画像を説明してください。@ で参照を追加",
+      "panoramaPromptPlaceholder": "シーンを説明してください。@ でシーンの画像を参照に追加",
+      "panoramaTextPromptPlaceholder": "シーンを説明してください。場所、そこにあるもの、光の具合など",
       "mentionEmpty": "参照できるものがありません",
       "voicePlaceholder": "音声が未選択",
       "voiceSearchPlaceholder": "音声を検索…",
@@ -4035,7 +4037,7 @@
       "saveView": "今のビューを保存",
       "saveAround": "周囲のビューをまとめて保存",
       "savedView": "ビューをキャンバスに追加しました",
-      "savedAround": "周囲のビューをキャンバスに追加しました",
+      "savedAround": "周囲のビュー {count} 枚をキャンバスに追加しました",
       "saveFailed": "ビューを保存できませんでした"
     }
   },

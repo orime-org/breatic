@@ -58,3 +58,14 @@ export function resolveMode(
     ? resolved
     : NO_AVAILABLE_MODE_FALLBACK;
 }
+
+/**
+ * The i18n key for what the empty prompt box asks for: a panorama wants a place described, not a picture's subject.
+ * @param mode - The active mode.
+ * @param takesPicture - Whether the active model takes a picture through an `@`.
+ * @returns The key.
+ */
+export function promptPlaceholderKey(mode: ImageGenMode, takesPicture: boolean): string {
+  if (mode !== 'panorama') return 'canvas.generatePanel.promptPlaceholder';
+  return takesPicture ? 'canvas.generatePanel.panoramaPromptPlaceholder' : 'canvas.generatePanel.panoramaTextPromptPlaceholder';
+}
