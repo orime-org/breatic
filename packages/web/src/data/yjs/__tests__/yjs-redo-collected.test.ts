@@ -11,7 +11,8 @@
  *
  * The patch also keeps a peer's value a conflict once an undo brought it back (inner#2487): yjs passes over it for having
  * been restored, and the undo after that writes an older value over it. And an undo of words that came back joined with a
- * peer's words behind them no longer takes those along.
+ * peer's words behind them no longer takes those along. Words that came back in more than one piece are taken back
+ * whole, and whole they come back with what they lay in.
  */
 
 import fc from 'fast-check';
@@ -119,6 +120,72 @@ describe('undo of words with a peer\'s behind them (inner#2487)', () => {
     expect(body.get(0).toString()).toBe('mine theirs');
     manager.undo();
     expect(body.get(0).toString()).toBe(' theirs');
+  });
+});
+
+describe('undo of words that came back once already (inner#2487)', () => {
+  /**
+   * A body of one text, whose changes are a step each.
+   * @returns The body, its undo history, and what makes a step.
+   */
+  const written = (): { body: Y.Array<Y.Text>; manager: Y.UndoManager; step: (write: () => void) => void } => {
+    const doc = new Y.Doc();
+    const body = doc.getArray<Y.Text>('body');
+    body.insert(0, [new Y.Text()]);
+    return { body, manager: new Y.UndoManager(body, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
+  };
+
+  it('takes all of them back where something was written between them since', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).delete(0, 9); });
+    manager.undo();
+    step(() => { body.get(0).insert(6, 'red '); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('quick fox');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('');
+  });
+
+  it('brings all of them back with the text they lay in', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).delete(4, 6); });
+    manager.undo();
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The quick fox');
+  });
+
+  it('goes through every state one user left, both ways, whatever they did', () => {
+    const at = fc.nat(30);
+    const op = fc.oneof(
+      fc.record({ op: fc.constant('insert' as const), at, length: fc.integer({ min: 1, max: 8 }) }),
+      fc.record({ op: fc.constant('delete' as const), at, length: fc.integer({ min: 1, max: 8 }) }),
+      fc.record({ op: fc.constantFrom('undo' as const, 'undo' as const, 'redo' as const, 'drop' as const), at, length: at }),
+    );
+    fc.assert(fc.property(fc.array(op, { maxLength: 20 }), (ops) => {
+      const { body, manager, step } = written();
+      const now = (): string => body.toArray().map((text) => text.toString()).join('/');
+      let states = [now()];
+      let reached = 0;
+      for (const { op: kind, at: where, length } of ops) {
+        const text = body.length > 0 ? body.get(0) : undefined;
+        if (kind === 'undo' || kind === 'redo') {
+          const to = reached + (kind === 'undo' ? -1 : 1);
+          if (states[to] === undefined) continue;
+          manager[kind]();
+          reached = to;
+          expect(now()).toBe(states[to]);
+          continue;
+        }
+        if (!text || (kind === 'delete' && text.length === 0)) continue;
+        const from = where % (kind === 'delete' ? text.length : text.length + 1);
+        step(() => { if (kind === 'insert') text.insert(from, 'abcdefgh'.slice(0, length)); else if (kind === 'delete') text.delete(from, Math.min(length, text.length - from)); else body.delete(0); });
+        states = [...states.slice(0, reached += 1), now()];
+      }
+    }), { numRuns: 3000 });
   });
 });
 

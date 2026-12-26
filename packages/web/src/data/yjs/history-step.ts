@@ -127,6 +127,8 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
   const copy = new Y.Doc({ gc: false });
   try {
     Y.applyUpdate(copy, Y.encodeStateAsUpdate(real));
+    // yjs tells the user's own values from other people's by it.
+    copy.clientID = real.clientID;
     const scope: Array<Y.AbstractType<unknown>> = [];
     for (const type of manager.scope) {
       const found = copyScopeType(type, real, copy);

@@ -36,19 +36,55 @@ index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..4a44aabefa91293364c20adc4b70d49e
       * The document that this UndoManager operates on. Only needed if typeScope is empty.
       */
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61fe589242 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..91700127bdc70ee7a53dabdfaa2dca0176a1ae72 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
-@@ -3533,6 +3533,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3528,15 +3528,22 @@ const popStackItem = (undoManager, stack, eventType) => {
+       let performedChange = false;
+       iterateDeletedStructs(transaction, stackItem.insertions, struct => {
+         if (struct instanceof Item) {
+-          if (struct.redone !== null) {
+-            let { item, diff } = followRedone(store, struct.id);
++          // PATCH (inner#2487): what came back of a struct may lie in several items by now, and any of them may be joined with
++          // the copy of a peer's words after it, which are not this step's.
++          for (let done = 0; done < struct.length;) {
++            let { item, diff } = followRedone(store, createID(struct.id.client, struct.id.clock + done));
++            if (!(item instanceof Item)) {
++              done += item.length - diff;
++              continue;
++            }
              if (diff > 0) {
                item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff));
              }
-+            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
-+            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length));
-             struct = item;
+-            struct = item;
+-          }
+-          if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+-            itemsToDelete.push(struct);
++            if (item.length > struct.length - done) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length - done));
++            if (!item.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (item)))) {
++              itemsToDelete.push(item);
++            }
++            done += item.length;
            }
-           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
-@@ -3562,6 +3564,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+         }
+       });
+@@ -3550,7 +3557,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+           itemsToRedo.add(struct);
+         }
+       });
++      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]));
+       itemsToRedo.forEach(struct => {
++        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length;
++        if (rest > 0) {
++          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)));
++          lengths.set(half, rest);
++          itemsToRedo.add(half);
++        }
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
+       });
+       // We want to delete in reverse order so that children are deleted before
+@@ -3562,6 +3577,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true;
          }
        }
@@ -56,7 +92,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
        undoManager.currStackItem = performedChange ? stackItem : null;
      }
      transaction.changed.forEach((subProps, type) => {
-@@ -3590,6 +3593,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3590,6 +3606,7 @@ const popStackItem = (undoManager, stack, eventType) => {
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
@@ -64,7 +100,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
-@@ -3622,6 +3626,7 @@ class UndoManager extends observable.ObservableV2 {
+@@ -3622,6 +3639,7 @@ class UndoManager extends observable.ObservableV2 {
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
@@ -72,7 +108,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
      doc = /** @type {Doc} */ (array__namespace.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super();
-@@ -3658,6 +3663,7 @@ class UndoManager extends observable.ObservableV2 {
+@@ -3658,6 +3676,7 @@ class UndoManager extends observable.ObservableV2 {
      this.currStackItem = null;
      this.lastChange = 0;
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
@@ -80,7 +116,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
      this.captureTimeout = captureTimeout;
      /**
       * @param {Transaction} transaction
-@@ -9693,6 +9699,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9693,6 +9712,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      }
      while (parentItem.redone !== null) {
        parentItem = getItemCleanStart(transaction, parentItem.redone);
@@ -95,7 +131,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9738,7 +9752,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9738,7 +9765,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
@@ -106,19 +142,55 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..665ccb9f1511b2acee7e8d8e2f322c61
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c447a5526 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..6c5c744ff4f77557fbc099ecddad3c49b7e3b3aa 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
-@@ -3496,6 +3496,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3491,15 +3491,22 @@ const popStackItem = (undoManager, stack, eventType) => {
+       let performedChange = false;
+       iterateDeletedStructs(transaction, stackItem.insertions, struct => {
+         if (struct instanceof Item) {
+-          if (struct.redone !== null) {
+-            let { item, diff } = followRedone(store, struct.id);
++          // PATCH (inner#2487): what came back of a struct may lie in several items by now, and any of them may be joined with
++          // the copy of a peer's words after it, which are not this step's.
++          for (let done = 0; done < struct.length;) {
++            let { item, diff } = followRedone(store, createID(struct.id.client, struct.id.clock + done));
++            if (!(item instanceof Item)) {
++              done += item.length - diff;
++              continue;
++            }
              if (diff > 0) {
                item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff));
              }
-+            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
-+            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length));
-             struct = item;
+-            struct = item;
+-          }
+-          if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+-            itemsToDelete.push(struct);
++            if (item.length > struct.length - done) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length - done));
++            if (!item.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (item)))) {
++              itemsToDelete.push(item);
++            }
++            done += item.length;
            }
-           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
-@@ -3525,6 +3527,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+         }
+       });
+@@ -3513,7 +3520,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+           itemsToRedo.add(struct);
+         }
+       });
++      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]));
+       itemsToRedo.forEach(struct => {
++        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length;
++        if (rest > 0) {
++          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)));
++          lengths.set(half, rest);
++          itemsToRedo.add(half);
++        }
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
+       });
+       // We want to delete in reverse order so that children are deleted before
+@@ -3525,6 +3540,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true;
          }
        }
@@ -126,7 +198,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c
        undoManager.currStackItem = performedChange ? stackItem : null;
      }
      transaction.changed.forEach((subProps, type) => {
-@@ -3553,6 +3556,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3553,6 +3569,7 @@ const popStackItem = (undoManager, stack, eventType) => {
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
@@ -134,7 +206,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
-@@ -3585,6 +3589,7 @@ class UndoManager extends ObservableV2 {
+@@ -3585,6 +3602,7 @@ class UndoManager extends ObservableV2 {
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
@@ -142,7 +214,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c
      doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super();
-@@ -3621,6 +3626,7 @@ class UndoManager extends ObservableV2 {
+@@ -3621,6 +3639,7 @@ class UndoManager extends ObservableV2 {
      this.currStackItem = null;
      this.lastChange = 0;
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
@@ -150,7 +222,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c
      this.captureTimeout = captureTimeout;
      /**
       * @param {Transaction} transaction
-@@ -9656,6 +9662,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9656,6 +9675,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      }
      while (parentItem.redone !== null) {
        parentItem = getItemCleanStart(transaction, parentItem.redone);
@@ -165,7 +237,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..c3018cb30509ded46f0be8fd5f63291c
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9701,7 +9715,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9701,7 +9728,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
@@ -205,19 +277,63 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..72213c33c79a07a0513306e899ef2f1f
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone)
 diff --git a/src/utils/UndoManager.js b/src/utils/UndoManager.js
-index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..e46665f3013e289f879601fc90814db3fa31b4b1 100644
+index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..038b9df77c2fffeb51cf8e086569df5f7a89acf0 100644
 --- a/src/utils/UndoManager.js
 +++ b/src/utils/UndoManager.js
-@@ -79,6 +79,8 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -7,6 +7,7 @@ import {
+   redoItem,
+   isParentOf,
+   followRedone,
++  getItem,
+   getItemCleanStart,
+   isDeleted,
+   addToDeleteSet,
+@@ -74,15 +75,22 @@ const popStackItem = (undoManager, stack, eventType) => {
+       let performedChange = false
+       iterateDeletedStructs(transaction, stackItem.insertions, struct => {
+         if (struct instanceof Item) {
+-          if (struct.redone !== null) {
+-            let { item, diff } = followRedone(store, struct.id)
++          // PATCH (inner#2487): what came back of a struct may lie in several items by now, and any of them may be joined with
++          // the copy of a peer's words after it, which are not this step's.
++          for (let done = 0; done < struct.length;) {
++            let { item, diff } = followRedone(store, createID(struct.id.client, struct.id.clock + done))
++            if (!(item instanceof Item)) {
++              done += item.length - diff
++              continue
++            }
              if (diff > 0) {
                item = getItemCleanStart(transaction, createID(item.id.client, item.id.clock + diff))
              }
-+            // PATCH (inner#2487): the copy may have been joined with the copy of a peer's words after it, which are not this step's.
-+            if (item.length > struct.length) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length))
-             struct = item
+-            struct = item
+-          }
+-          if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
+-            itemsToDelete.push(struct)
++            if (item.length > struct.length - done) getItemCleanStart(transaction, createID(item.id.client, item.id.clock + struct.length - done))
++            if (!item.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (item)))) {
++              itemsToDelete.push(item)
++            }
++            done += item.length
            }
-           if (!struct.deleted && scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), /** @type {Item} */ (struct)))) {
-@@ -108,6 +110,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+         }
+       })
+@@ -96,7 +104,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+           itemsToRedo.add(struct)
+         }
+       })
++      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]))
+       itemsToRedo.forEach(struct => {
++        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length
++        if (rest > 0) {
++          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)))
++          lengths.set(half, rest)
++          itemsToRedo.add(half)
++        }
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange
+       })
+       // We want to delete in reverse order so that children are deleted before
+@@ -108,6 +124,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true
          }
        }
@@ -225,7 +341,7 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..e46665f3013e289f879601fc90814db3
        undoManager.currStackItem = performedChange ? stackItem : null
      }
      transaction.changed.forEach((subProps, type) => {
-@@ -136,6 +139,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -136,6 +153,7 @@ const popStackItem = (undoManager, stack, eventType) => {
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
@@ -233,7 +349,7 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..e46665f3013e289f879601fc90814db3
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
-@@ -168,6 +172,7 @@ export class UndoManager extends ObservableV2 {
+@@ -168,6 +186,7 @@ export class UndoManager extends ObservableV2 {
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
@@ -241,7 +357,7 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..e46665f3013e289f879601fc90814db3
      doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super()
-@@ -204,6 +209,7 @@ export class UndoManager extends ObservableV2 {
+@@ -204,6 +223,7 @@ export class UndoManager extends ObservableV2 {
      this.currStackItem = null
      this.lastChange = 0
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges
