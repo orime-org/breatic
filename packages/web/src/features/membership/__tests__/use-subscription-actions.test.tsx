@@ -127,7 +127,7 @@ describe('useSubscriptionActions — a failure re-reads the account (#307 A10b)'
     });
 
     await waitFor(() => expect(refreshCurrentUser).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(toast.error).mock.calls).toHaveLength(1);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[failure.message]]);
     expect(close).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.busy).toBe(false));
   });
