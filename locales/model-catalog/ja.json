@@ -91,6 +91,7 @@
     "Robust": "安定",
     "Sad": "悲しみ",
     "Same as source": "元画像と同じ",
+    "Seam Repair": "継ぎ目の補修",
     "Shake": "シェイク",
     "Soft": "ソフト",
     "Song": "曲",
@@ -113,6 +114,7 @@
     "Transparent": "透明",
     "Truck left": "左トラック",
     "Truck right": "右トラック",
+    "VR Image": "VR 画像",
     "Video Dubbing": "動画の吹き替え",
     "Video to Audio": "動画から音声",
     "Video-to-Video": "動画から動画",
@@ -247,7 +249,11 @@
     "muse-video-2-reference-to-video": "画像・動画クリップ・声から 720p",
     "pixverse-v7-text-to-video": "最長 60 秒、最大 2K、音付き",
     "pixverse-v7-image-to-video": "画像から最長 60 秒、最大 2K",
-    "pixverse-v7-reference-to-video": "画像・動画クリップから最長 60 秒、最大 2K"
+    "pixverse-v7-reference-to-video": "画像・動画クリップから最長 60 秒、最大 2K",
+    "seedream-v5.5-panorama": "参照画像を 1 枚追加可、自然な描写",
+    "gpt-image-2.6-sunburst-panorama": "テキストのみ、最大 4K",
+    "gpt-image-2.6-flare-panorama": "テキストのみ、最大 4K、より高速",
+    "gpt-image-2.6-sunburst-seam-repair": "VR 画像の継ぎ目を補修"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",

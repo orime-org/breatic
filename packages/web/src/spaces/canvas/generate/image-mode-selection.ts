@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The two generation modes the user toggles between: text-to-image and
- * image-to-image. A model belongs to a mode when its `mode` field includes
+ * The generation modes the user picks between: text-to-image, image-to-image
+ * and the panorama of a place. A model belongs to a mode when its `mode` field includes
  * that value (a model declaring several modes belongs to each of them).
  */
 
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
 import { resolveAvailableMode } from '@web/spaces/canvas/generate/mode-selection';
 
-export type ImageGenMode = 't2i' | 'i2i';
+export type ImageGenMode = 't2i' | 'i2i' | 'panorama';
 
 /**
  * The image modes, in display order (text-to-image first — the default).
@@ -27,6 +27,7 @@ export type ImageGenMode = 't2i' | 'i2i';
 export const IMAGE_MODE_OPTIONS: ReadonlyArray<ModeOption> = [
   { value: 't2i', testId: 'generate-mode-t2i' },
   { value: 'i2i', testId: 'generate-mode-i2i' },
+  { value: 'panorama', testId: 'generate-mode-panorama' },
 ];
 
 /** Where a node lands when nothing it stored can be served (#1951). */
@@ -53,7 +54,18 @@ export function resolveMode(
   availableModes: readonly { value: string }[],
 ): ImageGenMode {
   const resolved = resolveAvailableMode(stored, availableModes);
-  return resolved === 'i2i' || resolved === 't2i'
+  return resolved === 'i2i' || resolved === 't2i' || resolved === 'panorama'
     ? resolved
     : NO_AVAILABLE_MODE_FALLBACK;
+}
+
+/**
+ * The i18n key for what the empty prompt box asks for: a panorama wants a place described, not a picture's subject.
+ * @param mode - The active mode.
+ * @param takesPicture - Whether the active model takes a picture through an `@`.
+ * @returns The key.
+ */
+export function promptPlaceholderKey(mode: ImageGenMode, takesPicture: boolean): string {
+  if (mode !== 'panorama') return 'canvas.generatePanel.promptPlaceholder';
+  return takesPicture ? 'canvas.generatePanel.panoramaPromptPlaceholder' : 'canvas.generatePanel.panoramaTextPromptPlaceholder';
 }

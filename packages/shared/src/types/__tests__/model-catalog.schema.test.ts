@@ -297,7 +297,7 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     // so a reader who re-derives the list from that shape gets it wrong. The
     // panel narrows its picker to these six, which is what keeps a mini-tool
     // entry out of the model list.
-    expect([...IMAGE_GENERATION_MODES]).toEqual(["t2i", "i2i"]);
+    expect([...IMAGE_GENERATION_MODES]).toEqual(["t2i", "i2i", "panorama"]);
     expect([...AUDIO_GENERATION_MODES]).toEqual([
       "tts",
       "voice_clone",

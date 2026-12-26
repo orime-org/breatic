@@ -91,6 +91,7 @@
     "Robust": "مستقر",
     "Sad": "حزن",
     "Same as source": "مطابق للمصدر",
+    "Seam Repair": "إصلاح خط الالتقاء",
     "Shake": "اهتزاز الكاميرا",
     "Soft": "ناعمة",
     "Song": "أغنية",
@@ -113,6 +114,7 @@
     "Transparent": "شفافة",
     "Truck left": "تحريك إلى اليسار",
     "Truck right": "تحريك إلى اليمين",
+    "VR Image": "صورة VR",
     "Video Dubbing": "دبلجة الفيديو",
     "Video to Audio": "فيديو إلى صوت",
     "Video-to-Video": "فيديو إلى فيديو",
@@ -247,7 +249,11 @@
     "muse-video-2-reference-to-video": "720p من صور ومقاطع وأصوات",
     "pixverse-v7-text-to-video": "حتى 60 ث بدقة 2K مع الصوت",
     "pixverse-v7-image-to-video": "حتى 60 ث بدقة 2K من صورة",
-    "pixverse-v7-reference-to-video": "حتى 60 ث بدقة 2K من صور ومقاطع"
+    "pixverse-v7-reference-to-video": "حتى 60 ث بدقة 2K من صور ومقاطع",
+    "seedream-v5.5-panorama": "يقبل صورة مرجعية، مظهر طبيعي",
+    "gpt-image-2.6-sunburst-panorama": "نص فقط، حتى 4K",
+    "gpt-image-2.6-flare-panorama": "نص فقط، حتى 4K، أسرع",
+    "gpt-image-2.6-sunburst-seam-repair": "يصلح خط الالتقاء في صورة VR"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها",

@@ -859,7 +859,8 @@
       "download": "Télécharger",
       "understand": "Analyser",
       "transcribe": "Transcrire",
-      "openSourceAnimation": "Ouvrir l’animation source"
+      "openSourceAnimation": "Ouvrir l’animation source",
+      "viewPanorama": "Afficher l’image VR"
     },
     "replaceContent": {
       "pickBanner": "Cliquez sur un nœud du même type pour utiliser son contenu",
@@ -947,6 +948,8 @@
       "refuseInsertTypeUnused": "Ce modèle n’accepte pas {kind, select, image {les images} audio {les audios} video {les vidéos} other {ce type de contenu}} comme référence",
       "exit": "Quitter",
       "promptPlaceholder": "Décrivez l’image à générer, @ pour ajouter une référence",
+      "panoramaPromptPlaceholder": "Décrivez la scène, @ pour en ajouter une image comme référence",
+      "panoramaTextPromptPlaceholder": "Décrivez la scène : le lieu, ce qui s’y trouve, la lumière",
       "mentionEmpty": "Aucune référence disponible",
       "voicePlaceholder": "Aucune voix choisie",
       "voiceSearchPlaceholder": "Rechercher une voix…",
@@ -1251,6 +1254,7 @@
       "mode": {
         "t2i": "Texte vers image",
         "i2i": "Image vers image",
+        "panorama": "Image VR",
         "t2v": "Texte vers vidéo",
         "i2v": "Image vers vidéo",
         "first_last": "Images de début et de fin",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "AGRANDISSEMENT",
       "VOCALS": "CHANT",
       "VOICE": "VOIX",
-      "WOODWINDS": "BOIS"
+      "WOODWINDS": "BOIS",
+      "VIEW": "VUE"
+    },
+    "panorama": {
+      "hint": "Faites glisser pour regarder autour, défilez pour zoomer",
+      "saveView": "Enregistrer la vue actuelle",
+      "saveAround": "Enregistrer les vues tout autour",
+      "savedView": "Vue ajoutée au canevas",
+      "savedAround": "{count, plural, one {# vue ajoutée} many {# de vues ajoutées} other {# vues ajoutées}} au canevas",
+      "saveFailed": "Impossible d’enregistrer la vue"
     }
   },
   "auth": {

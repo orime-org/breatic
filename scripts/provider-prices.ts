@@ -229,9 +229,10 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 
   // The binding's price for each sample run against what WaveSpeed charges for it; listed, never rewritten. A step after
-  // the model is a call of its own with a price of its own, so the bindings are priced without their steps.
+  // the model is a call of its own with a price of its own, and so is a call that follows on another model (inner#1696),
+  // so the bindings are priced without either.
   const media = Object.fromEntries(mediaModels.flatMap((m) => Object.entries(m)).map(([model, entry]) =>
-    [model, { ...entry, upstreams: entry.upstreams.map((b) => ({ ...b, extra_steps: undefined })) }])) as unknown as ProviderConfigInput["media"]["models"];
+    [model, { ...entry, followed_by: undefined, upstreams: entry.upstreams.map((b) => ({ ...b, extra_steps: undefined })) }])) as unknown as ProviderConfigInput["media"]["models"];
   const provider = createProvider({ config: { upstreams: upstreams as ProviderConfigInput["upstreams"], media: { models: media } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
   // A copy's price is a branch of the binding's formula, which the runs of its switch's values price.
   const runs = [...new Set(list.map(({ model }) => model))].flatMap((model) => {

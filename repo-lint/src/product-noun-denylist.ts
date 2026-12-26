@@ -115,7 +115,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
   "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Prime", "Finder", "Windows", "Word", "Markdown", "LaTeX",
-  "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
+  "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "VR", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",
   "Ctrl", "Cmd", "Shift", "Alt", "Option", "Enter", "Esc", "Tab", "Delete", "Backspace",

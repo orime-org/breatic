@@ -194,6 +194,81 @@ describe("/probe", () => {
     expect(written).toMatchObject({ "x-upright-width": "32", "x-upright-height": "64" });
   });
 
+  // Half the width across and nothing down, so rolling it twice gives the picture back (inner#1696).
+  it("rolls a picture half its width, and back when it is rolled again", async () => {
+    const path = join(dir, "roll.png");
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=64x32", "-frames:v", "1", path]);
+    /**
+     * Decode a PNG to its pixels.
+     * @param bytes - The PNG.
+     * @returns Three bytes a pixel, 64 pixels a row.
+     */
+    const pixels = (bytes: Buffer): Buffer => execFileSync("ffmpeg", ["-loglevel", "error", "-f", "png_pipe", "-i", "-", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: bytes });
+    /**
+     * Have the container roll a PNG.
+     * @param bytes - The PNG.
+     * @returns The rolled PNG it wrote back.
+     */
+    const roll = async (bytes: Buffer): Promise<Buffer> => {
+      const parts: Buffer[] = [];
+      const store = await listen((request, response) => {
+        request.on("data", (part: Buffer) => parts.push(part)).on("end", () => response.end());
+      });
+      const answer = await readProbeAnswer(await probe(await objectUrl(bytes), {
+        rolled: { writeUrl: `${store}/rolled.png`, contentType: "image/png", lossless: false, quality: 90, maxBytes: 1 << 20 },
+      }));
+      expect(answer.upright).toEqual({ state: "written" });
+      return Buffer.concat(parts);
+    };
+    const original = pixels(readFileSync(path));
+
+    const once = await roll(readFileSync(path));
+
+    const row = 64 * 3;
+    const expected = Buffer.concat(Array.from({ length: 32 }, (_, y) =>
+      Buffer.concat([original.subarray(y * row + row / 2, (y + 1) * row), original.subarray(y * row, y * row + row / 2)])));
+    expect(pixels(once).equals(expected)).toBe(true);
+    expect(pixels(await roll(once)).equals(original)).toBe(true);
+  });
+
+  it("lays a repaired picture into the one it was repaired from, at that one's size, and rolls the two back", async () => {
+    /**
+     * Encode a grey picture.
+     * @param size - Its pixel size.
+     * @param drawn - What is drawn on it.
+     * @returns The PNG.
+     */
+    const grey = (size: string, drawn = "null"): Buffer => {
+      const path = join(dir, `grey-${size}.png`);
+      execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", `color=c=0x787878:s=${size},${drawn}`, "-frames:v", "1", path]);
+      return readFileSync(path);
+    };
+    /**
+     * Read one picture's middle row at its two edges and its middle.
+     * @param png - The picture.
+     * @returns The three levels.
+     */
+    const across = (png: Buffer): (number | undefined)[] => {
+      const pixels = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "png_pipe", "-i", "-", "-vf", "scale=400:200", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: png });
+      return [0, 200, 399].map((x) => pixels[(100 * 400 + x) * 3]);
+    };
+    const [repaired, kept] = [grey("200x100", "drawbox=x=96:w=8:color=black:t=fill"), grey("400x200")];
+    const parts: Buffer[] = [];
+    const store = await listen((request, response) => {
+      request.on("data", (part: Buffer) => parts.push(part)).on("end", () => response.end());
+    });
+
+    const answer = await readProbeAnswer(await probe(await objectUrl(repaired), {
+      rolled: { writeUrl: `${store}/rolled.png`, contentType: "image/png", lossless: false, quality: 90, maxBytes: 1 << 20, repairOf: await objectUrl(kept) },
+    }));
+
+    expect(answer.upright).toEqual({ state: "written" });
+    expect(answer.report.streams[0]).toMatchObject({ width: 400, height: 200 });
+    // Rolled back, what the repair drew at the back is at the two edges and the picture kept is the front.
+    expect(across(Buffer.concat(parts))).toEqual([across(repaired)[1], across(kept)[1], across(repaired)[1]]);
+    expect(across(repaired)[1]).not.toBe(across(kept)[1]);
+  });
+
   it("answers 200 with an empty report for a file nothing can read", async () => {
     const answer = await probe(await objectUrl(Buffer.alloc(4_096, 7)));
 

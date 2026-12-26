@@ -49,7 +49,7 @@ export function settledUploadStatus(
   if (grant.voidedAt !== null) return { key, state: "failed", reason: grant.failureReason ?? "aborted" };
   // A transfer (inner#1006) finishes without a row; it is referenced by key.
   if (grant.assetSource === "transfer") return { key, state: "transferred" };
-  // A consumed grant always names its row; one that does not, or names a row since deleted, has nothing to hand over.
+  // A consumed grant names its row; one that names none (an intermediate's, inner#1696) or a row since deleted has nothing to hand over.
   if (asset === null || asset.deletedAt !== null) return { key, state: "unknown" };
   return {
     key,

@@ -89,7 +89,7 @@ export interface GeneratePanelViewModel {
   modelEntry: ModelEntry | undefined;
   /** Whether the target node is still on the board — gates execute. */
   nodeExists: boolean;
-  /** Active generation sub-mode (the t2i / i2i toggle state; default t2i). */
+  /** Active generation sub-mode (the mode picker's state; default t2i). */
   mode: ImageGenMode;
   /**
    * The sources this run still needs, by the effective model's own
@@ -156,7 +156,7 @@ export function selectModeModels(
  * @param input.nodes - Current canvas node views (target + reference sources).
  * @param input.edges - Current canvas edges (incoming = references).
  * @param input.models - Catalog image models.
- * @param input.atMentionedSourceIds - Source node ids `@`-picked in the prompt; only these feed the i2i execute payload (design B — no `@` = no source image). Absent = none picked.
+ * @param input.atMentionedSourceIds - Source node ids `@`-picked in the prompt; only these feed the execute payload (design B — no `@` = no source image). Absent = none picked.
  * @param input.textById - Body text per referenced text node (#1774).
  * @param input.keyPlan - The Project's key plan, once read: whether its runs may have relaxed moderation.
  * @returns The derived view-model.
@@ -203,10 +203,11 @@ export function buildGeneratePanelViewModel(input: {
   const references = deriveReferences(nodeId, nodes, edges, input.textById);
   // t2i generates from scratch and ignores source images (design §2.5): the
   // rail still renders (greyed in the panel) but contributes NO reference URLs
-  // to the execute payload. i2i sends them.
-  // i2i sends ONLY the @-picked source images (design B): a reference that is
-  // connected but not @-mentioned contributes nothing; no @ at all → empty, and
-  // the #1675 execute gate then blocks submitting an i2i task with no source.
+  // to the execute payload.
+  // A model that takes source images is sent ONLY the @-picked ones (design B):
+  // a reference that is connected but not @-mentioned contributes nothing; no @
+  // at all → empty, and the #1675 execute gate then blocks an i2i task with no
+  // source, while a panorama is drawn from its words.
 
   const atMentioned = input.atMentionedSourceIds ?? EMPTY_SOURCE_IDS;
   // The model's own pool says which kinds a run sends and under which param

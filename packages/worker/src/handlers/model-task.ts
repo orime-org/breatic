@@ -17,7 +17,7 @@ import {
 } from "@breatic/domain";
 import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
-import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
+import { createMediaRunner, ticketState, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
@@ -31,6 +31,8 @@ export interface ModelTask {
   taskId: string;
   modality: CatalogModality;
   model: string;
+  /** The model the user picked, when this run is a second call on another (inner#1696): what a failure names. */
+  displayModel?: string;
   /** The task's params as submitted, the prompt and the route among them. */
   params: Record<string, unknown>;
   /** The project, whose studio keys the clone cache; none leaves the cache alone. */
@@ -50,8 +52,8 @@ export interface ModelTask {
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
   /**
-   * The cell of a generation asking for several results (inner#2037): its ticket and send mark live on that cell's
-   * result step, and it opens under a key of its own. Absent for a run of one result.
+   * The result step of a generation asking for several results (inner#2037) or making a second call (inner#1696): its
+   * ticket and send mark live there, and it opens under a key of its own. Absent for a run kept on the task row.
    */
   cell?: number;
   /** The cell's attempts so far, counted on its result step; none yet when absent. */
@@ -126,6 +128,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const own = { ...task.params };
   for (const field of TASK_FIELDS) delete own[field];
   const declared = entryOf(task.modality, task.model);
+  const named = task.displayModel === undefined ? declared : entryOf(task.modality, task.displayModel);
   // A draft's final (a model of mode `final`) names the draft; its reference is read here, on each pickup, and goes to
   // the gateway as `draft`. No other model names a draft: the server refuses one that does, and nothing is read for it.
   if (declared.mode === "final") own.draft = await finalDraftRef(own.draft_of);
@@ -158,7 +161,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     ...(task.cell !== undefined && { idempotencyKey: `${task.taskId}:cell-${task.cell}` }),
     studioId,
     model: entry.name,
-    displayName: declared.display_name ?? declared.name,
+    displayName: named.display_name ?? named.name,
     input,
     route,
     deadlineAt: task.deadlineAt,
@@ -229,7 +232,7 @@ export async function sourceOf(url: string): Promise<{ sha256: string; durationS
 }
 
 /**
- * The ticket store of one cell of a several-result generation (inner#2037): its result step, never the task row.
+ * The ticket store of a call made on a result step (inner#2037, inner#1696): that step, never the task row.
  * @param taskId - The task.
  * @param cell - The cell, its result step's position.
  * @returns The store.
@@ -295,18 +298,20 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
 }
 
 /**
- * What a task's run cost when the task ends on a throw: what its ticket holds and a lookup for every step an upstream
- * accepted. A task holding no ticket cost nothing here.
+ * What a run that threw left on its ticket: what the ticket holds and a lookup for every step an upstream accepted, its
+ * cost should the run end here; and whether its send went out and got no answer, the mark still on. A task holding no
+ * ticket cost nothing here.
  * @param taskId - The task.
- * @param cell - The cell of a generation asking for several results (inner#2037), whose own result step holds its
- *   ticket; the task row's ticket when absent.
- * @returns The costs.
+ * @param cell - The position of the result step that holds the ticket, in a run that goes by steps (inner#2037,
+ *   inner#1696); the task row's ticket when absent.
+ * @returns The costs held, and whether a send is unanswered.
  * @throws {Error} When the task has no result step for that cell.
  */
-export async function abandonedCosts(taskId: string, cell?: number): Promise<Cost[]> {
+export async function abandonedCosts(taskId: string, cell?: number): Promise<{ held: Cost[]; unanswered: boolean }> {
   const tickets = cell === undefined ? taskRepo : await cellTickets(taskId, cell);
-  const { ticket } = await tickets.getProviderTicket(taskId);
-  return ticket === null ? [] : mediaRunner().abandon(ticket).costs;
+  const { ticket, sendingAt } = await tickets.getProviderTicket(taskId);
+  if (ticket === null) return { held: [], unanswered: false };
+  return { held: mediaRunner().abandon(ticket).costs, unanswered: sendingAt !== null && ticketState(ticket).phase === "send" };
 }
 
 /**

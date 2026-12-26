@@ -70,7 +70,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
@@ -200,6 +200,7 @@ function quoted(message: string): string {
 const MODE_NAMES: Readonly<Record<string, () => string>> = {
   t2i: () => t("canvas.generatePanel.mode.t2i"),
   i2i: () => t("canvas.generatePanel.mode.i2i"),
+  panorama: () => t("canvas.generatePanel.mode.panorama"),
   t2v: () => t("canvas.generatePanel.mode.t2v"),
   i2v: () => t("canvas.generatePanel.mode.i2v"),
   first_last: () => t("canvas.generatePanel.mode.first_last"),
@@ -1139,8 +1140,17 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.viewPanorama"))}, which everyone on ` +
+      "the project sees, greyed unless the node holds a picture twice as wide as it is tall, generated or uploaded: it opens the picture over the page as a scene seen from where its camera stood, the way a 360° " +
+      `picture is meant to be seen. Dragging looks around, and the wheel or a pinch zooms, as ${quoted(t("canvas.panorama.hint"))} under it says; the X ` +
+      `at its top ${end}, Esc or clicking outside closes it. For anyone who can edit, ${quoted(t("canvas.panorama.saveView"))} ` +
+      `puts what is in view on the canvas as an ordinary 1920 × 1080 picture, and ${quoted(t("canvas.panorama.saveAround"))} puts four, ` +
+      "level and a quarter turn apart starting from where the user is looking, in a new group. They land in new nodes right of the VR image, " +
+      `connected from it and named with ${quoted(t("canvas.nodeNamePrefix.VIEW"))}, a hyphen and its name (numbered when there are four); one undo takes a save back. ` +
+      "A video model takes these as pictures of the place, which it cannot do with the whole VR image. On a locked node saving is " +
+      `refused with ${quoted(t("canvas.gate.locked"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
-      "sees, Commenters and Viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      "sees, Commenters and Viewers too (with the VR image item, the only ones on their menu): it opens the node's picture, video or sound full " +
       `screen, headed with the word for annotations and the node's name, and a list down ` +
       `the ${end} with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
@@ -1504,6 +1514,10 @@ export function renderProductGuide(): string {
     `The mode list of a picture node holds ${IMAGE_GENERATION_MODES.map(modeName).join(", ")}; of a video node, ` +
       `${VIDEO_GENERATION_MODES.map(modeName).join(", ")}; of a sound node, ${AUDIO_GENERATION_MODES.map(modeName).join(", ")}, ` +
       "each shown only while a model this deployment reaches backs it.",
+    `${modeName("panorama")} makes one picture, twice as wide as it is tall, of everything around a spot, to be looked around in from the node's menu ` +
+      `(${quoted(t("canvas.nodeMenu.viewPanorama"))}, see the Node menus section). The prompt only describes the place and where one stands in it; the ` +
+      "shape and the way the picture closes on itself are seen to. To keep a place the user has a picture of, connect that picture and @ it in the " +
+      "prompt, with a model that says it takes a reference image: one picture at most.",
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
       "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +

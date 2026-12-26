@@ -859,7 +859,8 @@
       "download": "İndir",
       "understand": "Analiz et",
       "transcribe": "Yazıya dök",
-      "openSourceAnimation": "Kaynak animasyonu aç"
+      "openSourceAnimation": "Kaynak animasyonu aç",
+      "viewPanorama": "VR görselini görüntüle"
     },
     "replaceContent": {
       "pickBanner": "İçeriğini kullanmak için aynı türden bir düğüme tıklayın",
@@ -947,6 +948,8 @@
       "refuseInsertTypeUnused": "Bu model referans olarak {kind, select, image {görsel} audio {ses} video {video} other {bu türden malzeme}} kabul etmiyor",
       "exit": "Çık",
       "promptPlaceholder": "Üretmek istediğiniz görseli anlatın, referans eklemek için @ yazın",
+      "panoramaPromptPlaceholder": "Sahneyi anlatın, bir görselini referans olarak eklemek için @ yazın",
+      "panoramaTextPromptPlaceholder": "Sahneyi anlatın: nerede, içinde neler var, ışık nasıl",
       "mentionEmpty": "Kullanılabilir referans yok",
       "voicePlaceholder": "Konuşma sesi seçilmedi",
       "voiceSearchPlaceholder": "Konuşma sesi ara…",
@@ -1251,6 +1254,7 @@
       "mode": {
         "t2i": "Metinden görsele",
         "i2i": "Görselden görsele",
+        "panorama": "VR görseli",
         "t2v": "Metinden videoya",
         "i2v": "Görselden videoya",
         "first_last": "İlk ve son kare",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "BÜYÜT",
       "VOCALS": "VOKAL",
       "VOICE": "İNSAN-SESİ",
-      "WOODWINDS": "TAHTA-ÜFLEMELİ"
+      "WOODWINDS": "TAHTA-ÜFLEMELİ",
+      "VIEW": "GÖRÜNÜM"
+    },
+    "panorama": {
+      "hint": "Etrafa bakmak için sürükleyin, yakınlaştırmak için kaydırın",
+      "saveView": "Geçerli görünümü kaydet",
+      "saveAround": "Çevredeki görünümleri kaydet",
+      "savedView": "Görünüm tuvale eklendi",
+      "savedAround": "Çevredeki {count} görünüm tuvale eklendi",
+      "saveFailed": "Görünüm kaydedilemedi"
     }
   },
   "auth": {
