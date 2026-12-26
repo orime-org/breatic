@@ -153,6 +153,20 @@ describe("the colours a re-encoding container tool writes", () => {
     expect(gap(shownColour(output), [0xc8, 0x28, 0x28]), shownColour(output).join(",")).toBeLessThanOrEqual(5);
   }, 60_000);
 
+  // A cut-out holds any colour under its transparent pixels, mostly black; the preview leaves it out, as nobody sees it.
+  it.each([{ noiseReduction: 100 }, { sharpness: 100 }, { clarity: 100 }, { noiseReduction: 50, sharpness: 60, clarity: 60 }])(
+    "keeps the colour under the transparent pixels out of the edge of a cut-out, %o", async (value) => {
+      const input = join(mkdtempSync(join(dir, "source-")), "source.mov");
+      run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xC89678:s=640x360:r=10:d=0.4,format=argb,geq=r='if(lt(X,320),200,0)':g='if(lt(X,320),150,0)':b='if(lt(X,320),120,0)':a='if(lt(X,320),255,0)'",
+        "-c:v", "qtrle", input]);
+      const output = await apply("adjust", { value, output_format: "webm", output_crf: 4 }, input);
+      const row = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", output, "-frames:v", "1", "-vf", "scale=in_color_matrix=bt601:in_range=tv,format=rgba,crop=24:2:300:180", "-f", "rawvideo", "-"]);
+      const pixels = Array.from({ length: 24 }, (_, x) => [...row.subarray(x * 4, x * 4 + 4)]);
+      const seen = pixels.filter((pixel) => pixel[3]! > 64).map((pixel) => pixel.slice(0, 3));
+      expect(seen.length).toBeGreaterThanOrEqual(18);
+      for (const colour of seen) expect(gap(colour, seen[0]!), JSON.stringify(seen)).toBeLessThanOrEqual(8);
+    }, 60_000);
+
   // An untagged 360p source is BT.601 on the node; HDR read it as BT.709.
   it("reads an untagged small source as the node does when it turns it into HDR", async () => {
     const [untagged, rgb] = await Promise.all(["untagged 360p", "RGB QuickTime Animation 360p"].map(async (kind) => {
@@ -182,15 +196,17 @@ describe("an adjust of an HDR source", () => {
    * An HDR source of the chart.
    * @param transfer - Its transfer.
    * @param alpha - Whether its right half is transparent, in ProRes.
+   * @param primaries - Its primaries tag, null for none.
    * @returns Its path.
    */
-  function hdrSource(transfer: "smpte2084" | "arib-std-b67", alpha: boolean): string {
-    const path = join(mkdtempSync(join(dir, "hdr-")), alpha ? "source.mov" : "source.mp4");
-    const to = `zscale=min=709:pin=bt709:tin=bt709:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203`;
+  function hdrSource(transfer: "smpte2084" | "arib-std-b67", alpha: boolean, primaries: string | null): string {
+    // MOV writes its colour tags together or not at all.
+    const path = join(mkdtempSync(join(dir, "hdr-")), !alpha ? "source.mp4" : primaries === null ? "source.mkv" : "source.mov");
+    const to = `zscale=min=709:pin=bt709:tin=bt709:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203,setparams=color_primaries=${primaries ?? "unknown"}`;
     const video = alpha
       ? ["-vf", `format=yuva444p,geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':a='if(lt(X,320),255,0)',${to},format=yuva444p10le`, "-c:v", "prores_ks", "-profile:v", "4444"]
       : ["-vf", `format=yuv420p,${to},format=yuv420p10le`, "-c:v", "libx265", "-x265-params", "log-level=none:lossless=1"];
-    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", CHART, ...video, "-color_primaries", "bt2020", "-color_trc", transfer, "-colorspace", "bt2020nc", path]);
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", CHART, ...video, "-color_primaries", primaries ?? "unknown", "-color_trc", transfer, "-colorspace", "bt2020nc", path]);
     return path;
   }
 
@@ -204,10 +220,13 @@ describe("an adjust of an HDR source", () => {
     return run("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-vf", `${filter},scale=in_color_matrix=bt709:in_range=tv,format=rgb24,crop=320:360:0:0`, "-f", "rawvideo", "-"]);
   }
 
-  it.each([["smpte2084", false], ["arib-std-b67", false], ["smpte2084", true]] as const)("works on the picture the node plays, %s, transparent %s", async (transfer, alpha) => {
-    const input = hdrSource(transfer, alpha);
+  it.each([
+    ["smpte2084", false, "bt2020"], ["arib-std-b67", false, "bt2020"], ["smpte2084", true, "bt2020"], ["smpte2084", false, null], ["arib-std-b67", true, null],
+  ] as const)("works on the picture the node plays, %s, transparent %s, primaries %s", async (transfer, alpha, primaries) => {
+    const input = hdrSource(transfer, alpha, primaries);
+    expect(probe(input).streams[0]!.colorPrimaries ?? "unknown").toBe(primaries ?? "unknown");
     const output = await apply("adjust", { value: {}, ...(alpha && { output_format: "webm", output_crf: 10 }) }, input);
-    const played = editPicture({ matrix: "bt2020nc", transfer, primaries: "bt2020", range: "tv", chromaLocation: "left" }, "sdr-bt709", alpha ? "edit_prores" : "edit_h264_intra_8bit_420", false);
+    const played = editPicture({ matrix: "bt2020nc", transfer, primaries, range: "tv", chromaLocation: "left" }, "sdr-bt709", alpha ? "edit_prores" : "edit_h264_intra_8bit_420", false);
     const [got, want] = [leftHalf(output, "null"), leftHalf(input, played)];
     expect(got.length).toBe(want.length);
     expect(got.reduce((sum, value, index) => sum + Math.abs(value - want[index]!), 0) / got.length).toBeLessThan(3);

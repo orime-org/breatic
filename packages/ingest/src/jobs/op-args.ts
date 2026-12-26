@@ -110,31 +110,29 @@ const SOURCE = ["-protocol_whitelist", "file"];
 
 /**
  * An odd-sized source is legal, and the encoders, vidstab and zscale all need
- * even sides; an HDR chain, whose zscale names the source's colours itself, starts here, and every other one at `pinned`.
+ * even sides; an HDR chain, whose zscale names the source's colours itself, starts here, and every other one takes `pinned`.
  */
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
 
-// The YUV formats an encoding chain works in, without and with alpha: 4:2:0 to 4:4:4 at 8 to 12 bits, so a frame keeps its
-// depth and chroma, and an RGB or full-range J frame is converted here, where the matrix and range are named.
+// The YUV formats an encoding chain takes its frames in, without and with alpha: 4:2:0 to 4:4:4 at 8 to 12 bits, so a
+// frame's depth and chroma reach the chain's first filter, and an RGB or full-range J frame is converted here, where the
+// matrix and range are named.
 const YUV = "yuv420p|yuv422p|yuv444p|yuv420p10le|yuv422p10le|yuv444p10le|yuv420p12le|yuv422p12le|yuv444p12le";
 const YUVA = "yuva420p|yuva422p|yuva444p|yuva420p10le|yuva422p10le|yuva444p10le|yuva422p12le|yuva444p12le";
-
-// The matrices `resolveVideoColorMatrix` answers, as the scale filter and as a colour tag name them.
-const SCALE_MATRICES: Readonly<Record<string, string>> = { bt709: "bt709", bt601: "bt601", bt2020nc: "bt2020", smpte240m: "smpte240m", fcc: "fcc" };
-const TAG_MATRICES: Readonly<Record<string, string>> = { bt709: "bt709", bt601: "smpte170m", bt2020nc: "bt2020nc", smpte240m: "smpte240m", fcc: "fcc" };
 
 /**
  * The matrix the node plays the source with (`resolveVideoColorMatrix`): its tag, or the one its height stands for.
  * @param source - The source's probe.
- * @returns The matrix.
+ * @returns The matrix, as a colour tag names it.
  */
 function matrixOf(source: ProbeReport): string {
   const video = realVideoStream(source);
-  return video === undefined || video.height === null ? "bt601" : resolveVideoColorMatrix({ color_space: video.colorSpace, height: video.height });
+  const matrix = video === undefined || video.height === null ? "bt601" : resolveVideoColorMatrix({ color_space: video.colorSpace, height: video.height });
+  return matrix === "bt601" ? "smpte170m" : matrix;
 }
 
 /**
- * The step every chain that encodes the picture anew takes before its own filters: even sides, and the source's own matrix
+ * The step a chain that encodes the picture anew takes before any filter that reads its colours: even sides, and the source's own matrix
  * at limited range, in YUV and tagged. Left to FFmpeg's conversions inside the chain and at the encoder, an RGB or untagged
  * source is written with a matrix the output does not name, and a full-range one reads twice as bright (inner#1615).
  * @param source - The source's probe.
@@ -142,9 +140,11 @@ function matrixOf(source: ProbeReport): string {
  * @returns The filter text.
  */
 function pinned(source: ProbeReport, out: TransparentOut): string {
-  const matrix = matrixOf(source);
-  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${SCALE_MATRICES[matrix]!}:out_color_matrix=${SCALE_MATRICES[matrix]!}:out_range=tv,` +
-    `format=${out === null ? YUV : YUVA},setsar=1,setparams=colorspace=${TAG_MATRICES[matrix]!}:range=tv`;
+  const tag = matrixOf(source);
+  // The one matrix the scale filter names another way.
+  const matrix = tag === "bt2020nc" ? "bt2020" : tag;
+  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv,` +
+    `format=${out === null ? YUV : YUVA},setsar=1,setparams=colorspace=${tag}:range=tv`;
 }
 
 /**
@@ -223,7 +223,7 @@ function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string
   const video = realVideoStream(source);
   const tin = zscaleName(video?.colorTransfer, ZSCALE_TRANSFERS);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
-  const min = zscaleName(video?.colorSpace, ZSCALE_MATRICES, TAG_MATRICES[matrixOf(source)]);
+  const min = zscaleName(video?.colorSpace, ZSCALE_MATRICES, matrixOf(source));
   // SDR white lands at 203 nits, the reference white BT.2408 places it at;
   // zimg reads the peak on the step that writes the HDR transfer. The linear
   // step names its output primaries: with them unknown zimg finds no path.
@@ -244,23 +244,45 @@ function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string
 function adjustPicture(source: ProbeReport, out: TransparentOut): string {
   const video = realVideoStream(source);
   if (!isHdrTransfer(video?.colorTransfer)) return pinned(source, out);
-  const min = TAG_MATRICES[matrixOf(source)]!;
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
-  return `${EVEN},zscale=min=${min}:tin=${video!.colorTransfer!}:pin=${pin}:t=linear:npl=100,format=${out === null ? "gbrpf32le" : "gbrapf32le"},` +
-    `zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : "yuva444p10le"},` +
+  return `${EVEN},zscale=min=${matrixOf(source)}:tin=${video!.colorTransfer!}:pin=${pin}:t=linear:npl=100:p=bt709,format=${out === null ? "gbrpf32le" : "gbrapf32le"},` +
+    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : "yuva444p10le"},` +
     "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
 }
 
 /**
- * An adjust chain that keeps the alpha (inner#2261): the colour filters work on the picture alone, since some of them
- * drop the alpha plane (vignette) or add noise to it (noise), and the blur, which softens the whole layer, is applied to
- * the alpha too before the two are merged back.
+ * A blur of a transparent picture that weighs each pixel as much as it is opaque, as the preview's does, so whatever
+ * colour the transparent ones hold stays out of the edge (inner#1615).
+ * @param blur - The `gblur` filter.
+ * @returns The filters.
+ */
+function weighted(blur: string): string {
+  return `premultiply=inplace=1,${blur},unpremultiply=inplace=1`;
+}
+
+/**
+ * An adjust chain that keeps the alpha (inner#2261). The blur softens the whole layer, its alpha included, the chroma at
+ * the 4:2:0 frame's half size as an opaque frame's is. After it the filters work on the picture alone, since some of them
+ * drop the alpha plane (vignette) or add noise to it (noise), and the alpha is merged back at the end. A sharpen reads
+ * its neighbours' luma, so the fully transparent pixels first take the colour of the opaque ones beside them.
  * @param chain - The adjust's filter chain.
  * @returns The filter graph, one input and one output.
  */
 function alphaKept(chain: string): string {
-  const blur = chain.split(",").find((filter) => filter.startsWith("gblur="));
-  return `split[colour][layer];[layer]alphaextract${blur === undefined ? "" : `,${blur}`}[alpha];[colour]${chain}[graded];[graded][alpha]alphamerge`;
+  const filters = chain.split(",");
+  const from = filters.findIndex((filter) => !/^(?:eq|hue)=/u.test(filter));
+  const rest = from < 0 ? [] : filters.slice(from);
+  const blur = rest[0]?.startsWith("gblur=") === true ? rest.shift()! : null;
+  const steps = filters.slice(0, from < 0 ? undefined : from);
+  if (blur !== null) {
+    steps.push(`split[near][far];[near]format=yuva444p16le,${weighted(blur)}[luma];[far]scale=iw/2:ih/2,format=yuva444p16le,${weighted(blur)}[chroma];` +
+      "[luma][chroma]mergeplanes=0x00111203:yuva420p16le,format=yuva420p");
+  }
+  const graded = rest.some((filter) => filter.startsWith("unsharp="))
+    ? ["format=yuva420p,split=3[own][wide][clear]", `[wide]format=yuva444p16le,${weighted("gblur=sigma=1.2")},format=yuva420p[beside]`,
+      "[clear]shuffleplanes=3:1:2:3,lut=c0='if(val,0,255)'[hole]", `[own][beside][hole]maskedmerge=planes=1,${rest.join(",")}`].join(";")
+    : rest.join(",") || "null";
+  return `${steps.join(",")},split[colour][layer];[layer]alphaextract[alpha];[colour]${graded}[graded];[graded][alpha]alphamerge`;
 }
 
 /**
