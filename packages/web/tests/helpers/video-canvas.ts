@@ -166,15 +166,15 @@ export async function presented(c: Canvas, file: string): Promise<void> {
 }
 
 /**
- * Seek a video node through its own seek bar, as a user drags the playhead.
+ * Seek a video node through its own seek bar, as a user drags the playhead. The bar moves once the frame there is on
+ * screen, and storage takes seconds to serve the middle of a file it has just been given.
  * @param c - The canvas.
  * @param file - The source.
  * @param fraction - Where along the bar.
- * @returns The time the player shows afterwards.
+ * @returns Where the bar stands afterwards, from 0 to 1.
  */
 export async function seek(c: Canvas, file: string, fraction: number): Promise<number> {
   const node = nodeOf(c, file);
-  const media = node.getByTestId('media-element');
   await node.hover();
   const bar = node.getByTestId('seek');
   const box = await bar.boundingBox();
@@ -183,9 +183,9 @@ export async function seek(c: Canvas, file: string, fraction: number): Promise<n
   let at = 0;
   await expect
     .poll(async () => {
-      at = await media.evaluate((el: HTMLMediaElement) => el.currentTime);
+      at = Number(await bar.getByRole('slider').getAttribute('aria-valuenow')) / 100;
       return at;
-    })
+    }, { timeout: 60_000 })
     .toBeGreaterThan(0);
   return at;
 }

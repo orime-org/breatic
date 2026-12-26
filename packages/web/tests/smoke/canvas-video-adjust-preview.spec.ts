@@ -19,6 +19,7 @@ import { contentOf, ffmpeg, nodeOf, openCanvas, openTool, presented, run, seek, 
 
 let MEDIA = '';
 const RATE = 25;
+const SECONDS = 3;
 
 /** How far each slider goes from zero, by the arrow key: colour, blur and the darkened corners, and no grain, which is random. */
 const SLIDERS = [['exposure', 25], ['contrast', 20], ['temperature', 40], ['noiseReduction', 20], ['vignette', 60]] as const;
@@ -82,16 +83,16 @@ for (const file of ['sdr.mp4', 'hdr.mp4', 'alpha.webm']) {
     const c = await openCanvas(page, 'video-adjust', MEDIA);
     try {
       await upload(c, file);
-      await presented(c, file);
       const node = nodeOf(c, file);
       const before = (await node.boundingBox())!.width;
       await openTool(c, file, 'video.adjust');
+      await presented(c, file);
       // It comes close: the node grows on screen as the panel opens.
       await expect.poll(async () => (await node.boundingBox())!.width).toBeGreaterThan(before * 1.2);
 
       const preview = node.getByTestId('video-adjust-preview');
       await expect(preview).toHaveClass(/invisible/);
-      const frame = Math.floor((await seek(c, file, 0.4)) * RATE + 0.01);
+      const frame = Math.floor((await seek(c, file, 0.4)) * SECONDS * RATE + 0.01);
       for (const [slider, times] of SLIDERS) {
         const thumb = page.getByTestId(`mini-tool-adjust-${slider}-slider`).getByRole('slider');
         for (let i = 0; i < times; i++) await thumb.press('ArrowRight');
@@ -109,7 +110,9 @@ for (const file of ['sdr.mp4', 'hdr.mp4', 'alpha.webm']) {
       const gap = apart(shown.data, made);
       // The sliders change the picture by far more than the preview is off by.
       expect(apart(source, made).colour).toBeGreaterThan(12);
-      expect(gap.colour).toBeLessThan(4);
+      // The browser hands the page 8-bit RGB with what falls outside it cut off, which the pattern's pure colours show the
+      // most: about 4. Another matrix than the video's own is 7 to 9 off.
+      expect(gap.colour).toBeLessThan(5);
       expect(gap.alpha).toBeLessThan(2);
     } finally {
       await deleteSpace(page, c.spaceId);
