@@ -322,7 +322,8 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    * @throws {Error} when it does not answer.
    */
   const askCodex = async <T>(command: string, ask: (io: Rpc, pid: number) => T | Promise<T>): Promise<T> => {
-    const child = spawn(command, ["app-server"], { cwd: homedir(), env: env(), stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+    // Stopped while it fetches its plugins it leaves half of them behind, each time.
+    const child = spawn(command, ["app-server", "-c", "features.plugins=false"], { cwd: homedir(), env: env(), stdio: ["pipe", "pipe", "pipe"], ...GROUP });
     const stop = stopper(child);
     const late = setTimeout(stop, LOOK_MS);
     try {

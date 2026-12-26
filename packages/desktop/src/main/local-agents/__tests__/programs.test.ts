@@ -309,6 +309,13 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
     expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: expect.stringContaining("/etc/apparmor.d/bwrap") });
   });
 
+  it("Codex is only asked how it stands with its plugins off, which it would leave half fetched", async () => {
+    maker("codex", `require("fs").writeFileSync(${JSON.stringify(join(base, "args"))}, process.argv.slice(2).join(" "));
+      require("readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id) console.log(JSON.stringify({ id: m.id, result: {} })); });`);
+    await start("linux").launch("codex");
+    expect(readFileSync(join(base, "args"), "utf8")).toBe("app-server -c features.plugins=false");
+  });
+
   it("Codex on Linux is started, and tried, with where it runs from open to it", async () => {
     const lies = join(base, "apps", "codex");
     place.running = [process.execPath, lies];
