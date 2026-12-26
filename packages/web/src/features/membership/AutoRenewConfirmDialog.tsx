@@ -47,10 +47,10 @@ const NO_CONSENTS: ReadonlyArray<never> = [];
  * The confirmation of a membership that renews by itself (inner#1058): what is
  * charged today, what every period after costs and when, the refund rule, and
  * the two sentences agreed to, all from the billing service's quote. The quote
- * is asked for each time the dialog opens, and again when the purchase is
- * refused as a conflict (`use-subscription-actions.ts`). A quote that is
- * refused as one, or that moves from another offer than the panel shows held,
- * means the account moved elsewhere: the panel's membership is read again. A
+ * is asked for each time the dialog opens, on retry, and again when the
+ * purchase is refused because its quote no longer holds (`quote_expired`,
+ * `use-subscription-actions.ts`). A quote that is refused as a conflict, or
+ * that moves from another offer than the panel shows held, means the account moved elsewhere: the panel's membership is read again. A
  * refusal is said once and closes the dialog; a disagreement shows no amount
  * until the two agree.
  * @param props - The offer and what the account holds.

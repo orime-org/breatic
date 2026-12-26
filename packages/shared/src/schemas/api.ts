@@ -1173,8 +1173,9 @@ export const subscriptionPlanSchema = z.object({
   consented: z.literal(true).optional(),
   quoted_at: quotedAtSchema.optional(),
   // The browser's IANA zone, bounded as the credit purchase's `time_zone`, so
-  // the billing service mails a prepaid order's times in the user's local
-  // time (inner#2158); a page from before it sends none.
+  // the billing service writes the purchase's times and charge days in the
+  // user's local time (inner#2158, inner#1058); a page from before it sends
+  // none.
   time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;

@@ -30,8 +30,9 @@ export function membershipQueryKey(
 
 /**
  * The address parameter that opens the membership panel on the studio page,
- * as `?panel=membership` (inner#2158): the prepaid expiry reminder's renew
- * entrance, in the bell and in the mail, leads there.
+ * as `?panel=membership` (inner#2158, inner#1058): the prepaid expiry reminder
+ * and the automatic charge reminder, in the bell and in the mail, lead there,
+ * and a completed membership change loads the page anew with it.
  */
 export const MEMBERSHIP_PANEL_PARAM = 'panel';
 

@@ -202,8 +202,9 @@ export type PlanKind = (typeof PLAN_KINDS)[number];
 export const PREPAID_CONFIRM_UNSETTLED_REASON = "prepaid_unsettled";
 
 /**
- * The `error.reason` of a 409 for a purchase whose amount or day is no longer
- * the one confirmed (inner#1058): the page shows the new amount to confirm.
+ * The `error.reason` of a 409 for a purchase whose quote no longer holds: it is
+ * missing or too old, or the amount or the day is no longer the one confirmed
+ * (inner#1058). The page asks for a new quote to confirm.
  */
 export const QUOTE_EXPIRED_REASON = "quote_expired";
 

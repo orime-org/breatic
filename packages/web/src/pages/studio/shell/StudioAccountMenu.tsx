@@ -161,7 +161,9 @@ export function StudioAccountMenu(): React.JSX.Element {
   const returningFromPayment = params.get('session_id') !== null;
 
   // `?panel=membership` opens the membership panel: where the prepaid expiry
-  // reminder's renew entrance leads, from the bell and the mail (inner#2158).
+  // reminder and the automatic charge reminder lead, from the bell and the
+  // mail, and what a completed membership change loads the page with
+  // (inner#2158, inner#1058).
   // The parameter is taken off once read, so a refresh does not reopen it.
   const openMembershipFromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'membership';
   React.useEffect(() => {

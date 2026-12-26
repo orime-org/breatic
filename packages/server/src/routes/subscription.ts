@@ -39,7 +39,7 @@ subscription.post("/quote", rateLimitFor("subscription-quote", "user"), validate
   return forwardToCommerce(c, { method: "POST", path: userPath(userId, "/subscription/quote"), body: c.req.valid("json") });
 });
 
-// Every endpoint below acts at Stripe through the billing service, and
+// Every endpoint below reaches Stripe through the billing service, and
 // Stripe's rate limit belongs to us as a whole. A quote is counted on its own,
 // so looking at prices never holds up a cancellation.
 subscription.use(rateLimitFor("subscription-write", "user"));

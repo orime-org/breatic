@@ -377,7 +377,8 @@ async function drive<B, R>(
 
 /**
  * Press a run-once button: prepare once, send with one key, and keep asking
- * with that key and body until the server answers for good.
+ * with that key and body until the server answers for good, or send once when
+ * the press says `resend: false`.
  *
  * A press while one of the same intent waits does nothing and joins it.
  * @param intentId - Which press this is (`generate:{spaceId}:{nodeId}`, …).
