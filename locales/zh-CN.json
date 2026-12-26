@@ -5302,8 +5302,8 @@
       "renew": "去续费"
     },
     "membershipRenewing": {
-      "month": "届时扣 {amount}（含税），每月一次。",
-      "year": "届时扣 {amount}（含税），每年一次。",
+      "month": "届时扣 {amount}（含税）。会员每月续费一次。",
+      "year": "届时扣 {amount}（含税）。会员每年续费一次。",
       "manage": "管理会员"
     }
   },

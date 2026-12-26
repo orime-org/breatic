@@ -5302,8 +5302,8 @@
       "renew": "Renew"
     },
     "membershipRenewing": {
-      "month": "{amount} including tax will be charged, once a month.",
-      "year": "{amount} including tax will be charged, once a year.",
+      "month": "{amount} including tax will be charged. The membership renews every month.",
+      "year": "{amount} including tax will be charged. The membership renews every year.",
       "manage": "Manage membership"
     }
   },

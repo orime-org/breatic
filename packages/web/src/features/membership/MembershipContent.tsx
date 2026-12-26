@@ -569,20 +569,13 @@ const TIER_CARD_SKELETONS = [...COMPARABLE_MEMBERSHIP_TIERS, 'enterprise'] as co
  * out mid-generation; the tax line says the prices include tax where the
  * billing service says so (inner#2158), and otherwise stops at "excluded"
  * because the checkout page adds it. The refund rule is told before a tier is
- * chosen (inner#1058). A prepaid term adds that nothing renews it. The loading frame draws the untaxed lines, before the
- * answer says otherwise.
+ * chosen (inner#1058). A prepaid term adds that nothing renews it.
  * @param props - What the answer says about the prices.
  * @param props.taxIncluded - Whether the prices include tax.
  * @param props.prepaid - Whether the membership is a prepaid term.
  * @returns The lines.
  */
-function PriceNotes({
-  taxIncluded = false,
-  prepaid = false,
-}: {
-  taxIncluded?: boolean;
-  prepaid?: boolean;
-}): React.JSX.Element {
+function PriceNotes({ taxIncluded, prepaid }: { taxIncluded: boolean; prepaid: boolean }): React.JSX.Element {
   const t = useTranslation();
   return (
     <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
@@ -590,6 +583,25 @@ function PriceNotes({
       <li data-testid='membership-tax-note'>{t(taxIncluded ? 'membership.taxIncludedNote' : 'membership.taxNote')}</li>
       <li data-testid='membership-refund-note'>{t(prepaid ? 'membership.prepaid.refundRule' : 'membership.refundRule')}</li>
       {prepaid ? <li data-testid='membership-prepaid-note'>{t('membership.prepaid.noAutoCharge')}</li> : null}
+    </ul>
+  );
+}
+
+/**
+ * The price list's sentences while the answer is on its way: the tax line and
+ * the refund rule follow how the deployment sells, so each is a bar until then.
+ * @returns The lines, waiting.
+ */
+function PriceNotesSkeleton(): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
+      <li data-testid='membership-no-credits'>{t('membership.noCreditsIncluded')}</li>
+      {['w-24', 'w-72'].map((width) => (
+        <li key={width} className='flex h-lh items-center'>
+          <Skeleton className={`h-3.5 ${width}`} data-testid='price-note-skeleton' />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -680,7 +692,7 @@ export function MembershipLoading({
                   />
                 ))}
               </div>
-              <PriceNotes />
+              <PriceNotesSkeleton />
             </section>
           ) : null}
           {tier !== null && isComparableMembershipTier(tier) ? (

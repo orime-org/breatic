@@ -46,13 +46,27 @@ describe('the membership.renewing bell', () => {
     setLocale('zh-CN');
     const text = headline(PAYLOAD);
     expect(text).toContain('你的专业版会员将于 2027年1月24日 自动续费');
-    expect(text).toContain('届时扣 US$21.59（含税），每月一次。');
+    expect(text).toContain('届时扣 US$21.59（含税）。会员每月续费一次。');
     expect(screen.getByRole('link', { name: '管理会员' }).getAttribute('href')).toBe('/studio?panel=membership');
   });
 
-  it('says a yearly membership is charged once a year', () => {
+  it('says a yearly membership renews every year', () => {
     setLocale('zh-CN');
-    expect(headline({ ...PAYLOAD, tier: 'team', period: 'year' })).toContain('届时扣 US$21.59（含税），每年一次。');
+    expect(headline({ ...PAYLOAD, tier: 'team', period: 'year' })).toContain('届时扣 US$21.59（含税）。会员每年续费一次。');
+  });
+
+  // The amount is the next charge alone, after any balance or carried-over
+  // difference, so no sentence may say it is what every period costs.
+  it.each([
+    ['en', ' including tax will be charged. The membership renews every month.', ' including tax will be charged. The membership renews every year.'],
+    ['zh-TW', '（含稅）。會員每月續費一次。', '（含稅）。會員每年續費一次。'],
+    ['ja', '（税込み）を請求します。メンバーシップは毎月更新されます。', '（税込み）を請求します。メンバーシップは毎年更新されます。'],
+    ['ko', '(세금 포함)이 청구됩니다. 멤버십은 매월 갱신됩니다.', '(세금 포함)이 청구됩니다. 멤버십은 매년 갱신됩니다.'],
+  ])('states the amount and how often it renews apart in %s', (locale, month, year) => {
+    setLocale(locale);
+    expect(headline(PAYLOAD)).toContain(`21.59${month}`);
+    cleanup();
+    expect(headline({ ...PAYLOAD, period: 'year' })).toContain(`21.59${year}`);
   });
 
   it.each(['en', 'zh-TW', 'ja', 'ko'])('renders real %s copy', (locale) => {

@@ -1265,7 +1265,6 @@ describe('MembershipPanel while its answer is on the way (#307 A11/A12)', () => 
 
     // Fixed words appear as words, so these rows are as tall as they will be.
     expect(screen.getByTestId('membership-no-credits')).toBeInTheDocument();
-    expect(screen.getByTestId('membership-tax-note')).toBeInTheDocument();
     expect(screen.getByText('Compare tiers')).toBeInTheDocument();
     for (const [tier, name] of [['base', 'Starter'], ['pro', 'PRO'], ['team', 'Team']]) {
       expect(screen.getByTestId(`compare-column-${tier}`)).toHaveTextContent(name);
@@ -1274,6 +1273,19 @@ describe('MembershipPanel while its answer is on the way (#307 A11/A12)', () => 
     // ceilings plus running tasks (inner#1968 I-11), three tiers each.
     expect(screen.getAllByTestId('compare-cell-skeleton')).toHaveLength(21);
     expect(screen.getByTestId('membership-contact-priced')).toBeInTheDocument();
+  });
+
+  it('holds the tax line and the refund rule as bars until the answer says how the plan is sold', () => {
+    // A one-time purchase cannot be cancelled and its prices include tax, so
+    // the renewing plan's sentences would be untrue there until the answer.
+    openPending('base');
+
+    const choice = within(screen.getByTestId('choose-tier-skeleton'));
+    expect(choice.getAllByTestId('price-note-skeleton')).toHaveLength(2);
+    expect(screen.queryByTestId('membership-tax-note')).toBeNull();
+    expect(screen.queryByTestId('membership-refund-note')).toBeNull();
+    expect(document.body.textContent).not.toContain('cancel at any time');
+    expect(document.body.textContent).not.toContain('Prices exclude tax');
   });
 
   it.each(['self_hosted', 'enterprise'] as const)(
