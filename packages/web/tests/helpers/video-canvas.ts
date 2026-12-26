@@ -186,7 +186,7 @@ export async function seek(c: Canvas, file: string, fraction: number): Promise<n
       at = Number(await bar.getByRole('slider').getAttribute('aria-valuenow')) / 100;
       return at;
     }, { timeout: 60_000 })
-    .toBeGreaterThan(0);
+    .toBeCloseTo(fraction, 1);
   return at;
 }
 
