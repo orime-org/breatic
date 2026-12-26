@@ -184,7 +184,7 @@ describe('what it paints', () => {
 
   it('changes the grain with the frame and keeps it while paused', async () => {
     const { draw } = await mount(WARM);
-    const seed = (): unknown => drawing.drawHeldFrame.mock.calls.at(-1)![6];
+    const seed = (): unknown => drawing.drawHeldFrame.mock.calls.at(-1)![5];
     draw(1);
     const first = seed();
     move({ ...WARM, grain: 30 });
@@ -221,7 +221,7 @@ describe('while paused', () => {
     flush();
     expect(drawing.holdVideoFrame).toHaveBeenCalledTimes(1);
     expect(drawing.drawHeldFrame).toHaveBeenCalledTimes(1);
-    expect(drawing.drawHeldFrame.mock.calls[0]![5]).toMatchObject({ contrast: 30 });
+    expect(drawing.drawHeldFrame.mock.calls[0]![4]).toMatchObject({ contrast: 30 });
   });
 
   it('goes back to the video once every slider is at zero, and on again from there', async () => {
@@ -277,7 +277,7 @@ describe('while playing', () => {
     flush();
     expect(drawing.drawHeldFrame).not.toHaveBeenCalled();
     draw(1.04);
-    expect(drawing.drawHeldFrame.mock.calls[0]![5]).toMatchObject({ contrast: 30 });
+    expect(drawing.drawHeldFrame.mock.calls[0]![4]).toMatchObject({ contrast: 30 });
     move(NEUTRAL);
     expect(shown()).toBe(false);
     draw(1.08);
@@ -306,6 +306,35 @@ describe('while playing', () => {
     player.pause();
     flush();
     expect(asked()).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('does not count the frames played while the sliders changed nothing', async () => {
+    const player = playerOf();
+    await mount(WARM, player, sourceOf(1920, 1080, 25));
+    act(() => setZoom(3));
+    player.play();
+    player.draw(0);
+    move(NEUTRAL);
+    second(player, 0.04, 25);
+    move(WARM);
+    second(player, 1.08, 25);
+    second(player, 2.12, 25);
+    expect(asked().width).toBe(1920);
+  });
+
+  // A frame decoded before the jump can still arrive after the seek starts.
+  it('does not count the time a seek jumps over', async () => {
+    const player = playerOf();
+    await mount(WARM, player, sourceOf(1920, 1080, 25));
+    act(() => setZoom(3));
+    player.play();
+    player.draw(0);
+    act(() => { player.element.dispatchEvent(new Event('seeking')); });
+    player.draw(0.04);
+    act(() => { player.element.dispatchEvent(new Event('seeked')); });
+    second(player, 6, 25);
+    second(player, 7.04, 25);
+    expect(asked().width).toBe(1920);
   });
 
   it('keeps its size at four fifths and over, and counts a high rate as 60', async () => {

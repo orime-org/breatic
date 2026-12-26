@@ -75,8 +75,8 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
     },
   };
   const held = document.createElement('canvas');
-  /** The frame on the copy, and what it was copied for; null when the copy is not the frame on screen. */
-  let taken: { asked: Size; preview: PreviewFrame; seed: number } | null = null;
+  /** The frame on the copy; null when the copy is not the frame on screen. */
+  let taken: { preview: PreviewFrame; seed: number } | null = null;
   /** The sliders, null while they change nothing. */
   let value: AdjustValue | null = null;
   let zoom = 1;
@@ -109,7 +109,7 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
     const most = source.manifest?.colorRect.width ?? own.width;
     const width = Math.max(1, Math.min(box.clientWidth * zoom * (window.devicePixelRatio || 1), most) / 2 ** halvings);
     const asked = { width, height: (width * display.height) / display.width };
-    taken = { asked, preview: holdVideoFrame(runtime, surface, own, video.size, asked, held), seed: grainSeedOf(Math.round(mediaTime * fps)) };
+    taken = { preview: holdVideoFrame(runtime, surface, own, video.size, asked, held), seed: grainSeedOf(Math.round(mediaTime * fps)) };
   }
 
   /**
@@ -122,7 +122,7 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
     try {
       if (mediaTime !== null) take(mediaTime);
       if (taken === null) return;
-      drawHeldFrame(runtime, held, video, taken.asked, taken.preview, value, taken.seed, target);
+      drawHeldFrame(runtime, held, video, taken.preview, value, taken.seed, target);
       show(taken.preview.frame);
     } catch {
       // Not tried again at every frame: each try may make a WebGL context, and a page has few.
@@ -172,7 +172,11 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
    */
   function drawn(mediaTime: number): void {
     taken = null;
-    if (failed || value === null) return;
+    if (failed || value === null) {
+      // A frame the preview leaves to the video is not one it fell behind on.
+      pace = null;
+      return;
+    }
     paint(mediaTime);
     if (!element.paused) keepPace(mediaTime);
   }
@@ -195,14 +199,15 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
   }
 
   /**
-   * At rest, paused or at a seek's end: the frame is painted at its full size. A frame callback is best-effort, and one
-   * lost at a seek's end would leave the frame before it standing, as nothing is drawn after it.
+   * Paused, or at a seek's end, where a frame from before the jump may have started the count again. At rest the frame is
+   * painted at its full size: a frame callback is best-effort, and one lost at a seek's end would leave the frame before
+   * it standing, as nothing is drawn after it.
    * @throws {never} Never.
    */
   function rested(): void {
+    pace = null;
     if (!element.paused) return;
     halvings = 0;
-    pace = null;
     taken = null;
     repaint();
   }

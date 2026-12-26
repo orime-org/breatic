@@ -4356,7 +4356,8 @@ function CanvasSpaceInner({
           decoding = true;
           return;
         }
-        const own = ownWidthOf(picture, buffer.settled().find((n) => n.id === nodeId)?.data['width']);
+        const inspected = buffer.settled().find((n) => n.id === nodeId);
+        const own = ownWidthOf(picture, inspected?.type === 'video' ? inspected.data['width'] : undefined);
         const media = (node?.width ?? 0) - MEDIA_FRAME_PX;
         if (node === undefined || panel === null || shell === null || own === 0 || media <= 0) {
           if (tries++ < 10) requestAnimationFrame(step);
@@ -4392,7 +4393,7 @@ function CanvasSpaceInner({
             params: defaultParamsOf(spec),
           });
         }
-        if ((spec.source === 'image' || spec.source === 'video') && !isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
+        if (!isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
           inspectNode(nodeId);
         }
       });

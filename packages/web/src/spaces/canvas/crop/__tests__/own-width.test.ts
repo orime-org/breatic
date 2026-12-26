@@ -20,7 +20,8 @@ describe('ownWidthOf', () => {
     ['a transparent video whose node records none', el('canvas', { width: 1080 }), undefined, 1080],
     ['a picture, whatever its node records', el('img', { naturalWidth: 900 }), 500, 900],
     ['a sound', el('audio', {}), undefined, 0],
-    ['nothing on screen yet', null, 3840, 0],
+    ['a video whose player is still loading', null, 3840, 3840],
+    ['nothing on screen, with no width recorded', null, undefined, 0],
   ])('reads %s', (_name, shown, recorded, width) => {
     expect(ownWidthOf(shown, recorded)).toBe(width);
   });

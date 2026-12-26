@@ -626,11 +626,10 @@ describe('a video frame', () => {
     const held = document.createElement('canvas');
     const target = document.createElement('canvas');
     const runtime = await loadAdjustRuntime();
-    const asked = { width: 900, height: 506 };
-    const preview = holdVideoFrame(runtime, surface, { width: 1920, height: 1080 }, display, asked, held);
+    const preview = holdVideoFrame(runtime, surface, { width: 1920, height: 1080 }, display, { width: 900, height: 506 }, held);
     const value = { ...defaultAdjustValue, sharpness: 50 };
     const kind = { matrix: 'bt709', softAlpha: true } as const;
-    drawHeldFrame(runtime, held, { size: display, kind }, asked, preview, value, 42, target);
+    drawHeldFrame(runtime, held, { size: display, kind }, preview, value, 42, target);
     expect(vi.mocked(adjustFilters)).toHaveBeenLastCalledWith(value, 42, display, preview.size, preview.frame, kind);
     expect(backend.applyFilters).toHaveBeenCalledWith(expect.anything(), held, 960, 540, target);
     expect([target.width, target.height]).toEqual([960, 540]);

@@ -296,7 +296,6 @@ function webglSides(fabric: BackendRegistry): BackendSides {
  * @param runtime - Fabric and the filters.
  * @param held - The copy {@link holdVideoFrame} made.
  * @param video - The video.
- * @param asked - The size it is shown at, as the copy was made for.
  * @param preview - Where the copy was drawn.
  * @param value - The sliders.
  * @param seed - The grain's seed.
@@ -307,14 +306,13 @@ export function drawHeldFrame(
   runtime: AdjustRuntime,
   held: HTMLCanvasElement,
   video: AdjustVideo,
-  asked: Size,
   preview: PreviewFrame,
   value: AdjustValue,
   seed: number,
   target: HTMLCanvasElement,
 ): void {
   const [fabric, { adjustFilters }] = runtime;
-  const through = previewBackend(fabric, video.size, asked);
+  const through = backendOfSize(fabric, preview.size);
   if (bufferShort(through)) throw new Error(SHORT_BUFFER);
   Object.assign(target, preview.size);
   filterOnto(through, adjustFilters(value, seed, video.size, preview.size, preview.frame, video.kind), held, preview.size, target);
@@ -397,15 +395,7 @@ export function releaseBackend(backend: InstanceType<typeof import('fabric')['We
 let heldPreview: { backend: InstanceType<typeof import('fabric')['WebGLFilterBackend']>; size: Size } | null = null;
 
 /**
- * The backend a preview draws through: the shared one while the preview's
- * canvas fits the shared backend's drawing buffer, otherwise a backend shaped
- * to the canvas, up to what the graphics take, so a picture past the shared
- * square zoomed in to 1:1 is drawn at its own pixels. The shaped backend is
- * kept while draws keep its size and its context; it is let go when a draw
- * fits the shared buffer or needs another size, and by the layer when its
- * picture adjust closes, its Space tab is hidden or the node goes. A shaped backend granted a buffer smaller than its
- * canvas does not draw (`drawAdjusted` throws), so the layer stays hidden at
- * that size.
+ * The backend a preview of a picture draws through, at the size {@link previewFrame} gives it within what the graphics take.
  * @param fabric - Fabric's backend calls.
  * @param natural - The picture's own size.
  * @param asked - The size it is shown at.
@@ -417,9 +407,27 @@ export function previewBackend(
   natural: Size,
   asked: Size,
 ): FilterBackend {
+  const { max } = backendSides(liveSharedBackend(fabric));
+  return backendOfSize(fabric, previewFrame(natural, asked, { width: max, height: max }).size);
+}
+
+/**
+ * The backend a preview canvas of a size draws through: the shared one while
+ * the canvas fits the shared backend's drawing buffer, otherwise a backend
+ * shaped to the canvas, so a picture past the shared square zoomed in to 1:1
+ * is drawn at its own pixels. The shaped backend is kept while draws keep its
+ * size and its context; it is let go when a draw fits the shared buffer or
+ * needs another size, and by the picture's or the video's layer when its
+ * adjust closes, its Space tab is hidden or the node goes. A shaped backend
+ * granted a buffer smaller than its canvas does not draw (`drawAdjusted` and
+ * `drawHeldFrame` throw), so the layer stays hidden at that size.
+ * @param fabric - Fabric's backend calls.
+ * @param size - The preview canvas's size, no more than the graphics take.
+ * @returns The backend.
+ * @throws {Error} When the shared backend has no WebGL context to draw with.
+ */
+function backendOfSize(fabric: BackendRegistry & Pick<typeof import('fabric'), 'WebGLFilterBackend'>, size: Size): FilterBackend {
   const shared = liveSharedBackend(fabric);
-  const { max } = backendSides(shared);
-  const { size } = previewFrame(natural, asked, { width: max, height: max });
   const room = drawableSize(shared);
   if (size.width <= room.width && size.height <= room.height) {
     releasePreviewBackend();

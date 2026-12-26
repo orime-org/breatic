@@ -4482,17 +4482,10 @@ describe('what opening a tool on a node does to the camera and its layers', () =
   // picture's own pixels and never past the canvas's own limit.
   it('zooms in on a picture adjust when it opens', () => {
     expect(open).toContain('inspectNode(nodeId)');
-    expect(open).toContain('spec.source === \'image\'');
     expect(inspect).toContain('viewportToInspect(');
     expect(inspect).toContain('- MEDIA_FRAME_PX');
     expect(inspect).toContain('Math.min(own / media, CANVAS_MAX_ZOOM)');
     expect(inspect).toContain('duration: PROPOSAL_FRAME_MS');
-  });
-
-  // inner#1615: the video adjust comes close too, to the size its node records.
-  it('zooms in on a video adjust when it opens', () => {
-    expect(open).toContain('spec.source === \'video\'');
-    expect(inspect).toContain('ownWidthOf(picture, ');
   });
 
   // §6.1: a picture still decoding is waited for until it has decoded, not
