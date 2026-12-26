@@ -282,9 +282,11 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
     // Given up, or the run is over.
     if (!calls.delete(id)) return;
     const words = result.text.slice(0, SHOWN_CHARS);
-    show([result.error
+    // What failed at a cost is kept as an answer: an error frame has no place for the cost.
+    const cost = credits === undefined ? undefined : { text: words, credits, ...(result.error ? { failed: true } : {}) };
+    show([result.error && cost === undefined
       ? { type: 'tool-output-error', toolCallId: id, errorText: words }
-      : { type: 'tool-output-available', toolCallId: id, output: shown ?? (credits === undefined ? words : { text: words, credits }) }]);
+      : { type: 'tool-output-available', toolCallId: id, output: shown ?? cost ?? words }]);
     void host.toolResult(runId, id, result);
   };
 

@@ -280,8 +280,9 @@ const understandMediaContextSchema: z.ZodType<UnderstandMediaContext> = usageCon
 export function makeUnderstandMediaTool(options: { seesPictures?: boolean; runsOn?: AgentRunsOn; keys?: KeySet; keyHolder?: KeyHolder } = {}): Tool<UnderstandMediaInput, string, UnderstandMediaContext> {
   const keys = options.keys === undefined ? {} : { keys: options.keys };
   const config = { ...getAgentConfig() };
+  const local = options.runsOn === "local";
   const inputSchema = z.object({
-    items: z.array(z.object({ url: z.string().url().describe("Address of the image, video or audio") }))
+    items: z.array(z.object({ url: z.string().url().describe(local ? "Address of the video or audio" : "Address of the image, video or audio") }))
       .min(1)
       .max(config.understand_media_max_items)
       .describe("Media to compare or understand, in the order to use in the answer"),
@@ -297,7 +298,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; runsO
   let running = false;
 
   return tool({
-    description: options.runsOn === "local"
+    description: local
       ? "Watch videos and listen to audio by their address in the Project, which a file of the project folder gets from upload_file. Open pictures yourself. Each call costs the user credits. " +
         `Give one shared question and an ordered batch of 1 to ${String(config.understand_media_max_items)} items, together no more than ${String(config.understand_media_max_bytes)} bytes. ` +
         "Item numbers identify the input order. Wait for this batch's answer before calling again."
@@ -360,6 +361,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; runsO
           maxOutputTokens: config.understand_media_max_output_tokens,
           ...(abortSignal ? { signal: abortSignal } : {}),
           onBilled: recordBilled,
+          ...(local ? { kinds: ["video", "audio"] as const } : {}),
           ...keys,
         };
         const singleUrl = input.items.length === 1 ? input.items[0]?.url : undefined;
@@ -443,6 +445,9 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; runsO
             FAILURE_LINES.badAnswer,
             err,
           );
+        }
+        if (local && err instanceof MediaUnavailable && err.kind === "unsupported-type" && err.declaredType?.startsWith("image/")) {
+          throw turnedAway(`Item ${String(err.itemIndex)} is a picture, so nothing was looked at. Open pictures yourself, and call this for the videos and audio alone.`);
         }
         if (err instanceof MediaUnavailable) throw unavailableFailure(err);
         if (err instanceof UnderstandRefused) throw refusedFailure(err);

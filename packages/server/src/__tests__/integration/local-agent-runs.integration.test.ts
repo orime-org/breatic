@@ -65,10 +65,11 @@ afterEach(async () => {
  * Open an Agent's computer; it is closed after the case.
  * @param who - The Agent.
  * @param runs - The runs its programs still work on.
+ * @param mended - Whether the user changed what may have stopped an Agent.
  * @returns The client.
  */
-async function online(who: LocalAgent, runs: string[] = []): Promise<Listening> {
-  const client = await listen(app, who.cookie, who.computer, runs);
+async function online(who: LocalAgent, runs: string[] = [], mended = false): Promise<Listening> {
+  const client = await listen(app, who.cookie, who.computer, runs, mended);
   open.push(client);
   return client;
 }
@@ -477,6 +478,42 @@ describe("a run that cannot go on", () => {
       expect((await started(app, who)).messages.map((m) => m.id)[0]).toBe(waiting);
     },
   );
+
+  /** An Agent whose run failed while another message waits, its client gone. */
+  async function failedWithOneWaiting(): Promise<LocalAgent> {
+    const { who, client, runId } = await working();
+    await send(app, who);
+    await finish(app, who.cookie, runId, { exit: "failed", reason: "local_quota" });
+    await client.quit();
+    return who;
+  }
+
+  it("keeps what waits after a failure through every reconnect, until the user mends what stopped it", async () => {
+    const who = await failedWithOneWaiting();
+    for (let i = 0; i < 2; i++) {
+      const again = await online(who);
+      expect(again.heard).toEqual([]);
+      await again.quit();
+    }
+    const mended = await online(who, [], true);
+    expect(mended.heard).toMatchObject([{ type: "work", conversationId: who.conversationId }]);
+    await mended.quit();
+    // Told and not taken yet, it is still work.
+    expect((await online(who)).heard).toMatchObject([{ type: "work" }]);
+  });
+
+  it("goes on after a failure once the user sends again, also when its computer was away then", async () => {
+    const who = await failedWithOneWaiting();
+    await send(app, who);
+    expect((await online(who)).heard).toMatchObject([{ type: "work", conversationId: who.conversationId }]);
+  });
+
+  it("goes on after a failure on the computer it is moved to", async () => {
+    const who = await failedWithOneWaiting();
+    const laptop = newComputer("Laptop");
+    await ask(app, who.cookie, "PUT", `/local-agent/conversations/${who.conversationId}/computer`, { computer: laptop });
+    expect((await online({ ...who, computer: laptop })).heard).toMatchObject([{ type: "work" }]);
+  });
 });
 
 describe("a client that went away", () => {
@@ -491,6 +528,14 @@ describe("a client that went away", () => {
     await finish(app, who.cookie, runId);
     expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "text", text: "whole" }]);
     expect(back.heard.filter((e) => e.type === "work")).toEqual([]);
+  });
+
+  it("is told of a run that ended while it was away, so its program is stopped at once", async () => {
+    const { who, client, runId } = await working();
+    await client.quit();
+    await until(async () => !((await (await sync(app, who)).json()) as { data: { computer: { online: boolean } } }).data.computer.online);
+    await stop(app, who);
+    expect((await online(who, [runId])).heard).toEqual([{ type: "signal", runId }]);
   });
 
   it("ends a run it no longer has as soon as it reconnects, then is handed what waits", async () => {

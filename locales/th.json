@@ -737,6 +737,7 @@
         "failed": "ไม่สำเร็จ: {detail}",
         "outside": "ใช้ {detail} ไม่ได้ เพราะอยู่นอกโฟลเดอร์โปรเจกต์ เพิ่มด้วย + แล้วจะใช้ได้",
         "watched": "ดูหรือฟังสื่อแล้ว",
+        "watchFailed": "ดูหรือฟังสื่อไม่สำเร็จ",
         "placed": "จัดวาง {count} โหนดบน “{space}” แล้ว{generating, select, yes { และเริ่มสร้างแล้ว} other {}}",
         "edited": "แก้ไข “{space}” แล้ว{generating, select, yes { และเริ่มสร้างแล้ว} other {}}",
         "arranged": "จัด {count} โหนดบน “{space}” แล้ว",

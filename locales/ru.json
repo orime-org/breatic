@@ -737,6 +737,7 @@
         "failed": "Не удалось: {detail}",
         "outside": "Нельзя использовать {detail}: это вне папки проекта. Добавьте кнопкой +, и агент сможет это использовать.",
         "watched": "Медиа просмотрено или прослушано",
+        "watchFailed": "Не удалось просмотреть или прослушать медиа",
         "placed": "Размещено в «{space}»: {count, plural, one {# узел} few {# узла} many {# узлов} other {# узла}}{generating, select, yes {, генерация началась} other {}}",
         "edited": "Отредактировано: «{space}»{generating, select, yes {, генерация началась} other {}}",
         "arranged": "Упорядочено в «{space}»: {count, plural, one {# узел} few {# узла} many {# узлов} other {# узла}}",

@@ -19446,6 +19446,7 @@
       "byok.runsSummary",
       "byok.runsSummaryOpenRouter",
       "canvas.miniTool.videoUI.mediaError",
+      "chat.local.step.watchFailed",
       "chat.local.step.watched",
       "chat.tool.step.understandMedia",
       "chat.tool.understanding",

@@ -141,7 +141,10 @@ export async function announce(of: Pick<LocalRun, "userId" | "projectId" | "conv
   const { active, work } = await chatQueue().peek(of.conversationId);
   // A run that goes on takes the message in itself, once it is told.
   if (active !== null) await store.tellComputer(of.userId, of.computerId, { type: "signal", runId: active });
-  else if (work) await store.tellComputer(of.userId, of.computerId, { type: "work", conversationId: of.conversationId, projectId: of.projectId });
+  else if (work) {
+    await store.goOn(of.conversationId);
+    await store.tellComputer(of.userId, of.computerId, { type: "work", conversationId: of.conversationId, projectId: of.projectId });
+  }
 }
 
 /**
@@ -218,6 +221,8 @@ async function writeDown(run: LocalRun, ending: LocalEnding): Promise<void> {
   }
   const queue = chatQueue();
   await queue.ack(run.conversationId, run.runId, [run.messageId, ...parts.flatMap((p) => (p.type === "user-message" ? [p.id] : []))]);
+  // Before the conversation is let go: a message sent from then on goes on by itself.
+  if (ending.exit === "failed") await store.halt(run.conversationId);
   // Its computer opens the next run, so none is opened here.
   await queue.settle(run.conversationId, run.runId, { kind: "shutdown" });
   await Promise.all([runningTurnsService.runningLeaseOf(run).release(), releaseLocalRun(run)]);
@@ -270,12 +275,13 @@ export async function settleRun(conversationId: string, works: (run: HeldRun) =>
  * @param client.computer - Their computer.
  * @param client.connection - Its own id for this connection.
  * @param client.runs - The runs its programs still work on.
+ * @param client.mended - The user changed what may have made runs fail.
  * @param client.left - Its request's signal.
  * @returns The SSE body.
  * @throws {never} Never; a failure is logged and ends the stream, and the client connects again.
  */
-export function listenForWork(client: { userId: string; computer: LocalComputer; connection: string; runs: readonly string[]; left: AbortSignal }): ReadableStream<string> {
-  const { userId, computer, connection, runs, left } = client;
+export function listenForWork(client: { userId: string; computer: LocalComputer; connection: string; runs: readonly string[]; mended: boolean; left: AbortSignal }): ReadableStream<string> {
+  const { userId, computer, connection, runs, mended, left } = client;
   return beatingStream({
     left,
     onError: (err) => logger.error({ err, userId, computerId: computer.id }, "local_agent_events_failed"),
@@ -292,13 +298,20 @@ export function listenForWork(client: { userId: string; computer: LocalComputer;
         await store.markOnline(userId, computer.id, connection);
         await conversationRepo.renameComputer(userId, computer);
         const agents = await conversationRepo.listOnComputer(userId, computer.id);
+        const over = new Set(runs);
         await Promise.all(agents.map(async ({ id, projectId }) => {
+          if (mended) await store.goOn(id);
           const run = await settleRun(id, (held) => runs.includes(held.runId));
           const { work } = await chatQueue().peek(id);
           if (run === null) {
-            if (work) tell({ type: "work", conversationId: id, projectId });
-          } else if (run.stop || run.answers.length > 0 || work) tell({ type: "signal", runId: run.runId });
+            if (work && !(await store.isHalted(id))) tell({ type: "work", conversationId: id, projectId });
+            return;
+          }
+          over.delete(run.runId);
+          if (run.stop || run.answers.length > 0 || work) tell({ type: "signal", runId: run.runId });
         }));
+        // Ended while the client was away: its next frames are refused, which stops the program.
+        for (const runId of over) tell({ type: "signal", runId });
         tell({ type: "ready" });
         if (!signal.aborted) await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
       } finally {
@@ -336,23 +349,35 @@ function forProgram(taken: TakenMessage): LocalRunMessage {
 }
 
 /**
- * What was said before a turn, newest turns first in and as much as fits, the
- * message that does not fit cut short, for a program that has no session
- * holding it.
+ * What was said before a turn, newest turns first in and as much as fits, for
+ * a program that has no session holding it. The message that does not fit is
+ * the last one in: a reply keeps its end, where it says what came of it or
+ * asks something, and the message it answers.
  * @param conversationId - The conversation.
  * @param turnIndex - The turn.
  * @returns The text, oldest first.
  */
 async function historyBefore(conversationId: string, turnIndex: number): Promise<string> {
-  const room = getAgentConfig().local_history_max_chars;
   const { messages } = await messageRepo.getTurns(conversationId, { beforeTurn: turnIndex });
+  const said = messages.map(({ role, parts }) => ({ role, text: messageText(parts) }));
   const lines: string[] = [];
-  let used = 0;
-  for (const { role, parts } of messages.reverse()) {
-    if (used >= room) break;
-    const line = `${role}: ${messageText(parts)}`;
-    lines.unshift(cutText(line, room - used));
-    used += line.length + 2;
+  let left = getAgentConfig().local_history_max_chars;
+  for (let at = said.length - 1; at >= 0 && left > 0; at--) {
+    const { role, text } = said[at]!;
+    const line = `${role}: ${text}`;
+    const asked = role === "assistant" && said[at - 1]?.role === "user" ? cutText(`user: ${said[at - 1]!.text}`, Math.floor(left / 2)) : undefined;
+    if (line.length + (asked?.length ?? 0) > left) {
+      if (role === "user") lines.unshift(cutText(line, left));
+      else {
+        const letters = [...text];
+        const cut = Math.max(0, letters.length - Math.max(0, left - (asked?.length ?? 0)));
+        lines.unshift(cut === 0 ? line : `${role}: [${String(cut)} characters before this cut]${letters.slice(cut).join("")}`);
+        if (asked !== undefined) lines.unshift(asked);
+      }
+      break;
+    }
+    lines.unshift(line);
+    left -= line.length + 2;
   }
   return lines.join("\n\n");
 }

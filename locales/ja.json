@@ -737,6 +737,7 @@
         "failed": "うまくいきませんでした：{detail}",
         "outside": "{detail} はプロジェクトフォルダーの外にあるため使えません。＋で追加すると使えます。",
         "watched": "メディアを視聴しました",
+        "watchFailed": "メディアを視聴できませんでした",
         "placed": "「{space}」に {count} 個のノードを配置しました{generating, select, yes {。生成を開始しました} other {}}",
         "edited": "「{space}」を編集しました{generating, select, yes {。生成を開始しました} other {}}",
         "arranged": "「{space}」の {count} 個のノードを整理しました",

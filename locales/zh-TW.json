@@ -737,6 +737,7 @@
         "failed": "沒有成功：{detail}",
         "outside": "用不了 {detail}，它在專案資料夾外面。按 + 新增後，它就能用。",
         "watched": "看了或聽了媒體",
+        "watchFailed": "看或聽媒體沒有成功",
         "placed": "在「{space}」放置了 {count} 個節點{generating, select, yes {，並開始生成} other {}}",
         "edited": "編輯了「{space}」{generating, select, yes {，並開始生成} other {}}",
         "arranged": "整理了「{space}」裡的 {count} 個節點",

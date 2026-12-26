@@ -387,6 +387,15 @@ describe('tools of ours', () => {
     expect(sent(batches).at(-1)).toEqual({ type: 'tool-output-available', toolCallId: 'q1', output: { text: 'A cat jumps.', credits: 1.5 } });
   });
 
+  it('keeps what a call that failed cost all the same', async () => {
+    const { deps, batches, host } = world();
+    deps.callTool = vi.fn(async () => ({ text: 'No answer came.', error: true, credits: 1.5 }));
+    const run = begin(deps);
+    await hear(run, { kind: 'call', id: 'q1', name: 'understand_media', input: {} });
+    expect(host.toolResult).toHaveBeenCalledWith('r1', 'q1', { text: 'No answer came.', error: true });
+    expect(sent(batches).at(-1)).toEqual({ type: 'tool-output-available', toolCallId: 'q1', output: { text: 'No answer came.', credits: 1.5, failed: true } });
+  });
+
   it('answers a call that threw, so the program does not wait for ever', async () => {
     const { deps, batches, host } = world();
     deps.callTool = vi.fn(async () => Promise.reject(new Error('boom')));

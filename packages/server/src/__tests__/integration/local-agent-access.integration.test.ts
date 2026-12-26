@@ -171,16 +171,17 @@ describe("moving an Agent to the computer in front of the user", () => {
     expect(taken.json.data.history).not.toContain("what is she called?");
   });
 
-  it("gives it the end of what was said when that is longer than there is room for", async () => {
+  it("gives it what was asked and how the reply ended when the reply is longer than there is room for", async () => {
     const who = await createLocalAgent(app, await seedOwner(sql, app));
     await send(app, who, { message: "tell me everything" });
     const run = await started(app, who);
-    await frames(app, who.cookie, run.runId, 1, prose("a", `Mei opens the door. ${"She walks on. ".repeat(3000)}`));
+    const steps = Array.from({ length: 4 }, (_, i) => prose(`p${i}`, `Step ${i}. ${"She walks on. ".repeat(700)}`)).flat();
+    await frames(app, who.cookie, run.runId, 1, [...steps, ...prose("last", "Plan A, plan B or plan C?")]);
     await finish(app, who.cookie, run.runId);
-    await send(app, who, { message: "and then?" });
+    await send(app, who, { message: "plan B" });
     const { history } = await started(app, who);
-    expect(history).toContain("Mei opens the door.");
-    expect(history).toMatch(/more characters cut/);
+    expect(history).toMatch(/^user: tell me everything\n\nassistant: \[\d+ characters before this cut\]/);
+    expect(history).toMatch(/Plan A, plan B or plan C\?$/);
     expect(history!.length).toBeLessThan(16_100);
   });
 

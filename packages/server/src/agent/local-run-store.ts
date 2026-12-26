@@ -13,6 +13,7 @@
  * | run | a hash: whose run it is, the next batch, the stop, each ask with its answer, and how the run ended |
  * | frames | a stream: the reply's frames in order, and an `end` entry once the reply is written down |
  * | of | the conversation's run whose reply is not written down yet |
+ * | halted | that a conversation's last run failed: what waits there waits for the user |
  * | computer | that a computer's client is connected |
  *
  * Each change is one Lua script, so two requests at once cannot both take a
@@ -77,6 +78,14 @@ function runKeys(runId: string): { run: string; frames: string; channel: string 
  * @throws {never} Never.
  */
 const ofKey = (conversationId: string): string => `${env.REDIS_KEY_PREFIX}:server:local-run-of:${conversationId}`;
+
+/**
+ * The key saying a conversation's last run failed and the user has done nothing about it since.
+ * @param conversationId - The conversation.
+ * @returns The key.
+ * @throws {never} Never.
+ */
+const haltedKey = (conversationId: string): string => `${env.REDIS_KEY_PREFIX}:server:local-run-halted:${conversationId}`;
 
 /**
  * The key a connected computer holds, and the channel it hears its events on.
@@ -221,6 +230,34 @@ export async function readRun(runId: string): Promise<HeldRun | null> {
  */
 export async function unwrittenRunOf(conversationId: string): Promise<string | null> {
   return getRedis().get(ofKey(conversationId));
+}
+
+/**
+ * Hold back what waits in a conversation whose run failed, until the user does something about it.
+ * @param conversationId - The conversation.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function halt(conversationId: string): Promise<void> {
+  await getRedis().set(haltedKey(conversationId), "1", "PX", ttlMs());
+}
+
+/**
+ * The user did something about a failure: what waits is work again.
+ * @param conversationId - The conversation.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function goOn(conversationId: string): Promise<void> {
+  await getRedis().del(haltedKey(conversationId));
+}
+
+/**
+ * Whether what waits in a conversation waits for the user.
+ * @param conversationId - The conversation.
+ * @returns True after a failure the user has done nothing about.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function isHalted(conversationId: string): Promise<boolean> {
+  return (await getRedis().exists(haltedKey(conversationId))) === 1;
 }
 
 /**

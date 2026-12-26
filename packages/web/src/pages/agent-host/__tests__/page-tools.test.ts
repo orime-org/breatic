@@ -207,6 +207,8 @@ describe('a canvas proposal', () => {
     expect(await call(agent(), 'propose_canvas_action', { space_id: CANVAS })).toEqual({ text: 'That was refused.' });
     callTool.mockResolvedValueOnce({ error: 'No credits left.' });
     expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'No credits left.', error: true });
+    callTool.mockResolvedValueOnce({ error: 'No answer came.', credits: 2 });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'No answer came.', error: true, credits: 2 });
   });
 });
 

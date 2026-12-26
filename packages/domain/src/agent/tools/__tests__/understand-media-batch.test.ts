@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
 import { TOOL_MAP } from "@domain/agent/tools/index.js";
@@ -40,6 +40,17 @@ describe("understand_media batch tool", () => {
     expect(description).not.toMatch(/look at images|pictures? omitted|images each/i);
     expect(description).toMatch(/open pictures yourself/i);
     expect(description).toMatch(/credits/i);
+  });
+
+  it("tells a local Agent to open a picture itself, by the address it says and by what is really there", async () => {
+    const local = TOOL_MAP.understand_media!({ mediaUrlAllowed: () => true, runsOn: "local" });
+    expect(JSON.stringify(z.toJSONSchema(local.inputSchema as z.ZodType))).not.toMatch(/image|picture/i);
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("unsupported-type", { itemIndex: 2, url: "https://example.com/a", declaredType: "image/png" }));
+    const usage = usageSpy();
+    const failure = await Promise.resolve(local.execute!({ items: [{ url: "https://example.com/a" }], question: "What?" }, toolOptions({}, usage.recorder) as never)).then(() => undefined, toolFailureOf);
+    expect(understandMediaAtMock.mock.lastCall![0]).toMatchObject({ kinds: ["video", "audio"] });
+    expect(failure).toMatchObject({ kind: "turned_away", forModel: expect.stringMatching(/Item 2.*picture.*yourself/) });
+    expect(usage.recorder.recordModelCall).not.toHaveBeenCalled();
   });
 
   it("describes fallback images and mixed AV according to the turn's picture capability", () => {

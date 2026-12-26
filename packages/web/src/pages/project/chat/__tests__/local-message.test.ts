@@ -78,6 +78,12 @@ describe('what a local Agent did', () => {
     ]);
   });
 
+  it('says that watching something failed when it cost credits all the same', () => {
+    expect(view([done('understand_media', {}, { text: 'No answer came.', credits: 2, failed: true }), failed('understand_media', {})]).stepLines).toEqual([
+      { mark: 'no', key: 'chat.local.step.watchFailed', credits: 2 },
+    ]);
+  });
+
   it('names the Spaces it read and the file it uploaded', () => {
     expect(view([done('request_space_content', {}, { spaces: [{ name: 'Board' }, { name: 'Script' }] }), done('upload_file', {}, { file: 'a.png' })]).stepLines).toEqual([
       { mark: 'read', key: 'chat.local.step.read', params: { detail: 'Board, Script' } },

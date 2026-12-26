@@ -42,14 +42,16 @@ export const localAgentApi = {
    * @param client.computer - The computer.
    * @param client.connection - An id of the page's own for this connection.
    * @param client.runs - The runs still worked on here; the server ends every other one of this computer.
+   * @param client.mended - Whether the user changed what may have made runs fail.
    * @param client.silentMs - How long the server may say nothing before it counts as gone.
    * @param client.signal - Ends the listening.
    * @param onEvent - Told of each event.
    * @returns When the connection is over, however it ended.
    */
-  listen(client: { computer: LocalComputer; connection: string; runs: readonly string[]; silentMs: number; signal: AbortSignal }, onEvent: (event: LocalAgentEvent) => void): Promise<void> {
+  listen(client: { computer: LocalComputer; connection: string; runs: readonly string[]; mended: boolean; silentMs: number; signal: AbortSignal }, onEvent: (event: LocalAgentEvent) => void): Promise<void> {
     const query = new URLSearchParams({ computer_id: client.computer.id, computer_name: client.computer.name, connection: client.connection });
     for (const run of client.runs) query.append('run', run);
+    if (client.mended) query.set('mended', '1');
     return sseStream<LocalAgentEvent>({
       url: `/local-agent/events?${query.toString()}`,
       method: 'GET',

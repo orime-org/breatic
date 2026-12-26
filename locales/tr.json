@@ -737,6 +737,7 @@
         "failed": "Başarısız oldu: {detail}",
         "outside": "{detail} kullanılamıyor çünkü proje klasörünün dışında. + ile ekleyin, o zaman kullanabilir.",
         "watched": "Medya izlendi veya dinlendi",
+        "watchFailed": "Medya izlenemedi veya dinlenemedi",
         "placed": "\"{space}\" alanına {count} düğüm yerleştirildi{generating, select, yes { ve üretim başladı} other {}}",
         "edited": "\"{space}\" düzenlendi{generating, select, yes { ve üretim başladı} other {}}",
         "arranged": "\"{space}\" alanında {count} düğüm yeniden yerleştirildi",

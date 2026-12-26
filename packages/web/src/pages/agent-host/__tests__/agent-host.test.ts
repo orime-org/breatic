@@ -17,7 +17,7 @@ const COMPUTER = { id: 'pc', name: 'My Mac' };
 
 /** The fakes and what they saw. */
 function world() {
-  const lines: Array<{ connection: string; runs: readonly string[]; tell: (event: LocalAgentEvent) => void; drop: () => void }> = [];
+  const lines: Array<{ connection: string; runs: readonly string[]; mended: boolean; tell: (event: LocalAgentEvent) => void; drop: () => void }> = [];
   const runs: Array<{ conversationId: string; runId: string; end: () => void; nudge: ReturnType<typeof vi.fn>; heard: ReturnType<typeof vi.fn> }> = [];
   const waiting = new Map<string, number>();
   const view = { chosen: { id: 'claude', name: 'Claude Code' } as { id: string; name: string } | null, outdated: false, program: { state: 'signed_out', methods: [] } as DesktopProgramState };
@@ -32,7 +32,7 @@ function world() {
   const deps: AgentHostDeps = {
     api: {
       listen: vi.fn((client, tell) => new Promise<void>((resolve) => {
-        lines.push({ connection: client.connection, runs: client.runs, tell, drop: resolve });
+        lines.push({ connection: client.connection, runs: client.runs, mended: client.mended, tell, drop: resolve });
         client.signal.addEventListener('abort', () => resolve());
       })),
       take,
@@ -174,6 +174,25 @@ describe('being there', () => {
     change('claude');
     await settle();
     expect(lines).toHaveLength(3);
+  });
+});
+
+describe('what waits after a failure', () => {
+  it('says that the user mended something until the server has heard it, and never of its own accord', async () => {
+    const { deps, lines, change } = world();
+    openAgentHost(deps);
+    await settle();
+    lines[0]!.drop();
+    await vi.advanceTimersByTimeAsync(5_000);
+    change();
+    await settle();
+    // The connection ends before the server answers on it.
+    lines[2]!.drop();
+    await vi.advanceTimersByTimeAsync(5_000);
+    lines[3]!.tell({ type: 'ready' });
+    lines[3]!.drop();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(lines.map((one) => one.mended)).toEqual([false, false, true, true, false]);
   });
 });
 

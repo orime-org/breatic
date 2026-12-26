@@ -84,7 +84,8 @@ export function detailOf(input: unknown): string {
 /**
  * The line a finished call of a local Agent's is drawn with. What only the
  * program needs to know draws none: looking up models or guides, and a call
- * of ours that was refused, which it reads and tries again.
+ * of ours that was refused, which it reads and tries again. One that failed
+ * at a cost says so, with the cost.
  * @param name - The tool.
  * @param call - The call.
  * @param call.input - What it was called with.
@@ -103,8 +104,9 @@ export function localStepLine(name: string, { input, output, failed }: { input: 
   }
   if (failed) return null;
   if (name === WATCH_TOOL) {
-    const credits = (output as { credits?: number } | null | undefined)?.credits;
-    return { mark: 'read', key: 'chat.local.step.watched', ...(credits === undefined ? {} : { credits }) };
+    const { credits, failed: atACost } = (output ?? {}) as { credits?: number; failed?: boolean };
+    const step = atACost ? { mark: 'no' as const, key: 'chat.local.step.watchFailed' } : { mark: 'read' as const, key: 'chat.local.step.watched' };
+    return { ...step, ...(credits === undefined ? {} : { credits }) };
   }
   if (output === null || typeof output !== 'object') return null;
   const { landed, spaces, file } = output as { landed?: LandedStep; spaces?: Array<{ name?: string }>; file?: string };

@@ -174,8 +174,9 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   }, signal);
   // What a run has read of a Space may be too large for a request and go up as a file.
   const answer = await (aim === undefined ? ask() : hearingUploads(deps, ask));
-  if ('error' in answer) return { text: answer.error, error: true };
-  if (answer.proposal === undefined) return { text: answer.output, ...(answer.credits === undefined ? {} : { credits: answer.credits }) };
+  const cost = answer.credits === undefined ? {} : { credits: answer.credits };
+  if ('error' in answer) return { text: answer.error, error: true, ...cost };
+  if (answer.proposal === undefined) return { text: answer.output, ...cost };
   signal.throwIfAborted();
   const edit = documentProposalSchema.safeParse(answer.proposal);
   if (edit.success) {

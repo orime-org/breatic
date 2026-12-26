@@ -737,6 +737,7 @@
         "failed": "Não funcionou: {detail}",
         "outside": "Não pode usar {detail}, que está fora da pasta do projeto. Adicione com + para que ele possa usar.",
         "watched": "Assistiu ou ouviu a mídia",
+        "watchFailed": "Não conseguiu assistir ou ouvir a mídia",
         "placed": "Colocou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”{generating, select, yes { e começou a gerar} other {}}",
         "edited": "Editou “{space}”{generating, select, yes { e começou a gerar} other {}}",
         "arranged": "Organizou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”",

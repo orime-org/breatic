@@ -737,6 +737,7 @@
         "failed": "Fehlgeschlagen: {detail}",
         "outside": "{detail} kann nicht verwendet werden, weil es außerhalb des Projektordners liegt. Füge es mit + hinzu, dann geht es.",
         "watched": "Medien angesehen oder angehört",
+        "watchFailed": "Medien konnten nicht angesehen oder angehört werden",
         "placed": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ platziert{generating, select, yes { und Generierung gestartet} other {}}",
         "edited": "„{space}“ bearbeitet{generating, select, yes { und Generierung gestartet} other {}}",
         "arranged": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ angeordnet",

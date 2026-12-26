@@ -737,6 +737,7 @@
         "failed": "Échec : {detail}",
         "outside": "Impossible d’utiliser {detail}, qui est hors du dossier du projet. Ajoutez-le avec + pour qu’il puisse l’utiliser.",
         "watched": "Média regardé ou écouté",
+        "watchFailed": "Impossible de regarder ou d’écouter le média",
         "placed": "{count, plural, one {# nœud placé} many {# de nœuds placés} other {# nœuds placés}} dans « {space} »{generating, select, yes {, génération lancée} other {}}",
         "edited": "« {space} » modifié{generating, select, yes {, génération lancée} other {}}",
         "arranged": "{count, plural, one {# nœud réorganisé} many {# de nœuds réorganisés} other {# nœuds réorganisés}} dans « {space} »",

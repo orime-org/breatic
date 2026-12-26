@@ -737,6 +737,7 @@
         "failed": "Did not work: {detail}",
         "outside": "Can’t use {detail}, which is outside the project folder. Add it with + and it can.",
         "watched": "Watched or listened to the media",
+        "watchFailed": "Could not watch or listen to the media",
         "placed": "Placed {count, plural, one {# node} other {# nodes}} on “{space}”{generating, select, yes { and started generating} other {}}",
         "edited": "Edited “{space}”{generating, select, yes { and started generating} other {}}",
         "arranged": "Arranged {count, plural, one {# node} other {# nodes}} on “{space}”",

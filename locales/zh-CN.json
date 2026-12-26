@@ -737,6 +737,7 @@
         "failed": "没有成功：{detail}",
         "outside": "用不了 {detail}，它在项目文件夹外面。点 + 添加后，它就能用。",
         "watched": "看了或听了媒体",
+        "watchFailed": "看或听媒体没有成功",
         "placed": "在「{space}」放入了 {count} 个节点{generating, select, yes {，并开始生成} other {}}",
         "edited": "编辑了「{space}」{generating, select, yes {，并开始生成} other {}}",
         "arranged": "整理了「{space}」里的 {count} 个节点",

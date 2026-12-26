@@ -54,6 +54,8 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
   let renewing = false;
   /** A new connection is wanted now. */
   let asked = false;
+  /** The user mended something the server has not been told of. */
+  let untold = false;
   /**
    * Wakes what waits for a program to be chosen.
    * @returns Nothing.
@@ -130,8 +132,9 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
     const beat = setInterval(() => void deps.api.present(computer.id, connection).catch(() => undefined), deps.beatMs);
     try {
       await deps.api.listen(
-        { computer, connection, runs: [...goings.values()].map(({ runId }) => runId), silentMs: deps.silentMs, signal },
+        { computer, connection, runs: [...goings.values()].map(({ runId }) => runId), mended: untold, silentMs: deps.silentMs, signal },
         (event) => {
+          if (event.type === 'ready') untold = false;
           if (event.type === 'work') take(event.conversationId, event.projectId);
           if (event.type === 'signal') [...goings.values()].find(({ runId }) => runId === event.runId)?.nudge();
         },
@@ -150,6 +153,7 @@ export function openAgentHost(deps: AgentHostDeps): () => void {
       if ((await deps.localAgents.chosen())?.id !== program || (await deps.localAgents.programState(program)).state !== 'ready') return;
     }
     asked = true;
+    untold = true;
     programChosen();
     line.abort();
   };

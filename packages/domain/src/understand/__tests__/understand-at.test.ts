@@ -64,6 +64,13 @@ beforeEach(() => {
 });
 
 describe("understandMediaAt — what each half is told", () => {
+  it("asks no model about a kind that was not asked for", async () => {
+    fetchMediaMock.mockResolvedValueOnce(media).mockResolvedValueOnce({ kind: "image", url: "https://example.com/a", contentType: "image/png", read: vi.fn() } satisfies Media);
+    const items = [...request.items, { url: "https://example.com/a" }];
+    await expect(understandMediaAt({ ...request, items, kinds: ["video", "audio"] })).rejects.toMatchObject({ kind: "unsupported-type", itemIndex: 2, declaredType: "image/png" });
+    expect(understandMediaMock).not.toHaveBeenCalled();
+  });
+
   it("gives the fetch the fetch's own limits", async () => {
     await understandMediaAt(request);
 
