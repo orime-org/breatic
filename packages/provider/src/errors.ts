@@ -215,7 +215,7 @@ export type { AccountKeyFailureKind, AccountKeyFailureReason };
 /**
  * A call on an account's key set (`KeySet` with owner `account`) that failed on the account's side: it holds no key for
  * any upstream of the model (`account_key_missing`), an upstream turned the key down (`account_key_failed`, with
- * `reason`), or the upstream could not be reached or kept failing on the caller's last try (`upstream_unavailable`). The
+ * `reason`), or the upstream could not be reached or kept failing (`upstream_unavailable`). The
  * call never moves to another upstream or to the deployment's keys. It never holds the key; the upstream's own error,
  * when there was one, is its cause, carrying any billed answer for `costsOf`.
  */
