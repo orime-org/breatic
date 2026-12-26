@@ -110,6 +110,13 @@ describe('the programs on this computer', () => {
     expect(client.bridge.prepare).toHaveBeenCalledWith('opencode', 'sign_in', 'b');
   });
 
+  it('are brought up to date when they are too old', async () => {
+    client.states.set('claude', { state: 'outdated' });
+    open();
+    await userEvent.click(await within(await row('claude')).findByRole('button', { name: 'Update' }));
+    expect(client.bridge.prepare).toHaveBeenCalledWith('claude', 'install', undefined);
+  });
+
   it('say the command that installs what they lack', async () => {
     client.states.set('claude', { state: 'needs_packages', command: 'sudo apt-get install -y bubblewrap socat' });
     open();

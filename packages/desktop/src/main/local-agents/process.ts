@@ -56,7 +56,8 @@ export function env(): NodeJS.ProcessEnv {
 }
 
 /**
- * Run a command to its end.
+ * Run a command to its end. It gets no input to wait for, and past its time it
+ * is ended outright: an interactive shell takes no notice of being asked to.
  * @param command - The command.
  * @param args - Its arguments.
  * @param options - What differs from the usual.
@@ -66,7 +67,8 @@ export function env(): NodeJS.ProcessEnv {
  */
 export function run(command: string, args: string[], options: { env?: NodeJS.ProcessEnv; timeout?: number } = {}): Promise<{ ok: boolean; out: string }> {
   return new Promise((resolve) => {
-    execFile(command, args, { env: env(), timeout: RUN_MS, ...options }, (error, stdout, stderr) => resolve({ ok: !error, out: `${stdout}${stderr}` }));
+    const child = execFile(command, args, { env: env(), timeout: RUN_MS, killSignal: "SIGKILL", ...options }, (error, stdout, stderr) => resolve({ ok: !error, out: `${stdout}${stderr}` }));
+    child.stdin?.on("error", () => undefined).end();
   });
 }
 
@@ -78,14 +80,19 @@ export function run(command: string, args: string[], options: { env?: NodeJS.Pro
 export const GROUP = { detached: process.platform !== "win32" };
 
 /**
- * What stops a program and everything it started.
+ * What stops a program and everything it started, also what is left of that
+ * once the program has ended itself.
  * @param child - The program, started with `GROUP`.
  * @returns The stop.
  */
 export function stopper(child: ChildProcess): () => void {
+  let last = false;
   return () => {
-    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+    if (!child.pid || last) return;
+    // Its number may go to another program after this.
+    last = child.exitCode !== null || child.signalCode !== null;
     if (process.platform === "win32") {
+      if (last) return;
       execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], () => undefined);
       return;
     }
@@ -99,7 +106,26 @@ export function stopper(child: ChildProcess): () => void {
 }
 
 /**
+ * Wait for a program to end well.
+ * @param child - The program, started with `GROUP`.
+ * @param signal - Stops it.
+ * @returns Once it has.
+ */
+export function ended(child: ChildProcess, signal: AbortSignal): Promise<void> {
+  const stop = stopper(child);
+  if (signal.aborted) stop();
+  signal.addEventListener("abort", stop);
+  return new Promise((resolve, reject) => {
+    let said = "";
+    for (const stream of [child.stdout, child.stderr]) stream?.on("data", (chunk: Buffer) => (said = (said + chunk.toString("utf8")).slice(-600)));
+    child.on("error", reject);
+    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(said.trim() || `it ended with ${code}`))));
+  });
+}
+
+/**
  * Read a program's output, one JSON object a line; other lines are its own log.
+ * An object that is not what it should be counts as an error of the program's.
  * @param child - The program.
  * @param onLine - Hears each object.
  */
@@ -118,7 +144,12 @@ export function lines(child: ChildProcess, onLine: (value: Record<string, unknow
       } catch {
         continue;
       }
-      if (typeof value === "object" && value !== null && !Array.isArray(value)) onLine(value as Record<string, unknown>);
+      if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+      try {
+        onLine(value as Record<string, unknown>);
+      } catch (error) {
+        child.emit("error", error);
+      }
     }
   });
 }

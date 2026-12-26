@@ -7,7 +7,7 @@
  * uv it needs, so nothing on the user's computer has to be there before.
  */
 
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -17,14 +17,12 @@ import { z } from "zod";
 import type { Launch } from "@desktop/main/local-agents/adapter.js";
 import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
 import { under } from "@desktop/main/local-agents/limits.js";
-import { env } from "@desktop/main/local-agents/process.js";
+import { ended, env, GROUP } from "@desktop/main/local-agents/process.js";
 import { binOf, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
 
 /** The Node.js line that programs published on npm run on. */
 const NODE_URL = "https://nodejs.org/dist/latest-v24.x";
 const UV_URL = "https://github.com/astral-sh/uv/releases/latest/download";
-/** The most a tool that installs may print. */
-const OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /** Fetches a file. */
 export type Get = (url: string, signal?: AbortSignal) => Promise<Response>;
@@ -35,6 +33,9 @@ export interface Going {
   /** How much of the present download is there; null when that is not known. */
   percent(value: number | null): void;
 }
+
+/** How an installed program is started; `path` is the folder its Node.js is in, for one that runs on it. */
+export type Installed = Launch & { path?: string };
 
 /** What an installation needs. */
 export interface InstallDeps {
@@ -54,11 +55,7 @@ export interface InstallDeps {
  * @returns Once it is done.
  */
 function sh(command: string, args: string[], signal: AbortSignal, extra: NodeJS.ProcessEnv = {}): Promise<void> {
-  return new Promise((done, failed) => {
-    execFile(command, args, { env: { ...env(), ...extra }, signal, maxBuffer: OUTPUT_BYTES }, (error, stdout, stderr) =>
-      error ? failed(new Error(`${stdout}\n${stderr}`.trim().slice(-600) || error.message)) : done(),
-    );
-  });
+  return ended(spawn(command, args, { env: { ...env(), ...extra }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), signal);
 }
 
 /**
@@ -207,12 +204,12 @@ async function installUv(deps: InstallDeps, by: Going): Promise<string> {
  * @returns How it is started.
  * @throws {Error} when it cannot be installed.
  */
-export async function install(deps: InstallDeps, program: RegistryProgram, by: Going): Promise<Launch> {
+export async function install(deps: InstallDeps, program: RegistryProgram, by: Going): Promise<Installed> {
   const { npx, uvx } = program.distribution;
   const binary = program.distribution.binary?.[deps.platform];
   const dir = join(deps.home, program.id, program.version);
   rmSync(dir, { recursive: true, force: true });
-  let launch: Launch;
+  let launch: Installed;
   if (binary) {
     const command = inside(dir, binary.cmd);
     await unpack(deps, { url: binary.archive, sha256: binary.sha256 }, dir, binary.cmd, by);
@@ -221,14 +218,14 @@ export async function install(deps: InstallDeps, program: RegistryProgram, by: G
   } else if (npx) {
     const js = await installNode(deps, by);
     mkdirSync(dir, { recursive: true });
-    const PATH = [dirname(js.node), env()["PATH"]].join(delimiter);
-    await sh(js.node, [js.npm, "install", "--prefix", dir, "--no-audit", "--no-fund", "--loglevel=error", npx.package], by.signal, { PATH });
+    const path = dirname(js.node);
+    await sh(js.node, [js.npm, "install", "--prefix", dir, "--no-audit", "--no-fund", "--loglevel=error", npx.package], by.signal, { PATH: [path, env()["PATH"]].join(delimiter) });
     const name = npx.package.replace(/(?<=.)@.*$/, "");
     const root = join(dir, "node_modules", name);
     const { bin } = z.object({ bin: z.union([z.string(), z.record(z.string(), z.string())]) }).parse(readJson(join(root, "package.json")));
-    const path = inside(root, binOf(name, bin) ?? "");
-    const script = /\.[cm]?js$/.test(path) || /^#!.*\bnode\b/.test(headOf(path));
-    launch = { command: script ? js.node : path, args: [...(script ? [path] : []), ...npx.args], env: { ...npx.env, PATH } };
+    const file = inside(root, binOf(name, bin) ?? "");
+    const script = /\.[cm]?js$/.test(file) || /^#!.*\bnode\b/.test(headOf(file));
+    launch = { command: script ? js.node : file, args: [...(script ? [file] : []), ...npx.args], env: npx.env, path };
   } else {
     const { package: name, args, env: variables } = uvx!;
     const bin = join(dir, "bin");

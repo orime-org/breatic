@@ -7,7 +7,7 @@
  * maker. Whose account it works on is between the user and the program.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,16 +18,22 @@ import { connect, needsSignIn, type AcpConnection } from "@desktop/main/local-ag
 import type { Launch } from "@desktop/main/local-agents/adapter.js";
 import { install, type Get, type Going } from "@desktop/main/local-agents/install.js";
 import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
-import { env, GROUP, rpc, run, stopper } from "@desktop/main/local-agents/process.js";
+import { ended, env, GROUP, rpc, run, stopper } from "@desktop/main/local-agents/process.js";
 import { readRegistry, REGISTRY_URL, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
 
 /** A step of getting a program ready. */
 type Step = "install" | "sign_in";
 
-/** The two programs driven directly, each installed and signed in to in its maker's own way. */
+/**
+ * The two programs driven directly, each installed and signed in to in its
+ * maker's own way. `since` is the first version that keeps to all the limits
+ * asked of it (Claude Code), or that they were tried with (Codex): an older one
+ * takes no notice of them. `needs` are the commands and packages those limits
+ * take on Linux.
+ */
 const MAKERS = {
-  claude: { name: "Claude Code", signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
-  codex: { name: "Codex", signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
+  claude: { name: "Claude Code", since: "2.1.314", needs: { bwrap: "bubblewrap", socat: "socat" }, signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
+  codex: { name: "Codex", since: "0.169.0", needs: { bwrap: "bubblewrap" }, signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
 } as const;
 type Maker = keyof typeof MAKERS;
 
@@ -43,12 +49,19 @@ const ASKING: Record<string, Record<string, string>> = {
 /** How Linux installs a package, by the tool it has. */
 const PACKAGE_TOOLS = { "apt-get": "apt-get install -y", dnf: "dnf install -y", zypper: "zypper install -y", pacman: "pacman -S" };
 
+/** What Ubuntu has bubblewrap say when it does not let it work, and what lets it, by Claude Code's documentation. */
+const BWRAP_STOPPED = /uid map: Permission denied|RTM_NEWADDR/;
+const BWRAP_PROFILE = ["abi <abi/4.0>,", "include <tunables/global>", "", "profile bwrap /usr/bin/bwrap flags=(unconfined) {", "  userns,", "  include if exists <local/bwrap>", "}"];
+const LET_BWRAP = `printf '%s\\n' ${BWRAP_PROFILE.map((line) => `'${line}'`).join(" ")} | sudo tee /etc/apparmor.d/bwrap > /dev/null && sudo systemctl reload apparmor`;
+
 /** A sign-in nobody finishes in the browser would wait for ever. */
 const SIGN_IN_MS = 10 * 60_000;
 /** How long a program may take to answer how it stands. */
 const LOOK_MS = 60_000;
+/** How long the list may take to come before the one read last is used. */
+const LIST_MS = 10_000;
 
-const LaunchSchema = z.object({ command: z.string(), args: z.array(z.string()), env: z.record(z.string(), z.string()) });
+const LaunchSchema = z.object({ command: z.string(), args: z.array(z.string()), env: z.record(z.string(), z.string()), path: z.string().optional() });
 
 /** What the programs need of the client. */
 export interface ProgramsDeps {
@@ -95,17 +108,38 @@ export function isMaker(id: string): id is Maker {
 /**
  * Find a command where the user's shell would.
  * @param command - The command.
+ * @returns The paths of all there are, the shell's own first.
+ */
+function allOnPath(command: string): string[] {
+  return (env()["PATH"] ?? "").split(delimiter).filter(Boolean).map((dir) => join(dir, process.platform === "win32" ? `${command}.exe` : command)).filter((path) => {
+    try {
+      accessSync(path, constants.X_OK);
+      return statSync(path).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The command the user's shell would run.
+ * @param command - The command.
  * @returns Its path; null when it is not there.
  */
 function onPath(command: string): string | null {
-  for (const dir of (env()["PATH"] ?? "").split(delimiter).filter(Boolean)) {
-    const path = join(dir, process.platform === "win32" ? `${command}.exe` : command);
-    try {
-      accessSync(path, constants.X_OK);
-      if (statSync(path).isFile()) return path;
-    } catch {
-      continue;
-    }
+  return allOnPath(command)[0] ?? null;
+}
+
+/**
+ * Claude Code or Codex as it can be used here. The user may have an old one of
+ * another installer's before the one the maker's installer keeps up to date.
+ * @param id - The program.
+ * @returns The path of the first that is new enough; null when none is.
+ */
+async function makerOnPath(id: Maker): Promise<string | null> {
+  for (const path of allOnPath(id)) {
+    const version = /\d+\.\d+\.\d+/.exec((await run(path, ["--version"])).out)?.[0];
+    if (version && version.localeCompare(MAKERS[id].since, "en", { numeric: true }) >= 0) return path;
   }
   return null;
 }
@@ -121,22 +155,6 @@ export function makerInstaller(id: Maker, platform: NodeJS.Platform): { command:
   const { sh, ps1 } = MAKERS[id];
   if (platform === "win32") return { command: "powershell.exe", args: ["-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", `$ErrorActionPreference = 'Stop'; irm ${ps1} | iex`] };
   return { command: "bash", args: ["-c", `set -o pipefail; curl -fsSL ${sh} | bash`] };
-}
-
-/**
- * Wait for a program to end well.
- * @param child - The program, started with `GROUP`.
- * @param signal - Stops it.
- * @returns Once it has.
- */
-function ended(child: ChildProcess, signal: AbortSignal): Promise<void> {
-  signal.addEventListener("abort", stopper(child));
-  return new Promise((resolve, reject) => {
-    let said = "";
-    for (const stream of [child.stdout, child.stderr]) stream?.on("data", (chunk: Buffer) => (said = (said + chunk.toString("utf8")).slice(-600)));
-    child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(said.trim() || `it ended with ${code}`))));
-  });
 }
 
 /**
@@ -169,21 +187,29 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   const home = (...path: string[]): string => join(deps.home, ...path);
 
   /**
-   * Read the list as published now; without a network, the one read last.
+   * The list read last.
+   * @returns The programs that can run here; null when none was read yet.
+   */
+  const lastList = (): RegistryProgram[] | null => {
+    const raw = readJson(home("registry.json"));
+    return raw === null ? null : readRegistry(raw, platform);
+  };
+  /**
+   * Read the list as published now; when that does not come, the one read last.
    * @returns The programs that can run here.
    * @throws {Error} when neither can be read.
    */
   const readList = async (): Promise<RegistryProgram[]> => {
     try {
-      const raw: unknown = await (await deps.get(REGISTRY_URL)).json();
+      const raw: unknown = await (await deps.get(REGISTRY_URL, AbortSignal.timeout(LIST_MS))).json();
       const list = readRegistry(raw, platform);
       writeJson(home("registry.json"), raw);
       return list;
     } catch (error) {
+      const last = lastList();
+      if (last) return last;
       registry = undefined;
-      const raw = readJson(home("registry.json"));
-      if (raw === null) throw error;
-      return readRegistry(raw, platform);
+      throw error;
     }
   };
   /**
@@ -211,7 +237,10 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   const launchOf = (program: RegistryProgram): Launch | null => {
     const installed = LaunchSchema.safeParse(readJson(home(program.id, "installed.json"))).data;
     const asking = ASKING[program.id];
-    if (installed && existsSync(installed.command)) return { ...installed, env: { ...installed.env, ...asking } };
+    if (installed && existsSync(installed.command)) {
+      const { command, args, path } = installed;
+      return { command, args, env: { ...installed.env, ...(path ? { PATH: [path, env()["PATH"]].join(delimiter) } : {}), ...asking } };
+    }
     const { npx, uvx } = program.distribution;
     const binary = program.distribution.binary?.[platform];
     const how = binary ?? npx ?? uvx;
@@ -220,13 +249,14 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   };
 
   /**
-   * How a program is started.
+   * How a program is started. One of the list that is here does not wait for
+   * the list as published now.
    * @param id - The program.
-   * @returns The start; null when it is not here.
+   * @returns The start; null when it is not here, or too old.
    */
   const launch = async (id: string): Promise<Launch | null> => {
-    if (!isMaker(id)) return launchOf(await programOf(id));
-    const command = onPath(id);
+    if (!isMaker(id)) return launchOf(lastList()?.find((one) => one.id === id) ?? (await programOf(id)));
+    const command = await makerOnPath(id);
     return command ? { command, args: [] } : null;
   };
 
@@ -277,6 +307,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    * at a provider with a key of the user's.
    * @param command - Codex.
    * @returns True when so.
+   * @throws {Error} when it does not say.
    */
   const codexReady = async (command: string): Promise<boolean> => {
     const child = spawn(command, ["app-server"], { cwd: homedir(), env: env(), stdio: ["pipe", "pipe", "pipe"], ...GROUP });
@@ -288,11 +319,47 @@ export function createPrograms(deps: ProgramsDeps): Programs {
       io.notify("initialized");
       const account = await io.request("account/read", {});
       return account["account"] != null || account["requiresOpenaiAuth"] === false;
-    } catch {
-      return false;
     } finally {
       clearTimeout(late);
       stop();
+    }
+  };
+
+  /**
+   * What Claude Code or Codex lacks on Linux: what installs it, or what holds it to the folder.
+   * @param id - The program.
+   * @param here - Whether it is here.
+   * @returns What there is to do about it; null when nothing.
+   */
+  const lacking = async (id: Maker, here: boolean): Promise<DesktopProgramState | null> => {
+    if (deps.platform !== "linux") return null;
+    const packages = Object.entries(here ? MAKERS[id].needs : { curl: "curl" }).filter(([command]) => !onPath(command)).map(([, name]) => name);
+    if (packages.length > 0) {
+      const tool = Object.entries(PACKAGE_TOOLS).find(([name]) => onPath(name)) ?? ["", PACKAGE_TOOLS["apt-get"]];
+      return { state: "needs_packages", command: `sudo ${tool[1]} ${packages.join(" ")}` };
+    }
+    if (!here) return null;
+    // It can be there and not be let work.
+    const { ok, out } = await run(onPath("bwrap")!, ["--ro-bind", "/", "/", "--unshare-user", "--unshare-net", "true"]);
+    if (ok) return null;
+    return BWRAP_STOPPED.test(out) ? { state: "needs_packages", command: LET_BWRAP } : { state: "failed", said: out.trim(), step: "install" };
+  };
+
+  /**
+   * Ask Claude Code or Codex how it stands.
+   * @param id - The program.
+   * @returns How it stands.
+   */
+  const askMaker = async (id: Maker): Promise<DesktopProgramState> => {
+    const command = await makerOnPath(id);
+    const lacks = await lacking(id, command !== null);
+    if (lacks) return lacks;
+    if (!command) return { state: onPath(id) ? "outdated" : "missing" };
+    try {
+      const signedIn = id === "codex" ? await codexReady(command) : /"loggedIn":\s*true/.test((await run(command, ["auth", "status"])).out);
+      return signedIn ? { state: "ready" } : { state: "signed_out", methods: [] };
+    } catch (error) {
+      return { state: "failed", said: error instanceof Error ? error.message : String(error), step: "install" };
     }
   };
 
@@ -302,15 +369,9 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    * @returns How it stands.
    */
   const look = async (id: string): Promise<DesktopProgramState> => {
+    if (isMaker(id)) return askMaker(id);
     const how = await launch(id);
-    if (!how) return { state: "missing" };
-    if (!isMaker(id)) return askAcp(id, how);
-    if (id === "claude" && deps.platform === "linux" && !(onPath("bwrap") && onPath("socat"))) {
-      const tool = Object.entries(PACKAGE_TOOLS).find(([name]) => onPath(name)) ?? ["", PACKAGE_TOOLS["apt-get"]];
-      return { state: "needs_packages", command: `sudo ${tool[1]} bubblewrap socat` };
-    }
-    const signedIn = id === "codex" ? await codexReady(how.command) : /"loggedIn":\s*true/.test((await run(how.command, ["auth", "status"], { env: env() })).out);
-    return signedIn ? { state: "ready" } : { state: "signed_out", methods: [] };
+    return how ? askAcp(id, how) : { state: "missing" };
   };
 
   /**
@@ -373,7 +434,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    */
   const take = async (id: string, step: Step, method: string | undefined, by: Going): Promise<void> => {
     if (isMaker(id)) {
-      const { command, args } = step === "install" ? makerInstaller(id, deps.platform) : { command: onPath(id) ?? id, args: [...MAKERS[id].signIn] };
+      const { command, args } = step === "install" ? makerInstaller(id, deps.platform) : { command: (await makerOnPath(id)) ?? id, args: [...MAKERS[id].signIn] };
       return ended(spawn(command, args, { cwd: homedir(), env: { ...env(), CODEX_NON_INTERACTIVE: "1" }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), by.signal);
     }
     if (step === "install") writeJson(home(id, "installed.json"), await install({ home: deps.home, platform, get: deps.get }, await programOf(id), by));

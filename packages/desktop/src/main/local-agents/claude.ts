@@ -8,6 +8,9 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { claudeLimits } from "@desktop/main/local-agents/limits.js";
@@ -22,8 +25,18 @@ const TOOLS: Record<string, LocalToolKind> = {
 /** Which of its errors the user mends on their own account. */
 const REASONS: Record<string, LocalFailureReason> = { authentication_failed: "local_signed_out", oauth_org_not_allowed: "local_signed_out", billing_error: "local_quota", rate_limit: "local_quota" };
 
-/** A lent tool may take as long as a video takes to watch. */
+/** A lent tool may take as long as a video takes to watch, and a command as long as one takes to render. */
 const TOOL_TIMEOUT_MS = 24 * 3600 * 1000;
+/** How long a command may take when it does not say; one that never ends by itself is given up then. */
+const COMMAND_MS = 10 * 60_000;
+/** How it works in a turn. What it did in the background would be ended with the turn. */
+const SETTINGS = {
+  MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS),
+  CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: "0",
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+  BASH_MAX_TIMEOUT_MS: String(TOOL_TIMEOUT_MS),
+  BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_MS),
+};
 
 /** A part of a message. */
 interface Block {
@@ -73,22 +86,27 @@ function detailOf(cwd: string, name: string, input: Record<string, unknown>): st
  * @returns The turn going on.
  */
 export function runClaude(turn: Turn, on: TurnListener): Going {
+  // Windows takes no command line as long as the instructions can get.
+  const own = mkdtempSync(join(tmpdir(), "agent-"));
+  const instructions = join(own, "instructions.md");
+  writeFileSync(instructions, turn.instructions, { mode: 0o600 });
   const args = [
     ...turn.launch.args,
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--replay-user-messages", "--verbose", "--include-partial-messages",
     "--permission-mode", "acceptEdits",
     "--mcp-config", JSON.stringify({ mcpServers: { [turn.name]: { type: "http", url: turn.toolsAddress } } }),
     "--allowedTools", `mcp__${turn.name}`,
-    "--append-system-prompt", turn.instructions,
+    "--append-system-prompt-file", instructions,
     "--settings", claudeLimits(),
     ...(turn.session ? ["--resume", turn.session] : []),
   ];
-  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, ...SETTINGS }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   child.stdin.on("error", () => undefined);
+  child.on("close", () => rmSync(own, { recursive: true, force: true }));
   const stop = stopper(child);
   const said = lastWords(child);
   /** The messages told to it that it has not read yet. */
-  const unread = new Set<string>();
+  const unread = new Map<string, string>();
   /** The uses that are not told: our tools', which the tool server tells of, and its looking tools up. */
   const untold = new Set<string>();
   let started = false;
@@ -114,7 +132,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
    */
   const tell = (text: string): void => {
     const uuid = randomUUID();
-    unread.add(uuid);
+    unread.set(uuid, text);
     child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: text }, uuid })}\n`);
   };
 
@@ -157,6 +175,8 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
         // A session that is gone ends it before it has begun.
         if (!started && turn.session) {
           instead = runClaude({ ...turn, session: undefined, text: openingText(turn), history: undefined }, on);
+          // What it was told since goes with it.
+          for (const text of [...unread.values()].slice(1)) void instead.say!(text);
           return;
         }
         return end(failed(REASONS[error] ?? "local_program_failed", String(line.result ?? (said() || error))));
@@ -166,7 +186,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     }
   };
   lines(child, read);
-  whenItEnds(child, said, end);
+  whenItEnds(child, stop, said, end);
   tell(turn.session ? turn.text : openingText(turn));
   return {
     say: async (text) => {

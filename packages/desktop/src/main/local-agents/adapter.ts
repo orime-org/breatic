@@ -58,6 +58,9 @@ export interface Going {
 /** One way of driving a program. */
 export type Adapter = (turn: Turn, on: TurnListener) => Going;
 
+/** How long the last words of a program that has ended may take to come. */
+const LAST_WORDS_MS = 1000;
+
 /** The most of a tool's output that is told. */
 const OUTPUT_CHARS = 8000;
 
@@ -110,13 +113,23 @@ export function ending(on: TurnListener, stop: () => void): (event: LocalRunEven
 }
 
 /**
- * Hear a program that could not be started or ended before its turn did.
+ * Hear a program that could not be started or ended before its turn did. What
+ * it started may live on and hold its output open, so that ends with it.
  * @param child - The program.
+ * @param stop - Ends the program and what it started.
  * @param said - Its last words.
  * @param end - Takes the end of the turn.
  */
-export function whenItEnds(child: ChildProcess, said: () => string, end: (event: LocalRunEvent) => void): void {
+export function whenItEnds(child: ChildProcess, stop: () => void, said: () => string, end: (event: LocalRunEvent) => void): void {
   child.on("error", (error) => end(failed("local_program_failed", error.message)));
+  child.on("exit", () => {
+    stop();
+    // On Windows, and where one of them left its group, they cannot be found any more.
+    setTimeout(() => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }, LAST_WORDS_MS);
+  });
   child.on("close", (code) => end(failed("local_program_failed", said() || `the program ended with ${code}`)));
 }
 

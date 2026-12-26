@@ -949,8 +949,8 @@ export function renderProductGuide(): string {
       `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
       `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
       "Agent, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
-      `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.signIn"))} when nobody ` +
-      `is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
+      `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.update"))} when its version is too old ` +
+      `to use, ${quoted(t("localAgents.signIn"))} when nobody is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
       `${quoted(t("localAgents.retry"))} after a failure or once a command it shows has been run in a terminal. The one in ` +
       `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))}, with a ` +
       `search box; ${quoted(t("localAgents.untried"))} marks those we have not tried ourselves. Changing the program keeps ` +

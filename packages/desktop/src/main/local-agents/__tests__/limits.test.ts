@@ -46,6 +46,16 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     expect(paths).toMatchObject({ [join(home, "Library/pnpm")]: "read", [join(home, ".tool")]: "read", [join(home, ".keeper")]: "read", [join(home, "Library")]: "deny" });
   });
 
+  it("leaves readable where the program really is, wherever its own settings are", () => {
+    const project = homeWith(0);
+    const release = join(home, ".codex", "packages", "standalone", "releases", "1");
+    mkdirSync(join(release, "bin"), { recursive: true });
+    writeFileSync(join(release, "bin", "codex"), "");
+    vi.stubEnv("CODEX_HOME", join(home, "work"));
+    const paths = codexPaths(project, home, join(release, "bin", "codex"));
+    expect(paths).toMatchObject({ [join(home, ".codex")]: "deny", [release]: "read" });
+  });
+
   it("closes as one a folder the system does not let the client list", () => {
     const project = homeWith(0);
     chmodSync(join(home, "app"), 0o300);

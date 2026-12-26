@@ -6,7 +6,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
-import { env, GROUP, lines, rpc, RpcError, stopper } from "@desktop/main/local-agents/process.js";
+import { ended, env, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
 
 /**
  * A Node program that runs a script.
@@ -22,6 +22,26 @@ describe.skipIf(process.platform === "win32")("stopping a program", () => {
     stopper(child)();
     await once(child, "close");
     expect(child.signalCode).toBe("SIGTERM");
+  }, 3000);
+
+  it("stops what is left of it once it has ended itself", async () => {
+    const child = spawn("/bin/sh", ["-c", "sleep 30 & exit 3"], { stdio: ["ignore", "pipe", "ignore"], ...GROUP });
+    await once(child, "exit");
+    stopper(child)();
+    await once(child, "close");
+  }, 3000);
+
+  it("that is asked something does not wait for an answer, nor for one that ignores being asked to end", async () => {
+    expect(await run("/bin/sh", ["-c", "read answer; echo went on"])).toEqual({ ok: true, out: "went on\n" });
+    expect(await run("/bin/sh", ["-c", "trap '' TERM; sleep 20; sleep 20"], { timeout: 200 })).toMatchObject({ ok: false });
+  }, 3000);
+
+  it("that installs is stopped with what it started, and says why it failed", async () => {
+    const stop = new AbortController();
+    const going = ended(spawn("/bin/sh", ["-c", "sleep 30; echo late"], { stdio: ["ignore", "pipe", "pipe"], ...GROUP }), stop.signal);
+    stop.abort();
+    await expect(going).rejects.toThrow();
+    await expect(ended(spawn("/bin/sh", ["-c", "echo no room >&2; exit 1"], { stdio: ["ignore", "pipe", "pipe"], ...GROUP }), new AbortController().signal)).rejects.toThrow("no room");
   }, 3000);
 
   it("is quiet about one that has ended before the app has heard of it", async () => {

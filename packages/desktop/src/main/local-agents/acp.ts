@@ -130,11 +130,12 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
   const told = new Set<string>();
 
   /**
-   * Whether a tool use is of ours, which programs show under names of their own making.
+   * Whether a tool use is of ours, which programs show under names of their own
+   * making. Ours work on no files: one that does goes by where they lie.
    * @param call - The tool use.
    * @returns True when so.
    */
-  const isOwn = (call: ToolCall): boolean => call.kind !== "execute" && turn.toolNames.some((name) => new RegExp(`(^|[^a-z])${name}([^a-z]|$)`).test(call.title ?? ""));
+  const isOwn = (call: ToolCall): boolean => call.kind !== "execute" && !call.locations?.length && turn.toolNames.some((name) => new RegExp(`(^|[^a-z])${name}([^a-z]|$)`).test(call.title ?? ""));
 
   /**
    * What a tool use works on: its files, or what the program calls it.
@@ -212,7 +213,7 @@ export function runAcp(turn: Turn, on: TurnListener): Going {
     },
   });
   const end = ending(on, agent.stop);
-  whenItEnds(agent.child, lastWords(agent.child), end);
+  whenItEnds(agent.child, agent.stop, lastWords(agent.child), end);
 
   void (async () => {
     const { io, capabilities } = await agent.ready;

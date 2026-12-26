@@ -7,6 +7,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
@@ -25,6 +26,7 @@ interface Item {
   command?: string;
   changes?: Array<{ path: string }>;
   query?: string;
+  action?: { url?: string; queries?: string[] } | null;
   path?: string;
   server?: string;
   tool?: string;
@@ -71,7 +73,8 @@ function bareCommand(command: string): string {
 function detailOf(cwd: string, item: Item): string {
   if (item.command) return bareCommand(item.command);
   if (item.changes) return item.changes.map(({ path }) => shownPath(cwd, path)).join("\n");
-  if (item.query) return item.query;
+  const looked = item.query || item.action?.queries?.join(", ") || item.action?.url;
+  if (looked) return looked;
   if (item.path) return shownPath(cwd, item.path);
   return [item.server, item.tool].filter(Boolean).join(" ") || item.type;
 }
@@ -83,15 +86,17 @@ function detailOf(cwd: string, item: Item): string {
  * @returns The turn going on.
  */
 export function runCodex(turn: Turn, on: TurnListener): Going {
+  // Inside its limits it starts itself again by the path it was started with, and the folders a link leads through are closed.
+  const command = existsSync(turn.launch.command) ? realpathSync(turn.launch.command) : turn.launch.command;
   const args = [
     ...turn.launch.args,
     "app-server",
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, turn.cwd),
+    ...codexLimits(turn.name, turn.cwd, command),
   ];
-  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   const stop = stopper(child);
   const end = ending(on, stop);
   let threadId = "";
@@ -106,12 +111,16 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
     const tool = ITEMS[item.type];
     // Our own tools the tool server tells of.
     if (!tool || (item.type === "mcpToolCall" && item.server === turn.name)) return;
-    if (!completed) on.event({ kind: "tool", id: item.id, tool, detail: detailOf(turn.cwd, item) });
-    else on.event(toolEnd(item.id, item.aggregatedOutput ?? item.error?.message ?? "", item.status === "failed" || item.status === "declined"));
+    // What it looks for on the web it says only once it has.
+    if (!completed && item.type === "webSearch") return;
+    if (!completed || item.type === "webSearch") on.event({ kind: "tool", id: item.id, tool, detail: detailOf(turn.cwd, item) });
+    if (completed) on.event(toolEnd(item.id, item.aggregatedOutput ?? item.error?.message ?? "", item.status === "failed" || item.status === "declined"));
   };
 
   const io = rpc(child, {
     notification: (method, params) => {
+      // An agent it started itself works in a thread of its own, and shows as the one tool use that started it.
+      if (typeof params["threadId"] === "string" && params["threadId"] !== threadId) return;
       const item = params["item"] as Item | undefined;
       const delta = typeof params["delta"] === "string" ? params["delta"] : "";
       const error = params["error"] as CodexError | undefined;
@@ -126,7 +135,7 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
       if (method === "turn/completed") end(now?.status === "completed" ? { kind: "done" } : failed(reasonOf(now?.error), now?.error?.message ?? `the turn was ${now?.status}`));
     },
   });
-  whenItEnds(child, lastWords(child), end);
+  whenItEnds(child, stop, lastWords(child), end);
 
   /**
    * Its words for a message.

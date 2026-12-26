@@ -9,13 +9,20 @@
  */
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const [, , kind, script, ...args] = process.argv;
 const log = (entry) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(entry)}\n`);
 const say = (message) => process.stdout.write(`${typeof message === "string" ? message : JSON.stringify(message)}\n`);
 const recorded = (name) => readFileSync(new URL(`./${name}.jsonl`, import.meta.url), "utf8").trim().split("\n");
-log({ args, cwd: process.cwd() });
+const file = args[args.indexOf("--append-system-prompt-file") + 1];
+log({ args, argv0: process.argv0, cwd: process.cwd(), env: process.env, ...(kind === "claude" ? { instructions: readFileSync(file, "utf8") } : {}) });
+if (script === "dies") {
+  // It falls over while something it started still holds its output.
+  spawn("sleep", ["20"], { stdio: ["ignore", "inherit", "inherit"] }).unref();
+  process.stderr.write("killed", () => process.exit(4));
+}
 const told = createInterface({ input: process.stdin });
 /** Where signing in leaves its mark. */
 const mark = `${process.env.FAKE_LOG}.signed-in`;
@@ -52,6 +59,12 @@ if (kind === "claude") {
 }
 
 if (kind === "codex") {
+  // The recordings were made in another thread than the one this program opens.
+  const inThread = (line, threadId) => {
+    const message = JSON.parse(line);
+    if (message.params?.threadId) message.params.threadId = threadId;
+    return message;
+  };
   told.on("line", (line) => {
     const { id, method, params } = JSON.parse(line);
     log({ method, params });
@@ -61,9 +74,23 @@ if (kind === "codex") {
     if (method === "turn/steer") say(script === "late" ? { id, error: { code: -32600, message: "no active turn" } } : { id, result: {} });
     if (method === "turn/start") {
       say({ id, result: { turn: { id: "turn" } } });
-      const lines = recorded(script === "stale" || script === "wait" || script === "late" ? "codex" : script).filter((one) => JSON.parse(one).method);
+      if (script === "agents") {
+        // An agent it started itself works in a thread of its own, and is done first.
+        say({ method: "turn/started", params: { threadId: "child", turn: { id: "child-turn" } } });
+        say({ method: "item/agentMessage/delta", params: { threadId: "child", itemId: "c1", delta: "child words" } });
+        say({ method: "turn/completed", params: { threadId: "child", turn: { id: "child-turn", status: "completed" } } });
+      }
+      if (script === "searches") {
+        const { threadId } = params;
+        const item = { type: "webSearch", id: "w1", query: "", action: null };
+        say({ method: "item/started", params: { threadId, item } });
+        say({ method: "item/completed", params: { threadId, item: { ...item, query: "weather" } } });
+        say({ method: "item/completed", params: { threadId, item: { ...item, id: "w2", action: { type: "open_page", url: "https://a.test/" } } } });
+        return say({ method: "turn/completed", params: { threadId, turn: { id: "turn", status: "completed" } } });
+      }
+      const lines = recorded(["stale", "wait", "late", "agents"].includes(script) ? "codex" : script).filter((one) => JSON.parse(one).method);
       const end = lines.findIndex((one) => JSON.parse(one).method === "turn/completed");
-      lines.slice(0, script === "wait" || script === "late" ? end : undefined).forEach(say);
+      lines.slice(0, script === "wait" || script === "late" ? end : undefined).forEach((one) => say(inThread(one, params.threadId)));
     }
   });
 }
@@ -108,10 +135,16 @@ if (kind === "acp") {
       words(JSON.stringify([inside, beside, command, own].map((one) => one.outcome.optionId)));
       return answer({ stopReason: "end_turn" });
     }
+    if (script === "named") {
+      // A file outside that is called what one of our tools is.
+      await permission({ toolCallId: "named", kind: "edit", title: "Write echo.txt", locations: [{ path: `${process.cwd()}/../echo.txt` }] });
+      return answer({ stopReason: "end_turn" });
+    }
     if (script === "crash") {
       process.stderr.write("out of memory");
       process.exit(3);
     }
+    if (script === "malformed") return say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s" } });
     if (script === "refuses") return answer({ stopReason: "refusal" });
     if (script === "declined") return answer({ stopReason: "cancelled" });
     update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hm" } });

@@ -24,6 +24,8 @@ function says(t: ReturnType<typeof useTranslation>, state: DesktopProgramState, 
   switch (state.state) {
     case 'missing':
       return t('localAgents.missing');
+    case 'outdated':
+      return t('localAgents.outdated');
     case 'installing':
       return state.percent === null ? t('localAgents.installing') : t('localAgents.installingPercent', { percent: state.percent });
     case 'signed_out':
@@ -86,9 +88,9 @@ export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; 
         </span>
         {state?.state === 'needs_packages' ? <code className='mt-1 select-all break-all text-xs'>{state.command}</code> : null}
       </span>
-      {state?.state === 'missing' ? (
+      {state?.state === 'missing' || state?.state === 'outdated' ? (
         <Button type='button' variant='outline' size='sm' onClick={() => prepare('install')}>
-          {t('localAgents.install')}
+          {t(state.state === 'missing' ? 'localAgents.install' : 'localAgents.update')}
         </Button>
       ) : null}
       {state?.state === 'failed' ? (

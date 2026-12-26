@@ -7,7 +7,7 @@
  * Codex are played back from what the real programs wrote.
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +94,7 @@ async function ran(...args: Parameters<typeof begin>): Promise<Ran> {
  * What the fake program was started with and told.
  * @returns The entries.
  */
-const log = (): Array<{ args?: string[]; cwd?: string; told?: string; method?: string; params?: Record<string, unknown> }> =>
+const log = (): Array<{ args?: string[]; cwd?: string; env?: Record<string, string>; instructions?: string; argv0?: string; told?: string; method?: string; params?: Record<string, unknown> }> =>
   readFileSync(join(base, "log"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as object);
 
 /**
@@ -136,9 +136,11 @@ describe("Claude Code", () => {
 
   it("works in the folder with the Agent's role, our tools and the limits", async () => {
     await ran("claude", "claude");
-    const [{ args, cwd: where }, { told }] = log() as [{ args: string[]; cwd: string }, { told: string }];
+    const [{ args, cwd: where, instructions }, { told }] = log() as [{ args: string[]; cwd: string; instructions: string }, { told: string }];
     expect(where).toBe(cwd);
-    expect(args[args.indexOf("--append-system-prompt") + 1]).toBe("You direct.");
+    // In a file, as Windows takes no command line as long as they can get; it is gone with the run.
+    expect(instructions).toBe("You direct.");
+    await vi.waitFor(() => expect(existsSync(args[args.indexOf("--append-system-prompt-file") + 1]!)).toBe(false));
     expect(JSON.parse(args[args.indexOf("--mcp-config") + 1]!)).toEqual({ mcpServers: { partner: { type: "http", url: "http://127.0.0.1:1/mcp/run/secret" } } });
     expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__partner");
     expect(args[args.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
@@ -166,6 +168,18 @@ describe("Claude Code", () => {
     expect(tools(run.events).slice(3)).toEqual([["read", "cat", "ab", true]]);
     expect(run.events.filter((event) => event.kind === "done")).toHaveLength(1);
     expect(await going!.say!("too late")).toBe(false);
+  });
+
+  it("has what it was told meanwhile told again when its session is gone", async () => {
+    const run = begin("claude", "stale", { session: "s-1", history: "user: she is Mei" });
+    expect(await going!.say!("and in blue")).toBe(true);
+    await run.over;
+    expect(log().flatMap((one) => one.told ?? [])).toEqual([expect.stringMatching(/what is she called\?$/), "and in blue"]);
+  });
+
+  it("does its work before it ends, however long a command or one of our tools takes", async () => {
+    await ran("claude", "claude");
+    expect(log()[0]!.env).toMatchObject({ CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: "0", BASH_MAX_TIMEOUT_MS: "86400000", BASH_DEFAULT_TIMEOUT_MS: "600000" });
   });
 
   it("says that it is signed out", async () => {
@@ -219,6 +233,22 @@ describe("Codex", () => {
     }
   });
 
+  it("is started by where it really is, as it starts itself again by that path inside its limits", async () => {
+    symlinkSync(process.execPath, join(base, "link"));
+    await ran("codex", "codex", { launch: { command: join(base, "link"), args: [FAKE, "codex", "codex"], env: { FAKE_LOG: join(base, "log") } } });
+    expect(log()[0]!.argv0).toBe(realpathSync(process.execPath));
+  });
+
+  it("is not done when an agent it started is, whose words are not its own", async () => {
+    const { events } = await ran("codex", "agents");
+    expect(blocks(events)).toEqual(["I will read, then write.", "The cat is called Mei."]);
+    expect(events.at(-1)).toEqual({ kind: "done" });
+  });
+
+  it("says what it looked for on the web, which it only knows once it has", async () => {
+    expect(tools((await ran("codex", "searches")).events)).toEqual([["web", "weather", "", false], ["web", "https://a.test/", "", false]]);
+  });
+
   it("does not take a try it repeats for the end, and says that it is signed out", async () => {
     const { events } = await ran("codex", "codex-out");
     expect(events).toEqual([{ kind: "failed", reason: "local_signed_out", said: expect.stringContaining("401") }]);
@@ -267,6 +297,10 @@ describe("a program of the Agent Client Protocol", () => {
     expect(blocks(events)).toEqual([JSON.stringify(["o-allow_once", "o-allow_always", "o-reject_once", "o-allow_once"])]);
   });
 
+  it("asks for a file outside also when that is called what one of our tools is", async () => {
+    expect((await ran("acp", "named")).asked).toEqual([{ title: `Write echo.txt\n${join(base, "echo.txt")}`, options: ["once", "always", "deny"] }]);
+  });
+
   it("cannot be told more while it works", () => {
     begin("acp", "says");
     expect(going!.say).toBeUndefined();
@@ -283,6 +317,14 @@ describe("a program of the Agent Client Protocol", () => {
 });
 
 describe("any of them", () => {
+  it.skipIf(process.platform === "win32").each(["claude", "codex", "acp"] as const)("%s fails when it dies, though what it started lives on", async (kind) => {
+    expect((await ran(kind, "dies")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "killed" });
+  });
+
+  it("fails when it says something that cannot be read", async () => {
+    expect((await ran("acp", "malformed")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_program_failed" });
+  });
+
   it.each(["claude", "codex", "acp"] as const)("%s fails when it is not there, once", async (kind) => {
     const { events } = await ran(kind, "x", { launch: { command: join(base, "no-such-program"), args: [] } });
     expect(events).toEqual([{ kind: "failed", reason: "local_program_failed", said: expect.stringContaining("ENOENT") }]);

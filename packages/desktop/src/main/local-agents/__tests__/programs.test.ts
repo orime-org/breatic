@@ -48,6 +48,16 @@ const entry = (id: string, script: string, sha256?: string) => ({
 });
 
 /**
+ * Put Claude Code or Codex where the PATH finds it.
+ * @param name - Its command.
+ * @param body - What it does, in JavaScript.
+ * @param version - The version it says it is.
+ */
+function maker(name: string, body = "", version = "9.0.0"): void {
+  onPath(name, `if (process.argv[2] === "--version") { console.log("the program ${version}"); process.exit(); }\n${body}`);
+}
+
+/**
  * Put a program where the PATH finds it.
  * @param name - Its command.
  * @param body - What it does, in JavaScript.
@@ -65,7 +75,8 @@ function onPath(name: string, body: string): void {
 const start = (platform: NodeJS.Platform = process.platform): Programs =>
   createPrograms({
     home: join(base, "programs"), platform, who: { name: "partner", title: "Partner", version: "1.0.0" }, changed, log, openPath,
-    get: async (url) => {
+    get: async (url, signal) => {
+      signal?.throwIfAborted();
       const answer = answers[url];
       if (!answer) throw new Error(`no network for ${url}`);
       return answer();
@@ -136,6 +147,26 @@ describe("the list", () => {
 });
 
 describe.skipIf(process.platform === "win32")("a program", () => {
+  it("from npm runs with the PATH of today and the Node.js it was installed with", async () => {
+    mkdirSync(join(base, "programs", "says"), { recursive: true });
+    writeFileSync(join(base, "programs", "says", "installed.json"), JSON.stringify({ command: process.execPath, args: ["cli.js"], env: {}, path: "/node/bin" }));
+    expect((await programs.launch("says"))!.env).toEqual({ PATH: `/node/bin:${place.bin}` });
+  });
+
+  it("that is here starts without the list, which is not waited for long either", async () => {
+    await programs.prepare("says", "install");
+    const waits = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+    try {
+      programs = start();
+      expect(await programs.launch("says")).not.toBeNull();
+      expect(waits).not.toHaveBeenCalled();
+      expect(await programs.list()).toHaveLength(6);
+      expect(waits).toHaveBeenCalledWith(10_000);
+    } finally {
+      waits.mockRestore();
+    }
+  });
+
   it("is installed, checked and ready to start", async () => {
     answers[REGISTRY] = () => Response.json({ agents: [entry("says", "says", createHash("sha256").update(PROGRAM).digest("hex"))] });
     expect(await programs.state("says")).toEqual({ state: "missing" });
@@ -229,7 +260,7 @@ describe.skipIf(process.platform === "win32")("a program", () => {
 describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
   it("stand as they themselves say", async () => {
     expect(await programs.state("claude")).toEqual({ state: "missing" });
-    onPath("claude", `const [a] = process.argv.slice(2); const ok = require("fs").existsSync(${JSON.stringify(join(base, "in"))}); if (process.argv[3] === "login") { require("fs").writeFileSync(${JSON.stringify(join(base, "in"))}, ""); } else if (a === "auth") { console.log(JSON.stringify({ loggedIn: ok })); process.exit(ok ? 0 : 1); }`);
+    maker("claude", `const [a] = process.argv.slice(2); const ok = require("fs").existsSync(${JSON.stringify(join(base, "in"))}); if (process.argv[3] === "login") { require("fs").writeFileSync(${JSON.stringify(join(base, "in"))}, ""); } else if (a === "auth") { console.log(JSON.stringify({ loggedIn: ok })); process.exit(ok ? 0 : 1); }`);
     programs.close();
     programs = start("darwin");
     expect(await programs.state("claude")).toEqual({ state: "signed_out", methods: [] });
@@ -251,23 +282,63 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
     [{ account: null, requiresOpenaiAuth: true }, "signed_out"],
     [{ account: null, requiresOpenaiAuth: false }, "ready"],
   ])("Codex with %j is %s", async (account, state) => {
-    onPath("codex", `require("readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id) console.log(JSON.stringify({ id: m.id, result: m.method === "account/read" ? ${JSON.stringify(account)} : {} })); });`);
+    maker("codex", `require("readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id) console.log(JSON.stringify({ id: m.id, result: m.method === "account/read" ? ${JSON.stringify(account)} : {} })); });`);
     expect(await programs.state("codex")).toMatchObject({ state });
   });
 
   it("Claude Code on Linux says which packages its limits need", async () => {
-    onPath("claude", "");
+    maker("claude");
     onPath("bwrap", "");
     onPath("dnf", "");
     programs.close();
     programs = start("linux");
-    expect(await programs.state("claude")).toEqual({ state: "needs_packages", command: "sudo dnf install -y bubblewrap socat" });
+    expect(await programs.state("claude")).toEqual({ state: "needs_packages", command: "sudo dnf install -y socat" });
     onPath("socat", "");
     expect(await programs.state("claude")).not.toMatchObject({ state: "needs_packages" });
   });
 
+  it("Codex on Linux needs only the one of them", async () => {
+    maker("codex");
+    onPath("apt-get", "");
+    expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: "sudo apt-get install -y bubblewrap" });
+  });
+
+  it("say how to let the limits work where Ubuntu stops them, and what stops them otherwise", async () => {
+    maker("claude");
+    onPath("socat", "");
+    onPath("bwrap", 'process.stderr.write("bwrap: setting up uid map: Permission denied"); process.exit(1);');
+    expect(await start("linux").state("claude")).toEqual({ state: "needs_packages", command: expect.stringMatching(/^printf .*\/etc\/apparmor\.d\/bwrap .*&& sudo systemctl reload apparmor$/) });
+    onPath("bwrap", 'process.stderr.write("bwrap: no such thing"); process.exit(1);');
+    expect(await start("linux").state("claude")).toEqual({ state: "failed", said: "bwrap: no such thing", step: "install" });
+  });
+
+  it("need curl to be installed on Linux", async () => {
+    onPath("apt-get", "");
+    expect(await start("linux").state("claude")).toEqual({ state: "needs_packages", command: "sudo apt-get install -y curl" });
+    onPath("curl", "");
+    expect(await start("linux").state("claude")).toEqual({ state: "missing" });
+  });
+
+  it.each(["claude", "codex"])("%s too old to keep to the folder is not started, unless a newer one is there too", async (id) => {
+    maker(id, "", "0.9.14");
+    expect(await programs.state(id)).toEqual({ state: "outdated" });
+    expect(await programs.launch(id)).toBeNull();
+    const older = place.bin;
+    place.bin = join(base, "newer");
+    mkdirSync(place.bin);
+    maker(id);
+    const newer = place.bin;
+    place.bin = [older, newer].join(":");
+    expect(await programs.launch(id)).toEqual({ command: join(newer, id), args: [] });
+  });
+
+  it("Codex that falls over is not said to be signed out", async () => {
+    maker("codex", 'process.stderr.write("bad config"); process.exit(1);');
+    expect(await programs.state("codex")).toEqual({ state: "failed", said: "bad config", step: "install" });
+  });
+
   it("a sign-in that fails says what the program said", async () => {
-    onPath("codex", 'process.stderr.write("port in use"); process.exit(1);');
+    maker("codex", 'process.stderr.write("port in use"); process.exit(1);');
     await programs.prepare("codex", "sign_in");
     expect(await programs.state("codex")).toEqual({ state: "failed", said: "port in use", step: "sign_in" });
   });

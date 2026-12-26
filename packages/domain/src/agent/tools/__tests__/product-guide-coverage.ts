@@ -1515,6 +1515,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "localAgents.search": { excluded: REASONS.EMPTY_OR_SEARCH },
   "localAgents.noMatch": { excluded: REASONS.EMPTY_OR_SEARCH },
   "localAgents.missing": { described: /when it is not on the computer/ },
+  "localAgents.outdated": { described: /when its version is too old/ },
   "localAgents.signedOut": { described: /when nobody is signed in to it/ },
   "localAgents.signingIn": { described: /it finishes in the browser/ },
   "localAgents.ready": { described: /Each program there has a line saying how it stands/ },

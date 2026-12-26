@@ -62,13 +62,15 @@ export interface DesktopAgentProgram {
 /** How a program stands on this computer. */
 export type DesktopProgramState =
   | { state: "missing" }
+  /** It is here, in a version that does not keep to the Project's folder. */
+  | { state: "outdated" }
   /** `percent` of the download, when its size is known. */
   | { state: "installing"; percent: number | null }
   /** `methods` are the ways it offers; none when there is just the one. */
   | { state: "signed_out"; methods: Array<{ id: string; name: string }> }
   | { state: "signing_in" }
   | { state: "ready" }
-  /** Linux lacks packages it needs; `command` installs them. */
+  /** Linux lacks what it needs; `command` mends that. */
   | { state: "needs_packages"; command: string }
   /** `step` is what to try again, `method` the way to sign in that was picked. */
   | { state: "failed"; said: string; step: "install" | "sign_in"; method?: string };
