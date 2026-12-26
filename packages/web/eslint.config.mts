@@ -410,14 +410,14 @@ export default [
               reason: 'Runs undo/redo only on the throwaway copy, never a Space document.',
             },
             {
-              file: 'src/spaces/document/document-undo-blocknote.ts',
+              file: 'src/data/yjs/keeping-undo-manager.ts',
               function: 'undo',
-              reason: 'The body manager\'s own undo, reached only through gatedHistoryCommand, which asks the size gate first.',
+              reason: 'The own undo of the canvas\'s and the body\'s managers, reached only through runHistoryStep or gatedHistoryCommand, which ask the size gate first.',
             },
             {
-              file: 'src/spaces/document/document-undo-blocknote.ts',
+              file: 'src/data/yjs/keeping-undo-manager.ts',
               function: 'redo',
-              reason: 'The body manager\'s own redo, reached only through gatedHistoryCommand, which asks the size gate first.',
+              reason: 'The own redo of the canvas\'s and the body\'s managers, reached only through runHistoryStep or gatedHistoryCommand, which ask the size gate first.',
             },
           ],
         },

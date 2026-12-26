@@ -36,11 +36,12 @@ import { defaultDeleteFilter, redoCommand, undoCommand, ySyncPluginKey, yUndoPlu
 import * as Y from 'yjs';
 
 import { documentBodyFragment } from '@breatic/shared';
+import { itemsIn, KeepingUndoManager, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { docNameOf } from '@web/data/yjs/manager';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import { SPACE_DELETE_META } from '@web/features/collab-editor/space-delete-executor';
 import { gatedHistoryCommand } from '@web/features/collab-editor/space-size-gate';
-import { boxHolding, boxOf, changedBox, itemsIn, leaveBox, type LeftBox, type UndoStep } from '@web/spaces/document/block-state';
+import { boxHolding, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
@@ -146,13 +147,7 @@ function contentsOf(block: Y.XmlElement): Y.Item[] {
  * stays, the one it replaced does not come back: a block holds one, and
  * y-prosemirror deletes one that holds two, for everyone.
  */
-class BodyUndoManager extends Y.UndoManager {
-  /** The steps on the stack being taken back, while an undo or a redo runs. */
-  popping: readonly UndoStep[] = [];
-
-  /** What stays whole of each of them. */
-  private kept: readonly ReadonlySet<Y.Item>[] = [];
-
+class BodyUndoManager extends KeepingUndoManager {
   /**
    * Builds the manager.
    * @param args - What yjs takes.
@@ -201,25 +196,20 @@ class BodyUndoManager extends Y.UndoManager {
   }
 
   /**
+   * The blocks and tables a step made, and the contents it gave blocks, that somebody has changed since.
+   * @param step - The step.
+   * @returns Their items.
+   */
+  protected override keptOf(step: UndoStep): Y.Item[] {
+    return ((step.meta.get(BodyUndoManager) as LeftBox[] | undefined) ?? []).map((left) => changedBox(this.doc, left)).filter((item) => item !== null);
+  }
+
+  /**
    * What an undo may delete, by this manager's own stack.
    * @param item - The yjs item undo proposes to delete.
    * @returns True to allow the deletion.
    */
   override deleteFilter = (item: Y.Item): boolean => !this.staysWhole(item) && isDeletableByUndo(item, this.popping);
-
-  /**
-   * Whether an item lies in something of the step being taken back that stays.
-   * @param item - The yjs item undo proposes to delete.
-   * @returns True when it does.
-   */
-  private staysWhole(item: Y.Item): boolean {
-    // yjs takes the step off its stack first, and goes on to the one before when it changes nothing.
-    const kept = this.kept[(this.undoing ? this.undoStack : this.redoStack).length];
-    for (let one: Y.Item | null = item; one !== null; one = (one.parent as Y.AbstractType<unknown>)._item) {
-      if (kept?.has(one)) return true;
-    }
-    return false;
-  }
 
   /**
    * Leaves each block one content: what the step brought back goes again
@@ -234,40 +224,6 @@ class BodyUndoManager extends Y.UndoManager {
       if (back.length < contents.length) back.forEach((content) => { content.delete(tr); });
     }
   };
-
-  /**
-   * Takes back the last step of a stack.
-   * @param stack - The stack.
-   * @param pop - What takes it back.
-   * @returns The step, or null.
-   */
-  private take(stack: readonly UndoStep[], pop: () => UndoStep | null): UndoStep | null {
-    this.popping = [...stack];
-    // Read before anything is written: yjs puts back what a step deleted ahead of asking what may go.
-    this.kept = this.popping.map((step) => new Set((step.meta.get(BodyUndoManager) as LeftBox[] | undefined)?.map((left) => changedBox(this.doc, left)).filter((item) => item !== null)));
-    try {
-      return pop();
-    } finally {
-      this.popping = [];
-      this.kept = [];
-    }
-  }
-
-  /**
-   * Undoes the last step.
-   * @returns The step, or null.
-   */
-  override undo(): UndoStep | null {
-    return this.take(this.undoStack, () => super.undo());
-  }
-
-  /**
-   * Redoes the last undone step.
-   * @returns The step, or null.
-   */
-  override redo(): UndoStep | null {
-    return this.take(this.redoStack, () => super.redo());
-  }
 }
 
 /** Whether the dispatch now reaching Yjs is one the user made. */

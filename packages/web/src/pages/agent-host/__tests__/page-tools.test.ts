@@ -39,6 +39,7 @@ import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import * as documentMedia from '@web/spaces/document/document-external-media';
 import * as documentEditors from '@web/spaces/document/document-editor-cache';
 import { peekDocumentEditor, _resetDocumentEditorCacheForTests } from '@web/spaces/document/document-editor-cache';
@@ -408,8 +409,8 @@ describe('undo_last_step', () => {
 
   /** Have the server pass a rewrite of the document's first block, and call the tool. */
   async function rewrite(deps: PageToolDeps, body: string): Promise<void> {
-    const block = firstBlock();
-    callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'rewrite', blockId: block.id, body, title: 'Scene', heading: '', original: 'Zero words.', blockType: block.type, lossy: false } });
+    const block = firstBlock() as { id: string; type: string; content?: { text: string }[] };
+    callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'rewrite', blockId: block.id, body, title: 'Scene', heading: '', original: block.content!.map((run) => run.text).join(''), blockType: block.type, lossy: false } });
     expect((await call(deps, 'propose_document_edit', { space_id: DOCUMENT })).error).toBeUndefined();
   }
 
@@ -492,6 +493,93 @@ describe('undo_last_step', () => {
     dataOf(peer, again).set('name', 'My sky');
     expect(await call(deps, 'undo_last_step', {})).toEqual(changedSince(again));
     expect(nodesNow().map((node) => node.name)).toEqual(['My sky']);
+  });
+
+  /** An editor a collaborator has open on the document. */
+  function editorAs(peer: Y.Doc): ReturnType<typeof buildDocumentEditor> {
+    const editor = buildDocumentEditor({ fragment: documentBodyFragment(peer) });
+    editor.mount(document.body.appendChild(document.createElement('div')));
+    return editor;
+  }
+
+  /** A block of a collaborator's, by how its words begin. */
+  const blockOf = (editor: ReturnType<typeof buildDocumentEditor>, start: string): string =>
+    (editor.document as unknown as { id: string; content?: { text: string }[] }[]).find((block) => block.content?.[0]?.text.startsWith(start))!.id;
+
+  /** Each block now: its type and words, with those nested in it. */
+  const blocks = (): string[] => {
+    type Block = { type: string; content?: { text: string }[]; children: Block[] };
+    const read = ({ type, content, children }: Block): string => `${type}: ${(content ?? []).map((run) => run.text).join('')}${children.length === 0 ? '' : ` [${children.map(read).join(', ')}]`}`;
+    return (peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.document as unknown as Block[]).map(read);
+  };
+
+  it('takes back each of the rewrites it made of one block, one after another', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Zero words.\n\nTail.');
+    const states = [blocks()];
+    for (const body of ['## Alpha words.', '- Beta words.', 'Beta more words.']) {
+      await rewrite(one, body);
+      states.push(blocks());
+    }
+    for (const state of states.slice(0, -1).reverse()) {
+      expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+      expect(blocks()).toEqual(state);
+    }
+  });
+
+  it('takes back what somebody only commented on', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Tail.');
+    await insert(one, 'Agent words.');
+    const { prosemirrorView: view } = editorAs(joinAs(docName.documentSpace(PID, DOCUMENT)));
+    view!.state.doc.descendants((node, pos) => {
+      if (node.text === 'Agent words.') view!.dispatch(view!.state.tr.addMark(pos, pos + 5, view!.state.schema.marks['comment']!.create({ threadId: 't1', orphan: false })));
+    });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(blocks()).toEqual(['paragraph: Tail.']);
+  });
+
+  it.each<[string,(editor: ReturnType<typeof buildDocumentEditor>) => void]>([
+    ['moved its block', (editor) => { editor.setTextCursorPosition(blockOf(editor, 'Agent')); editor.moveBlocksUp(); }],
+    ['moved a block past its block', (editor) => { editor.setTextCursorPosition(blockOf(editor, 'User')); editor.moveBlocksDown(); }],
+    ['nested a block in its block', (editor) => {
+      editor.insertBlocks([{ type: 'paragraph', content: 'Theirs.' }] as never, blockOf(editor, 'Agent'), 'after');
+      editor.setTextCursorPosition(blockOf(editor, 'Theirs'));
+      editor.nestBlock();
+    }],
+    ['made words of its block bold', (editor) => {
+      const view = editor.prosemirrorView!;
+      view.state.doc.descendants((node, pos) => { if (node.text === 'Agent words.') view.dispatch(view.state.tr.addMark(pos, pos + 5, view.state.schema.marks['bold']!.create())); });
+    }],
+  ])('leaves all of it, or takes back only its own, once somebody %s', async (_what, change) => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'User closing words.');
+    await insert(one, 'Agent words.');
+    change(editorAs(joinAs(docName.documentSpace(PID, DOCUMENT))));
+    const left = blocks();
+    const refused = (await call(one, 'undo_last_step', {})).error;
+    expect(blocks()).toEqual(refused ? left : left.filter((block) => block !== 'paragraph: Agent words.'));
+    expect(blocks().join()).toContain('User closing words.');
+  });
+
+  it('takes back a group it made after somebody moved a node of it, and leaves one that holds a node of somebody else', async () => {
+    const [one, other] = [agent(), agent()];
+    const theirs = seed({ position: { x: 3000, y: 3000 } });
+    const pair = [added, { ...added, name: 'Two' } as Node];
+    const named = (name: string): { id: string; position: { x: number; y: number } } => nodesNow().find((node) => node.name === name) as never;
+    await propose(one, pair);
+    expect((await call(other, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: named('Two').id, position: { x: 100, y: 200 } }] })).error).toBeUndefined();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.id)).toEqual([theirs]);
+
+    await propose(one, pair);
+    const group = nodesNow().find((node) => node.id !== theirs && node.parentId === undefined)!;
+    const { x, y } = group.position as { x: number; y: number };
+    expect((await call(other, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: theirs, position: { x: x + 24, y: y + 100 } }] })).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === theirs)!.parentId).toBe(group.id);
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(group.id));
+    expect(nodesNow()).toEqual(left);
   });
 
   it('changes nothing once the user stopped the run', async () => {

@@ -12,9 +12,6 @@ import * as Y from 'yjs';
 
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 
-/** One step on an undo or redo stack. */
-export type UndoStep = Y.UndoManager['undoStack'][number];
-
 /** Attributes that are no user's edit: what the services write of a file, and the widths a table holds as it is drawn. */
 const WRITTEN_FOR_THE_USER = /^(url|mediaWidth|mediaHeight|upload.*|colwidth)$/;
 
@@ -28,19 +25,6 @@ export interface LeftBox {
   own: string;
   /** What the boxes in it hold, for one the step made. */
   inside?: string;
-}
-
-/**
- * The items of a document in a step's insertions or deletions.
- * @param doc - The document.
- * @param changed - Which of it, by client and clock.
- * @returns The items.
- */
-export function itemsIn(doc: Y.Doc, changed: UndoStep['insertions']): Y.Item[] {
-  return [...changed.clients].flatMap(([client, ranges]) => {
-    const structs = doc.store.clients.get(client) ?? [];
-    return ranges.flatMap(({ clock, len }) => (len === 0 ? [] : structs.slice(Y.findIndexSS(structs, clock), Y.findIndexSS(structs, clock + len - 1) + 1)));
-  }).filter((struct) => struct instanceof Y.Item);
 }
 
 /**

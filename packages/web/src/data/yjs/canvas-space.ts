@@ -17,6 +17,7 @@ import {
   isMediaAnnotationNodeType,
 } from '@breatic/shared';
 
+import { KeepingUndoManager, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
 import { SCENE_ANALYSIS_APPLIED_PREFIX } from '@web/data/yjs/canvas-field-keys';
@@ -190,6 +191,35 @@ export const CONTENT_WRITE = Symbol('content-write');
 export const MAX_UNDO_DEPTH = 50;
 
 /**
+ * The canvas's undo manager. A Group a step made stays while it holds a node
+ * the step did not put in: that node's position is counted from the Group's,
+ * so without it the node would stand elsewhere.
+ */
+class CanvasUndoManager extends KeepingUndoManager {
+  /**
+   * The Groups of a step that hold a node of somebody else.
+   * @param step - The step.
+   * @returns Their items.
+   */
+  protected override keptOf(step: UndoStep): Y.Item[] {
+    const nodes = this.doc.getMap<Y.Map<unknown>>(NODES_KEY);
+    return [...nodes.values()].flatMap((node) => {
+      const joined = node._map.get('parentId');
+      const group = nodes.get(node.get('parentId') as string)?._item;
+      return joined && group && Y.isDeleted(step.insertions, group.id) && !Y.isDeleted(step.insertions, joined.id) ? [group] : [];
+    });
+  }
+
+  /**
+   * What an undo may delete.
+   * @param item - The yjs item undo proposes to delete.
+   * @returns True to allow the deletion.
+   */
+  override deleteFilter = (item: Y.Item): boolean =>
+    !this.staysWhole(item) && (typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX));
+}
+
+/**
  * Create a per-space canvas undo manager scoped to the node + edge maps.
  * Captures only `CANVAS_UNDO`-origin transactions (this client's own
  * structural / metadata / name edits); remote collaborator writes carry the
@@ -221,11 +251,10 @@ export function createCanvasUndoManager(doc: Y.Doc): Y.UndoManager {
   const undoManager = withDestroyListenerCleanup(
     doc,
     () =>
-      new Y.UndoManager([nodesMap, edgesMap], {
+      new CanvasUndoManager([nodesMap, edgesMap], {
         trackedOrigins: new Set([CANVAS_UNDO]),
         captureTimeout: 0,
         captureTransaction: (tr) => !tr.meta.has(CANVAS_ROLLED_BACK),
-        deleteFilter: (item) => typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX),
       }),
   );
   undoManager.on('stack-item-added', () => {

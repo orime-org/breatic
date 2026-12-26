@@ -53,8 +53,8 @@ const LONG_TERM: ReadonlyArray<readonly [string, string]> = [
   ["src/data/yjs/scene-session.ts", "historyStep"],
   ["src/data/yjs/history-step.ts", "copyRedone"],
   ["src/data/yjs/history-step.ts", "trial"],
-  ["src/spaces/document/document-undo-blocknote.ts", "undo"],
-  ["src/spaces/document/document-undo-blocknote.ts", "redo"],
+  ["src/data/yjs/keeping-undo-manager.ts", "undo"],
+  ["src/data/yjs/keeping-undo-manager.ts", "redo"],
 ];
 
 /**

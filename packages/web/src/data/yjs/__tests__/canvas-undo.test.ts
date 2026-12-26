@@ -9,6 +9,7 @@ import {
   CANVAS_UNDO,
   MAX_UNDO_DEPTH,
   createCanvasUndoManager,
+  createGroup,
   addNode,
   removeNode,
   setNodePosition,
@@ -241,5 +242,56 @@ describe('canvas undo/redo (Y.UndoManager)', () => {
     // A undoes its move — must NOT clobber B's newer position.
     umA.undo();
     expect((dataA.get('position') as { x: number }).x).toBe(99);
+  });
+
+  /** Each node by its group and its position. */
+  const layout = (doc: Y.Doc): Record<string, unknown> =>
+    Object.fromEntries([...nodesOf(doc)].map(([id, node]) => [id, [node.get('parentId'), node.get('position')]]));
+
+  it('undoing a group leaves it while it holds a node somebody else put in, and lets go of the user\'s own (inner#2487)', () => {
+    const { p, s, doc } = space();
+    const peer = new Y.Doc();
+    for (const id of ['mine', 'theirs']) addNode(p, s, { ...makeNode(id), position: { x: 100, y: 100 } });
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    connect(doc, peer);
+    const um = createCanvasUndoManager(doc);
+    const group = { ...makeNode('group'), type: 'group', position: { x: 80, y: 80 } } as CanvasNodeFields;
+    createGroup(p, s, group, [{ id: 'mine', position: { x: 20, y: 20 } }]);
+    peer.transact(() => {
+      nodesOf(peer).get('theirs')!.set('parentId', 'group');
+      nodesOf(peer).get('theirs')!.set('position', { x: 50, y: 50 });
+    });
+
+    um.undo();
+    const left = { mine: [undefined, { x: 100, y: 100 }], theirs: ['group', { x: 50, y: 50 }], group: [undefined, { x: 80, y: 80 }] };
+    expect(layout(doc)).toEqual(left);
+    expect(layout(peer)).toEqual(left);
+    expect(nameOf(doc, 'group')).toBe('node-group');
+
+    um.redo();
+    expect(layout(doc)).toEqual({ ...left, mine: ['group', { x: 20, y: 20 }] });
+  });
+
+  it('undoing a group takes it once somebody else took out what they had put in', () => {
+    const { p, s, doc } = space();
+    addNode(p, s, makeNode('theirs'));
+    const um = createCanvasUndoManager(doc);
+    createGroup(p, s, { ...makeNode('group'), type: 'group' } as CanvasNodeFields, []);
+    const theirs = nodesOf(doc).get('theirs')!;
+    doc.transact(() => { theirs.set('parentId', 'group'); }, BACKEND_WRITE);
+    doc.transact(() => { theirs.delete('parentId'); }, BACKEND_WRITE);
+    um.undo();
+    expect([...nodesOf(doc).keys()]).toEqual(['theirs']);
+  });
+
+  it('undoing a group whose nodes the same step made takes all of it', () => {
+    const { p, s, doc } = space();
+    const um = createCanvasUndoManager(doc);
+    doc.transact(() => {
+      addNode(p, s, { ...makeNode('group'), type: 'group' } as CanvasNodeFields);
+      addNode(p, s, { ...makeNode('one'), parentId: 'group' });
+    }, CANVAS_UNDO);
+    um.undo();
+    expect(layout(doc)).toEqual({});
   });
 });
