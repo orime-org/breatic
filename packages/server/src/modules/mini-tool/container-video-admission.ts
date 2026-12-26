@@ -47,7 +47,7 @@ export interface ContainerVideoAdmission {
 /** What the estimate reads of one input. */
 interface InputFacts {
   transparent: boolean;
-  /** Whether its source is HDR, which its presentation tone maps. */
+  /** Whether its source is HDR, which its presentation tone maps, or may be with no version to tell. */
   hdr: boolean;
   /** Its length with the picture held to the sound's end, as a join writes it. */
   seconds: number;
@@ -82,12 +82,12 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
       gridFps: version.display.fps.numerator / version.display.fps.denominator, width: version.display.width,
       height: version.display.height, decodeRate: rates[version.toolSource.sourceDecodeKey], measured: true };
   }
+  const failure = (await readPresentation(input.key, input.asset.contentHash, config)).preparation?.failure;
   // Only a transparent source is packed for playback, so this failure says the source is transparent and unpresented.
-  if ((await readPresentation(input.key, input.asset.contentHash, config)).preparation?.failure === "packed_over_cap") {
-    throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
-  }
+  if (failure === "packed_over_cap") throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   const { durationSeconds, width, height } = input.asset;
-  return { transparent: false, hdr: false, seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
+  // Every HDR source is given an edit file, so one whose edit file was too large may be HDR, the most the run could take.
+  return { transparent: false, hdr: failure === "edit_over_cap", seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
     fps: config.presentation.max_fps, gridFps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
 }
 

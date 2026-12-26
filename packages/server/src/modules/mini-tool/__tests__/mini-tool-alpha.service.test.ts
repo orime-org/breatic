@@ -211,6 +211,14 @@ describe("prepareRun — a container video tool on an opaque source", () => {
     expect(run.credits).toBe(held(600, "MiniToolContainerStd4"));
   });
 
+  // An HDR source always has an edit file; without a version nothing else tells it from an SDR one.
+  it("runs an adjust of a source whose edit file was too large on the HDR tool's class", async () => {
+    const src = stored("v/a.mp4", { mimeType: "video/mp4", seconds: 200, failure: "edit_over_cap" });
+    const run = await prepareRun(tool("video.adjust"), request("video.adjust", src, { value: {} }, false));
+    expect(run.params).toEqual({ value: {}, container_class: "MiniToolContainerStd4" });
+    expect(run.credits).toBe(held(600, "MiniToolContainerStd4"));
+  });
+
   it("leaves an adjust of an SDR source, and a cut of an HDR one, on their own class", async () => {
     const sdr = stored("v/a.mp4", { mimeType: "video/mp4", presented: version(false, 10) });
     const hdr = stored("v/b.mp4", { mimeType: "video/mp4", presented: version(false, 10, true) });
