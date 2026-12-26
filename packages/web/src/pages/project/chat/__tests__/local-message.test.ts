@@ -71,6 +71,13 @@ describe('what a local Agent did', () => {
     expect(message.stepLines).toMatchObject([{ key: 'chat.local.step.edited', landed: { spaceId: 's2' } }]);
   });
 
+  it('keeps what watching something cost', () => {
+    expect(view([done('understand_media', {}, { text: 'A cat.', credits: 2 }), done('understand_media', {}, 'A dog.')]).stepLines).toEqual([
+      { mark: 'read', key: 'chat.local.step.watched', credits: 2 },
+      { mark: 'read', key: 'chat.local.step.watched' },
+    ]);
+  });
+
   it('names the Spaces it read and the file it uploaded', () => {
     expect(view([done('request_space_content', {}, { spaces: [{ name: 'Board' }, { name: 'Script' }] }), done('upload_file', {}, { file: 'a.png' })]).stepLines).toEqual([
       { mark: 'read', key: 'chat.local.step.read', params: { detail: 'Board, Script' } },

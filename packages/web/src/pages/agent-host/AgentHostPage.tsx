@@ -67,6 +67,7 @@ function startRound(round: PageRound): () => void {
     localAgents,
     agentHost: host,
     silentMs: config.heartbeatIntervalMs * SSE_HEARTBEAT_MISSES_ALLOWED,
+    beatMs: config.heartbeatIntervalMs,
     startRun: ({ conversationId, projectId, taken }) => {
       const hold = holdSpaces(projectId, config.spaceReadTimeoutMs);
       const tools = { conversationId, runId: taken.runId, userId, projectId, queryClient, hold, api: localAgentApi, host, url, limits: config };

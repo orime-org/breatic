@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { CircleAlert, Eye, Image, Pencil, Terminal } from 'lucide-react';
-import { getLocale } from '@breatic/shared';
+import { formatCredits, getLocale } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
@@ -31,9 +31,12 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
   const locale = getLocale();
   const { spaces } = React.useContext(ProposalSurroundingsContext);
   const Icon = MARKS[step.mark];
-  const { landed } = step;
+  const { landed, credits } = step;
   const space = landed === undefined ? undefined : spaces.find((one) => one.id === landed.spaceId);
-  const total = React.useMemo(() => proposalTotal(landed?.generating, locale), [landed, locale]);
+  const total = React.useMemo(
+    () => (credits === undefined ? proposalTotal(landed?.generating, locale) : t('canvas.miniTool.videoUI.trackingActual', { credits: formatCredits(credits, locale) })),
+    [credits, landed, locale, t],
+  );
   /** Bring the Space forward, and on a canvas the node. */
   const show = (): void => {
     if (space?.type !== 'canvas' && space?.type !== 'document') return;

@@ -777,7 +777,7 @@
         "onlineDesc": "Immer verfügbar; das Denken kostet Credits",
         "local": "Lokal",
         "localAway": "Lokal, nicht verbunden",
-        "localDesc": "Läuft auf deinem Computer, schreibt Code und verwendet deine Dateien; das Denken läuft über dein eigenes Konto",
+        "localDesc": "Läuft auf deinem Computer, schreibt Code und verwendet deine Dateien; das Denken läuft über dein eigenes Konto, Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits",
         "program": "Läuft mit {name}",
         "noProgram": "Es ist noch kein Programm ausgewählt",
         "choose": "Auswählen",
@@ -6128,7 +6128,7 @@
   },
   "localAgents": {
     "heading": "Lokale Agenten",
-    "intro": "Wähle ein Programm, das auf diesem Computer installiert ist. Alle lokalen Agenten auf diesem Computer laufen damit; das Denken läuft über dein eigenes Konto und kostet keine Credits.",
+    "intro": "Wähle ein Programm, das auf diesem Computer installiert ist. Alle lokalen Agenten auf diesem Computer laufen damit; das Denken läuft über dein eigenes Konto und kostet keine Credits. Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits.",
     "others": "Weitere Programme",
     "search": "Suchen",
     "noMatch": "Nichts gefunden",

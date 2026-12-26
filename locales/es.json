@@ -777,7 +777,7 @@
         "onlineDesc": "Siempre disponible; pensar consume créditos",
         "local": "Local",
         "localAway": "Local, no conectado",
-        "localDesc": "Se ejecuta en tu ordenador, escribe código y usa tus archivos; para pensar usa tu propia cuenta",
+        "localDesc": "Se ejecuta en tu ordenador, escribe código y usa tus archivos; para pensar usa tu propia cuenta; generar, ver vídeos y escuchar audio consume créditos",
         "program": "Se ejecuta con {name}",
         "noProgram": "No se ha elegido ningún programa para ejecutarlo",
         "choose": "Elegir",
@@ -6128,7 +6128,7 @@
   },
   "localAgents": {
     "heading": "Agentes locales",
-    "intro": "Elige un programa instalado en este ordenador. Todos los agentes locales de este ordenador se ejecutan con él; para pensar usan tu propia cuenta y no consumen créditos.",
+    "intro": "Elige un programa instalado en este ordenador. Todos los agentes locales de este ordenador se ejecutan con él; para pensar usan tu propia cuenta y no consumen créditos. Generar, ver vídeos y escuchar audio sí consume créditos.",
     "others": "Otros programas",
     "search": "Buscar",
     "noMatch": "Sin resultados",

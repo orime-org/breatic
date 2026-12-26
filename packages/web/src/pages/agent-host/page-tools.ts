@@ -45,7 +45,7 @@ import { landInDocument } from '@web/pages/agent-host/land-in-document';
 import { landOnCanvas, type AgentHand } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
-import type { LandedStep } from '@web/pages/project/chat/local-steps';
+import { WATCH_TOOL, type LandedStep } from '@web/pages/project/chat/local-steps';
 import { readRequestedSpaces, type SpaceReadLimits } from '@web/pages/project/chat/space-request-read';
 import { REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
@@ -125,6 +125,28 @@ async function assertCanvas(hand: AgentHand, spaceId: string): Promise<void> {
 /** Where a server tool that lands reads its Space and whether it generates; the server has checked the rest. */
 const landingInput = z.object({ space_id: z.string(), generate: z.boolean().optional() });
 
+/** The runs watching or listening to something now: a run does so for one batch at a time, since each costs credits. */
+const watching = new Set<string>();
+
+/**
+ * Do something while the Project's document tells how uploads ended, which
+ * this page holds only while a run needs it.
+ * @param deps - What the run works with.
+ * @param deps.hold - Its documents.
+ * @param deps.projectId - Its Project.
+ * @param work - What to do.
+ * @returns What it came to.
+ */
+async function hearingUploads<T>({ hold, projectId }: PageToolDeps, work: () => Promise<T>): Promise<T> {
+  const { provider } = await hold.open(docName.projectMeta(projectId), false);
+  const stopHearing = hearUploadEndings(provider);
+  try {
+    return await work();
+  } finally {
+    stopHearing();
+  }
+}
+
 /** Whether a canvas proposal acts on nodes already there, whose reads the check then needs. */
 const onExisting = z.object({ nodes: z.array(z.object({ existing: z.string() }).partial()) });
 
@@ -140,13 +162,20 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   const reads = readsBy(deps.conversationId);
   const { data: aim } = landingInput.safeParse(input);
   const acts = onExisting.safeParse(input).data?.nodes.some((node) => node.existing !== undefined) === true;
-  const answer = await deps.api.callTool(deps.runId, name, {
+  const { runId, projectId } = deps;
+  /**
+   * Make the call.
+   * @returns Its answer.
+   */
+  const ask = (): ReturnType<typeof deps.api.callTool> => deps.api.callTool({ runId, projectId }, name, {
     input,
     read_canvases: acts ? reads.canvases.filter((one) => one.spaceId === aim?.space_id) : [],
     read_documents: [...reads.documents.values()].filter((one) => one.spaceId === aim?.space_id),
   }, signal);
+  // What a run has read of a Space may be too large for a request and go up as a file.
+  const answer = await (aim === undefined ? ask() : hearingUploads(deps, ask));
   if ('error' in answer) return { text: answer.error, error: true };
-  if (answer.proposal === undefined) return { text: answer.output };
+  if (answer.proposal === undefined) return { text: answer.output, ...(answer.credits === undefined ? {} : { credits: answer.credits }) };
   signal.throwIfAborted();
   const edit = documentProposalSchema.safeParse(answer.proposal);
   if (edit.success) {
@@ -194,15 +223,13 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
       'use that address as a node\'s `material` in propose_canvas_action to put it on a canvas, or in the Markdown of propose_document_edit to put it in a document. ' +
       'Nothing shows in any Space until then. Pictures, video, sound and text files can be brought in; it takes the studio\'s storage.',
     z.object({ path: z.string().min(1) }).strict(),
-    async ({ runId, host, projectId, hold }, { path }, signal) => {
-      // How an upload ended is told on the Project's document, which this page holds only while a run needs it.
-      const { provider } = await hold.open(docName.projectMeta(projectId), false);
+    (deps, { path }, signal) => hearingUploads(deps, async () => {
+      const { runId, host, projectId } = deps;
       const field = document.createElement('input');
       field.type = 'file';
       field.id = `agent-file-${newId()}`;
       field.hidden = true;
       document.body.append(field);
-      const stopHearing = hearUploadEndings(provider);
       try {
         const filled = await host.fillFileInput(runId, path, field.id);
         const file = field.files?.[0];
@@ -210,10 +237,9 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
         const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal);
         return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
       } finally {
-        stopHearing();
         field.remove();
       }
-    },
+    }),
   ),
 
   move_or_rename_nodes: pageTool(
@@ -326,7 +352,12 @@ export const PAGE_LENT_TOOLS: readonly LocalLentTool[] = Object.entries(PAGE_TOO
 export async function callAgentTool(deps: PageToolDeps, name: string, input: unknown, signal: AbortSignal): Promise<PageToolResult> {
   try {
     const own = PAGE_TOOLS[name];
-    if (own === undefined) return await callServer(deps, name, input, signal);
+    if (own === undefined) {
+      if (name !== WATCH_TOOL) return await callServer(deps, name, input, signal);
+      if (watching.has(deps.runId)) throw new ToolRefusal('Another batch is being looked at. Wait for its answer, then call this again.');
+      watching.add(deps.runId);
+      return await callServer(deps, name, input, signal).finally(() => watching.delete(deps.runId));
+    }
     const checked = own.input.safeParse(input);
     if (!checked.success) throw new ToolRefusal(`The arguments do not fit: ${z.prettifyError(checked.error)}`);
     return await own.run(deps, checked.data, signal);

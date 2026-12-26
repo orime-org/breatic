@@ -777,7 +777,7 @@
         "onlineDesc": "Toujours disponible ; la réflexion consomme des crédits",
         "local": "Local",
         "localAway": "Local, non connecté",
-        "localDesc": "S’exécute sur votre ordinateur, écrit du code et utilise vos fichiers ; la réflexion passe par votre propre compte",
+        "localDesc": "S’exécute sur votre ordinateur, écrit du code et utilise vos fichiers ; la réflexion passe par votre propre compte, tandis que générer, regarder des vidéos et écouter de l’audio consomme des crédits",
         "program": "S’exécute avec {name}",
         "noProgram": "Aucun programme n’est choisi pour l’exécuter",
         "choose": "Choisir",
@@ -6128,7 +6128,7 @@
   },
   "localAgents": {
     "heading": "Agents locaux",
-    "intro": "Choisissez un programme installé sur cet ordinateur. Tous les agents locaux de cet ordinateur s’exécutent avec lui ; la réflexion passe par votre propre compte et ne consomme pas de crédits.",
+    "intro": "Choisissez un programme installé sur cet ordinateur. Tous les agents locaux de cet ordinateur s’exécutent avec lui ; la réflexion passe par votre propre compte et ne consomme pas de crédits. Générer, regarder des vidéos et écouter de l’audio en consomme.",
     "others": "Autres programmes",
     "search": "Rechercher",
     "noMatch": "Aucun résultat",

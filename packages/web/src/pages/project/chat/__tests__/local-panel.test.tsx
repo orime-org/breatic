@@ -135,6 +135,11 @@ describe('a step it took', () => {
     expect(reveal).toHaveBeenCalledWith('s1', 'n1');
   });
 
+  it('shows what watching something cost', () => {
+    draw(<LocalStepLine step={{ mark: 'read', key: 'chat.local.step.watched', credits: 1.5 }} />);
+    expect(screen.getByTestId('local-step-cost')).toHaveTextContent('Used 1.5');
+  });
+
   it('leads to a document', () => {
     draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));

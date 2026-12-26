@@ -316,3 +316,34 @@ describe('the other tools of the page', () => {
       ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'undo_last_step'].map((name) => [name, 'object']));
   });
 });
+
+describe('a tool of the server', () => {
+  it('watches one batch at a time for a run, and says to wait for it', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    callTool.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const first = call(agent(), 'understand_media', {});
+    const refused = await call(agent(), 'understand_media', {});
+    expect(refused).toEqual({ text: expect.stringMatching(/wait/i) as string, error: true });
+    expect(callTool).toHaveBeenCalledTimes(1);
+    // Another Agent's run watches beside it.
+    callTool.mockResolvedValueOnce({ output: 'A dog.' });
+    expect(await call({ ...agent(), runId: 'r2' }, 'understand_media', {})).toEqual({ text: 'A dog.' });
+    answer({ output: 'A cat.', credits: 2 });
+    expect(await first).toEqual({ text: 'A cat.', credits: 2 });
+    callTool.mockResolvedValueOnce({ output: 'A bird.' });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'A bird.' });
+  });
+
+  it('hears how an upload ended while it works on a Space, since what it read may go up as one', async () => {
+    const heard = new Set<unknown>();
+    const provider = { on: (_event: string, listen: unknown) => heard.add(listen), off: (_event: string, listen: unknown) => heard.delete(listen) };
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => ({ name, doc: getDoc(name), provider: provider as never }) } };
+    callTool.mockImplementationOnce(async () => {
+      expect(heard.size).toBe(1);
+      return { output: 'That was refused.' };
+    });
+    await call(deps, 'propose_canvas_action', { space_id: CANVAS });
+    expect(callTool.mock.calls[0]?.[0]).toEqual({ runId: 'r1', projectId: PID });
+    expect(heard.size).toBe(0);
+  });
+});

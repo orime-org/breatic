@@ -39,6 +39,8 @@ export interface PageToolResult {
   error?: boolean;
   /** What the reply keeps of it, when that is not the words themselves. */
   shown?: unknown;
+  /** What it cost, when it cost credits. */
+  credits?: number;
 }
 
 /** What a run needs of the page. */
@@ -119,6 +121,8 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
   const frames = createRunFrames();
   const unsent: UIMessageChunk[] = [];
   const calls = new Map<string, AbortController>();
+  /** The messages of the run the program has been handed. */
+  let have = taken.messages.map(({ id }) => id);
   /** The answers handed to the program, and those of them the server has not been told of. */
   const answered = new Set<string>();
   const handled: string[] = [];
@@ -234,7 +238,18 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
   };
   /** Hand the program the messages sent since the run started. */
   const passOn = async (): Promise<void> => {
-    const text = await wordsFor(await api.takeMessages(runId));
+    let messages: LocalRunMessage[] | null = null;
+    // The server says only once that they wait: an answer lost on the way is asked for again.
+    while (messages === null) {
+      messages = await api.takeMessages(runId, have).catch(async (err: unknown) => {
+        if (!mayPass(err)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, AGAIN_MS));
+        return null;
+      });
+      if (ending !== null || closed) return;
+    }
+    have = [...have, ...messages.map(({ id }) => id)];
+    const text = await wordsFor(messages);
     if (text !== '' && !(await host.say(runId, text))) unsaid.push(text);
   };
   /** The program is done; a message it was too late to be told starts it again in the same run. */
@@ -258,7 +273,7 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
     show([...frames.close(), { type: 'tool-input-available', toolCallId: id, toolName: name, input }]);
     const control = new AbortController();
     calls.set(id, control);
-    const { shown, ...result } = await deps.callTool(name, input, control.signal).catch((err: unknown): PageToolResult => {
+    const { shown, credits, ...result } = await deps.callTool(name, input, control.signal).catch((err: unknown): PageToolResult => {
       if (!control.signal.aborted) console.error('[agent-host] a tool failed', { name, err });
       return { text: 'This failed on our side. Trying once more may work.', error: true };
     });
@@ -267,7 +282,7 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
     const words = result.text.slice(0, SHOWN_CHARS);
     show([result.error
       ? { type: 'tool-output-error', toolCallId: id, errorText: words }
-      : { type: 'tool-output-available', toolCallId: id, output: shown ?? words }]);
+      : { type: 'tool-output-available', toolCallId: id, output: shown ?? (credits === undefined ? words : { text: words, credits }) }]);
     void host.toolResult(runId, id, result);
   };
 
@@ -290,7 +305,7 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
     }
     if (state.waiting > 0 && hears && hearing === null) {
       hearing = passOn()
-        // Still waiting on the server: the next batch says so again.
+        // Refused, as for a run that is over, which the next batch learns.
         .catch((err: unknown) => console.warn('[agent-host] the messages could not be taken', err))
         .finally(() => { hearing = null; });
     }

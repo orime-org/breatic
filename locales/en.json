@@ -777,7 +777,7 @@
         "onlineDesc": "Always there; thinking takes credits",
         "local": "Local",
         "localAway": "Local, not connected",
-        "localDesc": "Runs on your computer, writes code and uses your files; thinking uses your own account",
+        "localDesc": "Runs on your computer, writes code and uses your files; thinking uses your own account, while generating, watching videos and listening to audio take credits",
         "program": "Runs with {name}",
         "noProgram": "No program is chosen to run it",
         "choose": "Choose",
@@ -6128,7 +6128,7 @@
   },
   "localAgents": {
     "heading": "Local Agents",
-    "intro": "Pick a program installed on this computer. Every local Agent on this computer runs with it; thinking uses your own account and takes no credits.",
+    "intro": "Pick a program installed on this computer. Every local Agent on this computer runs with it; thinking uses your own account and takes no credits. Generating, watching videos and listening to audio take credits.",
     "others": "Other programs",
     "search": "Search",
     "noMatch": "Nothing found",

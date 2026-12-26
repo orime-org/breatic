@@ -777,7 +777,7 @@
         "onlineDesc": "Her zaman hazır; düşünmek kredi harcar",
         "local": "Yerel",
         "localAway": "Yerel, bağlı değil",
-        "localDesc": "Bilgisayarınızda çalışır, kod yazar ve dosyalarınızı kullanır; düşünmek için kendi hesabınızı kullanır",
+        "localDesc": "Bilgisayarınızda çalışır, kod yazar ve dosyalarınızı kullanır; düşünmek için kendi hesabınızı kullanır; üretmek, video izlemek ve ses dinlemek kredi harcar",
         "program": "{name} ile çalışır",
         "noProgram": "Çalıştıracak program seçilmedi",
         "choose": "Seç",
@@ -6128,7 +6128,7 @@
   },
   "localAgents": {
     "heading": "Yerel ajanlar",
-    "intro": "Bu bilgisayarda yüklü bir program seçin. Bu bilgisayardaki tüm yerel ajanlar onunla çalışır; düşünmek için kendi hesabınızı kullanır ve kredi harcamaz.",
+    "intro": "Bu bilgisayarda yüklü bir program seçin. Bu bilgisayardaki tüm yerel ajanlar onunla çalışır; düşünmek için kendi hesabınızı kullanır ve kredi harcamaz. Üretmek, video izlemek ve ses dinlemek kredi harcar.",
     "others": "Diğer programlar",
     "search": "Ara",
     "noMatch": "Sonuç bulunamadı",

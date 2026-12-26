@@ -13,6 +13,9 @@ import type { ChatLocalStep } from '@web/pages/project/chat/types';
 
 const PREFIX = 'local_';
 
+/** The server's tool that watches video and listens to sound for a program, at a cost in credits. */
+export const WATCH_TOOL = 'understand_media';
+
 /** Every kind, so one a later client sends is told apart from ours. */
 const KINDS: Readonly<Record<LocalToolKind, true>> = { command: true, write: true, read: true, web: true, plan: true, other: true };
 
@@ -99,7 +102,10 @@ export function localStepLine(name: string, { input, output, failed }: { input: 
     return { mark: 'no', key: outside ? 'chat.local.step.outside' : 'chat.local.step.failed', params: { detail } };
   }
   if (failed) return null;
-  if (name === 'understand_media') return { mark: 'read', key: 'chat.local.step.watched' };
+  if (name === WATCH_TOOL) {
+    const credits = (output as { credits?: number } | null | undefined)?.credits;
+    return { mark: 'read', key: 'chat.local.step.watched', ...(credits === undefined ? {} : { credits }) };
+  }
   if (output === null || typeof output !== 'object') return null;
   const { landed, spaces, file } = output as { landed?: LandedStep; spaces?: Array<{ name?: string }>; file?: string };
   if (landed !== undefined && CHANGES[name] !== undefined) {

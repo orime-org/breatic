@@ -148,6 +148,8 @@ export interface ChatLocalStep {
   params?: Record<string, string | number>;
   /** Where the change it made is; the sentence names that Space. */
   landed?: LandedStep;
+  /** What it cost, for a step that costs credits by itself. */
+  credits?: number;
 }
 
 /** What a local Agent's program asks and nobody has answered (inner#2487). */

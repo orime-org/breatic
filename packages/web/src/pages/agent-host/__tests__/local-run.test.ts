@@ -27,7 +27,8 @@ const message = (text: string, files: LocalRunMessage['files'] = []): LocalRunMe
 
 /** What the fakes stand in for: the server's record of the run, and the client's program. */
 function world() {
-  const state = { stop: false, answers: [] as LocalRunState['answers'], waiting: [] as LocalRunMessage[], down: false, over: false, hears: true };
+  const state = { stop: false, answers: [] as LocalRunState['answers'], waiting: [] as LocalRunMessage[], down: false, over: false, hears: true, lost: 0 };
+  const taken: LocalRunMessage[] = [];
   const batches: Array<{ seq: number; chunks: UIMessageChunk[]; handled: string[] }> = [];
   const endings: unknown[] = [];
   const told: string[] = [];
@@ -42,7 +43,15 @@ function world() {
       state.answers = state.answers.filter((one) => !batch.handled.includes(one.askId));
       return { next: batch.seq + 1, stop: state.stop, answers: state.answers, waiting: state.waiting.length };
     }),
-    takeMessages: vi.fn(async () => state.waiting.splice(0)),
+    // Kept with the run until the client says it has them.
+    takeMessages: vi.fn(async (_id: string, have: readonly string[]) => {
+      taken.push(...state.waiting.splice(0));
+      if (state.lost > 0) {
+        state.lost -= 1;
+        refuse(0);
+      }
+      return taken.filter((one) => !have.includes(one.id));
+    }),
     finish: vi.fn(async (_id: string, ending: unknown) => {
       if (state.down) refuse(0);
       endings.push(ending);
@@ -285,6 +294,21 @@ describe('what the user says meanwhile', () => {
     expect(told.at(-1)).toContain('make it blue');
   });
 
+  it('fetches again what was lost on the way, and hands it over before the run ends', async () => {
+    const { deps, api, state, told, endings } = world();
+    const run = begin(deps);
+    await vi.advanceTimersByTimeAsync(0);
+    state.waiting.push(message('make it blue'));
+    state.lost = 1;
+    run.nudge();
+    await hear(run, { kind: 'done' });
+    expect(endings).toEqual([]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(told.filter((text) => text.includes('make it blue'))).toHaveLength(1);
+    expect(endings).toEqual([{ exit: 'completed' }]);
+    expect(api.takeMessages.mock.calls.map(([, have]) => have)).toEqual([['m-hello'], ['m-hello']]);
+  });
+
   it('leaves it waiting for the next run when the program cannot be told', async () => {
     const { deps, api, state } = world();
     state.hears = false;
@@ -341,6 +365,15 @@ describe('tools of ours', () => {
       { type: 'tool-input-available', toolCallId: 'q1', toolName: 'move_node', input: { node_id: 'n' } },
       { type: 'tool-output-available', toolCallId: 'q1', output: { spaceId: 's1' } },
     ]);
+  });
+
+  it('keeps what a call cost with its words, and tells the program only the words', async () => {
+    const { deps, batches, host } = world();
+    deps.callTool = vi.fn(async () => ({ text: 'A cat jumps.', credits: 1.5 }));
+    const run = begin(deps);
+    await hear(run, { kind: 'call', id: 'q1', name: 'understand_media', input: {} });
+    expect(host.toolResult).toHaveBeenCalledWith('r1', 'q1', { text: 'A cat jumps.' });
+    expect(sent(batches).at(-1)).toEqual({ type: 'tool-output-available', toolCallId: 'q1', output: { text: 'A cat jumps.', credits: 1.5 } });
   });
 
   it('answers a call that threw, so the program does not wait for ever', async () => {
