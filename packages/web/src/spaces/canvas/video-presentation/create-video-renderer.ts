@@ -21,7 +21,7 @@ interface FrameCallbackGuard {
  * still delivered: its picture is on screen, and the clock refuses its old identity as the current frame.
  * @param video - The actual native video used by either renderer.
  * @param callbacks - The current source's frame clock access.
- * @returns Cleanup restoring the element's original API.
+ * @returns The guard: the seek a delivered callback was armed under, and the cleanup that restores the element's own API.
  * @throws {never} Platforms without rVFC keep precise Current unavailable.
  */
 function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCallbacks): FrameCallbackGuard {
@@ -108,14 +108,14 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
   video.playsInline = true;
   video.preload = 'metadata';
   video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
-  const restoreFrameCallbacks = guardFrameCallbacks(video, callbacks);
+  const frameGuard = guardFrameCallbacks(video, callbacks);
   let live = true;
   let frameHandle: number | undefined;
   /**
    * Publishes native transport at metadata; presented-frame readiness stays separate.
    * @throws {never} Never.
    */
-  function ready(): void { if (live) { callbacks.ready(video, video); restoreFrameCallbacks.afterReady(); } }
+  function ready(): void { if (live) { callbacks.ready(video, video); frameGuard.afterReady(); } }
   /**
    * Records only the mediaTime delivered by a real frame callback.
    * @param _now - Platform callback time.
@@ -125,7 +125,7 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
   function frame(_now: DOMHighResTimeStamp, info: VideoFrameCallbackMetadata): void {
     if (!live) return;
     ready();
-    callbacks.frame(info.mediaTime, restoreFrameCallbacks.epoch());
+    callbacks.frame(info.mediaTime, frameGuard.epoch());
     frameHandle = video.requestVideoFrameCallback(frame);
   }
   /**
@@ -146,7 +146,7 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
     live = false;
     video.pause();
     if (frameHandle !== undefined) video.cancelVideoFrameCallback(frameHandle);
-    restoreFrameCallbacks.dispose();
+    frameGuard.dispose();
     video.removeEventListener('loadedmetadata', ready);
     video.removeEventListener('loadeddata', ready);
     video.removeEventListener('error', error);
@@ -249,7 +249,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   let canvas: HTMLCanvasElement | null = null;
   let gl: WebGLRenderingContext | null = null;
   let bound = false;
-  const restoreFrameCallbacks = guardFrameCallbacks(video, callbacks);
+  const frameGuard = guardFrameCallbacks(video, callbacks);
   const playDescriptor = Object.getOwnPropertyDescriptor(video, 'play');
 
   /**
@@ -290,14 +290,22 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
    */
   function mediaError(): void { if (live) callbacks.error('media-load-failed'); }
   /**
+   * Draws the picture on screen again; the browser clears the buffer once it has shown it.
+   * @throws {never} Draw failures are reported through callbacks.
+   */
+  function repaint(): void {
+    if (!live || suspended || !settled || !player) return;
+    player.cancelRequestAnimation();
+    player.drawFrame(0, null);
+  }
+  /**
    * Paints paused fallback pictures without claiming an exact presented time.
    * @throws {never} Draw failures are handled by the renderer boundary.
    */
   function fallbackDraw(): void {
-    if (!live || suspended || !settled || !player || typeof video.requestVideoFrameCallback === 'function' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    player.cancelRequestAnimation();
-    player.drawFrame(0, null);
-    if (video.paused) player.cancelRequestAnimation();
+    if (typeof video.requestVideoFrameCallback === 'function' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    repaint();
+    if (video.paused) player?.cancelRequestAnimation();
   }
   /**
    * Starts one fallback loop after VAP's own playing listener has run.
@@ -364,11 +372,11 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     instance.initVideoTexture = (): void => initializing(initializeVideoTexture);
     instance.drawFrame = (now: number, info: unknown): void => {
       if (!live || suspended || !settled) return;
-      const seekEpoch = restoreFrameCallbacks.epoch();
+      const seekEpoch = frameGuard.epoch();
       try { draw(now, info); }
       catch { if (live) callbacks.error('media-render-failed'); return; }
       if (!live || suspended || !canvas) return;
-      if (!bound) { bound = true; callbacks.ready(video, canvas); restoreFrameCallbacks.afterReady(); }
+      if (!bound) { bound = true; callbacks.ready(video, canvas); frameGuard.afterReady(); }
       if (typeof info === 'object' && info !== null && 'mediaTime' in info && typeof info.mediaTime === 'number') callbacks.frame(info.mediaTime, seekEpoch);
     };
     // VAP 1.0.5 initVideo reuses public video, then its parser continuation
@@ -405,7 +413,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     video.removeEventListener('seeking', used);
     video.pause();
     player?.cancelRequestAnimation();
-    restoreFrameCallbacks.dispose();
+    frameGuard.dispose();
     video.removeEventListener('error', mediaError);
     video.removeEventListener('loadeddata', fallbackDraw);
     video.removeEventListener('seeked', fallbackDraw);
@@ -427,15 +435,6 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   function used(): void { touchAlphaPoolEntry(entry); }
   video.addEventListener('play', used);
   video.addEventListener('seeking', used);
-  /**
-   * Draws the picture on screen again; the browser clears the buffer once it has shown it.
-   * @throws {never} Draw failures are reported through callbacks.
-   */
-  function repaint(): void {
-    if (!live || suspended || !settled || !player) return;
-    player.cancelRequestAnimation();
-    player.drawFrame(0, null);
-  }
   joinAlphaPool(entry);
   return { dispose, repaint };
 }
