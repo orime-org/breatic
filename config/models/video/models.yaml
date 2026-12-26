@@ -270,7 +270,7 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Top-ranked; synced audio up to 4K"
-    guide: "The default for a final prompt-only shot: the highest-rated model on both independent boards, a short shot that arrives with its own soundtrack."
+    guide: "The default for a final prompt-only clip: the highest-rated model on both independent boards, a short clip that arrives with its own soundtrack."
     usage:
       strengths: "Generates video with synchronized native audio. Its world knowledge means prompts need not be as prescriptive as with Veo. Renders on-screen text accurately and in sync with the visuals. Follows camera directions such as push in, dolly zoom or a static shot. By default it composes a few different shots. Outputs 360p, 720p, 1080p or 4K."
       limits: "Aspect ratios are 16:9 and 9:16 only. 1080p and 4K are upscaled. Negative prompts are not supported; write negatives into the prompt ('Do not do X'). Only English has been evaluated; other languages may work but results can vary. Every output carries SynthID watermarking."
@@ -378,17 +378,18 @@ models:
     mode: "t2v"
     takes_prompt: true
     tier: "optional"
-    description: "45s takes with audio, Prime for speed"
+    description: "45s with audio, Prime for speed"
     guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     usage:
       strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
       limits: "Duration is an integer from 2 to 45 s, set only by the duration setting; a length written in the prompt does not change it."
       inputs: {}
-      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Describe one main action with its setting, camera movement, lighting and atmosphere. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Write one shot, or a sequence of shots in order, giving each its subject, action, camera work and sound. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
       sources:
         - "https://www.alibabacloud.com/help/en/model-studio/happywan"
         - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
         - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide"
         - "https://wavespeed.ai/models/alibaba/happywan/text-to-video"
     generation_time: 900
     icon: "alibaba"
@@ -421,6 +422,18 @@ models:
         default: "720p"
         values: ["480p", "720p", "1080p"]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]
+        modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "minimax-h3-reference-to-video"
     display_name: "MiniMax H3"
@@ -460,7 +473,7 @@ models:
         sample_key: "camera-previews/minimax-h3/static-shot-640.mp4"
     tier: "recommended"
     description: "Top-rated, 2K from mixed refs"
-    guide: "The default for a final reference shot: the highest-rated model in the catalog, at the sharpest single-clip resolution any reference endpoint offers."
+    guide: "The default for a final clip from references: the highest-rated model in the catalog, at up to 2K."
     usage:
       strengths: "MiniMax describes H3 as understanding unified context across text, images, video and audio, generating video with native stereo sound up to 15 seconds at 2K. Voice, sound effects and music are jointly modelled, with native multi-shot modelling. A reference video can supply camera movement, cuts or rhythm, and MiniMax highlights V2V motion transfer."
       limits: "Up to 9 reference images across the image and style slots, 3 videos and 3 audios. Each video or audio clip is 2-15 s, at most 15 s per kind in total. Images must be 256-5760 px, aspect ratio 0.4-2.5. Output is 4-15 s at 768p or 2K. WaveSpeed needs an image or video; audio cannot be sent alone."
@@ -646,8 +659,8 @@ models:
     mode: ["ref"]
     takes_prompt: true
     tier: "optional"
-    description: "30s takes from 20 mixed assets"
-    guide: "Mixes reference images, video clips and audio clips in one request for takes of 2 to 30 s, longer than the other reference models' shots."
+    description: "30s from 20 mixed assets"
+    guide: "Mixes reference images, video clips and audio clips in one request for a clip of 2 to 30 s."
     usage:
       strengths: "Freely combines reference images, videos and audio in one request and generates up to 30 s with audio. Alibaba says it replicates characters, props, audio, spatial layouts and styles from references, keeps facial features, hairstyle, clothing, accessories, logos and material details stable, and keeps voices consistent."
       limits: "Up to 10 images, 5 videos and 5 audio clips. Video and audio clips are 1 to 15 s each, at most 15 s in total per type. With video input, input plus output duration must not exceed 30 s; without it, 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
@@ -753,7 +766,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s scenes from images, clips, audio"
-    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Builds a clip of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     usage:
       strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
       limits: "At least one reference is required. Up to 50 images, 10 videos and 10 audio clips; video and audio clips are 2 to 45 s each, at most 45 s in total per type. References guide the result and may not be reproduced exactly, and extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
@@ -830,6 +843,18 @@ models:
         default: "720p"
         values: ["480p", "720p", "1080p"]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]
+        modes: ["ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "muse-video-2-reference-to-video"
     display_name: "Muse Video 2"
@@ -838,7 +863,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "720p from pictures, clips and voices"
-    guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p shot of 4-30 seconds with synchronized sound."
+    guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p clip of 4-30 seconds with synchronized sound."
     usage:
       strengths: "The model keeps characters, products, places and a style consistent from up to 20 reference pictures, edits, restyles or copies the camera move of up to 5 video clips, and reuses a voice or a song from up to 5 audio clips, in a 720p clip of 4 to 30 seconds."
       limits: "At least one reference of any kind is required. A reference video must be MP4 or MOV, exactly one of the output sizes (such as 1280x720 or 720x1280), exactly 24 fps and without rotation metadata, each clip at least 4 seconds and all of them at most 30 seconds. References keep a character consistent but not always exactly; only the first 30 seconds of each audio clip are used. Output is 4-30 s at 720p only, with audio always on."
@@ -896,6 +921,18 @@ models:
         optional: true
         fill: "pool"
         mention: "@Video{n}"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "pixverse-v7-reference-to-video"
     display_name: "PixVerse V7"
@@ -1029,18 +1066,6 @@ models:
         default: "720p"
         values: ["720p", "1080p"]
         fill: "panel"
-      shots:
-        description: "Shots, each with its own prompt, written into the prompt in order"
-        default: null
-        type: "items"
-        fields:
-          prompt:
-            type: "text"
-          duration:
-            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-        modes: ["ref"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
-        fill: "storyboard"
 
   - name: "kling-v4.0-reference-to-video"
     display_name: "Kling 4.0"
@@ -1980,10 +2005,10 @@ models:
     mode: ["t2v"]
     takes_prompt: true
     tier: "optional"
-    description: "Up to 45s in one take, with sound"
-    guide: "Kling's preview of 4.5: one take of 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
+    description: "Up to 45s, with sound"
+    guide: "Kling's preview of 4.5: 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
     usage:
-      strengths: "Kling 4.5 Preview generates 3 to 45 seconds in one take with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
+      strengths: "Kling 4.5 Preview generates 3 to 45 seconds with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
       limits: "Output is 3-45 s at 480p or 1080p, framed 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16. Audio is always on. The prompt takes up to 52,000 English characters or 22,000 other characters."
       inputs: {}
       prompt: "Describe the subject, action, setting, camera and sound; describe how the action develops for a longer clip, who speaks each line and what sounds belong in the scene. The panel duration and ratio override the prompt."
@@ -2017,6 +2042,18 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]
+        modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
     # Kling's 4.5 Preview pages: "Setting 480p enables Draft Mode: generate a low-resolution draft for quick validation,
     # then convert it to a 1080p final cut within 14 days of success."
     forces:
@@ -2069,6 +2106,18 @@ models:
         default: true
         values: [true, false]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
+        modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "muse-video-2-text-to-video"
     display_name: "Muse Video 2"
@@ -2077,7 +2126,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Cinematic 720p scenes with dialogue"
-    guide: "Meta's Muse Video 2: a cinematic 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    guide: "Meta's Muse Video 2: a cinematic 720p clip of 4-30 seconds with synchronized dialogue, sound effects and music."
     usage:
       strengths: "Meta trains the model for cinematic scenes: synchronized dialogue and sound effects in 720p clips of 4 to 30 seconds, framed 16:9, 9:16, 4:3, 3:4, 1:1 or 21:9."
       limits: "Output is 4-30 s at 720p only, 24 fps, with an audio track that is always on. Famous people and iconic characters are blocked. Melody and voice can change from one clip to the next."
@@ -2101,6 +2150,18 @@ models:
         min: 4
         max: 30
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "kling-v4.0-text-to-video"
     display_name: "Kling 4.0"
@@ -2272,7 +2333,7 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Native audio, 4K ladder, end frame"
-    guide: "The highest-fidelity short shot: 4K picture with synchronized audio in one pass."
+    guide: "A short clip from a frame, at up to 4K, with synchronized audio in one pass."
     usage:
       strengths: "Brings a still to life as video with synchronized native audio. First-and-last-frame mode generates continuous video between two frames, suited to complex camera orbits, zoom transitions and seamless loops. Renders on-screen text in sync with the visuals. Outputs up to 4K (1080p and 4K are upscaled)."
       limits: "First-and-last-frame interpolation supports 3 to 10 s. Aspect ratios 16:9 and 9:16 only. Negative prompts are not supported; write negatives into the prompt. Only English has been evaluated. Images with certain recognizable people are not supported; images containing minors cannot be uploaded in the EEA, Switzerland or the UK."
@@ -2401,7 +2462,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "2-30s, audio you can switch off"
-    guide: "Takes from a first frame, or first and last frames, of 2 to 30 s with audio you can switch off; longer than Gemini Omni's image shots."
+    guide: "A clip of 2 to 30 s from a first frame, or first and last frames, with audio you can switch off."
     usage:
       strengths: "Generates from a first frame, or from first and last frames, up to 30 s in one pass, with an audio track that can be turned off and natural multilingual voice output. Alibaba cites continuous, unbroken shots. Outputs 480P, 720P or 1080P; the adaptive ratio recommends a ratio from the input."
       limits: "First-frame and first-last modes take no audio or other reference inputs. Duration is an integer from 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
@@ -2533,6 +2594,18 @@ models:
         default: "720p"
         values: ["480p", "720p", "1080p"]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "seedance-2.5-image-to-video"
     display_name: "Seedance 2.5"
@@ -2875,6 +2948,18 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
     # Kling's 4.5 Preview pages: "Setting 480p enables Draft Mode: generate a low-resolution draft for quick validation,
     # then convert it to a 1080p final cut within 14 days of success."
     forces:
@@ -2928,6 +3013,18 @@ models:
         default: null
         accepts: "image"
         fill: "canvas"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "muse-video-2-image-to-video"
     display_name: "Muse Video 2"
@@ -2936,7 +3033,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "720p scenes from a first frame"
-    guide: "Meta's Muse Video 2 from a first frame: a 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    guide: "Meta's Muse Video 2 from a first frame: a 720p clip of 4-30 seconds with synchronized dialogue, sound effects and music."
     usage:
       strengths: "The model animates a first frame into a 720p clip of 4 to 30 seconds with synchronized dialogue, sound effects and music."
       limits: "Output is 4-30 s at 720p only, with audio always on. Without a chosen ratio the video takes the supported ratio closest to the frame. Famous people and iconic characters are blocked."
@@ -2967,6 +3064,18 @@ models:
         default: null
         accepts: "image"
         fill: "canvas"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "kling-v4.0-image-to-video"
     display_name: "Kling 4.0"

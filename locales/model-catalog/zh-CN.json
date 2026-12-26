@@ -244,7 +244,7 @@
     "flashvsr": "适合劣化严重的视频",
     "flux-3-video-upscale": "放大短视频片段，补出细节",
     "p-video-replace": "把你的角色放进视频",
-    "kling-v4.5-preview-text-to-video": "一镜到底最长 45 秒，带声音",
+    "kling-v4.5-preview-text-to-video": "最长 45 秒，带声音",
     "kling-v4.5-preview-image-to-video": "单帧生成最长 45 秒，带声音",
     "kling-v4.5-preview-draft-final": "由样片生成的 1080p 成片",
     "muse-video-2-text-to-video": "电影感 720p 场景，带对白",

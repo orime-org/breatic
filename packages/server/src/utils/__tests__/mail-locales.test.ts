@@ -39,7 +39,7 @@ import {
 } from "@server/utils/notification-mail.js";
 import { buildStorageQuotaExceededMail, escapeHtml, type RenderedMail } from "@breatic/domain";
 import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
-import { directionOf, INTERFACE_LOCALE_CODES, officialSiteLocale, t, type InterfaceLocale } from "@breatic/shared";
+import { directionOf, INTERFACE_LOCALE_CODES, t, type InterfaceLocale } from "@breatic/shared";
 
 loadLocales();
 
@@ -48,6 +48,11 @@ const LOCALES = INTERFACE_LOCALE_CODES;
 const FULL_WIDTH_STOPS: readonly InterfaceLocale[] = ["zh-CN", "zh-TW", "ja"];
 /** The language that puts no mark at the end of a sentence, only a space. */
 const NO_STOPS: readonly InterfaceLocale[] = ["th"];
+/** The marketing site's path for each of its 14 languages: English at the root, every other under /<code>. */
+const WEBSITE_PATH: Record<string, string> = {
+  en: "", "zh-CN": "/zh-CN", "zh-TW": "/zh-TW", ja: "/ja", ko: "/ko", es: "/es", "pt-BR": "/pt-BR",
+  de: "/de", fr: "/fr", ar: "/ar", ru: "/ru", uk: "/uk", tr: "/tr", th: "/th",
+};
 const SIGNUP_CODE = "048213";
 const NAME = "A<b>&_*`x";
 const ESCAPED = "A&lt;b&gt;&amp;_*`x";
@@ -242,10 +247,8 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   it.each(KINDS)("%s ends with the help, social, legal and copyright rows", (kind) => {
     const { html, text } = mails[kind]!;
     const layout = getMailLayout();
-    // The marketing site serves English at its root and every other language it
-    // has under /<locale>/; a language it does not have gets the English pages.
-    const pages = officialSiteLocale(locale);
-    const site = pages === "en" ? layout.siteUrl : `${layout.siteUrl}/${pages}`;
+    // A language missing from the website table fails the link assertions.
+    const site = `${layout.siteUrl}${WEBSITE_PATH[locale] ?? "/missing-from-the-website-table"}`;
     const legal = catalogValue(locale, "legal") as Record<string, string>;
     const year = new Date().getUTCFullYear();
     for (const [page, word] of [["about", legal.about], ["terms", legal.terms], ["privacy", legal.privacy]]) {
@@ -326,6 +329,19 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   // ("554 Reject by content spam"), measured against the verification mail.
   it.each(KINDS)("%s labels its link with words, never the address", (kind) => {
     expect(mails[kind]!.html).not.toContain(`>${LINK}</a>`);
+  });
+});
+
+// Only well-formed tags: a malformed one is refused by Intl while the mail
+// renders, before any link is built.
+describe("a language the marketing site does not have", () => {
+  it.each(["xx", "it", "zh-cn", "pt-br"])("links %j to the English pages", async (locale) => {
+    const { siteUrl } = getMailLayout();
+    const mail = await buildMembershipEndedMail({ locale, recipientEmail: "to@example.test", tier: "pro" });
+    for (const page of ["tutorials", "about", "terms", "privacy"]) {
+      expect(mail.html).toContain(`href="${siteUrl}/${page}/"`);
+      expect(mail.text).toContain(`${siteUrl}/${page}/`);
+    }
   });
 });
 

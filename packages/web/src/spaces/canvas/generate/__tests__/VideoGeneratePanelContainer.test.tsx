@@ -2612,6 +2612,32 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     );
   });
 
+  it('takes back a whole hold of a shot\'s plus in one undo, and each press on its own', async () => {
+    await openOn('multi', () => enterStoryboardShots('p', 's', 'target', 10));
+    const name = docName.canvasSpace('p', 's');
+    const undo = getCanvasUndoManager(getDoc(name), name);
+    undo.clear();
+    const seconds = (): number[] | undefined => readShots('p', 's', 'target')?.map((s) => s.duration);
+    const plus = screen.getByTestId('generate-storyboard-shot-1-more');
+
+    fireEvent.pointerDown(plus, { button: 0 });
+    fireEvent.pointerUp(plus);
+    expect(seconds()).toEqual([6, 4]);
+
+    fireEvent.pointerDown(plus, { button: 0 });
+    await waitFor(() => expect(seconds()).toEqual([9, 1]), { timeout: 3000 });
+    fireEvent.pointerUp(plus);
+
+    act(() => {
+      undo.undo();
+    });
+    expect(seconds()).toEqual([6, 4]);
+    act(() => {
+      undo.undo();
+    });
+    expect(seconds()).toEqual([5, 5]);
+  });
+
   it('takes back a new total and the shots it re-split in one undo', async () => {
     await openOn('multi', () => enterStoryboardShots('p', 's', 'target', 5));
     const name = docName.canvasSpace('p', 's');
