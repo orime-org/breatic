@@ -436,7 +436,7 @@ describe('a local Agent (inner#2487)', () => {
     expect(await hover('c-2')).toHaveTextContent('Local, not connected');
   });
 
-  it('has what it is doing in the same corner as any other Agent, and its badge in the one above', async () => {
+  it('has what it is doing in the same corner as any other Agent, and its badge in the corner across', async () => {
     opensWith(LOCAL, 'c-2');
     vi.mocked(chatApi.agentStatus).mockResolvedValue({ ...NOTHING_RUNNING, awaiting_ids: ['c-1', 'c-3'] });
     await openRail();
@@ -444,7 +444,7 @@ describe('a local Agent (inner#2487)', () => {
     const [local, online] = ['c-1', 'c-3'].map((id) => within(item(id)!).getByTestId('status-mark').className);
     expect(local).toBe(online);
     expect(local).toContain('-bottom-0.5');
-    expect(within(item('c-1')!).getByTestId('local-badge')).toHaveClass('top-0');
+    expect(within(item('c-1')!).getByTestId('local-badge')).toHaveClass('-bottom-0.5', 'inset-s-0');
   });
 });
 

@@ -77,8 +77,7 @@ function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
 
 /**
  * The badge of an Agent that runs on one of the user's computers (inner#2487).
- * The lower corner is the status mark's. On hover the "more" button's circle,
- * of the same size, comes up right over it.
+ * The corners at the end are the status mark's and the "more" button's.
  * @param root0 - The component props.
  * @param root0.away - Whether that computer is not connected.
  * @returns The badge.
@@ -89,7 +88,7 @@ function LocalBadge({ away }: { away: boolean }): React.JSX.Element {
       data-testid='local-badge'
       data-away={away ? 'true' : undefined}
       className={cn(
-        'pointer-events-none absolute inset-e-0 top-0 flex size-4 items-center justify-center rounded-full border border-border bg-background',
+        'pointer-events-none absolute -bottom-0.5 inset-s-0 flex size-4 items-center justify-center rounded-full border border-border bg-background',
         away && 'text-foreground-disabled',
       )}
     >
