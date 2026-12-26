@@ -374,7 +374,7 @@ describe("a synchronous step (inner#2160)", () => {
 });
 
 describe("how a run ends", () => {
-  it("fails a run no upstream took the send of after one send, the mark cleared (inner#2177)", async () => {
+  it("fails a run no upstream took the send of after one send, the mark kept until the failure is recorded (inner#2177)", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [{ upstream: "reseller", kind: "failed", failure: "http_status", status: 503 }]);
     const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
 
@@ -384,7 +384,8 @@ describe("how a run ends", () => {
     expect(readTaskFailure((failed as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: run.displayName });
     expect((failed as MediaRunFailed).costs).toEqual([COST]);
     expect(deps.runner.send).toHaveBeenCalledOnce();
-    expect(store.sendingAt).toBeNull();
+    // A crash before the failure is on the row then recovers the send, which warns of a possible duplicate cost.
+    expect(store.sendingAt).not.toBeNull();
   });
 
   it("ends at the task's deadline when provider says the deadline cut a call, the way every other call on the chain ends", async () => {
@@ -408,9 +409,9 @@ describe("how a run ends", () => {
     expect(store.sendingAt).not.toBeNull();
   });
 
-  it("fails with the upstream's reason, the mark cleared", async () => {
+  it("fails with the upstream's reason", async () => {
     const reason = new UpstreamTaskFailed("reseller", "content flagged");
-    const { run, deps, store } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
 
     const failed = await runMedia(run, deps).catch((e: unknown) => e);
 
@@ -418,7 +419,6 @@ describe("how a run ends", () => {
     expect((failed as MediaRunFailed).reason).toBe(reason);
     expect(readTaskFailure((failed as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: run.displayName, said: "content flagged" });
     expect((failed as MediaRunFailed).costs).toEqual([COST]);
-    expect(store.sendingAt).toBeNull();
   });
 
   it("fails with the upstream's own words when it refused the run, and with none when it refused or failed the run without any", async () => {

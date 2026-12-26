@@ -46,7 +46,7 @@ export function storedFailure(
   const keyFailure = storedKeyFailure(err, keyOwner, reading);
   if (keyFailure !== undefined) return keyFailure.message;
   if (taskType === "understand") return understandFailureMessage(err, sourceUrl, reading);
-  // A model call that failed without provider ending the run, such as a send the upstream never took, names no upstream.
+  // A model call that failed without provider ending the run, such as one whose child job died, names no upstream.
   if (model !== undefined && !(err instanceof MediaRunFailed) && causeOfFailure(err) !== undefined) return encodeTaskFailure("generation_failed", { model });
   // What it threw, with no secret in it: the row is shown to the user (inner#2244).
   return redactErrorText(err);

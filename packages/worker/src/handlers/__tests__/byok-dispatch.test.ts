@@ -381,7 +381,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
 // transport's own sends and settles at once whatever the failure (inner#2177).
 describe("a passing failure of the payer's own key", () => {
   const PASSING = (): Error =>
-    new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "openrouter", lasting: false }) });
+    new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "openrouter" }) });
 
   it.each([
     ["a reading", { source_type: "image", source_url: "https://a/cat.png" }],

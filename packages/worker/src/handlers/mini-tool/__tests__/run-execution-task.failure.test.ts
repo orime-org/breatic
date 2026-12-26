@@ -98,7 +98,7 @@ describe("a key row gone at pickup (execution design §12.3 row 1, §12.4 worker
   });
 
   it("EF03 a passing key failure is stored at once on a first attempt (inner#2177)", async () => {
-    h.run.mockRejectedValue(new AccountKeyFailure("bria-video-eraser-mask", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited", lasting: false }));
+    h.run.mockRejectedValue(new AccountKeyFailure("bria-video-eraser-mask", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }));
     await runMiniToolExecutionTask(job(), "token");
     expect(readTaskFailure((committed().error?.message ?? null) as string | null)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "rate_limited", keyOwner: OWNER });
   });

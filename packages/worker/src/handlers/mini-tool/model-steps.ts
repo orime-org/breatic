@@ -13,11 +13,11 @@
 import { z } from "zod";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
-  appendMiniToolStepDeliveredCosts, clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
+  clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
   markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordModelStepOutput, startAigcOutputFetch,
   startDerivedOutputFetch, storeStepTicket, upstreamCloneRepo, upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute, gradeFailure,
 } from "@breatic/domain";
-import { accountKeyFailureIn, costsOf } from "@breatic/provider";
+import { accountKeyFailureIn } from "@breatic/provider";
 import type { MediaInput } from "@breatic/provider/media";
 import {
   completionMessageSchema, INGEST_NO_ANSWER, readTaskFailure, readWorkflowInstanceAtIngest, workflowInstanceId, type WorkflowInstanceReading,
@@ -373,9 +373,8 @@ async function endFailed(run: ModelStepRun, step: Step, category: ModelStepCateg
 /**
  * Run a model step's provider ticket against its row until the upstream answered (execution design §11.2): a done run ends
  * the step returned with its link and costs; a failed run, one whose send no upstream took included (inner#2177), ends it
- * failed with its category, costs and task row code; any other throw keeps the costs it handed over on the step and is
- * thrown again, the ticket and send mark kept for the next pickup. The payer's key
- * is read here, only now that `runMedia` is called (§12.4 worker pickup).
+ * failed with its category, costs and task row code; any other throw is thrown again, the ticket and send mark kept for the
+ * next pickup. The payer's key is read here, only now that `runMedia` is called (§12.4 worker pickup).
  * @param run - The run.
  * @param step - The step's row.
  * @param planned - The step.
@@ -407,8 +406,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
       return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
-    // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.
-    await appendMiniToolStepDeliveredCosts(run.taskId, step.id, costsOf(error));
+    // The run did not end: the step keeps its ticket and send mark for the next pickup to recover.
     throw error;
   }
   const link = done.outputs.find((output) => output.kind === "url");

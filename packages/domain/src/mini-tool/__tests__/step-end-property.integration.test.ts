@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#1306 §11.7: in any order of sends, answers, thrown errors and ends, followed by the run's end (which abandons
+ * inner#1306 §11.7: in any order of sends, answers and ends, followed by the run's end (which abandons
  * every unresolved step): every step a send went out for has its consumption, no step is unresolved once the run
  * ends, and each billed answer is counted once.
  */
@@ -12,7 +12,7 @@ import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createPgClient, initCore } from "@breatic/core";
 import {
-  appendMiniToolStepDeliveredCosts, endMiniToolModelStep, listUnresolvedMiniToolModelSteps, markStepSending, storeStepTicket,
+  endMiniToolModelStep, listUnresolvedMiniToolModelSteps, markStepSending, storeStepTicket,
 } from "@domain/index.js";
 
 const DEADLINE = 4070908800000;
@@ -23,7 +23,6 @@ let pg: ReturnType<typeof createPgClient>;
 type Command =
   | { kind: "send"; step: number }
   | { kind: "running"; step: number }
-  | { kind: "thrown"; step: number; usd: number }
   | { kind: "returned"; step: number; usd: number }
   | { kind: "failed"; step: number; usd: number };
 
@@ -61,7 +60,6 @@ const usd = fc.integer({ min: 1, max: 1000 }).map((n) => n / 1000);
 const command: fc.Arbitrary<Command> = fc.oneof(
   step.map((s) => ({ kind: "send" as const, step: s })),
   step.map((s) => ({ kind: "running" as const, step: s })),
-  fc.record({ kind: fc.constant("thrown" as const), step, usd }),
   fc.record({ kind: fc.constant("returned" as const), step, usd }),
   fc.record({ kind: fc.constant("failed" as const), step, usd }),
 );
@@ -88,9 +86,6 @@ describe("model steps under any order of events and the run's end", () => {
         } else if (c.kind === "running") {
           if (!sent.has(c.step)) continue;
           await storeStepTicket(f.taskId, stepId, { version, phase: "running" });
-        } else if (c.kind === "thrown") {
-          if (!sent.has(c.step)) continue;
-          await appendMiniToolStepDeliveredCosts(f.taskId, stepId, [{ state: "known", usd: c.usd, source: "billing" }]); billed += c.usd;
         } else {
           if (!sent.has(c.step)) continue;
           const end = c.kind === "returned" ? { kind: "returned" as const, link: "https://out.example/r.mp4" } : { kind: "failed" as const, category: "failed" as const, error: { code: "failed" } };

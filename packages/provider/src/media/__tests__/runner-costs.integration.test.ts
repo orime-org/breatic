@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import type { Cost } from "../../cost.js";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { AccountKeyFailure, costsOf, DeadlinePassed, NoUpstreamAvailable, UpstreamTaskFailed } from "../../errors.js";
+import { costsOf, DeadlinePassed, NoUpstreamAvailable, UpstreamTaskFailed } from "../../errors.js";
 import { Aborted, NoAnswer } from "../../http/errors.js";
 import { SIDE_REQUEST_MS } from "../../http/request.js";
 import { createProvider, type Provider } from "../../provider.js";
@@ -222,11 +222,15 @@ describe("abandon: what a ticket cost when its task ends on a throw", () => {
     const r = runner();
     const running = expectState(await submitVideo(r) as MediaAnswer, "running");
     expect(r.abandon(stored(running.ticket)).costs).toEqual([lookupOf("p1")]);
+    // A mark left on a step the upstream accepted adds nothing: the step is billed under its id.
+    expect(r.abandon(stored(running.ticket), true).costs).toEqual([lookupOf("p1")]);
   });
 
   it("hands back nothing for a ticket no upstream accepted", async () => {
     const planned = expectState(await runner().plan("seedance", video, DEFAULT, options), "send");
     expect(runner().abandon(stored(planned.ticket)).costs).toEqual([]);
+    // Its send went out and nothing came back (inner#2177): what it was billed is not known.
+    expect(runner().abandon(stored(planned.ticket), true).costs).toEqual([{ state: "missing", reason: expect.stringContaining("gave no answer") }]);
   });
 
   it("hands back the done steps of a run whose next step was refused at the deadline", async () => {
@@ -670,8 +674,7 @@ describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach t
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            // A failure of the payer's key, as a deadline or the caller's stop, ends the run.
-            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+            if (error instanceof DeadlinePassed || error instanceof Aborted) {
               // The caller gives the run up: what the ticket still holds comes from abandon.
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
@@ -1416,7 +1419,7 @@ describe("a run's billed answers on OpenRouter's synchronous image and speech AP
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+            if (error instanceof DeadlinePassed || error instanceof Aborted) {
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
               break;

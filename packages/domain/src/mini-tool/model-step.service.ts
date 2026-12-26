@@ -44,7 +44,7 @@ export interface EndMiniToolModelStepInput {
 }
 
 /** A model step the run left unresolved: its ticket and the upstream it was sent to, both null when it was never sent. */
-export interface UnresolvedMiniToolModelStep { stepId: string; ticket: ({ version: number } & Record<string, unknown>) | null; upstream: string | null }
+export interface UnresolvedMiniToolModelStep { stepId: string; ticket: ({ version: number } & Record<string, unknown>) | null; upstream: string | null; sending: boolean }
 
 /**
  * The configured first delay and number of lookups.
@@ -152,32 +152,15 @@ export async function clearStepSending(taskId: string, stepId: string): Promise<
 }
 
 /**
- * Keep the costs a model step's run handed over on a throw, which its end adds to its own.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @param costs - What `costsOf` handed over.
- * @throws {Error} When the task owns no such step.
- */
-export async function appendMiniToolStepDeliveredCosts(taskId: string, stepId: string, costs: readonly Cost[]): Promise<void> {
-  if (costs.length === 0) return;
-  const parsed = z.array(costSchema).parse(costs);
-  await db.transaction(async (tx) => {
-    const { step } = await owned(taskId, stepId, tx);
-    if (modelStepEnded(step)) throw new Error("Model step has ended; its costs are recorded");
-    await stepRepo.appendStepDeliveredCosts(taskId, stepId, parsed, tx);
-  });
-}
-
-/**
  * The model steps a run's end must abandon: a ticket or a send mark, and no end (§11.2 unresolved row). A ticket never
  * sent costs nothing to abandon.
  * @param taskId - The task.
- * @returns Each with its ticket.
+ * @returns Each with its ticket, the upstream it was sent to and whether its send mark is set.
  */
 export async function listUnresolvedMiniToolModelSteps(taskId: string): Promise<UnresolvedMiniToolModelStep[]> {
   return (await stepRepo.listSteps(taskId)).flatMap((step) => (isUnresolvedModelStep(step)
     ? [{ stepId: step.id, ticket: (step.output.providerTicket as UnresolvedMiniToolModelStep["ticket"] | undefined) ?? null,
-      upstream: typeof step.output.providerUpstream === "string" ? step.output.providerUpstream : null }]
+      upstream: typeof step.output.providerUpstream === "string" ? step.output.providerUpstream : null, sending: step.output.providerSendingAt !== undefined }]
     : []));
 }
 
@@ -268,6 +251,7 @@ export async function endMiniToolModelStep(input: EndMiniToolModelStepInput): Pr
   const waits = await db.transaction(async (tx): Promise<{ windows: number[]; now: number } | null> => {
     const { task, step } = await owned(input.taskId, input.stepId, tx);
     if (modelStepEnded(step)) return null;
+    // Written by the release before inner#2177 on a step still open when this one was deployed.
     const delivered = z.array(costSchema).parse(step.output.deliveredCosts ?? []);
     const nowText = await taskRepo.miniToolSettlementDatabaseNow(task.id, tx);
     const now = Date.parse(nowText);

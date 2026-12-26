@@ -335,23 +335,6 @@ export async function setStepSending(taskId: string, stepId: string, send: { at:
 }
 
 /**
- * Append the costs a model step's run handed over on a throw, before the step ends.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @param costs - The costs, as JSON.
- * @param tx - The transaction holding the task lock.
- * @throws {Error} When the task owns no such step.
- */
-export async function appendStepDeliveredCosts(taskId: string, stepId: string, costs: unknown[], tx: DbTx): Promise<void> {
-  const rows = await tx.update(taskUpstreamSteps).set({
-    output: sql`jsonb_set(coalesce(${taskUpstreamSteps.output}, '{}'::jsonb), '{deliveredCosts}',
-      coalesce(${taskUpstreamSteps.output}->'deliveredCosts', '[]'::jsonb) || ${sql.param(costs, taskUpstreamSteps.output)})`,
-    updatedAt: sql`clock_timestamp()`,
-  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
-  if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
-}
-
-/**
  * Merge fields into a step's output, inside the transaction that holds its task lock when one is open.
  * @param taskId - The owning task.
  * @param stepId - The step.

@@ -57,50 +57,28 @@ export function sideBounds(bounds: Pick<SendOptions, "deadlineAt" | "signal"> = 
   return { deadlineAt: Math.min(bounds.deadlineAt ?? Infinity, Date.now() + SIDE_REQUEST_MS), ...(bounds.signal === undefined ? {} : { signal: bounds.signal }) };
 }
 
-/** Error codes that mean the request never left this machine. */
-const NOT_SENT_CODES = new Set([
-  "ECONNREFUSED",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "EADDRNOTAVAIL",
-  "UND_ERR_CONNECT_TIMEOUT",
-]);
-
 /**
- * Every error code on an error, its causes and an aggregate's members.
- * @param error - The error.
- * @returns The codes found.
+ * Whether a platform fetch error ended while its host was looked up or connected to, before the request could leave.
+ * The phase decides, not the code: a timeout or a lost route is reported under the same code while an answer is read.
+ * @param error - The error, or what it wraps.
+ * @returns True when no connection was made; false when one was, or nothing says.
  */
-function codesOf(error: unknown): string[] {
-  const codes: string[] = [];
-  const seen = new Set<unknown>();
-  /**
-   * Collect the codes of one value and what it wraps.
-   * @param value - The value.
-   */
-  const walk = (value: unknown): void => {
-    if (typeof value !== "object" || value === null || seen.has(value)) return;
-    seen.add(value);
-    const { code, cause, errors } = value as { code?: unknown; cause?: unknown; errors?: unknown };
-    if (typeof code === "string") codes.push(code);
-    walk(cause);
-    if (Array.isArray(errors)) errors.forEach(walk);
-  };
-  walk(error);
-  return codes;
+function neverConnected(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { syscall, code, cause, errors } = error as { syscall?: unknown; code?: unknown; cause?: unknown; errors?: unknown };
+  // Every address of a host was tried: the aggregate repeats one address's code, so only its members say how each ended.
+  if (Array.isArray(errors)) return errors.length > 0 && errors.every((member) => neverConnected(member));
+  return syscall === "connect" || syscall === "getaddrinfo" || code === "UND_ERR_CONNECT_TIMEOUT" || neverConnected(cause);
 }
 
 /**
  * The provider failure class of a platform fetch error.
  * @param url - Where the request was going.
  * @param error - What fetch threw.
- * @returns NotSent when every code says the connection was never made, NoAnswer otherwise.
+ * @returns NotSent when the connection was never made, NoAnswer otherwise.
  */
 function classify(url: string, error: unknown): NotSent | NoAnswer {
-  const codes = codesOf(error);
-  return codes.length > 0 && codes.every((code) => NOT_SENT_CODES.has(code)) ? new NotSent(url, error) : new NoAnswer(url, error);
+  return neverConnected(error) ? new NotSent(url, error) : new NoAnswer(url, error);
 }
 
 /**

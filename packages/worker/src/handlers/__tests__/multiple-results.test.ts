@@ -414,7 +414,7 @@ const vendorFailure = (usd = 0): MediaRunFailed =>
 const ourFailure = (): Error => new Error("the connection was terminated");
 /** A passing failure of the payer's own key (a 429). */
 const passingKeyFailure = (): Error =>
-  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller", lasting: false }) });
+  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller" }) });
 
 /** How each cell answers its n-th send (0-based), by cell index. */
 type Script = Record<number, (n: number) => unknown>;

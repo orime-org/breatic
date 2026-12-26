@@ -38,9 +38,9 @@ export type SyncOutcome =
   /** No upstream took the step: left by a child of the release before inner#2177, whose send now answers failed. */
   | { state: "not_accepted"; upstream: string }
   /** The task's deadline passed before or during the send. */
-  | { state: "deadline"; costs: Cost[] }
+  | { state: "deadline" }
   /** The send threw before provider could answer; the sending mark stays for a recovery. */
-  | { state: "unanswered"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts; costs: Cost[] };
+  | { state: "unanswered"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts };
 
 /** What a provider-sync job is handed: the send to make and what the vendor-returned step needs of the task. */
 export interface ProviderSyncJobData {
@@ -142,7 +142,7 @@ async function childOutcome(job: Job, jobId: string): Promise<SyncOutcome | unde
   if (failed === undefined) return undefined;
   // Logged already, by the `failed` listener of the worker that failed it: one whose processor threw, or, for a job that
   // stalled past its limit, the one that took it up next and failed it with that reason (bullmq 5.81.3).
-  return { state: "unanswered", message: `the provider-sync job failed: ${failures[failed] ?? "unknown"}`, costs: [] };
+  return { state: "unanswered", message: `the provider-sync job failed: ${failures[failed] ?? "unknown"}` };
 }
 
 /**
@@ -168,11 +168,11 @@ function thrownFor(
       return new MediaRunFailed(reason, outcome.costs, about.displayName, outcome.message);
     }
     case "not_accepted":
-      return new MediaRunFailed(new NoUpstreamAvailable(about.model, []), [], about.displayName);
+      return new MediaRunFailed(markTold(new NoUpstreamAvailable(about.model, []), "upstream_unavailable"), [], about.displayName);
     case "deadline":
-      return new ProviderDeadlinePassed(about.deadlineAt, Object.assign(new Error("the provider-sync job's send was cut"), { costs: outcome.costs }));
+      return new ProviderDeadlinePassed(about.deadlineAt, new Error("the provider-sync job's send was cut"));
     case "unanswered":
-      return markTold(Object.assign(new Error(outcome.message), { costs: outcome.costs }, outcome.keyFailure ?? {}), outcome.cause);
+      return markTold(Object.assign(new Error(outcome.message), outcome.keyFailure ?? {}), outcome.cause);
   }
 }
 

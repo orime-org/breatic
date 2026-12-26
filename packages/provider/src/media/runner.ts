@@ -149,9 +149,10 @@ export interface MediaRunner {
   ticketFromLegacy(model: string, input: MediaInput, route: Route, options: PlanOptions, legacy: LegacyRows): Promise<MediaAnswer>;
   /**
    * What a ticket cost when its task ends on a throw: the costs it holds and a billing lookup
-   * for every prediction an upstream accepted. Sends nothing; called once, by the caller.
+   * for every prediction an upstream accepted. Sends nothing; called once, by the caller, which says with
+   * `unanswered` that the ticket's send went out and nothing came back: that step's cost is then missing.
    */
-  abandon(ticket: MediaTicket): { costs: Cost[] };
+  abandon(ticket: MediaTicket, unanswered?: boolean): { costs: Cost[] };
 }
 
 /**
@@ -213,7 +214,7 @@ interface Ticket extends TicketOwners {
   steps: Step[];
   /** Costs known outside billing: inline costs of legacy steps. */
   costs: Cost[];
-  /** What a passed-over step's lost answer cost, known before the run finishes. */
+  /** The missing cost of each step whose send got no answer, whether the step ended the run or was passed over. */
   passedOverCosts?: Cost[];
 }
 
@@ -651,6 +652,15 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   };
 
   /**
+   * The cost of a step whose send went out and got no answer: the upstream may have taken it and billed it.
+   * @param ticket - The ticket.
+   * @param kind - The step's kind.
+   * @returns The missing cost.
+   */
+  const lostAnswerCost = (ticket: Ticket, kind: StepKind): Cost =>
+    paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} gave no answer to the ${kind} step that could be read, and may have billed it` });
+
+  /**
    * What every step an upstream accepted on the ticket cost: the cost its answer stated, or a billing lookup for its
    * prediction (the done steps' and the one sent and not yet done). A lookup reads the net of deductions and refunds.
    * @param ticket - The ticket.
@@ -970,8 +980,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         if (failure === null || failure.kind === "no_answer") {
           // The upstream may have taken the step and billed it, so nothing sends it again and its cost is missing. Beside
           // the passed-over costs it is reported whether the step ends the run or, optional, is passed over.
-          const lost = paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} gave no answer to the ${at.step.kind} step that could be read, and may have billed it` });
-          return endStep({ ...ticket, passedOverCosts: [...(ticket.passedOverCosts ?? []), lost] }, at.index, bounds, error as Error);
+          return endStep({ ...ticket, passedOverCosts: [...(ticket.passedOverCosts ?? []), lostAnswerCost(ticket, at.step.kind)] }, at.index, bounds, error as Error);
         }
         if (failure.kind === "aborted") throw cutAtDeadline(bounds) ? new DeadlinePassed(bounds.deadlineAt) : error;
         // On an account's keys a failure of the key or its upstream ends the step: the run never moves to another key.
@@ -1073,9 +1082,11 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       return completed(ticket, at.index, output, bounds, []);
     },
 
-    abandon(raw) {
+    abandon(raw, unanswered = false) {
       const ticket = raw as unknown as Ticket;
-      return { costs: [...ticket.costs, ...(ticket.passedOverCosts ?? []), ...acceptedLookups(ticket)] };
+      const state = unanswered ? ticketState(raw) : undefined;
+      const lost = state?.phase === "send" ? [lostAnswerCost(ticket, state.step)] : [];
+      return { costs: [...ticket.costs, ...(ticket.passedOverCosts ?? []), ...acceptedLookups(ticket), ...lost] };
     },
 
     async recover(raw, bounds) {

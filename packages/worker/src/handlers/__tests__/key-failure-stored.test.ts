@@ -4,8 +4,8 @@
 /**
  * A run that failed on an account's own key (inner#1953), as its task row stores it and as the queue treats it:
  * every lane (a generation, a mini-tool, a reading) stores the key's own code naming the upstream and why. Our key is
- * never tried instead, so a lasting failure settles at once; a passing one is left to the queue's next attempt on the
- * same key for a model run, and settles at once for a reading or a transcription (inner#2072 design 4.13). A key failure is recognised by its `kind` wherever it sits on the cause chain.
+ * never tried instead, and every such failure settles at once (inner#2177). A key failure is recognised by its `kind`
+ * wherever it sits on the cause chain.
  */
 
 import { describe, expect, it } from "vitest";
@@ -37,11 +37,9 @@ const CASES = [
 ] as const;
 
 describe("a key failure settles at once (inner#2177)", () => {
-  it.each(CASES)("%s %j settles at once whether or not it lasts, wrapped or not", (kind, extra) => {
-    for (const lasting of [true, false]) {
-      expect(settlesNow(keyFailure(kind, { ...extra, lasting }))).toBe(true);
-      expect(settlesNow(keyFailure(kind, { ...extra, lasting }, true))).toBe(true);
-    }
+  it.each(CASES)("%s %j settles at once, wrapped or not", (kind, extra) => {
+    expect(settlesNow(keyFailure(kind, extra))).toBe(true);
+    expect(settlesNow(keyFailure(kind, extra, true))).toBe(true);
   });
 });
 
@@ -77,7 +75,7 @@ describe("what a key failure's row holds", () => {
 
   it("names whose key it was, on a lane's own failure and on a failed media run alike", () => {
     const owner = "8b1c0f4e-0000-4000-8000-000000000002";
-    const failure = keyFailure("account_key_failed", { reason: "no_balance", upstream: "reseller", lasting: true }, true);
+    const failure = keyFailure("account_key_failed", { reason: "no_balance", upstream: "reseller" }, true);
     expect(readTaskFailure(storedFailure("understand", failure, { keyOwner: owner }))).toMatchObject({ keyOwner: owner });
     const media = new MediaRunFailed(failure, [], "Seedream 5");
     expect(readTaskFailure(storedFailure("image", media, { keyOwner: owner }))).toEqual({

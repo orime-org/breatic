@@ -217,7 +217,7 @@ describe("a delivery that finds the run already past its send", () => {
   it("sends nothing when the row holds another ticket version than the one it was added for", async () => {
     const { deps } = depsOf({}, { ticket: { ...TICKET, version: 5 } as unknown as MediaTicket });
 
-    await expect(runProviderSync(jobOf(), deps)).resolves.toMatchObject({ state: "unanswered", costs: [] });
+    await expect(runProviderSync(jobOf(), deps)).resolves.toMatchObject({ state: "unanswered" });
 
     expect(deps.runner.send).not.toHaveBeenCalled();
   });
@@ -233,12 +233,12 @@ describe("what goes back to the tasks job", () => {
     expect(h.handOverReturned).not.toHaveBeenCalled();
   });
 
-  it("a failed run as the message its row stores, its costs, the mark cleared", async () => {
+  it("a failed run as the message its row stores and its costs, the mark kept until the failure is recorded (inner#2177)", async () => {
     const { deps, seen } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason: new UpstreamTaskFailed("openrouter", "blocked"), costs: [COST], ...NONE })) });
 
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "failed", message: expect.stringContaining("blocked"), costs: [COST], cause: "upstream_failed" });
 
-    expect(seen.log).toEqual(["mark", "clear"]);
+    expect(seen.log).toEqual(["mark"]);
   });
 
   it("logs a failed run with provider's whole reason, which the message the tasks job reads back no longer carries", async () => {
@@ -273,19 +273,19 @@ describe("what goes back to the tasks job", () => {
 
     const outcome = await runProviderSync(jobOf(), deps);
 
-    const facts = { kind: "account_key_failed", upstream: "openrouter", reason: "no_balance", lasting: true } as const;
+    const facts = { kind: "account_key_failed", upstream: "openrouter", reason: "no_balance" } as const;
     expect(outcome).toEqual({ state: "failed", message: keyFailureStored(facts, { model: "Lyria 3 Pro" }), cause: "account_key", keyFailure: facts, costs: [] });
   });
 
-  it("a deadline that cut the call, with what the cut answer cost", async () => {
-    const cut = new ProviderDeadlinePassed(DATA.deadlineAt, Object.assign(new Error("cut mid-body"), { costs: [{ state: "missing", reason: "cut mid-body" }] }));
+  it("a deadline that cut the call", async () => {
+    const cut = new ProviderDeadlinePassed(DATA.deadlineAt);
     const { deps } = depsOf({ send: vi.fn(async () => { throw cut; }) });
 
-    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "deadline", costs: [{ state: "missing", reason: "cut mid-body" }] });
+    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "deadline" });
   });
 
-  it("a send that threw with its message, costs and key facts, the mark left for recovery", async () => {
-    const lost = new AccountKeyFailure("lyria-3-pro", "upstream_unavailable", { upstream: "openrouter", lasting: false, cause: Object.assign(new Error("reset"), { costs: [{ state: "missing", reason: "reset" }] }) });
+  it("a send that threw with its message and key facts, the mark left for recovery", async () => {
+    const lost = new AccountKeyFailure("lyria-3-pro", "upstream_unavailable", { upstream: "openrouter" });
     const { deps, seen } = depsOf({ send: vi.fn(async () => { throw lost; }) });
 
     const outcome = await runProviderSync(jobOf(), deps);
@@ -293,9 +293,8 @@ describe("what goes back to the tasks job", () => {
     expect(outcome).toEqual({
       state: "unanswered",
       message: lost.message,
-      costs: [{ state: "missing", reason: "reset" }],
       cause: "account_key",
-      keyFailure: { kind: "upstream_unavailable", upstream: "openrouter", lasting: false },
+      keyFailure: { kind: "upstream_unavailable", upstream: "openrouter" },
     });
     expect(seen.sendingAt).not.toBeNull();
   });
@@ -402,12 +401,12 @@ describe("one cell's send in a run asking for several results (inner#2037)", () 
     expect(deps.runner.send).toHaveBeenCalledOnce();
   });
 
-  it("clears the cell's own mark when provider answers the cell failed", async () => {
+  it("keeps the cell's own mark when provider answers the cell failed, until the failure is recorded", async () => {
     const { deps, row, cell } = cellDepsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason: new UpstreamTaskFailed("openrouter", "blocked"), costs: [COST], ...NONE })) });
 
     await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toMatchObject({ state: "failed" });
 
-    expect(cell.log).toEqual(["mark", "clear"]);
+    expect(cell.log).toEqual(["mark"]);
     expect(row.log).toEqual([]);
   });
 

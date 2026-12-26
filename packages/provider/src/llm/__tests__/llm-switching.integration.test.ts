@@ -224,7 +224,7 @@ describe("one call stays on the upstream that first served it", () => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith(fakes.openrouter.url) && posted(fakes.openrouter).length >= 1) {
         refused++;
-        return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }));
+        return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED", syscall: "connect" } }));
       }
       return fetch(input, init);
     });

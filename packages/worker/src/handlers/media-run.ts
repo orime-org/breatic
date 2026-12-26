@@ -385,7 +385,8 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           // The mark of a send that finished the run stays until the caller records the result (design §12.2).
           return doneOf(run, answer);
         case "failed":
-          await unmark();
+          // So does the mark of a send that ended the run failed: a crash before the failure is recorded recovers the
+          // send, which warns that its cost may be paid twice (inner#2177).
           throw new MediaRunFailed(answer.reason, answer.costs, run.displayName);
         case "running":
           await store(run, deps, answer.ticket, storedVersion);

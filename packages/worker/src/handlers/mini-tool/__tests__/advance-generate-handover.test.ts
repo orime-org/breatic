@@ -35,7 +35,7 @@ import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 const h = vi.hoisted(() => ({
-  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), run: vi.fn(), keys: vi.fn(), owner: vi.fn(),
+  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), record: vi.fn(), run: vi.fn(), keys: vi.fn(), owner: vi.fn(),
   inline: vi.fn(), derivedFetch: vi.fn(), aigcFetch: vi.fn(), output: vi.fn(), read: vi.fn(), startFetch: vi.fn(),
 }));
 vi.mock("@breatic/core", async (original) => {
@@ -48,7 +48,7 @@ vi.mock("@breatic/core", async (original) => {
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
-  return { ...actual, endMiniToolModelStep: h.end, appendMiniToolStepDeliveredCosts: h.delivered, recordMiniToolStepResult: h.record,
+  return { ...actual, endMiniToolModelStep: h.end, recordMiniToolStepResult: h.record,
     keysById: h.keys, keyOwnerOf: h.owner,
     startDerivedOutputFetch: h.derivedFetch, startAigcOutputFetch: h.aigcFetch, recordModelStepOutput: h.output,
     upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure, recordInline: h.inline } };
