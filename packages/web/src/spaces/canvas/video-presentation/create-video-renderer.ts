@@ -9,17 +9,23 @@ import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type
 /** One pending platform callback, whose logical handle survives a seek rearm. */
 interface PendingFrame { logical: number; actual: number; callback: VideoFrameRequestCallback }
 /** Frame API ownership and event ordering for the active clock. */
-interface FrameCallbackGuard { dispose: () => void; afterReady: () => void }
+interface FrameCallbackGuard {
+  dispose: () => void;
+  afterReady: () => void;
+  /** The seek identity of the picture being drawn: the one its callback was armed under, else the current one. */
+  epoch: () => number;
+}
 
 /**
- * Cancels and rearms pending callbacks at each seek, rejecting queued old draws.
+ * Rearms pending callbacks at each seek and says which seek a delivered one was armed under. One a seek has overtaken is
+ * still delivered: its picture is on screen, and the clock refuses its old identity as the current frame.
  * @param video - The actual native video used by either renderer.
  * @param callbacks - The current source's frame clock access.
  * @returns Cleanup restoring the element's original API.
  * @throws {never} Platforms without rVFC keep precise Current unavailable.
  */
 function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCallbacks): FrameCallbackGuard {
-  if (typeof video.requestVideoFrameCallback !== 'function') return { dispose: () => {}, afterReady: () => {} };
+  if (typeof video.requestVideoFrameCallback !== 'function') return { dispose: () => {}, afterReady: () => {}, epoch: callbacks.getSeekEpoch };
   const requestDescriptor = Object.getOwnPropertyDescriptor(video, 'requestVideoFrameCallback');
   const cancelDescriptor = Object.getOwnPropertyDescriptor(video, 'cancelVideoFrameCallback');
   const request = video.requestVideoFrameCallback.bind(video);
@@ -27,17 +33,19 @@ function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCa
   const pending = new Map<number, PendingFrame>();
   let live = true;
   let rearmGeneration = 0;
+  let delivering: number | null = null;
   /**
    * Arms one callback with the currently accepted seek identity.
    * @param entry - Logical callback owned by the renderer.
-   * @throws {never} Never.
+   * @throws {never} Its callback handles its own failures.
    */
   function arm(entry: PendingFrame): void {
     const seekEpoch = callbacks.getSeekEpoch();
     entry.actual = request((now, info) => {
-      if (!live || seekEpoch !== callbacks.getSeekEpoch()) return;
+      if (!live) return;
       pending.delete(entry.logical);
-      entry.callback(now, info);
+      delivering = seekEpoch;
+      try { entry.callback(now, info); } finally { delivering = null; }
     });
   }
   video.requestVideoFrameCallback = (callback) => {
@@ -65,6 +73,7 @@ function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCa
   }
   video.addEventListener('seeking', rearm);
   return {
+    epoch: () => delivering ?? callbacks.getSeekEpoch(),
     afterReady: () => {
       // Native event dispatch may perform a microtask checkpoint between
       // listeners. The clock must invalidate before this listener rearms.
@@ -116,7 +125,7 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
   function frame(_now: DOMHighResTimeStamp, info: VideoFrameCallbackMetadata): void {
     if (!live) return;
     ready();
-    callbacks.frame(info.mediaTime, callbacks.getSeekEpoch());
+    callbacks.frame(info.mediaTime, restoreFrameCallbacks.epoch());
     frameHandle = video.requestVideoFrameCallback(frame);
   }
   /**
@@ -355,11 +364,10 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     instance.initVideoTexture = (): void => initializing(initializeVideoTexture);
     instance.drawFrame = (now: number, info: unknown): void => {
       if (!live || suspended || !settled) return;
-      const seekEpoch = callbacks.getSeekEpoch();
+      const seekEpoch = restoreFrameCallbacks.epoch();
       try { draw(now, info); }
       catch { if (live) callbacks.error('media-render-failed'); return; }
-      if (!live || suspended || seekEpoch !== callbacks.getSeekEpoch()) return;
-      if (!canvas) return;
+      if (!live || suspended || !canvas) return;
       if (!bound) { bound = true; callbacks.ready(video, canvas); restoreFrameCallbacks.afterReady(); }
       if (typeof info === 'object' && info !== null && 'mediaTime' in info && typeof info.mediaTime === 'number') callbacks.frame(info.mediaTime, seekEpoch);
     };
@@ -419,8 +427,17 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   function used(): void { touchAlphaPoolEntry(entry); }
   video.addEventListener('play', used);
   video.addEventListener('seeking', used);
+  /**
+   * Draws the picture on screen again; the browser clears the buffer once it has shown it.
+   * @throws {never} Draw failures are reported through callbacks.
+   */
+  function repaint(): void {
+    if (!live || suspended || !settled || !player) return;
+    player.cancelRequestAnimation();
+    player.drawFrame(0, null);
+  }
   joinAlphaPool(entry);
-  return { dispose };
+  return { dispose, repaint };
 }
 
 /**

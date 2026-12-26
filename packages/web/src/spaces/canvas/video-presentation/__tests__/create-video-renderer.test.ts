@@ -189,3 +189,69 @@ describe('WebGL contexts of alpha renderers', () => {
     for (const resource of made) resource.dispose();
   });
 });
+
+/** The platform's frame callbacks: what is asked for, delivered by hand. */
+function installFrameCallbacks(): { deliver: (mediaTime: number) => void; restore: () => void } {
+  let next = 0;
+  const waiting = new Map<number, VideoFrameRequestCallback>();
+  const proto = HTMLVideoElement.prototype;
+  Object.assign(proto, {
+    requestVideoFrameCallback: (callback: VideoFrameRequestCallback) => { waiting.set(++next, callback); return next; },
+    cancelVideoFrameCallback: (handle: number) => { waiting.delete(handle); },
+  });
+  return {
+    deliver: (mediaTime) => {
+      const due = [...waiting.values()];
+      waiting.clear();
+      for (const callback of due) callback(0, { mediaTime } as VideoFrameCallbackMetadata);
+    },
+    restore: () => {
+      Reflect.deleteProperty(proto, 'requestVideoFrameCallback');
+      Reflect.deleteProperty(proto, 'cancelVideoFrameCallback');
+    },
+  };
+}
+
+// inner#1615: a frame drawn after the next seek began is still the picture on screen, so whoever paints over it is told;
+// it carries the seek it was asked for under, and the clock refuses it as the current frame.
+describe('frames drawn across a seek', () => {
+  let frames: ReturnType<typeof installFrameCallbacks>;
+  let seekEpoch = 0;
+  beforeEach(() => { frames = installFrameCallbacks(); seekEpoch = 0; callbacks = { ...callbacks, getSeekEpoch: () => seekEpoch }; });
+  afterEach(() => frames.restore());
+
+  it('reports a native frame asked for before the seek with the seek it was asked for under', () => {
+    const resource = createVideoRenderer(host, nativeSource, callbacks);
+    seekEpoch = 1;
+    frames.deliver(0.25);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.25, 0);
+    frames.deliver(0.5);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.5, 1);
+    resource.dispose();
+  });
+
+  it('draws and reports a transparent frame asked for before the seek', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    await settle();
+    player.video.requestVideoFrameCallback((now, info) => player.drawFrame(now, info));
+    seekEpoch = 1;
+    frames.deliver(0.25);
+    expect(player.draws).toBe(1);
+    expect(callbacks.ready).toHaveBeenCalledWith(player.video, player.canvas);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.25, 0);
+    resource.dispose();
+  });
+
+  it('puts a transparent picture back into its cleared buffer without reporting a new frame', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    await settle();
+    const canceled = vi.spyOn(player, 'cancelRequestAnimation');
+    resource.repaint?.();
+    expect(canceled).toHaveBeenCalledTimes(1);
+    expect(player.draws).toBe(1);
+    expect(callbacks.frame).not.toHaveBeenCalled();
+    resource.dispose();
+    resource.repaint?.();
+    expect(player.draws).toBe(1);
+  });
+});

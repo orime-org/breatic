@@ -24,7 +24,7 @@ function attached(frame: PresentedMediaFrame | null, seekEpoch = 3): MediaPlayer
   const element = document.createElement('video');
   return { status: 'ready', error: null, binding: { sourceKey: 'key-a', sourceEpoch: 2, element, surface: element, container: document.createElement('div'),
     original: { width: 640, height: 360, duration: 6 }, getSeekEpoch: () => seekEpoch, getPresentedFrame: () => frame,
-    seek: () => undefined, play: () => Promise.resolve(), pause: () => undefined } };
+    seek: () => undefined, play: () => Promise.resolve(), pause: () => undefined, onDrawn: () => () => undefined, repaint: () => false } };
 }
 
 /**

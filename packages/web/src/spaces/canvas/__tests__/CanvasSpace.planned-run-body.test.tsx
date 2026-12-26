@@ -100,7 +100,7 @@ function present(status: 'loading' | 'ready', nodes: readonly { id: string; url:
   const facts: BindingModule.CanvasVideoBindings = {
     bindings: new Map(nodes.map(({ id, url }) => {
       const element = document.createElement('video');
-      const binding = { sourceKey: `registered-${id}`, sourceEpoch: 1, element, surface: element, container: document.createElement('div'), original: { width: MEDIA.width, height: MEDIA.height, duration: MEDIA.duration }, getSeekEpoch: () => 0, getPresentedFrame: () => null, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
+      const binding = { sourceKey: `registered-${id}`, sourceEpoch: 1, element, surface: element, container: document.createElement('div'), original: { width: MEDIA.width, height: MEDIA.height, duration: MEDIA.duration }, getSeekEpoch: () => 0, getPresentedFrame: () => null, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onDrawn: () => () => undefined, repaint: () => false };
       return [id, { binding, status, error: null, sourceBinding: { assetId: '72000000-0000-4000-8000-000000000001', contentHash: 'a'.repeat(64), canonicalURL: url, kind: 'video', mediaInfo: MEDIA } }];
     })) as BindingModule.CanvasVideoBindings['bindings'],
     presentations: new Map(nodes.slice(0, 1).map(({ id, url, letter }) => [id, { status, grid: status === 'ready' ? GRID : null, presentedTime: 0, sourceURL: url, sourceEpoch: 1, seekEpoch: 0, presentationRef: { source: ref(letter) } }])),

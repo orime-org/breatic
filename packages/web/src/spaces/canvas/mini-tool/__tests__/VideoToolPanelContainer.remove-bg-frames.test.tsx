@@ -194,7 +194,7 @@ describe('the playback strip follows the source while it plays (FM5)', () => {
     let mediaTime = 1;
     const getPresentedFrame = (): ReturnType<MediaSurfaceBinding['getPresentedFrame']> => ({ sourceKey: 'source', sourceEpoch: 1, seekEpoch: 0, mediaTime, surface: element });
     const binding = { sourceKey: 'source', sourceEpoch: 1, element, surface: element, container: document.createElement('div'), original: { width: 960, height: 540, duration: 5 },
-      getSeekEpoch: () => 0, getPresentedFrame, seek: vi.fn(), play: vi.fn(), pause: vi.fn() } satisfies MediaSurfaceBinding;
+      getSeekEpoch: () => 0, getPresentedFrame, seek: vi.fn(), play: vi.fn(), pause: vi.fn(), onDrawn: () => () => undefined, repaint: () => false } satisfies MediaSurfaceBinding;
     mount('video.remove-bg', { ...facts(true), getPresentedFrame }, {}, binding);
     expect(screen.getByTestId('video-playback-head').style.left).toBe('20%');
     paused = false;

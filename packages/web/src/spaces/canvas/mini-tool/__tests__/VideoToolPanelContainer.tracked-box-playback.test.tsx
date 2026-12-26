@@ -114,7 +114,7 @@ async function mount(clock: { mediaTime: number }): Promise<{ element: HTMLVideo
   Object.defineProperty(element, 'paused', { configurable: true, get: () => paused });
   const presented = (): { sourceKey: string; sourceEpoch: number; seekEpoch: number; mediaTime: number; surface: HTMLCanvasElement } => ({ sourceKey: 'canonical-key', sourceEpoch: 1, seekEpoch: 3, mediaTime: clock.mediaTime, surface });
   const binding: MediaSurfaceBinding = { sourceKey: 'canonical-key', sourceEpoch: 1, element, surface, container: target, original: { width: 160, height: 240, duration: 10 },
-    getSeekEpoch: () => 3, getPresentedFrame: presented, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
+    getSeekEpoch: () => 3, getPresentedFrame: presented, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onDrawn: () => () => undefined, repaint: () => false };
   const presentation = { grid, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 3, presentedTime: clock.mediaTime, getPresentedFrame: presented, presentationRef: selected } as VideoToolPresentation;
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   const proposed: object = { overlayTarget: target, nodes: [node] };
