@@ -119,23 +119,29 @@ const ConfirmContent = React.memo(function ConfirmContent({
       <DialogHeader hideClose={charging}>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <DialogBody>
+      <DialogBody className='gap-4 [word-break:auto-phrase] [&:lang(ko)]:break-keep'>
         {options}
         <DialogDescription asChild>
           <div className='flex flex-col gap-4 text-sm'>{children}</div>
         </DialogDescription>
-        {consents.map(({ name, text }) => (
-          <label key={name} className='flex items-start gap-2 text-sm'>
-            <Checkbox
-              data-testid={`membership-consent-${name}`}
-              checked={ticked.includes(name)}
-              onCheckedChange={(next) => {
-                setTicked((names) => (next === true ? [...names, name] : names.filter((other) => other !== name)));
-              }}
-            />
-            <span>{withEmphasis(text)}</span>
-          </label>
-        ))}
+        {consents.length === 0 ? null : (
+          <div className='flex flex-col gap-3'>
+            {consents.map(({ name, text }) => (
+              <label key={name} className='flex items-start gap-2 text-sm'>
+                <Checkbox
+                  data-testid={`membership-consent-${name}`}
+                  checked={ticked.includes(name)}
+                  // What is being paid for stays what was agreed to.
+                  disabled={working}
+                  onCheckedChange={(next) => {
+                    setTicked((names) => (next === true ? [...names, name] : names.filter((other) => other !== name)));
+                  }}
+                />
+                <span className={working ? 'opacity-50' : undefined}>{withEmphasis(text)}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </DialogBody>
       <DialogFooter>
         <Button variant='outline' disabled={charging} onClick={cancel}>

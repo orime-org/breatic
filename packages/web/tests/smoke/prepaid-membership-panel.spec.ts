@@ -270,9 +270,10 @@ test('upgrading a prepaid term waits for consent and sends the change with its r
   await panel.getByTestId('membership-choose-team').click();
   const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.upgradeTitle', { tier: zh('membership.tier.team') }) });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(
-    zh('membership.prepaidDialog.upgradeAmountMonth', { amount: await zhMoney(page, TEAM_QUOTE.amountCents) }),
+  await expect(dialog.getByTestId('membership-quote')).toContainText(
+    zh('membership.prepaidDialog.taxIncluded', { amount: await zhMoney(page, TEAM_QUOTE.amountCents) }),
   );
+  await expect(dialog).toContainText(zh('membership.prepaidDialog.upgradeNoteMonth'));
 
   const pay = dialog.getByTestId('membership-pay');
   await expect(pay).toBeDisabled();

@@ -8,6 +8,7 @@ import {
   getLocale,
   type BillingPeriod,
   type MembershipOffer,
+  type MembershipTier,
   type SubscribableMembershipTier,
   type TierPrice,
 } from '@breatic/shared';
@@ -15,6 +16,7 @@ import {
 import { Button } from '@web/components/ui/button';
 import { addBillingPeriod, yearSavingPercent } from '@web/features/membership/format';
 import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
+import { PurchaseFact, PurchaseFacts } from '@web/features/membership/PurchaseFacts';
 import type { PurchaseConfirmation } from '@web/data/api/subscription';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -36,8 +38,10 @@ interface PrepaidConfirmDialogProps {
   prices: Readonly<Record<BillingPeriod, TierPrice | null>> | null;
   /** When the running term ends, ISO 8601, or null where none runs. */
   currentPeriodEnd: string | null;
-  /** The period the running term was bought over, which an upgrade is prorated on. */
-  heldPeriod: BillingPeriod | null;
+  /** The running term, whose period an upgrade is prorated on, or null where none runs. */
+  held: { readonly tier: MembershipTier; readonly period: BillingPeriod } | null;
+  /** Whether the prices include tax. */
+  taxIncluded: boolean;
   /** What the upgrade costs now, or null when no quote could be read. */
   quote: { readonly amountCents: number; readonly currency: string } | null;
   /** Whether the purchase is on its way to the cashier page. */
@@ -51,14 +55,15 @@ interface PrepaidConfirmDialogProps {
 /**
  * The step between pressing renew, upgrade or a first purchase of a prepaid
  * term and the cashier page (inner#2158 §13, the demo's renew and upgrade
- * dialogs). It states when the term will end, and for a renewal or first
- * purchase that nothing renews it; what is agreed to is that the term starts
- * at once and is not refunded once it has.
+ * dialogs). It states what is bought, what it costs and when the term will
+ * end, and for a renewal or first purchase that nothing renews it; what is
+ * agreed to is that the term starts at once and is not refunded once it has.
  * @param props - The purchase and what it is priced and dated from.
  * @param props.purchase - The purchase, or null when closed.
  * @param props.prices - The bought tier's price over each period.
  * @param props.currentPeriodEnd - When the running term ends, or null.
- * @param props.heldPeriod - The period the running term was bought over.
+ * @param props.held - The running term, or null.
+ * @param props.taxIncluded - Whether the prices include tax.
  * @param props.quote - What the upgrade costs now, or null.
  * @param props.working - Whether the purchase is on its way.
  * @param props.onConfirm - Start paying for the offer, with the consent the buyer ticked.
@@ -69,7 +74,8 @@ export function PrepaidConfirmDialog({
   purchase,
   prices,
   currentPeriodEnd,
-  heldPeriod,
+  held,
+  taxIncluded,
   quote,
   working,
   onConfirm,
@@ -89,7 +95,7 @@ export function PrepaidConfirmDialog({
   const upgrading = purchase?.kind === 'upgrade';
   const saving = prices === null ? null : yearSavingPercent(prices);
   // An upgrade keeps the term's period; renewing and buying take the one picked here.
-  const offerPeriod = upgrading ? (heldPeriod ?? period) : period;
+  const offerPeriod = upgrading ? (held?.period ?? period) : period;
   const confirm = React.useCallback(() => {
     if (purchase !== null) onConfirm({ tier: purchase.tier, period: offerPeriod }, { consented: true });
   }, [purchase, offerPeriod, onConfirm]);
@@ -101,37 +107,43 @@ export function PrepaidConfirmDialog({
    */
   const day = (at: Date): string => at.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
 
+  /**
+   * An amount as the panel writes one, or a dash where none could be read.
+   * @param price - The amount as text, or null.
+   * @returns It, saying so where tax is in it.
+   */
+  const stated = (price: string | null): string => {
+    if (price === null) return '—';
+    return taxIncluded ? t('membership.prepaidDialog.taxIncluded', { amount: price }) : price;
+  };
+
   let title = '';
-  // Each line, and whether it is a fact about this purchase (drawn at the
-  // body's strength) or a standing note (left at the description's).
-  let lines: Array<{ text: string; fact: boolean }> = [];
+  let facts: Array<[string, string]> = [];
+  const notes: string[] = [];
   let amount: string | null = null;
   if (purchase !== null) {
     const tierName = t(`membership.tier.${purchase.tier}`);
+    const membership = t('membership.confirm.membership');
+    const endsOn = t('membership.prepaidDialog.endsOn');
     if (upgrading) {
-      const yearly = heldPeriod === 'year';
       amount = quote === null ? null : formatPrice(quote.amountCents, quote.currency, locale);
       title = t('membership.prepaidDialog.upgradeTitle', { tier: tierName });
-      let difference: string;
-      if (amount === null) {
-        difference = t(yearly ? 'membership.prepaidDialog.upgradeUnquotedYear' : 'membership.prepaidDialog.upgradeUnquotedMonth');
-      } else {
-        difference = t(yearly ? 'membership.prepaidDialog.upgradeAmountYear' : 'membership.prepaidDialog.upgradeAmountMonth', { amount });
-      }
-      lines = [
-        { text: t('membership.prepaidDialog.upgradeLine', { date: currentPeriodEnd === null ? '' : day(new Date(currentPeriodEnd)) }), fact: true },
-        { text: difference, fact: true },
-      ];
+      const from = held === null ? tierName : t('membership.confirm.change', { from: t(`membership.tier.${held.tier}`), to: tierName });
+      const ends = currentPeriodEnd === null ? '—' : t('membership.prepaidDialog.unchanged', { date: day(new Date(currentPeriodEnd)) });
+      facts = [[membership, from], [t('membership.prepaidDialog.difference'), stated(amount)], [endsOn, ends]];
+      notes.push(t(held?.period === 'year' ? 'membership.prepaidDialog.upgradeNoteYear' : 'membership.prepaidDialog.upgradeNoteMonth'));
     } else {
-      const renewing = purchase.kind === 'renew' && currentPeriodEnd !== null;
-      const ends = day(addBillingPeriod(renewing ? new Date(currentPeriodEnd) : new Date(), period));
+      const extended = purchase.kind === 'renew' ? currentPeriodEnd : null;
       const price = prices?.[period] ?? null;
       amount = price === null ? null : formatPrice(price.priceCents, price.currency, locale);
       title = t(purchase.kind === 'renew' ? 'membership.prepaidDialog.renewTitle' : 'membership.prepaidDialog.buyTitle', { tier: tierName });
-      lines = [
-        { text: t(renewing ? 'membership.prepaidDialog.renewLine' : 'membership.prepaidDialog.buyLine', { date: ends }), fact: true },
-        { text: t('membership.prepaidDialog.noAutoCharge'), fact: false },
+      facts = [
+        [membership, t('membership.tierWithPeriod', { tier: tierName, period: t(`membership.prepaidDialog.${period}`) })],
+        [t('membership.confirm.price'), stated(amount)],
+        [endsOn, day(addBillingPeriod(extended === null ? new Date() : new Date(extended), period))],
       ];
+      if (extended !== null) notes.push(t('membership.prepaidDialog.renewNote'));
+      notes.push(t('membership.prepaidDialog.noAutoCharge'));
     }
   }
 
@@ -152,6 +164,7 @@ export function PrepaidConfirmDialog({
                 type='button'
                 variant='outline'
                 aria-pressed={option === period}
+                disabled={working}
                 // Chosen one step above hover, as the panel's period switch
                 // marks it, so hovering the other option cannot make it
                 // look chosen too.
@@ -178,10 +191,11 @@ export function PrepaidConfirmDialog({
       onConfirm={confirm}
       onOpenChange={onOpenChange}
     >
-      <div className='flex flex-col gap-1'>
-        {lines.map((line) => (
-          <span key={line.text} className={line.fact ? 'text-foreground-secondary' : undefined}>{line.text}</span>
-        ))}
+      <PurchaseFacts>
+        {facts.map(([name, value]) => <PurchaseFact key={name} name={name} value={value} />)}
+      </PurchaseFacts>
+      <div className='flex flex-col gap-1 text-foreground-secondary'>
+        {notes.map((note) => <p key={note}>{note}</p>)}
       </div>
     </MembershipConfirmDialog>
   );

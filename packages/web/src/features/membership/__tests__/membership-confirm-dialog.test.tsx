@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { setLocale } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionQuote, SubscriptionSummary } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
@@ -351,6 +351,18 @@ describe('a plan change', () => {
       line,
       ['今天扣款', due],
     ]);
+    const today = screen.getByText('今天扣款');
+    expect(today.parentElement).toHaveClass('border-t', 'border-border', 'text-base');
+    expect(screen.getByText('之后每月').parentElement).not.toHaveClass('text-base');
+  });
+
+  it('sets off what is charged today, with no line above it where nothing is summed', async () => {
+    api.quoteSubscription.mockResolvedValue(CHANGE);
+    await press(answer(), 'team');
+
+    await screen.findByTestId('membership-quote');
+    expect(screen.getByText('今天扣款').parentElement).toHaveClass('text-base');
+    expect(screen.getByText('今天扣款').parentElement).not.toHaveClass('border-t');
   });
 
   it('says where the amount went when the balance leaves less than the smallest charge', async () => {
@@ -377,6 +389,11 @@ describe('a plan change', () => {
     await user.click(screen.getByTestId('membership-pay'));
 
     expect(screen.getByRole('button', { name: '取消' })).toBeDisabled();
+    for (const box of screen.getAllByRole('checkbox')) {
+      expect(box).toBeDisabled();
+      await user.click(box);
+      expect(box).toBeChecked();
+    }
     const dialog = within(screen.getByRole('dialog', { name: '升级到团队版' }));
     expect(dialog.queryByRole('button', { name: 'Close' })).toBeNull();
     await user.keyboard('{Escape}');
@@ -385,6 +402,7 @@ describe('a plan change', () => {
     refuse(new ApiException({ status: 422, message: 'no', fromServer: true, idempotencyStatus: 'done' }));
     await waitFor(() => expect(screen.getByRole('button', { name: '取消' })).toBeEnabled());
     expect(dialog.getByRole('button', { name: 'Close' })).toBeEnabled();
+    for (const box of screen.getAllByRole('checkbox')) expect(box).toBeEnabled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
   });
@@ -500,6 +518,27 @@ describe('a quote that is missing or no longer holds', () => {
     expect(await screen.findByTestId('membership-quote-loading')).toBeTruthy();
     expect(screen.getByTestId('membership-pay')).toBeDisabled();
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it.each([
+    ['a first purchase', FIRST_TIME, 'pro', 3],
+    ['a change', answer(), 'team', 5],
+  ] as const)('waits in the shape of what %s will state', async (_case, value, tier, facts) => {
+    api.quoteSubscription.mockReturnValue(new Promise(() => {}));
+    await press(value, tier);
+
+    const waiting = within(await screen.findByTestId('membership-quote-loading'));
+    expect(waiting.getAllByTestId('quote-row-skeleton')).toHaveLength(facts);
+    expect(waiting.getAllByTestId('quote-consent-skeleton')).toHaveLength(2);
+  });
+
+  it('says a failure in the error colour, beside a retry in the ink of every other button', async () => {
+    api.quoteSubscription.mockRejectedValue(new Error('down'));
+    await press(answer(), 'team');
+
+    const failed = await screen.findByTestId('membership-quote-failed');
+    expect(within(failed).getByText('没能算出今天要扣多少，请重试。')).toHaveClass('text-status-error');
+    expect(within(failed).getByRole('button', { name: '重试' })).toHaveClass('text-foreground');
   });
 
   it('says the amount could not be worked out, and asks again on retry', async () => {
@@ -874,6 +913,18 @@ describe('the refund rule beside the prices', () => {
 });
 
 describe('every language', () => {
+  it('breaks a line between words and phrases', async () => {
+    api.quoteSubscription.mockResolvedValue(START);
+    await press(FIRST_TIME, 'pro', 'month');
+    const body = (await screen.findByTestId('membership-consent-start')).closest('.py-3');
+    expect(body).toHaveClass('[word-break:auto-phrase]', '[&:lang(ko)]:break-keep');
+  });
+
+  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('names the next charge one way in the panel and the dialog in %s', (locale) => {
+    setLocale(locale);
+    expect(t('membership.nextCharge', { date: '' }).trim()).toBe(t('membership.confirm.nextCharge'));
+  });
+
   it.each(['en', 'zh-TW', 'ja', 'ko'])('has its own words in %s', async (locale) => {
     setLocale(locale);
     api.quoteSubscription.mockResolvedValue({ ...CHANGE, resumesRenewal: true, dueNow: { totalCents: 20206, taxCents: 1497, dueCents: 15206, belowMinimum: false } });

@@ -229,7 +229,7 @@ describe('MembershipPanel', () => {
   });
 
   it('显示档位和账号级的两项额度', async () => {
-    // 档位名下面那行现在讲订阅（下次扣费 / 期末结束 / 有款项没付成），
+    // 档位名下面那行现在讲订阅（下次扣款 / 期末结束 / 有款项没付成），
     // 不再是一个静态价格 —— 价格在对比表里，那行要说的是这个人的钱现在
     // 是什么情况。没有订阅的账号那行整个不出现。
     membershipMock.mockResolvedValue(answer());
@@ -668,7 +668,7 @@ describe('MembershipPanel', () => {
     );
   });
 
-  it('正常订阅显示下次扣费日期和取消入口', async () => {
+  it('正常订阅显示下次扣款日期和取消入口', async () => {
     membershipMock.mockResolvedValue(answer({ subscription: subscription() }));
     setup();
 
@@ -681,7 +681,7 @@ describe('MembershipPanel', () => {
   });
 
   it('已预约取消时说的是结束、给的是恢复', async () => {
-    // 那天不会再扣钱，写「下次扣费」就是在说一笔不会发生的付款。
+    // 那天不会再扣钱，写「下次扣款」就是在说一笔不会发生的付款。
     membershipMock.mockResolvedValue(
       answer({
         subscription: subscription({ state: 'cancelling', cancelAtPeriodEnd: true }),
@@ -746,7 +746,7 @@ describe('MembershipPanel', () => {
 
   it('扣款失败重试期间给说明和一个能自己付掉的入口', async () => {
     // 保住档位的另一半：那两周里他必须知道发生了什么，并且有一个自己把钱
-    // 付掉的动作。这一格没有「下次扣费」，因为这个月的还没收上来。
+    // 付掉的动作。这一格没有「下次扣款」，因为这个月的还没收上来。
     membershipMock.mockResolvedValue(
       answer({
         subscription: subscription({

@@ -466,7 +466,8 @@ export function MembershipContent({
                 purchase={confirming}
                 prices={confirmingPrices}
                 currentPeriodEnd={prepaidHeld?.currentPeriodEnd ?? null}
-                heldPeriod={heldPeriod}
+                held={heldPlan}
+                taxIncluded={taxIncluded === true}
                 quote={confirming === null || confirming.kind !== 'upgrade' ? null : (upgradeQuotes?.[confirming.tier] ?? null)}
                 working={pending?.kind === 'choose'}
                 onConfirm={choose}

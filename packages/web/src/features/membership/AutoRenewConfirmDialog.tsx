@@ -18,6 +18,7 @@ import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { quoteSubscription, type PurchaseConfirmation } from '@web/data/api/subscription';
 import { MembershipConfirmDialog } from '@web/features/membership/MembershipConfirmDialog';
+import { PurchaseFact, PurchaseFacts } from '@web/features/membership/PurchaseFacts';
 import { isRefusal, MEMBERSHIP_QUERY_ROOT, rereadMembership } from '@web/features/membership/membership-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
@@ -144,16 +145,12 @@ export function AutoRenewConfirmDialog({
   } else if (failed) {
     body = (
       <div className='flex items-center justify-between gap-3 rounded-content-sm border border-border p-3' data-testid='membership-quote-failed'>
-        <span className='text-foreground-secondary'>{serverMessage(refusal, t('membership.confirm.quoteFailed'))}</span>
-        <Button type='button' variant='outline' size='sm' onClick={retry}>{t('membership.confirm.retry')}</Button>
+        <span className='text-status-error'>{serverMessage(refusal, t('membership.confirm.quoteFailed'))}</span>
+        <Button type='button' variant='outline' size='sm' className='text-foreground' onClick={retry}>{t('membership.confirm.retry')}</Button>
       </div>
     );
   } else {
-    body = (
-      <div className='flex flex-col gap-2' data-testid='membership-quote-loading'>
-        {['tier', 'today', 'then', 'next'].map((row) => <Skeleton key={row} className='h-5' />)}
-      </div>
-    );
+    body = <QuoteLoading facts={held === null ? FIRST_PURCHASE_FACTS : CHANGE_FACTS} />;
   }
 
   return (
@@ -170,6 +167,66 @@ export function AutoRenewConfirmDialog({
     >
       {body}
     </MembershipConfirmDialog>
+  );
+}
+
+/** The usual facts of a first purchase, as the widths their names and values take. */
+const FIRST_PURCHASE_FACTS: ReadonlyArray<readonly [string, string]> = [['w-8', 'w-28'], ['w-8', 'w-24'], ['w-14', 'w-24']];
+
+/** The usual facts of a change. */
+const CHANGE_FACTS: ReadonlyArray<readonly [string, string]> = [['w-8', 'w-48'], ['w-14', 'w-16'], ['w-14', 'w-14'], ['w-14', 'w-24'], ['w-14', 'w-24']];
+
+/** The usual lines of the two sentences to agree to. */
+const CONSENT_LINES: ReadonlyArray<readonly string[]> = [['w-full', 'w-1/3'], ['w-full', 'w-full', 'w-2/5']];
+
+/**
+ * The quote before it arrives, in the shape it will take, so the dialog keeps
+ * its height and its buttons their place.
+ * @param props - What is on its way.
+ * @param props.facts - The widths of each fact's name and value.
+ * @returns The placeholder.
+ */
+const QuoteLoading = React.memo(function QuoteLoading({ facts }: { facts: ReadonlyArray<readonly [string, string]> }): React.JSX.Element {
+  return (
+    <div className='flex flex-col gap-4' data-testid='membership-quote-loading'>
+      <div className='flex flex-col gap-2'>
+        {facts.map(([name, value], row) => (
+          <div key={row} className='flex h-lh items-center justify-between' data-testid='quote-row-skeleton'>
+            <Skeleton className={`h-3.5 ${name}`} />
+            <Skeleton className={`h-3.5 ${value}`} />
+          </div>
+        ))}
+      </div>
+      <SkeletonLine width='w-4/5' />
+      <div className='flex flex-col gap-1'>
+        <SkeletonLine width='w-14' />
+        <SkeletonLine width='w-4/5' />
+      </div>
+      <div className='flex flex-col gap-3'>
+        {CONSENT_LINES.map((lines, sentence) => (
+          <div key={sentence} className='flex items-start gap-2' data-testid='quote-consent-skeleton'>
+            <Skeleton className='size-4 shrink-0 rounded-chrome-sm' />
+            <div className='flex-1'>
+              {lines.map((width, line) => <SkeletonLine key={line} width={width} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+});
+
+/**
+ * One line of text before it arrives.
+ * @param props - The line.
+ * @param props.width - How far it runs, as a width class.
+ * @returns The placeholder.
+ */
+function SkeletonLine({ width }: { width: string }): React.JSX.Element {
+  return (
+    <div className='flex h-lh items-center'>
+      <Skeleton className={`h-3.5 ${width}`} />
+    </div>
   );
 }
 
@@ -239,6 +296,8 @@ function QuoteFacts({
 
   const everyPeriod = t(`membership.priceSuffix.${period}`, { amount: money(quote.renewal.priceCents) });
   const membership = held === null ? named(offer) : t('membership.confirm.change', { from: named(held), to: named(offer) });
+  const dueToday = t('membership.confirm.dueToday');
+  const summed = quote.kind === 'change' && quote.dueNow.dueCents !== quote.dueNow.totalCents;
   const rows: Array<[string, string]> = [[t('membership.confirm.membership'), membership]];
   const notes: string[] = [];
   if (quote.kind === 'start') {
@@ -259,19 +318,18 @@ function QuoteFacts({
     const { totalCents, taxCents, dueCents, belowMinimum } = quote.dueNow;
     const charged = chargedToday(quote.dueNow);
     const tax: [string, string] = [t('membership.confirm.tax'), money(taxCents)];
-    const adjusted = dueCents !== totalCents;
-    if (adjusted) {
+    if (summed) {
       rows.push(
         [t('membership.confirm.difference'), money(totalCents)],
         tax,
         [t(dueCents < totalCents ? 'membership.confirm.balanceUsed' : 'membership.confirm.carriedOver'), money(dueCents - totalCents)],
       );
     }
-    rows.push([t('membership.confirm.dueToday'), money(charged)]);
+    rows.push([dueToday, money(charged)]);
     if (belowMinimum) {
       rows.push([t('membership.confirm.nextBill'), money(dueCents)]);
       notes.push(t('membership.confirm.belowMinimumNote', { amount: money(dueCents) }));
-    } else if (!adjusted) {
+    } else if (!summed) {
       rows.push(tax);
     }
     rows.push([t(`membership.confirm.then.${period}`), everyPeriod]);
@@ -286,14 +344,11 @@ function QuoteFacts({
 
   return (
     <>
-      <dl className='grid grid-cols-[auto_1fr] gap-x-6 gap-y-2' data-testid='membership-quote'>
+      <PurchaseFacts>
         {rows.map(([name, value]) => (
-          <React.Fragment key={name}>
-            <dt className='text-muted-foreground'>{name}</dt>
-            <dd className='text-right font-semibold text-foreground'>{value}</dd>
-          </React.Fragment>
+          <PurchaseFact key={name} name={name} value={value} dueToday={name === dueToday} summed={summed && name === dueToday} />
         ))}
-      </dl>
+      </PurchaseFacts>
       <div className='flex flex-col gap-1 text-foreground-secondary'>
         {notes.map((note) => <p key={note}>{note}</p>)}
       </div>
