@@ -712,14 +712,15 @@ describe('a quote that is missing or no longer holds', () => {
   it.each([
     ['a billing service that gave no answer', { status: 503, message: '购买和会员服务暂时不可用，请稍后再试。', reason: 'billing_unavailable' }, '无法确认刚才的操作是否完成，请查看结果。'],
     ['a failure while it was stored', { status: 500, message: 'Internal server error' }, '无法确认刚才的操作是否完成，请查看结果。'],
-    ['a change that went through and shows later', { status: 503, message: '更改已完成，您的会员很快就会显示这项更改。', reason: 'product_unavailable' }, '更改已完成，您的会员很快就会显示这项更改。'],
-  ])('closes, says what is known after %s, and reads the account again', async (_name, failure, said) => {
+    ['a change that went through and shows later', { status: 503, message: '更改已完成，您的会员很快就会显示这项更改。', reason: 'change_went_through' }, '更改已完成，您的会员很快就会显示这项更改。', 'success' as const],
+  ])('closes, says what is known after %s, and reads the account again', async (_name, failure, said, tone: 'error' | 'success' = 'error') => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     api.changeSubscriptionPlan.mockRejectedValue(new ApiException({ ...failure, fromServer: true, idempotencyStatus: 'done' }));
     await agreeAndPay(await press(answer(), 'team'));
 
     await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
-    expect(vi.mocked(toast.error).mock.calls).toEqual([[said]]);
+    const told = (['error', 'success', 'info', 'warning'] as const).flatMap((type) => vi.mocked(toast[type]).mock.calls.map(([text]) => [type, text]));
+    expect(told).toEqual([[tone, said]]);
     await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
     expect(api.quoteSubscription).toHaveBeenCalledTimes(1);
   });

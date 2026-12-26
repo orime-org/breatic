@@ -29,8 +29,8 @@ import { storableText } from "@core/util/storable-text.js";
 
 /**
  * The `error.reason` of a 503 the billing service answers when it is up but
- * the product could not take its call back (a grant or a subscription fact a
- * user is waiting on, §5.5). The product passes it to the browser unchanged,
+ * the product could not take its call back (a grant a user is waiting on, or
+ * a read it cannot go on without, §5.5). The product passes it to the browser unchanged,
  * as it does every answer in the public error shape the billing service's
  * /v1 handlers write.
  */

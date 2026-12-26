@@ -33,7 +33,7 @@ import {
 } from '@web/data/api/subscription';
 import { usePageRestored } from '@web/lib/use-page-restored';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
-import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, QUOTE_EXPIRED } from '@web/features/membership/membership-query';
+import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, QUOTE_EXPIRED, wentThrough } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -116,15 +116,17 @@ export function useSubscriptionActions(
   // simply came back — and the user had no way to tell a refusal from a
   // dead app.
   const refused = React.useCallback(
-    async (err: unknown, unknown = false): Promise<void> => {
-      toast.error(unknown ? t('common.runOnce.unknownResult') : serverMessage(err, t('membership.actionFailed')));
+    async (err: unknown, charged = false): Promise<void> => {
+      if (charged && isUnknownOutcome(err)) toast.error(t('common.runOnce.unknownResult'));
+      else toast[wentThrough(err) ? 'success' : 'error'](serverMessage(err, t('membership.actionFailed')));
       // A conflict means the account is not in the state this panel showed.
       // Before refusing a checkout the server may have asked Stripe and
       // stored a subscription it found still live, so the panel and the
-      // avatar menu re-read rather than keep offering what it refused.
-      if (!isRefusal(err) || err.status !== 409) return;
+      // avatar menu re-read rather than keep offering what it refused. A
+      // change that charged, or may have, is read again too.
+      if (isRefusal(err) ? err.status !== 409 : !charged) return;
       // Only another amount can be confirmed again; any other reason has been said, and stands.
-      if (err.reason !== QUOTE_EXPIRED) closeConfirming();
+      if (!(isRefusal(err) && err.reason === QUOTE_EXPIRED)) closeConfirming();
       await rereadMembership(queryClient, userId);
       // Only then what is worked out from it: an open confirmation's quote and the referral view.
       const read = hashKey(membershipQueryKey(userId));
@@ -181,7 +183,7 @@ export function useSubscriptionActions(
             return 'leaving';
           }
           const here = new URL(window.location.href);
-          if (charges && here.pathname !== pressedOn) {
+          if (here.pathname !== pressedOn) {
             // The buyer went to another page meanwhile, which stays as it is.
             // A payment still to be made is finished from the panel.
             if (answer.status === 'applied') toast.success(t('membership.changeDone'));
@@ -205,11 +207,7 @@ export function useSubscriptionActions(
         },
         onFailure: async (err) => {
           setPending({ kind: 'choose', offer });
-          await refused(err, charges && isUnknownOutcome(err));
-          if (charges && !isRefusal(err)) {
-            closeConfirming();
-            await rereadMembership(queryClient, userId);
-          }
+          await refused(err, charges);
           setPending(null);
         },
       });

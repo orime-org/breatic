@@ -38,7 +38,7 @@ export const MEMBERSHIP_PANEL_PARAM = 'panel';
 export const QUOTE_EXPIRED = 'quote_expired';
 
 /** The billing service's reason for a change that went through and is not on the account yet. */
-const CHANGE_WENT_THROUGH = 'product_unavailable';
+const CHANGE_WENT_THROUGH = 'change_went_through';
 
 /**
  * Reads again what the account holds, for the panel and the account menu. A
@@ -66,11 +66,20 @@ export function isRefusal(err: unknown): err is ApiException {
 }
 
 /**
+ * Whether a change is made and only the account shows it later.
+ * @param err - What the request rejected with.
+ * @returns True when the billing service said so.
+ */
+export function wentThrough(err: unknown): boolean {
+  return err instanceof ApiException && err.reason === CHANGE_WENT_THROUGH;
+}
+
+/**
  * Whether a change that charges as it is asked for ended without anyone
  * knowing if it did.
  * @param err - What the request rejected with.
  * @returns False for a refusal and for one known to have gone through.
  */
 export function isUnknownOutcome(err: unknown): boolean {
-  return !isRefusal(err) && !(err instanceof ApiException && err.reason === CHANGE_WENT_THROUGH);
+  return !isRefusal(err) && !wentThrough(err);
 }

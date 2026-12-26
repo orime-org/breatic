@@ -38,6 +38,7 @@ vi.mock('@web/lib/toast', () => ({
 import { ApiException } from '@web/data/api/types';
 import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
+import { toast } from '@web/lib/toast';
 
 /** The rendered hook and the client it reads through. */
 interface Rendered {
@@ -84,6 +85,20 @@ describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)'
       expect(refreshCurrentUser).toHaveBeenCalled();
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: membershipQueryKey(null), exact: true });
+  });
+
+  it.each([
+    ['change_went_through', 'success'],
+    ['product_unavailable', 'error'],
+  ] as const)('says a cancellation answered with %s as a %s', async (reason, tone) => {
+    api.cancelSubscription.mockRejectedValue(new ApiException({ status: 503, message: 'told', reason, fromServer: true }));
+    const { result } = setup();
+
+    act(() => result.current.cancel());
+
+    await waitFor(() => expect(toast[tone]).toHaveBeenCalledTimes(1));
+    expect(toast[tone]).toHaveBeenCalledWith('told');
+    expect(toast[tone === 'success' ? 'error' : 'success']).not.toHaveBeenCalled();
   });
 
   it('leaves the account alone when a checkout fails for any other reason', async () => {
