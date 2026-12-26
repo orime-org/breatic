@@ -12,8 +12,10 @@
     "duration": [
       {
         "type": "integer",
-        "minimum": 5,
-        "maximum": 10,
+        "enum": [
+          5,
+          10
+        ],
         "default": 5
       }
     ],

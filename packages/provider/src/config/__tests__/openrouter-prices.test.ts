@@ -4,7 +4,7 @@
 /**
  * Every OpenRouter media binding's formula reproduces the price OpenRouter states for it, as `pnpm provider:prices`
  * stored it under `test/fixtures/upstream-prices/openrouter/` (inner#2160): an image endpoint's `pricing` lines, a
- * video model's `pricing_skus`, a speech model's price per character, a music model's price in its description. A
+ * video model's `pricing_skus`, a speech model's price per character, a music model's price per request. A
  * token-priced image is counted at the tokens Google states an image consumes, and a video binding is held to the
  * endpoint whose price the formula is written from. The formula is OpenRouter's own price: the top-up fee is added
  * where a charge is rated, never in it.
@@ -24,7 +24,6 @@ interface PriceFact {
   provider_slug: string;
   pricing?: { billable: string; unit: string; cost_usd: number; variant?: string }[] | Record<string, string>;
   pricing_skus?: Record<string, string>;
-  price_text?: string;
 }
 
 /** One run of a formula: the fields it reads and what OpenRouter's stated price makes of them. */
@@ -254,7 +253,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "happywan-text-to-video": happyWan(false),
   "happywan-image-to-video": happyWan(false),
   "happywan-reference-to-video": happyWan(true),
-  "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
+  "lyria-3-pro-music": [{ input: {}, usd: (f) => Number((f.pricing as Record<string, string>).request) }],
 };
 
 const config = shipped();

@@ -5,7 +5,7 @@
     "pricing": {
       "prompt": "0.0000005",
       "completion": "0.000009",
-      "discount": 0
+      "discount": 0.5
     }
   }
 }

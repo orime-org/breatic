@@ -8,7 +8,9 @@
     ],
     "prompt": [
       {
-        "type": "string"
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20000
       }
     ]
   },
