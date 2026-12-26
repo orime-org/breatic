@@ -8,9 +8,9 @@
  * Agent reads could have it send any file of the user's away.
  */
 
-import { existsSync, readdirSync, type Dirent } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readlinkSync, type Dirent } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, sep } from "node:path";
+import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { env } from "@desktop/main/local-agents/process.js";
 
 /**
@@ -24,34 +24,57 @@ export function under(path: string, folder: string): boolean {
 }
 
 /**
+ * The folders a program is reached through: that of each link on the way, and
+ * the one it lies in.
+ * @param path - The program's path.
+ * @returns The folders.
+ */
+function wayTo(path: string): string[] {
+  const parts = path.split(sep);
+  // From the top, so everything above the link found is really there.
+  const link = parts.map((_, at) => parts.slice(0, at + 1).join(sep)).find((step) => step !== "" && lstatSync(step).isSymbolicLink());
+  return link === undefined ? [dirname(path)] : [dirname(link), ...wayTo(join(resolve(dirname(link), readlinkSync(link)), relative(link, path)))];
+}
+
+/**
  * The folders in the user's home that hold programs, by where the PATH finds
- * them and where the program itself lies, such as ~/.local for ~/.local/bin; one that is no part of a tool's own
- * folder, such as ~/Library/pnpm, counts alone. Codex starts itself again inside
- * its own limits, so it has to be able to read where it is installed.
+ * them and where the program itself lies, such as ~/.local for ~/.local/bin;
+ * one that is no part of a tool's own folder, such as ~/Library/pnpm, counts
+ * alone. Codex starts itself again inside its own limits by the path it was
+ * started with, so it has to be able to read the whole way there.
  * @param home - The home folder.
  * @param command - The program itself, for one that has to be able to read its own folder.
  * @returns The folders.
  */
 function programFolders(home: string, command?: string): string[] {
-  const found = [...(env()["PATH"] ?? "").split(delimiter), ...(command ? [dirname(command)] : [])]
+  const found = [...(env()["PATH"] ?? "").split(delimiter), ...(command && existsSync(command) ? wayTo(command) : [])]
     .filter((dir) => dir !== home && under(dir, home))
     .map((dir) => (dirname(dir) !== home && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
   return [...new Set(found)].filter((dir) => existsSync(dir));
 }
 
-// ponytail: Codex checks every closed path on every command (0.4 s for 200, over a second for 300). Past that the home
-// folder is closed as one, where programs that look at each folder above the Project's, such as Node running a file, fail.
-const MOST_CLOSED = 300;
+// ponytail: Codex checks every closed path on every command (0.4 s for 200, over a second for 300; on Linux a second for
+// 1000, and it takes no more than some 2000). Past that the home folder is closed as one, where programs that look at each
+// folder above the Project's, such as Node running a file, fail, and on Linux so does a Codex installed in it.
+/**
+ * How many paths may be closed one by one.
+ * @param platform - The system.
+ * @returns The number.
+ */
+function mostClosed(platform: NodeJS.Platform): number {
+  return platform === "linux" ? 1000 : 300;
+}
 
 /**
- * Everything beside the way from a folder down to the Project's, so the
- * folders on the way can still be looked at; the folder itself when the system
- * does not let the client list it.
+ * Everything beside the way from a folder down to those that stay open, so the
+ * folders on the way can still be looked at; the folder itself when no way
+ * goes through it or the system does not let the client list it.
  * @param folder - Where the way starts.
- * @param project - The Project's folder.
+ * @param open - The folders that stay open.
  * @returns The paths.
  */
-function beside(folder: string, project: string): string[] {
+function beside(folder: string, open: string[]): string[] {
+  if (!open.some((one) => under(one, folder))) return [folder];
   let entries: Dirent[];
   try {
     entries = readdirSync(folder, { withFileTypes: true });
@@ -60,8 +83,7 @@ function beside(folder: string, project: string): string[] {
   }
   return entries.flatMap((entry) => {
     const path = join(folder, entry.name);
-    if (entry.isSymbolicLink() || path === project) return [];
-    return under(project, path) ? beside(path, project) : [path];
+    return entry.isSymbolicLink() || open.includes(path) ? [] : beside(path, open);
   });
 }
 
@@ -83,15 +105,17 @@ function literally(path: string): string[] {
  * @param project - The Project's folder.
  * @param home - The user's home folder.
  * @param command - Codex itself, as it is started.
+ * @param platform - The system.
  * @returns The access by path.
  */
-export function codexPaths(project: string, home = homedir(), command?: string): Record<string, "write" | "read" | "deny"> {
+export function codexPaths(project: string, home = homedir(), command?: string, platform: NodeJS.Platform = process.platform): Record<string, "write" | "read" | "deny"> {
   const programs = programFolders(home, command);
   const closed = [home, "/Volumes", "/media", "/run/media", "/mnt"]
     .filter((dir) => existsSync(dir) && !under(dir, project))
     .flatMap((dir) => {
-      const paths = under(project, dir) ? beside(dir, project).filter((path) => !programs.includes(path)) : [dir];
-      return paths.length > MOST_CLOSED ? [dir] : paths;
+      // On Linux nothing in a closed folder can be opened again, so none that holds a program is closed.
+      const paths = beside(dir, platform === "linux" ? [project, ...programs] : [project]).filter((path) => !programs.includes(path));
+      return paths.length > mostClosed(platform) ? [dir] : paths;
     });
   return {
     ...Object.fromEntries(closed.flatMap(literally).map((path) => [path, "deny" as const])),

@@ -3,10 +3,10 @@
 
 /** A Project's folder on this computer and the files that go into it (inner#2487, design 4.7 and 4.9). */
 
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyFolder, fileInside, isInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
 
 let base = "";
@@ -108,29 +108,38 @@ describe("a path a program asks to touch", () => {
 
 describe("a file the user gives", () => {
   it("is copied into assets/originals under its name and what is in it, once", async () => {
-    const first = await takeFile(project, "secret.txt", join(base, "secret.txt"));
+    const first = await takeFile(project, "secret.txt", join(base, "secret.txt"), vi.fn());
     expect(first).toMatch(/assets[/\\]originals[/\\]secret-[0-9a-f]{8}\.txt$/);
     expect(readFileSync(first, "utf8")).toBe("secret");
-    expect(await takeFile(project, "secret.txt", join(base, "secret.txt"))).toBe(first);
+    expect(await takeFile(project, "secret.txt", join(base, "secret.txt"), vi.fn())).toBe(first);
     expect(readdirSync(join(project, "assets", "originals"))).toHaveLength(1);
   });
 
   it("stays where it is when it already lies in the folder", async () => {
-    expect(await takeFile(project, "cat.png", join(project, "cat.png"))).toBe(join(project, "cat.png"));
+    expect(await takeFile(project, "cat.png", join(project, "cat.png"), vi.fn())).toBe(join(project, "cat.png"));
+  });
+
+  it("stays where it is when a link leads to it there, and is copied when a link in the folder leads out of it", async () => {
+    mkdirSync(join(project, "assets", "shots"), { recursive: true });
+    symlinkSync(join(project, "assets"), join(base, "shortcut"), "junction");
+    symlinkSync(base, join(project, "out"), "junction");
+    expect(await takeFile(project, "shortcut", join(base, "shortcut"), vi.fn())).toBe(join(project, "assets"));
+    expect(await takeFile(project, "shots", join(base, "shortcut", "shots"), vi.fn())).toBe(join(project, "assets", "shots"));
+    expect(parse(await takeFile(project, "secret.txt", join(project, "out", "secret.txt"), vi.fn())).dir).toBe(join(project, "assets", "originals"));
   });
 
   it("cannot name its way out of the folder", async () => {
-    const path = await takeFile(project, "../../out.txt", join(base, "secret.txt"));
+    const path = await takeFile(project, "../../out.txt", join(base, "secret.txt"), vi.fn());
     expect(parse(path).dir).toBe(join(project, "assets", "originals"));
   });
 
   it("keeps its extension however long its name is", async () => {
-    expect(await takeFile(project, `${"x".repeat(80)}.mp4`, join(base, "secret.txt"))).toMatch(/[/\\]x{56}-[0-9a-f]{8}\.mp4$/);
+    expect(await takeFile(project, `${"x".repeat(80)}.mp4`, join(base, "secret.txt"), vi.fn())).toMatch(/[/\\]x{56}-[0-9a-f]{8}\.mp4$/);
   });
 
   it("is not kept in a folder that is missing, which is not made again", async () => {
     rmSync(project, { recursive: true });
-    await expect(takeFile(project, "secret.txt", join(base, "secret.txt"))).rejects.toThrow("missing");
+    await expect(takeFile(project, "secret.txt", join(base, "secret.txt"), vi.fn())).rejects.toThrow("missing");
     expect(existsSync(project)).toBe(false);
   });
 
@@ -138,14 +147,14 @@ describe("a file the user gives", () => {
     mkdirSync(join(base, "pack"));
     writeFileSync(join(base, "pack", "1.png"), "1");
     symlinkSync("1.png", join(base, "pack", "first.png"));
-    expect(readlinkSync(join(await takeFile(project, "pack", join(base, "pack")), "first.png"))).toBe("1.png");
+    expect(readlinkSync(join(await takeFile(project, "pack", join(base, "pack"), vi.fn()), "first.png"))).toBe("1.png");
   });
 
   it("may be a folder the user names by a link to it", async () => {
     mkdirSync(join(base, "pack"));
     writeFileSync(join(base, "pack", "1.png"), "1");
     symlinkSync(join(base, "pack"), join(base, "shortcut"), "junction");
-    const path = await takeFile(project, "shortcut", join(base, "shortcut"));
+    const path = await takeFile(project, "shortcut", join(base, "shortcut"), vi.fn());
     expect(lstatSync(path).isDirectory()).toBe(true);
     expect(readdirSync(path)).toEqual(["1.png"]);
   });
@@ -154,7 +163,7 @@ describe("a file the user gives", () => {
     mkdirSync(join(base, "pack"));
     writeFileSync(join(base, "pack", "1.png"), "1");
     writeFileSync(join(base, "pack", "2.png"), "2", { mode: 0o000 });
-    await expect(takeFile(project, "pack", join(base, "pack"))).rejects.toThrow();
+    await expect(takeFile(project, "pack", join(base, "pack"), vi.fn())).rejects.toThrow();
     expect(readdirSync(join(project, "assets", "originals"))).toEqual([]);
   });
 
@@ -166,15 +175,32 @@ describe("a file the user gives", () => {
       mkdirSync(join(base, name));
       for (let i = 0; i < 50; i++) writeFileSync(join(base, name, `${i}.png`), "1");
     }
-    const kept = await Promise.all(["a", "b"].map((name) => takeFile(project, name, join(base, name))));
+    const kept = await Promise.all(["a", "b"].map((name) => takeFile(project, name, join(base, name), vi.fn())));
     for (const path of kept) expect(readdirSync(path)).toHaveLength(50);
     expect(readdirSync(originals).sort()).toEqual([".notes", ...kept.map((path) => basename(path))].sort());
+  });
+
+  it.skipIf(process.platform === "win32")("is kept whatever a copy cut short left, also a read-only folder, and says what cannot be cleared", async () => {
+    const originals = join(project, "assets", "originals");
+    const [readOnly, shut] = [join(originals, ".0f8fad5b-d9cb-469f-a165-70867728950e"), join(originals, ".1f8fad5b-d9cb-469f-a165-70867728950e")];
+    for (const left of [readOnly, shut]) mkdirSync(join(left, "deep"), { recursive: true });
+    writeFileSync(join(readOnly, "deep", "1.png"), "1");
+    chmodSync(join(readOnly, "deep"), 0o555);
+    chmodSync(join(shut, "deep"), 0o000);
+    const failed = vi.fn();
+    try {
+      const path = await takeFile(project, "secret.txt", join(base, "secret.txt"), failed);
+      expect(readdirSync(originals).sort()).toEqual([basename(shut), basename(path)].sort());
+      expect(failed).toHaveBeenCalledOnce();
+    } finally {
+      chmodSync(join(shut, "deep"), 0o700);
+    }
   });
 
   it("may be a folder", async () => {
     mkdirSync(join(base, "shots"));
     writeFileSync(join(base, "shots", "1.png"), "1");
-    const path = await takeFile(project, "shots", join(base, "shots"));
+    const path = await takeFile(project, "shots", join(base, "shots"), vi.fn());
     expect(readFileSync(join(path, "1.png"), "utf8")).toBe("1");
   });
 });

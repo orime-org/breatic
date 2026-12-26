@@ -7,8 +7,6 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
-import { parse } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
@@ -87,19 +85,15 @@ function detailOf(cwd: string, item: Item): string {
  * @returns The turn going on.
  */
 export function runCodex(turn: Turn, on: TurnListener): Going {
-  const real = existsSync(turn.launch.command) ? realpathSync(turn.launch.command) : turn.launch.command;
-  // Inside its limits it starts itself again by the path it was started with, and the folders a link leads through are closed.
-  // A link to something of another name leads to a version manager, which finds Codex by the name it is called by.
-  const command = parse(real).name === parse(turn.launch.command).name ? real : turn.launch.command;
   const args = [
     ...turn.launch.args,
     "app-server",
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, turn.cwd, command),
+    ...codexLimits(turn.name, turn.cwd, turn.launch.command),
   ];
-  const child = spawn(command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   const stop = stopper(child);
   const end = ending(on, stop);
   let threadId = "";

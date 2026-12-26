@@ -144,7 +144,7 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
     later: (task, ms) => void setTimeout(task, ms),
   });
   const handlers = localAgentHandlers<IpcMainInvokeEvent>({
-    ...folders, programs, runs, temp, changed,
+    ...folders, programs, runs, temp, changed, log,
     computerName: hostname().replace(/\.local$/, ""),
     fromServer: options.fromServer,
     fromHost: (event) => event.sender === host.window()?.browser.webContents && event.senderFrame === event.sender.mainFrame,

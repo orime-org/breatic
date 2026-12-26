@@ -32,6 +32,8 @@ export interface BridgeDeps<E> {
   fromServer(event: E): boolean;
   /** Whether it came from the hidden page. */
   fromHost(event: E): boolean;
+  /** Write down what went wrong and was got over. */
+  log(err: unknown, what: string): void;
   /** Tell the pages that something about local Agents changed. */
   changed(): void;
   /** Tell the app's pages that a Project got its default folder. The user changed nothing, so the hidden page is not told: it would take up again what failed. */
@@ -114,6 +116,15 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
   const host = <T extends z.ZodTuple>(shape: T, act: (event: E, ...args: z.infer<T>) => unknown): Handler<E> => checked((event) => deps.fromServer(event) && deps.fromHost(event), shape, act);
 
   /**
+   * Keep a file or folder in a Project's folder.
+   * @param project - The Project.
+   * @param name - What it is called.
+   * @param from - Where it is.
+   * @returns Where it is kept.
+   */
+  const take = (project: DesktopProject, name: string, from: string): Promise<string> => takeFile(folderOf(deps, project), name, from, (err) => deps.log(err, "local_agent_copy_not_removed"));
+
+  /**
    * Keep a file that has no place of its own in a Project's folder.
    * @param project - The Project.
    * @param name - The file's name.
@@ -124,7 +135,7 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
     const dir = await mkdtemp(join(deps.temp, "given-"));
     try {
       await write(join(dir, "file"));
-      return await takeFile(folderOf(deps, project), name, join(dir, "file"));
+      return await take(project, name, join(dir, "file"));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -173,7 +184,7 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
       const kept: string[] = [];
       // One after another: the same file twice is copied once.
       for (const file of files) {
-        kept.push("path" in file ? await takeFile(folderOf(deps, project), basename(file.path), file.path) : await keep(project, file.name, (path) => appendFile(path, file.bytes)));
+        kept.push("path" in file ? await take(project, basename(file.path), file.path) : await keep(project, file.name, (path) => appendFile(path, file.bytes)));
       }
       return kept;
     }),
@@ -199,7 +210,7 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
       await appendFile(join(dir, "file"), bytes);
       if (!file.last) return null;
       try {
-        return await takeFile(folderOf(deps, project), file.name, join(dir, "file"));
+        return await take(project, file.name, join(dir, "file"));
       } finally {
         await drop(file.id);
       }

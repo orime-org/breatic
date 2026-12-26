@@ -10,8 +10,8 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { constants, createReadStream, existsSync, mkdirSync, realpathSync, rmSync, statSync } from "node:fs";
-import { copyFile, cp, mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
-import { dirname, join, parse, resolve } from "node:path";
+import { chmod, copyFile, cp, lstat, mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { dirname, join, parse, relative, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 
 /** Where the files the user gives are kept in the folder. */
@@ -122,19 +122,34 @@ const PART = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const copying = new Set<string>();
 
 /**
+ * Remove a copy that did not come to its end.
+ * @param path - Where it is.
+ */
+async function discard(path: string): Promise<void> {
+  // A copied folder that is read-only does not let go of what is in it.
+  if ((await lstat(path).catch(() => null))?.isDirectory()) {
+    await chmod(path, 0o700);
+    for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) if (entry.isDirectory()) await chmod(join(entry.parentPath, entry.name), 0o700);
+  }
+  await rm(path, { recursive: true, force: true });
+}
+
+/**
  * Keep a file or folder the user gave in the Project's folder, named after
  * what is in it so the same file is kept once; a folder is told apart by where
  * it was and when it changed. On a disk that can, the copy shares the
  * original's space.
  * @param folder - The Project's folder.
  * @param name - What it is called.
- * @param from - Where it is.
+ * @param given - Where it is, or a link to it.
+ * @param failed - Hears why a copy that did not come to its end stays.
  * @returns Where it is kept.
  * @throws {Error} when the Project's folder is missing.
  */
-export async function takeFile(folder: string, name: string, from: string): Promise<string> {
+export async function takeFile(folder: string, name: string, given: string, failed: (err: unknown) => void): Promise<string> {
   if (!existsSync(folder)) throw new Error("the project folder is missing");
-  if (under(from, folder)) return from;
+  const [root, from] = await Promise.all([realpath(folder), realpath(given)]);
+  if (under(from, root)) return join(folder, relative(root, from));
   const hash = createHash("sha256");
   const info = await stat(from);
   if (info.isDirectory()) hash.update(`${from}\n${info.mtimeMs}`);
@@ -147,17 +162,16 @@ export async function takeFile(folder: string, name: string, from: string): Prom
   const kept = join(folder, GIVEN);
   await mkdir(kept, { recursive: true });
   // What copies left that were cut short with the client.
-  for (const name of await readdir(kept)) if (PART.test(name) && !copying.has(join(kept, name))) await rm(join(kept, name), { recursive: true, force: true });
+  for (const name of await readdir(kept)) if (PART.test(name) && !copying.has(join(kept, name))) await discard(join(kept, name)).catch(failed);
   // Written under another name first, so a copy cut short is never taken for the file.
   const part = join(kept, `.${randomUUID()}`);
   copying.add(part);
   try {
-    // A folder may be named by a link to it.
-    if (info.isDirectory()) await cp(await realpath(from), part, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+    if (info.isDirectory()) await cp(from, part, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
     else await copyFile(from, part, constants.COPYFILE_FICLONE);
     await rename(part, path);
   } finally {
-    await rm(part, { recursive: true, force: true });
+    await discard(part).catch(failed);
     copying.delete(part);
   }
   return path;

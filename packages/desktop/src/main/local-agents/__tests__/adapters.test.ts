@@ -9,7 +9,7 @@
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalAskOption, LocalRunEvent } from "@breatic/shared";
 import { runAcp } from "@desktop/main/local-agents/acp.js";
@@ -238,14 +238,7 @@ describe("Codex", () => {
     }
   });
 
-  it("is started by where it really is, as it starts itself again by that path inside its limits", async () => {
-    const link = join(base, basename(process.execPath));
-    symlinkSync(process.execPath, link);
-    await ran("codex", "codex", { launch: { command: link, args: [FAKE, "codex", "codex"], env: { FAKE_LOG: join(base, "log") } } });
-    expect(log()[0]!.argv0).toBe(realpathSync(process.execPath));
-  });
-
-  it.skipIf(process.platform === "win32")("is started by its own name when that is a link to a version manager, which goes by the name it is called by", async () => {
+  it.skipIf(process.platform === "win32")("is started by the name it is installed under, which a version manager behind it goes by", async () => {
     const manager = join(base, "manager");
     writeFileSync(manager, '#!/bin/sh\n[ "$(basename "$0")" = codex ] || exit 64\nexec "$REAL_NODE" "$@"\n', { mode: 0o755 });
     symlinkSync(manager, join(base, "codex"));

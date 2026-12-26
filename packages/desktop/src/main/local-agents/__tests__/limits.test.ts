@@ -6,7 +6,7 @@
  * and of the user's own files only the Project's folder.
  */
 
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +56,31 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     expect(paths).toMatchObject({ [join(home, ".codex")]: "deny", [release]: "read" });
   });
 
+  it("leaves readable every folder a link on the way to the program lies in, and nothing beside them", () => {
+    const project = homeWith(0);
+    for (const dir of [".local/bin", "opt/codex/1", "opt/other"]) mkdirSync(join(home, dir), { recursive: true });
+    writeFileSync(join(home, "opt/codex/1/codex-arm64"), "");
+    symlinkSync("1", join(home, "opt/codex/current"));
+    symlinkSync("../../opt/codex/current/codex-arm64", join(home, ".local/bin/codex"));
+    vi.stubEnv("PATH", "");
+    const paths = codexPaths(project, home, join(home, ".local/bin/codex"));
+    expect(Object.entries(paths).filter(([, access]) => access === "read").map(([path]) => path)).toEqual([join(home, ".local"), join(home, "opt/codex"), join(home, "opt/codex/1")]);
+    expect(paths).toMatchObject({ [join(home, "opt")]: "deny" });
+  });
+
+  it("closes on Linux, where nothing in a closed folder can be opened again, only what is beside the way to the program", () => {
+    const project = homeWith(0);
+    const release = join(home, ".codex/releases/1");
+    for (const dir of [release, join(home, ".codex/sessions")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(release, "codex"), "");
+    vi.stubEnv("PATH", "");
+    for (const cwd of [project, tmpdir()]) {
+      const paths = codexPaths(cwd, home, join(release, "codex"), "linux");
+      expect(paths).toMatchObject({ [release]: "read", [join(home, ".codex/sessions")]: "deny", [join(home, "Desktop")]: "deny" });
+      for (const open of [home, join(home, ".codex"), join(home, ".codex/releases")]) expect(paths).not.toHaveProperty([open]);
+    }
+  });
+
   it("opens no more for a program that lies in a folder of the PATH itself", () => {
     const project = homeWith(0);
     for (const dir of ["Library/pnpm", "Library/Mail"]) mkdirSync(join(home, dir), { recursive: true });
@@ -75,7 +100,9 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
   });
 
   it("closes a very full home folder as one", () => {
-    expect(codexPaths(homeWith(301), home)).toMatchObject({ [home]: "deny", ":workspace_roots": "write" });
+    const project = homeWith(301);
+    expect(codexPaths(project, home, undefined, "darwin")).toMatchObject({ [home]: "deny", ":workspace_roots": "write" });
+    expect(codexPaths(project, home, undefined, "linux")).toMatchObject({ [join(home, "file 300")]: "deny" });
   });
 
   it("takes the signs of a pattern in a name for what they are", () => {
