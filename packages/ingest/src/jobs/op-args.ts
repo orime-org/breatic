@@ -132,9 +132,10 @@ function matrixOf(source: ProbeReport): string {
 }
 
 /**
- * The step a chain that encodes the picture anew takes before any filter that reads its colours: even sides, and the source's own matrix
- * at limited range, in YUV and tagged. Left to FFmpeg's conversions inside the chain and at the encoder, an RGB or untagged
- * source is written with a matrix the output does not name, and a full-range one reads twice as bright (inner#1615).
+ * The step a chain that encodes the picture anew takes before any filter that reads its colours: even sides, and the
+ * source's own matrix at limited range, in YUV and tagged. Left to FFmpeg's conversions inside the chain and at the
+ * encoder, an RGB or untagged source is written with a matrix the output does not name, and a full-range one reads twice
+ * as bright (inner#1615).
  * @param source - The source's probe.
  * @param out - A transparent run's output, null for an opaque one.
  * @returns The filter text.
