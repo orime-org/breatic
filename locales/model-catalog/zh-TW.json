@@ -91,6 +91,7 @@
     "Robust": "穩定",
     "Sad": "難過",
     "Same as source": "跟隨原圖",
+    "Seam Repair": "修接縫",
     "Shake": "晃動鏡頭",
     "Soft": "柔光",
     "Song": "歌曲",
@@ -113,6 +114,7 @@
     "Transparent": "透明",
     "Truck left": "左橫移",
     "Truck right": "右橫移",
+    "VR Image": "VR 圖片",
     "Video Dubbing": "影片配音",
     "Video to Audio": "影片轉音訊",
     "Video-to-Video": "影片轉影片",
@@ -247,7 +249,11 @@
     "muse-video-2-reference-to-video": "以圖片、影片片段和聲音生成 720p",
     "pixverse-v7-text-to-video": "最長 60 秒，最高 2K，含聲音",
     "pixverse-v7-image-to-video": "由圖片生成最長 60 秒，最高 2K",
-    "pixverse-v7-reference-to-video": "以圖片和影片片段生成最長 60 秒，最高 2K"
+    "pixverse-v7-reference-to-video": "以圖片和影片片段生成最長 60 秒，最高 2K",
+    "seedream-v5.5-panorama": "可以加參考圖片，畫面自然",
+    "gpt-image-2.6-sunburst-panorama": "只用文字描述，最高 4K",
+    "gpt-image-2.6-flare-panorama": "只用文字描述，最高 4K，更快",
+    "gpt-image-2.6-sunburst-seam-repair": "修補 VR 圖片的接縫"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "改用 HappyWan Prime 執行，能力相同但完成更快",

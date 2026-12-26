@@ -91,6 +91,7 @@
     "Robust": "Stabil",
     "Sad": "Traurig",
     "Same as source": "Wie die Quelle",
+    "Seam Repair": "Naht ausbessern",
     "Shake": "Wackeln",
     "Soft": "Weich",
     "Song": "Song",
@@ -113,6 +114,7 @@
     "Transparent": "Transparent",
     "Truck left": "Seitfahrt nach links",
     "Truck right": "Seitfahrt nach rechts",
+    "VR Image": "VR-Bild",
     "Video Dubbing": "Videosynchronisation",
     "Video to Audio": "Video zu Audio",
     "Video-to-Video": "Video zu Video",
@@ -247,7 +249,11 @@
     "muse-video-2-reference-to-video": "720p aus Bildern, Clips und Stimmen",
     "pixverse-v7-text-to-video": "Bis zu 60 s in 2K, mit Ton",
     "pixverse-v7-image-to-video": "Bis zu 60 s in 2K aus einem Bild",
-    "pixverse-v7-reference-to-video": "Bis zu 60 s in 2K aus Bildern und Clips"
+    "pixverse-v7-reference-to-video": "Bis zu 60 s in 2K aus Bildern und Clips",
+    "seedream-v5.5-panorama": "Nimmt ein Referenzbild, natürliche Wirkung",
+    "gpt-image-2.6-sunburst-panorama": "Nur Text, bis 4K",
+    "gpt-image-2.6-flare-panorama": "Nur Text, bis 4K, schneller",
+    "gpt-image-2.6-sunburst-seam-repair": "Bessert die Naht eines VR-Bildes aus"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig",

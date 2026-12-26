@@ -925,6 +925,8 @@
       "refuseInsertTypeUnused": "這個模型的參考不收{kind, select, image {圖片} audio {音訊} video {影片} other {這類素材}}",
       "exit": "結束",
       "promptPlaceholder": "描述你想要生成的圖片內容，@ 新增參考",
+      "panoramaPromptPlaceholder": "描述這個場景，或輸入 @ 引用一張場景圖片",
+      "panoramaTextPromptPlaceholder": "描述這個場景：在哪裡，有什麼，什麼光線",
       "mentionEmpty": "沒有可引用的參考內容",
       "voicePlaceholder": "未選音色",
       "voiceSearchPlaceholder": "搜尋音色…",
@@ -1229,6 +1231,7 @@
       "mode": {
         "t2i": "文字轉圖片",
         "i2i": "圖片轉圖片",
+        "panorama": "生成 VR 圖片",
         "t2v": "文字轉影片",
         "i2v": "圖片轉影片",
         "first_last": "首尾幀",
@@ -1273,7 +1276,8 @@
       "download": "下載",
       "understand": "理解",
       "transcribe": "轉寫",
-      "openSourceAnimation": "開啟來源動畫"
+      "openSourceAnimation": "開啟來源動畫",
+      "viewPanorama": "查看 VR 圖片"
     },
     "replaceContent": {
       "pickBanner": "按一下任一同類節點，用它的內容取代",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "放大",
       "VOCALS": "人聲",
       "VOICE": "人聲增強",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "畫面"
+    },
+    "panorama": {
+      "hint": "拖曳環顧，滾輪縮放",
+      "saveView": "儲存目前畫面",
+      "saveAround": "一鍵儲存四周畫面",
+      "savedView": "畫面已新增到畫布",
+      "savedAround": "{count} 張四周畫面已新增到畫布",
+      "saveFailed": "畫面沒有儲存成功"
     }
   },
   "auth": {

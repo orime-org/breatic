@@ -164,6 +164,9 @@ import {
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
+import { PanoramaViewer } from '@web/spaces/canvas/panorama/PanoramaViewer';
+import { isPanorama } from '@web/spaces/canvas/panorama/panorama-view';
+import { savePanoramaViews } from '@web/spaces/canvas/panorama/save-panorama-views';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
 import {
@@ -4275,7 +4278,8 @@ function CanvasSpaceInner({
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
   // The role term above is what its three neighbours state; a viewer's or commenter's node
-  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // menu is its read-only form, which holds the panorama viewer and Annotations
+  // alone (inner#2222, inner#1696).
   // The browser makes the request itself so the file lands in its download
   // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
@@ -4649,6 +4653,29 @@ function CanvasSpaceInner({
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
   const audioRuntime = useCanvasAudioBindings(videoHost);
   const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
+  // The panorama the menu's node shows, for whoever may only look too (inner#1696); null when it is no such picture, or its size is not read yet.
+  const menuPanorama = React.useMemo(() => {
+    const node = nodes.find((item) => item.id === nodeMenu.nodeId);
+    const src = downloadableAsset(node);
+    if (node?.type !== 'image' || src === null) return null;
+    const { width, height, name } = node.data as { width?: number | null; height?: number | null; name?: string };
+    return isPanorama(width, height) ? { nodeId: nodeMenu.nodeId, src, name: name ?? '' } : null;
+  }, [nodes, nodeMenu.nodeId]);
+  const [panorama, setPanorama] = React.useState<{ nodeId: string; src: string; name: string } | null>(null);
+  const viewPanorama = React.useCallback((): void => setPanorama(menuPanorama), [menuPanorama]);
+  const closePanorama = React.useCallback((): void => setPanorama(null), []);
+  const panoramaNodeId = panorama?.nodeId;
+  const savePanorama = React.useCallback(
+    async (pictures: Promise<Blob>[]): Promise<void> => {
+      if (panoramaNodeId === undefined) return;
+      await savePanoramaViews({
+        projectId, spaceId, nodeId: panoramaNodeId, userId: viewerId ?? '',
+        canEdit: () => !readOnlyRef.current,
+        onBuilt: (built, group) => showMiniToolResults(panoramaNodeId, built, group),
+      }, pictures);
+    },
+    [panoramaNodeId, projectId, spaceId, viewerId, showMiniToolResults],
+  );
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
@@ -5632,9 +5659,11 @@ function CanvasSpaceInner({
             addToAgentDisabled={chatNavigating}
             readOnly={readOnly}
             onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
+            panoramaOffered={nodeMenu.type === 'image'}
+            onViewPanorama={menuPanorama === null ? undefined : viewPanorama}
             // Upload fills / replaces the node's content (node-only; its presence
             // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu
-            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // holds the panorama viewer and Annotations alone (`readOnly`), and activateNodeUpload
             // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers
@@ -5771,6 +5800,9 @@ function CanvasSpaceInner({
               initialThreadId={annotatingThreadId}
               onClose={closeAnnotations}
             />
+          ) : null}
+          {panorama !== null ? (
+            <PanoramaViewer src={panorama.src} name={panorama.name} canSave={!readOnly} onSave={savePanorama} onClose={closePanorama} />
           ) : null}
         </div>
       </PeerActivityContext.Provider>

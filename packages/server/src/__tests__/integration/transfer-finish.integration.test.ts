@@ -131,14 +131,14 @@ async function finishingGrant(owner: SeededOwner, uploadId = "transfer-upload-1"
 
 /**
  * A completed transfer grant, made the way the spec's fixture says: issue,
- * claim, then `completeTransferGrant`.
+ * claim, then `completeUnfiledGrant`.
  * @param owner - Whose upload.
  * @param uploadId - The multipart upload that claimed it.
  * @returns The storage key.
  */
 async function completedGrant(owner: SeededOwner, uploadId = "transfer-upload-1"): Promise<string> {
   const key = await finishingGrant(owner, uploadId);
-  expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(true);
+  expect(await uploadGrantRepo.completeUnfiledGrant(key)).toBe(true);
   return key;
 }
 
@@ -314,8 +314,8 @@ describe("T35 / S12 / S18: running the finish again is a no-op", () => {
     const again = await finishJob(transferJob(key));
     expect(again.outcome.status).toBe("transferred");
     // (b) the completion itself, twice more
-    expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(true);
-    expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(true);
+    expect(await uploadGrantRepo.completeUnfiledGrant(key)).toBe(true);
+    expect(await uploadGrantRepo.completeUnfiledGrant(key)).toBe(true);
 
     const row = await grantRow(sql, key);
     expect(row!.consumed_at).toBe(t1);
@@ -591,13 +591,13 @@ describe("§6.1 grant transitions outside the reference read", () => {
     expect(await grantRow(sql, key)).toEqual(before);
   });
 
-  it("S27: voided × rerun leaves the row: completeTransferGrant and a later successful finish change nothing", async () => {
+  it("S27: voided × rerun leaves the row: completeUnfiledGrant and a later successful finish change nothing", async () => {
     const a = await seedOwner(sql);
     const key = await finishingGrant(a);
     await uploadGrantRepo.voidGrant(key, "unsupported_type");
     const before = await grantRow(sql, key);
 
-    expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(false);
+    expect(await uploadGrantRepo.completeUnfiledGrant(key)).toBe(false);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
     const result = await finishJob(transferJob(key));
 

@@ -73,7 +73,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: h.ContainerJobFailed,
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -116,6 +116,8 @@ vi.mock("@breatic/domain", async () => ({
   RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
+  // No model here calls another on its own picture (inner#1696).
+  provider: () => ({ followedRun: () => undefined }),
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
   taskService: {

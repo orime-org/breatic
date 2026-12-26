@@ -22,11 +22,13 @@ import {
   previewKeyFor,
   signUploadTicket,
   uprightKeyFor,
+  type HalfWidthRoll,
   type IngestMeasurements,
   type UploadTicketPayload,
 } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
-import { writeUpright } from "@ingest/media-container.js";
+import { serveObject, writeUpright } from "@ingest/media-container.js";
+import type { ServeKeys } from "@ingest/media-read.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
 import { limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
@@ -143,6 +145,8 @@ interface UprightRun {
   asked: ProbeRequest | null;
   /** The grant the write-back handler was set up with. */
   writeGrant: { key: string; contentType: string; maxBytes: number } | null;
+  /** The keys the read handler was set up with. */
+  readGrant: ServeKeys | null;
 }
 
 /**
@@ -160,25 +164,27 @@ function uprightContainer(
   report: ProbeReport = PORTRAIT,
   preview: Uint8Array | null = new Uint8Array([0x52, 0x49, 0x46, 0x46]),
 ): UprightRun {
-  const run: UprightRun = { media: null as unknown as Env["MEDIA"], asked: null, writeGrant: null };
+  const run: UprightRun = { media: null as unknown as Env["MEDIA"], asked: null, writeGrant: null, readGrant: null };
   run.media = {
     idFromName: (name: string) => name,
     get: () => ({
       setOutboundByHost: (host: string, _handler: string, params: unknown): Promise<void> => {
         if (host === UPRIGHT_OBJECT_HOST) run.writeGrant = params as UprightRun["writeGrant"];
+        else run.readGrant = params as ServeKeys;
         return Promise.resolve();
       },
       fetch: async (request: Request): Promise<Response> => {
         const asked = await request.json<ProbeRequest>();
         run.asked = asked;
-        if (asked.upright === undefined) return buildProbeAnswer(report, { preview: asked.wantPreview ? preview : null });
+        const order = asked.upright ?? asked.rolled;
+        if (order === undefined) return buildProbeAnswer(report, { preview: asked.wantPreview ? preview : null });
         if (turned === null) {
           const failed: UprightOutcome = { state: "failed", step: "turn" };
           return buildProbeAnswer({ durationSeconds: null, streams: [] }, { upright: failed });
         }
         const written = await writeUpright(
           // On Cloudflare the order names one address.
-          new Request(asked.upright.writeUrl as string, {
+          new Request(order.writeUrl as string, {
             method: "PUT",
             headers: { "x-upright-width": "3000", "x-upright-height": "4000" },
             body: turned,
@@ -193,6 +199,20 @@ function uprightContainer(
     }),
   } as unknown as Env["MEDIA"];
   return run;
+}
+
+/**
+ * Stand in a container released before rolling existed: it reads the numbers and writes nothing back.
+ * @returns The namespace to pass in.
+ */
+function containerIgnoringRolls(): Env["MEDIA"] {
+  return {
+    idFromName: (name: string) => name,
+    get: () => ({
+      setOutboundByHost: (): Promise<void> => Promise.resolve(),
+      fetch: (): Promise<Response> => Promise.resolve(buildProbeAnswer(PORTRAIT, { preview: null })),
+    }),
+  } as unknown as Env["MEDIA"];
 }
 
 /**
@@ -224,6 +244,7 @@ function brokenContainer(answer: "throws" | number): Env["MEDIA"] {
  * @param run.bucket - The bucket.
  * @param run.limits - The limits as sent; LIMITS when left out.
  * @param run.deadlineAt - The deadline the finish names; null for none.
+ * @param run.rollHalfWidth - How the finish asks for the picture rolled half its width.
  * @returns How the finish ended.
  */
 async function finish(
@@ -233,6 +254,7 @@ async function finish(
     bucket?: Env["BUCKET"];
     limits?: unknown;
     deadlineAt?: number | null;
+    rollHalfWidth?: HalfWidthRoll;
   } = {},
 ): Promise<FinishOutcome> {
   return finishAndMeasure(
@@ -250,6 +272,7 @@ async function finish(
       coverKey: held.storageKey.replace(/\.jpg$/, "_cover.png"),
       deadlineAt: run.deadlineAt === undefined ? DEADLINE_AT : run.deadlineAt,
       limits: limitsOf("limits" in run ? run.limits : LIMITS),
+      ...(run.rollHalfWidth !== undefined && { rollHalfWidth: run.rollHalfWidth }),
     },
   );
 }
@@ -513,6 +536,93 @@ describe("a picture shown as it is stored", () => {
     expect(outcome.ok).toBe(true);
     expect(run.asked?.upright).toBeUndefined();
     expect(measured(outcome)).toMatchObject({ upright: null });
+  });
+});
+
+// inner#1696: a panorama's left and right edges are brought to its middle to be repaired, and back.
+describe("a picture asked for rolled half its width", () => {
+  it("is rolled beside the bytes as received, and answered as the rolled copy", async () => {
+    const original = jpeg(1);
+    const held = await uploaded(original);
+    const rolled = jpeg(1);
+    const run = uprightContainer(rolled);
+
+    const outcome = await finish(held, { media: run.media, rollHalfWidth: true });
+
+    expect(measured(outcome)).toMatchObject({
+      sha256: await sha256(original),
+      width: 3000,
+      height: 4000,
+      upright: { storageKey: uprightKeyFor(held.storageKey), sizeBytes: rolled.byteLength, width: 3000, height: 4000 },
+    });
+    expect(run.writeGrant).toEqual({ key: uprightKeyFor(held.storageKey), contentType: "image/jpeg", maxBytes: LIMITS.uprightMaxBytes });
+  });
+
+  // A container that cannot roll reads no order here and answers none, so it never passes a turn for a roll.
+  it("asks for it in a field of its own", async () => {
+    const held = await uploaded(jpeg(1));
+    const run = uprightContainer(jpeg(1));
+
+    await finish(held, { media: run.media, rollHalfWidth: true });
+
+    expect(run.asked?.upright).toBeUndefined();
+    expect(run.asked?.rolled).toMatchObject({ contentType: "image/jpeg", lossless: false, quality: LIMITS.uprightJpegQuality });
+  });
+
+  // inner#1696: a repaired picture is laid into the one it was repaired from, which the run has to read as well.
+  it("lets the run read the picture it was repaired from, and nothing else", async () => {
+    const held = await uploaded(jpeg(1));
+    const first = jpeg(1);
+    await env.BUCKET.put("image/first_upright.png", first);
+    const run = uprightContainer(jpeg(1));
+
+    const outcome = await finish(held, { media: run.media, rollHalfWidth: { repairOf: "image/first_upright.png" } });
+
+    expect(outcome.ok).toBe(true);
+    const { repairOf } = run.asked!.rolled!;
+    /**
+     * Ask the read handler for an address as the container does.
+     * @param url - The address.
+     * @returns The answer's status.
+     */
+    const statusOf = async (url: string): Promise<number> => {
+      const answer = await serveObject(new Request(url), env, { params: run.readGrant! } as never);
+      await answer.body?.cancel();
+      return answer.status;
+    };
+    expect(await statusOf(repairOf!)).toBe(200);
+    expect(await statusOf(run.asked!.objectUrl)).toBe(200);
+    expect(await statusOf("http://r2.local/image/another.png")).toBe(403);
+  });
+
+  it("answers a re-delivery from the rolled copy already standing, without a run", async () => {
+    const held = await uploaded(jpeg(1));
+    await env.BUCKET.put(uprightKeyFor(held.storageKey), jpeg(1), {
+      httpMetadata: { contentType: "image/jpeg" },
+      customMetadata: { width: "3000", height: "4000" },
+    });
+    await env.BUCKET.put(previewKeyFor(uprightKeyFor(held.storageKey)), new Uint8Array([1]));
+    const run = uprightContainer(jpeg(1));
+
+    const outcome = await finish(held, { media: run.media, rollHalfWidth: true });
+
+    expect(run.asked).toBeNull();
+    expect(measured(outcome)).toMatchObject({ upright: { storageKey: uprightKeyFor(held.storageKey) } });
+  });
+
+  // Filed as it is, its open seam would sit in the middle of the picture.
+  it.each([
+    ["it carries an orientation as well", () => jpeg(6), () => uprightContainer(jpeg(1)).media],
+    ["it is animated", () => animatedPng(1), () => uprightContainer(jpeg(1)).media],
+    ["it is not a picture", () => new TextEncoder().encode("ftyp, but not a picture"), () => uprightContainer(jpeg(1)).media],
+    ["the container cannot roll it", () => jpeg(1), () => uprightContainer(null).media],
+    ["the container does not know the order", () => jpeg(1), () => containerIgnoringRolls()],
+  ])("fails the upload when %s", async (_what, bytes, media) => {
+    const held = await uploaded(bytes());
+
+    const outcome = await finish(held, { media: media(), rollHalfWidth: true });
+
+    expect(outcome.ok).toBe(false);
   });
 });
 

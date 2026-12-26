@@ -859,7 +859,8 @@
       "download": "Baixar",
       "understand": "Analisar",
       "transcribe": "Transcrever",
-      "openSourceAnimation": "Abrir animação de origem"
+      "openSourceAnimation": "Abrir animação de origem",
+      "viewPanorama": "Ver imagem VR"
     },
     "replaceContent": {
       "pickBanner": "Clique em um nó do mesmo tipo para usar o conteúdo dele",
@@ -947,6 +948,8 @@
       "refuseInsertTypeUnused": "Este modelo não aceita {kind, select, image {imagens} audio {áudio} video {vídeo} other {este tipo de material}} como referência",
       "exit": "Sair",
       "promptPlaceholder": "Descreva a imagem que quer gerar; use @ para adicionar uma referência",
+      "panoramaPromptPlaceholder": "Descreva a cena; use @ para adicionar uma imagem dela como referência",
+      "panoramaTextPromptPlaceholder": "Descreva a cena: onde fica, o que há nela e como é a luz",
       "mentionEmpty": "Nenhuma referência disponível",
       "voicePlaceholder": "Nenhuma voz escolhida",
       "voiceSearchPlaceholder": "Pesquisar vozes…",
@@ -1251,6 +1254,7 @@
       "mode": {
         "t2i": "Texto para imagem",
         "i2i": "Imagem para imagem",
+        "panorama": "Imagem VR",
         "t2v": "Texto para vídeo",
         "i2v": "Imagem para vídeo",
         "first_last": "Frame inicial e final",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "RESOLUÇÃO",
       "VOCALS": "VOCAL",
       "VOICE": "VOZ",
-      "WOODWINDS": "MADEIRAS"
+      "WOODWINDS": "MADEIRAS",
+      "VIEW": "VISTA"
+    },
+    "panorama": {
+      "hint": "Arraste para olhar ao redor e role para dar zoom",
+      "saveView": "Salvar vista atual",
+      "saveAround": "Salvar vistas ao redor",
+      "savedView": "Vista adicionada ao canvas",
+      "savedAround": "{count, plural, one {# vista adicionada} many {# de vistas adicionadas} other {# vistas adicionadas}} ao canvas",
+      "saveFailed": "Não foi possível salvar a vista"
     }
   },
   "auth": {

@@ -46,7 +46,7 @@ vi.mock("@breatic/domain", () => ({
   assetRepo: { findLiveByStorageKey: h.findLiveByStorageKey },
 }));
 vi.mock("@breatic/shared", async (importOriginal) => ({ ...(await importOriginal<typeof sharedModule>()) }));
-vi.mock("@breatic/provider/media", () => ({ createMediaRunner: h.createMediaRunner }));
+vi.mock("@breatic/provider/media", async (importOriginal) => ({ ...(await importOriginal<object>()), createMediaRunner: h.createMediaRunner }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: h.rewrittenPrompt, REWRITTEN_MODELS: new Set(["nano-banana-2"]) }));
 // The validator behaves like the real one: it drops every key the model does not declare.
@@ -223,18 +223,23 @@ describe("Nano Banana 2's rewrite", () => {
 });
 
 describe("abandonedCosts", () => {
-  it("asks provider what a held ticket cost, and answers nothing for a task holding none", async () => {
+  const HELD = [{ state: "pending", lookup: { upstream: "wavespeed" } }];
+  const SEND = { version: 3, phase: "send", steps: [{ kind: "generate", status: "planned" }] };
+
+  it.each([
+    ["a send that got no answer", { ticket: SEND, sendingAt: new Date() }, { held: HELD, unanswered: true }],
+    ["a send that never went out", { ticket: SEND, sendingAt: null }, { held: HELD, unanswered: false }],
+    ["a call the upstream took, its mark not yet cleared", { ticket: { version: 3, phase: "running" }, sendingAt: new Date() }, { held: HELD, unanswered: false }],
+    ["a task holding no ticket", { ticket: null, sendingAt: null }, { held: [], unanswered: false }],
+  ])("tells what %s cost", async (_what, stored, told) => {
     vi.resetModules();
-    const abandon = vi.fn(() => ({ costs: [{ state: "pending", lookup: { upstream: "wavespeed" } }] }));
+    const abandon = vi.fn(() => ({ costs: HELD }));
     h.createMediaRunner.mockReturnValue({ abandon });
-    h.getProviderTicket
-      .mockResolvedValueOnce({ ticket: { version: 3 }, sendingAt: null })
-      .mockResolvedValueOnce({ ticket: null, sendingAt: null });
+    h.getProviderTicket.mockResolvedValueOnce(stored);
     const fresh = await import("@worker/handlers/model-task.js");
 
-    expect(await fresh.abandonedCosts("task-1")).toEqual([{ state: "pending", lookup: { upstream: "wavespeed" } }]);
-    expect(abandon).toHaveBeenCalledWith({ version: 3 });
-    expect(await fresh.abandonedCosts("task-2")).toEqual([]);
+    expect(await fresh.abandonedCosts("task-1")).toEqual(told);
+    if (stored.ticket !== null) expect(abandon).toHaveBeenCalledWith(stored.ticket);
   });
 });
 

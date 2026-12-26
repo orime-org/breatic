@@ -925,6 +925,8 @@
       "refuseInsertTypeUnused": "这个模型的参考不收{kind, select, image {图片} audio {音频} video {视频} other {这类素材}}",
       "exit": "退出",
       "promptPlaceholder": "描述你想要生成的图片内容，@ 添加参考",
+      "panoramaPromptPlaceholder": "描述这个场景，或输入 @ 引用一张场景图片",
+      "panoramaTextPromptPlaceholder": "描述这个场景：在哪里，有什么，什么光线",
       "mentionEmpty": "没有可用的参考",
       "voicePlaceholder": "未选音色",
       "voiceSearchPlaceholder": "搜索音色…",
@@ -1229,6 +1231,7 @@
       "mode": {
         "t2i": "文生图",
         "i2i": "图生图",
+        "panorama": "生成 VR 图",
         "t2v": "文生视频",
         "i2v": "图生视频",
         "first_last": "首尾帧",
@@ -1273,7 +1276,8 @@
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
-      "openSourceAnimation": "打开源动画"
+      "openSourceAnimation": "打开源动画",
+      "viewPanorama": "查看 VR 图"
     },
     "replaceContent": {
       "pickBanner": "点击一个同类节点，用它的内容替换",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "放大",
       "VOCALS": "人声",
       "VOICE": "人声增强",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "画面"
+    },
+    "panorama": {
+      "hint": "拖动环顾，滚轮缩放",
+      "saveView": "保存当前画面",
+      "saveAround": "一键保存四周画面",
+      "savedView": "画面已添加到画布",
+      "savedAround": "{count} 张四周画面已添加到画布",
+      "saveFailed": "画面没有保存成功"
     }
   },
   "auth": {

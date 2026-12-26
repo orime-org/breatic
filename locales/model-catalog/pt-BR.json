@@ -91,6 +91,7 @@
     "Robust": "Robusta",
     "Sad": "Tristeza",
     "Same as source": "Igual à origem",
+    "Seam Repair": "Reparar a emenda",
     "Shake": "Tremor de câmera",
     "Soft": "Suave",
     "Song": "Música",
@@ -113,6 +114,7 @@
     "Transparent": "Transparente",
     "Truck left": "Deslocar para a esquerda",
     "Truck right": "Deslocar para a direita",
+    "VR Image": "Imagem VR",
     "Video Dubbing": "Dublagem de vídeo",
     "Video to Audio": "Vídeo para áudio",
     "Video-to-Video": "Vídeo para vídeo",
@@ -247,7 +249,11 @@
     "muse-video-2-reference-to-video": "720p a partir de imagens, clipes e vozes",
     "pixverse-v7-text-to-video": "Até 60 s em 2K, com som",
     "pixverse-v7-image-to-video": "Até 60 s em 2K a partir de uma imagem",
-    "pixverse-v7-reference-to-video": "Até 60 s em 2K a partir de imagens e clipes"
+    "pixverse-v7-reference-to-video": "Até 60 s em 2K a partir de imagens e clipes",
+    "seedream-v5.5-panorama": "Aceita uma imagem de referência, visual natural",
+    "gpt-image-2.6-sunburst-panorama": "Só texto, até 4K",
+    "gpt-image-2.6-flare-panorama": "Só texto, até 4K, mais rápido",
+    "gpt-image-2.6-sunburst-seam-repair": "Repara a emenda de uma imagem VR"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "Executa no HappyWan Prime, que termina mais rápido com os mesmos recursos",

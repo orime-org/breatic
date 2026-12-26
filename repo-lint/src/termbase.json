@@ -23,6 +23,8 @@
       "canvas.miniTool.videoUI.addVideoSlot",
       "canvas.miniTool.videoUI.atCursor",
       "canvas.miniTool.videoUI.noCuts",
+      "canvas.panorama.savedAround",
+      "canvas.panorama.savedView",
       "canvas.template.anime-action-climax.input.hero.note",
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.anime-opening-15s.input.second.note",
@@ -813,6 +815,7 @@
     "family": "look",
     "en": "(?:\\blook\\b)|(?:\\blooks?\\b(?= \\d)|\\bmulti-look\\b|\\b(the|more) looks\\b|\\blook node\\b)",
     "except": [
+      "canvas.panorama.hint",
       "decision.loadingBody",
       "spaces.threeD.director.look"
     ],
@@ -2870,6 +2873,9 @@
       "canvas.mediaAnnotation.failed",
       "canvas.miniTool.videoUI.unsupportedDraft",
       "canvas.nodeMenu.snapshot",
+      "canvas.panorama.saveAround",
+      "canvas.panorama.saveFailed",
+      "canvas.panorama.saveView",
       "chat.agent.dialog.save",
       "chat.agent.moveFailed",
       "chat.instructions.save",
@@ -4688,6 +4694,7 @@
       "model-catalog:descriptions.seedance-2.6-flash-text-to-video",
       "model-catalog:descriptions.seedance-2.6-text-to-video",
       "model-catalog:descriptions.seedream-v5.5-edit",
+      "model-catalog:descriptions.seedream-v5.5-panorama",
       "model-catalog:values.Reference",
       "model-catalog:values.Style & references",
       "spaces.threeD.generateDialog.views"
@@ -7962,9 +7969,10 @@
     },
     "compounds": {
       "zh-CN": [
-        "图层",
+        "VR 图",
         "主图",
         "原图",
+        "图层",
         "图生 3D",
         "图生图",
         "图生视频",
@@ -9025,6 +9033,7 @@
     "id": "zoom",
     "sense": "zoom: change the view magnification (canvas, timeline, 3D view)",
     "keys": [
+      "canvas.panorama.hint",
       "canvas.shortcuts.row.zoom",
       "spaces.threeD.helpBody",
       "timeline.edit.zoom",
@@ -11291,6 +11300,8 @@
       "chat.attachment.kind",
       "chat.proposal.field.text",
       "chat.tool.failure.pageEmpty",
+      "model-catalog:descriptions.gpt-image-2.6-flare-panorama",
+      "model-catalog:descriptions.gpt-image-2.6-sunburst-panorama",
       "model-catalog:descriptions.tripo-h3.1-t23d",
       "server.error.payload_too_large",
       "server.model.input_field.prompt",
@@ -14143,6 +14154,7 @@
     "id": "view",
     "sense": "view: open something to look at it (View button, view full screen, viewing a snapshot)",
     "keys": [
+      "canvas.nodeMenu.viewPanorama",
       "canvas.task.action.view",
       "canvas.textFullscreen.view",
       "chat.documentProposal.view",
@@ -17971,6 +17983,8 @@
     "id": "scene-2",
     "sense": "scene: a setting or place depicted, or a picture or clip of it (scene card, scene plate, Scene A and B, document scene settings)",
     "keys": [
+      "canvas.generatePanel.panoramaPromptPlaceholder",
+      "canvas.generatePanel.panoramaTextPromptPlaceholder",
       "canvas.template.anime-scene.name",
       "canvas.template.anime-scene.node.scene.name",
       "canvas.template.anime-scene.prompt#note",
@@ -30854,6 +30868,79 @@
       "ar": [
         "جانب",
         "جوانب"
+      ]
+    }
+  },
+  {
+    "id": "view-panorama",
+    "family": "view",
+    "sense": "view: what the panorama viewer shows in one direction, saved as a picture on the Canvas",
+    "keys": [
+      "canvas.nodeNamePrefix.VIEW",
+      "canvas.panorama.saveAround",
+      "canvas.panorama.saveFailed",
+      "canvas.panorama.saveView",
+      "canvas.panorama.savedAround",
+      "canvas.panorama.savedView"
+    ],
+    "approved": {
+      "zh-CN": "画面",
+      "zh-TW": "畫面",
+      "ja": "ビュー",
+      "ko": "뷰",
+      "ru": "вид",
+      "uk": "вид",
+      "th": "มุมมอง",
+      "es": "vista",
+      "pt-BR": "vista",
+      "de": "Ansicht",
+      "fr": "vue",
+      "tr": "görünüm",
+      "ar": "مشهد"
+    },
+    "forbidden": {},
+    "accepted": {
+      "ru": [
+        "вида",
+        "виду",
+        "видом",
+        "виде",
+        "виды",
+        "видов",
+        "видам",
+        "видами",
+        "видах"
+      ],
+      "uk": [
+        "види",
+        "виду",
+        "видом",
+        "видів",
+        "видам",
+        "видами",
+        "видах"
+      ],
+      "es": [
+        "vistas"
+      ],
+      "pt-BR": [
+        "vistas"
+      ],
+      "de": [
+        "Ansicht*",
+        "*ansicht",
+        "*ansichten"
+      ],
+      "fr": [
+        "vues"
+      ],
+      "tr": [
+        "görünüm*"
+      ],
+      "ar": [
+        "المشاهد",
+        "مشاهد",
+        "المشهد"
       ]
     }
   }

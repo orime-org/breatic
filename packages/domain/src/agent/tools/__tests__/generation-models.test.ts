@@ -11,7 +11,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { asSchema } from "ai";
 
-import { generationModels, renderPrice, type PricedModelsForMode } from "@domain/agent/tools/generation-models.js";
+import { generationModels, renderGenerationModelsForModel, renderPrice, type PricedModelInfo, type PricedModelsForMode } from "@domain/agent/tools/generation-models.js";
+import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 
 beforeEach(() => {
@@ -53,6 +54,34 @@ describe("list_generation_models input", () => {
     const without = await run({ nodeType: "image", mode: "t2i" });
     const withTarget = await run({ target: "canvas", nodeType: "image", mode: "t2i" });
     expect(withTarget).toEqual(without);
+  });
+});
+
+describe("a model whose filled source brings a second call (inner#1696)", () => {
+  /**
+   * What the tool tells the model about the panorama model.
+   * @param params - The settings to price at.
+   * @returns Its priced entry and its line.
+   */
+  async function panorama(params?: Record<string, unknown>): Promise<{ model: PricedModelInfo; line: string }> {
+    const answer = await run({ nodeType: "image", mode: "panorama", ...(params !== undefined && { params }) });
+    if (!answer.available) throw new Error(`expected models, got ${JSON.stringify(answer)}`);
+    const model = answer.models.find((one) => one.name === "seedream-v5.5-panorama")!;
+    return { model, line: renderGenerationModelsForModel({ available: true, models: [model] }) };
+  }
+
+  it.each([undefined, { resolution: "1k" }])("prices it with the picture filled beside the price without one, at %j", async (params) => {
+    const { model, line } = await panorama(params);
+    const both = await estimateModelCredits(model.name, { params: { ...params, images: ["https://a.example/place.png"] } });
+    expect(both!.credits).toBeGreaterThan(model.price!.credits);
+    expect(model.priceFilled).toEqual({ param: "images", price: both });
+    expect(line).toContain(renderPrice(both!, "with images filled"));
+  });
+
+  it("gives a model of one call one price", async () => {
+    const answer = await run({ nodeType: "image", mode: "i2i" });
+    if (!answer.available) throw new Error("expected models");
+    expect(answer.models.filter((model) => model.priceFilled !== undefined)).toEqual([]);
   });
 });
 

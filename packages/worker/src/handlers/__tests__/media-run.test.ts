@@ -329,6 +329,14 @@ describe("a synchronous step (inner#2160)", () => {
     expect(store.log).toEqual(["store 4", "clear"]);
   });
 
+  it("keeps its child job's mark when that job died", async () => {
+    const { run, deps, store } = setup({ ticket: syncTicket(3), sendingAt: new Date() });
+    deps.syncPlace = async () => Promise.reject(new Error("the provider-sync job failed: job stalled more than allowable limit"));
+
+    await expect(runMedia(run, deps)).rejects.toThrow("stalled");
+    expect(store.sendingAt).not.toBeNull();
+  });
+
   it("clears the mark the first sync job wrote before a second sync step goes to its own job", async () => {
     const { run, deps, store } = setup({ ticket: syncTicket(3), sendingAt: new Date() });
     const seen: (Date | null)[] = [];
@@ -390,6 +398,13 @@ describe("how a run ends", () => {
     const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(lost)) });
 
     await expect(runMedia(run, deps)).rejects.toBe(lost);
+    expect(store.sendingAt).not.toBeNull();
+  });
+
+  it("keeps the mark of a send the deadline cut", async () => {
+    const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(new ProviderDeadlinePassed(LATER))) });
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(DeadlinePassed);
     expect(store.sendingAt).not.toBeNull();
   });
 

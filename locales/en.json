@@ -859,7 +859,8 @@
       "download": "Download",
       "understand": "Understand",
       "transcribe": "Transcribe",
-      "openSourceAnimation": "Open source animation"
+      "openSourceAnimation": "Open source animation",
+      "viewPanorama": "View VR image"
     },
     "replaceContent": {
       "pickBanner": "Click a node of the same kind to use its content",
@@ -947,6 +948,8 @@
       "refuseInsertTypeUnused": "This model doesn't take {kind, select, image {images} audio {audio} video {video} other {this kind of material}} as a reference",
       "exit": "Exit",
       "promptPlaceholder": "Describe the image you want to generate, @ to add a reference",
+      "panoramaPromptPlaceholder": "Describe the scene, or @ a picture of it",
+      "panoramaTextPromptPlaceholder": "Describe the scene: where it is, what is in it, the light",
       "mentionEmpty": "No references available",
       "voicePlaceholder": "No voice chosen",
       "voiceSearchPlaceholder": "Search voices…",
@@ -1251,6 +1254,7 @@
       "mode": {
         "t2i": "Text to Image",
         "i2i": "Image to Image",
+        "panorama": "VR Image",
         "t2v": "Text to Video",
         "i2v": "Image to Video",
         "first_last": "First-Last Frame",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "UPSCALE",
       "VOCALS": "VOCALS",
       "VOICE": "VOICE",
-      "WOODWINDS": "WOODWINDS"
+      "WOODWINDS": "WOODWINDS",
+      "VIEW": "VIEW"
+    },
+    "panorama": {
+      "hint": "Drag to look around, scroll to zoom",
+      "saveView": "Save current view",
+      "saveAround": "Save views all around",
+      "savedView": "View added to the canvas",
+      "savedAround": "{count, plural, one {# view} other {# views}} added to the canvas",
+      "saveFailed": "Couldn't save the view"
     }
   },
   "auth": {

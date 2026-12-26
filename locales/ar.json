@@ -859,7 +859,8 @@
       "download": "تنزيل",
       "understand": "فهم",
       "transcribe": "تفريغ نصي",
-      "openSourceAnimation": "فتح الرسوم المتحركة المصدر"
+      "openSourceAnimation": "فتح الرسوم المتحركة المصدر",
+      "viewPanorama": "عرض صورة VR"
     },
     "replaceContent": {
       "pickBanner": "يرجى النقر على عقدة من النوع نفسه لاستخدام محتواها",
@@ -947,6 +948,8 @@
       "refuseInsertTypeUnused": "لا يقبل هذا النموذج {kind, select, image {الصور} audio {الصوت} video {الفيديو} other {هذا النوع من المواد}} كمرجع",
       "exit": "خروج",
       "promptPlaceholder": "وصف الصورة المطلوب توليدها، ويمكنك كتابة @ لإضافة مرجع",
+      "panoramaPromptPlaceholder": "وصف المشهد، ويمكنك كتابة @ لإضافة صورة له كمرجع",
+      "panoramaTextPromptPlaceholder": "وصف المشهد: مكانه وما فيه وإضاءته",
       "mentionEmpty": "لا توجد مراجع متاحة",
       "voicePlaceholder": "لم يتم اختيار صوت",
       "voiceSearchPlaceholder": "البحث عن أصوات…",
@@ -1251,6 +1254,7 @@
       "mode": {
         "t2i": "نص إلى صورة",
         "i2i": "صورة إلى صورة",
+        "panorama": "صورة VR",
         "t2v": "نص إلى فيديو",
         "i2v": "صورة إلى فيديو",
         "first_last": "الإطاران الأول والأخير",
@@ -4025,7 +4029,16 @@
       "UPSCALE": "زيادة الدقة",
       "VOCALS": "غناء",
       "VOICE": "صوت بشري",
-      "WOODWINDS": "خشبيات"
+      "WOODWINDS": "خشبيات",
+      "VIEW": "مشهد"
+    },
+    "panorama": {
+      "hint": "اسحب للنظر حولك، ومرّر للتكبير",
+      "saveView": "حفظ المشهد الحالي",
+      "saveAround": "حفظ المشاهد المحيطة",
+      "savedView": "تمت إضافة المشهد إلى لوحة الرسم",
+      "savedAround": "{count, plural, zero {تمت إضافة # مشهد} one {تمت إضافة مشهد واحد} two {تمت إضافة مشهدين} few {تمت إضافة # مشاهد} many {تمت إضافة # مشهدًا} other {تمت إضافة # مشهد}} إلى لوحة الرسم",
+      "saveFailed": "تعذّر حفظ المشهد"
     }
   },
   "auth": {

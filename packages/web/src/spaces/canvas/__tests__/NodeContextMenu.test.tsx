@@ -124,7 +124,7 @@ describe('NodeContextMenu', () => {
     expect(screen.queryByTestId('node-menu-annotate')).toBeNull();
   });
 
-  // A viewer may read annotations and nothing else on a node.
+  // On a node that is not a picture, a viewer may read annotations and nothing else.
   it('shows a viewer only Annotations, without the lock', () => {
     setup({ target: 'node', readOnly: true, onAnnotate: () => {} });
     expect(screen.getByTestId('node-menu-annotate')).toBeInTheDocument();
@@ -610,5 +610,21 @@ describe('NodeContextMenu — Replace (inner#2329)', () => {
   it('leaves Replace out for a node without it', () => {
     setup({ target: 'node', onUpload: () => {} });
     expect(screen.queryByTestId('node-menu-replace')).not.toBeInTheDocument();
+  });
+
+  it('keeps View VR image on every picture just above Annotations, greyed while it cannot be looked around in (inner#1696)', () => {
+    const onViewPanorama = vi.fn();
+    const { unmount } = setup({ readOnly: true, onAnnotate: () => {}, panoramaOffered: true, onViewPanorama });
+    expect(screen.getAllByRole('menuitem').map((item) => item.dataset.testid)).toEqual(['node-menu-view-panorama', 'node-menu-annotate']);
+    // Camera angle, among the tools, turns the picture around and holds Rotate3d.
+    expect(screen.getByTestId('node-menu-view-panorama').querySelector('svg')).toHaveClass('lucide-rectangle-goggles');
+    fireEvent.click(screen.getByTestId('node-menu-view-panorama'));
+    expect(onViewPanorama).toHaveBeenCalledOnce();
+    unmount();
+    const greyed = setup({ readOnly: true, onAnnotate: () => {}, panoramaOffered: true });
+    expect(screen.getByTestId('node-menu-view-panorama')).toHaveAttribute('data-disabled');
+    greyed.unmount();
+    setup({ onAnnotate: () => {} });
+    expect(screen.queryByTestId('node-menu-view-panorama')).toBeNull();
   });
 });

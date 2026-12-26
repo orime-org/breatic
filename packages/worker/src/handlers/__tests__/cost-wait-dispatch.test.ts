@@ -44,7 +44,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));
 vi.mock("@breatic/core", () => ({
   // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
@@ -94,7 +94,7 @@ vi.mock("@breatic/domain", async () => ({
   creditHoldService: { extendHold: h.extendHold, releaseHold: h.releaseHold },
   creditsForUsd: (await import("@domain/credit/usage-cost.js")).creditsForUsd,
   toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
-  provider: () => ({ cost: { lookup: h.lookup } }),
+  provider: () => ({ cost: { lookup: h.lookup }, followedRun: () => undefined }),
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: {
     recordGenerationFailure: vi.fn(),
