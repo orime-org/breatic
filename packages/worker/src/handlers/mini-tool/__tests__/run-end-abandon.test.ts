@@ -30,16 +30,16 @@ beforeEach(() => {
 describe("abandoning a run's unresolved model steps", () => {
   it("RE01 ends each unresolved step with what its abandon hands over", async () => {
     // s1 was sent to the upstream its run's frozen route named; s2 was never sent.
-    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 3 }, upstream: "wavespeed" }, { stepId: "s2", ticket: null, upstream: null }]);
+    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 3 }, upstream: "wavespeed", sending: false }, { stepId: "s2", ticket: null, upstream: null, sending: false }]);
     await abandonUnresolvedModelSteps(TASK, "failed");
     expect(h.abandon).toHaveBeenCalledTimes(1);
-    expect(h.abandon).toHaveBeenCalledWith({ version: 3 });
+    expect(h.abandon).toHaveBeenCalledWith({ version: 3 }, false);
     expect(h.end).toHaveBeenCalledWith({ taskId: TASK, stepId: "s1", end: expect.objectContaining({ kind: "failed", category: "failed" }), costs: [PENDING], servedBy: "wavespeed" });
     expect(h.end).toHaveBeenCalledWith({ taskId: TASK, stepId: "s2", end: expect.objectContaining({ kind: "failed", category: "failed" }), costs: [], servedBy: null });
   });
 
   it("RE02 ends them timeout when the run's deadline ended it", async () => {
-    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 1 }, upstream: "wavespeed" }]);
+    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 1 }, upstream: "wavespeed", sending: false }]);
     await abandonUnresolvedModelSteps(TASK, "deadline");
     expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: expect.objectContaining({ category: "timeout" }) }));
   });
@@ -52,9 +52,15 @@ describe("abandoning a run's unresolved model steps", () => {
   });
 
   it("RE04 an abandoned step's stored message is a task row code, never the run's error text (execution design §12.3)", async () => {
-    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 1 }, upstream: "wavespeed" }, { stepId: "s2", ticket: { version: 2 }, upstream: "wavespeed" }]);
+    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 1 }, upstream: "wavespeed", sending: false }, { stepId: "s2", ticket: { version: 2 }, upstream: "wavespeed", sending: false }]);
     await abandonUnresolvedModelSteps(TASK, "failed");
     const errors = h.end.mock.calls.map((call) => (call[0] as { end: { error: { message: string } } }).end.error.message);
     expect(errors).toEqual(["tool_failed", "tool_failed"]);
+  });
+
+  it("RE05 tells provider which step's send went out with no answer, so its cost is recorded as missing (inner#2177)", async () => {
+    h.unresolved.mockResolvedValue([{ stepId: "s1", ticket: { version: 1 }, upstream: "wavespeed", sending: true }]);
+    await abandonUnresolvedModelSteps(TASK, "deadline");
+    expect(h.abandon).toHaveBeenCalledWith({ version: 1 }, true);
   });
 });

@@ -50,6 +50,7 @@ const read = { maxBodyBytes: 1_000_000, idleMs: 2_000 };
 
 describe("send — failure classes", () => {
   it("a refused connection is NotSent", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
     const url = await closedPort();
     await expect(send({ url, method: "POST" }, { replaySafe: false })).rejects.toBeInstanceOf(NotSent);
   });
@@ -253,7 +254,7 @@ describe("a deadline beyond what a timer can hold", () => {
  */
 function refuseEveryConnection(): () => number {
   vi.spyOn(Math, "random").mockReturnValue(0);
-  const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }));
+  const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED", syscall: "connect" } }));
   return () => fetch.mock.calls.length;
 }
 
@@ -264,10 +265,11 @@ describe("resending what never left or got no answer, as shared's decideRetry do
     expect(deliveries()).toBe(3);
   });
 
-  it("replaySafe false sends a request that was never sent once, leaving the choice to the caller", async () => {
+  it("replaySafe false resends a request that was never sent, three times in all, since nothing reached the server", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
     const deliveries = refuseEveryConnection();
     await expect(send({ url: "http://127.0.0.1:9/x", method: "POST", body: "{}" }, { replaySafe: false })).rejects.toBeInstanceOf(NotSent);
-    expect(deliveries()).toBe(1);
+    expect(deliveries()).toBe(3);
   });
 
   it("replaySafe true resends after a reset and returns the later answer", async () => {
@@ -295,6 +297,47 @@ describe("a status above 599 is not a server error", () => {
     expect(error).toBeInstanceOf(HttpStatus);
     expect((error as HttpStatus).status).toBe(600);
     expect(count()).toBe(1);
+  });
+});
+
+describe("whether a request left is judged by the phase that failed", () => {
+  /**
+   * A system error as Node reports one.
+   * @param code - Its code.
+   * @param syscall - The call that failed.
+   * @returns The error.
+   */
+  const failedAt = (code: string, syscall: string): Error => Object.assign(new Error(`${syscall} ${code}`), { code, syscall });
+  /**
+   * What Node throws once every address of a host failed: the aggregate carries one member's code and no syscall.
+   * @param errors - How each address ended.
+   * @returns The error.
+   */
+  const everyAddress = (...errors: Error[]): Error => Object.assign(new AggregateError(errors), { code: "ETIMEDOUT" });
+
+  it.each<[string, unknown]>([
+    ["one address timed out and another refused", everyAddress(failedAt("ETIMEDOUT", "connect"), failedAt("ECONNREFUSED", "connect"))],
+    ["every address timed out", everyAddress(failedAt("ETIMEDOUT", "connect"), failedAt("ETIMEDOUT", "connect"))],
+    ["a single address timed out", failedAt("ETIMEDOUT", "connect")],
+    ["the name was not found", failedAt("ENOTFOUND", "getaddrinfo")],
+    ["fetch gave up connecting", Object.assign(new Error("Connect Timeout Error"), { code: "UND_ERR_CONNECT_TIMEOUT" })],
+  ])("sends a paid submit again, three times in all, when %s", async (_name, cause) => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause }));
+    await expect(send({ url: "http://upstream.example/x", method: "POST", body: "{}" }, { replaySafe: false })).rejects.toBeInstanceOf(NotSent);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it.each<[string, unknown]>([
+    ["the route was lost while the answer was read", failedAt("EHOSTUNREACH", "read")],
+    ["the network went away while the answer was read", failedAt("ENETUNREACH", "read")],
+    ["one address got as far as reading", everyAddress(failedAt("ECONNREFUSED", "connect"), failedAt("ECONNRESET", "read"))],
+    ["an aggregate says nothing of how its addresses ended", everyAddress()],
+    ["nothing says which phase failed", new Error("other side closed")],
+  ])("never sends a paid submit again when %s", async (_name, cause) => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause }));
+    await expect(send({ url: "http://upstream.example/x", method: "POST", body: "{}" }, { replaySafe: false })).rejects.toBeInstanceOf(NoAnswer);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

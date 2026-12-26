@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import type { Cost } from "../../cost.js";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { AccountKeyFailure, costsOf, DeadlinePassed, SendNotAccepted, UpstreamTaskFailed } from "../../errors.js";
+import { costsOf, DeadlinePassed, NoUpstreamAvailable, UpstreamTaskFailed } from "../../errors.js";
 import { Aborted, NoAnswer } from "../../http/errors.js";
 import { SIDE_REQUEST_MS } from "../../http/request.js";
 import { createProvider, type Provider } from "../../provider.js";
@@ -143,23 +143,26 @@ describe("a submit answered 2xx whose answer cannot be read is sent with its out
     ["no id and no outputs", (): void => a.answer(() => ({ status: 200, body: { code: 200, data: { status: "created" } } }))],
     ["an id that is not a string", (): void => a.answer(() => ({ status: 200, body: { code: 200, data: { id: 123, status: "created", outputs: [] } } }))],
     ["a body cut before its end", (): void => a.answer(() => ({ status: 200, raw: "{\"code\":200,\"data\":{\"id\":\"p", contentType: "application/json", hold: true }))],
-  ])("%s: throws NoAnswer carrying one missing cost, and moves to no other upstream", async (_name, answer) => {
+  ])("%s: fails the run with one missing cost, and moves to no other upstream", async (_name, answer) => {
     answer();
     b.answer(() => accepted("p-b"));
     const r = runner();
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options), "send");
-    const error = await r.send(stored(planned.ticket), { deadlineAt: Date.now() + 1_500 }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NoAnswer);
-    expect(costsOf(error)).toEqual([expect.objectContaining({ state: "missing" })]);
+    const failed = expectState(await r.send(stored(planned.ticket), { deadlineAt: Date.now() + 1_500 }), "failed");
+    expect(failed.reason).toBeInstanceOf(NoAnswer);
+    expect(failed.costs).toEqual([expect.objectContaining({ state: "missing" })]);
+    // The answer alone carries the cost: a caller that also reads the reason's chain would count it twice.
+    expect(costsOf(failed.reason)).toEqual([]);
+    expect(submits(a.seen)).toHaveLength(1);
     expect(submits(b.seen)).toHaveLength(0);
     a.release();
   });
 
-  it("the next pickup recovers the ticket with the duplicate-cost warning", async () => {
+  it("a pickup that finds the send cut by a crash recovers the ticket with the duplicate-cost warning", async () => {
     a.answer(() => ({ status: 200, raw: "<html>ok</html>", contentType: "text/html" }));
     const r = runner();
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options), "send");
-    await r.send(stored(planned.ticket), live()).catch(() => undefined);
+    await r.send(stored(planned.ticket), live());
     const recovered = expectState(await r.recover(stored(planned.ticket), live()), "send");
     expect(recovered.warnings.map((w) => w.code)).toContain("potential_duplicate_cost");
   });
@@ -219,11 +222,15 @@ describe("abandon: what a ticket cost when its task ends on a throw", () => {
     const r = runner();
     const running = expectState(await submitVideo(r) as MediaAnswer, "running");
     expect(r.abandon(stored(running.ticket)).costs).toEqual([lookupOf("p1")]);
+    // A mark left on a step the upstream accepted adds nothing: the step is billed under its id.
+    expect(r.abandon(stored(running.ticket), true).costs).toEqual([lookupOf("p1")]);
   });
 
   it("hands back nothing for a ticket no upstream accepted", async () => {
     const planned = expectState(await runner().plan("seedance", video, DEFAULT, options), "send");
     expect(runner().abandon(stored(planned.ticket)).costs).toEqual([]);
+    // Its send went out and nothing came back (inner#2177): what it was billed is not known.
+    expect(runner().abandon(stored(planned.ticket), true).costs).toEqual([{ state: "missing", reason: expect.stringContaining("gave no answer") }]);
   });
 
   it("hands back the done steps of a run whose next step was refused at the deadline", async () => {
@@ -240,7 +247,7 @@ describe("abandon: what a ticket cost when its task ends on a throw", () => {
 });
 
 describe("an asynchronously accepted step pins the run to its upstream", () => {
-  it("a later step's 503 is retried on the same upstream, not moved", async () => {
+  it("a later step's 503 fails the run with what the step before it cost, not moved to another upstream", async () => {
     a.answer(({ method, path }) => {
       if (method === "POST") return path === "/minimax/voice-clone" ? accepted("p-voice") : { status: 503, body: {} };
       return result("p-voice", "completed", []);
@@ -250,7 +257,9 @@ describe("an asynchronously accepted step pins the run to its upstream", () => {
     const r = runner();
     const sent = expectState(await r.send(stored(expectState(await r.plan("voice-clone", speech, DEFAULT, options), "send").ticket), live()), "running");
     const next = expectState(await r.poll(stored(sent.ticket), live()), "send");
-    await expect(r.send(stored(next.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    const failed = expectState(await r.send(stored(next.ticket), live()), "failed");
+    expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect(failed.costs).toEqual([lookupOf("p-voice")]);
     expect(submits(b.seen)).toHaveLength(0);
   });
 });
@@ -440,25 +449,15 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         const r = runner(fees);
         const reached: Cost[] = [];
         let answer: MediaAnswer = await r.plan("voice-clone", speech, DEFAULT, { ...options, ...keys });
-        let ended = false;
-        for (let turn = 0; turn < 16 && !ended && (answer.state === "send" || answer.state === "running"); turn++) {
+        for (let turn = 0; turn < 16 && (answer.state === "send" || answer.state === "running"); turn++) {
           const ticket = stored((answer as { ticket: MediaTicket }).ticket);
           if (answer.state === "running") {
             answer = await r.poll(ticket, { ...live(), ...keys });
             continue;
           }
-          try {
-            answer = await r.send(ticket, { ...live(), ...keys });
-          } catch (error) {
-            reached.push(...costsOf(error));
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...keys });
-            // A failure of the payer's key ends the run; what it was billed rides on the error.
-            else if (error instanceof AccountKeyFailure) ended = true;
-            else if (!(error instanceof SendNotAccepted)) throw error;
-          }
+          answer = await r.send(ticket, { ...live(), ...keys });
         }
-        if (ended) reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
-        else if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+        if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
         else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
         const billingEntries = reached.filter((c) => (c.state === "known" && c.source === "billing") || (c.state === "pending" && typeof c.lookup.predictionId === "string")).length;
         expect(billingEntries).toBe(acceptedCount);
@@ -675,15 +674,13 @@ describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach t
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            // A failure of the payer's key, as a deadline or the caller's stop, ends the run.
-            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+            if (error instanceof DeadlinePassed || error instanceof Aborted) {
               // The caller gives the run up: what the ticket still holds comes from abandon.
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
               break;
             }
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
-            else if (!(error instanceof SendNotAccepted)) throw error;
+            throw error;
           }
           if (ended) break;
         }
@@ -852,8 +849,7 @@ describe("a run's billed tasks on our gateway reach the caller once, however it 
               givenUp = true;
               break;
             }
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, live());
-            else if (!(error instanceof SendNotAccepted)) throw error;
+            throw error;
           }
           if (ended) break;
         }
@@ -1036,14 +1032,15 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(done.passedOverCosts).toEqual([]);
   });
 
-  it("delivers the generated model with rig_failed when the rig submit is answered 503 on the caller's final try", async () => {
+  it("delivers the generated model with rig_failed when the rig submit is answered 503, moving to no other upstream", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     a.answer((req) => (req.method === "POST" && req.path === RIG ? { status: 503, body: {} } : tripoUpstream("rigged")(req)));
     const r = runner();
     const generating = expectState(await r.send(stored(expectState(await r.plan("tripo", knight({ rig_skeleton: true }), DEFAULT, options), "send").ticket), live()), "running");
     const toRig = expectState(await r.poll(stored(generating.ticket), live()), "send");
-    await expect(r.send(stored(toRig.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
-    const done = expectState(await r.send(stored(toRig.ticket), { ...live(), final: true }), "done");
+    b.answer(() => accepted("p-b"));
+    const done = expectState(await r.send(stored(toRig.ticket), live()), "done");
+    expect(submits(b.seen)).toHaveLength(0);
     expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
     expect(done.notice).toBe("rig_failed");
     expect(knownUsd(done.costs)).toBeCloseTo(0.4, 9);
@@ -1060,17 +1057,16 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(done.passedOverCosts).toEqual([]);
   });
 
-  it("passes over a rig submit whose answer cannot be read on the caller's final try, reporting the lost answer apart", async () => {
+  it("passes over a rig submit whose answer cannot be read, reporting the lost answer apart", async () => {
     a.answer((req) => (req.method === "POST" && req.path === RIG ? { status: 200, raw: "<html>", contentType: "text/html" } : tripoUpstream("rigged")(req)));
     const r = runner();
     const generating = expectState(await r.send(stored(expectState(await r.plan("tripo", knight({ rig_skeleton: true }), DEFAULT, options), "send").ticket), live()), "running");
     const toRig = expectState(await r.poll(stored(generating.ticket), live()), "send");
-    await expect(r.send(stored(toRig.ticket), live())).rejects.toBeInstanceOf(NoAnswer);
-    const done = expectState(await r.send(stored(toRig.ticket), { ...live(), final: true }), "done");
+    const done = expectState(await r.send(stored(toRig.ticket), live()), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
     expect(done.notice).toBe("rig_failed");
     expect(knownUsd(done.costs)).toBeCloseTo(0.4, 9);
-    expect(done.passedOverCosts.filter((c) => c.state === "missing")).toHaveLength(1);
+    expect(done.passedOverCosts).toEqual([expect.objectContaining({ state: "missing" })]);
   });
 
   it("passes over a rig the upstream answers 4xx about while it runs, reporting its prediction apart", async () => {
@@ -1102,23 +1098,14 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expectState(await r.poll(stored(rigging.ticket), live()), "running");
   });
 
-  it("still throws for a busy generation on the final try: only an optional step is passed over", async () => {
+  it("still fails the run for a busy generation: only an optional step is passed over", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     a.answer(() => ({ status: 503, body: {} }));
     b.answer(() => ({ status: 503, body: {} }));
     const r = runner();
-    const planned = expectState(await r.plan("tripo", knight({ rig_skeleton: true }), DEFAULT, options), "send");
-    let answer: MediaAnswer = planned;
-    // Each busy upstream switches to the next; the last one throws.
-    for (let turn = 0; turn < 4 && answer.state === "send"; turn++) {
-      try {
-        answer = await r.send(stored(answer.ticket), { ...live(), final: true });
-      } catch (error) {
-        expect(error).toBeInstanceOf(SendNotAccepted);
-        return;
-      }
-    }
-    throw new Error(`expected SendNotAccepted, ended ${answer.state}`);
+    const failed = expectState(await drive(r, await r.plan("tripo", knight({ rig_skeleton: true }), DEFAULT, options)), "failed");
+    expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect(failed.costs).toEqual([]);
   });
 
   it("still fails the run when the generation fails, sending no rig", async () => {
@@ -1128,18 +1115,6 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
     expect(failed.costs).toEqual([lookupOf("p-gen")]);
     expect(submits(a.seen).map((s) => s.path)).toEqual([GENERATE]);
-  });
-
-  it("keeps a rig submit answered 503 on the upstream for the caller to retry, and abandon hands back both steps", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    a.answer((req) => (req.method === "POST" && req.path === RIG ? { status: 503, body: {} } : tripoUpstream("rigged")(req)));
-    b.answer(() => accepted("p-b"));
-    const r = runner();
-    const generating = expectState(await r.send(stored(expectState(await r.plan("tripo", knight({ rig_skeleton: true }), DEFAULT, options), "send").ticket), live()), "running");
-    const toRig = expectState(await r.poll(stored(generating.ticket), live()), "send");
-    await expect(r.send(stored(toRig.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
-    expect(submits(b.seen)).toHaveLength(0);
-    expect(r.abandon(stored(toRig.ticket)).costs).toEqual([lookupOf("p-gen")]);
   });
 
   it("abandon of a ticket waiting on the rig hands back the generation and the rig", async () => {
@@ -1194,9 +1169,7 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
           fc.array(fc.constantFrom(...SUBMITS), { maxLength: 8 }),
           fc.array(fc.constantFrom(...POLLS), { maxLength: 8 }),
           fc.constantFrom<"on" | "off" | "absent">("on", "off", "absent"),
-          // After this many refused sends, the caller makes its final try.
-          fc.integer({ min: 0, max: 4 }),
-          async (submitScript, pollScript, rigSwitch, triesBeforeFinal) => {
+          async (submitScript, pollScript, rigSwitch) => {
             vi.spyOn(Math, "random").mockReturnValue(0);
             let s = 0;
             let p = 0;
@@ -1204,7 +1177,6 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
             let unreadable = 0;
             let rigSubmits = 0;
             let rigAccepted = 0;
-            let notAccepted = 0;
             // The rig's last final answer: rigged, or not rigged (failed, refused, no output).
             let rigFate: "rigged" | "lost" | undefined;
             const fake = ({ method, path }: { method: string; path: string }): ReturnType<typeof accepted> => {
@@ -1267,16 +1239,7 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
                 answer = await r.poll(ticket, live());
                 continue;
               }
-              try {
-                answer = await r.send(ticket, { ...live(), final: notAccepted >= triesBeforeFinal });
-              } catch (error) {
-                reached.push(...costsOf(error));
-                if (error instanceof NoAnswer) {
-                  notAccepted++;
-                  answer = await r.recover(ticket, live());
-                } else if (!(error instanceof SendNotAccepted)) throw error;
-                else notAccepted++;
-              }
+              answer = await r.send(ticket, live());
             }
             if (answer.state === "done") reached.push(...answer.costs, ...answer.passedOverCosts);
             else if (answer.state === "failed") reached.push(...answer.costs);
@@ -1456,13 +1419,12 @@ describe("a run's billed answers on OpenRouter's synchronous image and speech AP
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+            if (error instanceof DeadlinePassed || error instanceof Aborted) {
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
               break;
             }
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
-            else if (!(error instanceof SendNotAccepted)) throw error;
+            throw error;
           }
           if (ended) break;
         }

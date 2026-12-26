@@ -30,14 +30,14 @@ vi.mock("@breatic/domain", async () => ({
   settleTaskForNode: vi.fn(),
   creditsForUsd: (usd: number) => usd * 100,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 
 import { encodeTaskFailure } from "@breatic/shared";
 import { runMiniTool } from "@worker/handlers/dispatch.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { settlesNow } from "@worker/handlers/understand-failure.js";
 
-const RUN = { userId: "u1", projectId: "p1", taskId: "task-1", deadlineAt: 1_800_000_000_000, lastAttempt: true };
+const RUN = { userId: "u1", projectId: "p1", taskId: "task-1", deadlineAt: 1_800_000_000_000 };
 
 beforeEach(() => {
   h.runModelTask.mockReset();
@@ -50,7 +50,7 @@ describe("a mini-tool the registry no longer holds", () => {
     await expect(outcome).rejects.toBeInstanceOf(MediaRunFailed);
     await expect(outcome).rejects.toMatchObject({ message: encodeTaskFailure("tool_not_offered") });
     const thrown = await outcome.catch((error: unknown) => error);
-    expect(settlesNow(thrown, false)).toBe(true);
+    expect(settlesNow(thrown)).toBe(true);
     expect(h.runModelTask).not.toHaveBeenCalled();
   });
 });
@@ -68,7 +68,6 @@ describe("a model mini-tool", () => {
       params,
       projectId: "p1",
       deadlineAt: RUN.deadlineAt,
-      lastAttempt: true,
       actorUserId: RUN.userId,
       feature: "mini_tool",
     });

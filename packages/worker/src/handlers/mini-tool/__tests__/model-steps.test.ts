@@ -101,7 +101,7 @@ describe("tracked mask failure codes (execution design §10.3 as completed by §
 
   it.each([
     ["account_key_failed", { upstream: "wavespeed", reason: "no_balance" as const }],
-    ["upstream_unavailable", { upstream: "wavespeed", lasting: false }],
+    ["upstream_unavailable", { upstream: "wavespeed" }],
   ] as const)("TM02 a SAM3 step that failed with %s on the payer's key keeps the key's code and names the key", (kind, detail) => {
     const stored = trackedMaskFailure("track", failed(new AccountKeyFailure("sam3-video-rle", kind, detail)), OWNER);
     expect(stored.code).toBe(kind);

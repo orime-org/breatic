@@ -13,12 +13,11 @@
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
   NoUpstreamAvailable,
-  SendNotAccepted,
   UpstreamRequestRejected,
   UpstreamTaskFailed,
   type Cost,
@@ -52,11 +51,6 @@ export interface MediaRun {
   deadlineAt: number;
   /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
   outputCount?: number;
-  /**
-   * Whether this is the last try of a send, so provider gives an optional step up on any failure and ends the run on a
-   * passing failure of an account's key.
-   */
-  lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;
   /** Whose keys make and reuse the run's clones: the account key row the media goes out on, or `deployment` for ours. */
@@ -64,7 +58,7 @@ export interface MediaRun {
 }
 
 /** What a send made by its own job needs of the run (inner#2160). */
-export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "lastAttempt" | "outputCount" | "keys">;
+export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "outputCount" | "keys">;
 
 /** What a send made by its own job reads and writes besides provider. */
 export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
@@ -72,7 +66,7 @@ export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
 /** What the run reads and writes besides provider. */
 export interface MediaRunDeps {
   runner: MediaRunner;
-  tickets: Pick<typeof taskRepo, "getProviderTicket" | "storeTicket" | "markSending" | "clearSending">;
+  tickets: Pick<typeof taskRepo, "getProviderTicket" | "storeTicket" | "markSending">;
   clones: Pick<typeof upstreamCloneRepo, "liveClonesFor" | "recordClone" | "retireClone">;
   /**
    * The asset behind one of our storage urls: its sha256 and its length in seconds when it has one; null for a url
@@ -104,7 +98,7 @@ export interface MediaRunDone {
   costs: Cost[];
   /** The upstream that served it. */
   servedBy: string;
-  /** What the optional steps provider gave up cost; failed steps are not charged. */
+  /** What the optional steps provider gave up cost, and what a send lost on an earlier upstream may have cost; neither is charged. */
   passedOverCosts: Cost[];
   /** Set when an optional step was given up, for the user to see. */
   notice?: "rig_failed";
@@ -178,7 +172,7 @@ export class ToolNotOffered extends Error {
   }
 }
 
-/** A run provider answered failed: an upstream refused or failed it, or no upstream can take it. */
+/** A run provider answered failed: an upstream refused or failed it, a send got no answer, or no upstream can take it. */
 export class MediaRunFailed extends Error {
   /**
    * Record why, and what the run cost before it failed.
@@ -297,7 +291,8 @@ export async function absorb(run: SyncRun, deps: SyncDeps, answer: MediaAnswer):
 }
 
 /**
- * Store a ticket over the one the task holds; a run that finds a newer one stored stops and comes back.
+ * Store a ticket over the one the task holds, which clears the mark of that one's send; a run that finds a newer one
+ * stored stops and comes back.
  * @param run - The run.
  * @param deps - Its dependencies.
  * @param ticket - The ticket.
@@ -313,33 +308,37 @@ async function store(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket, sto
 }
 
 /**
- * Send a stored ticket's next step with the sending mark set.
+ * Send a stored ticket's next step with the sending mark set. Nothing new goes out past the deadline, and no mark is
+ * written then; a step already sent is still asked about.
  * @param run - The run.
  * @param deps - Its dependencies.
  * @param ticket - The ticket, stored.
  * @returns provider's answer.
+ * @throws {ProviderDeadlinePassed} When the deadline has passed, as a send it cuts does.
  */
 async function sendOnce(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
+  if (Date.now() >= run.deadlineAt) throw new ProviderDeadlinePassed(run.deadlineAt);
   await deps.tickets.markSending(run.taskId);
-  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, final: run.lastAttempt, ...keyBounds(run) });
+  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
 }
 
 /**
  * Make a synchronous send in its own job (inner#2160): a send of this ticket that an earlier delivery of the job cut,
- * its mark still on the row, is recovered first, as a pickup recovers one; then the ticket is sent with the mark set.
+ * its mark still on the row, is recovered first, as a pickup recovers one; then the ticket is sent with the mark set. A
+ * ticket the recovery moved to another upstream goes back to the run, which stores it before it is sent.
  * @param run - What the send needs of the run.
  * @param deps - Its dependencies.
  * @param ticket - The stored send ticket.
- * @returns provider's answer; the recovery's own when it found the step running upstream.
+ * @returns provider's answer; the recovery's own when it is not to send this ticket again.
  */
 export async function sendSyncStep(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
   const held = await deps.tickets.getProviderTicket(run.taskId);
   if (held.sendingAt === null) return sendOnce(run, deps, ticket);
   const recovered = await deps.runner.recover(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
-  if (recovered.state !== "send") return recovered;
+  if (recovered.state !== "send" || recovered.ticket.version !== ticket.version) return recovered;
   // The recovery's warnings (a possible duplicate cost) are logged here; the send's answer goes back to the run.
-  await absorb(run, deps, { ...recovered, clones: [], retiredClones: [] });
-  return sendOnce(run, deps, recovered.ticket);
+  await absorb(run, deps, recovered);
+  return sendOnce(run, deps, ticket);
 }
 
 /**
@@ -368,22 +367,11 @@ export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<Media
  * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
- * @throws {SendNotAccepted} When the upstream did not take a step; the queue retries it.
  */
 export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<MediaRunDone> {
   try {
     const held = await deps.tickets.getProviderTicket(run.taskId);
     let storedVersion = held.ticket?.version;
-    // Whether a send's mark is on the row, so it is cleared only where one was written.
-    let marked = held.sendingAt !== null;
-    /**
-     * Clear the sending mark when one is on the row.
-     */
-    const unmark = async (): Promise<void> => {
-      if (!marked) return;
-      await deps.tickets.clearSending(run.taskId);
-      marked = false;
-    };
     let answer = await resume(run, deps, held);
     for (;;) {
       await absorb(run, deps, answer);
@@ -392,40 +380,26 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           // The mark of a send that finished the run stays until the caller records the result (design §12.2).
           return doneOf(run, answer);
         case "failed":
-          await unmark();
+          // So does the mark of a send that ended the run failed: a crash before the failure is recorded recovers the
+          // send, which warns that its cost may be paid twice (inner#2177).
           throw new MediaRunFailed(answer.reason, answer.costs, run.displayName);
         case "running":
           await store(run, deps, answer.ticket, storedVersion);
-          await unmark();
           throw new StillRunning(answer.askAgainAt);
         case "send": {
           const { syncPlace } = deps;
           const viaSync = answer.step.sync === true && syncPlace !== undefined;
-          const newer = answer.ticket.version !== storedVersion;
           await store(run, deps, answer.ticket, storedVersion);
           storedVersion = answer.ticket.version;
-          // A mark belongs to the send of the ticket stored before; one a sync job wrote for this ticket stays its own.
-          if (newer || !viaSync) await unmark();
-          const ticket = answer.ticket;
-          if (viaSync) {
-            // The sync job writes the mark; it stays on the row until the answer it gave is stored.
-            marked = true;
-            answer = await syncPlace(ticket);
-            break;
-          }
-          // Nothing new goes out past the deadline; a step already sent is still asked about.
-          assertBeforeDeadline(run.deadlineAt);
-          // sendOnce writes the sending mark before it sends.
-          marked = true;
-          answer = await sendOnce(run, deps, ticket);
+          // The mark of a cut send of this same ticket stays until it is sent again: past the deadline it is not, and
+          // the mark says its cost is missing (inner#2177).
+          answer = await (viaSync ? syncPlace(answer.ticket) : sendOnce(run, deps, answer.ticket));
           break;
         }
       }
     }
   } catch (error) {
-    // A step the upstream did not take is retried as the same ticket by the queue, unmarked; a send that went
-    // unanswered keeps its mark, so the next pickup recovers it.
-    if (error instanceof SendNotAccepted) await deps.tickets.clearSending(run.taskId);
+    // A send that threw keeps its mark, so the next pickup recovers it.
     // provider's deadline is the task's: the run ends the way every call on the task's chain ends there.
     if (error instanceof ProviderDeadlinePassed) throw new DeadlinePassed(error);
     throw error;

@@ -7,7 +7,7 @@
  * nothing new only asks, and a rerun makes only what a previous run could not.
  */
 
-import { budgetDeadlineFrom } from "@breatic/core";
+import { budgetDeadlineFrom, logger } from "@breatic/core";
 import type { MediaRunner } from "@breatic/provider/media";
 
 import { MediaRunFailed, runMedia, type MediaRunDeps } from "@worker/handlers/media-run.js";
@@ -174,16 +174,12 @@ function ticketsInMemory(): TicketStore {
     storeTicket: async (key, ticket) => {
       const now = held.get(key);
       if (now !== undefined && now.ticket.version >= ticket.version) return false;
-      held.set(key, { ticket, sendingAt: now?.sendingAt ?? null });
+      held.set(key, { ticket, sendingAt: null });
       return true;
     },
     markSending: async (key) => {
       const now = held.get(key);
       if (now !== undefined) now.sendingAt = new Date();
-    },
-    clearSending: async (key) => {
-      const now = held.get(key);
-      if (now !== undefined) now.sendingAt = null;
     },
     forget: (key) => {
       held.delete(key);
@@ -200,10 +196,10 @@ const NO_CLONES: MediaRunDeps["clones"] = {
 
 /**
  * A sample's run through provider, paid for once across passes (inner#1743): its ticket and sending mark are kept by
- * sample key, so a later pass recovers a send that got no answer, sends again a ticket an upstream did not take, and
- * asks again about a ticket running upstream. Within a pass, a run still going is asked about again at the time it
- * named, until the budget since the sample's first try runs out; the sample then fails this pass and keeps its
- * ticket for the next. A run provider answered failed drops its ticket, so the next pass plans a new one.
+ * sample key, so a later pass recovers a send that was cut and asks again about a ticket running upstream. Within a
+ * pass, a run still going is asked about again at the time it named, until the budget since the sample's first try runs
+ * out; the sample then fails this pass and keeps its ticket for the next. A run provider answered failed, one whose send
+ * got no answer included, has its costs logged and drops its ticket, so the next pass plans a new one.
  * @param runner - The process's media runner.
  * @param waiting - The budget and the clock the waiting runs on.
  * @returns The prediction step for {@link syncVoiceSamples}.
@@ -234,15 +230,17 @@ export function ticketedPredict(runner: MediaRunner, waiting: PredictionWaiting)
           // A maintainer's run: each sample gets its own two hours.
           deadlineAt: budgetDeadlineFrom(Date.now()),
           outputCount: 1,
-          // A failed send is not retried here.
-          lastAttempt: true,
         }, deps);
         tickets.forget(job.key);
         const output = done.outputs[0];
         if (output?.kind !== "url") throw new Error(`${job.key}: the run answered no output address`);
         return output.url;
       } catch (err) {
-        if (err instanceof MediaRunFailed) tickets.forget(job.key);
+        if (err instanceof MediaRunFailed) {
+          // The next pass makes the sample again, so what this run cost is told here.
+          if (err.costs.length > 0) logger.warn({ key: job.key, model: job.model, costs: err.costs }, "failed_run_costs");
+          tickets.forget(job.key);
+        }
         if (!(err instanceof StillRunning)) throw err;
         if (waiting.now() - (started.get(job.key) ?? waiting.now()) >= waiting.budgetMs) {
           throw new Error(`${job.key}: the run was still going after ${waiting.budgetMs / 1000}s`);

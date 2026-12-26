@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { costsOf, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "../../errors.js";
+import { DeadlinePassed, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "../../errors.js";
 import { Aborted, NoAnswer } from "../../http/errors.js";
 import { estimateCost } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
@@ -393,19 +393,36 @@ describe("send", () => {
     expect(b.seen).toHaveLength(0);
   });
 
-  it("throws SendNotAccepted on a 503 when there is no next upstream", async () => {
-    a.answer(() => ({ status: 503, body: {} }));
+  it.each([500, 502, 503, 504])("answers failed on a %i when there is no next upstream, naming it, nothing billed", async (status) => {
+    a.answer(() => ({ status, body: {} }));
     const r = runner({ WS_A_KEY: "key-a" });
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
-    await expect(r.send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    const answer = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
+    // ws_b, skipped for its missing key when the run was planned, is named before it.
+    expect((answer.reason as NoUpstreamAvailable).reasons.at(-1)).toMatchObject({ upstream: "ws_a", kind: "failed", status });
+    expect(answer.costs).toEqual([]);
+    expect(submits(a.seen)).toHaveLength(1);
   });
 
-  it("throws SendNotAccepted on a 503 in upstream mode, never trying another upstream", async () => {
+  it("answers failed on a 503 in upstream mode, never trying another upstream", async () => {
     a.answer(() => ({ status: 503, body: {} }));
     const r = runner();
     const planned = expectState(await r.plan("seedance", video, { mode: "upstream", upstream: "ws_a" }, options()), "send");
-    await expect(r.send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    const answer = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
     expect(b.seen).toHaveLength(0);
+  });
+
+  it("answers failed when the last upstream cannot be connected to", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const r = runner({ WS_A_KEY: "key-a" });
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    await a.close();
+    const answer = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect(answer.costs).toEqual([]);
+    a = await fakeUpstream();
   });
 
   it("answers failed with UpstreamRequestRejected on a 400, never trying another upstream", async () => {
@@ -417,11 +434,14 @@ describe("send", () => {
     expect(b.seen).toHaveLength(0);
   });
 
-  it("throws NoAnswer when the connection drops after the request arrived", async () => {
+  it("answers failed with one missing cost when the connection drops after the request arrived, sending it nowhere else", async () => {
     a.answer(() => "reset");
     const r = runner();
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
-    await expect(r.send(stored(planned.ticket), live())).rejects.toBeInstanceOf(NoAnswer);
+    const answer = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(answer.reason).toBeInstanceOf(NoAnswer);
+    expect(answer.costs).toEqual([expect.objectContaining({ state: "missing" })]);
+    expect(submits(a.seen)).toHaveLength(1);
     expect(b.seen).toHaveLength(0);
   });
 
@@ -605,22 +625,22 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     expect(submits(a.seen)[0]?.body).toEqual({ audio: "https://cdn.example/a.mp3", custom_voice_id: "Breatictask1xY" });
   });
 
-  it("throws NoAnswer carrying one missing cost when a submit answers 2xx without the data it reads", async () => {
+  it("answers failed with one missing cost when a submit answers 2xx without the data it reads", async () => {
     const r = runner();
     a.answer(() => ({ status: 200, body: { code: 200 } }));
     b.answer(() => accepted("p-b"));
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
-    const error = await r.send(stored(planned.ticket), live()).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NoAnswer);
-    expect(costsOf(error)).toEqual([expect.objectContaining({ state: "missing" })]);
+    const answer = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(answer.reason).toBeInstanceOf(NoAnswer);
+    expect(answer.costs).toEqual([expect.objectContaining({ state: "missing" })]);
     expect(submits(b.seen)).toHaveLength(0);
   });
 
-  it("throws NoAnswer when a submit names an empty prediction id and no outputs", async () => {
+  it("answers failed when a submit names an empty prediction id and no outputs", async () => {
     const r = runner();
     a.answer(() => ({ status: 200, body: { code: 200, data: { id: "", status: "created", outputs: [] } } }));
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
-    expect(await r.send(stored(planned.ticket), live()).catch((e: unknown) => e)).toBeInstanceOf(NoAnswer);
+    expect(expectState(await r.send(stored(planned.ticket), live()), "failed").reason).toBeInstanceOf(NoAnswer);
   });
 
   it("moves a ticket off an upstream the configuration no longer binds the model to, before sending it there (inner#2312)", async () => {
@@ -634,12 +654,14 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     expect(a.seen).toHaveLength(0);
   });
 
-  it("throws a submit error of no known kind as it is, moving to no other upstream", async () => {
+  it("answers failed with a submit error of no known kind as it is, its cost missing, moving to no other upstream", async () => {
     const thrown = new TypeError("the adapter broke");
     const submit = vi.spyOn(wavespeedAdapter, "submit").mockRejectedValue(thrown);
     try {
       const planned = expectState(await runner().plan("seedance", video, DEFAULT, options()), "send");
-      expect(await runner().send(stored(planned.ticket), live()).catch((e: unknown) => e)).toBe(thrown);
+      const answer = expectState(await runner().send(stored(planned.ticket), live()), "failed");
+      expect(answer.reason).toBe(thrown);
+      expect(answer.costs).toEqual([expect.objectContaining({ state: "missing" })]);
       expect(submit).toHaveBeenCalledTimes(1);
     } finally {
       submit.mockRestore();
@@ -1152,7 +1174,7 @@ describe("a switch to the next upstream", () => {
     const planned = expectState(await r.plan("voice-clone-both", { prompt: "hi", params: { audio: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
     const speak = expectState(await r.send(stored(planned.ticket), live()), "send");
     expect(speak.step.kind).toBe("speak");
-    await expect(r.send(stored(speak.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    expect(expectState(await r.send(stored(speak.ticket), live()), "failed").reason).toBeInstanceOf(NoUpstreamAvailable);
     expect(submits(b.seen)).toHaveLength(0);
   });
 });
@@ -1321,11 +1343,7 @@ describe("a run never leaves the upstream that accepted one of its steps (critic
             const { ticket } = answer as unknown as { ticket: MediaTicket & { upstream: string; accepted?: boolean } };
             if (stuckTo !== undefined) expect(ticket.upstream).toBe(stuckTo);
             if (ticket.accepted === true) stuckTo = ticket.upstream;
-            try {
-              answer = answer.state === "send" ? await r.send(stored(ticket), live()) : await r.poll(stored(ticket), live());
-            } catch (error) {
-              if (!(error instanceof SendNotAccepted)) throw error;
-            }
+            answer = answer.state === "send" ? await r.send(stored(ticket), live()) : await r.poll(stored(ticket), live());
           }
           if (stuckTo !== undefined && "ticket" in answer) expect((answer.ticket as unknown as { upstream: string }).upstream).toBe(stuckTo);
         },

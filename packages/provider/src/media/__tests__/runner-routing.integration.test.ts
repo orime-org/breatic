@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { NoUpstreamAvailable, SendNotAccepted } from "../../errors.js";
+import { NoUpstreamAvailable } from "../../errors.js";
 import { estimateCost, orderByPrice, rejectedInput } from "../../pricing/estimate.js";
 import { overVendorLimit, vendorAudioLimit, vendorMaxArb } from "../../pricing/__tests__/vendor-limit.js";
 import { createProvider } from "../../provider.js";
@@ -12,8 +12,8 @@ import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaTicket, type PlanOptions } from "../runner.js";
 import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-upstream.js";
 
-// Which upstream a run is sent to: one that can take its input, in the route's order, and a lasting refusal
-// from the last one ends the run.
+// Which upstream a run is sent to: one that can take its input, in the route's order, and the last one
+// not taking it, for now or for good, ends the run.
 
 const NAMES = ["ws", "ws2", "ws3"] as const;
 type Name = (typeof NAMES)[number];
@@ -179,16 +179,9 @@ describe("a run is sent only where its input can go (critical path)", () => {
           }
 
           let answer: MediaAnswer = await runner.plan("m", input, route, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations });
-          let notAccepted = false;
           for (let sends = 0; answer.state === "send"; sends++) {
             if (restarts[sends] === true) runner = started().runner;
-            try {
-              answer = await runner.send(JSON.parse(JSON.stringify(answer.ticket)) as MediaTicket, { deadlineAt: Date.now() + 60_000 });
-            } catch (error) {
-              if (!(error instanceof SendNotAccepted)) throw error;
-              notAccepted = true;
-              break;
-            }
+            answer = await runner.send(JSON.parse(JSON.stringify(answer.ticket)) as MediaTicket, { deadlineAt: Date.now() + 60_000 });
           }
 
           const estimate = await estimateCost(rules, provider.availability("m"), prepared, route);
@@ -226,12 +219,9 @@ describe("a run is sent only where its input can go (critical path)", () => {
           const stopAt = expected.findIndex((n) => answers[NAMES.indexOf(n)] === "accept");
           expect(submitted).toEqual(stopAt < 0 ? expected : expected.slice(0, stopAt + 1));
           for (const n of submitted) expect(refusal.get(n)).toBeUndefined();
-          const last = answers[NAMES.indexOf(submitted.at(-1)!)];
-          if (last === "accept") expect(answer.state).toBe("running");
-          else if (last === "busy") expect(notAccepted).toBe(true);
+          if (stopAt >= 0) expect(answer.state).toBe("running");
           else {
-            // A lasting refusal from the last candidate fails the run: no SendNotAccepted, no retry.
-            expect(notAccepted).toBe(false);
+            // The last candidate not taking it, for now or for good, fails the run.
             expect(answer.state).toBe("failed");
             expect((answer as Extract<MediaAnswer, { state: "failed" }>).reason).toBeInstanceOf(NoUpstreamAvailable);
           }

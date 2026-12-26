@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
 import type { Cost } from "../../cost.js";
-import { SendNotAccepted, UpstreamRequestRejected } from "../../errors.js";
+import { UpstreamRequestRejected } from "../../errors.js";
 import type { KeySet } from "../../index.js";
 import { createProvider, type Provider } from "../../provider.js";
 import { accountKeys, deploymentKeyOf, keyFailureOf, malformedKeyArb, printableKeyArb, settled, textOf } from "../../__tests__/keys-harness.js";
@@ -329,29 +329,27 @@ describe("a failure of an account's key (critical path)", () => {
     { name: "503", reply: { status: 503, body: {} }, kind: "upstream_unavailable" },
   ];
 
-  it.each(passing)("retries a $name on the same upstream and key, and on the caller's last try fails it as $kind", async ({ reply, kind, reason }) => {
+  it.each(passing)("fails a $name at once as $kind, on the account's key and no other upstream", async ({ reply, kind, reason }) => {
     const { runner, deploymentKeys } = started();
     or.answer(({ method }) => (method === "POST" ? reply : undefined));
     const keys = accountKeys({ openrouter: "acct-or", wavespeed: "acct-ws" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "upstream", upstream: "openrouter" }, planOptions(keys) as never), "send");
-    await expect(runner.send(stored(planned.ticket), { ...live(), keys })).rejects.toBeInstanceOf(SendNotAccepted);
-    const last = await runner.send(stored(planned.ticket), { ...live(), keys, final: true });
-    expect(keyFailureOf(last)).toMatchObject({ kind, ...(reason === undefined ? {} : { reason }), upstream: "openrouter" });
-    // Both sends reached OpenRouter (its transport may retry a 429 itself), every one on the account's key.
-    expect(auths(or).length).toBeGreaterThanOrEqual(2);
+    const answer = await runner.send(stored(planned.ticket), { ...live(), keys });
+    expect(keyFailureOf(answer)).toMatchObject({ kind, ...(reason === undefined ? {} : { reason }), upstream: "openrouter" });
+    // The transport resends a 429 itself, every time on the account's key.
     expect(new Set(auths(or))).toEqual(new Set(["Bearer acct-or"]));
     expect(ws.seen).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
-  it("fails an upstream it cannot connect to as upstream_unavailable on the caller's last try, naming it", async () => {
+  it("fails an upstream it cannot connect to as upstream_unavailable, naming it", async () => {
     const closed = await fakeUpstream();
     const url = closed.url;
     await closed.close();
     const { runner, deploymentKeys } = started(config({ openrouter: url }));
     const keys = accountKeys({ openrouter: "acct-or" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(keys) as never), "send");
-    const outcome = await settled(runner.send(stored(planned.ticket), { ...live(), keys, final: true }));
+    const outcome = await settled(runner.send(stored(planned.ticket), { ...live(), keys }));
     expect(keyFailureOf("error" in outcome ? outcome.error : outcome.answer)).toMatchObject({ kind: "upstream_unavailable", upstream: "openrouter" });
     expect(ws.seen).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();

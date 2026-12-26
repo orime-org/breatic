@@ -34,7 +34,7 @@ function deps(): MediaRunDeps {
   const runner = { plan: vi.fn(async () => DONE), send: vi.fn(), poll: vi.fn(), recover: vi.fn(), ticketFromLegacy: vi.fn(), abandon: vi.fn(() => ({ costs: [] })) };
   return {
     runner,
-    tickets: { getProviderTicket: async () => ({ ticket: null, sendingAt: null }), storeTicket: async () => true, markSending: async () => undefined, clearSending: async () => undefined },
+    tickets: { getProviderTicket: async () => ({ ticket: null, sendingAt: null }), storeTicket: async () => true, markSending: async () => undefined },
     clones: { liveClonesFor: async () => [], recordClone: async () => true, retireClone: async () => undefined },
     sourceOf: async () => null,
     legacy: async () => ({}),
@@ -51,7 +51,6 @@ const RUN: MediaRun = {
   displayName: "Nano Banana 2",
   deadlineAt: Date.now() + 3_600_000,
   outputCount: 1,
-  lastAttempt: false,
   cloneOwner: "deployment",
 };
 

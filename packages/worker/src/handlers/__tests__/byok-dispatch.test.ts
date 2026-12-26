@@ -13,7 +13,7 @@
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
-import { SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { readTaskFailure } from "@breatic/shared";
 
 const h = vi.hoisted(() => {
@@ -72,7 +72,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: h.ContainerJobFailed,
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -377,13 +377,11 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
   });
 });
 
-// inner#2072: one call point judges a failure of the payer's own key for every lane. A reading or a
-// transcription relies only on the transport's own sends and settles at once whatever the failure; a generation and
-// a model mini-tool keep main's `keyFailure.lasting`, a passing one (a 429, a 5xx, the upstream unreachable) going
-// back to the queue on the same key (inner#2177).
+// inner#2072: one call point judges a failure of the payer's own key for every lane: each relies only on the
+// transport's own sends and settles at once whatever the failure (inner#2177).
 describe("a passing failure of the payer's own key", () => {
   const PASSING = (): Error =>
-    new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "openrouter", lasting: false }) });
+    new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "openrouter" }) });
 
   it.each([
     ["a reading", { source_type: "image", source_url: "https://a/cat.png" }],
@@ -404,20 +402,22 @@ describe("a passing failure of the payer's own key", () => {
   it.each([
     ["a generation", {}],
     ["a model mini-tool", { source: "mini_tool", toolId: "image.remove-bg", model: undefined }],
-  ])("leaves %s to the queue's next attempt on the same key, settling nothing", async (_lane, data) => {
+  ])("settles %s at once with the key's own code, on a first attempt, and runs no retry", async (_lane, data) => {
     h.runModelTask.mockRejectedValue(PASSING());
 
-    await expect(runTask(jobOf(data, 0), "lock-token")).rejects.toThrow("the call failed");
+    await expect(runTask(jobOf(data, 0), "lock-token")).resolves.toMatchObject({ failed: true });
 
-    expect(h.recordAttemptError).toHaveBeenCalledWith("task-1", expect.stringContaining("account_key_failed"));
-    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.markFailed.mock.calls.at(-1)![1]).toContain("account_key_failed");
+    expect(h.markFailed.mock.calls.at(-1)![2]).toEqual({ settles: true });
+    expect(h.recordAttemptError).not.toHaveBeenCalled();
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
   });
 });
 
 describe("a model mini-tool whose send was never taken (inner#2417)", () => {
   it("stores the model not finishing, naming the tool's model and no upstream", async () => {
-    h.runModelTask.mockRejectedValue(new SendNotAccepted("orime", new Error("503")));
+    h.runModelTask.mockRejectedValue(new NoUpstreamAvailable("bria-remove-background", [{ upstream: "orime", kind: "failed", failure: "http_status", status: 503 }]));
 
     await runTask(jobOf({ source: "mini_tool", toolId: "image.remove-bg", model: undefined }, 2), "lock-token").catch(() => undefined);
 

@@ -14,7 +14,6 @@
 import { z } from "zod";
 import type { MediaBinding } from "@provider/config/schema.js";
 import { charge, type UpstreamCharge } from "@provider/cost.js";
-import { BilledAnswerLost } from "@provider/errors.js";
 import { BodyTooLarge, HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, fetchJson, isSuccess, parsed, readBody, send } from "@provider/http/request.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
@@ -205,7 +204,8 @@ function musicOf(text: string, named: string | undefined): Submitted | undefined
 const READERS: Readonly<Record<Exclude<Api, "video">, (text: string, named: string | undefined) => Submitted | undefined>> = { image: imagesOf, speech: speechOf, music: musicOf };
 
 /**
- * Make one synchronous call, sent once: the answer holds everything it made, read up to the caller's media limit as
+ * Make one synchronous call, sent again only when it never connected or was answered 408 or 429: the answer holds
+ * everything it made, read up to the caller's media limit as
  * base64. An answer over the limit, or one that cannot be read but names its generation, fails the step, billed by it;
  * one that cannot be read and names none is NoAnswer: made, outcome unknown.
  * @param reach - The upstream.
@@ -215,7 +215,7 @@ const READERS: Readonly<Record<Exclude<Api, "video">, (text: string, named: stri
  * @param read - How the API's answer is read.
  * @returns What the call made.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
- * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer cannot be read and names no generation.
+ * @throws {NoAnswer} When a 2xx answer cannot be read and names no generation.
  */
 async function atOnce(reach: Reach, url: string, request: Record<string, unknown>, bounds: RequestBounds, read: (text: string, named: string | undefined) => Submitted | undefined): Promise<Submitted> {
   const options = { replaySafe: false, ...bounds };
@@ -242,7 +242,7 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
   }
   if (made !== undefined) return made;
   if (named !== undefined) return { predictionId: named, outputs: undefined, error: UNREAD };
-  throw new NoAnswer(url, new BilledAnswerLost(`${reach.name} made the call and its answer could not be read`, lost));
+  throw new NoAnswer(url, new Error(`${reach.name} made the call and its answer could not be read`, { cause: lost }));
 }
 
 /**
@@ -254,7 +254,7 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
  * @param binding - The binding, whose `api` picks the API.
  * @returns The job id, or what the call made.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
- * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer cannot be read and names nothing to bill by.
+ * @throws {NoAnswer} When a 2xx answer cannot be read and names nothing to bill by.
  */
 async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted> {
   // The configuration load refuses an OpenRouter binding without api.
@@ -263,7 +263,7 @@ async function submit(reach: Reach, endpoint: string, body: Record<string, unkno
   const request = requestOf(api, endpoint, body, binding);
   if (api !== "video") return atOnce(reach, url, request, bounds, READERS[api]);
   const queued = queuedSchema.safeParse(parsed(await submitText(reach, url, request, headers(reach), bounds)));
-  if (!queued.success) throw new NoAnswer(url, new BilledAnswerLost(`${reach.name} answered no video job id it could read`));
+  if (!queued.success) throw new NoAnswer(url, new Error(`${reach.name} answered no video job id it could read`));
   return { predictionId: queued.data.id, outputs: undefined };
 }
 

@@ -35,7 +35,7 @@ import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 const h = vi.hoisted(() => ({
-  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), refused: vi.fn(), run: vi.fn(), keys: vi.fn(), owner: vi.fn(),
+  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), record: vi.fn(), run: vi.fn(), keys: vi.fn(), owner: vi.fn(),
   inline: vi.fn(), derivedFetch: vi.fn(), aigcFetch: vi.fn(), output: vi.fn(), read: vi.fn(), startFetch: vi.fn(),
 }));
 vi.mock("@breatic/core", async (original) => {
@@ -44,12 +44,12 @@ vi.mock("@breatic/core", async (original) => {
     // Read lazily: core's env is only there once the setup file has run initCore.
     env: new Proxy({}, { get: (_target, name) => (name === "INGEST_BASE_URL" ? "https://ingest.example" : name === "INGEST_SHARED_SECRET" ? "secret"
       : Reflect.get(actual.env, name)) }) as typeof actual.env,
-    getWorkerConfig: (): ReturnType<typeof actual.getWorkerConfig> => ({ ...actual.getWorkerConfig(), poll_interval: 3000, job_attempts: 3, job_backoff_delay_ms: 2000 }) };
+    getWorkerConfig: (): ReturnType<typeof actual.getWorkerConfig> => ({ ...actual.getWorkerConfig(), poll_interval: 3000 }) };
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
-  return { ...actual, endMiniToolModelStep: h.end, appendMiniToolStepDeliveredCosts: h.delivered, recordMiniToolStepResult: h.record,
-    recordStepSendNotAccepted: h.refused, keysById: h.keys, keyOwnerOf: h.owner,
+  return { ...actual, endMiniToolModelStep: h.end, recordMiniToolStepResult: h.record,
+    keysById: h.keys, keyOwnerOf: h.owner,
     startDerivedOutputFetch: h.derivedFetch, startAigcOutputFetch: h.aigcFetch, recordModelStepOutput: h.output,
     upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure, recordInline: h.inline } };
 });

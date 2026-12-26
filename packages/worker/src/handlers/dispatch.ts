@@ -165,7 +165,7 @@ export interface RunDone {
   servedBy: string;
   credits: number;
   pending: (Extract<Cost, { state: "pending" }> & OnModel)[];
-  /** What the optional steps provider gave up cost; never charged. */
+  /** What the optional steps provider gave up cost, and what a send lost on an earlier upstream may have cost; never charged. */
   passedOverCosts: Cost[];
   costs?: (Cost & OnModel)[];
   recordAs?: RecordAs;
@@ -306,13 +306,13 @@ export function produced(
   const outputs: PersistedOutput[] = done.outputs.map((output) =>
     output.kind === "url" ? { url: output.url } : { extra: { buffer: Buffer.from(output.bytes), contentType: output.contentType } },
   );
-  // A step provider gave up is not charged; what it cost stays in the log.
-  if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
+  if (done.notice) logger.warn({ taskId, notice: done.notice }, "optional_step_failed");
   const draftRef = done.values?.[0];
   const drafted = draftRef === undefined ? {} : { draftRef };
   const { credits, pending } = pricedCosts(taskId, done.costs);
-  // Said as the vendor answers, so however the run ends what it cost is known beside what the task was charged.
-  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, costs: done.costs }, "model_run_answered");
+  // Said as the vendor answers, so however the run ends what it cost is known beside what the task was charged. What it
+  // is not charged for (a step given up, a send lost on an earlier upstream) stands beside it.
+  logger.info({ taskId, ...(cell !== undefined && { cell }), model, credits, costs: done.costs, ...(done.passedOverCosts.length > 0 && { passedOverCosts: done.passedOverCosts }) }, "model_run_answered");
   const produce: RunProduce = {
     result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     credits,
@@ -551,7 +551,8 @@ function resolveCanvasDocName(
  * Billing policy (AIGC, non-text-generation):
  *   1. The user is charged **only** when the file is successfully
  *      persisted to permanent storage (OSS / S3 / local).
- *   2. Provider invocation may be retried (network blips, 429, etc.).
+ *   2. A send that never connected or was answered 408 or 429 is sent again by the transport, three times in all; a
+ *      run provider answers failed is never retried by the queue (inner#2177).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
  *      storing its outputs (inner#2072); any other run's redelivery
@@ -564,8 +565,9 @@ function resolveCanvasDocName(
  *   [re-entry guard] → [provider call] → [record runDone / providerResultUrl]
  *   → [persist to storage, a model run's through ft_ / up_ instances] → [complete + request charge] → [settle charge]
  *
- * Errors before the provider result is recorded cause BullMQ to retry
- * the job. A storage failure after it marks the task failed with **no
+ * An error before the provider result is recorded fails the task at once
+ * when `settlesNow` names it (a run provider answered failed, a key failure,
+ * a passed deadline); any other causes BullMQ to retry the job. A storage failure after it marks the task failed with **no
  * charge**; the user can re-run from scratch if they want the result. A
  * billing or delivery failure goes back to the queue: a model run's
  * redelivery finds `result.runDone` and stores and bills its outputs, any
@@ -918,7 +920,6 @@ async function runTaskBody(
         taskId,
         deadlineAt,
         waiter,
-        lastAttempt: isTerminalAttempt(job),
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
         ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
@@ -967,7 +968,6 @@ async function runTaskBody(
         projectId,
         outputCount: 1,
         deadlineAt,
-        lastAttempt: isTerminalAttempt(job),
         actorUserId: userId,
         feature: "canvas_generation",
         ...(keyId !== null && { keyId }),
@@ -1022,7 +1022,7 @@ async function runTaskBody(
     // sends and the user starts it again. The second matters where an attempt
     // is not free — a reading re-fetches the media up to its ceiling, and a
     // refusal from the service means that call was paid for.
-    const settles = isTerminalAttempt(job) || settlesNow(err, taskType === "understand");
+    const settles = isTerminalAttempt(job) || settlesNow(err);
     // A failed run is not charged; what it cost upstream is logged.
     await logFailedRunCosts({ taskId, model: ran?.model }, thrown, settles);
     await finishFailedRun({
@@ -1340,8 +1340,6 @@ async function advanceStep(cells: CellsRun, deadlineAt: number, step: upstreamSt
         projectId: runEnd.projectId,
         outputCount: cells.perRun,
         deadlineAt,
-        // Counted on the cell's step as `cellFailure` counts them, against the queue's allowance as `isTerminalAttempt` does.
-        lastAttempt: (output.attempts ?? 0) + 1 >= (job.opts?.attempts ?? 1),
         actorUserId: runEnd.userId,
         feature: "canvas_generation",
         cell: index,
@@ -1566,7 +1564,7 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
   const { level, ...why } = gradeFailure(err);
   logger[level]({ err: thrown, ...why, model, taskId, cell: index, error: reason }, "provider_call_failed");
   const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
-  const settles = settlesNow(err, false) || attempts >= (cells.job.opts?.attempts ?? 1);
+  const settles = settlesNow(err) || attempts >= (cells.job.opts?.attempts ?? 1);
   // A failed cell is not charged; what it cost upstream is logged.
   await logFailedRunCosts({ taskId, cell: index, model }, thrown, settles);
   if (!settles) {
@@ -2215,8 +2213,8 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 }
 
 /**
- * Log what a failed run cost upstream; the task is not charged for it. A call that went out and got no answer is logged
- * as one whose cost is not known, and a run that ends here on a throw is asked what its ticket held.
+ * Log what a failed run cost upstream; the task is not charged for it. A run that ends here on a throw is asked what its
+ * ticket held, a send that got no answer included; one that is tried again keeps that on its ticket.
  * @param call - Which call it is.
  * @param call.taskId - The task.
  * @param call.cell - The place of the step it was sent on, in a run that goes by steps.
@@ -2227,12 +2225,7 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
 async function logFailedRunCosts(call: { taskId: string; cell?: number; model: string | undefined }, thrown: unknown, settles: boolean): Promise<void> {
   const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
   // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
-  if (!(thrown instanceof MediaRunFailed)) {
-    const { held, unanswered } = await abandonedCosts(call.taskId, call.cell);
-    // A lost answer whose cost is known carries it on the error.
-    if (unanswered && costs.length === 0) costs.push({ state: "missing", reason: "no answer came back, so what the call was billed is not known" });
-    if (settles) costs.push(...held);
-  }
+  if (settles && !(thrown instanceof MediaRunFailed)) costs.push(...(await abandonedCosts(call.taskId, call.cell)));
   if (costs.length > 0) logger.warn({ ...call, costs }, "failed_run_costs");
 }
 
@@ -3295,8 +3288,6 @@ interface RunMiniToolOpts {
   deadlineAt: number;
   /** The running queue job, which a container tool's completion message wakes. */
   waiter?: CompletionWaiter;
-  /** Whether no retry follows this attempt. */
-  lastAttempt: boolean;
   /** The account key row a model tool's media runs on, or null on ours (inner#1953). */
   keyId?: string | null;
   /** The account key row of a language-model step inside a model tool's run, or null on ours. */
@@ -3318,7 +3309,7 @@ interface RunMiniToolOpts {
  * @throws {Error} When a container run has no project, source or waiter.
  */
 export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
-  const { toolId, params, userId, projectId, taskId, deadlineAt, lastAttempt, waiter } = opts;
+  const { toolId, params, userId, projectId, taskId, deadlineAt, waiter } = opts;
   const spec = miniToolById(toolId);
   // A tool taken out of the registry (inner#2312) ends a run still queued for it at once: a redelivery finds it gone too.
   if (!spec) throw new MediaRunFailed(new ToolNotOffered(toolId), [], toolId);
@@ -3335,7 +3326,6 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       projectId,
       // No count: every output comes back, for the tool's results to pick theirs (inner#2082).
       deadlineAt,
-      lastAttempt,
       actorUserId: userId,
       feature: "mini_tool",
       ...(opts.keyId != null && { keyId: opts.keyId }),

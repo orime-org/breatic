@@ -133,21 +133,6 @@ export function costsOf(error: unknown): Cost[] {
   return costs;
 }
 
-/**
- * Mark every cost an error and its causes carry, in place, before the error is thrown on to the caller: a billed answer
- * on an account's keys (inner#1953) reaches the caller marked as the account's, as any other of its costs does.
- * @param error - The call's own error.
- * @param mark - How each cost is marked.
- */
-export function markCostsOf(error: unknown, mark: (cost: Cost) => Cost): void {
-  const seen = new Set<unknown>();
-  for (let current = error; typeof current === "object" && current !== null && !seen.has(current); current = (current as { cause?: unknown }).cause) {
-    seen.add(current);
-    const carried = (current as { costs?: unknown }).costs;
-    if (Array.isArray(carried)) carried.splice(0, carried.length, ...(carried as Cost[]).map(mark));
-  }
-}
-
 /** Who billed an answer: the upstream, and the model it was asked of. */
 export interface ServedBy {
   upstream: string;
@@ -155,42 +140,25 @@ export interface ServedBy {
 }
 
 /**
- * A billed 2xx answer whose body could not be read (cut, not JSON, or missing what it
- * promised): it rides as the cause of the error that ends the call, carrying one missing
- * cost for costsOf.
+ * A billed 2xx answer of the decisions endpoint whose body was lost while it was read: it
+ * rides as the cause of the error that ends the call, carrying one missing cost for costsOf.
  */
 export class BilledAnswerLost extends Error {
   readonly costs: Cost[];
   /** Who billed it, where the error is the only thing the caller gets back (a decisions call). */
-  readonly served?: ServedBy;
+  readonly served: ServedBy;
 
   /**
    * Record what the error carries.
    * @param reason - What could not be read.
-   * @param cause - The read's own failure, when there was one.
-   * @param served - Who billed it, when the caller learns it from nothing else.
+   * @param cause - The read's own failure.
+   * @param served - Who billed it.
    */
-  constructor(reason: string, cause?: unknown, served?: ServedBy) {
-    super(reason, cause === undefined ? undefined : { cause });
+  constructor(reason: string, cause: unknown, served: ServedBy) {
+    super(reason, { cause });
     this.name = "BilledAnswerLost";
     this.costs = [{ state: "missing", reason }];
-    if (served !== undefined) this.served = served;
-  }
-}
-
-/** A send that the upstream certainly did not accept and that cannot move to another upstream; the caller retries the same ticket. */
-export class SendNotAccepted extends Error {
-  readonly upstream: string;
-
-  /**
-   * Record what the error carries.
-   * @param upstream - The upstream that did not accept it.
-   * @param cause - The failure.
-   */
-  constructor(upstream: string, cause: unknown) {
-    super(`${upstream} did not accept the request`, { cause });
-    this.name = "SendNotAccepted";
-    this.upstream = upstream;
+    this.served = served;
   }
 }
 
@@ -246,7 +214,7 @@ export type { AccountKeyFailureKind, AccountKeyFailureReason };
 /**
  * A call on an account's key set (`KeySet` with owner `account`) that failed on the account's side: it holds no key for
  * any upstream of the model (`account_key_missing`), an upstream turned the key down (`account_key_failed`, with
- * `reason`), or the upstream could not be reached or kept failing on the caller's last try (`upstream_unavailable`). The
+ * `reason`), or the upstream could not be reached or kept failing (`upstream_unavailable`). The
  * call never moves to another upstream or to the deployment's keys. It never holds the key; the upstream's own error,
  * when there was one, is its cause, carrying any billed answer for `costsOf`.
  */
@@ -256,20 +224,17 @@ export class AccountKeyFailure extends Error {
   /** The upstream that failed, or whose key is gone; absent when not known. */
   readonly upstream?: string;
   readonly reason?: AccountKeyFailureReason;
-  /** True when asking again cannot change it; a passing failure (a 429, the upstream unreachable or a 5xx) is false. */
-  readonly lasting: boolean;
 
   /**
    * Record what the error carries.
    * @param model - Our model id.
    * @param kind - How it failed.
-   * @param detail - The upstream, the reason, whether it lasts and the upstream's own error.
+   * @param detail - The upstream, the reason and the upstream's own error.
    * @param detail.upstream - The upstream that failed.
    * @param detail.reason - Why it turned the key down.
-   * @param detail.lasting - Whether asking again cannot change it; true when not given.
    * @param detail.cause - The upstream's own error.
    */
-  constructor(model: string, kind: AccountKeyFailureKind, detail: { upstream?: string; reason?: AccountKeyFailureReason; lasting?: boolean; cause?: unknown } = {}) {
+  constructor(model: string, kind: AccountKeyFailureKind, detail: { upstream?: string; reason?: AccountKeyFailureReason; cause?: unknown } = {}) {
     const what = kind === "account_key_missing"
       ? `The account's keys reach no upstream of ${model}`
       : `${detail.upstream ?? "The upstream"} failed ${model} on the account's key: ${detail.reason ?? kind}`;
@@ -277,7 +242,6 @@ export class AccountKeyFailure extends Error {
     this.name = "AccountKeyFailure";
     this.kind = kind;
     this.model = model;
-    this.lasting = detail.lasting ?? true;
     if (detail.upstream !== undefined) this.upstream = detail.upstream;
     if (detail.reason !== undefined) this.reason = detail.reason;
   }
@@ -290,8 +254,6 @@ export interface AccountKeyFailureFacts {
   kind: AccountKeyFailureKind;
   upstream?: string;
   reason?: AccountKeyFailureReason;
-  /** True when asking again cannot change it; an error that does not say is read as lasting. */
-  lasting: boolean;
 }
 
 /**
@@ -304,13 +266,12 @@ export function accountKeyFailureIn(error: unknown): AccountKeyFailureFacts | un
   const seen = new Set<unknown>();
   for (let at = error; typeof at === "object" && at !== null && !seen.has(at); at = (at as { cause?: unknown }).cause) {
     seen.add(at);
-    const { kind, upstream, reason, lasting } = at as { kind?: unknown; upstream?: unknown; reason?: unknown; lasting?: unknown };
+    const { kind, upstream, reason } = at as { kind?: unknown; upstream?: unknown; reason?: unknown };
     if (typeof kind === "string" && ACCOUNT_KEY_FAILURE_KINDS.includes(kind)) {
       return {
         kind: kind as AccountKeyFailureKind,
         ...(typeof upstream === "string" ? { upstream } : {}),
         ...(typeof reason === "string" ? { reason: reason as AccountKeyFailureReason } : {}),
-        lasting: lasting !== false,
       };
     }
   }

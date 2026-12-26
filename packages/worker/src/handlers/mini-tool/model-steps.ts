@@ -13,11 +13,11 @@
 import { z } from "zod";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
-  appendMiniToolStepDeliveredCosts, clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
-  markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordModelStepOutput, recordStepSendNotAccepted, startAigcOutputFetch,
+  endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
+  markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordModelStepOutput, startAigcOutputFetch,
   startDerivedOutputFetch, storeStepTicket, upstreamCloneRepo, upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute, gradeFailure,
 } from "@breatic/domain";
-import { accountKeyFailureIn, costsOf, SendNotAccepted } from "@breatic/provider";
+import { accountKeyFailureIn } from "@breatic/provider";
 import type { MediaInput } from "@breatic/provider/media";
 import {
   completionMessageSchema, INGEST_NO_ANSWER, readTaskFailure, readWorkflowInstanceAtIngest, workflowInstanceId, type WorkflowInstanceReading,
@@ -328,7 +328,6 @@ function stepRunDeps(taskId: string, deadlineAt: number, upstream: string): Medi
       getProviderTicket: (stepId: string) => getStepTicket(taskId, stepId),
       storeTicket: (stepId: string, ticket: { version: number } & Record<string, unknown>) => storeStepTicket(taskId, stepId, ticket),
       markSending: (stepId: string) => markStepSending(taskId, stepId, deadlineAt, upstream),
-      clearSending: (stepId: string) => clearStepSending(taskId, stepId),
     },
     clones: upstreamCloneRepo,
     sourceOf,
@@ -372,17 +371,15 @@ async function endFailed(run: ModelStepRun, step: Step, category: ModelStepCateg
 
 /**
  * Run a model step's provider ticket against its row until the upstream answered (execution design §11.2): a done run ends
- * the step returned with its link and costs; a failed run ends it failed with its category, costs and task row code; a
- * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n`, and the `job_attempts`th, sent as the last
- * attempt, ends the step: with the key's own failure on an account's keys, `timeout` otherwise; any other throw keeps the
- * costs it handed over on the step and is thrown again, the ticket and send mark kept for the next pickup. The payer's key
- * is read here, only now that `runMedia` is called (§12.4 worker pickup).
+ * the step returned with its link and costs; a failed run, one whose send no upstream took included (inner#2177), ends it
+ * failed with its category, costs and task row code; any other throw is thrown again, the ticket and send mark kept for the
+ * next pickup. The payer's key is read here, only now that `runMedia` is called (§12.4 worker pickup).
  * @param run - The run.
  * @param step - The step's row.
  * @param planned - The step.
  * @param deadlineAt - The run's deadline.
  * @returns The upstream's link, or the failure.
- * @throws {StillRunning} While the run is running upstream or a refused send waits.
+ * @throws {StillRunning} While the run is running upstream.
  * @throws {AccountKeyFailure} When the run's key row was replaced or deleted; nothing is sent.
  * @throws {Error} When the run threw before ending (the queue retries it) or persistence fails.
  */
@@ -395,7 +392,6 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
     done = await runMedia({
       taskId: step.id, studioId: null, model: planned.model, displayName: displayNameOf("video", planned.model),
       input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1,
-      lastAttempt: ((step.output.sendNotAccepted as number | undefined) ?? 0) + 1 >= getWorkerConfig().job_attempts,
       ...(keys !== null && { keys: keys.keys }),
       // A clone lives on the upstream account the key belongs to, so the key row names it.
       cloneOwner: run.keyId ?? "deployment",
@@ -409,16 +405,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
       return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
-    if (error instanceof SendNotAccepted) {
-      const refused = await recordStepSendNotAccepted(run.taskId, step.id);
-      const { job_attempts: attempts, job_backoff_delay_ms: delay } = getWorkerConfig();
-      if (refused < attempts) throw new StillRunning(Date.now() + delay * 2 ** refused);
-      const { level, ...why } = gradeFailure(error);
-      logger[level]({ err: error, ...why, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
-      return endFailed(run, step, "timeout", await failureMessage(run, planned, error, "timeout"), [], null);
-    }
-    // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.
-    await appendMiniToolStepDeliveredCosts(run.taskId, step.id, costsOf(error));
+    // The run did not end: the step keeps its ticket and send mark for the next pickup to recover.
     throw error;
   }
   const link = done.outputs.find((output) => output.kind === "url");
@@ -443,7 +430,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
  * @param open - Whether new work may start.
  * @returns The object, the failure (`timeout`, marked expired, when the step would open after the deadline or its pull's
  *   window closed), or `UNOPENED`.
- * @throws {StillRunning} While the run is running upstream, a refused send waits, or its ft_ runs.
+ * @throws {StillRunning} While the run is running upstream or its ft_ runs.
  * @throws {AccountKeyFailure} When the run's key row was replaced or deleted before the step's send or recovery.
  * @throws {Error} When the run threw before ending (the queue retries it) or persistence fails.
  */

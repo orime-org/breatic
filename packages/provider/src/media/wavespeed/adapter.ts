@@ -12,7 +12,6 @@
 
 import { z } from "zod";
 import { charge, type UpstreamCharge } from "@provider/cost.js";
-import { BilledAnswerLost } from "@provider/errors.js";
 import { NoAnswer, type HttpStatus } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
 import {
@@ -65,7 +64,7 @@ const resultSchema = z.looseObject({
  * @param bounds - The deadline and signal.
  * @returns The prediction id, and the outputs when it finished at once.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
- * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer cannot be read.
+ * @throws {NoAnswer} When a 2xx answer cannot be read.
  */
 async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds): Promise<Submitted> {
   const url = `${reach.decl.base_url}/${endpoint}`;
@@ -73,7 +72,7 @@ async function submit(reach: Reach, endpoint: string, body: Record<string, unkno
   const read = submittedSchema.safeParse(parsed(text));
   const id = read.success && read.data.data.id !== "" ? read.data.data.id : undefined;
   const outputs = read.success && (read.data.data.outputs ?? []).length > 0 ? read.data.data.outputs! : undefined;
-  if (id === undefined && outputs === undefined) throw new NoAnswer(url, new BilledAnswerLost(`${reach.name} answered no prediction id and no outputs it could read`));
+  if (id === undefined && outputs === undefined) throw new NoAnswer(url, new Error(`${reach.name} answered no prediction id and no outputs it could read`));
   return { predictionId: id, outputs };
 }
 

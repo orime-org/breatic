@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, type Mock } from "vitest";
+import type * as coreModule from "@breatic/core";
+import { logger } from "@breatic/core";
 import { getFullModelConfig, getVoiceSampleConfig } from "@breatic/domain";
 
 import { planVoiceSamples } from "@worker/voice-samples/plan.js";
-import { SendNotAccepted } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -16,6 +17,8 @@ import {
   ticketedPredict,
 } from "@worker/voice-samples/sync.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+
+vi.mock("@breatic/core", async (original) => ({ ...(await original<typeof coreModule>()), logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 const JOBS = [
   { model: "m", key: "voice-samples/m/a.mp3", input: { prompt: "Hello.", params: {} } },
@@ -160,7 +163,23 @@ describe("ticketedPredict", () => {
     expect(runner.plan).toHaveBeenCalledWith("m", JOBS[0]!.input, { mode: "default" }, expect.objectContaining({ idempotencyKey: JOBS[0]!.key }));
   });
 
-  it("recovers a send that got no answer on the next pass, instead of planning again", async () => {
+  it("logs what an unanswered send may have cost, then plans the sample again on the next pass (inner#2177)", async () => {
+    const lost = { state: "missing" as const, reason: "no answer" };
+    const runner = runnerOf({
+      plan: vi.fn(async () => send(ticket(1, "send"))),
+      send: vi.fn()
+        .mockResolvedValueOnce({ state: "failed", reason: new Error("socket hang up"), costs: [lost], ...NONE })
+        .mockResolvedValueOnce(done),
+    });
+    const predict = ticketedPredict(runner, clock().waiting);
+
+    await expect(predict(JOBS[0]!)).rejects.toBeInstanceOf(MediaRunFailed);
+    expect(logger.warn).toHaveBeenCalledWith({ key: JOBS[0]!.key, model: JOBS[0]!.model, costs: [lost] }, "failed_run_costs");
+    await expect(predict(JOBS[0]!)).resolves.toBe("https://out.test/a.mp3");
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("recovers a send that was cut before provider could answer on the next pass, instead of planning again", async () => {
     const planned = ticket(1, "send");
     const runner = runnerOf({
       plan: vi.fn(async () => send(planned)),
@@ -173,21 +192,6 @@ describe("ticketedPredict", () => {
     await expect(predict(JOBS[0]!)).resolves.toBe("https://out.test/a.mp3");
     expect(runner.plan).toHaveBeenCalledTimes(1);
     expect(runner.recover).toHaveBeenCalledWith(planned, expect.anything());
-  });
-
-  it("sends the same ticket again after an upstream did not take it", async () => {
-    const planned = ticket(1, "send");
-    const runner = runnerOf({
-      plan: vi.fn(async () => send(planned)),
-      send: vi.fn().mockRejectedValueOnce(new SendNotAccepted("wavespeed", new Error("no slot"))).mockResolvedValueOnce(done),
-    });
-    const predict = ticketedPredict(runner, clock().waiting);
-
-    await expect(predict(JOBS[0]!)).rejects.toBeInstanceOf(SendNotAccepted);
-    await expect(predict(JOBS[0]!)).resolves.toBe("https://out.test/a.mp3");
-    expect(runner.plan).toHaveBeenCalledTimes(1);
-    expect(runner.recover).not.toHaveBeenCalled();
-    expect(runner.send).toHaveBeenNthCalledWith(2, planned, expect.anything());
   });
 
   it("plans again after provider answered the run failed", async () => {

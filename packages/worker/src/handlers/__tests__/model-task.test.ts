@@ -101,7 +101,6 @@ const TASK: ModelTask = {
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
-  lastAttempt: true,
 };
 
 /**
@@ -128,7 +127,7 @@ describe("runModelTask", () => {
     const { run, input } = await handed(TASK);
 
     expect(input).toEqual({ prompt: "a drone shot", params: { image: "https://cdn/x.png", duration: 5 } });
-    expect(run).toMatchObject({ taskId: "task-1", studioId: "studio-1", model: "kling-o3-pro", outputCount: 1, deadlineAt: TASK.deadlineAt, lastAttempt: true });
+    expect(run).toMatchObject({ taskId: "task-1", studioId: "studio-1", model: "kling-o3-pro", outputCount: 1, deadlineAt: TASK.deadlineAt });
     // An entry that declares no display name is known by its name.
     expect(run).toMatchObject({ displayName: "kling-o3-pro" });
   });
@@ -228,10 +227,9 @@ describe("abandonedCosts", () => {
   const SEND = { version: 3, phase: "send", steps: [{ kind: "generate", status: "planned" }] };
 
   it.each([
-    ["a send that got no answer", { ticket: SEND, sendingAt: new Date() }, { held: HELD, unanswered: true }],
-    ["a send that never went out", { ticket: SEND, sendingAt: null }, { held: HELD, unanswered: false }],
-    ["a call the upstream took, its mark not yet cleared", { ticket: { version: 3, phase: "running" }, sendingAt: new Date() }, { held: HELD, unanswered: false }],
-    ["a task holding no ticket", { ticket: null, sendingAt: null }, { held: [], unanswered: false }],
+    ["a send that got no answer", { ticket: SEND, sendingAt: new Date() }, HELD],
+    ["a send that never went out", { ticket: SEND, sendingAt: null }, HELD],
+    ["a task holding no ticket", { ticket: null, sendingAt: null }, []],
   ])("tells what %s cost", async (_what, stored, told) => {
     vi.resetModules();
     const abandon = vi.fn(() => ({ costs: HELD }));
@@ -240,7 +238,7 @@ describe("abandonedCosts", () => {
     const fresh = await import("@worker/handlers/model-task.js");
 
     expect(await fresh.abandonedCosts("task-1")).toEqual(told);
-    if (stored.ticket !== null) expect(abandon).toHaveBeenCalledWith(stored.ticket);
+    if (stored.ticket !== null) expect(abandon).toHaveBeenCalledWith(stored.ticket, stored.sendingAt !== null);
   });
 });
 

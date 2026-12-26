@@ -149,22 +149,21 @@ describe("the tracked mask executor's intermediates (§10.3, §11.2, §12.4 中�
 });
 
 describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失败之后)", () => {
-  it("TA02 a forward clip SAM3 refuses ends the analysis as tracking_rejected, after both preparations ended, and opens no join", async () => {
+  it("TA02 a forward clip SAM3 refuses ends the analysis as tracking_rejected, after both preparations ended, and opens neither the reverse track nor a join", async () => {
     // No SAM3 call opens while either side's preparation runs (ingest completion design 4.15; execution design §12.4 等待):
-    // both preparations end, both tracks open in one pass, the forward one is refused and the reverse one still runs.
+    // both preparations end, the forward track is refused, and the first failure opens no new work (inner#2177).
     await scriptSam3((n) => (n === 1 ? REFUSED : acceptedRunning()));
     const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     expect(jobs.submitted.some((job) => job.jobId.includes("prepare:fwd"))).toBe(true);
     expect(jobs.submitted.some((job) => job.jobId.includes("prepare:rev"))).toBe(true);
-    expect(submitsTo(upstream, "sam3")).toHaveLength(2);
+    expect(submitsTo(upstream, "sam3")).toHaveLength(1);
     const record = await recordOf(fx, request);
     expect(record.error).toEqual({ code: "model_rejected", message: "tracking_rejected", step: "track" });
     expect(await hostRow(request)).toEqual({ status: "failed", label: "video.erase", reason: "tracking_rejected" });
-    // The first failure opens no new work: no join.
     expect(jobs.submitted.filter((job) => recipeOf(job) === "rle_join")).toEqual([]);
-    // The reverse track still running at the upstream is closed at the end: no model step is left sending.
+    // No model step is left sending once the analysis has ended.
     expect((await modelSteps(pg, request.analysisRunId)).filter((step) => step.sending)).toEqual([]);
     // No container output grant is left open once the analysis has ended.
     expect((await grantsOf(pg, request.analysisRunId)).filter((grant) => !grant.consumed && !grant.voided)).toEqual([]);

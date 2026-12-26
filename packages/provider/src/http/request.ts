@@ -22,7 +22,7 @@ export interface OutgoingRequest {
 
 /** What the caller decides about one request. */
 export interface SendOptions {
-  /** True only when sending again has no second side effect (queries, billing reads). Submits are false. A 408 or 429 is resent either way: the server did not process it. */
+  /** True only when sending again has no second side effect (queries, billing reads). Submits are false. A 408, a 429 or a connection never made is resent either way: the server did not process the request. */
   replaySafe: boolean;
   signal?: AbortSignal;
   /** Epoch ms after which nothing is sent and anything in flight is cut. */
@@ -36,7 +36,7 @@ export interface ReadOptions extends SendOptions {
   idleMs: number;
 }
 
-/** Deliveries a request gets in all: any request on a 408 or 429, a replay-safe one also on NotSent, NoAnswer and 5xx. */
+/** Deliveries a request gets in all: any request on NotSent, a 408 or a 429, a replay-safe one also on NoAnswer and 5xx. */
 const MAX_DELIVERIES = 3;
 /** Base of the full-jitter exponential backoff between deliveries. */
 const BASE_DELAY_MS = 1_000;
@@ -57,50 +57,28 @@ export function sideBounds(bounds: Pick<SendOptions, "deadlineAt" | "signal"> = 
   return { deadlineAt: Math.min(bounds.deadlineAt ?? Infinity, Date.now() + SIDE_REQUEST_MS), ...(bounds.signal === undefined ? {} : { signal: bounds.signal }) };
 }
 
-/** Error codes that mean the request never left this machine. */
-const NOT_SENT_CODES = new Set([
-  "ECONNREFUSED",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "EADDRNOTAVAIL",
-  "UND_ERR_CONNECT_TIMEOUT",
-]);
-
 /**
- * Every error code on an error, its causes and an aggregate's members.
- * @param error - The error.
- * @returns The codes found.
+ * Whether a platform fetch error ended while its host was looked up or connected to, before the request could leave.
+ * The phase decides, not the code: a timeout or a lost route is reported under the same code while an answer is read.
+ * @param error - The error, or what it wraps.
+ * @returns True when no connection was made; false when one was, or nothing says.
  */
-function codesOf(error: unknown): string[] {
-  const codes: string[] = [];
-  const seen = new Set<unknown>();
-  /**
-   * Collect the codes of one value and what it wraps.
-   * @param value - The value.
-   */
-  const walk = (value: unknown): void => {
-    if (typeof value !== "object" || value === null || seen.has(value)) return;
-    seen.add(value);
-    const { code, cause, errors } = value as { code?: unknown; cause?: unknown; errors?: unknown };
-    if (typeof code === "string") codes.push(code);
-    walk(cause);
-    if (Array.isArray(errors)) errors.forEach(walk);
-  };
-  walk(error);
-  return codes;
+function neverConnected(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { syscall, code, cause, errors } = error as { syscall?: unknown; code?: unknown; cause?: unknown; errors?: unknown };
+  // Every address of a host was tried: the aggregate repeats one address's code, so only its members say how each ended.
+  if (Array.isArray(errors)) return errors.length > 0 && errors.every((member) => neverConnected(member));
+  return syscall === "connect" || syscall === "getaddrinfo" || code === "UND_ERR_CONNECT_TIMEOUT" || neverConnected(cause);
 }
 
 /**
  * The provider failure class of a platform fetch error.
  * @param url - Where the request was going.
  * @param error - What fetch threw.
- * @returns NotSent when every code says the connection was never made, NoAnswer otherwise.
+ * @returns NotSent when the connection was never made, NoAnswer otherwise.
  */
 function classify(url: string, error: unknown): NotSent | NoAnswer {
-  const codes = codesOf(error);
-  return codes.length > 0 && codes.every((code) => NOT_SENT_CODES.has(code)) ? new NotSent(url, error) : new NoAnswer(url, error);
+  return neverConnected(error) ? new NotSent(url, error) : new NoAnswer(url, error);
 }
 
 /**
@@ -305,8 +283,9 @@ export async function send(request: OutgoingRequest, options: SendOptions): Prom
     try {
       response = await deliver(request, options);
     } catch (error) {
-      // A replay-safe request is sent again whether it never left or got no answer (RFC 9110 9.2.2).
-      if (last || !options.replaySafe || !(error instanceof NotSent || error instanceof NoAnswer)) throw error;
+      // A request that never left is sent again whatever it does; one that got no answer only when it is replay-safe
+      // (RFC 9110 9.2.2).
+      if (last || !(error instanceof NotSent || (options.replaySafe && error instanceof NoAnswer))) throw error;
       await wait(backoff(delivery), options, request.url);
       continue;
     }
