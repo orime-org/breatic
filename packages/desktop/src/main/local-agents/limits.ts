@@ -8,9 +8,9 @@
  * Agent reads could have it send any file of the user's away.
  */
 
-import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, type Dirent } from "node:fs";
+import { existsSync, readdirSync, realpathSync, type Dirent } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, join, sep } from "node:path";
 import { env } from "@desktop/main/local-agents/process.js";
 
 /**
@@ -24,39 +24,47 @@ export function under(path: string, folder: string): boolean {
 }
 
 /**
- * The folders a program is reached through: that of each link on the way, and
- * the one it lies in.
- * @param path - The program's path.
- * @returns The folders.
+ * What common tools need in the home folder, beside what the PATH finds:
+ * where they keep themselves, and the settings git does not run without. Each
+ * holds that alone: ~/.cargo, ~/.config/git and ~/go also hold logins or the
+ * user's own work, so only a part of them is here.
  */
-function wayTo(path: string): string[] {
-  const parts = path.split(sep);
-  // From the top, so everything above the link found is really there.
-  const link = parts.map((_, at) => parts.slice(0, at + 1).join(sep)).find((step) => step !== "" && lstatSync(step).isSymbolicLink());
-  return link === undefined ? [dirname(path)] : [dirname(link), ...wayTo(join(resolve(dirname(link), readlinkSync(link)), relative(link, path)))];
+const TOOL_PLACES = [
+  ".asdf", ".bun", ".cargo/registry", ".codex/packages", ".config/git/attributes", ".config/git/config", ".config/git/ignore", ".config/yarn/global",
+  ".deno", ".fnm", ".gitconfig", ".local/lib", ".local/share/claude/versions", ".local/share/fnm", ".local/share/mise", ".local/share/pipx",
+  ".local/share/pnpm", ".local/share/uv", ".nvm", ".pyenv", ".rbenv", ".rustup", ".sdkman", ".volta", ".yarn", "Library/Application Support/fnm",
+  "Library/pnpm", "anaconda3", "go/pkg", "miniconda3", "miniforge3",
+];
+
+/**
+ * The folders that are closed but for what is opened in them: the user's home
+ * and where disks are.
+ * @param home - The user's home folder.
+ * @returns Their real paths.
+ */
+function closedFolders(home: string): string[] {
+  return [home, "/Volumes", "/media", "/run/media", "/mnt"].filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir));
 }
 
 /**
- * Where the PATH finds programs. The folders of Windows that WSL adds to it hold none for Linux.
- * @returns The folders.
+ * What stays readable in the closed folders, so that programs run: each folder
+ * of the PATH with the lib beside a bin, what common tools need, and the files
+ * a program runs from. Never what holds such a folder, which may be a whole
+ * disk or ~/.local with the user's logins.
+ * @param home - The user's home folder.
+ * @param files - The files a program runs from.
+ * @returns The real paths.
  */
-function pathFolders(): string[] {
-  return (env()["PATH"] ?? "").split(delimiter).filter((dir) => !/^\/mnt\/[a-z]\//.test(dir));
-}
-
-/**
- * The folders that hold programs among those that are closed otherwise, such
- * as ~/.local for ~/.local/bin; one that is no part of a tool's own folder,
- * such as ~/Library/pnpm, counts alone.
- * @param roots - The folders closed otherwise.
- * @param places - Where programs lie.
- * @returns The folders.
- */
-function programFolders(roots: readonly string[], places: readonly string[]): string[] {
-  const found = places
-    .filter((dir) => !roots.includes(dir) && roots.some((root) => under(dir, root)))
-    .map((dir) => (!roots.includes(dirname(dir)) && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
-  return [...new Set(found)].filter((dir) => existsSync(dir));
+function openPlaces(home: string, files: readonly string[] = []): string[] {
+  const vars = env();
+  // The folders of Windows that WSL adds to the PATH hold no programs for Linux.
+  const onPath = (vars["PATH"] ?? "").split(delimiter).filter((dir) => !vars["WSL_DISTRO_NAME"] || !/^\/mnt\/[a-z]\//.test(dir));
+  const run = files.filter((file) => existsSync(file)).map((file) => realpathSync(file));
+  const places = [...onPath, ...run.map((file) => (basename(dirname(file)) === "bin" ? dirname(file) : file))]
+    .flatMap((place) => (basename(place) === "bin" ? [place, join(dirname(place), "lib")] : [place]));
+  const closed = closedFolders(home);
+  const real = [...places, ...TOOL_PLACES.map((dir) => join(home, dir))].filter((place) => existsSync(place)).map((place) => realpathSync(place));
+  return [...new Set(real)].filter((place) => !closed.includes(place) && closed.some((dir) => under(place, dir)));
 }
 
 // ponytail: Codex checks every closed path on every command (0.4 s for 200, over a second for 300; on Linux a second for
@@ -108,8 +116,8 @@ function literally(path: string): string[] {
 /**
  * Which paths Codex's commands can write, read or not touch; whatever is not
  * named they can read. Codex starts itself again inside these limits, so it
- * has to be able to read the whole way to itself. All are real paths: a rule
- * for a link holds nothing.
+ * has to be able to read itself. All are real paths: a rule for a link holds
+ * nothing.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
  * @param codex - The files Codex runs from.
@@ -117,9 +125,8 @@ function literally(path: string): string[] {
  * @returns The access by path.
  */
 export function codexPaths(project: string, home = homedir(), codex: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, "write" | "read" | "deny"> {
-  const roots = [home, "/Volumes", "/media", "/run/media", "/mnt"].filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir));
-  const places = [...pathFolders(), ...codex.filter((file) => existsSync(file)).flatMap(wayTo)].filter((dir) => existsSync(dir));
-  const programs = programFolders(roots, places.map((dir) => realpathSync(dir)));
+  const roots = closedFolders(home);
+  const programs = openPlaces(home, codex);
   const closed = roots
     .filter((dir) => !under(dir, project))
     .flatMap((dir) => {
@@ -158,9 +165,10 @@ export function codexLimits(profile: string, project: string, codex: readonly st
  * to be asked, so what the limits leave open is allowed outright. Windows has
  * no sandbox for its commands; its file tools keep to the folder there too.
  * @param platform - The system.
+ * @param home - The user's home folder.
  * @returns The settings, as JSON.
  */
-export function claudeLimits(platform: NodeJS.Platform = process.platform): string {
+export function claudeLimits(platform: NodeJS.Platform = process.platform, home = homedir()): string {
   const sandbox = {
     enabled: true,
     autoAllowBashIfSandboxed: true,
@@ -168,7 +176,7 @@ export function claudeLimits(platform: NodeJS.Platform = process.platform): stri
     // Without the packages the sandbox needs, Claude Code on Linux only warns and runs commands with no limits.
     ...(platform === "linux" ? { failIfUnavailable: true } : {}),
     network: { allowedDomains: ["*"] },
-    filesystem: { allowRead: programFolders([homedir()], pathFolders()), allowWrite: [tmpdir()] },
+    filesystem: { allowRead: openPlaces(home), allowWrite: [tmpdir()] },
   };
   return JSON.stringify({
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true, allow: ["Bash", "PowerShell", "WebSearch", "WebFetch"] },
