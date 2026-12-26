@@ -177,6 +177,8 @@ export function claudeLimits(project: string, platform: NodeJS.Platform = proces
     enabled: true,
     autoAllowBashIfSandboxed: true,
     allowUnsandboxedCommands: false,
+    // Its sandbox refuses every new .git otherwise. This opens new folders one or two levels in; the project folder's own stays refused.
+    allowNewRepositories: true,
     // Without the packages the sandbox needs, Claude Code on Linux only warns and runs commands with no limits.
     ...(platform === "linux" ? { failIfUnavailable: true } : {}),
     network: { allowedDomains: ["*"] },

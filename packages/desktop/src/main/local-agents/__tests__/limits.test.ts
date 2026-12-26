@@ -199,6 +199,10 @@ describe("Claude Code", () => {
     expect(limits("win32")).not.toHaveProperty("sandbox");
   });
 
+  it("may make and clone git repositories in the folder", () => {
+    expect(limits("darwin")["sandbox"]).toMatchObject({ allowNewRepositories: true });
+  });
+
   it("does not start on Linux without the packages its sandbox needs", () => {
     expect(limits("linux")["sandbox"]).toMatchObject({ failIfUnavailable: true });
   });
