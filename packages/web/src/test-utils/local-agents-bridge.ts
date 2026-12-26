@@ -63,7 +63,6 @@ export function installLocalAgents(): FakeLocalAgents {
       folder: vi.fn(async () => fake.folder),
       openFolder: vi.fn(async () => true),
       chooseFolder: vi.fn(async () => 'chosen' as const),
-      newFolder: vi.fn(async () => undefined),
       giveFiles: vi.fn(async (_project, files: File[]) => files.map((file) => `assets/originals/${file.name}`)),
       signedIn: vi.fn(async () => undefined),
     },

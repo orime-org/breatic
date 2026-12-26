@@ -5,6 +5,7 @@ import * as React from 'react';
 import type { LocalAskOption } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { ScrollArea } from '@web/components/ui/scroll-area';
 import { localAgentApi } from '@web/data/api/local-agent';
 import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -42,7 +43,9 @@ export function LocalAskCard({ ask, conversationId }: { ask: ChatLocalAsk; conve
   return (
     <div data-testid='local-ask' className='mx-[var(--space-5)] mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover p-3 text-xs'>
       <span className='font-medium'>{t('chat.local.ask.heading')}</span>
-      <code dir='auto' className='max-h-24 overflow-hidden break-all rounded-chrome-sm bg-muted px-2 py-1'>{ask.title}</code>
+      <ScrollArea viewportClassName='max-h-24' className='rounded-chrome-sm bg-muted'>
+        <code dir='auto' className='block whitespace-pre-wrap break-all px-2 py-1'>{ask.title}</code>
+      </ScrollArea>
       <div className='flex flex-wrap gap-1.5'>
         {ask.options.map((option, at) => (
           <Button

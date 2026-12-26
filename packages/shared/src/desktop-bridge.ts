@@ -47,7 +47,7 @@ export type LocalRunEvent =
   | { kind: "call_gone"; id: string }
   | { kind: "done" }
   /** `program` is the name of the program that ran it, if one was chosen. */
-  | { kind: "failed"; reason: LocalFailureReason; said: string; program?: string };
+  | { kind: "failed"; reason: LocalFailureReason; said?: string; program?: string };
 
 /** A program that can run local Agents. */
 export interface DesktopAgentProgram {
@@ -70,8 +70,8 @@ export type DesktopProgramState =
   | { state: "ready" }
   /** Linux lacks packages it needs; `command` installs them. */
   | { state: "needs_packages"; command: string }
-  /** `step` is what to try again. */
-  | { state: "failed"; said: string; step: "install" | "sign_in" };
+  /** `step` is what to try again, `method` the way to sign in that was picked. */
+  | { state: "failed"; said: string; step: "install" | "sign_in"; method?: string };
 
 /** A Project of the signed-in user, whose folder this computer keeps. */
 export interface DesktopProject {
@@ -99,8 +99,6 @@ export interface DesktopLocalAgents {
   openFolder(project: DesktopProject): Promise<boolean>;
   /** Have the user pick the folder in the system's dialog. */
   chooseFolder(project: DesktopProject): Promise<"chosen" | "refused" | "canceled">;
-  /** Take a new default folder in place of a missing one. */
-  newFolder(project: DesktopProject): Promise<void>;
   /** Copy files the user picked or dropped into the folder; answers with their paths in it. */
   giveFiles(project: DesktopProject, files: File[]): Promise<string[]>;
   /** Who is signed in; the hidden page that runs local Agents is open while someone is. */

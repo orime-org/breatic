@@ -749,6 +749,7 @@
         "local_signed_out": "{name} ist nicht angemeldet. Melde dich an und sende dann „weiter“, um hier fortzufahren.",
         "local_quota": "{name} hat das Nutzungskontingent aufgebraucht. Warte, bis es zurückgesetzt wird, oder wechsle in den Einstellungen das Programm; die Nachrichten bleiben erhalten.",
         "local_program_failed": "{name} wurde mit einem Fehler beendet. Sende „weiter“, um es erneut zu versuchen, oder wechsle das Programm.",
+        "local_no_program": "Auf diesem Computer ist kein nutzbares Programm ausgewählt.",
         "local_folder_missing": "Der Projektordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht.",
         "client_gone": "Die Desktop-App wurde beendet oder hat die Verbindung verloren, deshalb wurde hier abgebrochen. Öffne sie und sende dann „weiter“, um fortzufahren."
       },
@@ -756,6 +757,7 @@
         "local_signed_out": "Anmelden",
         "local_quota": "Programm wechseln",
         "local_program_failed": "Programm wechseln",
+        "local_no_program": "Programm wählen",
         "local_folder_missing": "Ordner auswählen"
       }
     },

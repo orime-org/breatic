@@ -23432,7 +23432,9 @@
     "except": [
       "canvas.template.comic-drama-voice-line.node.line.prompt#note",
       "canvas.template.comic-drama-voice-line.prompt#note",
-      "canvas.template.talking-presenter.prompt#note"
+      "canvas.template.talking-presenter.prompt#note",
+      "chat.agent.home.localDesc",
+      "localAgents.intro"
     ],
     "exceptIn": {
       "ko": [

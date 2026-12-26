@@ -68,6 +68,7 @@ const REMEDIES = {
   local_signed_out: 'settings',
   local_quota: 'settings',
   local_program_failed: 'settings',
+  local_no_program: 'settings',
   local_folder_missing: 'folder',
   client_gone: null,
 } as const;

@@ -749,6 +749,7 @@
         "local_signed_out": "{name} n’est pas connecté. Connectez-vous, puis envoyez « poursuis » pour reprendre ici.",
         "local_quota": "{name} a épuisé son quota. Attendez qu’il soit réinitialisé, ou changez de programme dans les paramètres ; les messages sont conservés.",
         "local_program_failed": "{name} s’est arrêté sur une erreur. Envoyez « poursuis » pour réessayer, ou changez de programme.",
+        "local_no_program": "Aucun programme utilisable n’est choisi sur cet ordinateur.",
         "local_folder_missing": "Le dossier du projet est introuvable. Il a peut-être été déplacé ou supprimé.",
         "client_gone": "L’application de bureau s’est fermée ou a perdu la connexion, le travail s’est donc arrêté ici. Ouvrez-la, puis envoyez « poursuis » pour reprendre."
       },
@@ -756,6 +757,7 @@
         "local_signed_out": "Se connecter",
         "local_quota": "Changer de programme",
         "local_program_failed": "Changer de programme",
+        "local_no_program": "Choisir un programme",
         "local_folder_missing": "Choisir le dossier"
       }
     },

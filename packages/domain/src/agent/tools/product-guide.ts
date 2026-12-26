@@ -967,10 +967,10 @@ export function renderProductGuide(): string {
       `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,
     "While it works, its reply lists each step it takes, such as a command it ran, a file it wrote or nodes it placed; a " +
       `step that changed a space has ${quoted(t("chat.local.show"))}, which goes to it. What it places and edits appears ` +
-      "in the space at once, without a card to accept, and undo takes it back; the user can also ask the Agent to undo " +
-      "its last step. A message sent while its computer is away waits there, can be taken back, and starts by itself " +
+      "in the space at once, without a card to accept. Undo in the user's own page does not take it back: ask the Agent to " +
+      "undo its last step. A message sent while its computer is away waits there, can be taken back, and starts by itself " +
       "when the desktop app comes online. When it stops on its own, a card says why, such as nobody being signed in to the program, its " +
-      "allowance being used up or the folder missing, and, where one press mends it, the button for it: " +
+      "allowance being used up, the folder missing or no program being chosen, and, where one press mends it, the button for it: " +
       `${quoted(t("chat.local.remedy.local_signed_out"))}, ${quoted(t("chat.local.remedy.local_quota"))} or ` +
       `${quoted(t("chat.local.remedy.local_folder_missing"))}.`,
     "A local Agent stays with the computer it was made on. Its messages can be read anywhere, and in the desktop app on " +

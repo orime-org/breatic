@@ -92,7 +92,7 @@ export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; 
         </Button>
       ) : null}
       {state?.state === 'failed' ? (
-        <Button type='button' variant='outline' size='sm' onClick={() => prepare(state.step)}>
+        <Button type='button' variant='outline' size='sm' onClick={() => prepare(state.step, state.method)}>
           {t('localAgents.retry')}
         </Button>
       ) : null}

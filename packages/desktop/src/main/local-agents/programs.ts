@@ -77,8 +77,8 @@ export interface Programs {
   cancel(id: string): void;
   /** How a program is started; null when it is not here. */
   launch(id: string): Promise<Launch | null>;
-  /** A run found nobody signed in: look again. */
-  signedOut(id: string): void;
+  /** What a run found: nobody signed in, whatever the program says of itself, or that it works. */
+  signedOut(id: string, is: boolean): void;
   /** End every installation and sign-in. */
   close(): void;
 }
@@ -156,7 +156,9 @@ function quoted(word: string): string {
 export function createPrograms(deps: ProgramsDeps): Programs {
   const platform = `${deps.platform === "win32" ? "windows" : deps.platform}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
   const preparing = new Map<string, { step: Step; percent: number | null; stop: AbortController; done: Promise<void> }>();
-  const failures = new Map<string, { said: string; step: Step }>();
+  const failures = new Map<string, { said: string; step: Step; method?: string }>();
+  // The programs whose sign-in a run found used up: Claude Code and Codex go on saying they are signed in.
+  const lapsed = new Set<string>();
   const looks = new Map<string, Promise<DesktopProgramState>>();
   let registry: Promise<RegistryProgram[]> | undefined;
   /**
@@ -395,7 +397,8 @@ export function createPrograms(deps: ProgramsDeps): Programs {
       if (now) return now.step === "install" ? { state: "installing", percent: now.percent } : { state: "signing_in" };
       let going = looks.get(id);
       if (!going) looks.set(id, (going = look(id).finally(() => looks.delete(id))));
-      const state = await going;
+      const found = await going;
+      const state: DesktopProgramState = found.state === "ready" && lapsed.has(id) ? { state: "signed_out", methods: [] } : found;
       const failure = failures.get(id);
       // What failed before matters no more once the user got it ready another way.
       if (state.state === "ready") failures.delete(id);
@@ -418,12 +421,15 @@ export function createPrograms(deps: ProgramsDeps): Programs {
           deps.changed(id);
         },
       })
+        .then(() => {
+          if (step === "sign_in") lapsed.delete(id);
+        })
         .catch((err: unknown) => {
           // The user leaving it is no failure.
           if (stop.signal.aborted && stop.signal.reason === "canceled") return;
           const why: unknown = stop.signal.aborted ? stop.signal.reason : err;
           deps.log(why, `local_agent_program_${step}_failed`);
-          failures.set(id, { said: why instanceof Error ? why.message : String(why), step });
+          failures.set(id, { said: why instanceof Error ? why.message : String(why), step, ...(method === undefined ? {} : { method }) });
         })
         .finally(() => {
           clearTimeout(limit);
@@ -435,8 +441,11 @@ export function createPrograms(deps: ProgramsDeps): Programs {
     },
     cancel: (id) => preparing.get(id)?.stop.abort("canceled"),
     launch,
-    signedOut: (id) => {
-      if (!isMaker(id)) rmSync(readyFile(id), { force: true });
+    signedOut: (id, is) => {
+      if (lapsed.has(id) === is) return;
+      if (is) lapsed.add(id);
+      else lapsed.delete(id);
+      if (is) rmSync(readyFile(id), { force: true });
       deps.changed(id);
     },
     close: () => {

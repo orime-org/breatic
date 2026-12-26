@@ -113,7 +113,7 @@ export function createRuns(deps: RunsDeps): Runs {
     }
     const launch = program && (await deps.programs.launch(program.id).catch(() => null));
     if (!launch) {
-      emit(failed("local_program_failed", program ? `${program.name} is not on this computer` : "no program is chosen"));
+      emit({ kind: "failed", reason: "local_no_program" });
       return { hears: false };
     }
     const toolsAddress = await deps.tools.open(runId, turn.tools, (name, input, signal) => {
@@ -144,7 +144,8 @@ export function createRuns(deps: RunsDeps): Runs {
       },
       {
         event: (event) => {
-          if (event.kind === "failed" && event.reason === "local_signed_out") deps.programs.signedOut(program.id);
+          if (event.kind === "done") deps.programs.signedOut(program.id, false);
+          else if (event.kind === "failed" && event.reason === "local_signed_out") deps.programs.signedOut(program.id, true);
           emit(event);
         },
         session: (id) => deps.store.setSession(conversationId, { program: program.id, id, turn: turn.turnIndex }),

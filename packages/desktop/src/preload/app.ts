@@ -45,7 +45,6 @@ const localAgents: DesktopLocalAgents = {
   folder: (project) => ipcRenderer.invoke("local-agents:folder", project),
   openFolder: (project) => ipcRenderer.invoke("local-agents:open-folder", project),
   chooseFolder: (project) => ipcRenderer.invoke("local-agents:choose-folder", project),
-  newFolder: (project) => ipcRenderer.invoke("local-agents:new-folder", project),
   giveFiles: async (project, files) => {
     // A pasted picture lies nowhere on the disk, so what is in it goes instead.
     const given = await Promise.all(

@@ -155,10 +155,6 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
       deps.changed();
       return "chosen";
     }),
-    "local-agents:new-folder": page(z.tuple([Project]), (_event, project) => {
-      store.setFolder(project, makeDefaultFolder(deps.home, deps.productName, project.name));
-      deps.changed();
-    }),
     "local-agents:give-files": page(z.tuple([Project, z.array(Given).max(1000)]), async (_event, project, files) => {
       const kept: string[] = [];
       // One after another: the same file twice is copied once.

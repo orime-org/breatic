@@ -103,6 +103,13 @@ describe('the programs on this computer', () => {
     expect(client.bridge.prepare).toHaveBeenCalledWith('codex', 'install', undefined);
   });
 
+  it('try a sign-in that failed again the way the user picked', async () => {
+    client.states.set('opencode', { state: 'failed', said: 'closed', step: 'sign_in', method: 'b' });
+    open();
+    await userEvent.click(await within(await row('opencode')).findByRole('button', { name: 'Try again' }));
+    expect(client.bridge.prepare).toHaveBeenCalledWith('opencode', 'sign_in', 'b');
+  });
+
   it('say the command that installs what they lack', async () => {
     client.states.set('claude', { state: 'needs_packages', command: 'sudo apt-get install -y bubblewrap socat' });
     open();

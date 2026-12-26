@@ -203,6 +203,13 @@ describe.skipIf(process.platform === "win32")("a program", () => {
     expect(await programs.state("slow")).toMatchObject({ state: "signed_out" });
   });
 
+  it("whose sign-in failed remembers which way it was", async () => {
+    await programs.prepare("out", "install");
+    rmSync(join(base, "programs", "out"), { recursive: true });
+    await programs.prepare("out", "sign_in", "browser");
+    expect(await programs.state("out")).toMatchObject({ state: "failed", step: "sign_in", method: "browser" });
+  });
+
   it("that does not start says why", async () => {
     await programs.prepare("odd", "install");
     expect(await programs.state("odd")).toEqual({ state: "failed", said: expect.stringContaining("version 0"), step: "install" });
@@ -214,7 +221,7 @@ describe.skipIf(process.platform === "win32")("a program", () => {
     expect(await programs.state("out")).toEqual({ state: "ready" });
     rmSync(join(base, "log.signed-in"));
     expect(await programs.state("out")).toEqual({ state: "ready" });
-    programs.signedOut("out");
+    programs.signedOut("out", true);
     expect(await programs.state("out")).toMatchObject({ state: "signed_out" });
   });
 });
@@ -229,6 +236,14 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
     await programs.prepare("claude", "sign_in");
     expect(await programs.state("claude")).toEqual({ state: "ready" });
     expect(await programs.launch("claude")).toEqual({ command: join(place.bin, "claude"), args: [] });
+    // It goes on saying so once its sign-in has run out, which only a run finds.
+    programs.signedOut("claude", true);
+    expect(await programs.state("claude")).toEqual({ state: "signed_out", methods: [] });
+    await programs.prepare("claude", "sign_in");
+    expect(await programs.state("claude")).toEqual({ state: "ready" });
+    programs.signedOut("claude", true);
+    programs.signedOut("claude", false);
+    expect(await programs.state("claude")).toEqual({ state: "ready" });
   });
 
   it.each([

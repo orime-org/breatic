@@ -167,6 +167,13 @@ describe('why it stopped', () => {
     expect(await screen.findByTestId('local-agents-dialog')).toBeInTheDocument();
   });
 
+  it('leads to choosing a program when this computer has none', async () => {
+    draw(<LocalEnding ending={{ reason: 'local_no_program' }} />);
+    expect(screen.getByTestId('local-ending')).toHaveTextContent('No program that can run it is chosen on this computer.');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a program' }));
+    expect(await screen.findByTestId('local-agents-dialog')).toBeInTheDocument();
+  });
+
   it('only says so elsewhere', () => {
     draw(<LocalEnding ending={{ reason: 'local_quota', said: 'limit reached' }} />, { ...HOME, here: false, program: undefined });
     expect(screen.getByTestId('local-ending')).toHaveTextContent('limit reached');

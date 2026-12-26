@@ -143,7 +143,7 @@ describe("this computer", () => {
     expect(await app("folder", { ...PROJECT, userId: "u2" })).toBeNull();
   });
 
-  it("takes a folder the user picks, but not their home folder, and a new one for a missing one", async () => {
+  it("takes a folder the user picks, but not their home folder", async () => {
     expect(await app("choose-folder", PROJECT)).toBe("canceled");
     picked = home;
     expect(await app("choose-folder", PROJECT)).toBe("refused");
@@ -153,8 +153,6 @@ describe("this computer", () => {
     rmSync(picked, { recursive: true });
     expect(await app("folder", PROJECT)).toEqual({ path: picked, missing: true });
     expect(await app("open-folder", PROJECT)).toBe(false);
-    await app("new-folder", PROJECT);
-    expect(await app("folder", PROJECT)).toEqual({ path: join(home, "Partner", "Film"), missing: false });
   });
 
   it("opens the hidden page for whoever is signed in", async () => {
@@ -203,6 +201,13 @@ describe("a run", () => {
     expect(existsSync(join(home, "Partner", "Film"))).toBe(true);
     expect(keepAwake.mock.calls).toEqual([[true], [false]]);
     expect(await host("say", "r1", "more")).toBe(false);
+  });
+
+  it("that is done shows its program is signed in", async () => {
+    await app("choose", "claude");
+    await begin();
+    await heard("done");
+    expect(signedOut).toHaveBeenCalledWith("claude", false);
   });
 
   it("takes its session up on the next turn, but not one that missed a turn or belongs to another program", async () => {
@@ -275,13 +280,14 @@ describe("a run", () => {
 
   it("fails with a reason when the folder is gone, nobody is signed in, or the program is not there", async () => {
     await begin();
-    expect(await heard("failed")).toMatchObject({ reason: "local_program_failed" });
+    // Our own reason, in the user's language: nothing a program said goes with it.
+    expect(await heard("failed")).toEqual({ runId: "r1", kind: "failed", reason: "local_no_program" });
     await app("choose", "other");
     script = "signed-out";
     events = [];
     await begin();
     expect(await heard("failed")).toMatchObject({ reason: "local_signed_out", program: "Other" });
-    expect(signedOut).toHaveBeenCalledWith("other");
+    expect(signedOut).toHaveBeenCalledWith("other", true);
     rmSync(join(home, "Partner", "Film"), { recursive: true });
     events = [];
     await begin();

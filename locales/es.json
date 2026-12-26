@@ -749,6 +749,7 @@
         "local_signed_out": "{name} no tiene la sesión iniciada. Inicia sesión y envía “continúa” para seguir desde aquí.",
         "local_quota": "{name} ha agotado su cuota. Espera a que se restablezca o cambia de programa en la configuración; los mensajes se conservan.",
         "local_program_failed": "{name} se detuvo por un error. Envía “continúa” para volver a intentarlo o cambia de programa.",
+        "local_no_program": "No hay ningún programa disponible elegido en este ordenador.",
         "local_folder_missing": "No se encuentra la carpeta del proyecto. Puede que se haya movido o eliminado.",
         "client_gone": "La aplicación de escritorio se cerró o perdió la conexión, así que el trabajo se detuvo aquí. Ábrela y envía “continúa” para seguir."
       },
@@ -756,6 +757,7 @@
         "local_signed_out": "Iniciar sesión",
         "local_quota": "Cambiar de programa",
         "local_program_failed": "Cambiar de programa",
+        "local_no_program": "Elegir programa",
         "local_folder_missing": "Elegir la carpeta"
       }
     },

@@ -456,7 +456,7 @@ describe("deleting an Agent that works", () => {
 });
 
 describe("a run that cannot go on", () => {
-  it.each(["local_quota", "local_signed_out", "local_folder_missing", "local_program_failed"])(
+  it.each(["local_quota", "local_signed_out", "local_folder_missing", "local_no_program", "local_program_failed"])(
     "ends for %s with the reason in the reply, and keeps what waits",
     async (reason) => {
       const { who, client, runId } = await working();

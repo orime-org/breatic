@@ -749,6 +749,7 @@
         "local_signed_out": "{name} 尚未登入。登入後傳送「繼續」，它會接著做。",
         "local_quota": "{name} 的額度用完了。等額度重置，或者在設定裡換一個程式，訊息會帶過去。",
         "local_program_failed": "{name} 出錯停下了。傳送「繼續」再試一次，或者換一個程式。",
+        "local_no_program": "這台電腦還沒有選好能用的程式。",
         "local_folder_missing": "找不到專案資料夾，可能已被移走或刪除。",
         "client_gone": "桌面版結束或中斷連線了，這次做到這裡中斷。開啟桌面版後傳送「繼續」，它會接著做。"
       },
@@ -756,6 +757,7 @@
         "local_signed_out": "登入",
         "local_quota": "換一個程式",
         "local_program_failed": "換一個程式",
+        "local_no_program": "選擇程式",
         "local_folder_missing": "重新選擇資料夾"
       }
     },
