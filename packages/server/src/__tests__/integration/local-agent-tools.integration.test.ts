@@ -29,7 +29,7 @@ const watching = vi.hoisted(() => ({
   waits: false,
   gaveUp: false,
   /** What the tool was built with. */
-  built: {} as Record<string, unknown>,
+  built: {},
 }));
 
 /** The lines at each level the logger was given. */
@@ -70,7 +70,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 });
 
 /** The keys the Project's payer brought, when a case gives them any. */
-const payer = vi.hoisted(() => ({ keys: undefined as unknown, id: undefined as string | undefined }));
+const payer = vi.hoisted(() => ({ keys: undefined, id: undefined as string | undefined }));
 
 vi.mock("@server/agent/turn-keys.js", async (importOriginal) => ({
   ...(await importOriginal<typeof TurnKeys>()),

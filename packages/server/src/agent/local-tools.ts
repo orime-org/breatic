@@ -88,6 +88,9 @@ async function build(names: string[], userId: string, held: TurnKeys): Promise<R
 /**
  * What a program is told of the tools it is lent.
  * @param run - Its run.
+ * @param run.userId - The user it works for.
+ * @param run.projectId - The Project.
+ * @param run.conversationId - The Agent.
  * @returns Each tool this deployment can run.
  */
 export async function lentTools({ userId, projectId, conversationId }: LocalRun): Promise<LocalLentTool[]> {
