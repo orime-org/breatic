@@ -9,6 +9,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { localAgentApi } from '@web/data/api/local-agent';
+import { getLocalAgents } from '@web/features/local-agents/local-agents-query';
 import { LocalAskCard } from '@web/pages/project/chat/LocalAskCard';
 import { LocalElsewhere, LocalHomeBar, LocalProgram } from '@web/pages/project/chat/LocalHomeBar';
 import { LocalEnding, LocalStepLine } from '@web/pages/project/chat/LocalSteps';
@@ -60,6 +61,21 @@ describe('the line over the messages', () => {
     draw(<LocalHomeBar home={HOME} />);
     expect(screen.getByTestId('local-home')).toHaveTextContent(`${THIS_COMPUTER.name}Claude Code`);
     expect(screen.getByTestId('local-folder')).toBeInTheDocument();
+  });
+
+  it('names a folder not made yet after what the Project is called now', async () => {
+    const client = new QueryClient();
+    const folder = vi.spyOn(getLocalAgents()!, 'folder').mockImplementation(async ({ name }) => ({ path: `/h/${name}`, shown: `~/${name}`, missing: false, made: false }));
+    const bar = (name: string): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <LocalHomeBar home={{ ...HOME, project: { ...HOME.project, name } }} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(bar('Film'));
+    await waitFor(() => expect(screen.getByTestId('local-folder')).toHaveTextContent('Film'));
+    rerender(bar('Night Train'));
+    await waitFor(() => expect(screen.getByTestId('local-folder')).toHaveTextContent('Night Train'));
+    expect(folder).toHaveBeenCalledTimes(2);
   });
 
   it('says the computer is offline and offers no folder elsewhere', () => {

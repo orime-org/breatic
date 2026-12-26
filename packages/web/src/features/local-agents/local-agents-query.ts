@@ -83,5 +83,6 @@ export function useChosenProgram(): UseQueryResult<{ id: string; name: string } 
  * @returns The query.
  */
 export function useProjectFolder(project: DesktopProject): UseQueryResult<DesktopProjectFolder> {
-  return useLocalRead(['folder', project.userId, project.projectId], (agents) => agents.folder(project));
+  // One not made yet is named after the Project.
+  return useLocalRead(['folder', project.userId, project.projectId, project.name], (agents) => agents.folder(project));
 }
