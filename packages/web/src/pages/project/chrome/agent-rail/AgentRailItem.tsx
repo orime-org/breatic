@@ -55,18 +55,14 @@ interface AgentRailItemProps {
  * stands off the avatar's edge.
  * @param root0 - The component props.
  * @param root0.mark - What the Agent is doing.
- * @param root0.above - Whether it stands on the upper corner, the lower one being the local badge's.
  * @returns The mark.
  */
-function StatusMark({ mark, above }: { mark: AgentMark; above: boolean }): React.JSX.Element {
+function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
   return (
     <span
       data-testid='status-mark'
       data-mark={mark}
-      className={cn(
-        'pointer-events-none absolute -inset-e-0.5 flex size-3.5 items-center justify-center rounded-full bg-background p-0.5',
-        above ? '-top-0.5' : '-bottom-0.5',
-      )}
+      className='pointer-events-none absolute -bottom-0.5 -inset-e-0.5 flex size-3.5 items-center justify-center rounded-full bg-background p-0.5'
     >
       {mark === 'running' ? (
         // A 2px arc at the mark's 10px, as heavy as the solid dots beside it;
@@ -81,6 +77,8 @@ function StatusMark({ mark, above }: { mark: AgentMark; above: boolean }): React
 
 /**
  * The badge of an Agent that runs on one of the user's computers (inner#2487).
+ * The lower corner is the status mark's. On hover the "more" button's circle,
+ * of the same size, comes up right over it.
  * @param root0 - The component props.
  * @param root0.away - Whether that computer is not connected.
  * @returns The badge.
@@ -91,7 +89,7 @@ function LocalBadge({ away }: { away: boolean }): React.JSX.Element {
       data-testid='local-badge'
       data-away={away ? 'true' : undefined}
       className={cn(
-        'pointer-events-none absolute -bottom-0.5 -inset-e-0.5 flex size-4 items-center justify-center rounded-full border border-border bg-background',
+        'pointer-events-none absolute inset-e-0 top-0 flex size-4 items-center justify-center rounded-full border border-border bg-background',
         away && 'text-foreground-disabled',
       )}
     >
@@ -219,7 +217,7 @@ function AgentRailItemInner({ row, selected, mark, away, pickerOpen, actions }: 
               <ContextMenuContent onCloseAutoFocus={afterMenu}>{rows(ContextMenuItem, ContextMenuSeparator)}</ContextMenuContent>
             </ContextMenu>
             {local ? <LocalBadge away={away} /> : null}
-            {mark === undefined ? null : <StatusMark mark={mark} above={local} />}
+            {mark === undefined ? null : <StatusMark mark={mark} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
