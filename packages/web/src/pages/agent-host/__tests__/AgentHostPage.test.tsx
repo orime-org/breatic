@@ -21,7 +21,7 @@ vi.mock('@web/pages/agent-host/space-hold', async (importOriginal) => ({
 
 import { chatApi } from '@web/data/api/chat';
 import { localAgentApi } from '@web/data/api/local-agent';
-import AgentHostPage from '@web/pages/agent-host/AgentHostPage';
+import AgentHostPage, { takeFile } from '@web/pages/agent-host/AgentHostPage';
 import { holdSpaces } from '@web/pages/agent-host/space-hold';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -79,6 +79,15 @@ describe('the hidden page', () => {
     did('r1', { kind: 'done' } as LocalRunEvent);
     await waitFor(() => expect(release).toHaveBeenCalled());
     expect(localAgentApi.finish).toHaveBeenCalled();
+  });
+
+  it('gives up a file whose download breaks off', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({
+      pull: (controller) => controller.error(new Error('the line dropped')),
+    }))));
+    agentHost.giveBytes.mockClear();
+    await expect(takeFile(agentHost as never, { userId: 'u-9', projectId: 'p1', name: 'Film' }, { name: 'a.txt', url: 'https://cdn.test/a.txt' })).rejects.toThrow('the line dropped');
+    expect((agentHost.giveBytes.mock.calls.at(-1) as unknown[])[2]).toBeNull();
   });
 
   it('does nothing in a browser', async () => {

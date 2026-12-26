@@ -32,6 +32,8 @@ export interface Store {
   setProgram(program: { id: string; name: string }): void;
   folder(project: DesktopProject): string | null;
   setFolder(project: DesktopProject, path: string): void;
+  /** Whether a path is some Project's folder. */
+  hasFolder(path: string): boolean;
   session(conversationId: string): AgentSession | null;
   setSession(conversationId: string, session: AgentSession): void;
 }
@@ -68,6 +70,7 @@ export function openStore(path: string): Store {
       kept.folders[keyOf(project)] = folder;
       save();
     },
+    hasFolder: (path) => Object.values(kept.folders).some((one) => one.toLowerCase() === path.toLowerCase()),
     session: (conversationId) => kept.sessions[conversationId] ?? null,
     setSession: (conversationId, session) => {
       kept.sessions[conversationId] = session;

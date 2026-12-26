@@ -6,14 +6,15 @@
  * and of the user's own files only the Project's folder.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { claudeLimits, codexLimits, codexPaths } from "@desktop/main/local-agents/limits.js";
 
 let home = "";
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (home) rmSync(home, { recursive: true, force: true });
   home = "";
 });
@@ -35,6 +36,24 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     const paths = codexPaths(homeWith(0), home);
     expect(paths).toMatchObject({ ":workspace_roots": "write", [join(home, "app/other")]: "deny", [join(home, "Desktop")]: "deny", [join(home, ".ssh")]: "deny" });
     for (const open of [home, join(home, "app"), join(home, "app/film")]) expect(paths).not.toHaveProperty([open]);
+  });
+
+  it("leaves readable where the PATH finds programs, and nothing that only lies beside it", () => {
+    const project = homeWith(0);
+    for (const dir of ["Library/pnpm", "Library/Mail", ".tool/bin", ".tool/lib", ".keeper/shims"]) mkdirSync(join(home, dir), { recursive: true });
+    vi.stubEnv("PATH", [join(home, "Library/pnpm"), join(home, ".tool/bin"), join(home, ".keeper/shims")].join(":"));
+    const paths = codexPaths(project, home);
+    expect(paths).toMatchObject({ [join(home, "Library/pnpm")]: "read", [join(home, ".tool")]: "read", [join(home, ".keeper")]: "read", [join(home, "Library")]: "deny" });
+  });
+
+  it("closes as one a folder the system does not let the client list", () => {
+    const project = homeWith(0);
+    chmodSync(join(home, "app"), 0o300);
+    try {
+      expect(codexPaths(project, home)).toMatchObject({ [join(home, "app")]: "deny", ":workspace_roots": "write" });
+    } finally {
+      chmodSync(join(home, "app"), 0o700);
+    }
   });
 
   it("closes a very full home folder as one", () => {

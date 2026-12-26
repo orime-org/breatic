@@ -7,9 +7,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { createHost, type Host, type HostWindow } from "@desktop/main/local-agents/host.js";
 
 /** A window under test. */
-type Fake = HostWindow & { lose(): void; gone: boolean };
+type Fake = HostWindow & { lose(): void; reload(): void; gone: boolean };
 let opened: Fake[];
 let waits: Array<() => void>;
+/** What waits to see whether a page came to work. */
+let checks: Array<() => void>;
 let load: () => Promise<void>;
 let host: Host<Fake>;
 const gone = vi.fn();
@@ -17,13 +19,15 @@ const gone = vi.fn();
 beforeEach(() => {
   opened = [];
   waits = [];
+  checks = [];
   load = async () => undefined;
   gone.mockClear();
   host = createHost<Fake>({
     gone,
-    later: (task) => void waits.push(task),
+    later: (task, ms) => void (ms === 60_000 ? checks : waits).push(task),
     open: () => {
       let lose = (): void => undefined;
+      let reload = (): void => undefined;
       const window: Fake = {
         gone: false,
         load: () => load(),
@@ -31,6 +35,8 @@ beforeEach(() => {
         destroy: () => void (window.gone = true),
         onLost: (listener) => void (lose = listener),
         lose: () => lose(),
+        onLoading: (listener) => void (reload = listener),
+        reload: () => reload(),
       };
       opened.push(window);
       return window;
@@ -91,4 +97,17 @@ it("does not open a lost page again for someone who has signed out", () => {
   host.hostFor(null);
   waits.shift()!();
   expect(opened).toHaveLength(1);
+});
+
+it("opens a page again that loaded but did not come to work in time, such as an error page", () => {
+  host.hostFor("a");
+  checks.shift()!();
+  expect(opened.map((window) => window.gone)).toEqual([true, false]);
+  host.ready();
+  checks.shift()!();
+  expect(opened).toHaveLength(2);
+  // It loads itself again for a new version, and what it gets then is the error page.
+  opened[1]!.reload();
+  checks.shift()!();
+  expect(opened).toHaveLength(3);
 });

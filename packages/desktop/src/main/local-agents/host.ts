@@ -14,6 +14,8 @@ export interface HostWindow {
   destroy(): void;
   /** Hears that the page crashed or could not be loaded. */
   onLost(listener: () => void): void;
+  /** Hears that the page begins to load again, which it does by itself for a new version. */
+  onLoading(listener: () => void): void;
 }
 
 /** What the host needs of the client. */
@@ -28,6 +30,8 @@ export interface HostDeps<W extends HostWindow> {
 export interface Host<W extends HostWindow> {
   /** Open it for a user; null closes it. */
   hostFor(userId: string | null): void;
+  /** The page came to work. */
+  ready(): void;
   /**
    * The app began to quit, or the user kept it running after all. A quit closes
    * the windows there are when it begins, so one opened later would keep the
@@ -39,6 +43,8 @@ export interface Host<W extends HostWindow> {
 
 /** How long a page that was lost, such as while the server restarts, waits before it is opened again. */
 const AGAIN_MS = 10_000;
+/** How long a page may take to come to work: an error page of the server's loads as well as any other. */
+const READY_MS = 60_000;
 
 /**
  * Keep the hidden page open while someone is signed in.
@@ -49,6 +55,8 @@ export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
   let user: string | null = null;
   let window: W | null = null;
   let quitting = false;
+  /** The load the page is in, until it came to work. */
+  let loading: object | null = null;
 
   /** Close the page, and end what it runs. */
   const close = (): void => {
@@ -74,7 +82,19 @@ export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
         open();
       }, AGAIN_MS);
     };
+    /** Open another when this load does not bring the page to work in time. */
+    const watch = (): void => {
+      if (window !== opened) return;
+      const load = (loading = {});
+      deps.later(() => {
+        if (loading !== load || window !== opened) return;
+        close();
+        open();
+      }, READY_MS);
+    };
     opened.onLost(again);
+    opened.onLoading(watch);
+    watch();
     opened.load().catch(again);
   };
 
@@ -85,6 +105,7 @@ export function createHost<W extends HostWindow>(deps: HostDeps<W>): Host<W> {
       close();
       if (userId !== null) open();
     },
+    ready: () => void (loading = null),
     quitting: (on) => {
       if (on === quitting) return;
       quitting = on;

@@ -64,6 +64,11 @@ function openPage(options: LocalAgentsOptions): PageWindow {
         if (isMainFrame) listener();
       });
     },
+    onLoading: (listener) => {
+      browser.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+        if (isMainFrame && !isSameDocument) listener();
+      });
+    },
   };
 }
 
@@ -74,13 +79,13 @@ function openPage(options: LocalAgentsOptions): PageWindow {
  * @param path - The file.
  * @throws {Error} when the page has no such input.
  */
-async function fillFileInput(browser: BrowserWindow, inputId: string, path: string): Promise<void> {
+export async function fillFileInput(browser: BrowserWindow, inputId: string, path: string): Promise<void> {
   const { debugger: tools } = browser.webContents;
   if (!tools.isAttached()) tools.attach();
-  const { root } = (await tools.sendCommand("DOM.getDocument")) as { root: { nodeId: number } };
-  const { nodeId } = (await tools.sendCommand("DOM.querySelector", { nodeId: root.nodeId, selector: `[id=${JSON.stringify(inputId)}]` })) as { nodeId: number };
-  if (!nodeId) throw new Error(`the page has no input ${inputId}`);
-  await tools.sendCommand("DOM.setFileInputFiles", { nodeId, files: [path] });
+  // By the object: a node's id is worthless once another upload has read the document.
+  const { result } = (await tools.sendCommand("Runtime.evaluate", { expression: `document.getElementById(${JSON.stringify(inputId)})` })) as { result: { objectId?: string } };
+  if (!result.objectId) throw new Error(`the page has no input ${inputId}`);
+  await tools.sendCommand("DOM.setFileInputFiles", { objectId: result.objectId, files: [path] });
 }
 
 /**
@@ -147,6 +152,7 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
       void session.defaultSession.cookies.flushStore();
       host.hostFor(userId);
     },
+    pageReady: () => host.ready(),
     fillFileInput: async (inputId, path) => {
       const page = host.window();
       if (page) await fillFileInput(page.browser, inputId, path);

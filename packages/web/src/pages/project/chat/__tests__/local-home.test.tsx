@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localAgentApi } from '@web/data/api/local-agent';
 import { useLocalHome } from '@web/pages/project/chat/local-home';
 import { useAttachFiles } from '@web/pages/project/chat/use-attach-files';
+import { toast } from '@web/lib/toast';
 import * as attach from '@web/stores/attach-to-chat';
 import { useChatAttachments, type TrayItem } from '@web/stores/chat-attachments';
 import { chatWaiting } from '@web/stores/chat-waiting';
@@ -117,5 +118,14 @@ describe('files for an Agent that runs here', () => {
     act(() => result.current.attach([file]));
     await waitFor(() => expect(agents.bridge.giveFiles).toHaveBeenCalled());
     await waitFor(() => expect(tray()).toEqual([]));
+  });
+
+  it('say that the folder is missing when that is why', async () => {
+    const said = vi.spyOn(toast, 'error');
+    agents.folder = { path: '/Users/me/Film', missing: true };
+    vi.mocked(agents.bridge.giveFiles).mockRejectedValue(new Error('the project folder is missing'));
+    const { result } = renderHook(() => useAttachFiles('p1', PROJECT), { wrapper });
+    act(() => result.current.attach([file]));
+    await waitFor(() => expect(said).toHaveBeenCalledWith('The project folder is not there. It may have been moved or deleted.'));
   });
 });

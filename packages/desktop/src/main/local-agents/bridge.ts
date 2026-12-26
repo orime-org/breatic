@@ -39,6 +39,8 @@ export interface BridgeDeps<E> {
   openPath(path: string): Promise<string>;
   /** Open the hidden page for a user, or close it. */
   hostFor(userId: string | null): void;
+  /** The hidden page came to work. */
+  pageReady(): void;
   /** Put files into a file input of the hidden page. */
   fillFileInput(inputId: string, path: string): Promise<void>;
 }
@@ -65,7 +67,7 @@ const Start = z.object({
 export function folderOf(deps: Pick<BridgeDeps<unknown>, "store" | "home" | "productName" | "changed">, project: DesktopProject): string {
   const kept = deps.store.folder(project);
   if (kept) return kept;
-  const folder = makeDefaultFolder(deps.home, deps.productName, project.name);
+  const folder = makeDefaultFolder(deps.home, deps.productName, project.name, deps.store.hasFolder);
   deps.store.setFolder(project, folder);
   deps.changed();
   return folder;
@@ -126,6 +128,16 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
     }
   };
 
+  /**
+   * Remove what came of a file in pieces.
+   * @param id - The page's id for it.
+   */
+  const drop = async (id: string): Promise<void> => {
+    const dir = parts.get(id);
+    parts.delete(id);
+    if (dir !== undefined) await rm(dir, { recursive: true, force: true });
+  };
+
   return {
     "local-agents:computer": page(z.tuple([]), () => ({ id: store.computerId(), name: deps.computerName })),
     "local-agents:programs": page(z.tuple([]), () => programs.list()),
@@ -165,22 +177,29 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
     }),
     "local-agents:signed-in": page(z.tuple([Id.nullable()]), (_event, userId) => deps.hostFor(userId)),
 
-    "agent-host:ready": host(z.tuple([]), () => runs.stopAll()),
+    "agent-host:ready": host(z.tuple([]), async () => {
+      deps.pageReady();
+      runs.stopAll();
+      await Promise.all([...parts.keys()].map(drop));
+    }),
     "agent-host:start": host(z.tuple([Start]), (_event, run) => runs.start({ ...run, history: run.history ?? "" })),
     "agent-host:say": host(z.tuple([Id, z.string()]), (_event, runId, text) => runs.say(runId, text)),
     "agent-host:stop": host(z.tuple([Id]), (_event, runId) => runs.stop(runId)),
     "agent-host:answer": host(z.tuple([Id, Id, z.enum(LOCAL_ASK_OPTIONS)]), (_event, runId, askId, option) => runs.answer(runId, askId, option)),
     "agent-host:tool-result": host(z.tuple([Id, Id, z.object({ text: z.string(), error: z.boolean().default(false) })]), (_event, runId, callId, result) => runs.toolResult(runId, callId, result)),
-    "agent-host:give-bytes": host(z.tuple([Project, z.object({ id: Id, name: z.string().max(1000), last: z.boolean() }), z.instanceof(Uint8Array)]), async (_event, project, file, bytes) => {
+    "agent-host:give-bytes": host(z.tuple([Project, z.object({ id: Id, name: z.string().max(1000), last: z.boolean() }), z.instanceof(Uint8Array).nullable()]), async (_event, project, file, bytes) => {
+      if (bytes === null) {
+        await drop(file.id);
+        return null;
+      }
       const dir = parts.get(file.id) ?? (await mkdtemp(join(deps.temp, "given-")));
       parts.set(file.id, dir);
       await appendFile(join(dir, "file"), bytes);
       if (!file.last) return null;
-      parts.delete(file.id);
       try {
         return await takeFile(folderOf(deps, project), file.name, join(dir, "file"));
       } finally {
-        await rm(dir, { recursive: true, force: true });
+        await drop(file.id);
       }
     }),
     "agent-host:fill-file-input": host(z.tuple([Id, z.string(), Id]), async (_event, runId, path, inputId) => {

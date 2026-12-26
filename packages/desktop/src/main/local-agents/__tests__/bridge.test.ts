@@ -23,6 +23,7 @@ const PROJECT: DesktopProject = { userId: "u1", projectId: "p1", name: "Film" };
 const changed = vi.fn();
 const keepAwake = vi.fn();
 const hostFor = vi.fn();
+const pageReady = vi.fn();
 const openPath = vi.fn(async () => "");
 const fillFileInput = vi.fn(async () => undefined);
 const signedOut = vi.fn();
@@ -48,7 +49,7 @@ function start(): void {
     emit: (runId, event) => events.push({ runId, ...event }),
   });
   handlers = localAgentHandlers<string>({
-    store, runs, home, changed, hostFor, openPath, fillFileInput, productName: "Partner", computerName: "Desk", temp: base,
+    store, runs, home, changed, hostFor, pageReady, openPath, fillFileInput, productName: "Partner", computerName: "Desk", temp: base,
     programs: { list: async () => [{ id: "claude", name: "Claude Code", tried: true, found: true }, { id: "other", name: "Other", tried: false, found: true }] } as unknown as Programs,
     fromServer: (event) => event !== "elsewhere",
     fromHost: (event) => event === "host",
@@ -177,6 +178,19 @@ describe("files the user gives", () => {
     expect(readdirSync(base).filter((name) => name.startsWith("given-"))).toEqual([]);
   });
 
+  it("leave nothing behind when they are given up half-way, or the page loads again", async () => {
+    const bytes = new TextEncoder().encode("a");
+    const given = (): string[] => readdirSync(base).filter((name) => name.startsWith("given-"));
+    await host("give-bytes", PROJECT, { id: "f1", name: "a.txt", last: false }, bytes);
+    expect(given()).toHaveLength(1);
+    expect(await host("give-bytes", PROJECT, { id: "f1", name: "a.txt", last: true }, null)).toBeNull();
+    expect(given()).toEqual([]);
+    await host("give-bytes", PROJECT, { id: "f2", name: "a.txt", last: false }, bytes);
+    await host("ready");
+    expect(pageReady).toHaveBeenCalledOnce();
+    expect(given()).toEqual([]);
+  });
+
   it("go into the page's file input only from the run's folder", async () => {
     await app("choose", "other");
     script = "asks";
@@ -276,6 +290,14 @@ describe("a run", () => {
     expect(keepAwake).toHaveBeenLastCalledWith(false);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(events.filter((one) => one.kind === "failed")).toEqual([]);
+  });
+
+  it("that cannot be started is over, and the computer may sleep", async () => {
+    await app("choose", "claude");
+    launch = { command: process.execPath, args: ["a\0b"] };
+    expect(await begin()).toEqual({ hears: false });
+    expect(await heard("failed")).toMatchObject({ reason: "local_program_failed", program: "Claude Code" });
+    expect(keepAwake).toHaveBeenLastCalledWith(false);
   });
 
   it("fails with a reason when the folder is gone, nobody is signed in, or the program is not there", async () => {

@@ -25780,6 +25780,7 @@
       "chat.agent.home.noProgram",
       "chat.agent.home.program",
       "chat.local.elsewhere",
+      "chat.local.ending.local_no_program",
       "chat.local.itsProgram",
       "chat.local.moved",
       "chat.local.step.command",

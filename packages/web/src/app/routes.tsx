@@ -162,9 +162,10 @@ export const baseRoutes: RouteObject[] = [
   },
   {
     // The page the desktop client keeps open, unseen, to run local Agents (inner#2487).
+    // A new account picks its slug in the window it sees, so this one does not wait on that.
     path: '/desktop/agent-host',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requirePersonalStudio={false}>
         <AgentHostPage />
       </ProtectedRoute>
     ),

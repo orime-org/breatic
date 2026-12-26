@@ -8,9 +8,9 @@
  * Agent reads could have it send any file of the user's away.
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { delimiter, dirname, join, sep } from "node:path";
+import { basename, delimiter, dirname, join, sep } from "node:path";
 import { env } from "@desktop/main/local-agents/process.js";
 
 /**
@@ -25,13 +25,14 @@ export function under(path: string, folder: string): boolean {
 
 /**
  * The folders in the user's home that hold programs, by where the PATH finds
- * them, such as ~/.local for ~/.local/bin. Codex starts itself again inside
+ * them, such as ~/.local for ~/.local/bin; one that is no part of a tool's own
+ * folder, such as ~/Library/pnpm, counts alone. Codex starts itself again inside
  * its own limits, so it has to be able to read where it is installed.
  * @param home - The home folder.
  * @returns The folders.
  */
 function programFolders(home: string): string[] {
-  const onPath = (env()["PATH"] ?? "").split(delimiter).filter((dir) => dir !== home && under(dir, home)).map((dir) => (dirname(dir) === home ? dir : dirname(dir)));
+  const onPath = (env()["PATH"] ?? "").split(delimiter).filter((dir) => dir !== home && under(dir, home)).map((dir) => (dirname(dir) !== home && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
   return [...new Set([...onPath, join(env()["CODEX_HOME"] ?? join(home, ".codex"), "packages")])].filter((dir) => existsSync(dir));
 }
 
@@ -41,13 +42,20 @@ const MOST_CLOSED = 300;
 
 /**
  * Everything beside the way from a folder down to the Project's, so the
- * folders on the way can still be looked at.
+ * folders on the way can still be looked at; the folder itself when the system
+ * does not let the client list it.
  * @param folder - Where the way starts.
  * @param project - The Project's folder.
  * @returns The paths.
  */
 function beside(folder: string, project: string): string[] {
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return [folder];
+  }
+  return entries.flatMap((entry) => {
     const path = join(folder, entry.name);
     if (entry.isSymbolicLink() || path === project) return [];
     return under(project, path) ? beside(path, project) : [path];
@@ -75,7 +83,7 @@ function literally(path: string): string[] {
  */
 export function codexPaths(project: string, home = homedir()): Record<string, "write" | "read" | "deny"> {
   const programs = programFolders(home);
-  const closed = [home, "/Volumes", "/media", "/mnt"]
+  const closed = [home, "/Volumes", "/media", "/run/media", "/mnt"]
     .filter((dir) => existsSync(dir) && !under(dir, project))
     .flatMap((dir) => {
       const paths = under(project, dir) ? beside(dir, project).filter((path) => !programs.includes(path)) : [dir];

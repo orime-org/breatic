@@ -3,7 +3,7 @@
 
 /** A Project's folder on this computer and the files that go into it (inner#2487, design 4.7 and 4.9). */
 
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,6 +30,11 @@ describe("the folder a Project gets by itself", () => {
     makeDefaultFolder(base, "Partner", "My film");
     expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 2");
     expect(basename(makeDefaultFolder(base, "Partner", "My film"))).toBe("My film 3");
+  });
+
+  it("gets a number when another Project's folder had the name, though it is missing", () => {
+    const taken = (path: string): boolean => path === join(base, "Partner", "My film");
+    expect(basename(makeDefaultFolder(base, "Partner", "My film", taken))).toBe("My film 2");
   });
 
   it.each([
@@ -108,6 +113,23 @@ describe("a file the user gives", () => {
   it("cannot name its way out of the folder", async () => {
     const path = await takeFile(project, "../../out.txt", join(base, "secret.txt"));
     expect(parse(path).dir).toBe(join(project, "assets", "originals"));
+  });
+
+  it("keeps its extension however long its name is", async () => {
+    expect(await takeFile(project, `${"x".repeat(80)}.mp4`, join(base, "secret.txt"))).toMatch(/[/\\]x{56}-[0-9a-f]{8}\.mp4$/);
+  });
+
+  it("is not kept in a folder that is missing, which is not made again", async () => {
+    rmSync(project, { recursive: true });
+    await expect(takeFile(project, "secret.txt", join(base, "secret.txt"))).rejects.toThrow("missing");
+    expect(existsSync(project)).toBe(false);
+  });
+
+  it("may be a folder, whose links lead where they did in it", async () => {
+    mkdirSync(join(base, "pack"));
+    writeFileSync(join(base, "pack", "1.png"), "1");
+    symlinkSync("1.png", join(base, "pack", "first.png"));
+    expect(readlinkSync(join(await takeFile(project, "pack", join(base, "pack")), "first.png"))).toBe("1.png");
   });
 
   it("may be a folder", async () => {

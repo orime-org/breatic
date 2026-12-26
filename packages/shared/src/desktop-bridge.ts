@@ -129,7 +129,7 @@ export interface DesktopAgentHost {
   answer(runId: string, askId: string, option: LocalAskOption): Promise<void>;
   toolResult(runId: string, callId: string, result: { text: string; error?: boolean }): Promise<void>;
   /** Put a file the user attached elsewhere into the Project's folder, a piece at a time; the last answers with its path in it. */
-  giveBytes(project: DesktopProject, file: { id: string; name: string; last: boolean }, bytes: Uint8Array): Promise<string | null>;
+  giveBytes(project: DesktopProject, file: { id: string; name: string; last: boolean }, bytes: Uint8Array | null): Promise<string | null>;
   /** Put a file of the Project's folder into a file input of the page; false when the path is not one. */
   fillFileInput(runId: string, path: string, inputId: string): Promise<boolean>;
   onEvent(listener: (runId: string, event: LocalRunEvent) => void): () => void;

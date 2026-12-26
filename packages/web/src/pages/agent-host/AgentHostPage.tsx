@@ -37,10 +37,15 @@ export async function takeFile(host: Pick<DesktopAgentHost, 'giveBytes'>, projec
   if (!response.ok || response.body === null) return null;
   const id = newId();
   const reader = response.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return host.giveBytes(project, { id, name: file.name, last: true }, new Uint8Array());
-    await host.giveBytes(project, { id, name: file.name, last: false }, value);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return await host.giveBytes(project, { id, name: file.name, last: true }, new Uint8Array());
+      await host.giveBytes(project, { id, name: file.name, last: false }, value);
+    }
+  } catch (err) {
+    await host.giveBytes(project, { id, name: file.name, last: true }, null);
+    throw err;
   }
 }
 

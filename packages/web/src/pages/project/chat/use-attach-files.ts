@@ -51,8 +51,8 @@ async function giveToFolder(files: File[], project: DesktopProject): Promise<voi
   if (!tray) return;
   const items = files.map((file): TrayItem => ({ id: newId(), name: file.name, type: fileToNodeSpec(file).nodeType, status: 'uploading' }));
   if (chatAttachments.add(tray.conversationId, items, tray.limits) !== 'added') return;
+  const agents = getLocalAgents()!;
   try {
-    const agents = getLocalAgents()!;
     const paths = await agents.giveFiles(project, files);
     const folder = (await agents.folder(project))?.path ?? '';
     items.forEach(({ id, name, type }, at) => {
@@ -63,7 +63,8 @@ async function giveToFolder(files: File[], project: DesktopProject): Promise<voi
     });
   } catch {
     for (const { id } of items) chatAttachments.remove(tray.conversationId, id);
-    toast.error(t('chat.local.giveFailed'));
+    const missing = (await agents.folder(project).catch(() => null))?.missing === true;
+    toast.error(t(missing ? 'chat.local.folderMissing' : 'chat.local.giveFailed'));
   }
 }
 

@@ -116,49 +116,55 @@ export function createRuns(deps: RunsDeps): Runs {
       emit({ kind: "failed", reason: "local_no_program" });
       return { hears: false };
     }
-    const toolsAddress = await deps.tools.open(runId, turn.tools, (name, input, signal) => {
-      const id = randomUUID();
-      return new Promise((resolve) => {
-        run.calls.set(id, resolve);
-        signal.addEventListener("abort", () => {
-          if (run.calls.delete(id)) emit({ kind: "call_gone", id });
+    try {
+      const toolsAddress = await deps.tools.open(runId, turn.tools, (name, input, signal) => {
+        const id = randomUUID();
+        return new Promise((resolve) => {
+          run.calls.set(id, resolve);
+          signal.addEventListener("abort", () => {
+            if (run.calls.delete(id)) emit({ kind: "call_gone", id });
+          });
+          emit({ kind: "call", id, name, input });
         });
-        emit({ kind: "call", id, name, input });
       });
-    });
-    // Stopped while it was getting ready.
-    if (runs.get(runId) !== run) {
-      deps.tools.forget(runId);
+      // Stopped while it was getting ready.
+      if (runs.get(runId) !== run) {
+        deps.tools.forget(runId);
+        return { hears: false };
+      }
+
+      const kept = deps.store.session(conversationId);
+      // A session of another program, or one that missed a turn taken on another computer, does not hold the conversation.
+      const session = kept?.program === program.id && kept.turn >= turn.turnIndex - 1 ? kept.id : undefined;
+      const adapter: Adapter = !isMaker(program.id) ? runAcp : program.id === "claude" ? runClaude : runCodex;
+      run.going = adapter(
+        {
+          launch, ...deps.who, cwd: folder, instructions: turn.instructions, text: turn.text, toolsAddress, toolNames: turn.tools.map(({ name }) => name),
+          ...(turn.history ? { history: turn.history } : {}),
+          ...(session ? { session } : {}),
+        },
+        {
+          event: (event) => {
+            if (event.kind === "done") deps.programs.signedOut(program.id, false);
+            else if (event.kind === "failed" && event.reason === "local_signed_out") deps.programs.signedOut(program.id, true);
+            emit(event);
+          },
+          session: (id) => deps.store.setSession(conversationId, { program: program.id, id, turn: turn.turnIndex }),
+          ask: (title, options) => {
+            const id = randomUUID();
+            return new Promise((resolve) => {
+              run.asks.set(id, resolve);
+              emit({ kind: "ask", id, title, options });
+            });
+          },
+        },
+      );
+      return { hears: run.going.say !== undefined };
+    } catch (err) {
+      // Such as a command line longer than the system takes: the run is over like any other that failed.
+      emit(failed("local_program_failed", err instanceof Error ? err.message : String(err)));
       return { hears: false };
     }
-
-    const kept = deps.store.session(conversationId);
-    // A session of another program, or one that missed a turn taken on another computer, does not hold the conversation.
-    const session = kept?.program === program.id && kept.turn >= turn.turnIndex - 1 ? kept.id : undefined;
-    const adapter: Adapter = !isMaker(program.id) ? runAcp : program.id === "claude" ? runClaude : runCodex;
-    run.going = adapter(
-      {
-        launch, ...deps.who, cwd: folder, instructions: turn.instructions, text: turn.text, toolsAddress, toolNames: turn.tools.map(({ name }) => name),
-        ...(turn.history ? { history: turn.history } : {}),
-        ...(session ? { session } : {}),
-      },
-      {
-        event: (event) => {
-          if (event.kind === "done") deps.programs.signedOut(program.id, false);
-          else if (event.kind === "failed" && event.reason === "local_signed_out") deps.programs.signedOut(program.id, true);
-          emit(event);
-        },
-        session: (id) => deps.store.setSession(conversationId, { program: program.id, id, turn: turn.turnIndex }),
-        ask: (title, options) => {
-          const id = randomUUID();
-          return new Promise((resolve) => {
-            run.asks.set(id, resolve);
-            emit({ kind: "ask", id, title, options });
-          });
-        },
-      },
-    );
-    return { hears: run.going.say !== undefined };
   };
 
   /**

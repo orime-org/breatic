@@ -16,15 +16,18 @@ import { under } from "@desktop/main/local-agents/limits.js";
 
 /** Where the files the user gives are kept in the folder. */
 const GIVEN = join("assets", "originals");
+/** The longest a name may be. */
+const MOST = 60;
 
 /**
- * A name as every system takes it for a folder.
- * @param name - The Project's name.
- * @returns The folder's name.
+ * A name as every system takes it.
+ * @param name - The name.
+ * @param most - The longest it may be.
+ * @returns The name to use.
  */
-function folderName(name: string): string {
+function safeName(name: string, most = MOST): string {
   // eslint-disable-next-line no-control-regex -- control characters are among what a folder cannot be called
-  const safe = [...name.replace(/[\u0000-\u001f/\\:*?"<>|]/g, "-").replace(/^[. ]+/, "")].slice(0, 60).join("").replace(/[. ]+$/, "");
+  const safe = [...name.replace(/[\u0000-\u001f/\\:*?"<>|]/g, "-").replace(/^[. ]+/, "")].slice(0, most).join("").replace(/[. ]+$/, "");
   // Windows keeps these names for devices, whatever follows a dot.
   return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe) ? `-${safe}` : safe || "Project";
 }
@@ -35,15 +38,16 @@ function folderName(name: string): string {
  * @param home - The home folder.
  * @param productName - The app's name.
  * @param projectName - The Project's name.
+ * @param taken - Whether a path is another Project's folder, which may be missing for now.
  * @returns The folder.
  */
-export function makeDefaultFolder(home: string, productName: string, projectName: string): string {
-  const parent = join(home, folderName(productName));
+export function makeDefaultFolder(home: string, productName: string, projectName: string, taken: (path: string) => boolean = () => false): string {
+  const parent = join(home, safeName(productName));
   mkdirSync(parent, { recursive: true });
-  const name = folderName(projectName);
+  const name = safeName(projectName);
   for (let n = 1; ; n++) {
     const path = join(parent, n === 1 ? name : `${name} ${n}`);
-    if (existsSync(path)) continue;
+    if (existsSync(path) || taken(path)) continue;
     mkdirSync(path);
     return path;
   }
@@ -107,20 +111,24 @@ export function fileInside(folder: string, path: string): string | null {
  * @param name - What it is called.
  * @param from - Where it is.
  * @returns Where it is kept.
+ * @throws {Error} when the Project's folder is missing.
  */
 export async function takeFile(folder: string, name: string, from: string): Promise<string> {
+  if (!existsSync(folder)) throw new Error("the project folder is missing");
   if (under(from, folder)) return from;
   const hash = createHash("sha256");
   const info = await stat(from);
   if (info.isDirectory()) hash.update(`${from}\n${info.mtimeMs}`);
   else for await (const chunk of createReadStream(from)) hash.update(chunk as Buffer);
-  const { name: stem, ext } = parse(folderName(name));
-  const path = join(folder, GIVEN, `${stem}-${hash.digest("hex").slice(0, 8)}${ext}`);
+  const { name: whole, ext: end } = parse(safeName(name, Infinity));
+  const ext = [...end].slice(0, 20);
+  const stem = [...whole].slice(0, MOST - ext.length).join("");
+  const path = join(folder, GIVEN, `${stem}-${hash.digest("hex").slice(0, 8)}${ext.join("")}`);
   if (existsSync(path)) return path;
   await mkdir(join(folder, GIVEN), { recursive: true });
   // Written under another name first, so a copy cut short is never taken for the file.
   const part = join(folder, GIVEN, `.${randomUUID()}`);
-  if (info.isDirectory()) await cp(from, part, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  if (info.isDirectory()) await cp(from, part, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
   else await copyFile(from, part, constants.COPYFILE_FICLONE);
   await rename(part, path);
   return path;
