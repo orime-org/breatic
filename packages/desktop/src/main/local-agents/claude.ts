@@ -101,7 +101,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     "--allowedTools", `mcp__${turn.name}`,
     "--disallowedTools", LATER,
     "--append-system-prompt-file", instructions,
-    "--settings", claudeLimits(),
+    "--settings", claudeLimits(turn.cwd),
     ...(turn.session ? ["--resume", turn.session] : []),
   ];
   const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, ...SETTINGS }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });

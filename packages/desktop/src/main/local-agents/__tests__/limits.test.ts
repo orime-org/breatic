@@ -6,9 +6,9 @@
  * and of the user's own files only the Project's folder.
  */
 
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as Fs from "node:fs";
 import { claudeLimits, codexLimits, codexPaths, under } from "@desktop/main/local-agents/limits.js";
@@ -29,13 +29,11 @@ afterEach(() => {
 
 /**
  * A home folder with a Project's folder in it.
- * @param extra - How many more files lie in it.
  * @returns The Project's folder.
  */
-function homeWith(extra: number): string {
+function homeWith(): string {
   home = realpathSync(mkdtempSync(join(tmpdir(), "limits-home-")));
   for (const dir of ["Desktop", ".ssh", "app/film", "app/other"]) mkdirSync(join(home, dir), { recursive: true });
-  for (let i = 0; i < extra; i++) writeFileSync(join(home, `file ${i}`), "");
   return join(home, "app", "film");
 }
 
@@ -44,60 +42,78 @@ function homeWith(extra: number): string {
  * @param paths - The access by path.
  * @returns The paths.
  */
-const readable = (paths: Record<string, string>): string[] => Object.keys(paths).filter((path) => paths[path] === "read").map((path) => relative(home, path));
+const readable = (paths: Record<string, unknown>): string[] => Object.keys(paths).filter((path) => paths[path] === "read" && under(path, home)).map((path) => relative(home, path));
 
 /**
  * What Claude Code's commands can read of a home folder, from there.
  * @param of - The home folder.
+ * @param project - The Project's folder.
  * @returns The paths.
  */
-const claudeReads = (of: string): string[] => (JSON.parse(claudeLimits("darwin", of)) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.map((path) => relative(of, path));
+const claudeReads = (of: string, project = join(of, "app/film")): string[] => (JSON.parse(claudeLimits(project, "darwin", of)) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.filter((path) => under(path, of)).map((path) => relative(of, path));
 
 describe.skipIf(process.platform === "win32")("what the commands of Codex can touch", () => {
-  it("is the Project's folder, and nothing beside the way to it", () => {
-    const paths = codexPaths(homeWith(0), home);
-    expect(paths).toMatchObject({ ":workspace_roots": "write", [join(home, "app/other")]: "deny", [join(home, "Desktop")]: "deny", [join(home, ".ssh")]: "deny" });
-    for (const open of [home, join(home, "app"), join(home, "app/film")]) expect(paths).not.toHaveProperty([open]);
+  it("is the Project's folder, temporary files and the system, and nothing of the user's that is not named", () => {
+    const paths = codexPaths(homeWith(), home, [], "linux");
+    expect(paths).toMatchObject({ ":workspace_roots": { ".": "write" }, ":tmpdir": "write", ":slash_tmp": "write", ":minimal": "read" });
+    expect(readable(paths)).toEqual([]);
+    expect(Object.values(paths)).not.toContain("deny");
   });
 
-  it("leaves readable where the PATH finds programs, with the lib beside a bin, and nothing else beside them", () => {
-    const project = homeWith(0);
-    for (const dir of ["Library/pnpm", "Library/Mail", ".tool/bin", ".tool/lib", ".tool/share", ".keeper/shims"]) mkdirSync(join(home, dir), { recursive: true });
-    vi.stubEnv("PATH", [join(home, "Library/pnpm"), join(home, ".tool/bin"), join(home, ".keeper/shims"), home].join(":"));
-    expect(readable(codexPaths(project, home, [], "darwin"))).toEqual(["Library/pnpm", ".tool/bin", ".tool/lib", ".keeper/shims"]);
-    expect(codexPaths(project, home, [], "linux")).toMatchObject({ [join(home, ".tool/share")]: "deny", [join(home, "Library/Mail")]: "deny" });
+  it("lets git work in the Project's folder, but not what git runs of its own accord, by which commands would leave the limits", () => {
+    const project = homeWith();
+    expect(codexPaths(project, home)[":workspace_roots"]).toEqual({ ".": "write", ".git": "write" });
+    mkdirSync(join(project, ".git/hooks"), { recursive: true });
+    writeFileSync(join(project, ".git/config"), "");
+    expect(codexPaths(project, home)[":workspace_roots"]).toEqual({ ".": "write", ".git": "write", ".git/config": "read", ".git/hooks": "read" });
   });
 
-  it("opens the program folder alone, not what holds it: a disk, a synced folder, or ~/.local with its logins", () => {
-    const project = homeWith(0);
-    for (const dir of ["Dropbox/bin", "Dropbox/taxes", ".local/bin", ".local/share/keyrings", ".cargo/bin"]) mkdirSync(join(home, dir), { recursive: true });
-    writeFileSync(join(home, ".cargo/credentials.toml"), "");
+  it("leaves readable where the PATH finds programs, with the lib beside a bin, and nothing that holds them", () => {
+    const project = homeWith();
+    for (const dir of ["Library/pnpm", "Dropbox/bin", "Dropbox/taxes", ".tool/bin", ".tool/lib", ".tool/share", ".keeper/shims", ".cargo/bin"]) mkdirSync(join(home, dir), { recursive: true });
     symlinkSync("Dropbox/bin", join(home, "bin"));
-    vi.stubEnv("PATH", ["bin", ".local/bin", ".cargo/bin"].map((dir) => join(home, dir)).join(":"));
-    for (const platform of ["darwin", "linux"] as const) expect(readable(codexPaths(project, home, [], platform))).toEqual(["Dropbox/bin", ".local/bin", ".cargo/bin"]);
-    expect(codexPaths(project, home, [], "linux")).toMatchObject({ [join(home, "Dropbox/taxes")]: "deny", [join(home, ".local/share")]: "deny", [join(home, ".cargo/credentials.toml")]: "deny" });
-    expect(claudeReads(home)).toEqual(["Dropbox/bin", ".local/bin", ".cargo/bin"]);
+    vi.stubEnv("PATH", ["bin", "Library/pnpm", ".tool/bin", ".keeper/shims", ".cargo/bin"].map((dir) => join(home, dir)).join(":"));
+    const open = ["Dropbox/bin", "Library/pnpm", ".tool/bin", ".tool/lib", ".keeper/shims", ".cargo/bin"];
+    expect(readable(codexPaths(project, home))).toEqual(open);
+    expect(claudeReads(home)).toEqual(open);
   });
 
-  it("leaves readable where common tools keep themselves", () => {
-    const project = homeWith(0);
-    for (const dir of [".nvm/versions", ".pyenv/versions", ".local/share/uv", ".local/share/keyrings"]) mkdirSync(join(home, dir), { recursive: true });
+  it("opens no folder of the PATH that holds the home folder, or is a disk", () => {
+    vi.stubEnv("PATH", [homeWith(), home, dirname(home), "/", "/Volumes", ""].join(":"));
+    expect(readable(codexPaths(join(home, "app/film"), home))).toEqual([]);
+  });
+
+  it("leaves readable where common tools keep themselves, the versions their managers put in and the settings those read", () => {
+    const project = homeWith();
+    const places = [
+      ".asdf", ".cache/node/corepack", ".config/mise", ".goenv", ".jenv", ".local/share/mise", ".local/share/uv/python", ".local/share/uv/tools", ".local/state/fnm_multishells", ".nodenv", ".nvm", ".pyenv",
+      "Library/Caches/node/corepack", "Library/Python",
+    ];
+    for (const dir of [...places, ".local/share/keyrings"]) mkdirSync(join(home, dir), { recursive: true });
+    for (const file of [".tool-versions", ".local/share/uv/credentials", ".npmrc"]) writeFileSync(join(home, file), "");
     vi.stubEnv("PATH", "");
-    expect(readable(codexPaths(project, home))).toEqual([".local/share/uv", ".nvm", ".pyenv"]);
-    expect(claudeReads(home)).toEqual([".local/share/uv", ".nvm", ".pyenv"]);
+    for (const open of [readable(codexPaths(project, home)), claudeReads(home)]) expect(open.sort()).toEqual([...places, ".tool-versions"].sort());
   });
 
-  it("leaves git its settings, which it does not run without, and not the passwords beside them", () => {
-    const project = homeWith(0);
+  it("leaves git its settings, with the files they name, and not the passwords beside them", () => {
+    const project = homeWith();
     mkdirSync(join(home, ".config/git"), { recursive: true });
-    for (const file of [".gitconfig", ".config/git/ignore", ".config/git/credentials"]) writeFileSync(join(home, file), "");
-    vi.stubEnv("PATH", "");
-    expect(readable(codexPaths(project, home))).toEqual([".config/git/ignore", ".gitconfig"]);
-    expect(codexPaths(project, home, [], "linux")).toMatchObject({ [join(home, ".config/git/credentials")]: "deny" });
+    mkdirSync(join(home, "dotfiles"));
+    for (const file of [".config/git/ignore", ".config/git/credentials", "dotfiles/ignored", "dotfiles/empty", "dotfiles/film"]) writeFileSync(join(home, file), "");
+    writeFileSync(join(home, "dotfiles/work"), "[user]\n  name = A\n");
+    writeFileSync(join(home, ".gitconfig"), '[include]\n  path = dotfiles/work\n  path = ~/dotfiles/empty\n[core]\n  excludesFile = ~/dotfiles/ignored\n[includeIf "gitdir:/nowhere/"]\n  path = dotfiles/film\n');
+    // The Project's own settings are the Agent's to write, and open nothing.
+    mkdirSync(join(project, ".git"));
+    writeFileSync(join(project, ".git/config"), `[include]\n  path = ${join(home, ".config/git/credentials")}\n`);
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("GIT_CONFIG_GLOBAL", undefined);
+    for (const open of [readable(codexPaths(project, home)), claudeReads(home, project)]) {
+      expect(open.filter((path) => /git|dotfiles/.test(path)).sort()).toEqual([".config/git/ignore", ".gitconfig", "dotfiles/empty", "dotfiles/ignored", "dotfiles/work"]);
+    }
   });
 
   it("leaves readable where the program really is, wherever its own settings are", () => {
-    const project = homeWith(0);
+    const project = homeWith();
     const release = join(home, "apps", "codex", "1");
     mkdirSync(join(release, "bin"), { recursive: true });
     writeFileSync(join(release, "bin", "codex"), "");
@@ -112,7 +128,7 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
   });
 
   it("passes over the folders of Windows in the PATH in WSL alone", () => {
-    const project = homeWith(0);
+    const project = homeWith();
     vi.stubEnv("PATH", "/mnt/c/tools/bin");
     vi.mocked(existsSync).mockImplementation((path) => String(path).startsWith("/mnt") || realExists(path));
     vi.mocked(realpathSync).mockImplementation(((path: string) => (path.startsWith("/mnt") ? path : realReal(path))) as typeof realpathSync);
@@ -126,81 +142,50 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     }
   });
 
-  it("closes on Linux, where nothing in a closed folder can be opened again, only what is beside the way to the program", () => {
-    const project = homeWith(0);
-    const release = join(home, ".codex/releases/1");
-    for (const dir of [release, join(home, ".codex/sessions")]) mkdirSync(dir, { recursive: true });
-    writeFileSync(join(release, "codex"), "");
-    vi.stubEnv("PATH", "");
-    for (const cwd of [project, tmpdir()]) {
-      const paths = codexPaths(cwd, home, [join(release, "codex")], "linux");
-      expect(paths).toMatchObject({ [join(release, "codex")]: "read", [join(home, ".codex/sessions")]: "deny", [join(home, "Desktop")]: "deny" });
-      for (const open of [home, join(home, ".codex"), join(home, ".codex/releases")]) expect(paths).not.toHaveProperty([open]);
-    }
-  });
-
-  it("names real paths for a home folder that is a link, with what the PATH finds and Codex itself readable", () => {
-    const project = homeWith(0);
-    for (const dir of [".tool/bin", "apps/codex/bin", "apps/other"]) mkdirSync(join(home, dir), { recursive: true });
+  it("names real paths for a home folder that is a link", () => {
+    const project = homeWith();
+    for (const dir of [".tool/bin", "apps/codex/bin"]) mkdirSync(join(home, dir), { recursive: true });
     writeFileSync(join(home, "apps/codex/bin/codex"), "");
     const link = `${home}-link`;
     symlinkSync(home, link);
     try {
       vi.stubEnv("PATH", join(link, ".tool/bin"));
-      for (const platform of ["darwin", "linux"] as const) {
-        const paths = codexPaths(project, link, ["/usr/bin/node", join(home, "apps/codex/bin/codex")], platform);
-        expect(Object.keys(paths).filter((path) => under(path, link))).toEqual([]);
-        expect(paths).toMatchObject({ [join(home, ".tool/bin")]: "read", [join(home, "apps/codex/bin")]: "read", [join(home, "Desktop")]: "deny", [join(home, "app/other")]: "deny" });
-        // On macOS the folder around it is closed, and it is opened again in there.
-        expect(paths).toMatchObject({ [platform === "linux" ? join(home, "apps/other") : join(home, "apps")]: "deny" });
-      }
+      const paths = codexPaths(project, link, [join(link, "apps/codex/bin/codex")]);
+      expect(Object.keys(paths).filter((path) => under(path, link))).toEqual([]);
+      expect(readable(paths)).toEqual([".tool/bin", "apps/codex/bin"]);
     } finally {
       rmSync(link);
     }
   });
 
-  it("opens no more for a program that lies in a folder of the PATH itself", () => {
-    const project = homeWith(0);
-    for (const dir of ["Library/pnpm", "Library/Mail"]) mkdirSync(join(home, dir), { recursive: true });
-    vi.stubEnv("PATH", join(home, "Library/pnpm"));
-    const paths = codexPaths(project, home, [join(home, "Library/pnpm/codex")]);
-    expect(paths).toMatchObject({ [join(home, "Library")]: "deny", [join(home, "Library/pnpm")]: "read" });
+  it("keeps what lies in the Project's folder writable, also where the PATH names it", () => {
+    const project = homeWith();
+    mkdirSync(join(project, "bin"));
+    vi.stubEnv("PATH", join(project, "bin"));
+    expect(readable(codexPaths(project, home))).toEqual([]);
   });
 
-  it("closes as one a folder the system does not let the client list", () => {
-    const project = homeWith(0);
-    chmodSync(join(home, "app"), 0o300);
-    try {
-      expect(codexPaths(project, home)).toMatchObject({ [join(home, "app")]: "deny", ":workspace_roots": "write" });
-    } finally {
-      chmodSync(join(home, "app"), 0o700);
-    }
-  });
-
-  it("closes a very full home folder as one", () => {
-    const project = homeWith(301);
-    expect(codexPaths(project, home, undefined, "darwin")).toMatchObject({ [home]: "deny", ":workspace_roots": "write" });
-    expect(codexPaths(project, home, undefined, "linux")).toMatchObject({ [join(home, "file 300")]: "deny" });
-  });
-
-  it("takes the signs of a pattern in a name for what they are", () => {
-    const project = homeWith(0);
-    mkdirSync(join(home, "a [1]"));
-    expect(codexPaths(project, home)).toMatchObject({ [join(home, "a [[]1[]]")]: "deny", [join(home, "a [[]1[]]/**")]: "deny" });
+  it("opens nothing whose name Codex takes for a pattern, which would open more", () => {
+    const project = homeWith();
+    mkdirSync(join(home, "a [1]/bin"), { recursive: true });
+    vi.stubEnv("PATH", join(home, "a [1]/bin"));
+    expect(readable(codexPaths(project, home))).toEqual([]);
   });
 });
 
 describe("Codex", () => {
   it("is started with a permission profile named after the build, with the network on", () => {
-    const args = codexLimits("partner", homeWith(0));
+    const args = codexLimits("partner", homeWith());
     expect(args).toContain('default_permissions="partner"');
-    expect(args).toContain('permissions.partner.extends=":workspace"');
+    // What it extends could read everything.
+    if (process.platform !== "win32") expect(args.join()).not.toContain("extends");
     expect(args).toContain("permissions.partner.network.enabled=true");
+    if (process.platform !== "win32") expect(args.at(-1)).toContain('":workspace_roots"={"."="write",".git"="write"}');
   });
 });
 
 describe("Claude Code", () => {
-  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(platform)) as Record<string, Record<string, unknown>>;
+  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(tmpdir(), platform)) as Record<string, Record<string, unknown>>;
 
   it("keeps its file tools to the folder on every system, and asks nobody about commands or the web", () => {
     for (const platform of ["darwin", "linux", "win32"] as const) {

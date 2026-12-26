@@ -8,9 +8,10 @@
  * Agent reads could have it send any file of the user's away.
  */
 
-import { existsSync, readdirSync, realpathSync, type Dirent } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, sep } from "node:path";
+import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { env } from "@desktop/main/local-agents/process.js";
 
 /**
@@ -24,121 +25,125 @@ export function under(path: string, folder: string): boolean {
 }
 
 /**
- * What common tools need in the home folder, beside what the PATH finds:
- * where they keep themselves, and the settings git does not run without. Each
- * holds that alone: ~/.cargo, ~/.config/git and ~/go also hold logins or the
- * user's own work, so only a part of them is here.
+ * What common tools need in the home folder, beside what the PATH finds: where
+ * they and the versions of a language they manage are, the settings that say
+ * which version is in use, and those git does not run without. Each holds that
+ * alone: ~/.cargo, ~/.local/share/uv, ~/.config/git and ~/go also hold logins
+ * or the user's own work, so only a part of them is here.
  */
 const TOOL_PLACES = [
-  ".asdf", ".bun", ".cargo/registry", ".codex/packages", ".config/git/attributes", ".config/git/config", ".config/git/ignore", ".config/yarn/global",
-  ".deno", ".fnm", ".gitconfig", ".local/lib", ".local/share/claude/versions", ".local/share/fnm", ".local/share/mise", ".local/share/pipx",
-  ".local/share/pnpm", ".local/share/uv", ".nvm", ".pyenv", ".rbenv", ".rustup", ".sdkman", ".volta", ".yarn", "Library/Application Support/fnm",
-  "Library/pnpm", "anaconda3", "go/pkg", "miniconda3", "miniforge3",
+  // Versions of any language.
+  ".asdf", ".asdfrc", ".config/asdf", ".config/mise", ".local/share/asdf", ".local/share/mise", ".local/state/mise", ".mise.toml", ".pkgx", ".proto", ".prototools", ".tool-versions",
+  // JavaScript.
+  ".bun", ".cache/node/corepack", ".config/yarn/global", ".deno", ".fnm", ".local/lib", ".local/share/fnm", ".local/share/pnpm", ".local/state/fnm_multishells", ".nodenv", ".nvm", ".volta", ".yarn",
+  "Library/Application Support/fnm", "Library/Caches/node/corepack", "Library/pnpm",
+  // Python.
+  ".local/pipx", ".local/share/pipx", ".local/share/uv/python", ".local/share/uv/tools", ".pyenv", ".virtualenvs", "Library/Application Support/pipx", "Library/Python", "anaconda3", "miniconda3", "miniforge3",
+  // Rust, Go, Java, Ruby, Perl and PHP.
+  ".cargo/registry", ".goenv", ".jenv", ".perlbrew", ".phpenv", ".plenv", ".rbenv", ".rubies", ".rustup", ".rvm", ".sdkman", "Library/Java", "go/pkg", "perl5",
+  // Git, and the programs of local Agents.
+  ".codex/packages", ".config/git/attributes", ".config/git/config", ".config/git/ignore", ".gitconfig", ".local/share/claude/versions",
 ];
 
-/**
- * The folders that are closed but for what is opened in them: the user's home
- * and where disks are.
- * @param home - The user's home folder.
- * @returns Their real paths.
- */
-function closedFolders(home: string): string[] {
-  return [home, "/Volumes", "/media", "/run/media", "/mnt"].filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir));
-}
+/** Where the system and its package managers keep programs, beside what Codex counts as the system's by itself. */
+const SYSTEM_PLACES: Partial<Record<NodeJS.Platform, string[]>> = {
+  darwin: ["/Applications", "/Library", "/nix", "/opt", "/usr/local"],
+  // Where names of sites are looked up is often a link to a file elsewhere.
+  linux: ["/etc/resolv.conf", "/home/linuxbrew/.linuxbrew", "/nix", "/opt", "/run/wrappers", "/snap", "/sys"],
+};
+
+/** Where disks are: each folder in them is a disk, never one of programs. */
+const DISKS = ["/Volumes", "/media", "/run/media", "/mnt"];
+
+/** How long git may take to say what its settings are, while everything else waits. */
+const GIT_MS = 2000;
 
 /**
- * What stays readable in the closed folders, so that programs run: each folder
- * of the PATH with the lib beside a bin, what common tools need, and the files
- * a program runs from. Never what holds such a folder, which may be a whole
- * disk or ~/.local with the user's logins.
+ * The files the user's own git settings name: every git command fails when it
+ * cannot read one of them. Never a Project's settings, which the Agent writes.
+ * @param project - The Project's folder; some settings are for some folders alone.
  * @param home - The user's home folder.
- * @param files - The files a program runs from.
- * @returns The real paths.
+ * @returns The files.
  */
-function openPlaces(home: string, files: readonly string[] = []): string[] {
+function gitFiles(project: string, home: string): string[] {
   const vars = env();
-  // The folders of Windows that WSL adds to the PATH hold no programs for Linux.
-  const onPath = (vars["PATH"] ?? "").split(delimiter).filter((dir) => !vars["WSL_DISTRO_NAME"] || !/^\/mnt\/[a-z]\//.test(dir));
-  const run = files.filter((file) => existsSync(file)).map((file) => realpathSync(file));
-  const places = [...onPath, ...run.map((file) => (basename(dirname(file)) === "bin" ? dirname(file) : file))]
-    .flatMap((place) => (basename(place) === "bin" ? [place, join(dirname(place), "lib")] : [place]));
-  const closed = closedFolders(home);
-  const real = [...places, ...TOOL_PLACES.map((dir) => join(home, dir))].filter((place) => existsSync(place)).map((place) => realpathSync(place));
-  return [...new Set(real)].filter((place) => !closed.includes(place) && closed.some((dir) => under(place, dir)));
-}
-
-// ponytail: Codex checks every closed path on every command (0.4 s for 200, over a second for 300; on Linux a second for
-// 1000, and it takes no more than some 2000). Past that the home folder is closed as one, where programs that look at each
-// folder above the Project's, such as Node running a file, fail, and on Linux so does a Codex installed in it.
-/**
- * How many paths may be closed one by one.
- * @param platform - The system.
- * @returns The number.
- */
-function mostClosed(platform: NodeJS.Platform): number {
-  return platform === "linux" ? 1000 : 300;
-}
-
-/**
- * Everything beside the way from a folder down to those that stay open, so the
- * folders on the way can still be looked at; the folder itself when no way
- * goes through it or the system does not let the client list it.
- * @param folder - Where the way starts.
- * @param open - The folders that stay open.
- * @returns The paths.
- */
-function beside(folder: string, open: string[]): string[] {
-  if (!open.some((one) => under(one, folder))) return [folder];
-  let entries: Dirent[];
+  // Without any settings git may not be there, and on macOS asking for it offers to install it.
+  if (![vars["GIT_CONFIG_GLOBAL"], join(home, ".gitconfig"), join(vars["XDG_CONFIG_HOME"] || join(home, ".config"), "git", "config")].some((file) => file && existsSync(file))) return [];
+  let said: string;
   try {
-    entries = readdirSync(folder, { withFileTypes: true });
+    said = execFileSync("git", ["config", "--global", "--includes", "--show-origin", "-z", "--list"], { cwd: project, env: vars, encoding: "utf8", timeout: GIT_MS, stdio: ["ignore", "pipe", "ignore"] });
   } catch {
-    return [folder];
+    return [];
   }
-  return entries.flatMap((entry) => {
-    const path = join(folder, entry.name);
-    return entry.isSymbolicLink() || open.includes(path) ? [] : beside(path, open);
+  // One setting is the file it is from, then its name and what it says.
+  const parts = said.split("\0");
+  return parts.flatMap((from, at) => {
+    if (at % 2 !== 0 || !from.startsWith("file:")) return [];
+    const file = from.slice("file:".length);
+    const [name, ...value] = parts[at + 1]?.split("\n") ?? [];
+    const names = ["include.path", "core.excludesfile", "core.attributesfile"].includes(name ?? "");
+    return names ? [file, resolve(dirname(file), value.join("\n").replace(/^~(?=\/)/, home))] : [file];
   });
 }
 
 /**
- * A path as Codex takes it literally. One with these signs is a pattern to it,
- * which covers a folder but not what is in it, and which can only be closed;
- * the Project's folder therefore goes by Codex's own name for it.
- * @param path - The path.
- * @returns What to write.
+ * What can be read beside the Project's folder and the system, so that
+ * programs run: each folder of the PATH with the lib beside a bin, what common
+ * tools need, and the files a program runs from. Never what holds such a
+ * folder, which may be a whole disk or ~/.local with the user's logins.
+ * @param project - The Project's folder.
+ * @param home - The user's home folder.
+ * @param files - The files a program runs from.
+ * @returns The real paths: a rule for a link holds nothing.
  */
-function literally(path: string): string[] {
-  const pattern = path.replace(/[*?[\]]/g, "[$&]");
-  return pattern === path ? [path] : [pattern, `${pattern}/**`];
+function openPlaces(project: string, home: string, files: readonly string[] = []): string[] {
+  const vars = env();
+  // The folders of Windows that WSL adds to the PATH hold no programs for Linux.
+  const onPath = (vars["PATH"] ?? "").split(delimiter).filter((dir) => dir && (!vars["WSL_DISTRO_NAME"] || !/^\/mnt\/[a-z]\//.test(dir)));
+  const run = files.filter((file) => existsSync(file)).map((file) => realpathSync(file));
+  const programs = [...onPath, ...run.map((file) => (basename(dirname(file)) === "bin" ? dirname(file) : file))]
+    .flatMap((place) => (basename(place) === "bin" ? [place, join(dirname(place), "lib")] : [place]));
+  const [own, root] = [project, home].map((dir) => realpathSync(dir)) as [string, string];
+  const real = [...programs, ...TOOL_PLACES.map((dir) => join(home, dir)), ...gitFiles(project, home)].filter((place) => existsSync(place)).map((place) => realpathSync(place));
+  return [...new Set(real)].filter((place) => !under(root, place) && !under(place, own) && !DISKS.includes(place));
 }
 
+/** What Codex's commands can do with a path, or with the paths in the Project's folder. */
+type Access = "write" | "read" | Record<string, "write" | "read">;
+
 /**
- * Which paths Codex's commands can write, read or not touch; whatever is not
- * named they can read. Codex starts itself again inside these limits, so it
- * has to be able to read itself. All are real paths: a rule for a link holds
- * nothing.
+ * Which paths Codex's commands can write or read; whatever is not named they
+ * cannot touch. Codex starts itself again inside these limits, so it has to be
+ * able to read itself.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
  * @param codex - The files Codex runs from.
  * @param platform - The system.
  * @returns The access by path.
  */
-export function codexPaths(project: string, home = homedir(), codex: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, "write" | "read" | "deny"> {
-  const roots = closedFolders(home);
-  const programs = openPlaces(home, codex);
-  const closed = roots
-    .filter((dir) => !under(dir, project))
-    .flatMap((dir) => {
-      // On Linux nothing in a closed folder can be opened again, so none that holds a program is closed.
-      const paths = beside(dir, platform === "linux" ? [project, ...programs] : [project]).filter((path) => !programs.includes(path));
-      return paths.length > mostClosed(platform) ? [dir] : paths;
-    });
+export function codexPaths(project: string, home = homedir(), codex: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, Access> {
+  const system = (SYSTEM_PLACES[platform] ?? []).filter((place) => existsSync(place)).map((place) => realpathSync(place));
+  // ponytail: Codex takes these signs for a pattern, which it can only close, so programs in a folder with one in its name are not found.
+  const open = [...system, ...openPlaces(project, home, codex)].filter((path) => !/[*?[\]]/.test(path));
+  // Codex keeps .git closed by itself, and nothing could be committed. What is in these git runs of its own accord, also outside the limits.
+  const guarded = [".git/config", ".git/hooks"].filter((path) => existsSync(join(project, path)));
   return {
-    ...Object.fromEntries(closed.flatMap(literally).map((path) => [path, "deny" as const])),
-    ...Object.fromEntries(programs.filter((path) => literally(path).length === 1).map((path) => [path, "read" as const])),
-    ":workspace_roots": "write",
+    ":minimal": "read",
+    ...Object.fromEntries(open.map((path) => [path, "read" as const])),
+    ":tmpdir": "write",
+    ":slash_tmp": "write",
+    // The Project's folder goes by Codex's own name for it, whatever signs are in it.
+    ":workspace_roots": { ".": "write", ".git": "write", ...Object.fromEntries(guarded.map((path) => [path, "read" as const])) },
   };
+}
+
+/**
+ * Write paths as Codex's settings have them.
+ * @param paths - The access by path.
+ * @returns The table, in TOML.
+ */
+function table(paths: Record<string, Access>): string {
+  return `{${Object.entries(paths).map(([path, access]) => `${JSON.stringify(path)}=${typeof access === "string" ? `"${access}"` : table(access)}`).join(",")}}`;
 }
 
 /**
@@ -150,13 +155,11 @@ export function codexPaths(project: string, home = homedir(), codex: readonly st
  */
 export function codexLimits(profile: string, project: string, codex: readonly string[] = []): string[] {
   // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can.
-  const paths = process.platform === "win32" ? {} : codexPaths(project, homedir(), codex);
-  const table = Object.entries(paths).map(([path, access]) => `${JSON.stringify(path)}="${access}"`);
+  const paths = process.platform === "win32" ? null : codexPaths(project, homedir(), codex);
   return [
     `default_permissions="${profile}"`,
-    `permissions.${profile}.extends=":workspace"`,
     `permissions.${profile}.network.enabled=true`,
-    ...(table.length > 0 ? [`permissions.${profile}.filesystem={${table.join(",")}}`] : []),
+    paths ? `permissions.${profile}.filesystem=${table(paths)}` : `permissions.${profile}.extends=":workspace"`,
   ].flatMap((setting) => ["-c", setting]);
 }
 
@@ -164,11 +167,12 @@ export function codexLimits(profile: string, project: string, codex: readonly st
  * The settings that hold Claude Code to the Project's folder. Nobody is there
  * to be asked, so what the limits leave open is allowed outright. Windows has
  * no sandbox for its commands; its file tools keep to the folder there too.
+ * @param project - The Project's folder.
  * @param platform - The system.
  * @param home - The user's home folder.
  * @returns The settings, as JSON.
  */
-export function claudeLimits(platform: NodeJS.Platform = process.platform, home = homedir()): string {
+export function claudeLimits(project: string, platform: NodeJS.Platform = process.platform, home = homedir()): string {
   const sandbox = {
     enabled: true,
     autoAllowBashIfSandboxed: true,
@@ -176,7 +180,7 @@ export function claudeLimits(platform: NodeJS.Platform = process.platform, home 
     // Without the packages the sandbox needs, Claude Code on Linux only warns and runs commands with no limits.
     ...(platform === "linux" ? { failIfUnavailable: true } : {}),
     network: { allowedDomains: ["*"] },
-    filesystem: { allowRead: openPlaces(home), allowWrite: [tmpdir()] },
+    filesystem: { allowRead: openPlaces(project, home), allowWrite: [tmpdir()] },
   };
   return JSON.stringify({
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true, allow: ["Bash", "PowerShell", "WebSearch", "WebFetch"] },

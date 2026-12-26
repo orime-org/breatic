@@ -5,8 +5,10 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { realpathSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { ended, env, filesRunning, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
 
 /**
@@ -129,5 +131,18 @@ describe("JSON-RPC with a program", () => {
 describe("the environment programs run in", () => {
   it("finds the places their installers put them", () => {
     expect(env()["PATH"]).toContain(process.platform === "win32" ? ".local\\bin" : ".local/bin");
+  });
+
+  it.skipIf(process.platform === "win32")("names the folder a link in the PATH leads to, since the link may lie where nothing can be read", () => {
+    const at = realpathSync(mkdtempSync(join(tmpdir(), "path-")));
+    mkdirSync(join(at, "node/bin"), { recursive: true });
+    symlinkSync("node", join(at, "shell"));
+    vi.stubEnv("PATH", `${join(at, "shell/bin")}:/there/is/none`);
+    try {
+      expect(env()["PATH"]).toMatch(new RegExp(`^${join(at, "node/bin")}:/there/is/none:`));
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(at, { recursive: true });
+    }
   });
 });

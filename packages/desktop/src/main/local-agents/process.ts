@@ -9,7 +9,7 @@
 
 import { execFile, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { z } from "zod";
@@ -48,12 +48,27 @@ export async function readShellEnv(): Promise<void> {
 }
 
 /**
+ * The folder a folder of the PATH really is. Some version managers put a link
+ * there, and where it lies is closed to the commands of local Agents.
+ * @param dir - The folder.
+ * @returns It, links followed; as it is when it is not there.
+ */
+function reallyAt(dir: string): string {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return dir;
+  }
+}
+
+/**
  * The environment the programs run in: the user's login shell's.
  * @returns The variables.
  */
 export function env(): NodeJS.ProcessEnv {
   const base = shellEnv ?? process.env;
-  return { ...process.env, ...base, PATH: [base["PATH"] ?? "", ...EXTRA_PATH].filter(Boolean).join(delimiter) };
+  const path = [...(base["PATH"] ?? "").split(delimiter), ...EXTRA_PATH].filter(Boolean);
+  return { ...process.env, ...base, PATH: (process.platform === "win32" ? path : path.map(reallyAt)).join(delimiter) };
 }
 
 /**
