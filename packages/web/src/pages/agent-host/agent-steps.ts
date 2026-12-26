@@ -3,15 +3,16 @@
 
 /**
  * What local Agents changed in Spaces, as steps each can take back itself
- * (inner#2487, design 4.3). The page keeps one undo history per document, as
- * an open Space does, and every Agent on this computer writes through it: a
- * step is taken back only while it is still the last one there.
+ * (inner#2487, design 4.3). Every Agent has an undo history of its own in
+ * each document it writes, beside the one an open Space has, so what another
+ * Agent does there is never on it.
  */
 
 import { parseDocName } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { getCanvasUndoManager } from '@web/data/yjs/canvas-space';
+import { historyBeside } from '@web/data/yjs/history-beside';
 import { runHistoryStep } from '@web/data/yjs/history-step';
 import { ToolRefusal, type HeldDoc, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
@@ -22,20 +23,42 @@ interface AgentStep {
   /** The document it is in. */
   name: string;
   item: Y.UndoManager['undoStack'][number];
+  /** It has been taken back, which the Space may still turn away. */
+  undone?: true;
 }
 
 /** The steps left since the page was loaded, oldest first. */
 const steps: AgentStep[] = [];
 /** The last write waiting or running on each document. */
 const lanes = new Map<string, Promise<unknown>>();
+/** Whose write is running on each document. */
+const writing = new Map<string, string>();
+/** Each Agent's history, by the Space's own. */
+const histories = new WeakMap<Y.UndoManager, Map<string, Y.UndoManager>>();
 
 /**
- * The undo history of a document.
+ * An Agent's undo history of a document.
  * @param held - The document.
+ * @param conversationId - The Agent.
  * @returns Its manager, or undefined for a text document no editor is open on.
  */
-function historyOf(held: HeldDoc): Y.UndoManager | undefined {
-  return parseDocName(held.name)?.kind === 'canvas' ? getCanvasUndoManager(held.doc, held.name) : peekDocumentEditor(held.name, held.doc)?.undoManager;
+function historyOf(held: HeldDoc, conversationId: string): Y.UndoManager | undefined {
+  const spaces = parseDocName(held.name)?.kind === 'canvas' ? getCanvasUndoManager(held.doc, held.name) : peekDocumentEditor(held.name, held.doc)?.undoManager;
+  if (spaces === undefined) return undefined;
+  const known = histories.get(spaces) ?? new Map<string, Y.UndoManager>();
+  histories.set(spaces, known);
+  const own = known.get(conversationId) ?? historyBeside(spaces, () => writing.get(held.name) === conversationId);
+  known.set(conversationId, own);
+  return own;
+}
+
+/**
+ * Forget a step.
+ * @param step - The step.
+ */
+function forget(step: AgentStep): void {
+  const at = steps.indexOf(step);
+  if (at !== -1) steps.splice(at, 1);
 }
 
 /**
@@ -50,27 +73,47 @@ function historyOf(held: HeldDoc): Y.UndoManager | undefined {
  * @throws {ToolRefusal} When the Space turned the write away.
  */
 export async function asAgentStep<T>(conversationId: string, held: HeldDoc, write: () => T | Promise<T>, hold?: SpaceHold): Promise<T> {
-  const before = lanes.get(held.name);
-  let step: AgentStep | undefined;
+  const { name } = held;
+  const before = lanes.get(name);
+  let left: AgentStep[] = [];
   const turn = (async () => {
     await before?.catch(() => undefined);
-    const top = historyOf(held)?.undoStack.at(-1);
-    const result = await write();
-    const item = historyOf(held)?.undoStack.at(-1);
-    if (item !== undefined && item !== top) steps.push((step = { conversationId, name: held.name, item }));
-    return result;
+    const history = historyOf(held, conversationId);
+    // What the write does is one step, apart from the one before it.
+    history?.stopCapturing();
+    const known = new Set(history?.undoStack);
+    writing.set(name, conversationId);
+    try {
+      return await write();
+    } finally {
+      writing.delete(name);
+      left = (history?.undoStack ?? []).filter((item) => !known.has(item)).map((item) => ({ conversationId, name, item }));
+      steps.push(...left);
+    }
   })();
-  lanes.set(held.name, turn);
+  lanes.set(name, turn);
   const result = await turn;
   try {
     await hold?.saved(held);
   } catch (err) {
-    const at = steps.findIndex((one) => one === step);
-    // Taken back meanwhile, it is gone already.
-    if (at !== -1) steps.splice(at, 1);
+    left.forEach(forget);
     throw err;
   }
   return result;
+}
+
+/**
+ * The last step an Agent left that is not taken back.
+ * @param conversationId - The Agent.
+ * @returns The step.
+ * @throws {ToolRefusal} When there is none.
+ */
+function lastStepOf(conversationId: string): AgentStep {
+  const step = steps.findLast((one) => one.conversationId === conversationId && one.undone === undefined);
+  if (step === undefined) {
+    throw new ToolRefusal('There is nothing of yours to undo. Only changes to nodes, edges and document text made since the client was opened can be undone.');
+  }
+  return step;
 }
 
 /**
@@ -79,43 +122,44 @@ export async function asAgentStep<T>(conversationId: string, held: HeldDoc, writ
  * @param hold - The documents of its run.
  * @param signal - Stops it before anything is changed.
  * @returns The document it was in.
- * @throws {ToolRefusal} When there is nothing to take back, something came after it, nothing of it is left, or the Space no longer has its history; no older step is taken back in its place.
+ * @throws {ToolRefusal} When there is nothing to take back, nothing of it is left, or the Space no longer has its history; no older step is taken back in its place.
  */
 export async function undoAgentStep(conversationId: string, hold: SpaceHold, signal: AbortSignal): Promise<string> {
-  const step = steps.findLast((one) => one.conversationId === conversationId);
-  if (step === undefined) {
-    throw new ToolRefusal('There is nothing of yours to undo. Only changes to nodes, edges and document text made since the client was opened can be undone.');
-  }
-  const held = await hold.open(step.name);
-  signal.throwIfAborted();
-  const history = historyOf(held);
-  if (history?.undoStack.includes(step.item) !== true) {
-    throw new ToolRefusal(`Your last change, in Space ${parseDocName(step.name)?.spaceId ?? ''}, can no longer be undone by itself, so nothing changed. Read that Space and change it back instead.`);
-  }
-  if (history.undoStack.at(-1) !== step.item) {
-    throw new ToolRefusal('Another Agent of this user has changed that Space since, so your step cannot be undone by itself. Change it back instead.');
+  let step: AgentStep;
+  let held: HeldDoc;
+  // While its Space opens, a call beside this one may take the step back, or a write leave a newer one.
+  do {
+    step = lastStepOf(conversationId);
+    held = await hold.open(step.name);
+    signal.throwIfAborted();
+  } while (step !== lastStepOf(conversationId));
+  const { item, name } = step;
+  const spaceId = parseDocName(name)?.spaceId ?? '';
+  const history = historyOf(held, conversationId);
+  if (history?.undoStack.includes(item) !== true) {
+    throw new ToolRefusal(`Your last change, in Space ${spaceId}, can no longer be undone by itself, so nothing changed. Read that Space and change it back instead.`);
   }
   // yjs passes over a step nothing is left of and takes back the one before it, so it is given this one alone.
-  const older = history.undoStack.splice(0, history.undoStack.length - 1);
+  const others = history.undoStack.filter((one) => one !== item);
   const taken = history.redoStack.length;
-  let undone;
+  history.undoStack = [item];
   try {
-    undone = runHistoryStep(step.name, history, 'undo');
+    if (!runHistoryStep(name, history, 'undo').ok) throw new ToolRefusal('The Space has no room for what undoing would bring back, so nothing changed.');
   } finally {
-    history.undoStack.unshift(...older);
+    history.undoStack = [...others, ...history.undoStack];
   }
-  if (!undone.ok) throw new ToolRefusal('The Space has no room for what undoing would bring back, so nothing changed.');
-  const at = steps.indexOf(step);
-  steps.splice(at, 1);
   if (history.redoStack.length === taken) {
-    throw new ToolRefusal(`What you last changed in Space ${parseDocName(step.name)?.spaceId ?? ''} has been removed or changed since, so nothing was left to undo and nothing changed. Undoing again takes back the change before it.`);
+    forget(step);
+    throw new ToolRefusal(`What you last changed in Space ${spaceId} has been removed or changed since, so nothing was left to undo and nothing changed. Undoing again takes back the change before it.`);
   }
+  step.undone = true;
   try {
     await hold.saved(held);
   } catch (err) {
     // What it changed is there again.
-    steps.splice(at, 0, step);
+    delete step.undone;
     throw err;
   }
-  return step.name;
+  forget(step);
+  return name;
 }

@@ -116,13 +116,21 @@ function isDeletableByUndo(item: Y.Item, popping: readonly UndoStep[]): boolean 
 }
 
 /**
- * The undo manager of a document's body: while it takes a step back it tells
- * its delete filter which steps are on the stack, since yjs only says which
- * step it took once the step is done (`UndoManager.js` `popStackItem`).
+ * The undo manager of a document's body, with its delete filter: while it
+ * takes a step back it tells the filter which steps are on the stack, since
+ * yjs only says which step it took once the step is done (`UndoManager.js`
+ * `popStackItem`).
  */
 class BodyUndoManager extends Y.UndoManager {
   /** The steps on the stack being taken back, while an undo or a redo runs. */
   popping: readonly UndoStep[] = [];
+
+  /**
+   * What an undo may delete, by this manager's own stack.
+   * @param item - The yjs item undo proposes to delete.
+   * @returns True to allow the deletion.
+   */
+  override deleteFilter = (item: Y.Item): boolean => isDeletableByUndo(item, this.popping);
 
   /**
    * Undoes the last step.
@@ -203,7 +211,6 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
     () =>
       new BodyUndoManager(documentBodyFragment(doc), {
         trackedOrigins: new Set([ySyncPluginKey]),
-        deleteFilter: (item) => isDeletableByUndo(item, manager.popping),
         // The marker answers for a ProseMirror dispatch, and the manager's
         // own write-back is not one — it carries the content an undo took
         // out, and asking a question about somebody else's dispatch keeps

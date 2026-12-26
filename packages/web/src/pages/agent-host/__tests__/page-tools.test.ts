@@ -31,6 +31,7 @@ import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { asAgentStep } from '@web/pages/agent-host/agent-steps';
 import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
@@ -301,16 +302,49 @@ describe('move_or_rename_nodes', () => {
 });
 
 describe('undo_last_step', () => {
-  it('takes back nothing once another Agent changed the same canvas since', async () => {
+  it('takes back the Agent\'s own step alone, whatever another Agent changed on the same canvas since', async () => {
     const [one, other] = [agent(), agent()];
     await propose(one, [added]);
     await propose(other, [{ ...added, name: 'Sea' } as Node]);
-    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
-    expect(nodesNow()).toHaveLength(2);
-    await call(other, 'undo_last_step', {});
-    await call(one, 'undo_last_step', {});
-    expect(nodesNow()).toEqual([]);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['Sea']);
     expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('takes back the Agent\'s own words in a document another Agent wrote in since', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(one, 'One.');
+    await insert(other, 'Two.');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('Two.');
+  });
+
+  it('never takes a step for that of an Agent whose write was going on meanwhile', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'First.');
+    await insert(other, 'Second.');
+    let answer: (() => void) | undefined;
+    // As an annotation waits for collab.
+    const comment = asAgentStep(one.conversationId, await hold.open(docName.documentSpace(PID, DOCUMENT)), () => new Promise<void>((resolve) => { answer = resolve; }));
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    answer!();
+    await comment;
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect(words()).toBe('First.');
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('');
+  });
+
+  it('takes back two steps when it is called twice at once', async () => {
+    const deps = agent();
+    await propose(deps, [added]);
+    await propose(deps, [{ ...added, name: 'Sea' } as Node]);
+    const answers = await Promise.all([call(deps, 'undo_last_step', {}), call(deps, 'undo_last_step', {})]);
+    expect(answers.map((answer) => answer.error)).toEqual([undefined, undefined]);
+    expect(nodesNow()).toEqual([]);
   });
 
   /** The words of the document's body. */

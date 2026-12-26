@@ -34,6 +34,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   createDocumentUndo,
 } from '@web/spaces/document/document-undo-blocknote';
+import { historyBeside } from '@web/data/yjs/history-beside';
 import {
   clearDocument,
   documentSelectAllExtension,
@@ -304,9 +305,10 @@ describe('undoing a clear', () => {
 });
 
 describe('an attribute given to a block that was already there', () => {
-  it('goes again with one undo: a table column width (inner#1314)', () => {
+  it.each(['the editor\'s own', 'one beside it'])('goes again with one undo of %s history: a table column width (inner#1314)', (which) => {
     const doc = new Y.Doc();
-    const { manager, extension } = createDocumentUndo(doc);
+    const { manager: own, extension } = createDocumentUndo(doc);
+    const manager = which === 'one beside it' ? historyBeside(own, () => true) : own;
     const editor = buildDocumentEditor({ fragment: documentBodyFragment(doc), extensions: [extension] });
     editor.mount(document.createElement('div'));
     mounted.push(editor);
