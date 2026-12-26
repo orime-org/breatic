@@ -238,6 +238,14 @@
         "one_time": " Bu üyelik tek seferlik satın alındı ve bir daha asla otomatik olarak ücret alınmaz.",
         "renew": "Kullanmaya devam etmek için üyeliğinizi yenileyin; yeni dönem mevcut bitiş tarihinden itibaren devam eder.",
         "action": "Yenile"
+      },
+      "membership_renewing": {
+        "subject": "Breatic {tier} üyeliğiniz {days} gün içinde otomatik olarak yenilenecek",
+        "lead": "<b>{tier}</b> üyeliğinizin otomatik yenilenme tarihi: {date}. Kayıtlı ödeme yönteminizden vergi dahil <b>{amount}</b> tahsil edeceğiz.",
+        "every_month": " Üyelik, siz iptal edene kadar her ay yenilenir.",
+        "every_year": " Üyelik, siz iptal edene kadar her yıl yenilenir.",
+        "cancel": "Devam etmek istemiyorsanız bu tarihten önce üyelik sayfasından iptal edin. Üyeliğiniz geçerli dönemin sonuna kadar sürer ve sizden bir daha ücret alınmaz.",
+        "action": "Üyeliği yönet"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} sizden \"{space}\" alanında söz etti",
       "commentReply": "{actor}, \"{space}\" alanındaki bir yoruma yanıt verdi",
       "annotationReply": "{actor}, \"{space}\" alanındaki bir nota yanıt verdi",
-      "membershipExpiring": "{tier} üyeliğinizin bitiş tarihi: {date}"
+      "membershipExpiring": "{tier} üyeliğinizin bitiş tarihi: {date}",
+      "membershipRenewing": "{tier} üyeliğinizin otomatik yenilenme tarihi: {date}"
     },
     "actorFallback": "Biri",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "Ardından Başlangıç planına dönersiniz; yaptığınız her şey saklanır.",
       "renew": "Yenile"
+    },
+    "membershipRenewing": {
+      "month": "Vergi dahil {amount} tahsil edilecek. Üyelik her ay yenilenir.",
+      "year": "Vergi dahil {amount} tahsil edilecek. Üyelik her yıl yenilenir.",
+      "manage": "Üyeliği yönet"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "Bu ödeme kullanılmadı; ödeme yaptığınız yolla geri gönderilecek."
     },
     "payNow": "Şimdi öde",
+    "changeDone": "Üyelik değişikliğiniz tamamlandı.",
     "actionFailed": "İşlem tamamlanamadı. Yeniden deneyin.",
     "period": {
       "month": "Aylık",
@@ -5929,7 +5944,8 @@
       "endedOn": "{tier} üyeliğiniz sona erdi. Bitiş tarihi: {date}",
       "prorateMonth": "Kalan {days} gün için aylık fiyat üzerinden orantılı hesaplanır",
       "prorateYear": "Kalan {days} gün için yıllık fiyat üzerinden orantılı hesaplanır",
-      "noAutoCharge": "Üyelik tek seferlik satın alınır ve bir daha asla otomatik olarak ücret alınmaz."
+      "noAutoCharge": "Üyelik tek seferlik satın alınır ve bir daha asla otomatik olarak ücret alınmaz.",
+      "refundRule": "Başlamış bir üyelik döneminin para iadesi yapılmaz."
     },
     "taxIncludedNote": "Fiyatlara vergi dahildir.",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "{tier} üyeliği satın al",
       "month": "Bir ay",
       "year": "Bir yıl",
-      "renewLine": "Geçerli bitiş tarihinizin üzerine eklenir. Yeni bitiş tarihi: {date}.",
-      "buyLine": "Hemen başlar. Bitiş tarihi: {date}.",
+      "taxIncluded": "{amount} (vergi dahil)",
+      "difference": "Fark",
+      "endsOn": "Bitiş tarihi",
+      "unchanged": "{date} (değişmez)",
+      "renewNote": "Geçerli bitiş tarihinizin üzerine eklenir.",
       "noAutoCharge": "Bir daha asla otomatik olarak ücret alınmaz.",
-      "upgradeLine": "Hemen başlar. Bitiş tarihi değişmez: {date}.",
-      "upgradeAmountMonth": "Kalan sürenin farkını ödersiniz: {amount}. Tutar, aylık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeAmountYear": "Kalan sürenin farkını ödersiniz: {amount}. Tutar, yıllık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeUnquotedMonth": "Kalan sürenin farkını ödersiniz. Tutar, aylık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeUnquotedYear": "Kalan sürenin farkını ödersiniz. Tutar, yıllık fiyat üzerinden orantılı hesaplanır.",
+      "upgradeNoteMonth": "Kalan sürenin farkı, aylık fiyat üzerinden orantılı hesaplanır.",
+      "upgradeNoteYear": "Kalan sürenin farkı, yıllık fiyat üzerinden orantılı hesaplanır.",
       "consent": "Üyeliğin hemen başlamasını istiyorum; **başlamış bir üyelik döneminin para iadesi yapılmaz**.",
       "pay": "{amount} öde",
       "payUnquoted": "Öde"
+    },
+    "refundRule": "İstediğiniz zaman iptal edebilirsiniz ve sizden bir daha ücret alınmaz; başlamış bir fatura döneminin para iadesi yapılmaz.",
+    "confirm": {
+      "switchToYearly": "Yıllığa geç",
+      "membership": "Üyelik",
+      "change": "{from} → {to}",
+      "price": "Fiyat",
+      "firstPrice": {
+        "month": "İlk ay",
+        "year": "İlk yıl"
+      },
+      "discounted": "{amount} (%{percent} indirimli)",
+      "then": {
+        "month": "Sonraki her ay",
+        "year": "Sonraki her yıl"
+      },
+      "dueToday": "Bugün tahsil edilecek",
+      "tax": "Dahil olan vergi",
+      "difference": "Fark ve vergi",
+      "balanceUsed": "Kullanılan hesap bakiyesi",
+      "carriedOver": "Geçen sefer tahsil edilmeyen",
+      "nextBill": "Sonraki faturanıza eklenecek",
+      "nextCharge": "Sonraki ödeme",
+      "tierNote": "Bugün kayıtlı ödeme yönteminizden yalnızca bu dönemin kalan süresinin farkı tahsil edilir.",
+      "periodNote": "Bu ayın kullanılmayan kısmı zaten düşüldü. Tutar, kayıtlı ödeme yönteminizden tahsil edilir.",
+      "resumesNote": "Üyeliğinizin sona ermesini planlamıştınız. Ödeme tamamlandığında üyelik yeniden otomatik olarak yenilenir.",
+      "resumesUnchargedNote": "Üyeliğinizin sona ermesini planlamıştınız. Onayladığınızda üyelik yeniden otomatik olarak yenilenir.",
+      "belowMinimumNote": "Ödenecek tutar, tahsil edebileceğimiz en düşük tutarın altında. Bu yüzden bugün ücret alınmaz; {amount} sonraki faturanıza eklenir.",
+      "pay": "Onayla ve {amount} öde",
+      "confirmUpgrade": "Yükseltmeyi onayla",
+      "confirmYearly": "Yıllığa geçişi onayla",
+      "quoteFailed": "Bugün ne kadar tahsil edileceğini hesaplayamadık. Yeniden deneyin.",
+      "retry": "Yeniden dene"
     }
   },
   "promoter": {

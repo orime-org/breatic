@@ -26,10 +26,12 @@ const logged = vi.hoisted(() => {
   const record = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(), trace: vi.fn() };
   return { ...record, child: () => record };
 });
-vi.mock("@breatic/core", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  logger: logged,
-}));
+/** The time limits the cases run under, short enough to wait past. */
+const limits = vi.hoisted((): Record<string, number> => ({}));
+vi.mock("@breatic/core", async (importOriginal) => {
+  const core = await importOriginal<{ getCommerceConfig: () => Record<string, unknown> }>();
+  return { ...core, getCommerceConfig: () => ({ ...core.getCommerceConfig(), ...limits }), logger: logged };
+});
 
 import { initCore } from "@breatic/core";
 import { initSellingCore, insertAccount, loginCookie, useCommerceApp } from "./commerce-harness.js";
@@ -61,7 +63,6 @@ const FORWARDED: Array<{ name: string; method: string; web: string; body?: unkno
   { name: "purchase cancel", method: "POST", web: "/payment/cancel", body: { payment_id: paymentId }, billing: "/payment/cancel" },
   { name: "confirmation resend", method: "POST", web: `/payment/${paymentId}/resend-confirmation`, billing: `/payment/${paymentId}/resend-confirmation` },
   { name: "one purchase", method: "GET", web: `/payment/${paymentId}`, billing: `/payment/${paymentId}` },
-  { name: "plan change", method: "POST", web: "/account/subscription/change", body: { tier: "team", period: "year" }, keyed: true, billing: "/subscription/change" },
   { name: "subscription cancel", method: "POST", web: "/account/subscription/cancel", billing: "/subscription/cancel" },
   { name: "subscription resume", method: "POST", web: "/account/subscription/resume", billing: "/subscription/resume" },
   { name: "referral panel", method: "GET", web: "/account/referral", billing: "/referral" },
@@ -96,17 +97,19 @@ describe("forwarded endpoints", () => {
     ]);
   });
 
-  it("adds the checkout snapshot to a credit checkout and carries the user's key", async () => {
+  it.each([
+    ["a credit checkout", "/payment/checkout", "/payment/checkout", { price_cents: 1000, return_url: "https://app.example.test/credits", time_zone: "Asia/Singapore", consented: true }],
+    ["a plan change", "/account/subscription/change", "/subscription/change", { tier: "team", period: "year" }],
+  ])("adds the checkout snapshot to %s and carries the user's key", async (_name, web, billing, body) => {
     const userId = await insertAccount(suite.sql);
     const key = `k-${randomUUID()}`;
-    const body = { price_cents: 1000, return_url: "https://app.example.test/credits", time_zone: "Asia/Singapore", consented: true };
 
-    const res = await send(userId, "POST", "/payment/checkout", body, key);
+    const res = await send(userId, "POST", web, body, key);
 
     expect(res.status).toBe(200);
     expect(suite.received).toEqual([
       expect.objectContaining({
-        path: `/v1/users/${userId}/payment/checkout?locale=en`,
+        path: `/v1/users/${userId}${billing}?locale=en`,
         idempotencyKey: key,
         body: { ...body, checkoutSnapshot: { consent: expect.any(Object), click: null, influencer: "official" } },
       }),
@@ -148,6 +151,24 @@ describe("forwarded endpoints", () => {
 
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: { code: 503, reason: "billing_unavailable", message: expect.not.stringMatching(/^server\./) } });
+  });
+
+  it.each([
+    ["waits for a plan change past the usual limit", "/account/subscription/change", 200],
+    ["gives a cancellation up at the usual limit", "/account/subscription/cancel", 503],
+  ])("%s", async (_name, web, status) => {
+    const userId = await insertAccount(suite.sql);
+    Object.assign(limits, { call_timeout_ms: 300, change_call_timeout_ms: 5000 });
+    suite.reply = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return { status: 200, body: { data: {} } };
+    };
+    try {
+      const res = await send(userId, "POST", web, { tier: "team", period: "year" }, `k-${randomUUID()}`);
+      expect(res.status).toBe(status);
+    } finally {
+      for (const name of Object.keys(limits)) delete limits[name];
+    }
   });
 
   it("passes on a 503 the billing service answers because the product could not take its call", async () => {

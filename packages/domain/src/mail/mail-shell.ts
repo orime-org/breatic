@@ -30,7 +30,7 @@ const COMPANY = "Orime, Inc.";
 const LEGAL_PAGES = ["about", "terms", "privacy"] as const;
 
 const FONT =
-  "-apple-system,'Segoe UI','PingFang SC','Hiragino Sans','Microsoft YaHei','Apple SD Gothic Neo',Helvetica,Arial,sans-serif";
+  "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans','Microsoft YaHei','Apple SD Gothic Neo',Helvetica,Arial,sans-serif";
 const INK = "#1e1e1e";
 const MUTED = "#5f5f5f";
 const PAGE = "#f0f0f0";
@@ -58,6 +58,17 @@ export function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/**
+ * An instant as a mail states it: to the minute, in UTC and labelled so, since
+ * the recipient's time zone is not known where the mail is written.
+ * @param at - The instant, ISO 8601.
+ * @param locale - The recipient's language.
+ * @returns The date and time.
+ */
+export function utcInstant(at: string, locale: string): string {
+  return `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`;
 }
 
 /** One catalog message and its placeholders. */
@@ -292,7 +303,7 @@ function layoutSource(withAction: boolean, keepWords: boolean, dir: "ltr" | "rtl
         ${footerRow(social, 12, "24px")}
         ${footerRow("%%LEGAL%%", 12, "24px")}
         ${footerRow("%%NOTICE%%", 16)}
-        ${footerRow(`© %%YEAR%% ${COMPANY}`, 4)}
+        ${footerRow(`<span dir="ltr">© %%YEAR%% ${COMPANY}</span>`, 4)}
       </mj-column>
     </mj-section>
   </mj-body>

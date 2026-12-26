@@ -48,6 +48,7 @@ export {
   paymentCancelSchema,
   paymentHistoryQuerySchema,
   subscriptionPlanSchema,
+  subscriptionQuoteSchema,
   subscriptionChangeSchema,
   paginationSchema,
   chatConversationsQuerySchema,

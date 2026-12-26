@@ -8,9 +8,15 @@
 # is for calls a page waits on (the sign-up code check, the membership panel's
 # prices, the credit pack list, the referral sections, the purchase history's
 # billing-service half, the overview's reconcile, and the pending referral
-# binding a membership checkout or a later binding sends first).
+# binding a membership quote, a membership checkout or a later binding sends
+# first).
 call_timeout_ms: 30000
 quick_call_timeout_ms: 3000
+# A membership change may first wait for the account's previous one (20 s),
+# then asks Stripe (up to four calls of 5 s), charges the card (20 s, twice
+# when the first send was refused) and delivers up to three facts (3 s each).
+# It charges as it goes, so the product waits for its answer to the end.
+change_call_timeout_ms: 90000
 
 # How long the membership panel keeps the prices it read from the billing
 # service; a failed read falls back to them.

@@ -137,8 +137,8 @@ async function deliverRow(row: commerceOutboxRepo.CommerceOutboxRow, tx: DbTx): 
 
 /**
  * Send an account's pending referral binding to the inbox now, before a
- * membership checkout or a later binding that depends on it (inner#1993 §5.5,
- * §8.4). The row is read without a lock and sent once under its own
+ * membership quote, a membership checkout or a later binding that depends on
+ * it (inner#1993 §5.5, §8.4). The row is read without a lock and sent once under its own
  * delivery id, regardless of its backoff; the inbox applies an id once, so a
  * relay sending it at the same moment is harmless. A definite answer is
  * recorded as the relay records it, without counting an attempt: sent, or

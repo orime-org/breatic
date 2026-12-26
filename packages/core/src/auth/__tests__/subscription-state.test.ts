@@ -176,14 +176,15 @@ describe("subscriptionSituation (#106 §6.5.1)", () => {
     ).toBe("upgradePending");
   });
 
-  it("reports both when a cancellation is scheduled and an upgrade is unpaid", () => {
-    // Cancelling wins: the plan is ending, and that decides what the panel
-    // offers. The unpaid upgrade is still visible through the row.
+  it("reports the unpaid upgrade first when a cancellation is scheduled too", () => {
+    // Paying the upgrade also takes the cancellation back (inner#1058), so the
+    // payment is what the account has to act on. The scheduled end stays
+    // readable through the row.
     const { situation, record } = situate([
       row({ cancelAtPeriodEnd: true, hasPendingUpdate: true }),
     ]);
-    expect(situation).toBe("cancelling");
-    expect(record?.hasPendingUpdate).toBe(true);
+    expect(situation).toBe("upgradePending");
+    expect(record?.cancelAtPeriodEnd).toBe(true);
   });
 
   it("reports the first invoice as unsettled rather than as a live plan", () => {

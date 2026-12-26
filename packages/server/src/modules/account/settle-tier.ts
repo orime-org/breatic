@@ -13,12 +13,12 @@
  */
 
 import { changeMembershipTier, getMembershipReadingForUser, getSubscriptionSettlementNotice } from "@breatic/core";
-import type { DbTx, TierChangeReason } from "@breatic/core";
-import { SUBSCRIBABLE_MEMBERSHIP_TIERS } from "@breatic/shared";
+import type { DbTx, MembershipRenewalNotice, TierChangeReason } from "@breatic/core";
+import { daysLeftUntil, SUBSCRIBABLE_MEMBERSHIP_TIERS } from "@breatic/shared";
 import type { MembershipTier, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { buildMembershipEndedMail, buildSubscriptionSettledMail } from "@server/utils/notification-mail.js";
+import { buildMembershipEndedMail, buildMembershipRenewingMail, buildSubscriptionSettledMail } from "@server/utils/notification-mail.js";
 import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";
 
 /** The raw ordinary tiers included in the existing settlement notice gate. */
@@ -116,6 +116,20 @@ export async function sendSubscriptionSettledMail(userId: string, notice: Member
     if (!user) return null;
     return buildSubscriptionSettledMail({ locale: user.locale, recipientEmail: user.email, notice });
   }, { userId, subject: "subscription_settled" });
+}
+
+/**
+ * Sends the email before an automatic membership charge (inner#1111), after
+ * the bell saying the same has committed.
+ * @param userId - The account that is charged.
+ * @param notice - The coming charge.
+ */
+export async function sendMembershipRenewingMail(userId: string, notice: MembershipRenewalNotice): Promise<void> {
+  await sendBestEffortMail(async () => {
+    const user = await userRepo.getUserById(userId);
+    if (!user) return null;
+    return buildMembershipRenewingMail({ locale: user.locale, recipientEmail: user.email, ...notice, daysLeft: daysLeftUntil(notice.chargeAt, new Date()) });
+  }, { userId, subject: "membership_renewing" });
 }
 
 /**

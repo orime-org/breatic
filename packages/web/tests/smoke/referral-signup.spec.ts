@@ -106,6 +106,9 @@ test.skip('a referred sign-up sees its first-period discount in the panel and at
 
   // The Stripe sandbox page names the coupon the server attached.
   await page.getByTestId('membership-choose-pro').click();
+  await page.getByTestId('membership-consent-start').click();
+  await page.getByTestId('membership-consent-renew').click();
+  await page.getByTestId('membership-pay').click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 30_000 });
   await expect(page.getByText('Referral: 20% off first period')).toBeVisible({ timeout: 30_000 });
 });

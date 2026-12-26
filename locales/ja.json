@@ -238,6 +238,14 @@
         "one_time": "メンバーシップは買い切りのため、期限後に自動で請求されることはありません。",
         "renew": "引き続き使うには、メンバーシップパネルで更新してください。新しい期間は現在の期限日から延長されます。",
         "action": "更新する"
+      },
+      "membership_renewing": {
+        "subject": "Breatic の{tier}メンバーシップはあと {days} 日で自動更新されます",
+        "lead": "<b>{tier}</b>メンバーシップは {date} に自動更新されます。保存済みの支払い方法に <b>{amount}</b>（税込み）を請求します。",
+        "every_month": "メンバーシップは解約するまで毎月更新されます。",
+        "every_year": "メンバーシップは解約するまで毎年更新されます。",
+        "cancel": "継続しない場合は、それまでにメンバーシップページで解約してください。解約後も現在の期間の終わりまで利用でき、再度請求されることはありません。",
+        "action": "メンバーシップを管理"
       }
     },
     "mini_tool": {
@@ -5282,7 +5290,8 @@
       "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
       "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
       "annotationReply": "{actor} さんが「{space}」の注釈に返信しました",
-      "membershipExpiring": "{tier}メンバーシップは {date} に期限が切れます"
+      "membershipExpiring": "{tier}メンバーシップは {date} に期限が切れます",
+      "membershipRenewing": "{tier}メンバーシップは {date} に自動更新されます"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -5305,6 +5314,11 @@
     "membershipExpiring": {
       "body": "期限後はスターターに戻ります。作成済みの内容は残ります。",
       "renew": "更新する"
+    },
+    "membershipRenewing": {
+      "month": "{amount}（税込み）を請求します。メンバーシップは毎月更新されます。",
+      "year": "{amount}（税込み）を請求します。メンバーシップは毎年更新されます。",
+      "manage": "メンバーシップを管理"
     }
   },
   "connection": {
@@ -5887,6 +5901,7 @@
       "reversed": "このお支払いは使われませんでした。元の支払い方法に返金されます。"
     },
     "payNow": "支払う",
+    "changeDone": "メンバーシップの変更が完了しました。",
     "actionFailed": "実行できませんでした。もう一度お試しください。",
     "period": {
       "month": "月払い",
@@ -5929,7 +5944,8 @@
       "endedOn": "{tier}は {date} に期限が切れました",
       "prorateMonth": "月払い価格で残り {days} 日分を日割り",
       "prorateYear": "年払い価格で残り {days} 日分を日割り",
-      "noAutoCharge": "メンバーシップは買い切りで、期限後に自動で請求されることはありません。"
+      "noAutoCharge": "メンバーシップは買い切りで、期限後に自動で請求されることはありません。",
+      "refundRule": "開始したメンバーシップ期間は返金されません。"
     },
     "taxIncludedNote": "価格は税込みです。",
     "prepaidDialog": {
@@ -5938,17 +5954,50 @@
       "buyTitle": "{tier}を購入",
       "month": "1 か月",
       "year": "1 年",
-      "renewLine": "現在の期限日から延長され、新しい期限日は {date} です。",
-      "buyLine": "すぐに開始し、期限日は {date} です。",
+      "taxIncluded": "{amount}（税込み）",
+      "difference": "差額",
+      "endsOn": "期限日",
+      "unchanged": "{date}（変更なし）",
+      "renewNote": "現在の期限日から延長されます。",
       "noAutoCharge": "期限後に自動で請求されることはありません。",
-      "upgradeLine": "すぐに開始し、期限日は {date} のままです。",
-      "upgradeAmountMonth": "残りの期間の差額 {amount} を月払い価格で日割りしてお支払いいただきます。",
-      "upgradeAmountYear": "残りの期間の差額 {amount} を年払い価格で日割りしてお支払いいただきます。",
-      "upgradeUnquotedMonth": "残りの期間の差額を月払い価格で日割りしてお支払いいただきます。",
-      "upgradeUnquotedYear": "残りの期間の差額を年払い価格で日割りしてお支払いいただきます。",
+      "upgradeNoteMonth": "残りの期間の差額を月払い価格で日割り計算しています。",
+      "upgradeNoteYear": "残りの期間の差額を年払い価格で日割り計算しています。",
       "consent": "メンバーシップをすぐに開始することを希望します。**開始したメンバーシップ期間は返金されません**。",
       "pay": "{amount} を支払う",
       "payUnquoted": "支払う"
+    },
+    "refundRule": "いつでも解約でき、解約後は再度請求されません。すでに開始した請求期間は返金されません。",
+    "confirm": {
+      "switchToYearly": "年払いに変更",
+      "membership": "メンバーシップ",
+      "change": "{from} → {to}",
+      "price": "価格",
+      "firstPrice": {
+        "month": "最初の月の価格",
+        "year": "最初の年の価格"
+      },
+      "discounted": "{amount}（{percent}% 割引）",
+      "then": {
+        "month": "以降の毎月",
+        "year": "以降の毎年"
+      },
+      "dueToday": "本日の請求額",
+      "tax": "うち税額",
+      "difference": "差額と税額",
+      "balanceUsed": "アカウント残高の充当",
+      "carriedOver": "前回請求されなかった金額",
+      "nextBill": "次回の請求に加算",
+      "nextCharge": "次回請求",
+      "tierNote": "本日は現在の期間の残り分の差額だけを、保存済みの支払い方法に請求します。",
+      "periodNote": "今月の未使用分はすでに差し引かれています。金額は保存済みの支払い方法に請求します。",
+      "resumesNote": "メンバーシップの終了が予約されています。お支払いが完了すると、自動更新が再開されます。",
+      "resumesUnchargedNote": "メンバーシップの終了が予約されています。確認すると、自動更新が再開されます。",
+      "belowMinimumNote": "お支払い額が請求できる最低額を下回るため、本日は請求しません。{amount} を次回の請求に加算します。",
+      "pay": "確認して {amount} を支払う",
+      "confirmUpgrade": "確認してアップグレード",
+      "confirmYearly": "確認して年払いに変更",
+      "quoteFailed": "本日の請求額を計算できませんでした。もう一度お試しください。",
+      "retry": "再試行"
     }
   },
   "promoter": {
