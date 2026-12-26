@@ -48,3 +48,23 @@ export function shownFilters(report: ProbeReport): string | null {
   const { width, height } = pickMediaMetadata(report);
   return video?.sampleAspectRatio === undefined || width === null || height === null ? null : `scale=${width}:${height},setsar=1`;
 }
+
+/**
+ * Tagged ffprobe `color_space` values and the matrix the plan records for them: every matrix the recipes decode.
+ */
+export const TAGGED_MATRICES: Readonly<Record<string, string>> = { bt709: "bt709", smpte170m: "bt601", bt470bg: "bt601", bt2020nc: "bt2020nc", smpte240m: "smpte240m", fcc: "fcc" };
+
+/**
+ * Resolve the colour matrix once for the plan (§4.3): a tag in `TAGGED_MATRICES` is kept; any other stream is BT.709 when its
+ * coded height is at least 720 and BT.601 otherwise, whatever its rotation.
+ * @param stream - The selected ffprobe stream.
+ * @returns The matrix.
+ * @throws {TypeError} When an untagged stream has no positive integer coded height.
+ */
+export function resolveVideoColorMatrix(stream: Record<string, unknown>): string {
+  const tag = stream.color_space;
+  if (typeof tag === "string" && Object.hasOwn(TAGGED_MATRICES, tag)) return TAGGED_MATRICES[tag]!;
+  const height = stream.height;
+  if (typeof height !== "number" || !Number.isSafeInteger(height) || height <= 0) throw new TypeError("Expected the coded video height");
+  return height >= 720 ? "bt709" : "bt601";
+}

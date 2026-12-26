@@ -12,12 +12,27 @@ import { describe, expect, it } from "vitest";
 import { buildAdjustVideoFilter, defaultAdjustValue } from "@breatic/shared";
 
 import { inputRefusal, opRuns, opSteps, outputRefusal, type RunStep } from "@ingest/jobs/op-args.js";
+import { editPicture } from "@ingest/container/edit-command.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 
 const IN = "/tmp/job/source";
 const OUT = "/tmp/job/out.mp4";
 const WORK = "/tmp/job";
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
+const YUV = "yuv420p|yuv422p|yuv444p|yuv420p10le|yuv422p10le|yuv444p10le|yuv420p12le|yuv422p12le|yuv444p12le";
+const YUVA = "yuva420p|yuva422p|yuva444p|yuva420p10le|yuva422p10le|yuva444p10le|yuva422p12le|yuva444p12le";
+
+/**
+ * The first step of a run that encodes its picture anew: even sides, the source's own matrix at limited range, tagged.
+ * @param matrix - The matrix, as `scale` names it.
+ * @param tag - The same matrix as a colour tag.
+ * @param formats - The formats the frames may leave in.
+ * @returns The filter text.
+ */
+function pinned(matrix = "bt601", tag = "smpte170m", formats = YUV): string {
+  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv,format=${formats},setsar=1,setparams=colorspace=${tag}:range=tv`;
+}
+const PINNED = pinned();
 
 /**
  * The value after a flag in one run.
@@ -33,14 +48,14 @@ function after(args: readonly string[], flag: string): string | undefined {
 describe("opRuns", () => {
   it("crops to the rectangle on even sizes, keeping the sound", () => {
     const [run] = opRuns("crop", { aspect: "free", rect: { x: 11, y: 5, w: 641, h: 361 } }, IN, OUT, WORK, videoProbe());
-    expect(after(run!, "-vf")).toBe("crop=640:360:11:5");
+    expect(after(run!, "-vf")).toBe(`crop=640:360:11:5,${PINNED}`);
     expect(after(run!, "-c:a")).toBe("copy");
     expect(run!.at(-1)).toBe(OUT);
   });
 
   it("changes speed on both tracks, chaining atempo past its range", () => {
     const [fast] = opRuns("speed", { rate: 2 }, IN, OUT, WORK, videoProbe());
-    expect(after(fast!, "-filter:v")).toBe(`${EVEN},setpts=PTS/2.000000`);
+    expect(after(fast!, "-filter:v")).toBe(`${PINNED},setpts=PTS/2.000000`);
     expect(after(fast!, "-filter:a")).toBe("atempo=2.000000");
     const [slow] = opRuns("speed", { rate: 0.25 }, IN, OUT, WORK, videoProbe());
     expect(after(slow!, "-filter:a")).toBe("atempo=0.500000,atempo=0.500000");
@@ -49,11 +64,11 @@ describe("opRuns", () => {
   it("holds a transparent speed-up to the rate admission froze, and leaves a slow-down and an opaque run as they were", () => {
     const transparent = { output_format: "webm", output_crf: 18, output_fps: 30 };
     const [fast] = opRuns("speed", { rate: 4, ...transparent }, IN, OUT, WORK, videoProbe());
-    expect(after(fast!, "-filter:v")).toBe(`${EVEN},setpts=PTS/4.000000,fps=30`);
+    expect(after(fast!, "-filter:v")).toBe(`${pinned("bt601", "smpte170m", YUVA)},setpts=PTS/4.000000,fps=30`);
     const [slow] = opRuns("speed", { rate: 0.5, ...transparent }, IN, OUT, WORK, videoProbe());
-    expect(after(slow!, "-filter:v")).toBe(`${EVEN},setpts=PTS/0.500000`);
+    expect(after(slow!, "-filter:v")).toBe(`${pinned("bt601", "smpte170m", YUVA)},setpts=PTS/0.500000`);
     const [opaque] = opRuns("speed", { rate: 4 }, IN, OUT, WORK, videoProbe());
-    expect(after(opaque!, "-filter:v")).toBe(`${EVEN},setpts=PTS/4.000000`);
+    expect(after(opaque!, "-filter:v")).toBe(`${PINNED},setpts=PTS/4.000000`);
   });
 
   // A cut reads the file's start time, then where its seek lands, moving the seek back while it lands on a keyframe
@@ -74,14 +89,38 @@ describe("opRuns", () => {
     expect([after(stands.args, "-seek_timestamp"), after(stands.args, "-ss"), after(stands.args, "-t")]).toEqual(["1", "1.600000", "2.500000"]);
     const [moved] = answers(start, "0.100000\n", "1.680000,1.600000\n", "1.200000,1.120000\n") as [Extract<RunStep, { kind: "run" }>];
     expect(moved.args.slice(moved.args.indexOf("-ss"), moved.args.indexOf("-vf"))).toEqual(["-ss", "1.520000", "-protocol_whitelist", "file", "-i", IN, "-ss", "0.080000", "-t", "2.500000"]);
-    expect(after(moved.args, "-vf")).toBe(EVEN);
+    expect(after(moved.args, "-vf")).toBe(PINNED);
     expect(moved.args.at(-1)).toBe(OUT);
   });
 
   it("adjusts with the filter the panel's sliders describe", () => {
     const value = { ...defaultAdjustValue, contrast: 20 };
     const [run] = opRuns("adjust", { value }, IN, OUT, WORK, videoProbe());
-    expect(after(run!, "-vf")).toBe(`${EVEN},${buildAdjustVideoFilter(value)}`);
+    expect(after(run!, "-vf")).toBe(`${PINNED},${buildAdjustVideoFilter(value)}`);
+  });
+
+  // The rule the presentation reads a source by (`resolveVideoColorMatrix`), so a result shows the colours the node played.
+  it("keeps the source's own matrix, or the one its height stands for when it has no tag", () => {
+    const filter = (tags: Parameters<typeof videoProbe>[0]): string => after(opRuns("adjust", { value: defaultAdjustValue }, IN, OUT, WORK, videoProbe(tags))[0]!, "-vf")!;
+    expect(filter({ colorSpace: "bt709" }).startsWith(`${pinned("bt709", "bt709")},`)).toBe(true);
+    expect(filter({ colorSpace: "bt2020nc" }).startsWith(`${pinned("bt2020", "bt2020nc")},`)).toBe(true);
+    expect(filter({ colorSpace: "smpte240m" }).startsWith(`${pinned("smpte240m", "smpte240m")},`)).toBe(true);
+    expect(filter({ height: 720 }).startsWith(`${pinned("bt709", "bt709")},`)).toBe(true);
+    expect(filter({ height: 719 }).startsWith(`${PINNED},`)).toBe(true);
+  });
+
+  // Two chains, one picture: the edit file's, which the node's playback is made from, and the adjust's.
+  it.each(["smpte2084", "arib-std-b67"])("tone maps a %s source as its edit file does before it adjusts", (transfer) => {
+    const tags = { colorTransfer: transfer, colorPrimaries: "bt2020", colorSpace: "bt2020nc" };
+    for (const [params, tier] of [[{}, "edit_h264_intra_8bit_420"], [{ output_format: "webm", output_crf: 18 }, "edit_prores"]] as const) {
+      const chain = after(opRuns("adjust", { value: defaultAdjustValue, ...params }, IN, OUT, WORK, videoProbe(tags))[0]!, "-vf")!;
+      const edit = editPicture({ matrix: "bt2020nc", transfer, primaries: "bt2020", range: "tv", chromaLocation: "left" }, "sdr-bt709", tier, false);
+      // The frame itself carries the range and chroma location the plan names; `2020_ncl` and `bt2020nc` are one matrix to zscale.
+      const toneMap = edit.slice(0, edit.indexOf("r=tv,format=") + "r=tv".length).replace(":rin=limited:cin=left", "").replace("min=2020_ncl", "min=bt2020nc");
+      expect(toneMap).toContain("tonemap=tonemap=hable:desat=0");
+      expect(chain.startsWith(`${EVEN},${toneMap},format=`)).toBe(true);
+      expect(chain).toContain(edit.slice(edit.indexOf("setparams=")));
+    }
   });
 
   // The slider is how many dB the noise comes down, as in Audacity, Audition
@@ -96,8 +135,8 @@ describe("opRuns", () => {
   it("stabilises in two passes over one transform file", () => {
     const runs = opRuns("stabilize", { shakiness: 7, smoothing: 15 }, IN, OUT, WORK, videoProbe());
     expect(runs).toHaveLength(2);
-    expect(after(runs[0]!, "-vf")).toBe(`${EVEN},vidstabdetect=shakiness=7:result=/tmp/job/transforms.trf`);
-    expect(after(runs[1]!, "-vf")).toBe(`${EVEN},vidstabtransform=smoothing=15:input=/tmp/job/transforms.trf`);
+    expect(after(runs[0]!, "-vf")).toBe(`${PINNED},vidstabdetect=shakiness=7:result=/tmp/job/transforms.trf`);
+    expect(after(runs[1]!, "-vf")).toBe(`${PINNED},vidstabtransform=smoothing=15:input=/tmp/job/transforms.trf`);
     expect(runs[1]!.at(-1)).toBe(OUT);
   });
 
@@ -209,7 +248,7 @@ describe("streams copied into the output", () => {
 });
 
 /** A probe of one video stream, with the colour tags given. */
-function videoProbe(tags: { colorTransfer?: string; colorPrimaries?: string; colorSpace?: string } = {}): ProbeReport {
+function videoProbe(tags: { colorTransfer?: string; colorPrimaries?: string; colorSpace?: string; height?: number } = {}): ProbeReport {
   return {
     streams: [{ index: 0, codecType: "video", codecName: "h264", width: 640, height: 360, attachedPic: false, ...tags }],
     durationSeconds: 8,
@@ -230,7 +269,7 @@ describe("the runs every encoding operation shares", () => {
     for (const [op, params] of encoding) {
       for (const run of opRuns(op, params, IN, OUT, WORK, videoProbe())) {
         const filter = after(run, "-vf") ?? after(run, "-filter:v") ?? "";
-        expect(filter.startsWith(`${EVEN},`) || filter === EVEN, `${op}: ${filter}`).toBe(true);
+        expect(filter.startsWith("scale=trunc(iw/2)*2:trunc(ih/2)*2"), `${op}: ${filter}`).toBe(true);
       }
     }
   });
@@ -254,9 +293,12 @@ describe("HDR colour", () => {
     expect(after(run!, "-vf")).toContain(`${EVEN},zscale=tin=arib-std-b67:pin=bt2020:min=bt2020nc:`);
   });
 
-  it("reads a tag it lacks, or one zscale does not know, as BT.709", () => {
+  // An untagged matrix is the one the source's height stands for, as the node plays it.
+  it("reads a transfer or primaries it lacks, or zscale does not know, as BT.709, and a matrix by the source's height", () => {
     const [run] = opRuns("hdr", { transfer: "pq" }, IN, OUT, WORK, videoProbe({ colorTransfer: "gamma22" }));
-    expect(after(run!, "-vf")).toContain(`${EVEN},zscale=tin=bt709:pin=bt709:min=bt709:`);
+    expect(after(run!, "-vf")).toContain(`${EVEN},zscale=tin=bt709:pin=bt709:min=smpte170m:`);
+    const [tall] = opRuns("hdr", { transfer: "pq" }, IN, OUT, WORK, videoProbe({ height: 720 }));
+    expect(after(tall!, "-vf")).toContain(`${EVEN},zscale=tin=bt709:pin=bt709:min=bt709:`);
   });
 
   // SDR white lands at 203 nits; the HDR step is where zimg uses the peak.
