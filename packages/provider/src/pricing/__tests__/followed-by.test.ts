@@ -112,6 +112,13 @@ describe("a model another model's call follows (inner#1696)", () => {
     expect(await mapped.refusal("draw", run("1.5k", PICTURE), { mode: "upstream", upstream: "openrouter" })).toEqual({ param: "resolution", value: "1.5k" });
   });
 
+  it("gives a condition only the second call breaks as that call states it", async () => {
+    const strict = config();
+    strict.media.models.repair!.upstreams[1]!.rejects = [{ when: 'quality = "low"', reason: "no low quality" }];
+    const p = createProvider({ config: strict, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    expect(await p.refusals("draw", run("1k", PICTURE), { mode: "upstream", upstream: "openrouter" })).toEqual([{ upstream: "openrouter", refusals: [{ reason: "no low quality" }] }]);
+  });
+
   it("has no estimate while the second call has no price where the first has one", async () => {
     const p = provider();
     const rules = JSON.parse(JSON.stringify(p.pricingRules("draw"))) as { followed_by: { rules: { upstreams: unknown[] } } };
