@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
+import { TOOL_MAP } from "@domain/agent/tools/index.js";
 import { makeUnderstandMediaTool } from "@domain/agent/tools/understand-media.js";
 import { toolOptions, usageSpy } from "@domain/agent/__tests__/helpers/usage-spy.js";
 import { MediaUnavailable } from "@domain/understand/types.js";
@@ -32,6 +33,15 @@ beforeEach(() => {
 });
 
 describe("understand_media batch tool", () => {
+  it("offers a local Agent only what its program cannot do itself: video and sound", () => {
+    const { description } = TOOL_MAP.understand_media!({ mediaUrlAllowed: () => true, runsOn: "local" });
+    expect(description).toMatch(/video/i);
+    expect(description).toMatch(/listen/i);
+    expect(description).not.toMatch(/look at images|pictures? omitted|images each/i);
+    expect(description).toMatch(/open pictures yourself/i);
+    expect(description).toMatch(/credits/i);
+  });
+
   it("describes fallback images and mixed AV according to the turn's picture capability", () => {
     const vision = makeUnderstandMediaTool({ seesPictures: true }).description;
     const textOnly = makeUnderstandMediaTool({ seesPictures: false }).description;

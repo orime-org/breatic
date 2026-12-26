@@ -130,12 +130,13 @@ async function completed(w: Seeded, declaredSize: number, owner: string = w.a.id
   return transferGrant({ userId: owner, studioId: w.studioId, projectId: w.projectId, declaredSize });
 }
 
-/** The four routes that take a transfer, by their config key. */
+/** The routes that take a transfer, by their config key. */
 const ROUTES = {
   chat_message: "/chat/message",
   canvas_paste: "/canvas/paste",
   node_history_snapshot: SNAPSHOT,
   document_version_save: "/documents/versions",
+  local_tool_call: `/local-agent/runs/${crypto.randomUUID()}/tools/propose_canvas_action`,
 } as const;
 
 describe("P05: the read cap", () => {

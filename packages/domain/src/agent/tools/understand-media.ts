@@ -18,7 +18,7 @@ import { tool, type Tool } from "ai";
 import { z } from "zod";
 import { budgetDeadlineFrom, getAgentConfig, getUnderstandConfig } from "@breatic/core";
 import type { Cost, KeySet } from "@breatic/provider";
-import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
+import { FAILURE_LINES, type AgentRunsOn, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
 import { accountKeyFailed, isStop, stoppedByUser, toolFailed, turnedAway, type KeyHolder } from "@domain/agent/tools/failure.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
@@ -271,12 +271,13 @@ const understandMediaContextSchema: z.ZodType<UnderstandMediaContext> = usageCon
  * everyone else.
  * @param options - The main model's resolved ability to see pictures.
  * @param options.seesPictures - Whether the main model receives prepared pictures directly.
+ * @param options.runsOn - Where the Agent runs; a local one is offered video and sound alone, since its program opens pictures itself (inner#2487).
  * @param options.keys - The key set the turn runs on (inner#1953); every reading, short or in batches, goes out on it.
  * @param options.keyHolder - Whose key that is to the user the turn answers, for a failure of it.
  * @returns The tool.
  * @throws {Error} when the Agent configuration cannot be loaded.
  */
-export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?: KeySet; keyHolder?: KeyHolder } = {}): Tool<UnderstandMediaInput, string, UnderstandMediaContext> {
+export function makeUnderstandMediaTool(options: { seesPictures?: boolean; runsOn?: AgentRunsOn; keys?: KeySet; keyHolder?: KeyHolder } = {}): Tool<UnderstandMediaInput, string, UnderstandMediaContext> {
   const keys = options.keys === undefined ? {} : { keys: options.keys };
   const config = { ...getAgentConfig() };
   const inputSchema = z.object({
@@ -296,8 +297,11 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
   let running = false;
 
   return tool({
-    description:
-      (options.seesPictures
+    description: options.runsOn === "local"
+      ? "Watch videos and listen to audio by their address in the Project, which a file of the project folder gets from upload_file. Open pictures yourself. Each call costs the user credits. " +
+        `Give one shared question and an ordered batch of 1 to ${String(config.understand_media_max_items)} items, together no more than ${String(config.understand_media_max_bytes)} bytes. ` +
+        "Item numbers identify the input order. Wait for this batch's answer before calling again."
+      : (options.seesPictures
         ? "Watch videos, listen to audio, compare mixed media, or inspect an original image for details missing from the supplied picture. Pictures already supplied with messages can be read directly. "
         : "Look at images, watch videos, listen to audio, or compare mixed media. ") +
       `Give one shared question and an ordered batch of 1 to ${String(config.understand_media_max_items)} items. ` +

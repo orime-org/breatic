@@ -297,7 +297,7 @@ export {
   type AgentRequestProjection,
   type ProjectedAgentRequest,
 } from "@domain/agent/project-agent-request.js";
-export { messageText } from "@domain/agent/tools/conversation-text.js";
+export { cutText, messageText } from "@domain/agent/tools/conversation-text.js";
 export { instructionsText } from "@domain/agent/instructions.js";
 export { finalizeTurn } from "@domain/agent/turn-finalizer.js";
 export type { TurnSteps, TurnStepFailure } from "@domain/agent/turn-finalizer.js";

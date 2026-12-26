@@ -9,9 +9,8 @@
  */
 
 import type { MiddlewareHandler } from "hono";
-import { t } from "@breatic/shared";
+import { holdsOnlyStorableText, t } from "@breatic/shared";
 import { ValidationError } from "@core/app-errors.js";
-import { holdsOnlyStorableText } from "@core/util/storable-text.js";
 
 /**
  * Refuse the request when its JSON body holds unstorable text.

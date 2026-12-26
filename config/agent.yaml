@@ -116,7 +116,7 @@ local_run_lease_ms: 300000
 local_run_frames_ttl_ms: 604800000
 
 # How long a computer counts as online after its client's last sign of life, in
-# milliseconds; the client's connection renews it on every heartbeat.
+# milliseconds; the client says it is there on every heartbeat.
 local_computer_presence_ms: 15000
 
 # How much of what was said so far a program with no session of its own is

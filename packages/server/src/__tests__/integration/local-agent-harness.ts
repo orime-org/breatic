@@ -116,6 +116,8 @@ export interface ClientEvent {
 export interface Listening {
   /** Every event heard so far. */
   heard: ClientEvent[];
+  /** The id the client gave this connection. */
+  connection: string;
   /** Wait for an event already heard or still to come; it is taken off `heard`. */
   next(type: ClientEvent["type"], ms?: number): Promise<ClientEvent>;
   /** Quit the client: its connection drops. */
@@ -132,7 +134,8 @@ export interface Listening {
  * @throws {Error} When the server refuses the stream.
  */
 export async function listen(app: Hono, cookie: string, computer: Computer, runs: readonly string[] = []): Promise<Listening> {
-  const query = new URLSearchParams({ computer_id: computer.id, computer_name: computer.name });
+  const connection = crypto.randomUUID();
+  const query = new URLSearchParams({ computer_id: computer.id, computer_name: computer.name, connection });
   for (const run of runs) query.append("run", run);
   const gone = new AbortController();
   const res = await app.request(`/api/v1/local-agent/events?${query}`, { headers: { Cookie: cookie }, signal: gone.signal });
@@ -151,6 +154,7 @@ export async function listen(app: Hono, cookie: string, computer: Computer, runs
   })().catch(() => undefined);
   const listening: Listening = {
     heard,
+    connection,
     async next(type, ms = 5_000) {
       const end = Date.now() + ms;
       while (Date.now() < end) {
@@ -167,6 +171,18 @@ export async function listen(app: Hono, cookie: string, computer: Computer, runs
   };
   await listening.next("ready");
   return listening;
+}
+
+/**
+ * Say a computer's client is there, as it does while it listens.
+ * @param app - The server app.
+ * @param cookie - The signed-in user.
+ * @param computer - The computer.
+ * @param connection - The connection it listens on.
+ * @returns The answer.
+ */
+export async function present(app: Hono, cookie: string, computer: Computer, connection: string): Promise<Answered> {
+  return ask(app, cookie, "POST", "/local-agent/presence", { computer_id: computer.id, connection });
 }
 
 /** What the server hands a client that takes a run. */

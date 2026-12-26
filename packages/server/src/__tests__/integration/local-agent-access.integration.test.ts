@@ -106,7 +106,7 @@ describe("whose work a computer may take", () => {
     for (const reach of [
       frames(app, editor.cookie, run.runId, 1, prose("a", "x")),
       finish(app, editor.cookie, run.runId),
-      ask(app, editor.cookie, "POST", `/local-agent/runs/${run.runId}/messages`),
+      ask(app, editor.cookie, "POST", `/local-agent/runs/${run.runId}/messages`, { have: [] }),
       ask(app, editor.cookie, "POST", `/local-agent/runs/${run.runId}/answers`, { ask_id: "q", option: "once" }),
       ask(app, editor.cookie, "POST", `/local-agent/runs/${run.runId}/tools/get_canvas_capabilities`, { input: {} }),
     ]) expect((await reach).status).toBe(404);
@@ -131,8 +131,22 @@ describe("whose work a computer may take", () => {
     expect((await take(app, who)).status).toBe(403);
   });
 
+  it("ends its tools with that right too, while a run goes on", async () => {
+    const owner = await seedOwner(sql, app);
+    const editor = await member(owner, "editor");
+    const who = await createLocalAgent(app, { ...owner, ...editor });
+    await send(app, who);
+    const { runId } = await started(app, who);
+    const call = (): ReturnType<typeof ask> => ask(app, who.cookie, "POST", `/local-agent/runs/${runId}/tools/get_canvas_capabilities`, { input: {} });
+    expect((await call()).json.data.output).toBeDefined();
+    await sql`UPDATE project_members SET role = 'viewer' WHERE project_id = ${owner.projectId} AND user_id = ${editor.userId}`;
+    const refused = (await call()).json.data;
+    expect(refused.output).toBeUndefined();
+    expect(refused.error).toBeTruthy();
+  });
+
   it("needs a signed-in user", async () => {
-    const res = await app.request(`/api/v1/local-agent/events?computer_id=${crypto.randomUUID()}&computer_name=x`);
+    const res = await app.request(`/api/v1/local-agent/events?computer_id=${crypto.randomUUID()}&computer_name=x&connection=${crypto.randomUUID()}`);
     expect(res.status).toBe(401);
   });
 });
@@ -155,6 +169,19 @@ describe("moving an Agent to the computer in front of the user", () => {
     expect(taken.json.data.history).toContain("the hero is called Mei");
     expect(taken.json.data.history).toContain("Noted: Mei.");
     expect(taken.json.data.history).not.toContain("what is she called?");
+  });
+
+  it("gives it the end of what was said when that is longer than there is room for", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    await send(app, who, { message: "tell me everything" });
+    const run = await started(app, who);
+    await frames(app, who.cookie, run.runId, 1, prose("a", `Mei opens the door. ${"She walks on. ".repeat(3000)}`));
+    await finish(app, who.cookie, run.runId);
+    await send(app, who, { message: "and then?" });
+    const { history } = await started(app, who);
+    expect(history).toContain("Mei opens the door.");
+    expect(history).toMatch(/more characters cut/);
+    expect(history!.length).toBeLessThan(16_100);
   });
 
   it("is refused while the Agent works", async () => {

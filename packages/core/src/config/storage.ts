@@ -113,6 +113,7 @@ export const storageConfigSchema = z
           canvas_paste: z.number().int().positive().default(25165824),
           node_history_snapshot: z.number().int().positive().default(25165824),
           document_version_save: z.number().int().positive().default(25165824),
+          local_tool_call: z.number().int().positive().default(25165824),
         })
         .prefault({}),
       /** How long, in seconds, a finished transfer may be referenced (once). */

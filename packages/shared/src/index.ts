@@ -998,6 +998,9 @@ export { reasonOf } from "@shared/http/reason.js";
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
 export { isReachableAddress } from "@shared/http/reachable-address.js";
+// Text the database can store, which what programs and models write is made into.
+export { asStorable, holdsOnlyStorableText, isStorableText, storableText } from "@shared/storable-text.js";
+
 export {
   clearRegisteredSecrets,
   redactErrorInPlace,
@@ -1655,9 +1658,11 @@ export {
   localComputerBodySchema,
   localComputerSchema,
   localEventsQuerySchema,
+  localPresenceSchema,
   localRunAnswerSchema,
   localRunFinishSchema,
   localRunFramesSchema,
+  localRunMessagesSchema,
   localRunTakeSchema,
 } from "@shared/schemas/local-agent.js";
 export type {

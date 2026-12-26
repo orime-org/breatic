@@ -117,6 +117,7 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   [WEB_FETCH]: (context = NO_TOOL_CONTEXT) => makeWebTools(context).web_fetch,
   [UNDERSTAND_MEDIA]: (context = NO_TOOL_CONTEXT) => makeUnderstandMediaTool({
     seesPictures: context.seesPictures === true,
+    ...(context.runsOn === undefined ? {} : { runsOn: context.runsOn }),
     ...(context.keys === undefined ? {} : { keys: context.keys }),
     ...(context.keyHolder === undefined ? {} : { keyHolder: context.keyHolder }),
   }),

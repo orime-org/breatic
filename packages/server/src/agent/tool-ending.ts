@@ -17,6 +17,8 @@
  * with no detail is a record that cannot say what happened, and the model
  * reads that record back next turn.
  */
+import { logger } from "@breatic/core";
+import { gradeFailure } from "@breatic/domain";
 import { InvalidToolInputError, NoSuchToolError } from "ai";
 import { FAILURE_LINES, redactErrorText, redactText, toolFailureOf } from "@breatic/shared";
 import type { ToolFailure } from "@breatic/shared";
@@ -129,4 +131,24 @@ export function endingOf(err: unknown): ToolFailure {
       "if it fails again, tell the user it could not be done.",
     userKey: FAILURE_LINES.ourFault,
   };
+}
+
+/**
+ * Log a tool call that failed. The turn carries on and the model is told why;
+ * the error the tool caught, and what caused it, are kept only in this log.
+ *
+ * A call turned away to steer the model, or one the user stopped, is not a
+ * failure. A failure the tool described is one it saw coming, and the user was
+ * told: a warning. A throw it did not describe is a fault in our own code: an
+ * error. A model call under it says whose fault it is (inner#2417).
+ * @param err - What the call failed with.
+ * @param ending - How it is recorded.
+ * @param details - The call, and whose turn made it.
+ * @throws {never} Never.
+ */
+export function logToolFailure(err: unknown, ending: ToolFailure, details: Record<string, unknown>): void {
+  if (ending.kind !== "tool_failed") return;
+  const { level, ...why } = gradeFailure(err);
+  const described = toolFailureOf(err) !== undefined;
+  logger[described && why.cause === undefined ? "warn" : level]({ err, ...details, forModel: ending.forModel, ...why }, "agent_tool_failed");
 }

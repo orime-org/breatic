@@ -44,7 +44,7 @@ import { readPagesFor } from "@server/agent/read-pages.js";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
 import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ReadCanvas, ToolFailure } from "@breatic/shared";
-import { FAILURE_LINES, toolFailureOf, wireLineOf, withCanvasReads, withoutProposed, wordsForTitle } from "@breatic/shared";
+import { FAILURE_LINES, wireLineOf, withCanvasReads, withoutProposed, wordsForTitle } from "@breatic/shared";
 import { continuationMessageForModel } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -63,7 +63,7 @@ import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
 import { measureMessages } from "@server/agent/payload-size.js";
 import { withModelOutputs } from "@server/agent/stored-model-output.js";
-import { endingOf, endingWithNothingRun } from "@server/agent/tool-ending.js";
+import { endingOf, endingWithNothingRun, logToolFailure } from "@server/agent/tool-ending.js";
 import { askResultForModel, SECOND_QUESTION_TURNED_AWAY, turnedAwayForModel } from "@server/agent/ask-result.js";
 import type { CardResult, TurnedAwayCall } from "@server/agent/ask-result.js";
 import { picturePreparerFor } from "@server/agent/prepare-pictures.js";
@@ -1249,27 +1249,7 @@ export class MainAgent {
             if (howToolEnded.has(toolCall.toolCallId)) return;
             const ending = toolEndingOf(toolOutput.error);
             howToolEnded.set(toolCall.toolCallId, ending);
-            // The turn carries on and the model is told why; the error the
-            // tool caught, and what caused it, are kept only in this log.
-            // A call turned away to steer the model, or one the user
-            // stopped, is not a failure. A failure the tool described is one
-            // it saw coming, and the user was told: a warning. A throw it
-            // did not describe is a fault in our own code: an error.
-            if (ending.kind === "tool_failed") {
-              const details = {
-                err: toolOutput.error,
-                toolName: toolCall.toolName,
-                toolCallId: toolCall.toolCallId,
-                userId,
-                conversationId,
-                projectId,
-                forModel: ending.forModel,
-              };
-              // A model call under it says whose fault it is (inner#2417).
-              const { level, ...why } = gradeFailure(toolOutput.error);
-              const described = toolFailureOf(toolOutput.error) !== undefined;
-              logger[described && why.cause === undefined ? "warn" : level]({ ...details, ...why }, "agent_tool_failed");
-            }
+            logToolFailure(toolOutput.error, ending, { toolName: toolCall.toolName, toolCallId: toolCall.toolCallId, userId, conversationId, projectId });
             return;
           }
           whatToolAnswered.set(toolCall.toolCallId, toolOutput.output);

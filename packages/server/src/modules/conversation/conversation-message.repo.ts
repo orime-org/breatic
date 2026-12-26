@@ -33,8 +33,7 @@ import {
 import type { DbTx } from "@breatic/core";
 import { ASK_USER, conversationRepo, RECORD_TOOL_NAMES } from "@breatic/domain";
 import { t } from "@breatic/shared";
-import { asStorable } from "@breatic/core";
-import { formatAcceptedAgentUploadNote } from "@breatic/shared";
+import { asStorable, formatAcceptedAgentUploadNote } from "@breatic/shared";
 import type { AcceptedAgentUpload, MessageData, MessageInput, MessagePart } from "@breatic/shared";
 
 /** Trusted HTTP identity accompanying a first accepted card answer. */

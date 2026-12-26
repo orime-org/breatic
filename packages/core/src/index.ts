@@ -402,7 +402,6 @@ export { toPage } from "@core/http/keyset-page.js";
 export { frontendOrigin, frontendOriginFor, isTrustedFrontendOrigin } from "@core/http/frontend-origin.js";
 export { fingerprint } from "@core/http/request-fingerprint.js";
 export { isKnownTimeZone } from "@core/util/time-zone.js";
-export { asStorable, holdsOnlyStorableText, isStorableText, storableText } from "@core/util/storable-text.js";
 export {
   createRateLimiting,
   type KeyBy,

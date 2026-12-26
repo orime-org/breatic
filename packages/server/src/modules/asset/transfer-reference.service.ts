@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The transfer reference (inner#1006): the four routes that can legitimately
+ * The transfer reference (inner#1006): the routes that can legitimately
  * carry more than the request body limit (`/canvas/paste`,
  * `/canvas/node-history/snapshot`, `/chat/message`, `/documents/versions`)
  * also take

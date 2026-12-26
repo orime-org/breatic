@@ -19,7 +19,7 @@
 
 import crypto from "node:crypto";
 import { AppError, ConflictError, getAgentConfig, holdLocalRun, logger, NotFoundError, releaseLocalRun, ValidationError, type AccountIdentity } from "@breatic/core";
-import { conversationRepo, instructionsForAgentMemory, instructionsText, messageText } from "@breatic/domain";
+import { conversationRepo, cutText, instructionsForAgentMemory, instructionsText, messageText } from "@breatic/domain";
 import {
   FAILED_DATA_PART,
   FAILURE_LINES,
@@ -200,6 +200,9 @@ async function replyParts(frames: readonly UIMessageChunk[], ending: LocalEnding
 
 /**
  * Write a run's reply down and let its conversation go; done again, it changes nothing.
+ *
+ * What waits is told to the computer, unless this run failed: the next one
+ * would fail the same way, so it waits until the user mends that or sends again.
  * @param run - A run that is over.
  * @param ending - How it ended.
  * @throws {Error} When the reply cannot be stored; the next look at the conversation tries again.
@@ -219,7 +222,7 @@ async function writeDown(run: LocalRun, ending: LocalEnding): Promise<void> {
   await queue.settle(run.conversationId, run.runId, { kind: "shutdown" });
   await Promise.all([runningTurnsService.runningLeaseOf(run).release(), releaseLocalRun(run)]);
   await store.endFrames(run, last);
-  await announce(run);
+  if (ending.exit !== "failed") await announce(run);
 }
 
 /**
@@ -238,8 +241,9 @@ async function endRun(run: HeldRun, ending: LocalEnding): Promise<boolean> {
 }
 
 /**
- * End a conversation's run that nobody works on any more, and write down the
- * reply of one that ended without it.
+ * End a conversation's run that nobody works on any more or that was stopped
+ * and whose computer went away, and write down the reply of one that ended
+ * without it.
  * @param conversationId - The conversation.
  * @param works - Whether its client still works on a run that holds the conversation; it does unless told otherwise.
  * @returns The run that goes on, or null when none does.
@@ -249,7 +253,8 @@ export async function settleRun(conversationId: string, works: (run: HeldRun) =>
   if (runId === null) return null;
   const run = await store.readRun(runId);
   if (run === null) return null;
-  if (run.ending === undefined && (await chatQueue().peek(conversationId)).active === runId && works(run)) return run;
+  const goesOn = run.ending === undefined && (await chatQueue().peek(conversationId)).active === runId && works(run);
+  if (goesOn && !(run.stop && !(await store.isOnline(run.userId, run.computerId)))) return run;
   await endRun(run, { exit: "lost" });
   return null;
 }
@@ -263,21 +268,18 @@ export async function settleRun(conversationId: string, works: (run: HeldRun) =>
  * @param client - The client.
  * @param client.userId - The signed-in user.
  * @param client.computer - Their computer.
+ * @param client.connection - Its own id for this connection.
  * @param client.runs - The runs its programs still work on.
  * @param client.left - Its request's signal.
  * @returns The SSE body.
  * @throws {never} Never; a failure is logged and ends the stream, and the client connects again.
  */
-export function listenForWork(client: { userId: string; computer: LocalComputer; runs: readonly string[]; left: AbortSignal }): ReadableStream<string> {
-  const { userId, computer, runs, left } = client;
-  const connection = crypto.randomUUID();
+export function listenForWork(client: { userId: string; computer: LocalComputer; connection: string; runs: readonly string[]; left: AbortSignal }): ReadableStream<string> {
+  const { userId, computer, connection, runs, left } = client;
   return beatingStream({
     left,
     onError: (err) => logger.error({ err, userId, computerId: computer.id }, "local_agent_events_failed"),
-    beat: async (write) => {
-      write(": beat\n\n");
-      await store.markOnline(userId, computer.id, connection);
-    },
+    beat: (write) => write(": beat\n\n"),
     run: async (write, signal) => {
       /**
        * Tell the client something.
@@ -308,6 +310,17 @@ export function listenForWork(client: { userId: string; computer: LocalComputer;
 }
 
 /**
+ * A computer's client is there (`POST /local-agent/presence`). It says so
+ * itself: a computer that went to sleep leaves its connection looking open.
+ * @param userId - The signed-in user.
+ * @param computerId - Their computer.
+ * @param connection - The connection it listens on.
+ */
+export async function present(userId: string, computerId: string, connection: string): Promise<void> {
+  await store.markOnline(userId, computerId, connection);
+}
+
+/**
  * A user's message for the program.
  * @param taken - The message.
  * @returns Its text, with the Spaces and the attachments described, and the files attached.
@@ -323,8 +336,9 @@ function forProgram(taken: TakenMessage): LocalRunMessage {
 }
 
 /**
- * What was said before a turn, newest turns first in and as much as fits, for
- * a program that has no session holding it.
+ * What was said before a turn, newest turns first in and as much as fits, the
+ * message that does not fit cut short, for a program that has no session
+ * holding it.
  * @param conversationId - The conversation.
  * @param turnIndex - The turn.
  * @returns The text, oldest first.
@@ -335,10 +349,10 @@ async function historyBefore(conversationId: string, turnIndex: number): Promise
   const lines: string[] = [];
   let used = 0;
   for (const { role, parts } of messages.reverse()) {
+    if (used >= room) break;
     const line = `${role}: ${messageText(parts)}`;
+    lines.unshift(cutText(line, room - used));
     used += line.length + 2;
-    if (used > room) break;
-    lines.unshift(line);
   }
   return lines.join("\n\n");
 }
@@ -384,7 +398,7 @@ async function openTaken(
     messages: [opening, ...also].map(forProgram),
     instructions: instructionsText(instructionsForAgentMemory(buildSystemPrompt("local"), memory, projectInstructions, conversation.role, conversation.title)),
     ...(history === "" ? {} : { history }),
-    tools: await lentTools(),
+    tools: await lentTools(run),
   };
 }
 
@@ -480,16 +494,21 @@ export async function takeFrames(userId: string, runId: string, batch: { seq: nu
 }
 
 /**
- * Hand a run the messages sent since it started (`POST /local-agent/runs/:id/messages`).
+ * Hand a run the messages sent since it started (`POST /local-agent/runs/:id/messages`):
+ * every one it took that its client does not have, so one whose answer was
+ * lost on the way is handed over again.
  * @param userId - The signed-in user.
  * @param runId - The run.
+ * @param have - The messages of the run the client has.
  * @returns The messages, which the reply shows from here on.
  * @throws {AppError} 404 when it is not this user's, 409 `run_over` when it is over.
  */
-export async function takeMessages(userId: string, runId: string): Promise<LocalRunMessage[]> {
+export async function takeMessages(userId: string, runId: string, have: readonly string[]): Promise<LocalRunMessage[]> {
   const { conversationId } = await liveRun(userId, runId);
-  const taken = (await chatQueue().drain(conversationId, runId)).map(takenMessageOf);
-  // One the reply does not hold goes back to the queue when the run ends.
+  const queue = chatQueue();
+  await queue.drain(conversationId, runId);
+  const taken = (await queue.head(conversationId, runId)).filter(({ id }) => !have.includes(id)).map(takenMessageOf);
+  // One the reply does not hold goes back to the queue when the run ends; one it holds already stays where it is.
   if (taken.length > 0 && !(await store.writeFrames(runId, taken.map(userMessageChunk)))) throw runOver();
   const spaces = spacesOf(taken);
   if (spaces !== undefined) await store.keepSpaces(runId, spaces);

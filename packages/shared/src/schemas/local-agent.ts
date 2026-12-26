@@ -54,8 +54,13 @@ export interface LocalAnswer {
 export const localEventsQuerySchema = z.object({
   computer_id: localComputerSchema.shape.id,
   computer_name: localComputerSchema.shape.name,
+  /** The client's own id for this connection. */
+  connection: z.string().uuid(),
   run: z.union([z.string().uuid().transform((one) => [one]), z.array(z.string().uuid())]).default([]),
 });
+
+/** Body of `POST /local-agent/presence`: the client that listens on a connection is still there. */
+export const localPresenceSchema = localEventsQuerySchema.pick({ computer_id: true, connection: true });
 
 /** What the client hears on that stream. */
 export type LocalAgentEvent =
@@ -80,6 +85,9 @@ export interface LocalRunMessage {
   /** What the user attached, for the client to put in the Project's folder. */
   files: Array<{ name: string; url: string }>;
 }
+
+/** Body of `POST /local-agent/runs/:id/messages`: the messages of the run the client has, so one whose answer was lost comes again. */
+export const localRunMessagesSchema = z.object({ have: z.array(z.string().uuid()) });
 
 /** One of the server's tools a run is lent, as its program is told of it. */
 export interface LocalLentTool {
