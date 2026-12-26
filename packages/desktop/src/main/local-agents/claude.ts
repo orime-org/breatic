@@ -9,7 +9,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
@@ -37,6 +36,9 @@ const SETTINGS = {
   BASH_MAX_TIMEOUT_MS: String(TOOL_TIMEOUT_MS),
   BASH_DEFAULT_TIMEOUT_MS: String(COMMAND_MS),
 };
+
+/** Its tools that promise to come back once something happens, when the program is gone with the turn. */
+const LATER = "Monitor,CronCreate,ScheduleWakeup,Workflow";
 
 /** A part of a message. */
 interface Block {
@@ -88,7 +90,7 @@ function detailOf(cwd: string, name: string, input: Record<string, unknown>): st
  */
 export function runClaude(turn: Turn, on: TurnListener): Going {
   // Windows takes no command line as long as the instructions can get.
-  const own = mkdtempSync(join(tmpdir(), "agent-"));
+  const own = mkdtempSync(join(turn.temp, "agent-"));
   const instructions = join(own, "instructions.md");
   writeFileSync(instructions, turn.instructions, { mode: 0o600 });
   const args = [
@@ -97,6 +99,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     "--permission-mode", "acceptEdits",
     "--mcp-config", JSON.stringify({ mcpServers: { [turn.name]: { type: "http", url: turn.toolsAddress } } }),
     "--allowedTools", `mcp__${turn.name}`,
+    "--disallowedTools", LATER,
     "--append-system-prompt-file", instructions,
     "--settings", claudeLimits(),
     ...(turn.session ? ["--resume", turn.session] : []),

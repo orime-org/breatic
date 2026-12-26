@@ -25,17 +25,18 @@ export function under(path: string, folder: string): boolean {
 
 /**
  * The folders in the user's home that hold programs, by where the PATH finds
- * them, such as ~/.local for ~/.local/bin; one that is no part of a tool's own
+ * them and where the program itself lies, such as ~/.local for ~/.local/bin; one that is no part of a tool's own
  * folder, such as ~/Library/pnpm, counts alone. Codex starts itself again inside
  * its own limits, so it has to be able to read where it is installed.
  * @param home - The home folder.
- * @param command - The program itself, no link to it, for one that has to be able to read its own folder.
+ * @param command - The program itself, for one that has to be able to read its own folder.
  * @returns The folders.
  */
 function programFolders(home: string, command?: string): string[] {
-  const onPath = (env()["PATH"] ?? "").split(delimiter).filter((dir) => dir !== home && under(dir, home)).map((dir) => (dirname(dir) !== home && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
-  const own = command ? [dirname(dirname(command))].filter((dir) => dir !== home && under(dir, home)) : [];
-  return [...new Set([...onPath, ...own])].filter((dir) => existsSync(dir));
+  const found = [...(env()["PATH"] ?? "").split(delimiter), ...(command ? [dirname(command)] : [])]
+    .filter((dir) => dir !== home && under(dir, home))
+    .map((dir) => (dirname(dir) !== home && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
+  return [...new Set(found)].filter((dir) => existsSync(dir));
 }
 
 // ponytail: Codex checks every closed path on every command (0.4 s for 200, over a second for 300). Past that the home
@@ -81,7 +82,7 @@ function literally(path: string): string[] {
  * named they can read.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
- * @param command - Codex itself, no link to it.
+ * @param command - Codex itself, as it is started.
  * @returns The access by path.
  */
 export function codexPaths(project: string, home = homedir(), command?: string): Record<string, "write" | "read" | "deny"> {
@@ -103,7 +104,7 @@ export function codexPaths(project: string, home = homedir(), command?: string):
  * The arguments that hold Codex to the Project's folder.
  * @param profile - The name of its permission profile, the build's.
  * @param project - The Project's folder.
- * @param command - Codex itself, no link to it.
+ * @param command - Codex itself, as it is started.
  * @returns The arguments.
  */
 export function codexLimits(profile: string, project: string, command?: string): string[] {

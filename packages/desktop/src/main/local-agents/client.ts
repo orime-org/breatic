@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { httpRequest } from "@breatic/shared";
 import type { BuildBrand } from "@desktop/main/brand.js";
 import { folderOf, localAgentHandlers } from "@desktop/main/local-agents/bridge.js";
+import { emptyFolder } from "@desktop/main/local-agents/folders.js";
 import { createHost, type HostWindow } from "@desktop/main/local-agents/host.js";
 import { createToolServer } from "@desktop/main/local-agents/mcp.js";
 import { readShellEnv } from "@desktop/main/local-agents/process.js";
@@ -96,6 +97,9 @@ export async function fillFileInput(browser: BrowserWindow, inputId: string, pat
 export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
   const { brand, log } = options;
   const who = { name: brand.id, title: brand.productName, version: app.getVersion() };
+  const temp = join(app.getPath("userData"), "agent-temp");
+  // What a client that was ended in the middle of its work left there.
+  emptyFolder(temp, (err) => log(err, "local_agent_temp_not_emptied"));
   const store = openStore(join(app.getPath("userData"), "local-agents.json"));
   const shellRead = readShellEnv();
   const tools = createToolServer(brand.id);
@@ -116,9 +120,14 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
     changed,
     log,
   });
-  const folders = { store, home: app.getPath("home"), productName: brand.productName, changed };
+  const folders = {
+    store, home: app.getPath("home"), productName: brand.productName,
+    folderMade: () => {
+      for (const window of options.appWindows()) window.webContents.send("local-agents:changed");
+    },
+  };
   const runs = createRuns({
-    store, programs, tools, who,
+    store, programs, tools, who, temp,
     folderOf: (project) => folderOf(folders, project),
     emit: (runId, event) => host.window()?.browser.webContents.send("agent-host:event", runId, event),
     keepAwake: (on) => {
@@ -135,9 +144,8 @@ export function startLocalAgents(options: LocalAgentsOptions): LocalAgents {
     later: (task, ms) => void setTimeout(task, ms),
   });
   const handlers = localAgentHandlers<IpcMainInvokeEvent>({
-    ...folders, programs, runs,
+    ...folders, programs, runs, temp, changed,
     computerName: hostname().replace(/\.local$/, ""),
-    temp: app.getPath("temp"),
     fromServer: options.fromServer,
     fromHost: (event) => event.sender === host.window()?.browser.webContents && event.senderFrame === event.sender.mainFrame,
     pickFolder: async (event) => {

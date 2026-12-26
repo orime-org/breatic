@@ -3,11 +3,11 @@
 
 /** A Project's folder on this computer and the files that go into it (inner#2487, design 4.7 and 4.9). */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fileInside, isInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
+import { emptyFolder, fileInside, isInside, isUsableFolder, makeDefaultFolder, takeFile } from "@desktop/main/local-agents/folders.js";
 
 let base = "";
 let project = "";
@@ -51,6 +51,15 @@ describe("the folder a Project gets by itself", () => {
     expect(basename(made)).toBe(folder);
     expect(parse(made).dir).toBe(join(base, "Partner"));
   });
+});
+
+it("the client's own folder is emptied, and made when there is none", () => {
+  const own = join(base, "own");
+  emptyFolder(own, () => undefined);
+  mkdirSync(join(own, "given-1"));
+  writeFileSync(join(own, "given-1", "file"), "x");
+  emptyFolder(own, () => undefined);
+  expect(readdirSync(own)).toEqual([]);
 });
 
 describe("a folder the user picks", () => {
@@ -130,6 +139,36 @@ describe("a file the user gives", () => {
     writeFileSync(join(base, "pack", "1.png"), "1");
     symlinkSync("1.png", join(base, "pack", "first.png"));
     expect(readlinkSync(join(await takeFile(project, "pack", join(base, "pack")), "first.png"))).toBe("1.png");
+  });
+
+  it("may be a folder the user names by a link to it", async () => {
+    mkdirSync(join(base, "pack"));
+    writeFileSync(join(base, "pack", "1.png"), "1");
+    symlinkSync(join(base, "pack"), join(base, "shortcut"), "junction");
+    const path = await takeFile(project, "shortcut", join(base, "shortcut"));
+    expect(lstatSync(path).isDirectory()).toBe(true);
+    expect(readdirSync(path)).toEqual(["1.png"]);
+  });
+
+  it.skipIf(process.platform === "win32")("leaves nothing behind when it cannot be copied", async () => {
+    mkdirSync(join(base, "pack"));
+    writeFileSync(join(base, "pack", "1.png"), "1");
+    writeFileSync(join(base, "pack", "2.png"), "2", { mode: 0o000 });
+    await expect(takeFile(project, "pack", join(base, "pack"))).rejects.toThrow();
+    expect(readdirSync(join(project, "assets", "originals"))).toEqual([]);
+  });
+
+  it("clears away what a copy cut short by the client's end left, but not a copy going on nor a file of the user's", async () => {
+    const originals = join(project, "assets", "originals");
+    mkdirSync(join(originals, ".0f8fad5b-d9cb-469f-a165-70867728950e"), { recursive: true });
+    writeFileSync(join(originals, ".notes"), "mine");
+    for (const name of ["a", "b"]) {
+      mkdirSync(join(base, name));
+      for (let i = 0; i < 50; i++) writeFileSync(join(base, name, `${i}.png`), "1");
+    }
+    const kept = await Promise.all(["a", "b"].map((name) => takeFile(project, name, join(base, name))));
+    for (const path of kept) expect(readdirSync(path)).toHaveLength(50);
+    expect(readdirSync(originals).sort()).toEqual([".notes", ...kept.map((path) => basename(path))].sort());
   });
 
   it("may be a folder", async () => {

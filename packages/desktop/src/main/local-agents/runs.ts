@@ -25,6 +25,8 @@ export interface RunsDeps {
   tools: ToolServer;
   /** How the client introduces itself to a program. */
   who: { name: string; title: string; version: string };
+  /** Where files of a run's own wait. */
+  temp: string;
   /** A Project's folder, made when it has none yet. */
   folderOf(project: DesktopProject): string;
   /** Tell the page what a run does. */
@@ -139,7 +141,7 @@ export function createRuns(deps: RunsDeps): Runs {
       const adapter: Adapter = !isMaker(program.id) ? runAcp : program.id === "claude" ? runClaude : runCodex;
       run.going = adapter(
         {
-          launch, ...deps.who, cwd: folder, instructions: turn.instructions, text: turn.text, toolsAddress, toolNames: turn.tools.map(({ name }) => name),
+          launch, ...deps.who, cwd: folder, temp: deps.temp, instructions: turn.instructions, text: turn.text, toolsAddress, toolNames: turn.tools.map(({ name }) => name),
           ...(turn.history ? { history: turn.history } : {}),
           ...(session ? { session } : {}),
         },

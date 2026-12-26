@@ -9,7 +9,7 @@
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalAskOption, LocalRunEvent } from "@breatic/shared";
 import { runAcp } from "@desktop/main/local-agents/acp.js";
@@ -57,6 +57,7 @@ function begin(kind: keyof typeof ADAPTERS, script: string, over: Partial<Turn> 
         title: "Partner",
         version: "1.0.0",
         cwd,
+        temp: base,
         instructions: "You direct.",
         text: "what is she called?",
         toolsAddress: "http://127.0.0.1:1/mcp/run/secret",
@@ -140,11 +141,14 @@ describe("Claude Code", () => {
     expect(where).toBe(cwd);
     // In a file, as Windows takes no command line as long as they can get; it is gone with the run.
     expect(instructions).toBe("You direct.");
+    expect(args[args.indexOf("--append-system-prompt-file") + 1]!.startsWith(base)).toBe(true);
     await vi.waitFor(() => expect(existsSync(args[args.indexOf("--append-system-prompt-file") + 1]!)).toBe(false));
     expect(JSON.parse(args[args.indexOf("--mcp-config") + 1]!)).toEqual({ mcpServers: { partner: { type: "http", url: "http://127.0.0.1:1/mcp/run/secret" } } });
     expect(args[args.indexOf("--allowedTools") + 1]).toBe("mcp__partner");
     expect(args[args.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
     expect(JSON.parse(args[args.indexOf("--settings") + 1]!)).toMatchObject({ permissions: { blockReadsOutsideWorkingDirectories: true } });
+    // They promise to come back later, and the program is gone with the turn.
+    expect(args[args.indexOf("--disallowedTools") + 1]).toBe("Monitor,CronCreate,ScheduleWakeup,Workflow");
     expect(args).not.toContain("--resume");
     expect(told).toBe("what is she called?");
   });
@@ -235,9 +239,18 @@ describe("Codex", () => {
   });
 
   it("is started by where it really is, as it starts itself again by that path inside its limits", async () => {
-    symlinkSync(process.execPath, join(base, "link"));
-    await ran("codex", "codex", { launch: { command: join(base, "link"), args: [FAKE, "codex", "codex"], env: { FAKE_LOG: join(base, "log") } } });
+    const link = join(base, basename(process.execPath));
+    symlinkSync(process.execPath, link);
+    await ran("codex", "codex", { launch: { command: link, args: [FAKE, "codex", "codex"], env: { FAKE_LOG: join(base, "log") } } });
     expect(log()[0]!.argv0).toBe(realpathSync(process.execPath));
+  });
+
+  it.skipIf(process.platform === "win32")("is started by its own name when that is a link to a version manager, which goes by the name it is called by", async () => {
+    const manager = join(base, "manager");
+    writeFileSync(manager, '#!/bin/sh\n[ "$(basename "$0")" = codex ] || exit 64\nexec "$REAL_NODE" "$@"\n', { mode: 0o755 });
+    symlinkSync(manager, join(base, "codex"));
+    const { events } = await ran("codex", "codex", { launch: { command: join(base, "codex"), args: [FAKE, "codex", "codex"], env: { FAKE_LOG: join(base, "log"), REAL_NODE: process.execPath } } });
+    expect(events.at(-1)).toEqual({ kind: "done" });
   });
 
   it("is not done when an agent it started is, whose words are not its own", async () => {

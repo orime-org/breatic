@@ -9,8 +9,8 @@
  */
 
 import { createHash, randomUUID } from "node:crypto";
-import { constants, createReadStream, existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { copyFile, cp, mkdir, rename, stat } from "node:fs/promises";
+import { constants, createReadStream, existsSync, mkdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { copyFile, cp, mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, parse, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 
@@ -103,6 +103,25 @@ export function fileInside(folder: string, path: string): string | null {
 }
 
 /**
+ * Have a folder of the client's own there with nothing in it.
+ * @param path - The folder.
+ * @param failed - Hears why something in it stays.
+ */
+export function emptyFolder(path: string, failed: (err: unknown) => void): void {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch (err) {
+    failed(err);
+  }
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+}
+
+/** What a copy is called until it is whole. */
+const PART = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** The copies going on. */
+const copying = new Set<string>();
+
+/**
  * Keep a file or folder the user gave in the Project's folder, named after
  * what is in it so the same file is kept once; a folder is told apart by where
  * it was and when it changed. On a disk that can, the copy shares the
@@ -125,11 +144,21 @@ export async function takeFile(folder: string, name: string, from: string): Prom
   const stem = [...whole].slice(0, MOST - ext.length).join("");
   const path = join(folder, GIVEN, `${stem}-${hash.digest("hex").slice(0, 8)}${ext.join("")}`);
   if (existsSync(path)) return path;
-  await mkdir(join(folder, GIVEN), { recursive: true });
+  const kept = join(folder, GIVEN);
+  await mkdir(kept, { recursive: true });
+  // What copies left that were cut short with the client.
+  for (const name of await readdir(kept)) if (PART.test(name) && !copying.has(join(kept, name))) await rm(join(kept, name), { recursive: true, force: true });
   // Written under another name first, so a copy cut short is never taken for the file.
-  const part = join(folder, GIVEN, `.${randomUUID()}`);
-  if (info.isDirectory()) await cp(from, part, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
-  else await copyFile(from, part, constants.COPYFILE_FICLONE);
-  await rename(part, path);
+  const part = join(kept, `.${randomUUID()}`);
+  copying.add(part);
+  try {
+    // A folder may be named by a link to it.
+    if (info.isDirectory()) await cp(await realpath(from), part, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+    else await copyFile(from, part, constants.COPYFILE_FICLONE);
+    await rename(part, path);
+  } finally {
+    await rm(part, { recursive: true, force: true });
+    copying.delete(part);
+  }
   return path;
 }

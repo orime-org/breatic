@@ -56,6 +56,14 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     expect(paths).toMatchObject({ [join(home, ".codex")]: "deny", [release]: "read" });
   });
 
+  it("opens no more for a program that lies in a folder of the PATH itself", () => {
+    const project = homeWith(0);
+    for (const dir of ["Library/pnpm", "Library/Mail"]) mkdirSync(join(home, dir), { recursive: true });
+    vi.stubEnv("PATH", join(home, "Library/pnpm"));
+    const paths = codexPaths(project, home, join(home, "Library/pnpm/codex"));
+    expect(paths).toMatchObject({ [join(home, "Library")]: "deny", [join(home, "Library/pnpm")]: "read" });
+  });
+
   it("closes as one a folder the system does not let the client list", () => {
     const project = homeWith(0);
     chmodSync(join(home, "app"), 0o300);

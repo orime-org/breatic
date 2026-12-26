@@ -28,6 +28,8 @@ export interface Turn {
   version: string;
   /** The Project's folder. */
   cwd: string;
+  /** Where files of the turn's own may be written. */
+  temp: string;
   instructions: string;
   text: string;
   /** What was said before, for a session that does not hold it. */

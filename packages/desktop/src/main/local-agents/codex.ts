@@ -8,6 +8,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
+import { parse } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
@@ -86,8 +87,10 @@ function detailOf(cwd: string, item: Item): string {
  * @returns The turn going on.
  */
 export function runCodex(turn: Turn, on: TurnListener): Going {
+  const real = existsSync(turn.launch.command) ? realpathSync(turn.launch.command) : turn.launch.command;
   // Inside its limits it starts itself again by the path it was started with, and the folders a link leads through are closed.
-  const command = existsSync(turn.launch.command) ? realpathSync(turn.launch.command) : turn.launch.command;
+  // A link to something of another name leads to a version manager, which finds Codex by the name it is called by.
+  const command = parse(real).name === parse(turn.launch.command).name ? real : turn.launch.command;
   const args = [
     ...turn.launch.args,
     "app-server",
