@@ -1140,8 +1140,8 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
-    `- On a picture twice as wide as it is tall, generated or uploaded, ${quoted(t("canvas.nodeMenu.viewPanorama"))}, which everyone on ` +
-      "the project sees: it opens the picture over the page as a scene seen from where its camera stood, the way a 360° " +
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.viewPanorama"))}, which everyone on ` +
+      "the project sees, greyed unless the node holds a picture twice as wide as it is tall, generated or uploaded: it opens the picture over the page as a scene seen from where its camera stood, the way a 360° " +
       `picture is meant to be seen. Dragging looks around, and the wheel or a pinch zooms, as ${quoted(t("canvas.panorama.hint"))} under it says; the X ` +
       `at its top ${end}, Esc or clicking outside closes it. For anyone who can edit, ${quoted(t("canvas.panorama.saveView"))} ` +
       `puts what is in view on the canvas as an ordinary 1920 × 1080 picture, and ${quoted(t("canvas.panorama.saveAround"))} puts four, ` +

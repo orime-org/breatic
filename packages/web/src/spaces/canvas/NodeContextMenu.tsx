@@ -227,7 +227,9 @@ interface NodeContextMenuProps {
   addToAgentDisabled?: boolean;
   /** Open the node's annotations (image, video and audio nodes); absent leaves the item out. */
   onAnnotate?: () => void;
-  /** Look around the panorama this node shows (inner#1696); absent leaves the item out. */
+  /** Whether this node is a picture, which can be a panorama (inner#1696). */
+  panoramaOffered?: boolean;
+  /** Look around the panorama this node shows; absent disables the item rather than hiding it: the node holds none, or its size is not read yet. */
   onViewPanorama?: () => void;
   /** The person may only read: the menu holds the panorama viewer and Annotations, and nothing that changes the node. */
   readOnly?: boolean;
@@ -247,8 +249,8 @@ interface NodeContextMenuProps {
  * Generate is dropped with its handler, because an item greyed on every text
  * node forever says "not right now" about something never on offer. Whether
  * THIS node can act on an item it is offered is answered by greying it:
- * Snapshot, Download, Understand and Tools render without their handler and
- * disable, the work being built and only the
+ * Snapshot, Download, Understand, Tools and the panorama viewer render without
+ * their handler and disable, the work being built and only the
  * material missing, which is also why their cursor refuses rather than saying
  * nothing. The rest — generate, reset, history, copy, duplicate, rename,
  * delete — render only when their handler is supplied.
@@ -291,7 +293,8 @@ interface NodeContextMenuProps {
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
  * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
- * @param root0.onViewPanorama - Look around the panorama this node shows; absent leaves the item out.
+ * @param root0.panoramaOffered - Whether the node is a picture, which can be a panorama.
+ * @param root0.onViewPanorama - Look around the panorama this node shows; absent disables the item rather than hiding it.
  * @param root0.readOnly - The person may only read: the menu holds the panorama viewer and Annotations alone.
  * @returns The cursor-anchored node / group action menu.
  */
@@ -332,6 +335,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onAddToAgent,
   addToAgentDisabled = false,
   onAnnotate,
+  panoramaOffered = false,
   onViewPanorama,
   readOnly = false,
 }: NodeContextMenuProps): React.JSX.Element {
@@ -515,8 +519,13 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {!isGroup && onViewPanorama ? (
-          <DropdownMenuItem data-testid='node-menu-view-panorama' onSelect={onViewPanorama}>
+        {!isGroup && panoramaOffered ? (
+          <DropdownMenuItem
+            disabled={!onViewPanorama}
+            data-testid='node-menu-view-panorama'
+            className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
+            onSelect={onViewPanorama}
+          >
             <Rotate3d className='me-2 h-4 w-4' aria-hidden='true' />
             {t('canvas.nodeMenu.viewPanorama')}
           </DropdownMenuItem>

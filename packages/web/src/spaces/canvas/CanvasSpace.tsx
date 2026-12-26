@@ -5658,6 +5658,7 @@ function CanvasSpaceInner({
             addToAgentDisabled={chatNavigating}
             readOnly={readOnly}
             onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
+            panoramaOffered={nodeMenu.type === 'image'}
             onViewPanorama={menuPanorama === null ? undefined : viewPanorama}
             // Upload fills / replaces the node's content (node-only; its presence
             // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu

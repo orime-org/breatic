@@ -104,11 +104,14 @@ describe('looking around a panorama from its node', () => {
   });
 
   it.each([
-    ['another shape', { mediaWidth: 1920, mediaHeight: 1080 }],
-    ['no size read yet', {}],
-  ])('does not offer it on a picture with %s', (_name, size) => {
-    openMenu(size);
-    expect(screen.getByTestId('node-menu-annotate')).toBeInTheDocument();
-    expect(screen.queryByTestId('node-menu-view-panorama')).toBeNull();
+    ['another shape', { mediaWidth: 1920, mediaHeight: 1080 }, false],
+    ['no size read yet', {}, false],
+    ['another shape, to a view-only member', { mediaWidth: 1920, mediaHeight: 1080 }, true],
+  ])('greys it on a picture with %s', (_name, size, readOnly) => {
+    openMenu(size, readOnly);
+    const item = screen.getByTestId('node-menu-view-panorama');
+    expect(item).toHaveAttribute('data-disabled');
+    fireEvent.click(item);
+    expect(screen.queryByTestId('panorama-canvas')).toBeNull();
   });
 });
