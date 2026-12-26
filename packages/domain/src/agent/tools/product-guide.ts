@@ -972,7 +972,8 @@ export function renderProductGuide(): string {
       "when the desktop app comes online. When it stops on its own, a card says why, such as nobody being signed in to the program, its " +
       "allowance being used up, the folder missing or no program being chosen, and, where one press mends it, the button for it: " +
       `${quoted(t("chat.local.remedy.local_signed_out"))}, ${quoted(t("chat.local.remedy.local_quota"))} or ` +
-      `${quoted(t("chat.local.remedy.local_folder_missing"))}.`,
+      `${quoted(t("chat.local.remedy.local_folder_missing"))}. After that nothing starts by itself: the Agent goes on, with ` +
+      "the messages that wait, once the user sends it another message.",
     "A local Agent stays with the computer it was made on. Its messages can be read anywhere, and in the desktop app on " +
       `another computer ${quoted(t("chat.local.moveHere"))} above the message box moves it there with all of its messages; ` +
       "the files in the old computer's folder stay where they are.",
