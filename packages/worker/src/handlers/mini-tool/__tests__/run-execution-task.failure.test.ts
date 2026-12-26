@@ -8,7 +8,7 @@
  * - the pickup reads the payer's key (`keysById`) only when a model step sends or recovers its ticket; a key row replaced or
  *   deleted since admission throws a bare `AccountKeyFailure` out of the tool runner, and the execution task's catch stores
  *   it as the key's own sentence (`keyFailureStored`, its owner from `keyOwnerOf(task.keyId)`) before it falls to `internal`;
- *   a key failure that lasts settles at once, one that passes goes back to the queue on the same key;
+ *   every key failure, lasting or passing, settles at once (inner#2177);
  * - before the failed final state is written, every model step still unresolved is abandoned (`timeout` when the run's
  *   deadline ended it); a pickup that only waits abandons nothing.
  */

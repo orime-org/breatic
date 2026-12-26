@@ -75,7 +75,7 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
    * One step of one side, its value kept once it has one.
    * @param advance - The step's advance.
    * @param fail - Its failure as the analysis stores it.
-   * @returns The object key, `unopened` when it would start new work, or null when it failed or still runs.
+   * @returns The object key, `unopened` when it would start new work, or null when it or an earlier step failed or it still runs.
    * @throws {DeadlinePassed} When the step expired.
    * @throws {Error} When persistence or IO fails.
    */

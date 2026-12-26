@@ -204,7 +204,8 @@ function musicOf(text: string, named: string | undefined): Submitted | undefined
 const READERS: Readonly<Record<Exclude<Api, "video">, (text: string, named: string | undefined) => Submitted | undefined>> = { image: imagesOf, speech: speechOf, music: musicOf };
 
 /**
- * Make one synchronous call, sent once: the answer holds everything it made, read up to the caller's media limit as
+ * Make one synchronous call, sent again only when it never connected or was answered 408 or 429: the answer holds
+ * everything it made, read up to the caller's media limit as
  * base64. An answer over the limit, or one that cannot be read but names its generation, fails the step, billed by it;
  * one that cannot be read and names none is NoAnswer: made, outcome unknown.
  * @param reach - The upstream.

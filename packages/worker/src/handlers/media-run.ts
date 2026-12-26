@@ -98,7 +98,7 @@ export interface MediaRunDone {
   costs: Cost[];
   /** The upstream that served it. */
   servedBy: string;
-  /** What the optional steps provider gave up cost; failed steps are not charged. */
+  /** What the optional steps provider gave up cost, and what a send lost on an earlier upstream may have cost; neither is charged. */
   passedOverCosts: Cost[];
   /** Set when an optional step was given up, for the user to see. */
   notice?: "rig_failed";
@@ -172,7 +172,7 @@ export class ToolNotOffered extends Error {
   }
 }
 
-/** A run provider answered failed: an upstream refused or failed it, or no upstream can take it. */
+/** A run provider answered failed: an upstream refused or failed it, a send got no answer, or no upstream can take it. */
 export class MediaRunFailed extends Error {
   /**
    * Record why, and what the run cost before it failed.

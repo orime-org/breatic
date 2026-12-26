@@ -189,7 +189,8 @@ export function readOptions(bounds: RequestBounds): ReadOptions {
 }
 
 /**
- * Submit a JSON body once (`replaySafe: false`) and read the answer's text within the JSON read limits.
+ * Submit a JSON body (`replaySafe: false`: sent again only when it never connected or was answered 408 or 429) and read the
+ * answer's text within the JSON read limits.
  * @param reach - The upstream.
  * @param url - The submit address.
  * @param body - The request body.

@@ -165,7 +165,7 @@ export interface RunDone {
   servedBy: string;
   credits: number;
   pending: (Extract<Cost, { state: "pending" }> & OnModel)[];
-  /** What the optional steps provider gave up cost; never charged. */
+  /** What the optional steps provider gave up cost, and what a send lost on an earlier upstream may have cost; never charged. */
   passedOverCosts: Cost[];
   costs?: (Cost & OnModel)[];
   recordAs?: RecordAs;
@@ -551,7 +551,8 @@ function resolveCanvasDocName(
  * Billing policy (AIGC, non-text-generation):
  *   1. The user is charged **only** when the file is successfully
  *      persisted to permanent storage (OSS / S3 / local).
- *   2. Provider invocation may be retried (network blips, 429, etc.).
+ *   2. A send that never connected or was answered 408 or 429 is sent again by the transport, three times in all; a
+ *      run provider answers failed is never retried by the queue (inner#2177).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
  *      storing its outputs (inner#2072); any other run's redelivery
@@ -564,8 +565,9 @@ function resolveCanvasDocName(
  *   [re-entry guard] → [provider call] → [record runDone / providerResultUrl]
  *   → [persist to storage, a model run's through ft_ / up_ instances] → [complete + request charge] → [settle charge]
  *
- * Errors before the provider result is recorded cause BullMQ to retry
- * the job. A storage failure after it marks the task failed with **no
+ * An error before the provider result is recorded fails the task at once
+ * when `settlesNow` names it (a run provider answered failed, a key failure,
+ * a passed deadline); any other causes BullMQ to retry the job. A storage failure after it marks the task failed with **no
  * charge**; the user can re-run from scratch if they want the result. A
  * billing or delivery failure goes back to the queue: a model run's
  * redelivery finds `result.runDone` and stores and bills its outputs, any

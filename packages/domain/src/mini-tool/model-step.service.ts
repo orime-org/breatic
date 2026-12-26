@@ -6,7 +6,7 @@
  *
  * Each model step keeps its own provider ticket and send mark on its `task_upstream_steps` row, with the same meaning
  * as a canvas generation's on its task row. A step ends once: returned with its link, or failed with its category; the
- * end writes its result, its costs (those handed over then and those appended on earlier throws) and its consumption in
+ * end writes its result, its costs and its consumption in
  * one transaction. The consumption waits on its pending costs the way a canvas generation's wait does (`cost-wait.ts`):
  * first due `cost_wait_delay_ms` after the end, each later lookup twice as late, `cost_wait_attempts` lookups in all.
  */

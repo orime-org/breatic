@@ -129,6 +129,7 @@ async function walked<T extends object, V>(advance: () => Promise<T | Unopened>,
  * @param advance - Its advance.
  * @param person - The lip-sync person the step is about, by detection number.
  * @returns The output key, or the halt.
+ * @throws {StepFailed} When the step failed for good.
  * @throws {Error} When persistence or the job boundary fails.
  */
 function container(tool: VideoModelTool, step: string, advance: () => Promise<StepEnded | Unopened>, person?: number): Promise<string | Halt> {
@@ -141,6 +142,7 @@ function container(tool: VideoModelTool, step: string, advance: () => Promise<St
  * @param step - The step's name in the run's failure.
  * @param advance - Its advance.
  * @returns The output keys in order, or the halt.
+ * @throws {StepFailed} When the step failed for good.
  * @throws {Error} When persistence or the job boundary fails.
  */
 function chunked(tool: VideoModelTool, step: string, advance: () => ReturnType<typeof advanceChunks>): Promise<string[] | Halt> {
@@ -148,11 +150,12 @@ function chunked(tool: VideoModelTool, step: string, advance: () => ReturnType<t
 }
 
 /**
- * A model step's object, or why the walk stops at it: its stored task row code when it failed (§12.3).
+ * A model step's object, or why the walk stops at it.
  * @param tool - The run's tool.
  * @param advance - Its advance.
  * @param step - The step's name in the run's failure.
  * @returns The object key, or the halt.
+ * @throws {StepFailed} When the step failed for good, with its stored task row code (§12.3).
  * @throws {AccountKeyFailure} When the run's key row is gone before the step's send or recovery.
  * @throws {Error} When the run threw before ending (the queue retries it) or persistence fails.
  */
@@ -169,6 +172,7 @@ function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded |
  * @param tool - The run's tool.
  * @param advance - The stitch's advance.
  * @returns Whether it was reported, or the halt.
+ * @throws {StepFailed} When the step failed for good.
  * @throws {Error} When persistence or grants fail.
  */
 function stitched(tool: VideoModelTool, advance: () => ReturnType<typeof advanceStaged>): Promise<Walked> {
@@ -221,6 +225,7 @@ function chunkInputs(keys: readonly string[]): { inputId: string; storageKey: st
  * @param deadlineAt - The task deadline.
  * @param open - Whether new work may start.
  * @returns Whether it was reported, or the halt.
+ * @throws {StepFailed} When the step failed for good.
  * @throws {Error} When persistence or grants fail.
  */
 function stitchComposite(plan: Erase | Expand | Retake, run: ModelStepRun, input: ReturnType<typeof toolInputOf>, output: MiniToolPlanTarget & { format?: "mp4-h264" | "webm-vp9" },

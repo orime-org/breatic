@@ -64,7 +64,7 @@ const taskSchema = z.looseObject({
 const taskUrl = (reach: Reach, taskId: string): string => `${reach.decl.base_url}/tasks/${encodeURIComponent(taskId)}`;
 
 /**
- * Submit one task, sent once.
+ * Submit one task, sent again only when it never connected or was answered 408 or 429.
  * @param reach - The gateway.
  * @param endpoint - The gateway's model id: ours, or a step model's.
  * @param body - Our params and prompt.

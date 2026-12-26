@@ -140,9 +140,8 @@ export interface ServedBy {
 }
 
 /**
- * A billed 2xx answer whose body could not be read (cut, not JSON, or missing what it
- * promised): it rides as the cause of the error that ends the call, carrying one missing
- * cost for costsOf.
+ * A billed 2xx answer of the decisions endpoint whose body was lost while it was read: it
+ * rides as the cause of the error that ends the call, carrying one missing cost for costsOf.
  */
 export class BilledAnswerLost extends Error {
   readonly costs: Cost[];

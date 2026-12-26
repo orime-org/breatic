@@ -12,8 +12,8 @@ import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaTicket, type PlanOptions } from "../runner.js";
 import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-upstream.js";
 
-// Which upstream a run is sent to: one that can take its input, in the route's order, and a lasting refusal
-// from the last one ends the run.
+// Which upstream a run is sent to: one that can take its input, in the route's order, and the last one
+// not taking it, for now or for good, ends the run.
 
 const NAMES = ["ws", "ws2", "ws3"] as const;
 type Name = (typeof NAMES)[number];

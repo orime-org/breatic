@@ -69,7 +69,7 @@ export type MediaAnswer = AnswerCommon &
       state: "done"; outputs: MediaOutput[]; costs: Cost[]; servedBy: string; notice?: MediaNotice;
       /** The values the run answered beside its files: our gateway's reference to a draft it made (inner#2410). */
       values?: string[];
-      /** What a passed-over optional step cost; the delivered outputs never used it. */
+      /** What a passed-over optional step cost, and what a send lost on an earlier upstream may have; the outputs used neither. */
       passedOverCosts: Cost[];
     }
     /** Why: no upstream could take the run, one refused it, its task failed, or another error. */
@@ -214,7 +214,7 @@ interface Ticket extends TicketOwners {
   steps: Step[];
   /** Costs known outside billing: inline costs of legacy steps. */
   costs: Cost[];
-  /** The missing cost of each step whose send got no answer, whether the step ended the run or was passed over. */
+  /** The missing cost of each step whose send got no answer, whether the step ended the run, was passed over, or the run moved on. */
   passedOverCosts?: Cost[];
 }
 
