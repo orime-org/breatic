@@ -29,7 +29,7 @@ import { uploadMedia } from '@web/data/upload/media-upload';
 import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
-import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
 import type { SpaceHold } from '@web/pages/agent-host/space-hold';
@@ -38,6 +38,7 @@ import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import * as documentEditors from '@web/spaces/document/document-editor-cache';
 import { peekDocumentEditor, _resetDocumentEditorCacheForTests } from '@web/spaces/document/document-editor-cache';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 
@@ -73,30 +74,30 @@ function agent(): PageToolDeps {
 }
 
 /** Call a tool as the program does. */
-function call(deps: PageToolDeps, name: string, input: unknown): ReturnType<typeof callAgentTool> {
-  return callAgentTool(deps, name, input, new AbortController().signal);
+function call(deps: PageToolDeps, name: string, input: unknown, signal = new AbortController().signal): ReturnType<typeof callAgentTool> {
+  return callAgentTool(deps, name, input, signal);
 }
 
 /** What the server prices a proposal at. */
 const PRICES = [{ index: 0, estimate: { credits: 3, bound: 'exact' } }];
 
 /** Have the server pass a canvas proposal, and call the tool. */
-function propose(deps: PageToolDeps, nodes: Node[], generate = false): ReturnType<typeof callAgentTool> {
+function propose(deps: PageToolDeps, nodes: Node[], generate = false, signal?: AbortSignal): ReturnType<typeof callAgentTool> {
   const existing = nodes.some((node) => node.existing !== undefined);
   callTool.mockResolvedValueOnce({
     output: 'It is on the canvas.',
     proposal: { placed: true, nodes, edges: [], rationale: 'why', prices: PRICES, ...(existing ? { spaceId: CANVAS, spaceName: 'Board' } : {}) },
   });
-  return call(deps, 'propose_canvas_action', { space_id: CANVAS, generate, nodes, edges: [], rationale: 'why' });
+  return call(deps, 'propose_canvas_action', { space_id: CANVAS, generate, nodes, edges: [], rationale: 'why' }, signal);
 }
 
 /** Have the server pass a document proposal, and call the tool. */
-function insert(deps: PageToolDeps, body: string): ReturnType<typeof callAgentTool> {
+function insert(deps: PageToolDeps, body: string, signal?: AbortSignal): ReturnType<typeof callAgentTool> {
   const proposal: DocumentProposal = {
     proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'insert', blockId: null, body, title: 'Scene', heading: '', original: '', blockType: null, lossy: false,
   };
   callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, ...proposal } });
-  return call(deps, 'propose_document_edit', { space_id: DOCUMENT });
+  return call(deps, 'propose_document_edit', { space_id: DOCUMENT }, signal);
 }
 
 const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'painter', takesPrompt: true, params: {}, prompt: [{ text: 'a sky' }] } as Node;
@@ -160,6 +161,25 @@ describe('a canvas proposal', () => {
     expect(vi.mocked(canvasApi.createRun).mock.calls[0]?.[0]).toMatchObject({ project_id: PID, space_id: CANVAS, steps: [{ node_id: node!.id }] });
   });
 
+  it('puts nothing there once the call is given up', async () => {
+    const control = new AbortController();
+    vi.mocked(modelsApi.list).mockImplementation(async () => {
+      control.abort();
+      return CATALOG as never;
+    });
+    await expect(propose(agent(), [added], true, control.signal)).rejects.toThrow();
+    expect(nodesNow()).toEqual([]);
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is there and generates nothing when it is given up after placing', async () => {
+    const control = new AbortController();
+    saved.mockImplementationOnce(async () => { control.abort(); });
+    await expect(propose(agent(), [added], true, control.signal)).rejects.toThrow();
+    expect(nodesNow()).toHaveLength(1);
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
   it('stays on the canvas and says why when it cannot generate', async () => {
     const answer = await propose(agent(), [{ ...added, model: 'gone' } as Node], true);
     expect(nodesNow()).toHaveLength(1);
@@ -201,6 +221,25 @@ describe('a document proposal', () => {
     expect(words()).toContain('A new scene.');
     expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
     expect(words()).not.toContain('A new scene.');
+  });
+
+  it('is not written once the call is given up', async () => {
+    const control = new AbortController();
+    const deps = agent();
+    deps.hold = { ...hold, open: async (name) => {
+      if (name === docName.documentSpace(PID, DOCUMENT)) control.abort();
+      return hold.open(name);
+    } };
+    await expect(insert(deps, 'A new scene.', control.signal)).rejects.toThrow();
+    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
+  });
+
+  it('is written through one editor however often the Agent writes', async () => {
+    const deps = agent();
+    const built = vi.spyOn(documentEditors, 'getDocumentEditor');
+    await insert(deps, 'One.');
+    await insert(deps, 'Two.');
+    expect(built).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -258,6 +297,16 @@ describe('undo_last_step', () => {
     await call(one, 'undo_last_step', {});
     expect(nodesNow()).toEqual([]);
     expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+  });
+
+  it('goes on to the step before when a step went with a write the Space turned away', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    await propose(deps, [added]);
+    // The Space is rebuilt from what collab holds, as after a refused write.
+    destroyDoc(docName.canvasSpace(PID, CANVAS));
+    expect((await call(deps, 'undo_last_step', {})).shown).toEqual({ landed: { spaceId: DOCUMENT } });
+    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
   });
 });
 

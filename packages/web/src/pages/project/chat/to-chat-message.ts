@@ -633,9 +633,9 @@ export function toChatMessage(
       if (ask.success) asks.set(id, { id, ...ask.data });
     }
     else if (part.type === LOCAL_ANSWER_DATA_PART) {
-      const { askId, option } = (part as unknown as { data: LocalAnswer }).data;
-      const ask = asks.get(askId);
-      if (ask !== undefined) open.push({ tool: askId, line: answeredLine(ask.title, option) });
+      // A reply read back holds the answer with what was asked; one being written holds both frames.
+      const { askId, option, title = asks.get(askId)?.title } = (part as unknown as { data: LocalAnswer & { title?: string } }).data;
+      if (title !== undefined) open.push({ tool: askId, line: answeredLine(title, option) });
       asks.delete(askId);
     }
     else if (part.type === INTERRUPTED_DATA_PART) {

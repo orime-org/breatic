@@ -103,6 +103,11 @@ describe('what its program asks', () => {
     expect(message.localAsks).toBeUndefined();
     expect(message.stepLines).toEqual([{ mark: 'read', key: 'chat.local.answered.once', params: { detail: '~/Desktop/a.png' } }]);
   });
+
+  it('is still a line when the reply is read back, which keeps the answer alone', () => {
+    const kept = { type: 'data-local-answer', data: { askId: 'k1', option: 'deny', title: '~/Desktop/a.png' } };
+    expect(view([kept]).stepLines).toEqual([{ mark: expect.any(String) as string, key: 'chat.local.answered.deny', params: { detail: '~/Desktop/a.png' } }]);
+  });
 });
 
 describe('why it stopped', () => {

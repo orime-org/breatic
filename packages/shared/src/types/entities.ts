@@ -15,7 +15,7 @@ import type { ChatAttachedChip } from "@shared/schemas/api.js";
 import type { CreditSourceKind } from "@shared/types/credit.js";
 import type { MembershipTier } from "@shared/types/membership.js";
 import type { ProjectRole } from "@shared/types/role.js";
-import type { AgentRunsOn, LocalFailureReason } from "@shared/schemas/local-agent.js";
+import type { AgentRunsOn, LocalAskOption, LocalFailureReason } from "@shared/schemas/local-agent.js";
 import type { AgentProfile } from "@shared/schemas/agent-profile.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@shared/types/task-failure.js";
 import type { TimelineRate } from "@shared/timeline/time.js";
@@ -298,6 +298,12 @@ export type MessagePart =
     sentAt: string;
     parts: Array<{ type: "attachment"; chip: ChatAttachedChip } | { type: "text"; text: string }>;
   }
+  /**
+   * What the user answered when a local Agent's program asked for something
+   * outside the Project's folder (inner#2487), kept with what was asked. An
+   * ask nobody answered is not kept.
+   */
+  | { type: "local-answer"; askId: string; title: string; option: LocalAskOption }
   /**
    * The turn reached the ceiling on one call's output and stopped mid-sentence.
    *

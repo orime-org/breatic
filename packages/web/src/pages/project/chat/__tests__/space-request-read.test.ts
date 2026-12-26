@@ -115,7 +115,10 @@ vi.mock('@web/pages/project/chat/space-context', async (importOriginal) => {
 });
 vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  peekDocumentEditor: (name: string) => editors.get(name),
+  peekDocumentEditor: (name: string, doc?: unknown) => {
+    const handle = editors.get(name) as { undoManager: { doc: unknown } } | undefined;
+    return doc === undefined || handle?.undoManager.doc === doc ? handle : undefined;
+  },
 }));
 
 const { addNode } = await import('@web/data/yjs/canvas-space');
@@ -442,7 +445,7 @@ describe('a Space this tab already holds synced', () => {
     const name = docName.documentSpace(PID, doc.id);
     const seed = await documentSeed('One\n\nTwo');
     holdSynced(name, seed.update);
-    editors.set(name, { editor: seed.editor });
+    editors.set(name, { editor: seed.editor, undoManager: { doc: getDoc(name) } });
     const providersBefore = providerInstances.length;
 
     const got = await read([{ id: 'd1' }]);
@@ -463,6 +466,13 @@ describe('a Space this tab already holds synced', () => {
       },
     ]);
     expect(providerInstances).toHaveLength(providersBefore);
+  });
+
+  it('reads the document itself when the editor left open is of one since replaced', async () => {
+    const name = docName.documentSpace(PID, doc.id);
+    holdSynced(name, (await documentSeed('Now')).update);
+    editors.set(name, { editor: (await documentSeed('Before')).editor, undoManager: { doc: new Y.Doc() } });
+    expect(await read([{ id: 'd1' }])).toMatchObject([{ content: expect.stringContaining('Now') }]);
   });
 });
 
@@ -778,7 +788,7 @@ describe('a read the Agent made on its own (inner#2258)', () => {
     const name = docName.documentSpace(PID, doc.id);
     const seed = await documentSeed('One\n\nTwo');
     holdSynced(name, seed.update);
-    editors.set(name, { editor: seed.editor });
+    editors.set(name, { editor: seed.editor, undoManager: { doc: getDoc(name) } });
 
     const got = await read([{ id: 'd1' }]);
 

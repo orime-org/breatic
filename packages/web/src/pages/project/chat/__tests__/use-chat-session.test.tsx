@@ -392,6 +392,7 @@ describe('a reply resumed after a questionnaire (inner#1542)', () => {
     await aReplyStartsArriving(panel);
     const input = { questions: [{ header: 'Ratio', question: 'Which ratio?', multiSelect: false, options: [{ label: '16:9' }, { label: '9:16' }] }] };
     act(() => {
+      wire.last()?.push({ type: 'text-end', id: 't1' });
       wire.last()?.push({ type: 'tool-input-available', toolCallId: 'ask-1', toolName: 'ask_user', input });
       wire.last()?.push({ type: 'data-ask-awaiting', data: { toolCallId: 'ask-1' } });
       wire.last()?.push({ type: 'tool-output-available', toolCallId: 'ask-1', output: { answers: [{ index: 0, selected: ['9:16'] }] } });
@@ -412,6 +413,24 @@ describe('a reply resumed after a questionnaire (inner#1542)', () => {
     });
 
     expect(panel.result.current.messages.at(-2)).toBe(answered);
+  });
+
+  it('goes on drawing the words above a message taken in until they are done', async () => {
+    const panel = await anOpenPanel();
+    await aReplyStartsArriving(panel);
+    act(() => {
+      wire.last()?.push({ type: 'text-delta', id: 't1', delta: 'Half' });
+      wire.last()?.push({ type: 'data-user-message', id: 'm-2', data: { id: 'm-2', words: 'Blue', chips: [], sentAt: '2026-11-12T08:00:00.000Z' } });
+    });
+    await waitFor(() => {
+      expect(panel.result.current.messages.some((one) => one.content === 'Blue')).toBe(true);
+    });
+    act(() => {
+      wire.last()?.push({ type: 'text-delta', id: 't1', delta: ' a sentence' });
+    });
+    await waitFor(() => {
+      expect(panel.result.current.messages.map((one) => one.content)).toContain('Half a sentence');
+    });
   });
 });
 

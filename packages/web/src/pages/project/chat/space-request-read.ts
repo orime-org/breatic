@@ -145,7 +145,7 @@ async function readWhole(
     const missing = picked.filter((id) => !present.has(id)).length;
     return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max, where), nodes_missing: missing });
   }
-  const editor = peekDocumentEditor(name)?.editor;
+  const editor = peekDocumentEditor(name, doc)?.editor;
   const blocks = editor === undefined ? storedBlocks(doc) : readTopBlocks(editor, anchoredMediaIds(documentCommentThreads(doc)));
   const range = asked.blocks;
   if (range === undefined) {

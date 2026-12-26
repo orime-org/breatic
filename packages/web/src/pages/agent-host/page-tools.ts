@@ -179,13 +179,13 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   signal.throwIfAborted();
   const edit = documentProposalSchema.safeParse(answer.proposal);
   if (edit.success) {
-    const note = await landInDocument(deps, edit.data);
+    const note = await landInDocument(deps, edit.data, signal);
     return changed(note === undefined ? answer.output : `${answer.output}\n${note}`, { spaceId: edit.data.spaceId });
   }
   const { space_id: spaceId, generate = false } = landingInput.parse(input);
   await assertCanvas(deps, spaceId);
   const proposal = canvasProposalSchema.parse(answer.proposal);
-  const { nodeIds, notRunning } = await landOnCanvas(deps, spaceId, proposal, generate);
+  const { nodeIds, notRunning } = await landOnCanvas(deps, spaceId, proposal, generate, signal);
   const placed = proposal.nodes.filter((node) => node.existing === undefined).length;
   const generating = generate && notRunning === undefined ? { generating: (answer.proposal as { prices?: ProposalPrice[] }).prices ?? [] } : {};
   reads.canvases = withoutProposed(reads.canvases, answer.proposal);

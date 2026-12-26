@@ -248,6 +248,8 @@ export function startLocalRun(deps: LocalRunDeps, run: TakenRun): LocalRunGoing 
       });
       if (ending !== null || closed) return;
     }
+    // The server has shown them in the reply: what the program says from here on goes below them.
+    if (messages.length > 0) show(frames.close());
     have = [...have, ...messages.map(({ id }) => id)];
     const text = await wordsFor(messages);
     if (text !== '' && !(await host.say(runId, text))) unsaid.push(text);

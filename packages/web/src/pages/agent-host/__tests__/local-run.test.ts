@@ -294,6 +294,17 @@ describe('what the user says meanwhile', () => {
     expect(told.at(-1)).toContain('make it blue');
   });
 
+  it('starts a new piece of its words below the message', async () => {
+    const { deps, batches, state } = world();
+    const run = begin(deps);
+    await hear(run, { kind: 'text', block: 'b', text: 'Before' });
+    state.waiting.push(message('make it blue'));
+    run.nudge();
+    await vi.advanceTimersByTimeAsync(300);
+    await hear(run, { kind: 'text', block: 'b', text: ' and after' });
+    expect(sent(batches).map(({ type }) => type)).toEqual(['text-start', 'text-delta', 'text-end', 'text-start', 'text-delta']);
+  });
+
   it('fetches again what was lost on the way, and hands it over before the run ends', async () => {
     const { deps, api, state, told, endings } = world();
     const run = begin(deps);

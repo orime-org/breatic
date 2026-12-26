@@ -19,8 +19,8 @@
 import { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadsDataSchema, type AcceptedAgentUpload } from "@breatic/shared";
 import { getToolName, isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
-import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, LOCAL_FAILURE_REASONS, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
-import type { ChatAttachedChip, ChatKeyRefusal, MessageData, MessagePart, StoredMessageMetadata, ToolFailure } from "@breatic/shared";
+import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, LOCAL_ANSWER_DATA_PART, LOCAL_ASK_DATA_PART, LOCAL_FAILURE_REASONS, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
+import type { ChatAttachedChip, ChatKeyRefusal, LocalAnswer, LocalAsk, MessageData, MessagePart, StoredMessageMetadata, ToolFailure } from "@breatic/shared";
 import { NOTHING_OF_IT_RAN } from "@server/agent/tool-ending.js";
 
 /** What one message's parts look like on the wire. */
@@ -166,6 +166,7 @@ function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> 
 export function toStoredParts(parts: UiParts): MessagePart[] {
   const stored: MessagePart[] = [];
   const accepted = new Map<string, AcceptedAgentUpload[]>();
+  const asked = new Map<string, string>();
   for (const part of parts) {
     if (isToolUIPart(part)) {
       stored.push(storedTool(part));
@@ -185,6 +186,16 @@ export function toStoredParts(parts: UiParts): MessagePart[] {
     else if (part.type === USER_MESSAGE_DATA_PART) {
       const said = storedUserMessage((part as { data?: unknown }).data);
       if (said !== undefined) stored.push(said);
+    }
+    // Both frames were checked when the run's server took them in (`agent/local-run.ts`).
+    else if (part.type === LOCAL_ASK_DATA_PART) {
+      const { id = "", data } = part as { id?: string; data: LocalAsk };
+      asked.set(id, data.title);
+    }
+    else if (part.type === LOCAL_ANSWER_DATA_PART) {
+      const { askId, option } = (part as { data: LocalAnswer }).data;
+      const title = asked.get(askId);
+      if (title !== undefined) stored.push({ type: "local-answer", askId, title, option });
     }
     else if (part.type === TRUNCATED_DATA_PART) stored.push({ type: "truncated" });
     else if (part.type === THINKING_TIME) {
@@ -255,6 +266,10 @@ function toUiPart(part: MessagePart): UiPart {
   if (part.type === "failed") {
     const { type: _failed, ...data } = part;
     return { type: FAILED_DATA_PART, data };
+  }
+  if (part.type === "local-answer") {
+    const { type: _answered, ...data } = part;
+    return { type: LOCAL_ANSWER_DATA_PART, data };
   }
   if (part.type === "truncated") return { type: TRUNCATED_DATA_PART, data: {} };
   if (part.type === "blocked") return { type: BLOCKED_DATA_PART, data: {} };

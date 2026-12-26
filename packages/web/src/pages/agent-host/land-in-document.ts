@@ -16,7 +16,7 @@ import { docName } from '@web/data/yjs/manager';
 import { asAgentStep } from '@web/pages/agent-host/agent-steps';
 import type { AgentHand } from '@web/pages/agent-host/land-on-canvas';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
-import { adoptDocumentEditor, evictDocumentEditor, getDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { adoptDocumentEditor, evictDocumentEditor, getDocumentEditor, peekDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { landProposal } from '@web/spaces/document/document-proposal-landing';
 import { documentsIntercepted } from '@web/spaces/document/use-document-schema-intercept';
 import { defaultCardStyle, NO_CARD_STYLE } from '@web/spaces/document/use-document-styles';
@@ -39,7 +39,8 @@ const NOT_LANDED = {
 function editorOf(hand: AgentHand, held: HeldDoc, spaceId: string): DocumentEditorHandle {
   const { projectId, userId } = hand;
   const { name, doc } = held;
-  const handle = getDocumentEditor(doc, name, {
+  // Building the inputs starts an Awareness, whose timer runs until its document goes: once per editor.
+  const handle = peekDocumentEditor(name, doc) ?? getDocumentEditor(doc, name, {
     // Carets are the user's own page's; this page shows none and sends none.
     caretProvider: { awareness: new Awareness(doc) },
     // Collab judges the role on each comment it writes.
@@ -60,10 +61,11 @@ function editorOf(hand: AgentHand, held: HeldDoc, spaceId: string): DocumentEdit
  * Put a proposal in its document.
  * @param hand - Whose hand it is.
  * @param proposal - The proposal, as the server checked it.
+ * @param signal - Raised once the call is given up; nothing is written from then on.
  * @returns What the program is to know besides that it is there, when there is something.
  * @throws {ToolRefusal} When it is not there; its message says why.
  */
-export async function landInDocument(hand: AgentHand, proposal: DocumentProposal): Promise<string | undefined> {
+export async function landInDocument(hand: AgentHand, proposal: DocumentProposal, signal: AbortSignal): Promise<string | undefined> {
   const { conversationId, projectId, hold } = hand;
   const name = docName.documentSpace(projectId, proposal.spaceId);
   const comments = proposal.kind === 'comment';
@@ -75,11 +77,13 @@ export async function landInDocument(hand: AgentHand, proposal: DocumentProposal
   const cardStyle = proposal.card === undefined ? NO_CARD_STYLE : await defaultCardStyle(meta.doc);
   if (cardStyle === null) throw new ToolRefusal(NOT_LANDED.failed);
   const handle = editorOf(hand, held, proposal.spaceId);
-  const landed = await asAgentStep(conversationId, held, () =>
-    landProposal(handle, proposal, comments ? 'comment' : 'write', () => {
+  const landed = await asAgentStep(conversationId, held, () => {
+    signal.throwIfAborted();
+    return landProposal(handle, proposal, comments ? 'comment' : 'write', () => {
       const connection = readDocConnection(name);
       return { available: connection?.document === held.doc, writeAccess: connection?.writeAccess ?? 'unknown' };
-    }, cardStyle)).catch((err: unknown) => {
+    }, cardStyle);
+  }).catch((err: unknown) => {
     if (err instanceof AnnotationWriteRefused) throw new ToolRefusal(`Nothing was changed: ${err.message}`);
     throw err;
   });

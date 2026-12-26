@@ -10,9 +10,9 @@
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type * as Y from 'yjs';
 
-import { acquireDocProvider, readDocConnection, releaseDocProvider } from '@web/data/yjs/collab-socket';
+import { acquireDocProvider, releaseDocProvider } from '@web/data/yjs/collab-socket';
 import { getDoc } from '@web/data/yjs/manager';
-import { waitForFirstSync } from '@web/data/yjs/wait-for-first-sync';
+import { waitForFirstSync, waitForWriteAccess } from '@web/data/yjs/wait-for-first-sync';
 import { waitForReceipt } from '@web/data/yjs/wait-for-receipt';
 
 /** A tool cannot do what the program asked; its message is what the program is told. */
@@ -68,10 +68,12 @@ export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold 
   return {
     open: async (name, writes = true) => {
       const one = hold(name);
-      if (!(await waitForFirstSync(name, one.provider, syncTimeoutMs))) {
+      const arrived = await waitForFirstSync(name, one.provider, syncTimeoutMs);
+      const access = arrived && writes ? await waitForWriteAccess(name, syncTimeoutMs) : 'granted';
+      if (!arrived || access === 'unknown') {
         throw new ToolRefusal('That Space could not be opened, so nothing was done. Trying once more may work.');
       }
-      if (writes && readDocConnection(name)?.writeAccess !== 'granted') {
+      if (access === 'denied') {
         throw new ToolRefusal('The user may only view this Project now, so nothing in it can be changed.');
       }
       return one;

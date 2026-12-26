@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { useChat } from '@ai-sdk/react';
+import { isToolUIPart } from 'ai';
 
 import type { AskUserAnswer, ChatPendingItem } from '@breatic/shared';
 
@@ -47,6 +48,16 @@ function withoutWords(message: ChatMessage): ChatMessage {
  */
 function readingRun(status: string): boolean {
   return status === 'submitted' || status === 'streaming';
+}
+
+/**
+ * Whether a part of a reply is still being written or carried out.
+ * @param part - The part.
+ * @returns True when more of it may come.
+ */
+function isGoingOn(part: StoredUiMessage['parts'][number]): boolean {
+  if (isToolUIPart(part)) return part.state === 'input-streaming' || part.state === 'input-available';
+  return (part as { state?: unknown }).state === 'streaming';
 }
 
 export interface ChatSession {
@@ -372,7 +383,8 @@ export function useChatSession(
             if (i === halves.length - 1) return toChatMessage(half, { failedJustNow: justNow, streaming, local });
             const key = `${half.id}#${String(half.parts.length)}`;
             const view = settledParts.current.get(key) ?? toChatMessage(half, { local });
-            keptParts.set(key, view);
+            // What stood above a message taken in may still be going on.
+            if (!half.parts.some(isGoingOn)) keptParts.set(key, view);
             return view;
           });
       // Views carried over whole keep their settled parts for the next render.

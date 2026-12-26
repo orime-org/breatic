@@ -35,7 +35,7 @@ const lanes = new Map<string, Promise<unknown>>();
  * @returns Its manager, or undefined for a text document no editor is open on.
  */
 function historyOf(held: HeldDoc): Y.UndoManager | undefined {
-  return parseDocName(held.name)?.kind === 'canvas' ? getCanvasUndoManager(held.doc, held.name) : peekDocumentEditor(held.name)?.undoManager;
+  return parseDocName(held.name)?.kind === 'canvas' ? getCanvasUndoManager(held.doc, held.name) : peekDocumentEditor(held.name, held.doc)?.undoManager;
 }
 
 /**
@@ -74,7 +74,12 @@ export async function undoAgentStep(conversationId: string, hold: SpaceHold): Pr
   }
   const held = await hold.open(step.name);
   const history = historyOf(held);
-  if (history?.undoStack.at(-1) !== step.item) {
+  if (history?.undoStack.includes(step.item) !== true) {
+    // It went with a write that was turned away, so the one before it is the last.
+    steps.splice(steps.indexOf(step), 1);
+    return undoAgentStep(conversationId, hold);
+  }
+  if (history.undoStack.at(-1) !== step.item) {
     throw new ToolRefusal('Another Agent of this user has changed that Space since, so your step cannot be undone by itself. Change it back instead.');
   }
   const undone = runHistoryStep(step.name, history, 'undo');

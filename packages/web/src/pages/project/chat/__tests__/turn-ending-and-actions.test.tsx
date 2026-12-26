@@ -46,6 +46,11 @@ describe('the line of a turn whose content was refused (inner#2472)', () => {
 });
 
 describe('the line that says nothing came back', () => {
+  it('stays away from a part the reply goes on after', () => {
+    render(<TurnEnding message={{ id: 'm', role: 'assistant', content: '', continued: true }} />);
+    expect(screen.queryByTestId('message-bubble-empty')).toBeNull();
+  });
+
   it('stays away from a turn that found things but said nothing', () => {
     render(
       <MessageBubble

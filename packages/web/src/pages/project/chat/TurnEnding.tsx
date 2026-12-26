@@ -174,7 +174,8 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     message.stepLines?.some((line) => 'mark' in line) === true ||
     // A read of Spaces is a step the turn took and goes on from (inner#2258).
     message.toolCalls?.some((call) => call.name === REQUEST_SPACE_TOOL) === true;
-  if (message.content === '' && !producedSomething && message.role === 'assistant') {
+  // The reply goes on below a message it took in, so nothing has ended here.
+  if (message.content === '' && !producedSomething && message.role === 'assistant' && message.continued !== true) {
     return (
       <EndingLine testId='message-bubble-empty' text={t('chat.message.empty')} tone='neutral' />
     );

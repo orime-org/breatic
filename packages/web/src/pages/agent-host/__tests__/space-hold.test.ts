@@ -13,7 +13,7 @@ import {
   authenticatedFrame, idle, recordingSockets, statelessFrame, step1Frame, step2Frame, type RecordingSocket,
 } from '@web/data/yjs/__tests__/helpers/message-socket';
 import { addNode, getCanvasUndoManager, readNodes, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
-import { readDocProvider, workAsLocalAgent, _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
+import { readDocConnection, readDocProvider, workAsLocalAgent, _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, hasDoc, _resetForTests } from '@web/data/yjs/manager';
 import { holdSpaces } from '@web/pages/agent-host/space-hold';
@@ -74,6 +74,28 @@ describe('holdSpaces', () => {
     const { id } = JSON.parse(request?.kind === 'stateless' ? request.payload : '{}') as { id: string };
     socket.receive(statelessFrame(CANVAS, JSON.stringify({ type: 'sync:confirmed', id, ok: true })));
     await saving;
+  });
+
+  it('waits for the role again while the connection is coming back, and calls nobody a viewer over it', async () => {
+    const hold = holdSpaces('p1', 200);
+    const opening = hold.open(CANVAS);
+    const first = await handshake();
+    await opening;
+    first.drop();
+    await vi.waitFor(() => { expect(readDocConnection(CANVAS)?.writeAccess).toBe('unknown'); });
+    const again = hold.open(CANVAS);
+    await handshake();
+    await expect(again).resolves.toMatchObject({ name: CANVAS });
+  });
+
+  it('says the Space could not be opened when the role stays unknown', async () => {
+    const hold = holdSpaces('p1', 30);
+    const opening = hold.open(CANVAS);
+    const first = await handshake();
+    await opening;
+    first.drop();
+    await vi.waitFor(() => { expect(readDocConnection(CANVAS)?.writeAccess).toBe('unknown'); });
+    await expect(hold.open(CANVAS)).rejects.toThrow('could not be opened');
   });
 
   it('refuses a Space that does not arrive', async () => {

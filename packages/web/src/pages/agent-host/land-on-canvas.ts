@@ -101,10 +101,11 @@ async function generate(hand: AgentHand, spaceId: string, proposal: CanvasPropos
  * @param spaceId - The canvas.
  * @param posted - The proposal, as the server checked it.
  * @param runs - Whether to generate.
+ * @param signal - Raised once the call is given up; nothing is placed or generated from then on.
  * @returns What became of it.
  * @throws {ToolRefusal} When nothing was put there; its message says why.
  */
-export async function landOnCanvas(hand: AgentHand, spaceId: string, posted: CanvasProposal, runs: boolean): Promise<CanvasLanding> {
+export async function landOnCanvas(hand: AgentHand, spaceId: string, posted: CanvasProposal, runs: boolean, signal: AbortSignal): Promise<CanvasLanding> {
   const { conversationId, userId, projectId, queryClient, hold } = hand;
   const name = docName.canvasSpace(projectId, spaceId);
   const [held, catalog, keyPlan, proposal] = await Promise.all([
@@ -127,6 +128,7 @@ export async function landOnCanvas(hand: AgentHand, spaceId: string, posted: Can
   // The voices are fetched first, so the check and the write run in one tick on the ones now cached.
   await withFirstVoices(queryClient, conflictsNow);
   const nodeIds = await asAgentStep(conversationId, held, () => {
+    signal.throwIfAborted();
     const firstVoiceOf = cachedFirstVoiceOf(queryClient);
     refuseConflicts(conflictsNow(firstVoiceOf));
     if (runs && landingRefusedHere(proposal, { projectId, spaceId, catalog, keyPlan, firstVoiceOf }, new Map())) {
@@ -139,6 +141,7 @@ export async function landOnCanvas(hand: AgentHand, spaceId: string, posted: Can
     return placed.nodeIds;
   });
   await hold.saved(held);
+  signal.throwIfAborted();
   const notRunning = runs ? await generate(hand, spaceId, proposal, nodeIds, catalog, keyPlan) : undefined;
   return { nodeIds, ...(notRunning === undefined ? {} : { notRunning }) };
 }
