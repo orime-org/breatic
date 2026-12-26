@@ -114,11 +114,54 @@ const SOURCE = ["-protocol_whitelist", "file"];
  */
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
 
-// The YUV formats an encoding chain takes its frames in, without and with alpha: 4:2:0 to 4:4:4 at 8 to 12 bits, so a
-// frame's depth and chroma reach the chain's first filter, and an RGB or full-range J frame is converted here, where the
-// matrix and range are named.
+// The YUV formats an opaque encoding chain takes its frames in: 4:2:0 to 4:4:4 at 8 to 12 bits, so a frame's depth and
+// chroma reach the chain's first filter, and an RGB or full-range J frame is converted here, where the matrix and range
+// are named.
 const YUV = "yuv420p|yuv422p|yuv444p|yuv420p10le|yuv422p10le|yuv444p10le|yuv420p12le|yuv422p12le|yuv444p12le";
-const YUVA = "yuva420p|yuva422p|yuva444p|yuva420p10le|yuva422p10le|yuva444p10le|yuva422p12le|yuva444p12le";
+
+// A transparent chain's frames in 4:4:4, a coarser source's chroma repeated, so `halved` reads it back as it was.
+const YUVA = "scale=flags=neighbor,format=yuva444p";
+
+// Back to 8 bits by rounding: FFmpeg's default dither puts some values 3 codes off.
+const ROUNDED = "scale=sws_dither=none,format=";
+
+/**
+ * A filter that reads a pixel's neighbours, run on a transparent picture so that each weighs as much as it is opaque, as
+ * the adjust's preview does: whatever colour the transparent ones hold stays out of the edge (inner#1615). The range is
+ * full for the weighing, since `premultiply` clips the codes under 16 of a limited one.
+ * @param filter - The filter; it takes 4:4:4 at 16 bits, premultiplied.
+ * @returns The filters, from and to 8-bit 4:4:4.
+ */
+function weighed(filter: string): string {
+  return `format=yuva444p16le,setparams=range=pc,premultiply=inplace=1,${filter},unpremultiply=inplace=1,setparams=range=tv,${ROUNDED}yuva444p`;
+}
+
+/**
+ * The step to the 4:2:0 frame a WebM holds, each halved chroma value weighed by the opacity of the four pixels it stands
+ * for, with an optional blur of the whole layer, its alpha included, on the way: the luma at the frame's size and the
+ * chroma at half of it, as an opaque frame's are. Primaries and transfer do not come through `mergeplanes`.
+ * @param blur - The `gblur` filter, null for none.
+ * @returns The filter graph, one input and one output.
+ */
+function halved(blur: string | null = null): string {
+  const soft = blur === null ? "" : `,${blur}`;
+  return `${YUVA},split[near][far];[near]${blur === null ? "null" : weighed(blur)}[luma];[far]${weighed(`scale=iw/2:ih/2:flags=area${soft}`)}[chroma];` +
+    "[luma][chroma]mergeplanes=0x00111203:yuva420p";
+}
+
+/**
+ * The source's primaries and transfer tags, put back after `halved`.
+ * @param source - The source's probe.
+ * @returns The filter text, starting with a comma, empty when the source names neither.
+ */
+function retagged(source: ProbeReport): string {
+  const video = realVideoStream(source);
+  const tags = [
+    ...(ZSCALE_PRIMARIES.has(video?.colorPrimaries ?? "") ? [`color_primaries=${video!.colorPrimaries!}`] : []),
+    ...(ZSCALE_TRANSFERS.has(video?.colorTransfer ?? "") ? [`color_trc=${video!.colorTransfer!}`] : []),
+  ];
+  return tags.length === 0 ? "" : `,setparams=${tags.join(":")}`;
+}
 
 /**
  * The matrix the node plays the source with (`resolveVideoColorMatrix`): its tag, or the one its height stands for.
@@ -135,7 +178,7 @@ function matrixOf(source: ProbeReport): string {
  * The step a chain that encodes the picture anew takes before any filter that reads its colours: even sides, and the
  * source's own matrix at limited range, in YUV and tagged. Left to FFmpeg's conversions inside the chain and at the
  * encoder, an RGB or untagged source is written with a matrix the output does not name, and a full-range one reads twice
- * as bright (inner#1615).
+ * as bright (inner#1615). A transparent picture leaves it as the 4:2:0 frame its WebM holds.
  * @param source - The source's probe.
  * @param out - A transparent run's output, null for an opaque one.
  * @returns The filter text.
@@ -144,8 +187,12 @@ function pinned(source: ProbeReport, out: TransparentOut): string {
   const tag = matrixOf(source);
   // The one matrix the scale filter names another way.
   const matrix = tag === "bt2020nc" ? "bt2020" : tag;
-  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv,` +
-    `format=${out === null ? YUV : YUVA},setsar=1,setparams=colorspace=${tag}:range=tv`;
+  const colours = `in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv`;
+  const tagged = `setsar=1,setparams=colorspace=${tag}:range=tv`;
+  if (out === null) return `scale=trunc(iw/2)*2:trunc(ih/2)*2:${colours},format=${YUV},${tagged}`;
+  const { width, height } = pickMediaMetadata(source);
+  const evened = [width, height].some((side) => side === null || side % 2 === 1) ? `,${weighed("scale=trunc(iw/2)*2:trunc(ih/2)*2")}` : "";
+  return `scale=flags=neighbor:${colours},format=yuva444p,${tagged}${evened},${halved()}${retagged(source)}`;
 }
 
 /**
@@ -234,6 +281,9 @@ function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string
   );
 }
 
+/** What a picture toned down to BT.709 is tagged with. */
+const SDR_TAGS = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
+
 /**
  * The picture an adjust works on. An HDR source is first tone mapped to BT.709 as the presentation's edit file is
  * (`editPicture` in `container/edit-command.ts`), the picture the node plays and the sliders preview (inner#1615); any
@@ -247,43 +297,45 @@ function adjustPicture(source: ProbeReport, out: TransparentOut): string {
   if (!isHdrTransfer(video?.colorTransfer)) return pinned(source, out);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
   return `${EVEN},zscale=min=${matrixOf(source)}:tin=${video!.colorTransfer!}:pin=${pin}:t=linear:npl=100:p=bt709,format=${out === null ? "gbrpf32le" : "gbrapf32le"},` +
-    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : "yuva444p10le"},` +
-    "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
+    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : `yuva444p10le,${halved()}`},${SDR_TAGS}`;
 }
 
 /**
- * A blur of a transparent picture that weighs each pixel as much as it is opaque, as the preview's does, so whatever
- * colour the transparent ones hold stays out of the edge (inner#1615).
- * @param blur - The `gblur` filter.
- * @returns The filters.
+ * One `unsharp` of a transparent picture: the blur it sharpens against is taken with every pixel weighed as much as it is
+ * opaque, then the picture moves away from it by the same amount (inner#1615). `unsharp` at -1 is its own blur; the alpha
+ * is blurred beside the picture, since its own alpha options crash FFmpeg 8.0.1.
+ * @param filter - The `unsharp` filter.
+ * @param at - Its place among the chain's sharpens, which names its links.
+ * @returns The filter graph, one input and one output.
  */
-function weighted(blur: string): string {
-  return `premultiply=inplace=1,${blur},unpremultiply=inplace=1`;
+function sharpened(filter: string, at: number): string {
+  const [side, , amount] = filter.slice("unsharp=".length).split(":");
+  const soft = `unsharp=${side}:${side}:-1:${side}:${side}:0`;
+  return `format=yuva420p16le,split=3[own${at}][near${at}][layer${at}];` +
+    `[near${at}]setparams=range=pc,premultiply=inplace=1,format=yuv420p16le,${soft}[sum${at}];[layer${at}]alphaextract,${soft}[weight${at}];` +
+    `[sum${at}][weight${at}]unpremultiply,setparams=range=tv,format=yuva420p16le[soft${at}];` +
+    `[own${at}][soft${at}]mix=inputs=2:weights='${(1 + Number(amount)).toFixed(4)} -${amount}':scale=1:planes=1,${ROUNDED}yuva420p`;
 }
 
 /**
- * An adjust chain that keeps the alpha (inner#2261). The blur softens the whole layer, its alpha included, the chroma at
- * the 4:2:0 frame's half size as an opaque frame's is. After it the filters work on the picture alone, since some of them
- * drop the alpha plane (vignette) or add noise to it (noise), and the alpha is merged back at the end. A sharpen reads
- * its neighbours' luma, so the fully transparent pixels first take the colour of the opaque ones beside them.
- * @param chain - The adjust's filter chain.
+ * An adjust chain that keeps the alpha (inner#2261): the filters that read a pixel's neighbours weigh each as much as it
+ * is opaque, the noise leaves the alpha alone, the vignette, which would drop it, works beside it, and a chain that mixes
+ * channels stays in RGB from there, as an opaque one does, then halves the chroma anew.
+ * @param chain - The adjust's filter chain (`buildAdjustVideoFilter`), on the 4:2:0 frame `halved` leaves.
  * @returns The filter graph, one input and one output.
  */
 function alphaKept(chain: string): string {
-  const filters = chain.split(",");
-  const from = filters.findIndex((filter) => !/^(?:eq|hue)=/u.test(filter));
-  const rest = from < 0 ? [] : filters.slice(from);
-  const blur = rest[0]?.startsWith("gblur=") === true ? rest.shift()! : null;
-  const steps = filters.slice(0, from < 0 ? undefined : from);
-  if (blur !== null) {
-    steps.push(`split[near][far];[near]format=yuva444p16le,${weighted(blur)}[luma];[far]scale=iw/2:ih/2,format=yuva444p16le,${weighted(blur)}[chroma];` +
-      "[luma][chroma]mergeplanes=0x00111203:yuva420p16le,format=yuva420p");
+  const steps: string[] = [];
+  for (const filter of chain.split(",")) {
+    if (filter.startsWith("gblur=")) steps.push(halved(filter));
+    else if (filter.startsWith("noise=")) steps.push(filter.replace(/alls=(\d+):allf=(.+)/u, "c0s=$1:c0f=$2:c1s=$1:c1f=$2:c2s=$1:c2f=$2"));
+    else if (filter.startsWith("unsharp=")) steps.push(sharpened(filter, steps.length));
+    else if (filter.startsWith("colorchannelmixer=")) steps.push("scale=flags=neighbor,format=gbrap", filter);
+    else if (filter.startsWith("vignette=")) steps.push(`split[colour][layer];[layer]alphaextract[alpha];[colour]${filter}[graded];[graded][alpha]alphamerge`);
+    else steps.push(filter);
   }
-  const graded = rest.some((filter) => filter.startsWith("unsharp="))
-    ? ["format=yuva420p,split=3[own][wide][clear]", `[wide]format=yuva444p16le,${weighted("gblur=sigma=1.2")},format=yuva420p[beside]`,
-      "[clear]shuffleplanes=3:1:2:3,lut=c0='if(val,0,255)'[hole]", `[own][beside][hole]maskedmerge=planes=1,${rest.join(",")}`].join(";")
-    : rest.join(",") || "null";
-  return `${steps.join(",")},split[colour][layer];[layer]alphaextract[alpha];[colour]${graded}[graded];[graded][alpha]alphamerge`;
+  if (chain.includes("colorchannelmixer=")) steps.push(halved());
+  return steps.join(",");
 }
 
 /**
@@ -487,18 +539,20 @@ export function opRuns(
     }
     case "adjust": {
       const chain = buildAdjustVideoFilter(parseAdjustValue(params.value));
-      return [[...head, "-vf", shown(source, `${adjustPicture(source, out)},${out === null ? chain : alphaKept(chain)}`), ...videoEncode(out), ...audioOut(source, out), ...tail]];
+      const tags = isHdrTransfer(realVideoStream(source)?.colorTransfer) ? `,${SDR_TAGS}` : retagged(source);
+      return [[...head, "-vf", shown(source, `${adjustPicture(source, out)},${out === null ? chain : `${alphaKept(chain)}${tags}`}`), ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "audio_denoise":
       return [[...head, ...videoOut(source, out), "-af", denoiseFilter(numberOf(params, "intensity")), ...soundEncode(out), ...tail]];
     case "stabilize": {
       const transforms = `${workDir}/transforms.trf`;
+      const moved = `vidstabtransform=smoothing=${numberOf(params, "smoothing")}:input=${transforms}`;
       return [
         [...head, "-vf", shown(source, `${pinned(source, out)},vidstabdetect=shakiness=${numberOf(params, "shakiness")}:result=${transforms}`), "-f", "null", "-"],
         [
           ...head,
           "-vf",
-          shown(source, `${pinned(source, out)},vidstabtransform=smoothing=${numberOf(params, "smoothing")}:input=${transforms}`),
+          shown(source, `${pinned(source, out)},${out === null ? moved : `${YUVA},setparams=range=pc,premultiply=inplace=1,${moved},unpremultiply=inplace=1,setparams=range=tv,${halved()}${retagged(source)}`}`),
           ...videoEncode(out),
           ...audioOut(source, out),
           ...tail,
@@ -908,7 +962,8 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
   const crossfade = numberOf(params, "crossfade");
   const out = transparentOf(params);
   // A transparent join pads with transparency and gives an opaque clip a full alpha (inner#2261).
-  const [padColour, pixels] = out === null ? ["", "yuv420p"] : [":color=black@0", "yuva420p"];
+  const fit = `scale=${w}:${h}:force_original_aspect_ratio=decrease`;
+  const placed = `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
   const graph: string[] = [];
   clips.forEach((clip, i) => {
     const length = seconds(lengthOf(clip.probe));
@@ -916,8 +971,8 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     // the same length its sound is padded or cut to below, so the crossfade
     // offsets read off that length meet both streams where they end.
     graph.push(
-      `[${i}:v:0]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2${padColour},` +
-        `setsar=1,fps=${fps},format=${pixels},setpts=PTS-STARTPTS,` +
+      `[${i}:v:0]${out === null ? `${fit},${placed}` : `scale=flags=neighbor:out_range=tv,format=yuva444p,${weighed(fit)},${placed}:color=black@0,${halved()}${retagged(clip.probe)}`},` +
+        `setsar=1,fps=${fps},format=${out === null ? "yuv420p" : "yuva420p"},setpts=PTS-STARTPTS,` +
         `tpad=stop_mode=clone:stop_duration=${length},trim=duration=${length}[v${i}]`,
     );
     const sounded = clip.probe.streams.some((stream) => stream.codecType === "audio");
