@@ -11,7 +11,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { newId, readRecordOf, t, type CanvasProposal, type DocumentProposal } from '@breatic/shared';
+import { documentBodyFragment, newId, readRecordOf, t, type CanvasProposal, type DocumentProposal } from '@breatic/shared';
 
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
   const actual = (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal<typeof import('@web/data/yjs/collab-socket')>());
@@ -385,6 +385,113 @@ describe('undo_last_step', () => {
     expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
     expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
     expect(nodesNow()).toEqual([]);
+  });
+
+  /** Join a document as a collaborator, whose changes arrive as they are made. */
+  function joinAs(name: string): Y.Doc {
+    const doc = getDoc(name);
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    doc.on('update', (update, origin) => { if (origin !== 'peer') Y.applyUpdate(peer, update, 'main'); });
+    peer.on('update', (update, origin) => { if (origin !== 'main') Y.applyUpdate(doc, update, 'peer'); });
+    return peer;
+  }
+
+  /** A field of a node's data, as the collaborator has it. */
+  const dataOf = (peer: Y.Doc, id: string): Y.Map<unknown> => peer.getMap<Y.Map<Y.Map<unknown>>>('nodesMap').get(id)!.get('data')!;
+
+  /** Name a node, as an Agent. */
+  const rename = (deps: PageToolDeps, id: string, name: string): ReturnType<typeof callAgentTool> => call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, name }] });
+
+  /** The document's first block. */
+  const firstBlock = (): { id: string; type: string } => peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.document[0]!;
+
+  /** Have the server pass a rewrite of the document's first block, and call the tool. */
+  async function rewrite(deps: PageToolDeps, body: string): Promise<void> {
+    const block = firstBlock();
+    callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'rewrite', blockId: block.id, body, title: 'Scene', heading: '', original: 'Zero words.', blockType: block.type, lossy: false } });
+    expect((await call(deps, 'propose_document_edit', { space_id: DOCUMENT })).error).toBeUndefined();
+  }
+
+  /** Where the refusal of a step somebody has changed since names what they changed. */
+  const changedSince = (id: string): unknown => ({ text: expect.stringMatching(new RegExp(`${id}.*nothing changed`)) as string, error: true });
+
+  it.each(['## Alpha words.', '- Alpha words.', 'Alpha words.'])('leaves a block rewritten as "%s" once somebody wrote in it, and says so', async (body) => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Zero words.\n\nTail.');
+    await rewrite(one, body);
+    await insert(other, 'Elsewhere.');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('Zero words.Tail.Elsewhere.');
+
+    await rewrite(one, body);
+    const peer = joinAs(docName.documentSpace(PID, DOCUMENT));
+    const texts = [...documentBodyFragment(peer).createTreeWalker((node) => node instanceof Y.XmlText)] as unknown as Y.XmlText[];
+    texts.find((text) => text.toString().includes('Alpha'))!.insert(5, ' USER');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(firstBlock().id));
+    expect(words()).toBe('Alpha USER words.Tail.Elsewhere.');
+    expect(documentBodyFragment(peer).toString()).toBe(documentBodyFragment(getDoc(docName.documentSpace(PID, DOCUMENT))).toString());
+  });
+
+  it('leaves a block it wrote once somebody wrote in it', async () => {
+    const deps = agent();
+    await insert(deps, 'Zero words.');
+    const texts = [...documentBodyFragment(joinAs(docName.documentSpace(PID, DOCUMENT))).createTreeWalker((node) => node instanceof Y.XmlText)] as unknown as Y.XmlText[];
+    texts.find((text) => text.toString().includes('Zero'))!.insert(4, ' USER');
+    expect((await call(deps, 'undo_last_step', {})).error).toBe(true);
+    expect(words()).toBe('Zero USER words.');
+  });
+
+  it('never writes an older value over what somebody set in between', async () => {
+    const [one, other] = [agent(), agent()];
+    const id = seed();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await rename(one, id, 'A1');
+    dataOf(peer, id).set('name', 'USER');
+    await rename(one, id, 'A2');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe('USER');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()[0]!.name).toBe('USER');
+
+    await rename(one, id, 'A3');
+    await rename(other, id, 'B1');
+    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
+    expect(nodesNow()[0]!.name).toBe('B1');
+    // A field somebody emptied is changed as well.
+    await rename(one, id, 'A4');
+    dataOf(peer, id).delete('name');
+    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
+    expect(nodesNow()[0]!.name).toBeUndefined();
+  });
+
+  it('takes back a change whatever somebody changed elsewhere on the same node', async () => {
+    const deps = agent();
+    const id = seed();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await rename(deps, id, 'A1');
+    dataOf(peer, id).set('content', 'https://cdn/new.png');
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe('Hero');
+    expect(dataOf(peer, id).get('content')).toBe('https://cdn/new.png');
+  });
+
+  it('takes back a node it placed that was generated on or moved since, and leaves one somebody worked on', async () => {
+    const deps = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(deps, [added]);
+    const made = nodesNow()[0]!.id;
+    dataOf(peer, made).set('content', 'https://cdn/r.png');
+    dataOf(peer, made).set('taskCounts', { done: 1 });
+    peer.getMap<Y.Map<unknown>>('nodesMap').get(made)!.set('position', { x: 9, y: 9 });
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+
+    await propose(deps, [added]);
+    const again = nodesNow()[0]!.id;
+    dataOf(peer, again).set('name', 'My sky');
+    expect(await call(deps, 'undo_last_step', {})).toEqual(changedSince(again));
+    expect(nodesNow().map((node) => node.name)).toEqual(['My sky']);
   });
 
   it('changes nothing once the user stopped the run', async () => {

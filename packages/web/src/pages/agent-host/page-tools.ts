@@ -318,7 +318,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
 
   undo_last_step: pageTool(
     'Take back the last thing you changed on a canvas or in a document: what you placed, changed, moved, renamed or removed, removed nodes included. ' +
-      'Call it again for the one before. A generation that has started goes on, and replies to annotations and new Spaces are not taken back.',
+      'It takes back nothing where somebody has changed the same place since, and says which. Call it again for the one before. A generation that has started goes on, and replies to annotations and new Spaces are not taken back.',
     z.object({}).strict(),
     async (deps, _input, signal) => {
       const name = await undoAgentStep(deps.conversationId, deps.hold, signal);
