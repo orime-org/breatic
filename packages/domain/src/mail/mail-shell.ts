@@ -303,7 +303,7 @@ function layoutSource(withAction: boolean, keepWords: boolean, dir: "ltr" | "rtl
         ${footerRow(social, 12, "24px")}
         ${footerRow("%%LEGAL%%", 12, "24px")}
         ${footerRow("%%NOTICE%%", 16)}
-        ${footerRow(`© %%YEAR%% ${COMPANY}`, 4)}
+        ${footerRow(`<span dir="ltr">© %%YEAR%% ${COMPANY}</span>`, 4)}
       </mj-column>
     </mj-section>
   </mj-body>

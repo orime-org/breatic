@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Tu membresía {tier} de Breatic se renueva automáticamente en {days, plural, one {# día} many {# de días} other {# días}}",
         "lead": "Tu membresía <b>{tier}</b> se renueva automáticamente el {date}. Cobraremos <b>{amount}</b>, impuestos incluidos, en tu método de pago guardado.",
-        "every_month": "La membresía se renueva cada mes hasta que la canceles.",
-        "every_year": "La membresía se renueva cada año hasta que la canceles.",
+        "every_month": " La membresía se renueva cada mes hasta que la canceles.",
+        "every_year": " La membresía se renueva cada año hasta que la canceles.",
         "cancel": "Si no quieres continuar, cancélala antes de esa fecha en la página de membresía. La conservas hasta que termine el periodo actual y no se te vuelve a cobrar.",
         "action": "Administrar membresía"
       }

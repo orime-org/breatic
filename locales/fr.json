@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Votre abonnement Breatic {tier} se renouvelle automatiquement dans {days, plural, one {# jour} many {# de jours} other {# jours}}",
         "lead": "Votre abonnement <b>{tier}</b> se renouvelle automatiquement le {date}. Nous débiterons <b>{amount}</b>, taxes comprises, sur votre moyen de paiement enregistré.",
-        "every_month": "L’abonnement se renouvelle chaque mois jusqu’à ce que vous l’annuliez.",
-        "every_year": "L’abonnement se renouvelle chaque année jusqu’à ce que vous l’annuliez.",
+        "every_month": " L’abonnement se renouvelle chaque mois jusqu’à ce que vous l’annuliez.",
+        "every_year": " L’abonnement se renouvelle chaque année jusqu’à ce que vous l’annuliez.",
         "cancel": "Si vous ne souhaitez pas continuer, annulez-le avant cette date sur la page Abonnement. Vous le conservez jusqu’à la fin de la période en cours et vous n’êtes plus débité.",
         "action": "Gérer l’abonnement"
       }

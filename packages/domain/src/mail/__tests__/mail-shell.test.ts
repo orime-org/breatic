@@ -135,6 +135,11 @@ describe("the direction a mail is laid out in", () => {
     expect(directions).toEqual(["ltr", "rtl", "ltr"]);
   });
 
+  it("keeps the company line in its own order in Arabic", async () => {
+    const { html } = await renderMail("ar", { to: "to@example.test", subject: { key: "server.mail.footer" }, body: [] });
+    expect(html).toMatch(/<span dir="ltr">© \d{4} Orime, Inc\.<\/span>/);
+  });
+
   // MJML writes `direction:ltr` and `text-align:left` inline on the sections
   // and texts it compiles, and either one wins over the page's `dir`.
   it.each([

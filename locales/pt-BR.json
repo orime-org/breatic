@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Sua assinatura {tier} do Breatic será renovada automaticamente em {days, plural, one {# dia} many {# de dias} other {# dias}}",
         "lead": "Sua assinatura <b>{tier}</b> será renovada automaticamente em {date}. Vamos cobrar <b>{amount}</b>, com impostos incluídos, na forma de pagamento salva.",
-        "every_month": "A assinatura é renovada todo mês até você cancelar.",
-        "every_year": "A assinatura é renovada todo ano até você cancelar.",
+        "every_month": " A assinatura é renovada todo mês até você cancelar.",
+        "every_year": " A assinatura é renovada todo ano até você cancelar.",
         "cancel": "Se não quiser continuar, cancele antes disso na página da assinatura. Você continua com ela até o fim do período atual e não é cobrado de novo.",
         "action": "Gerenciar assinatura"
       }

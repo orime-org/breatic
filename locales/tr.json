@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Breatic {tier} üyeliğiniz {days} gün içinde otomatik olarak yenilenecek",
         "lead": "<b>{tier}</b> üyeliğinizin otomatik yenilenme tarihi: {date}. Kayıtlı ödeme yönteminizden vergi dahil <b>{amount}</b> tahsil edeceğiz.",
-        "every_month": "Üyelik, siz iptal edene kadar her ay yenilenir.",
-        "every_year": "Üyelik, siz iptal edene kadar her yıl yenilenir.",
+        "every_month": " Üyelik, siz iptal edene kadar her ay yenilenir.",
+        "every_year": " Üyelik, siz iptal edene kadar her yıl yenilenir.",
         "cancel": "Devam etmek istemiyorsanız bu tarihten önce üyelik sayfasından iptal edin. Üyeliğiniz geçerli dönemin sonuna kadar sürer ve sizden bir daha ücret alınmaz.",
         "action": "Üyeliği yönet"
       }

@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Deine {tier}-Mitgliedschaft bei Breatic verlängert sich in {days, plural, one {# Tag} other {# Tagen}} automatisch",
         "lead": "Deine <b>{tier}</b>-Mitgliedschaft verlängert sich am {date} automatisch. Wir buchen <b>{amount}</b> inklusive Steuern über deine gespeicherte Zahlungsmethode ab.",
-        "every_month": "Die Mitgliedschaft verlängert sich jeden Monat, bis du sie kündigst.",
-        "every_year": "Die Mitgliedschaft verlängert sich jedes Jahr, bis du sie kündigst.",
+        "every_month": " Die Mitgliedschaft verlängert sich jeden Monat, bis du sie kündigst.",
+        "every_year": " Die Mitgliedschaft verlängert sich jedes Jahr, bis du sie kündigst.",
         "cancel": "Wenn du nicht weitermachen möchtest, kündige vorher auf der Seite „Mitgliedschaft“. Du behältst sie bis zum Ende des aktuellen Zeitraums, und es wird nicht erneut abgebucht.",
         "action": "Mitgliedschaft verwalten"
       }

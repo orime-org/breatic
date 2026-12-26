@@ -242,8 +242,8 @@
       "membership_renewing": {
         "subject": "Your Breatic {tier} membership renews automatically in {days, plural, one {# day} other {# days}}",
         "lead": "Your <b>{tier}</b> membership renews automatically on {date}. We will charge <b>{amount}</b>, including tax, to your saved payment method.",
-        "every_month": "The membership renews every month until you cancel.",
-        "every_year": "The membership renews every year until you cancel.",
+        "every_month": " The membership renews every month until you cancel.",
+        "every_year": " The membership renews every year until you cancel.",
         "cancel": "If you do not want to continue, cancel on the membership page before then. You keep it until the current period ends and are not charged again.",
         "action": "Manage membership"
       }
