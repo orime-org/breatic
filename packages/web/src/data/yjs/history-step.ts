@@ -138,7 +138,6 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
     const copyManager = new Y.UndoManager(scope, {
       deleteFilter: manager.deleteFilter,
       ignoreRemoteMapChanges: manager.ignoreRemoteMapChanges,
-      keepRestoredRemoteChanges: manager.keepRestoredRemoteChanges,
       afterStep: manager.afterStep,
       captureTimeout: 0,
     });

@@ -611,7 +611,7 @@ describe('scene collaboration invariants with real Yjs replicas', () => {
     sequence.undo(); merge(c, d);
     for (const doc of [c, d]) expect(readSceneDocument(doc).objects[0]?.name).toBe('r1');
     sequence.undo(); merge(c, d);
-    for (const doc of [c, d]) expect(readSceneDocument(doc).objects[0]?.name).toBe('r0');
+    for (const doc of [c, d]) expect(readSceneDocument(doc).objects[0]?.name).toBe('r1');
     sequence.destroy();
   });
 

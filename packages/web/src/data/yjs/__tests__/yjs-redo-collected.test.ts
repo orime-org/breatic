@@ -9,9 +9,9 @@
  * fields neither has. `patches/yjs@13.6.33.patch` applies the two checks of yjs/yjs#818 to the parent chain, so the item
  * is skipped the way a remote conflict already is. Each case below threw before the patch, at the place its title names.
  *
- * The patch also adds `keepRestoredRemoteChanges` (inner#2487), which keeps a peer's value a conflict once an undo brought
- * it back: yjs passes over it for having been restored, and the undo after that writes an older value over it. And an
- * undo of words that came back joined with a peer's words behind them no longer takes those along.
+ * The patch also keeps a peer's value a conflict once an undo brought it back (inner#2487): yjs passes over it for having
+ * been restored, and the undo after that writes an older value over it. And an undo of words that came back joined with a
+ * peer's words behind them no longer takes those along.
  */
 
 import fc from 'fast-check';
@@ -134,7 +134,7 @@ describe('undo over a peer\'s value (inner#2487)', () => {
         Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
       };
       sync();
-      const manager = new Y.UndoManager(map, { trackedOrigins: new Set(['local']), captureTimeout: 0, keepRestoredRemoteChanges: true });
+      const manager = new Y.UndoManager(map, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
       steps.forEach((step, at) => {
         const before = map.get('name');
         if (step === 'own') doc.transact(() => { map.set('name', `own ${at}`); }, 'local');

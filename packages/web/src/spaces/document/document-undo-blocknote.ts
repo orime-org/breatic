@@ -279,7 +279,6 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
     () =>
       new BodyUndoManager(documentBodyFragment(doc), {
         trackedOrigins: new Set([ySyncPluginKey]),
-        keepRestoredRemoteChanges: true,
         // The marker answers for a ProseMirror dispatch, and the manager's
         // own write-back is not one — it carries the content an undo took
         // out, and asking a question about somebody else's dispatch keeps
