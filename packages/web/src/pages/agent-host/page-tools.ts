@@ -320,8 +320,8 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     'Take back the last thing you changed on a canvas or in a document: what you placed, changed, moved, renamed or removed, removed nodes included. ' +
       'Call it again for the one before. A generation that has started goes on, and replies to annotations and new Spaces are not taken back.',
     z.object({}).strict(),
-    async (deps) => {
-      const name = await undoAgentStep(deps.conversationId, deps.hold);
+    async (deps, _input, signal) => {
+      const name = await undoAgentStep(deps.conversationId, deps.hold, signal);
       const parsed = parseDocName(name);
       const spaceId = parsed === null || parsed.kind === 'meta' ? '' : parsed.spaceId;
       const reads = readsBy(deps.conversationId);

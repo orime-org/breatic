@@ -77,15 +77,17 @@ export async function asAgentStep<T>(conversationId: string, held: HeldDoc, writ
  * Take back the last thing an Agent changed.
  * @param conversationId - The Agent.
  * @param hold - The documents of its run.
+ * @param signal - Stops it before anything is changed.
  * @returns The document it was in.
- * @throws {ToolRefusal} When there is nothing to take back, something came after it, or the Space no longer has its history; no older step is taken back in its place.
+ * @throws {ToolRefusal} When there is nothing to take back, something came after it, nothing of it is left, or the Space no longer has its history; no older step is taken back in its place.
  */
-export async function undoAgentStep(conversationId: string, hold: SpaceHold): Promise<string> {
+export async function undoAgentStep(conversationId: string, hold: SpaceHold, signal: AbortSignal): Promise<string> {
   const step = steps.findLast((one) => one.conversationId === conversationId);
   if (step === undefined) {
     throw new ToolRefusal('There is nothing of yours to undo. Only changes to nodes, edges and document text made since the client was opened can be undone.');
   }
   const held = await hold.open(step.name);
+  signal.throwIfAborted();
   const history = historyOf(held);
   if (history?.undoStack.includes(step.item) !== true) {
     throw new ToolRefusal(`Your last change, in Space ${parseDocName(step.name)?.spaceId ?? ''}, can no longer be undone by itself, so nothing changed. Read that Space and change it back instead.`);
@@ -93,10 +95,21 @@ export async function undoAgentStep(conversationId: string, hold: SpaceHold): Pr
   if (history.undoStack.at(-1) !== step.item) {
     throw new ToolRefusal('Another Agent of this user has changed that Space since, so your step cannot be undone by itself. Change it back instead.');
   }
-  const undone = runHistoryStep(step.name, history, 'undo');
+  // yjs passes over a step nothing is left of and takes back the one before it, so it is given this one alone.
+  const older = history.undoStack.splice(0, history.undoStack.length - 1);
+  const taken = history.redoStack.length;
+  let undone;
+  try {
+    undone = runHistoryStep(step.name, history, 'undo');
+  } finally {
+    history.undoStack.unshift(...older);
+  }
   if (!undone.ok) throw new ToolRefusal('The Space has no room for what undoing would bring back, so nothing changed.');
   const at = steps.indexOf(step);
   steps.splice(at, 1);
+  if (history.redoStack.length === taken) {
+    throw new ToolRefusal(`What you last changed in Space ${parseDocName(step.name)?.spaceId ?? ''} has been removed or changed since, so nothing was left to undo and nothing changed. Undoing again takes back the change before it.`);
+  }
   try {
     await hold.saved(held);
   } catch (err) {

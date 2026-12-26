@@ -338,6 +338,32 @@ describe('undo_last_step', () => {
     expect(words()).toContain('A new scene.');
   });
 
+  it('takes back that step alone: of one whose content the user removed since nothing is left, and what lies before it stays', async () => {
+    const [one, other] = [agent(), agent()];
+    await propose(other, [{ ...added, name: 'Sea' } as Node]);
+    await propose(one, [added]);
+    // As a collaborator's change arrives, outside the history.
+    const doc = getDoc(docName.canvasSpace(PID, CANVAS));
+    const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+    doc.transact(() => { nodes.delete(nodesNow().find((node) => node.name === 'Sky')!.id); }, 'remote');
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing changed') as string, error: true });
+    expect(nodesNow().map((node) => node.name)).toEqual(['Sea']);
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('changes nothing once the user stopped the run', async () => {
+    const deps = agent();
+    await propose(deps, [added]);
+    const control = new AbortController();
+    const opening: PageToolDeps = { ...deps, hold: { ...hold, open: async (name) => { control.abort(); return hold.open(name); } } };
+    await call(opening, 'undo_last_step', {}, control.signal).catch(() => undefined);
+    expect(nodesNow()).toHaveLength(1);
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
   it('keeps a step whose undoing the Space turned away', async () => {
     const deps = agent();
     await insert(deps, 'A new scene.');

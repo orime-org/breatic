@@ -11,7 +11,7 @@ import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type * as Y from 'yjs';
 
 import { acquireDocProvider, releaseDocProvider } from '@web/data/yjs/collab-socket';
-import { getDoc } from '@web/data/yjs/manager';
+import { getDoc, hasDoc } from '@web/data/yjs/manager';
 import { waitForFirstSync, waitForWriteAccess } from '@web/data/yjs/wait-for-first-sync';
 import { waitForReceipt } from '@web/data/yjs/wait-for-receipt';
 
@@ -35,7 +35,7 @@ export interface SpaceHold {
    */
   open(name: string, writes?: boolean): Promise<HeldDoc>;
   /**
-   * Wait until what was written is saved.
+   * Wait until what was written is saved, or the run is over.
    * @throws {ToolRefusal} When it was turned away.
    */
   saved(held: HeldDoc): Promise<void>;
@@ -79,7 +79,9 @@ export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold 
       return one;
     },
     saved: async ({ name, doc }) => {
-      if ((await waitForReceipt(projectId, name, doc)) === 'gone') {
+      const receipt = await waitForReceipt(projectId, name, doc);
+      // One only let go with its run keeps what was written, which the next connection sends.
+      if (receipt === 'gone' && !(hasDoc(name) && getDoc(name) === doc)) {
         throw new ToolRefusal('That was turned away because the Space has no room for it, so nothing changed. Something in it has to be removed first.');
       }
     },

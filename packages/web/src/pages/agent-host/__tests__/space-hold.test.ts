@@ -15,7 +15,7 @@ import {
 import { addNode, getCanvasUndoManager, readNodes, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { readDocConnection, readDocProvider, workAsLocalAgent, _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
-import { docName, getDoc, hasDoc, _resetForTests } from '@web/data/yjs/manager';
+import { destroyDoc, docName, getDoc, hasDoc, _resetForTests } from '@web/data/yjs/manager';
 import { holdSpaces } from '@web/pages/agent-host/space-hold';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 
@@ -74,6 +74,31 @@ describe('holdSpaces', () => {
     const { id } = JSON.parse(request?.kind === 'stateless' ? request.payload : '{}') as { id: string };
     socket.receive(statelessFrame(CANVAS, JSON.stringify({ type: 'sync:confirmed', id, ok: true })));
     await saving;
+  });
+
+  it('takes a run that ends before collab answered for no refusal: the document keeps what was written', async () => {
+    const hold = holdSpaces('p1', 1000);
+    const opening = hold.open(CANVAS);
+    await handshake();
+    const held = await opening;
+    held.doc.getMap('nodesMap').set('n1', new Y.Map());
+    const saving = hold.saved(held);
+    hold.release();
+    await saving;
+    expect(getDoc(CANVAS)).toBe(held.doc);
+    expect(held.doc.getMap('nodesMap').has('n1')).toBe(true);
+  });
+
+  it('is turned away when the document was rebuilt without what was written', async () => {
+    const hold = holdSpaces('p1', 1000);
+    const opening = hold.open(CANVAS);
+    await handshake();
+    const held = await opening;
+    held.doc.getMap('nodesMap').set('n1', new Y.Map());
+    const saving = hold.saved(held);
+    destroyDoc(CANVAS);
+    hold.release();
+    await expect(saving).rejects.toThrow('no room');
   });
 
   it('waits for the role again while the connection is coming back, and calls nobody a viewer over it', async () => {
