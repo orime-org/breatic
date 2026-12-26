@@ -8,7 +8,7 @@
  * Agent reads could have it send any file of the user's away.
  */
 
-import { existsSync, lstatSync, readdirSync, readlinkSync, type Dirent } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, type Dirent } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { env } from "@desktop/main/local-agents/process.js";
@@ -37,19 +37,25 @@ function wayTo(path: string): string[] {
 }
 
 /**
- * The folders in the user's home that hold programs, by where the PATH finds
- * them and where the program itself lies, such as ~/.local for ~/.local/bin;
- * one that is no part of a tool's own folder, such as ~/Library/pnpm, counts
- * alone. Codex starts itself again inside its own limits by the path it was
- * started with, so it has to be able to read the whole way there.
- * @param home - The home folder.
- * @param command - The program itself, for one that has to be able to read its own folder.
+ * Where the PATH finds programs. The folders of Windows that WSL adds to it hold none for Linux.
  * @returns The folders.
  */
-function programFolders(home: string, command?: string): string[] {
-  const found = [...(env()["PATH"] ?? "").split(delimiter), ...(command && existsSync(command) ? wayTo(command) : [])]
-    .filter((dir) => dir !== home && under(dir, home))
-    .map((dir) => (dirname(dir) !== home && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
+function pathFolders(): string[] {
+  return (env()["PATH"] ?? "").split(delimiter).filter((dir) => !/^\/mnt\/[a-z]\//.test(dir));
+}
+
+/**
+ * The folders that hold programs among those that are closed otherwise, such
+ * as ~/.local for ~/.local/bin; one that is no part of a tool's own folder,
+ * such as ~/Library/pnpm, counts alone.
+ * @param roots - The folders closed otherwise.
+ * @param places - Where programs lie.
+ * @returns The folders.
+ */
+function programFolders(roots: readonly string[], places: readonly string[]): string[] {
+  const found = places
+    .filter((dir) => !roots.includes(dir) && roots.some((root) => under(dir, root)))
+    .map((dir) => (!roots.includes(dirname(dir)) && /^(s?bin|shims)$/.test(basename(dir)) ? dirname(dir) : dir));
   return [...new Set(found)].filter((dir) => existsSync(dir));
 }
 
@@ -101,17 +107,21 @@ function literally(path: string): string[] {
 
 /**
  * Which paths Codex's commands can write, read or not touch; whatever is not
- * named they can read.
+ * named they can read. Codex starts itself again inside these limits, so it
+ * has to be able to read the whole way to itself. All are real paths: a rule
+ * for a link holds nothing.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
- * @param command - Codex itself, as it is started.
+ * @param codex - The files Codex runs from.
  * @param platform - The system.
  * @returns The access by path.
  */
-export function codexPaths(project: string, home = homedir(), command?: string, platform: NodeJS.Platform = process.platform): Record<string, "write" | "read" | "deny"> {
-  const programs = programFolders(home, command);
-  const closed = [home, "/Volumes", "/media", "/run/media", "/mnt"]
-    .filter((dir) => existsSync(dir) && !under(dir, project))
+export function codexPaths(project: string, home = homedir(), codex: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, "write" | "read" | "deny"> {
+  const roots = [home, "/Volumes", "/media", "/run/media", "/mnt"].filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir));
+  const places = [...pathFolders(), ...codex.filter((file) => existsSync(file)).flatMap(wayTo)].filter((dir) => existsSync(dir));
+  const programs = programFolders(roots, places.map((dir) => realpathSync(dir)));
+  const closed = roots
+    .filter((dir) => !under(dir, project))
     .flatMap((dir) => {
       // On Linux nothing in a closed folder can be opened again, so none that holds a program is closed.
       const paths = beside(dir, platform === "linux" ? [project, ...programs] : [project]).filter((path) => !programs.includes(path));
@@ -128,12 +138,12 @@ export function codexPaths(project: string, home = homedir(), command?: string, 
  * The arguments that hold Codex to the Project's folder.
  * @param profile - The name of its permission profile, the build's.
  * @param project - The Project's folder.
- * @param command - Codex itself, as it is started.
+ * @param codex - The files Codex runs from.
  * @returns The arguments.
  */
-export function codexLimits(profile: string, project: string, command?: string): string[] {
+export function codexLimits(profile: string, project: string, codex: readonly string[] = []): string[] {
   // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can.
-  const paths = process.platform === "win32" ? {} : codexPaths(project, homedir(), command);
+  const paths = process.platform === "win32" ? {} : codexPaths(project, homedir(), codex);
   const table = Object.entries(paths).map(([path, access]) => `${JSON.stringify(path)}="${access}"`);
   return [
     `default_permissions="${profile}"`,
@@ -158,7 +168,7 @@ export function claudeLimits(platform: NodeJS.Platform = process.platform): stri
     // Without the packages the sandbox needs, Claude Code on Linux only warns and runs commands with no limits.
     ...(platform === "linux" ? { failIfUnavailable: true } : {}),
     network: { allowedDomains: ["*"] },
-    filesystem: { allowRead: programFolders(homedir()), allowWrite: [tmpdir()] },
+    filesystem: { allowRead: programFolders([homedir()], pathFolders()), allowWrite: [tmpdir()] },
   };
   return JSON.stringify({
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true, allow: ["Bash", "PowerShell", "WebSearch", "WebFetch"] },

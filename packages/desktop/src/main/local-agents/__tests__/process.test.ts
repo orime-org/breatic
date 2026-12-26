@@ -5,8 +5,9 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { realpathSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ended, env, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
+import { ended, env, filesRunning, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
 
 /**
  * A Node program that runs a script.
@@ -14,6 +15,14 @@ import { ended, env, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/
  * @returns The program.
  */
 const node = (script: string) => spawn(process.execPath, ["-e", script], { stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+
+it.runIf(process.platform === "linux")("tells the files a program runs from, also of one a script starts", async () => {
+  const child = spawn("/bin/sh", ["-c", `'${process.execPath}' -e 'console.log(1); setTimeout(() => {}, 5000)'; true`], { stdio: ["ignore", "pipe", "ignore"], ...GROUP });
+  await once(child.stdout, "data");
+  expect(filesRunning(child.pid!)).toEqual([expect.stringMatching(/sh$/) as string, realpathSync(process.execPath)]);
+  stopper(child)();
+  expect(filesRunning(2 ** 22 + 1)).toEqual([]);
+});
 
 describe.skipIf(process.platform === "win32")("stopping a program", () => {
   it("stops the programs it started, so that its output closes", async () => {

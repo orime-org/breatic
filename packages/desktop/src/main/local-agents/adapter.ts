@@ -16,6 +16,8 @@ export interface Launch {
   command: string;
   args: string[];
   env?: Record<string, string>;
+  /** Where the program itself lies, for one that has to start itself again inside its own limits. */
+  lies?: string[];
 }
 
 /** One turn of a local Agent. */

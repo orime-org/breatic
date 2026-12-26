@@ -9,7 +9,7 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { z } from "zod";
@@ -18,7 +18,8 @@ import { connect, needsSignIn, type AcpConnection } from "@desktop/main/local-ag
 import type { Launch } from "@desktop/main/local-agents/adapter.js";
 import { install, type Get, type Going } from "@desktop/main/local-agents/install.js";
 import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
-import { ended, env, GROUP, rpc, run, stopper } from "@desktop/main/local-agents/process.js";
+import { codexLimits } from "@desktop/main/local-agents/limits.js";
+import { ended, env, filesRunning, GROUP, rpc, run, stopper, type Rpc } from "@desktop/main/local-agents/process.js";
 import { readRegistry, REGISTRY_URL, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
 
 /** A step of getting a program ready. */
@@ -267,7 +268,8 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   const launch = async (id: string): Promise<Launch | null> => {
     if (!isMaker(id)) return launchOf(lastList()?.find((one) => one.id === id) ?? (await programOf(id)));
     const command = await makerOnPath(id);
-    return command ? { command, args: [] } : null;
+    if (!command) return null;
+    return { command, args: [], ...(id === "codex" && deps.platform === "linux" ? { lies: await askCodex(command, liesIn).catch(() => []) } : {}) };
   };
 
   /**
@@ -313,13 +315,13 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   };
 
   /**
-   * Whether Codex can work: it is signed in, or its own configuration points it
-   * at a provider with a key of the user's.
+   * Start Codex and ask it something.
    * @param command - Codex.
-   * @returns True when so.
-   * @throws {Error} when it does not say.
+   * @param ask - Asks it, once it answers.
+   * @returns What came of it.
+   * @throws {Error} when it does not answer.
    */
-  const codexReady = async (command: string): Promise<boolean> => {
+  const askCodex = async <T>(command: string, ask: (io: Rpc, pid: number) => T | Promise<T>): Promise<T> => {
     const child = spawn(command, ["app-server"], { cwd: homedir(), env: env(), stdio: ["pipe", "pipe", "pipe"], ...GROUP });
     const stop = stopper(child);
     const late = setTimeout(stop, LOOK_MS);
@@ -327,12 +329,43 @@ export function createPrograms(deps: ProgramsDeps): Programs {
       const io = rpc(child, { notification: () => undefined });
       await io.request("initialize", { clientInfo: deps.who, capabilities: null });
       io.notify("initialized");
-      const account = await io.request("account/read", {});
-      return account["account"] != null || account["requiresOpenaiAuth"] === false;
+      return await ask(io, child.pid!);
     } finally {
       clearTimeout(late);
       stop();
     }
+  };
+
+  /**
+   * The files Codex runs from, which only the running program tells however it was installed.
+   * @param _io - The connection to it.
+   * @param pid - Its process.
+   * @returns The files.
+   */
+  const liesIn = (_io: Rpc, pid: number): string[] => filesRunning(pid);
+
+  /**
+   * Whether Codex can work: it is signed in, or its own configuration points it
+   * at a provider with a key of the user's.
+   * @param io - The connection to it.
+   * @returns True when so.
+   * @throws {Error} when it does not say.
+   */
+  const codexReady = async (io: Rpc): Promise<boolean> => {
+    const account = await io.request("account/read", {});
+    return account["account"] != null || account["requiresOpenaiAuth"] === false;
+  };
+
+  /**
+   * Have Codex on Linux run a command within the limits of a run.
+   * @param command - Codex.
+   * @returns Whether it could, and what it said.
+   * @throws {Error} when Codex does not answer.
+   */
+  const trySandbox = async (command: string): Promise<{ ok: boolean; out: string }> => {
+    mkdirSync(home(".empty"), { recursive: true });
+    const cwd = realpathSync(home(".empty"));
+    return run(command, ["sandbox", ...codexLimits(deps.who.name, cwd, await askCodex(command, liesIn)), "--", "true"], { cwd });
   };
 
   /**
@@ -347,8 +380,8 @@ export function createPrograms(deps: ProgramsDeps): Programs {
     const packages = Object.keys(needs).filter((name) => !onPath(name)).map((name) => needs[name]!);
     if (packages.length > 0) return { state: "needs_packages", command: installs(packages) };
     if (!command) return null;
-    // It can be there and not be let work. Codex uses the system's, or its own where there is none.
-    const { ok, out } = id === "codex" ? await run(command, ["sandbox", "--", "true"]) : await run(onPath("bwrap")!, ["--ro-bind", "/", "/", "--unshare-user", "--unshare-net", "true"]);
+    // It can be there and not be let work. Codex uses the system's, or its own where there is none, and is tried with the limits of a run.
+    const { ok, out } = id === "codex" ? await trySandbox(command) : await run(onPath("bwrap")!, ["--ro-bind", "/", "/", "--unshare-user", "--unshare-net", "true"]);
     if (ok) return null;
     if (!BWRAP_STOPPED.test(out)) return { state: "failed", said: out.trim(), step: "install" };
     // What lets it work names the system's.
@@ -362,11 +395,11 @@ export function createPrograms(deps: ProgramsDeps): Programs {
    */
   const askMaker = async (id: Maker): Promise<DesktopProgramState> => {
     const command = await makerOnPath(id);
-    const lacks = await lacking(id, command);
-    if (lacks) return lacks;
-    if (!command) return { state: onPath(id) ? "outdated" : "missing" };
     try {
-      const signedIn = id === "codex" ? await codexReady(command) : /"loggedIn":\s*true/.test((await run(command, ["auth", "status"])).out);
+      const lacks = await lacking(id, command);
+      if (lacks) return lacks;
+      if (!command) return { state: onPath(id) ? "outdated" : "missing" };
+      const signedIn = id === "codex" ? await askCodex(command, codexReady) : /"loggedIn":\s*true/.test((await run(command, ["auth", "status"])).out);
       return signedIn ? { state: "ready" } : { state: "signed_out", methods: [] };
     } catch (error) {
       return { state: "failed", said: error instanceof Error ? error.message : String(error), step: "install" };

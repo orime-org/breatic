@@ -16,10 +16,10 @@ import type * as Processes from "@desktop/main/local-agents/process.js";
 import { createPrograms, makerInstaller, type Programs } from "@desktop/main/local-agents/programs.js";
 import { binOf, readRegistry } from "@desktop/main/local-agents/registry.js";
 
-const place = vi.hoisted(() => ({ bin: "" }));
+const place = vi.hoisted(() => ({ bin: "", running: [] as string[] }));
 vi.mock("@desktop/main/local-agents/process.js", async (original) => {
   const real = await original<typeof Processes>();
-  return { ...real, env: () => ({ ...process.env, PATH: place.bin }) };
+  return { ...real, env: () => ({ ...process.env, PATH: place.bin }), filesRunning: () => place.running };
 });
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-program.mjs");
@@ -307,6 +307,16 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
     expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: "sudo apt-get install -y bubblewrap" });
     onPath("bwrap", "");
     expect(await start("linux").state("codex")).toEqual({ state: "needs_packages", command: expect.stringContaining("/etc/apparmor.d/bwrap") });
+  });
+
+  it("Codex on Linux is started, and tried, with where it runs from open to it", async () => {
+    const lies = join(base, "apps", "codex");
+    place.running = [process.execPath, lies];
+    maker("codex", `if (process.argv[2] === "sandbox") { process.stderr.write(process.argv.slice(3).join(" ") + " in " + process.cwd()); process.exit(1); }
+      require("readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id) console.log(JSON.stringify({ id: m.id, result: {} })); });`);
+    expect(await start("linux").launch("codex")).toEqual({ command: join(place.bin, "codex"), args: [], lies: place.running });
+    // The settings say when it cannot work within them.
+    expect(await start("linux").state("codex")).toEqual({ state: "failed", said: expect.stringMatching(/permissions\..*filesystem=.* -- true in .*\.empty$/) as string, step: "install" });
   });
 
   it("say how to let the limits work where Ubuntu stops them, and what stops them otherwise", async () => {

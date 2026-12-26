@@ -9,6 +9,7 @@
 
 import { execFile, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { z } from "zod";
@@ -61,11 +62,12 @@ export function env(): NodeJS.ProcessEnv {
  * @param command - The command.
  * @param args - Its arguments.
  * @param options - What differs from the usual.
+ * @param options.cwd - The folder it runs in.
  * @param options.env - Its environment.
  * @param options.timeout - The longest it may take, in milliseconds.
  * @returns Whether it ended well, and what it printed.
  */
-export function run(command: string, args: string[], options: { env?: NodeJS.ProcessEnv; timeout?: number } = {}): Promise<{ ok: boolean; out: string }> {
+export function run(command: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number } = {}): Promise<{ ok: boolean; out: string }> {
   return new Promise((resolve) => {
     const child = execFile(command, args, { env: env(), timeout: RUN_MS, killSignal: "SIGKILL", ...options }, (error, stdout, stderr) => resolve({ ok: !error, out: `${stdout}${stderr}` }));
     child.stdin?.on("error", () => undefined).end();
@@ -103,6 +105,22 @@ export function stopper(child: ChildProcess): () => void {
       if (!["EPERM", "ESRCH"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
     }
   };
+}
+
+/**
+ * The files a program runs from on Linux: its own and those of all it started.
+ * A command may only be a script that starts the program, wherever that is.
+ * @param pid - The program's process.
+ * @returns The files, links followed.
+ */
+export function filesRunning(pid: number): string[] {
+  try {
+    const started = readdirSync(`/proc/${pid}/task`).flatMap((task) => readFileSync(`/proc/${pid}/task/${task}/children`, "utf8").split(" ").filter(Boolean));
+    return [readlinkSync(`/proc/${pid}/exe`), ...started.flatMap((child) => filesRunning(Number(child)))];
+  } catch {
+    // It ended meanwhile.
+    return [];
+  }
 }
 
 /**

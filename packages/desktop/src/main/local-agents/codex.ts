@@ -7,6 +7,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
@@ -85,15 +86,17 @@ function detailOf(cwd: string, item: Item): string {
  * @returns The turn going on.
  */
 export function runCodex(turn: Turn, on: TurnListener): Going {
+  // Its limits name real paths.
+  const cwd = realpathSync(turn.cwd);
   const args = [
     ...turn.launch.args,
     "app-server",
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, turn.cwd, turn.launch.command),
+    ...codexLimits(turn.name, cwd, turn.launch.lies ?? [turn.launch.command]),
   ];
-  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   const stop = stopper(child);
   const end = ending(on, stop);
   let threadId = "";
@@ -110,7 +113,7 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
     if (!tool || (item.type === "mcpToolCall" && item.server === turn.name)) return;
     // What it looks for on the web it says only once it has.
     if (!completed && item.type === "webSearch") return;
-    if (!completed || item.type === "webSearch") on.event({ kind: "tool", id: item.id, tool, detail: detailOf(turn.cwd, item) });
+    if (!completed || item.type === "webSearch") on.event({ kind: "tool", id: item.id, tool, detail: detailOf(cwd, item) });
     if (completed) on.event(toolEnd(item.id, item.aggregatedOutput ?? item.error?.message ?? "", item.status === "failed" || item.status === "declined"));
   };
 
@@ -143,7 +146,7 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
   void (async () => {
     await io.request("initialize", { clientInfo: { name: turn.name, title: turn.title, version: turn.version }, capabilities: null });
     io.notify("initialized");
-    const options = { cwd: turn.cwd, approvalPolicy: "never", developerInstructions: turn.instructions };
+    const options = { cwd, approvalPolicy: "never", developerInstructions: turn.instructions };
     const resumed = turn.session ? await io.request("thread/resume", { threadId: turn.session, ...options }).catch(() => null) : null;
     const thread = (resumed ?? (await io.request("thread/start", options)))["thread"] as { id: string };
     threadId = thread.id;
