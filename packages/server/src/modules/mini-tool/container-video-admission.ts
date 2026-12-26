@@ -6,7 +6,9 @@
  * selected presentation version presents with alpha; a transparent run writes WebM (ProRes MOV for HDR): one that encodes
  * its picture runs on the encoder class, estimated as planned tools are and refused past one job's share, and one that
  * copies a WebM source's picture keeps its op's class and precheck; a transparent HDR result is held to the
- * single-video cap; a source whose transparent playback was too large to pack is refused.
+ * single-video cap; a source whose transparent playback was too large to pack is refused. An adjust of an HDR source tone
+ * maps it first (inner#1615), so an opaque one runs on the HDR tool's class and precheck and a transparent one's estimate
+ * counts the tone map.
  */
 
 import { AppError, getStorageConfig, type MiniToolsConfig } from "@breatic/core";
@@ -33,7 +35,7 @@ export interface ContainerVideoInput {
 export interface ContainerVideoAdmission {
   format: ContainerVideoFormat;
   containerClass: string;
-  /** The estimated seconds of the job; zero when it is held to its precheck alone. */
+  /** The estimated seconds of the job; zero when it is held to its own op's precheck alone. */
   plannedSeconds: number;
   /**
    * The rate a transparent join or speed-up writes at most, frozen into the run: a join writes at its first clip's probed
@@ -45,6 +47,8 @@ export interface ContainerVideoAdmission {
 /** What the estimate reads of one input. */
 interface InputFacts {
   transparent: boolean;
+  /** Whether its source is HDR, which its presentation tone maps. */
+  hdr: boolean;
   /** Its length with the picture held to the sound's end, as a join writes it. */
   seconds: number;
   /** When its picture starts and ends, which the other tools read and write. */
@@ -74,7 +78,7 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
   const rates = config.encoding.encoder.decode_convert_pixels_per_second;
   if (input.ref !== undefined) {
     const version = await selectedToolInput(input.ref, { contentHash: input.asset.contentHash }, input.key, config);
-    return { transparent: presentsTransparent(version), ...originalVideoTiming(version.display, version.toolSource.videoFrames),
+    return { transparent: presentsTransparent(version), hdr: version.plan.color.toneMap !== "none", ...originalVideoTiming(version.display, version.toolSource.videoFrames),
       gridFps: version.display.fps.numerator / version.display.fps.denominator, width: version.display.width,
       height: version.display.height, decodeRate: rates[version.toolSource.sourceDecodeKey], measured: true };
   }
@@ -83,7 +87,7 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
     throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   }
   const { durationSeconds, width, height } = input.asset;
-  return { transparent: false, seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
+  return { transparent: false, hdr: false, seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
     fps: config.presentation.max_fps, gridFps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
 }
 
@@ -135,18 +139,20 @@ function even(side: number): number {
 
 /**
  * The seconds a transparent encode takes (design 4.4): its start, then for each input the frames it decodes at its own
- * pixels and decode rate, plus the frames written of it at the output's pixels and the encode rate. A join writes every clip
+ * pixels and decode rate, plus the frames written of it at the output's pixels and the encode rate; an adjust of an HDR source
+ * tone maps the frames it decodes too. A join writes every clip
  * at the first clip's even frame and own rate, its sound-led and held frames included; the other tools read and write only the
  * picture, a cut only its range of it; a crop writes its rect.
  * @param op - The operation.
  * @param params - Its validated params.
  * @param facts - The source, then a join's clips.
  * @param encodeRate - The output encoder's pixels a second.
- * @param startSeconds - A job's start seconds.
+ * @param encoder - The encoder's start seconds and tone map rate.
  * @returns The seconds.
  * @throws {never} Never.
  */
-function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: readonly InputFacts[], encodeRate: number, startSeconds: number): number {
+function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: readonly InputFacts[], encodeRate: number,
+  encoder: MiniToolsConfig["encoding"]["encoder"]): number {
   const [source] = facts as [InputFacts, ...InputFacts[]];
   const rect = op === "crop" ? params.rect as { w: number; h: number } | null : null;
   const output = rect === null ? even(source.width) * even(source.height) : even(rect.w) * even(rect.h);
@@ -160,15 +166,16 @@ function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: 
   const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
   if (op === "join") {
     const fps = outputFps(source);
-    return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * fps) * output / encodeRate, startSeconds);
+    return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * fps) * output / encodeRate, encoder.start_seconds);
   }
   const range = op === "cut" ? params.range as { start: number; end: number } : undefined;
   const read = pictureSeconds(source, range);
   const decoded = Math.ceil(read * source.fps);
   // Slowing down retimes the frames it reads and adds none; a speed-up is written at the frozen rate.
   const written = writesAtRate(op, params) ? Math.ceil(read / (params.rate as number) * outputFps(source)) : decoded;
+  const toneMapped = op === "adjust" && source.hdr ? decoded * source.width * source.height / encoder.tonemap_pixels_per_second : 0;
   // Stabilize reads its source twice: the motion analysis, then the transform it encodes.
-  return startSeconds + decode(source, read) * (op === "stabilize" ? 2 : 1) + written * output / encodeRate;
+  return encoder.start_seconds + decode(source, read) * (op === "stabilize" ? 2 : 1) + toneMapped + written * output / encodeRate;
 }
 
 /**
@@ -187,6 +194,7 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
   const facts = await Promise.all(inputs.map((input) => factsOf(input, config)));
   const format = containerVideoFormat(op, facts.some((fact) => fact.transparent));
   const ownClass = config.ops[op].container_class;
+  if (format === "mp4" && op === "adjust" && facts[0]!.hdr) return { format, containerClass: config.ops.hdr.container_class, plannedSeconds: config.ops.hdr.precheck_seconds };
   if (format === "mp4" || copiesTransparentVideo(op, params, inputs[0]!.asset.mimeType)) return { format, containerClass: ownClass, plannedSeconds: 0 };
   // An unpresented input of unknown length or size cannot be shown to fit one job's share; the container would write all of it.
   if (facts.some((fact) => !fact.measured)) throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
@@ -197,7 +205,7 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
     if (pictureSeconds(source) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
   }
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
-  const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);
+  const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder);
   if (plannedSeconds > shareSeconds(config)) throw new AppError(400, t("server.mini_tool.alphaRunTooLong"));
   return { format, containerClass: encoder.container_class, plannedSeconds, ...(writesAtRate(op, params) && { outputFps: outputFps(source) }) };
 }
