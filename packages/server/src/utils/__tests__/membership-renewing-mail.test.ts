@@ -31,10 +31,15 @@ describe("buildMembershipRenewingMail", () => {
 
     expect(mail.to).toBe("recipient@example.test");
     expect(mail.subject).toContain("你的 Breatic 专业版会员 7 天后自动续费");
-    expect(mail.text).toContain(`你的专业版会员将于 ${new Date(CHARGE_AT).toLocaleString("zh-CN", { timeZone: "UTC" })} UTC 自动续费，从你保存的付款方式扣 US$21.59（含税）。`);
+    expect(mail.text).toContain(`你的专业版会员将于 2027年1月24日 12:30 UTC 自动续费，从你保存的付款方式扣 US$21.59（含税）。`);
     expect(mail.text).toContain("会员每月续费一次，直到你取消。");
     expect(mail.text).toContain("不想继续用，请在这之前到会员页面取消。取消后用到本期结束，不再扣费。");
     expect(mail.text).toContain("管理会员");
+    // How to stop the charge is read before the button that leads there.
+    for (const part of [mail.text, mail.html]) {
+      expect(part.indexOf("不想继续用")).toBeGreaterThan(part.indexOf("会员每月续费一次"));
+      expect(part.lastIndexOf("管理会员")).toBeGreaterThan(part.indexOf("不想继续用"));
+    }
     expect(mail.text).toContain("/studio?panel=membership");
   });
 
@@ -50,7 +55,7 @@ describe("buildMembershipRenewingMail", () => {
     expect(mail.subject).toContain("7");
     expect(mail.subject).not.toMatch(/server\.mail\./);
     expect(mail.text).not.toMatch(/server\.mail\./);
-    expect(mail.text).toContain(`${new Date(CHARGE_AT).toLocaleString(locale, { timeZone: "UTC" })} UTC`);
+    expect(mail.text).toContain(`${new Date(CHARGE_AT).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`);
     expect(mail.text).toContain("21.59");
     expect(mail.text).not.toContain("你的专业版会员");
   });

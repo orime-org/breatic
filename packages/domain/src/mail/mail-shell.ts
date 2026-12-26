@@ -58,6 +58,17 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * An instant as a mail states it: to the minute, in UTC and labelled so, since
+ * the recipient's time zone is not known where the mail is written.
+ * @param at - The instant, ISO 8601.
+ * @param locale - The recipient's language.
+ * @returns The date and time.
+ */
+export function utcInstant(at: string, locale: string): string {
+  return `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`;
+}
+
 /** One catalog message and its placeholders. */
 export interface MailMessage {
   /** A `server.mail.*` key. */

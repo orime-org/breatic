@@ -24,7 +24,7 @@ describe("buildMembershipExpiringMail (PD-33)", () => {
 
     expect(mail.to).toBe("recipient@example.test");
     expect(mail.subject).toContain("你的 Breatic 专业版会员 5 天后到期");
-    expect(mail.text).toContain(`你的专业版会员将于 ${new Date(INPUT.periodEnd).toLocaleString("zh-CN", { timeZone: "UTC" })} UTC 到期`);
+    expect(mail.text).toContain(`你的专业版会员将于 2027年1月15日 12:00 UTC 到期`);
     expect(mail.text).toContain("会员是一次性购买，到期不会自动扣费。");
     expect(mail.text).toContain("需要继续使用，请在会员页续费，新的会员期从原到期日起顺延。");
     expect(mail.text).toContain("去续费");
@@ -34,14 +34,14 @@ describe("buildMembershipExpiringMail (PD-33)", () => {
   it("names the tier the term is for", async () => {
     const mail = await buildMembershipExpiringMail({ ...INPUT, tier: "team", locale: "zh-CN" });
     expect(mail.subject).toContain("团队版");
-    expect(mail.text).toContain(`你的团队版会员将于 ${new Date(INPUT.periodEnd).toLocaleString("zh-CN", { timeZone: "UTC" })} UTC 到期`);
+    expect(mail.text).toContain(`你的团队版会员将于 2027年1月15日 12:00 UTC 到期`);
   });
 
   it.each(["en", "zh-TW", "ja", "ko"])("renders real %s copy, no catalog key", async (locale) => {
     const mail = await buildMembershipExpiringMail({ ...INPUT, locale });
     expect(mail.subject).not.toMatch(/server\.mail\./);
     expect(mail.text).not.toMatch(/server\.mail\./);
-    expect(mail.text).toContain(`${new Date(INPUT.periodEnd).toLocaleString(locale, { timeZone: "UTC" })} UTC`);
+    expect(mail.text).toContain(`${new Date(INPUT.periodEnd).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`);
     expect(mail.text).not.toContain("你的专业版会员");
   });
 });

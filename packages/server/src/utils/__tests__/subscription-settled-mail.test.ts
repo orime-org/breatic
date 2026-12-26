@@ -17,7 +17,7 @@ const TEAM: Record<string, string> = { en: "Team", "zh-CN": "团队版", "zh-TW"
 
 describe("subscription settlement mail uses the bell event", () => {
   it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("renders the same fact projection in %s", async (locale) => {
-    const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { timeZone: "UTC" })} UTC`));
+    const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`));
     const mail = await buildSubscriptionSettledMail({ locale, recipientEmail: "recipient@example.test", notice });
     expect(mail.to).toBe("recipient@example.test");
     expect(mail.subject).toBe(`Breatic - ${expected.title}`);
