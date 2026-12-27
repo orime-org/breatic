@@ -79,7 +79,7 @@ import { runUnderstand } from "@worker/handlers/dispatch.js";
 import {
   CutShort,
   StoppedPartWay,
-  TranscriptionBlocked,
+  ReadingBlocked,
 } from "@worker/handlers/understand-failure.js";
 
 const PARAMS = {
@@ -240,7 +240,7 @@ describe("running one understand task", () => {
       waiter: WAITER,
     }));
     expect(understandMediaInBatches).toHaveBeenCalledWith(
-      expect.objectContaining({ maxBytes: expect.any(Number), maxItems: expect.any(Number) }),
+      expect.objectContaining({ maxBytes: expect.any(Number), maxItems: expect.any(Number), oneAnswer: true, maxOutputTokens: 65_536 }),
       expect.arrayContaining([
         expect.objectContaining({ url: "https://assets.invalid/audio/part-1.mp3" }),
         expect.objectContaining({ url: "https://assets.invalid/audio/part-2.mp3" }),
@@ -393,7 +393,7 @@ describe("running one understand task", () => {
     }
 
     expect(vi.mocked(understandMediaAt).mock.calls.map((call) => call[0].question)).toEqual(
-      INTERFACE_LOCALES.map((locale) => `Describe this image. Answer in ${locale.englishName}.`),
+      INTERFACE_LOCALES.map((locale) => `Describe this image. Answer in ${locale.englishName}, unless this request itself says which language to answer in or to keep the original language; the language it is written in does not count.`),
     );
   });
 
@@ -448,6 +448,39 @@ describe("running one understand task", () => {
     await expect(runUnderstand(PARAMS, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(
       MediaUnavailable,
     );
+  });
+});
+
+// inner#2234: a user who asked for a list reads a half one as the whole of it, so an answer that stopped part way
+// fails the run, whatever was already written.
+describe("an understanding whose answer stopped part way", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rows = [];
+    missing = [];
+  });
+
+  it.each([
+    ["length", CutShort],
+    ["content-filter", ReadingBlocked],
+    ["error", StoppedPartWay],
+  ])("puts nothing on the node when it stopped for %s, and records what the call cost", async (finishReason, kind) => {
+    for (const text of ["Shot 1: a street at night", ""]) {
+      rows = [];
+      billedThen(0.04, () => ({ text, finishReason, kind: "video", kinds: ["video"] }));
+
+      await expect(runUnderstand({ ...PARAMS, source_type: "video" }, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(kind);
+
+      expect(rows).toEqual([expect.objectContaining({ costUsd: 0.04, costSource: "provider" })]);
+    }
+  });
+
+  it("may write as much as a transcription", async () => {
+    billedThen(0.001, () => ({ text: "A cat.", finishReason: "stop", kind: "image", kinds: ["image"] }));
+
+    await runUnderstand(PARAMS, recorder(), DEADLINE_AT);
+
+    expect(vi.mocked(understandMediaAt).mock.calls[0]?.[0].maxOutputTokens).toBe(65_536);
   });
 });
 
@@ -535,7 +568,7 @@ describe("running one transcription", () => {
 
   it.each([
     ["length", CutShort],
-    ["content-filter", TranscriptionBlocked],
+    ["content-filter", ReadingBlocked],
     ["error", StoppedPartWay],
   ])("puts nothing on the node when it stopped for %s part way", async (reason, kind) => {
     answers("The first half of what was", reason);
@@ -544,7 +577,7 @@ describe("running one transcription", () => {
 
   it.each([
     ["length", CutShort],
-    ["content-filter", TranscriptionBlocked],
+    ["content-filter", ReadingBlocked],
     ["error", StoppedPartWay],
   ])("keeps an empty response stopped for %s on the error path", async (reason, kind) => {
     answers("", reason);
@@ -553,13 +586,13 @@ describe("running one transcription", () => {
 
   it("reads a refusal the upstream said was a content block as a block", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true));
-    await expect(runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(TranscriptionBlocked);
+    await expect(runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(ReadingBlocked);
   });
 
   it("keeps the refusal under a block, so its log names the model and the upstream (inner#2417)", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true, new UpstreamRequestRejected("google/gemini-3.8-flash", "orime", "SAFETY", [], { status: 403 })));
     const thrown = await runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT).catch((e: unknown) => e);
-    expect(thrown).toBeInstanceOf(TranscriptionBlocked);
+    expect(thrown).toBeInstanceOf(ReadingBlocked);
     expect(failedCallOf(thrown)).toEqual({ model: "google/gemini-3.8-flash", upstream: "orime" });
   });
 
@@ -570,14 +603,7 @@ describe("running one transcription", () => {
     );
   });
 
-  it("leaves an understanding that stopped part way as it was", async () => {
-    answers("A dog on a", "content-filter");
-    const [result] = await runUnderstand(
-      { source_type: "image", source_url: "https://assets.invalid/image/a.png" },
-      recorder(),
-      DEADLINE_AT,
-    );
-    expect(result).toMatchObject({ outputs: [{ content: "A dog on a" }] });
+  it("lets an understanding's refusal through as it is, a content block included", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(
       new UnderstandRefused(403, "SAFETY", "deployment", true),
     );

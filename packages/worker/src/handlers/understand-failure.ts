@@ -79,40 +79,40 @@ export class AnsweredNothing extends ModelStopped {
   }
 }
 
-/** A transcription stopped at the length it may write before it was done. */
+/** An answer stopped at the length it may write before it was done. */
 export class CutShort extends ModelStopped {
-  /** Builds the error a transcription that ran out of allowance throws. */
+  /** Builds the error a reading that ran out of allowance throws. */
   public constructor() {
-    super("length", "the transcript reached the output ceiling before it ended");
+    super("length", "the answer reached the output ceiling before it ended");
     this.name = "CutShort";
   }
 }
 
 /**
- * A transcription the service blocked: a content filter stopped the answer, or
- * the service refused the request as a content violation. Measured once in
+ * A reading the service blocked: a content filter stopped the answer, or the
+ * service refused a transcription as a content violation. Measured once in
  * three sends of the same audio, at no cost, so it is worth asking again.
  */
-export class TranscriptionBlocked extends ModelStopped {
+export class ReadingBlocked extends ModelStopped {
   /**
-   * Builds the error a blocked transcription throws.
+   * Builds the error a blocked reading throws.
    * @param how - The stop reason or error type the block arrived as.
    * @param cause - The refusal it was read from, when it was one.
    */
   public constructor(how: string, cause?: unknown) {
-    super("content-filter", `the transcription was blocked (${how})`, cause);
-    this.name = "TranscriptionBlocked";
+    super("content-filter", `the reading was blocked (${how})`, cause);
+    this.name = "ReadingBlocked";
   }
 }
 
-/** A transcription the service stopped writing part way, for a reason of its own. */
+/** An answer the service stopped writing part way, for a reason of its own. */
 export class StoppedPartWay extends ModelStopped {
   /**
-   * Builds the error a transcription that stopped part way throws.
+   * Builds the error a reading that stopped part way throws.
    * @param finishReason - The stop reason the service gave.
    */
   public constructor(finishReason: string) {
-    super(finishReason, `the transcription stopped part way (${finishReason})`);
+    super(finishReason, `the answer stopped part way (${finishReason})`);
     this.name = "StoppedPartWay";
   }
 }
@@ -123,7 +123,7 @@ export class StoppedPartWay extends ModelStopped {
  * A repeat is not free here: it re-reads the media, up to the ceiling, and a
  * refusal from the service means the call was paid for. A failed read or
  * model call relies only on the transport's own sends, and the user starts
- * the reading again; an empty answer or a blocked transcription is a fresh
+ * the reading again; an empty answer or a blocked reading is a fresh
  * sample that another attempt may not repeat.
  * @param err - Whatever the run threw.
  * @returns True when the run settles now.
@@ -158,6 +158,17 @@ export function settlesNow(err: unknown): boolean {
 }
 
 /**
+ * Read why an answer stopped before it was whole as the code a row holds.
+ * @param finishReason - The stop reason the service gave.
+ * @returns The stored code.
+ * @throws {never} Never.
+ */
+function stoppedAs(finishReason: string): TaskFailureReason {
+  if (finishReason === "length") return "cut_short";
+  return finishReason === "content-filter" ? "declined" : "internal";
+}
+
+/**
  * Read what a run threw as the code its row holds.
  * @param err - Whatever the run threw.
  * @returns The stored code, which the user is told in their own language.
@@ -168,10 +179,11 @@ export function understandFailureCode(err: unknown): TaskFailureReason {
   if (err instanceof MediaUnavailable) return UNAVAILABLE_AS[err.kind];
   // A content block can come as a 403, the status of a refused key too; only the upstream's own word tells them apart.
   if (err instanceof UnderstandRefused) return err.blocked ? "declined" : REFUSAL_AS[err.kind];
-  if (err instanceof CutShort) return "cut_short";
-  if (err instanceof TranscriptionBlocked) return "declined";
-  if (err instanceof StoppedPartWay) return "internal";
   if (err instanceof AnsweredNothing) return "no_result";
+  if (err instanceof ModelStopped) return stoppedAs(err.finishReason);
+  // A part of a long file fails for the reason its call did. The parts' addresses are ours, so one that could not be
+  // read says nothing about the user's file (inner#2234).
+  if (err instanceof LongMediaBatchFailureError && !(err.cause instanceof MediaUnavailable)) return understandFailureCode(err.cause);
   // A long-media job that could not process the file says so; one that ran out of time says that; a refused split
   // is ours (inner#2457).
   if (err instanceof LongMediaProcessingFailed) return LONG_MEDIA_FAILURE_AS[err.reason];
