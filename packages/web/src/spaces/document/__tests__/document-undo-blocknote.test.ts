@@ -311,7 +311,7 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
   type Editor = ReturnType<typeof buildDocumentEditor>;
 
   /** A block of an editor's document; the schema's own types come out as `never`. */
-  const blockAt = (editor: Editor, index: number): { id: string; children: { id: string }[] } => (editor.document as unknown as { id: string; children: { id: string }[] }[])[index]!;
+  const blockAt = (editor: Editor, index: number): { id: string; type: string; children: { id: string }[] } => (editor.document as unknown as { id: string; type: string; children: { id: string }[] }[])[index]!;
 
   /**
    * Opens an editor on a document.
@@ -396,7 +396,6 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['made words bold in it', retype('heading'), bold],
     ['gave it another level', retype('heading'), (editor) => { editor.updateBlock(blockAt(editor, 0).id, { props: { level: 3 } } as never); }],
     ['nested a block of their own in one it made', addAfterFirst, nestAfter(1, 'Theirs')],
-    ['moved a block past one it made', addAfterFirst, (editor) => { editor.setTextCursorPosition(blockAt(editor, 2).id); editor.moveBlocksUp(); }],
     ['changed a cell of the table it made', (editor) => { editor.insertBlocks([cells(['a', 'b'])] as never, blockAt(editor, 0).id, 'after'); }, (editor) => {
       let at = 0;
       editor.prosemirrorState.doc.descendants((node, pos) => { if (node.text === 'a') at = pos + 1; });
@@ -586,6 +585,50 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     manager.undo();
     expect(outline(me)).toMatch(/^One\.\((Two\., Three\.|Three\., Two\.)\)$/);
     expect(outline(peer)).toBe(outline(me));
+  });
+
+  it('takes back what it made, and leaves the block somebody else moved past it where that one is', () => {
+    const { me, peer, manager } = two();
+    paragraphs('One.', 'Two.')(me);
+    manager.clear();
+    addAfterFirst(me);
+    const made = outline(me);
+    moveUp(2)(peer);
+    const moved = outline(me);
+    expect(moved).not.toBe(made);
+    for (const [go, state] of [['undo', 'One.; Two.'], ['redo', moved], ['undo', 'One.; Two.']] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(state);
+      expect(outline(peer)).toBe(state);
+    }
+  });
+
+  it('leaves the type of a block somebody else types in, also once the block itself went and came back', () => {
+    const { me, peer, manager } = two();
+    paragraphs('One.', 'Two.', 'Three.')(me);
+    manager.clear();
+    retype('heading')(me);
+    typeAt('One.')(peer);
+    manager.stopCapturing();
+    me.removeBlocks([blockAt(me, 0).id]);
+    for (let undone = 0; undone < 3; undone += 1) {
+      manager.undo();
+      expect([outline(me), blockAt(me, 0).type]).toEqual(['PEER One.; Two.; Three.', 'heading']);
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it('gives a block its type back ahead of what somebody else has nested in it since', () => {
+    const { me, peer, manager } = two();
+    paragraphs('One.', 'Two.', 'Three.')(me);
+    manager.clear();
+    retype('heading')(me);
+    nest(1)(peer);
+    for (const [go, type] of [['undo', 'paragraph'], ['redo', 'heading'], ['undo', 'paragraph']] as const) {
+      manager[go]();
+      expect([outline(me), blockAt(me, 0).type]).toEqual(['One.(Two.); Three.', type]);
+      expect(outline(peer)).toBe(outline(me));
+    }
   });
 
   it('keeps what somebody else types in a paragraph it was swapped with another in that one', () => {

@@ -41,7 +41,7 @@ import { docNameOf } from '@web/data/yjs/manager';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import { SPACE_DELETE_META } from '@web/features/collab-editor/space-delete-executor';
 import { gatedHistoryCommand } from '@web/features/collab-editor/space-size-gate';
-import { boxHolding, boxIdOf, boxOf, idItemOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
+import { boxHolding, boxIdOf, boxOf, holdsBoxes, idItemOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
@@ -324,7 +324,7 @@ class BodyUndoManager extends KeepingUndoManager {
         if (boxIdOf(item) !== undefined) return !standing.has(boxIdOf(item));
         // A block holds one content.
         const block = parentOf(item) && itemNow(doc, parentOf(item)!);
-        if (!block || boxHolding(item) === null) return true;
+        if (!block || item.parentSub !== null || !(item.content instanceof Y.ContentType) || holdsBoxes(item.content.type)) return true;
         return (boxOf(block)?.toArray() ?? []).every(({ _item: part }) => boxHolding(part!) === null || goes(part!));
       },
     };

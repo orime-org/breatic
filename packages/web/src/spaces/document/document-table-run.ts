@@ -662,7 +662,8 @@ export function wholeEmptyTableSelected(state: EditorState): string | null {
  * `moveTableRow` and `moveTableColumn` find the line to move from the
  * selection, so they run in the cell through {@link runInCell}. They rebuild
  * the table from its own cell nodes, so the words, styles and comment marks
- * in the cells move with them.
+ * in the cells move with them. A row keeps its id with its cells: collaborators
+ * tell rows by it, so what they do in the other rows stays there.
  * @param editor - The editor to write to.
  * @param cellPos - A cell of the row or column.
  * @param orientation - Row or column.
@@ -679,5 +680,10 @@ export function moveLineAt(
     if (from === to) return;
     const move = orientation === 'row' ? moveTableRow : moveTableColumn;
     runInCell(tr, cell, move({ from, to, select: false, pos: cell + 1 }));
+    if (orientation !== 'row') return;
+    const attrsOf = new Map(at.table.children.map((row) => [row.firstChild?.attrs['id'], row.attrs]));
+    tr.doc.nodeAt(at.tableStart - 1)!.forEach((row, offset) => {
+      tr.setNodeMarkup(at.tableStart + offset, undefined, attrsOf.get(row.firstChild?.attrs['id']) ?? row.attrs);
+    });
   });
 }
