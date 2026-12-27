@@ -48,9 +48,10 @@ const readable = (paths: Record<string, unknown>): string[] => Object.keys(paths
  * What Claude Code's commands can read of a home folder, from there.
  * @param of - The home folder.
  * @param project - The Project's folder.
+ * @param given - What it is given for the run.
  * @returns The paths.
  */
-const claudeReads = (of: string, project = join(of, "app/film")): string[] => (JSON.parse(claudeLimits(project, "darwin", of)) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.filter((path) => under(path, of)).map((path) => relative(of, path));
+const claudeReads = (of: string, project = join(of, "app/film"), given: string[] = []): string[] => (JSON.parse(claudeLimits(project, given, "darwin", of)) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.filter((path) => under(path, of)).map((path) => relative(of, path));
 
 describe.skipIf(process.platform === "win32")("what the commands of Codex can touch", () => {
   it("is the Project's folder, temporary files and the system, and nothing of the user's that is not named", () => {
@@ -86,7 +87,7 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
   it("leaves readable where common tools keep themselves, the versions their managers put in and the settings those read", () => {
     const project = homeWith();
     const places = [
-      ".asdf", ".cache/node/corepack", ".config/mise", ".goenv", ".jenv", ".local/share/mise", ".local/share/uv/python", ".local/share/uv/tools", ".local/state/fnm_multishells", ".nodenv", ".nvm", ".pyenv",
+      ".asdf", ".cache/node/corepack", ".goenv", ".jenv", ".local/share/mise", ".local/share/uv/python", ".local/share/uv/tools", ".local/state/fnm_multishells", ".nodenv", ".nvm", ".pyenv",
       "Library/Caches/node/corepack", "Library/Python",
     ];
     for (const dir of [...places, ".local/share/keyrings"]) mkdirSync(join(home, dir), { recursive: true });
@@ -95,21 +96,38 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     for (const open of [readable(codexPaths(project, home)), claudeReads(home)]) expect(open.sort()).toEqual([...places, ".tool-versions"].sort());
   });
 
-  it("leaves git its settings, with the files they name, and not the passwords beside them", () => {
+  it("opens none of the user's git settings, but what it is given for a run", () => {
     const project = homeWith();
     mkdirSync(join(home, ".config/git"), { recursive: true });
-    mkdirSync(join(home, "dotfiles"));
-    for (const file of [".config/git/ignore", ".config/git/credentials", "dotfiles/ignored", "dotfiles/empty", "dotfiles/film"]) writeFileSync(join(home, file), "");
-    writeFileSync(join(home, "dotfiles/work"), "[user]\n  name = A\n");
-    writeFileSync(join(home, ".gitconfig"), '[include]\n  path = dotfiles/work\n  path = ~/dotfiles/empty\n[core]\n  excludesFile = ~/dotfiles/ignored\n[includeIf "gitdir:/nowhere/"]\n  path = dotfiles/film\n');
-    // The Project's own settings are the Agent's to write, and open nothing.
-    mkdirSync(join(project, ".git"));
-    writeFileSync(join(project, ".git/config"), `[include]\n  path = ${join(home, ".config/git/credentials")}\n`);
-    vi.stubEnv("HOME", home);
-    vi.stubEnv("GIT_CONFIG_GLOBAL", undefined);
-    for (const open of [readable(codexPaths(project, home)), claudeReads(home, project)]) {
-      expect(open.filter((path) => /git|dotfiles/.test(path)).sort()).toEqual([".config/git/ignore", ".gitconfig", "dotfiles/empty", "dotfiles/ignored", "dotfiles/work"]);
-    }
+    for (const file of [".gitconfig", ".config/git/config", ".config/git/ignore", ".config/git/credentials"]) writeFileSync(join(home, file), "");
+    mkdirSync(join(home, "agent-temp/agent-1/git"), { recursive: true });
+    const given = [join(home, "agent-temp/agent-1/git")];
+    vi.stubEnv("PATH", "");
+    expect(readable(codexPaths(project, home, given))).toEqual(["agent-temp/agent-1/git"]);
+    expect(claudeReads(home, project, given)).toEqual(["agent-temp/agent-1/git"]);
+  });
+
+  it("opens of a tool what it runs on, and not the logins beside it", () => {
+    const project = homeWith();
+    const [needed, logins] = [
+      [".config/mise/conf.d", ".config/mise/config.toml", ".config/mise/tasks", ".deno/bin", ".local/state/mise/trusted-configs"],
+      [".config/mise/age.txt", ".config/mise/github_tokens.toml", ".deno/deployctl/credentials.json", ".local/state/mise/github-oauth-tokens.toml"],
+    ];
+    for (const path of [...needed, ...logins]) mkdirSync(join(home, path), { recursive: true });
+    vi.stubEnv("PATH", "");
+    for (const open of [readable(codexPaths(project, home)), claudeReads(home)]) expect(open.sort()).toEqual(needed);
+  });
+
+  it.runIf(process.platform === "darwin")("leaves readable the fonts and scripts macOS keeps for its own commands", () => {
+    expect(codexPaths(homeWith(), home)).toMatchObject({ "/System/Library": "read" });
+  });
+
+  it("opens no folder of the PATH that is counted from where a command runs", () => {
+    const project = homeWith();
+    vi.stubEnv("PATH", "bin:./tools:.");
+    const paths = Object.keys(codexPaths(project, home));
+    expect(paths).not.toContain(process.cwd());
+    expect(paths.filter((path) => path.startsWith("."))).toEqual([]);
   });
 
   it("leaves readable where the program really is, wherever its own settings are", () => {
@@ -185,7 +203,7 @@ describe("Codex", () => {
 });
 
 describe("Claude Code", () => {
-  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(tmpdir(), platform)) as Record<string, Record<string, unknown>>;
+  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(tmpdir(), [], platform)) as Record<string, Record<string, unknown>>;
 
   it("keeps its file tools to the folder on every system, and asks nobody about commands or the web", () => {
     for (const platform of ["darwin", "linux", "win32"] as const) {

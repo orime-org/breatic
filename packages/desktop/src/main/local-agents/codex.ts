@@ -7,9 +7,11 @@
  */
 
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
+import { gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, rpc, stopper } from "@desktop/main/local-agents/process.js";
 
@@ -88,15 +90,18 @@ function detailOf(cwd: string, item: Item): string {
 export function runCodex(turn: Turn, on: TurnListener): Going {
   // Its limits name real paths.
   const cwd = realpathSync(turn.cwd);
+  const own = mkdtempSync(join(turn.temp, "agent-"));
+  const git = gitSettingsFor(own);
   const args = [
     ...turn.launch.args,
     "app-server",
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, cwd, turn.launch.lies ?? [turn.launch.command]),
+    ...codexLimits(turn.name, cwd, [...(turn.launch.lies ?? [turn.launch.command]), ...git.needs]),
   ];
-  const child = spawn(turn.launch.command, args, { cwd, env: { ...env(), ...turn.launch.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd, env: { ...env(), ...turn.launch.env, ...git.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  child.on("close", () => rmSync(own, { recursive: true, force: true }));
   const stop = stopper(child);
   const end = ending(on, stop);
   let threadId = "";

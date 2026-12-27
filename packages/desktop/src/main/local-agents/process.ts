@@ -11,7 +11,7 @@ import { execFile, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, isAbsolute, join } from "node:path";
 import { z } from "zod";
 
 /** Where the programs' installers put them; added to the PATH the user's shell gives. */
@@ -51,11 +51,11 @@ export async function readShellEnv(): Promise<void> {
  * The folder a folder of the PATH really is. Some version managers put a link
  * there, and where it lies is closed to the commands of local Agents.
  * @param dir - The folder.
- * @returns It, links followed; as it is when it is not there.
+ * @returns It, links followed; as it is when it is not there, or is counted from where a command runs.
  */
 function reallyAt(dir: string): string {
   try {
-    return realpathSync(dir);
+    return isAbsolute(dir) ? realpathSync(dir) : dir;
   } catch {
     return dir;
   }

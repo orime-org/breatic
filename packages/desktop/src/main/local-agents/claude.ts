@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
+import { gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
 import { claudeLimits } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, lines, stopper } from "@desktop/main/local-agents/process.js";
 
@@ -93,6 +94,7 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
   const own = mkdtempSync(join(turn.temp, "agent-"));
   const instructions = join(own, "instructions.md");
   writeFileSync(instructions, turn.instructions, { mode: 0o600 });
+  const git = gitSettingsFor(own);
   const args = [
     ...turn.launch.args,
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--replay-user-messages", "--verbose", "--include-partial-messages",
@@ -101,10 +103,10 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     "--allowedTools", `mcp__${turn.name}`,
     "--disallowedTools", LATER,
     "--append-system-prompt-file", instructions,
-    "--settings", claudeLimits(turn.cwd),
+    "--settings", claudeLimits(turn.cwd, git.needs),
     ...(turn.session ? ["--resume", turn.session] : []),
   ];
-  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, ...SETTINGS }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, ...git.env, ...SETTINGS }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   child.stdin.on("error", () => undefined);
   child.on("close", () => rmSync(own, { recursive: true, force: true }));
   const stop = stopper(child);

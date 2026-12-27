@@ -9,13 +9,14 @@
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalAskOption, LocalRunEvent } from "@breatic/shared";
 import { runAcp } from "@desktop/main/local-agents/acp.js";
 import type { Adapter, Going, Turn } from "@desktop/main/local-agents/adapter.js";
 import { runClaude } from "@desktop/main/local-agents/claude.js";
 import { runCodex } from "@desktop/main/local-agents/codex.js";
+import { under } from "@desktop/main/local-agents/limits.js";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-program.mjs");
 const ADAPTERS = { claude: runClaude, codex: runCodex, acp: runAcp } satisfies Record<string, Adapter>;
@@ -320,6 +321,20 @@ describe("a program of the Agent Client Protocol", () => {
     expect((await ran("acp", "declined")).events.at(-1)).toEqual({ kind: "done" });
     expect((await ran("acp", "refuses")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "refusal" });
     expect((await ran("acp", "old")).events.at(-1)).toMatchObject({ kind: "failed", reason: "local_program_failed", said: expect.stringContaining("version 0") });
+  });
+});
+
+describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
+  it("read a copy of the user's git settings that is gone with the run", async () => {
+    for (const kind of ["claude", "codex"] as const) {
+      await ran(kind, kind);
+      const { args, env } = log()[0]!;
+      const copy = env!["GIT_CONFIG_GLOBAL"]!;
+      expect(under(copy, realpathSync(base))).toBe(true);
+      expect(args!.join()).toContain(dirname(copy));
+      await vi.waitFor(() => expect(existsSync(dirname(copy))).toBe(false));
+      rmSync(join(base, "log"));
+    }
   });
 });
 

@@ -129,6 +129,15 @@ describe("JSON-RPC with a program", () => {
 });
 
 describe("the environment programs run in", () => {
+  it.skipIf(process.platform === "win32")("leaves a folder of the PATH that is counted from where a command runs as it is", () => {
+    vi.stubEnv("PATH", "./src:src:/usr/bin");
+    try {
+      expect(env()["PATH"]).toMatch(/^\.\/src:src:\/usr\/bin:/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("finds the places their installers put them", () => {
     expect(env()["PATH"]).toContain(process.platform === "win32" ? ".local\\bin" : ".local/bin");
   });
