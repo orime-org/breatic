@@ -41,7 +41,7 @@ import { docNameOf } from '@web/data/yjs/manager';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import { SPACE_DELETE_META } from '@web/features/collab-editor/space-delete-executor';
 import { gatedHistoryCommand } from '@web/features/collab-editor/space-size-gate';
-import { boxHolding, boxIdOf, boxOf, holdsBoxes, idItemOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
+import { blocksOf, boxHolding, boxIdOf, boxOf, holdsBoxes, idItemOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
@@ -135,28 +135,6 @@ function parentOf(item: Y.Item): Y.Item | null {
  */
 function nodeNameOf(item: Y.Item): string | undefined {
   return ((item.content as Partial<Y.ContentType>).type as Y.XmlElement | undefined)?.nodeName;
-}
-
-/**
- * The blocks of a document's body, with the tables, rows and cells.
- * @param doc - The document.
- * @returns Their items.
- */
-function blocksOf(doc: Y.Doc): Y.Item[] {
-  const found: Y.Item[] = [];
-  /**
-   * Reads the blocks in a part of the body.
-   * @param within - The part.
-   */
-  const walk = (within: Y.XmlFragment): void => {
-    for (const part of within.toArray()) {
-      if (!(part instanceof Y.XmlElement)) continue;
-      if (boxOf(part._item!) !== null) found.push(part._item!);
-      walk(part);
-    }
-  };
-  walk(documentBodyFragment(doc));
-  return found;
 }
 
 /**

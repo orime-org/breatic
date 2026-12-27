@@ -434,6 +434,26 @@ describe('undo_last_step', () => {
     expect(documentBodyFragment(peer).toString()).toBe(documentBodyFragment(getDoc(docName.documentSpace(PID, DOCUMENT))).toString());
   });
 
+  it('leaves blocks it wrote once somebody moved one of them', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Tail.');
+    await insert(one, 'Zero words.\n\nMore words.');
+    const { editor } = peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!;
+    const { id } = editor.document.at(-1)! as { id: string };
+    const peer = joinAs(docName.documentSpace(PID, DOCUMENT));
+    // As a collaborator's editor moves a block: deleted, and written anew where it goes.
+    const group = documentBodyFragment(peer).get(0) as Y.XmlElement;
+    const last = group.length - 1;
+    peer.transact(() => {
+      const again = (group.get(last) as Y.XmlElement).clone();
+      group.delete(last, 1);
+      group.insert(0, [again]);
+    });
+    expect(words()).toBe('More words.Tail.Zero words.');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(words()).toBe('More words.Tail.Zero words.');
+  });
+
   it('leaves a block it wrote once somebody wrote in it', async () => {
     const deps = agent();
     await insert(deps, 'Zero words.');

@@ -10,6 +10,7 @@
 
 import * as Y from 'yjs';
 
+import { documentBodyFragment } from '@breatic/shared';
 import { itemNow } from '@web/data/yjs/keeping-undo-manager';
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 
@@ -63,6 +64,28 @@ export function boxIdOf(item: Y.Item): string | undefined {
 export function boxOf(item: Y.Item): Y.XmlElement | null {
   const element = elementOf(item);
   return element?.getAttribute('id') === undefined ? null : element;
+}
+
+/**
+ * The blocks of a document's body, with the tables, rows and cells.
+ * @param doc - The document.
+ * @returns Their items.
+ */
+export function blocksOf(doc: Y.Doc): Y.Item[] {
+  const found: Y.Item[] = [];
+  /**
+   * Reads the blocks in a part of the body.
+   * @param within - The part.
+   */
+  const walk = (within: Y.XmlFragment): void => {
+    for (const part of within.toArray()) {
+      if (!(part instanceof Y.XmlElement)) continue;
+      if (boxOf(part._item!) !== null) found.push(part._item!);
+      walk(part);
+    }
+  };
+  walk(documentBodyFragment(doc));
+  return found;
 }
 
 /**

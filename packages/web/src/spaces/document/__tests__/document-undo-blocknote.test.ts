@@ -474,13 +474,23 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
   const typeAt = (words: string, text = 'PEER ') => dispatch((tr) => { tr.doc.descendants((node, pos) => { if (node.text?.includes(words)) tr.insertText(text, pos + node.text.indexOf(words)); }); });
   const takeOut = (words: string) => dispatch((tr) => { tr.doc.descendants((node, pos) => { const at = node.text?.indexOf(words) ?? -1; if (at >= 0) tr.delete(pos + at, pos + at + words.length); }); });
   const paragraphs = (...words: string[]) => (editor: Editor): void => { editor.replaceBlocks(editor.document, words.map((content) => ({ type: 'paragraph', content })) as never); };
-  /** Presses a key ahead of the words given. */
-  const press = (key: string, words: string) => (editor: Editor): void => {
-    const view = editor.prosemirrorView!;
+  type Act = (editor: Editor) => void;
+  /** Where words are. */
+  const placeOf = (doc: Editor['prosemirrorState']['doc'], words: string): number => {
     let at = 0;
-    view.state.doc.descendants((node, pos) => { if (node.text?.includes(words)) at = pos + node.text.indexOf(words); });
-    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, at)))(editor);
+    doc.descendants((node, pos) => { if (node.text?.includes(words)) at = pos + node.text.indexOf(words); });
+    return at;
+  };
+  /** Presses a key, ahead of the words given. */
+  const press = (key: string, words?: string) => (editor: Editor): void => {
+    const view = editor.prosemirrorView!;
+    if (words !== undefined) dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, words))))(editor);
     view.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, code: key })));
+  };
+  /** Does something with words selected. */
+  const overWords = (words: string, act: Act) => (editor: Editor): void => {
+    dispatch((tr) => { const at = placeOf(tr.doc, words); tr.setSelection(TextSelection.create(tr.doc, at, at + words.length)); })(editor);
+    act(editor);
   };
   const nest = (index: number) => (editor: Editor): void => {
     editor.setTextCursorPosition(blockAt(editor, index).id);
@@ -508,7 +518,6 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     mergeSelectedCells(editor);
   };
 
-  type Act = (editor: Editor) => void;
   it.each<[string, Act, Act, Act, string]>([
     ['indented a paragraph, and somebody else types in it', paragraphs('One.', 'Two.', 'Three.'), nest(1), typeAt('Two.'), 'One.(PEER Two.); Three.'],
     ['indented a paragraph with one in it, and somebody else types in that', (editor) => { paragraphs('One.', 'Two.', 'Three.', 'Four.')(editor); nest(2)(editor); }, nest(1), typeAt('Three.'), 'One.(Two.(PEER Three.)); Four.'],
@@ -519,6 +528,10 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['moved a paragraph on, and somebody else deletes it there', paragraphs('One.', 'Two.', 'Three.'), moveUp(1), remove(0), 'One.; Three.'],
     ['merged two cells, and somebody else types in the words that moved', table(['a', 'b'], ['c', 'd']), mergeFirstTwo, typeAt('b'), '[x2 a, PEER b], [c | d]; Tail.'],
     ['split a paragraph, and somebody else types in the second half', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.'), typeAt('Two.'), 'One ; PEER Two.; Three.'],
+    ['split a paragraph over a word of it, and somebody else types in the second half', paragraphs('One and Two.', 'Three.'), overWords('and', press('Enter')), typeAt('wo.'), 'One ;  TPEER wo.; Three.'],
+    ['mended a word and split the paragraph behind it, and somebody else types in the second half', paragraphs('Onex Two.', 'Three.'), (editor) => { takeOut('x')(editor); press('Enter', 'Two.')(editor); }, typeAt('wo.'), 'One ; TPEER wo.; Three.'],
+    ['typed over the end of a paragraph and the start of the next, and somebody else types in what is left of that', paragraphs('One and', 'some Two.', 'Three.'), (editor) => { dispatch((tr) => { const [from, to] = [placeOf(tr.doc, 'and'), placeOf(tr.doc, 'Two.')]; tr.insertText('mine ', from, to); })(editor); }, typeAt('wo.'), 'One mine TPEER wo.; Three.'],
+    ['split a paragraph, and somebody else makes a heading of the first half', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.'), retype('heading'), 'One ; Two.; Three.'],
     ['split a paragraph, and somebody else puts it together again', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.'), press('Backspace', 'Two.'), 'One Two.; Three.'],
     ['put a paragraph behind the one before, and somebody else types in it', paragraphs('One ', 'Two.', 'Three.'), press('Backspace', 'Two.'), typeAt('wo.'), 'One TPEER wo.; Three.'],
     ['put a paragraph behind the one before, and somebody else splits it off', paragraphs('One ', 'Two.', 'Three.'), press('Backspace', 'Two.'), press('Enter', 'Two.'), 'One ; Two.; Three.'],

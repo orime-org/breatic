@@ -336,7 +336,7 @@ describe('undo over a peer\'s value (inner#2487)', () => {
     fc.assert(fc.property(fc.array(fc.constantFrom('own', 'unset', 'peer', 'gone', 'undo', 'undo', 'redo'), { maxLength: 16 }), (steps) => {
       const doc = new Y.Doc();
       const nodes = doc.getMap<Y.Map<string>>('nodes');
-      nodes.set('n', new Y.Map([['group', 'first']]));
+      nodes.set('n', new Y.Map<string>([['group', 'first']]));
       const peer = new Y.Doc();
       const sync = (): void => {
         Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(peer)), 'remote');

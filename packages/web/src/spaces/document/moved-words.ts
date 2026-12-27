@@ -18,8 +18,8 @@ import { boxIdOf, boxOf, holdsBoxes, textItems, written } from '@web/spaces/docu
 export interface MovedWords {
   /** The block they were in. */
   from: Y.ID;
-  /** Whether the step left that block in the document. */
-  fromStands: boolean;
+  /** What they lay in there, which they go back into; null where the step took the block itself. */
+  home: Y.ID | null;
   /** The block they went to. */
   to: Y.ID;
   /** The words. */
@@ -35,6 +35,20 @@ export interface MovedWords {
  */
 function wordsOf(items: readonly Y.Item[]): string {
   return items.map(({ content }) => (content as Y.ContentString).str).join('');
+}
+
+/**
+ * The words that went from one text into another: the end of the one. The
+ * step may have changed the words before them, on either side.
+ * @param was - The text they were in.
+ * @param now - The text they are in.
+ * @returns Them; empty when none did.
+ */
+function wordsGone(was: string, now: string): string {
+  if (now.includes(was)) return was;
+  let length = 0;
+  while (length < now.length && was.at(-1 - length) === now.at(-1 - length)) length += 1;
+  return was.slice(was.length - length);
 }
 
 /**
@@ -60,7 +74,7 @@ function lookOf(block: Y.Item, words: string): string | null {
     }
   };
   boxOf(block)?.toArray().forEach(walk);
-  const at = units.map(([unit]) => unit).join('').indexOf(words);
+  const at = units.map(([unit]) => unit).join('').lastIndexOf(words);
   return at < 0 ? null : JSON.stringify(units.slice(at, at + words.length));
 }
 
@@ -107,24 +121,26 @@ export function movedWords(doc: Y.Doc, step: UndoStep): MovedWords[] {
    * Notes words that went from one block to another.
    * @param from - The block they were in.
    * @param to - The block they are in.
-   * @param words - The words.
+   * @param was - The text the step took out of the one, its end last.
+   * @param now - The text it made in the other.
    */
-  const add = (from: Y.Item, to: Y.Item, words: string): void => {
+  const add = (from: Y.Item, to: Y.Item, was: Y.Item[], now: Y.Item[]): void => {
+    const words = wordsGone(wordsOf(was), wordsOf(now));
     const look = words === '' ? null : lookOf(to, words);
-    if (look !== null) moved.push({ from: from.id, fromStands: !from.deleted, to: to.id, words, look });
+    if (look === null) return;
+    let home = from.deleted ? null : (was.at(-1)!.parent as Y.AbstractType<unknown>)._item;
+    while (home !== null && took.has(home)) home = (home.parent as Y.AbstractType<unknown>)._item;
+    moved.push({ from: from.id, home: home && home.id, to: to.id, words, look });
   };
   for (const [id, block] of newOnes) {
     const ahead = oldOnes.has(id) ? null : blockAhead(block, made);
     if (ahead === null) continue;
     const text = textItems(ahead, (item) => !item.deleted || took.has(item));
-    if (text.length > 0 && took.has(text.at(-1)!)) add(ahead, block, wordsOf(text.filter((item) => took.has(item))));
+    if (text.length > 0 && took.has(text.at(-1)!)) add(ahead, block, text.filter((item) => took.has(item)), textItems(block, (item) => made.has(item)));
   }
   for (const [id, block] of oldOnes) {
     const ahead = newOnes.has(id) ? null : blockAhead(block, made);
-    if (ahead === null) continue;
-    const [was, now] = [wordsOf(textItems(block, (item) => took.has(item))), wordsOf(textItems(ahead, (item) => made.has(item)))];
-    if (now !== '' && was.endsWith(now)) add(block, ahead, now);
-    else if (now.includes(was)) add(block, ahead, was);
+    if (ahead !== null) add(block, ahead, textItems(block, (item) => took.has(item)), textItems(ahead, (item) => made.has(item)));
   }
   return moved;
 }
@@ -134,10 +150,10 @@ export function movedWords(doc: Y.Doc, step: UndoStep): MovedWords[] {
  * @param doc - The document.
  * @param moved - The words.
  * @param made - What the step made, as it is now.
- * @returns True when somebody changed them, or a block of theirs is gone.
+ * @returns True when somebody changed them, or what they go back into is gone.
  */
 export function changedWords(doc: Y.Doc, moved: MovedWords, made: ReadonlySet<Y.Item>): boolean {
   const to = itemNow(doc, Y.getItem(doc.store, moved.to));
   if (to === null || lookOf(to, moved.words) !== moved.look || !wordsOf(textItems(to, (item) => made.has(item))).includes(moved.words)) return true;
-  return moved.fromStands && itemNow(doc, Y.getItem(doc.store, moved.from)) === null;
+  return moved.home !== null && itemNow(doc, Y.getItem(doc.store, moved.home)) === null;
 }
