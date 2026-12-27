@@ -346,13 +346,19 @@ export function isMerged(doc: PMNode, cellPos: number): boolean {
 
 /**
  * Splits a merged cell back into the cells it covers; its content stays in
- * the top-left one.
+ * the top-left one. `splitCell` copies its attributes onto the others, the id
+ * with them; the editor gives those without one an id of their own.
  * @param editor - The editor to write to.
  * @param cellPos - The cell.
  */
 export function splitCellAt(editor: TableEditor, cellPos: number): void {
   runOnTable(editor, cellPos, (tr, _at, cell) => {
+    const id = tr.doc.nodeAt(cell)?.attrs['id'] as string;
     runInCell(tr, cell, splitCell);
+    const split = cellAt(tr.doc, cell)!;
+    split.table.descendants((node, pos) => {
+      if (split.tableStart + pos !== cell && node.attrs['id'] === id) tr.setNodeAttribute(split.tableStart + pos, 'id', null);
+    });
   });
 }
 
@@ -662,8 +668,9 @@ export function wholeEmptyTableSelected(state: EditorState): string | null {
  * `moveTableRow` and `moveTableColumn` find the line to move from the
  * selection, so they run in the cell through {@link runInCell}. They rebuild
  * the table from its own cell nodes, so the words, styles and comment marks
- * in the cells move with them. A row keeps its id with its cells: collaborators
- * tell rows by it, so what they do in the other rows stays there.
+ * in the cells move with them. A row keeps its id with its cells, and the
+ * transaction names what moved: collaborators tell rows and cells by their ids,
+ * so what they do in the other ones stays there.
  * @param editor - The editor to write to.
  * @param cellPos - A cell of the row or column.
  * @param orientation - Row or column.
@@ -680,6 +687,8 @@ export function moveLineAt(
     if (from === to) return;
     const move = orientation === 'row' ? moveTableRow : moveTableColumn;
     runInCell(tr, cell, move({ from, to, select: false, pos: cell + 1 }));
+    const cells = scopeCells(at, orientation).map((pos) => at.table.nodeAt(pos - at.tableStart)?.attrs['id'] as string);
+    tr.setMeta('moved', orientation === 'row' ? [at.table.child(from).attrs['id']] : cells);
     if (orientation !== 'row') return;
     const attrsOf = new Map(at.table.children.map((row) => [row.firstChild?.attrs['id'], row.attrs]));
     tr.doc.nodeAt(at.tableStart - 1)!.forEach((row, offset) => {

@@ -26,7 +26,7 @@ index 3f484971b5daae6d81b17afb01e238b170d0b03b..3eba8111c820884dced9ff8e702a8ca9
          tr.setMeta(key, val)
        })
 diff --git a/src/plugins/sync-plugin.js b/src/plugins/sync-plugin.js
-index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c94e72f28f 100644
+index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..22009e22201f72bcfc2df2a9b389c81e57e1665f 100644
 --- a/src/plugins/sync-plugin.js
 +++ b/src/plugins/sync-plugin.js
 @@ -4,7 +4,7 @@
@@ -38,7 +38,32 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
  import * as math from 'lib0/math'
  import * as object from 'lib0/object'
  import * as set from 'lib0/set'
-@@ -257,7 +257,37 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -131,6 +131,7 @@ export const ySyncPlugin = (yXmlFragment, {
+           isChangeOrigin: false,
+           isUndoRedoOperation: false,
+           addToHistory: true,
++          moved: null,
+           colors,
+           colorMapping,
+           permanentUserData
+@@ -145,6 +146,8 @@ export const ySyncPlugin = (yXmlFragment, {
+           }
+         }
+         pluginState.addToHistory = tr.getMeta('addToHistory') !== false
++        // PATCH (inner#2487): the ids a move says it moved, kept through what plugins append to it.
++        pluginState.moved = tr.getMeta('moved') || (tr.getMeta('appendedTransaction') ? pluginState.moved : null)
+         // always set isChangeOrigin. If undefined, this is not change origin.
+         pluginState.isChangeOrigin = change !== undefined &&
+           !!change.isChangeOrigin
+@@ -226,6 +229,7 @@ export const ySyncPlugin = (yXmlFragment, {
+               binding.mux(() => {
+                 /** @type {Y.Doc} */ (pluginState.doc).transact((tr) => {
+                   tr.meta.set('addToHistory', pluginState.addToHistory)
++                  binding.moved = pluginState.moved
+                   binding._prosemirrorChanged(view.state.doc)
+                 }, ySyncPluginKey)
+               })
+@@ -257,7 +261,37 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
          relSel.anchor,
          binding.mapping
        )
@@ -77,7 +102,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
      } else {
        const anchor = relativePositionToAbsolutePosition(
          binding.doc,
-@@ -272,8 +302,24 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -272,8 +306,24 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
          binding.mapping
        )
        if (anchor !== null && head !== null) {
@@ -104,7 +129,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
        }
      }
    }
-@@ -283,19 +329,31 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -283,19 +333,31 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
   * @param {ProsemirrorBinding} pmbinding
   * @param {import('prosemirror-state').EditorState} state
   */
@@ -149,7 +174,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
  
  /**
   * Binding for prosemirror.
-@@ -730,6 +788,161 @@ export const createNodeFromYElement = (
+@@ -730,6 +792,161 @@ export const createNodeFromYElement = (
    prevSnapshot,
    computeYChange
  ) => {
@@ -311,7 +336,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
    const children = []
    /**
     * @param {Y.XmlElement | Y.XmlText} type
-@@ -1109,7 +1322,25 @@ export const attributesToMarks = (attrs, schema) => {
+@@ -1109,7 +1326,25 @@ export const attributesToMarks = (attrs, schema) => {
    const marks = []
    for (const markName in attrs) {
      // remove hashes if necessary
@@ -338,7 +363,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
    }
    return marks
  }
-@@ -1121,6 +1352,11 @@ export const attributesToMarks = (attrs, schema) => {
+@@ -1121,6 +1356,11 @@ export const attributesToMarks = (attrs, schema) => {
  const marksToAttributes = (marks, meta) => {
    const pattrs = {}
    marks.forEach((mark) => {
@@ -350,7 +375,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
      if (mark.type.name !== 'ychange') {
        const isOverlapping = map.setIfUndefined(meta.isOMark, mark.type, () => !mark.type.excludes(mark.type))
        pattrs[isOverlapping ? `${mark.type.name}--${utils.hashOfJSON(mark.toJSON())}` : mark.type.name] = mark.attrs
-@@ -1129,6 +1365,88 @@ const marksToAttributes = (marks, meta) => {
+@@ -1129,6 +1369,91 @@ const marksToAttributes = (marks, meta) => {
    return pattrs
  }
  
@@ -411,17 +436,20 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
 +      to.set(i, j + 1)
 +    }
 +  }
++  // Two orders alone do not say which child moved past which, so a move names them; the others stay the elements they are.
++  const moves = id => (meta.moved || []).includes(id)
 +  let i = 0
 +  let j = 0
 +  while (i < yPart.length || j < pPart.length) {
 +    const [goes, came] = [to.get(i), from.get(j)]
++    const goesFirst = moves(yIds[i]) === moves(pIds[j]) ? goes - j > came - i : moves(yIds[i])
 +    const both = i < yPart.length && j < pPart.length
 +    if (both && goes === j) {
 +      updateYFragment(y, yPart[i], pPart[j], meta)
 +      left += 1
 +      i += 1
 +      j += 1
-+    } else if (i < yPart.length && (!both || goes === undefined || (came !== undefined && goes - j > came - i))) {
++    } else if (i < yPart.length && (!both || goes === undefined || (came !== undefined && goesFirst))) {
 +      from.delete(goes)
 +      meta.mapping.delete(yPart[i])
 +      yDomFragment.delete(left, 1)
@@ -439,7 +467,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
  /**
   * Update a yDom node by syncing the current content of the prosemirror node.
   *
-@@ -1205,6 +1523,11 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
+@@ -1205,6 +1530,11 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
      }
    }
    y.transact(() => {
@@ -451,7 +479,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..bef638d3c7ae0ca6689d6cf2125e44c9
      // try to compare and update
      while (yChildCnt - left - right > 0 && pChildCnt - left - right > 0) {
        const leftY = yChildren[left]
-@@ -1267,10 +1590,12 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
+@@ -1267,10 +1597,12 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
            right += 1
          } else {
            meta.mapping.delete(yDomFragment.get(left))

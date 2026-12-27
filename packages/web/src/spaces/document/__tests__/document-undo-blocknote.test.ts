@@ -36,7 +36,9 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   createDocumentUndo,
 } from '@web/spaces/document/document-undo-blocknote';
-import { insertColumn, mergeSelectedCells } from '@web/spaces/document/document-table-run';
+import { deleteColumnAt, deleteRowAt, insertColumn, mergeSelectedCells, moveLineAt, splitCellAt } from '@web/spaces/document/document-table-run';
+import { moveRowTo } from '@web/spaces/document/document-drag-move';
+import { moveRowsFromKeyboard } from '@web/spaces/document/document-keyboard-move';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { historyBeside } from '@web/data/yjs/history-beside';
@@ -598,6 +600,63 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     manager.undo();
     expect(outline(me)).toMatch(/^One\.\((Two\., Three\.|Three\., Two\.)\)$/);
     expect(outline(peer)).toBe(outline(me));
+  });
+
+  /** Selects from the start of one word to the next, and moves those rows. */
+  const moveRows = (direction: 'up' | 'down', from: string, to = from) => (editor: Editor): void => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to) + 1)))(editor);
+    moveRowsFromKeyboard(editor as never, direction);
+  };
+  const moveLine = (cell: number, orientation: 'row' | 'column', to: number) => (editor: Editor): void => { moveLineAt(editor as never, cellsOf(editor)[cell]!, orientation, to); };
+  const lines = [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']];
+
+  it.each<[string, Act, Act, string]>([
+    ['a paragraph down', paragraphs('One.', 'Two.', 'Three.'), moveRows('down', 'One.'), 'Two.'],
+    ['a paragraph up', paragraphs('One.', 'Two.', 'Three.'), moveRows('up', 'Three.'), 'Two.'],
+    ['two paragraphs down', paragraphs('One.', 'Two.', 'Three.', 'Four.'), moveRows('down', 'One.', 'Two.'), 'Three.'],
+    ['a dragged paragraph past one', paragraphs('One.', 'Two.', 'Three.'), (editor) => { moveRowTo(editor.prosemirrorView!, blockAt(editor, 0).id, placeOf(editor.prosemirrorState.doc, 'Three.') - 2); }, 'Two.'],
+    ['a row of a table down', table(...lines), moveLine(0, 'row', 1), 'e'],
+    ['a row of a table far up', table(...lines), moveLine(6, 'row', 0), 'e'],
+    ['a column of a table on', table(...lines), moveLine(0, 'column', 1), 'e'],
+    ['a column of a table far back', table(...lines), moveLine(2, 'column', 0), 'e'],
+  ])('writes anew only what moved, %s, so the words somebody else types in the next one stay, and it can be undone', (_what, start, move, words) => {
+    for (const sameMoment of [true, false]) {
+      const { me, peer, manager } = two();
+      start(me);
+      manager.clear();
+      const before = outline(me);
+      const late = new Y.Doc();
+      Y.applyUpdate(late, Y.encodeStateAsUpdate(documentOf(me)));
+      const theirs = sameMoment ? open(late) : peer;
+      move(me);
+      expect(outline(me)).not.toBe(before);
+      const after = outline(me);
+      typeAt(words)(theirs);
+      if (sameMoment) Y.applyUpdate(documentOf(peer), Y.encodeStateAsUpdate(late));
+      expect(outline(me)).toBe(after.replace(words, `PEER ${words}`));
+      manager.undo();
+      expect(outline(me)).toBe(before.replace(words, `PEER ${words}`));
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it.each<[string, number, number, Act]>([
+    ['column', 0, 1, (editor) => { deleteColumnAt(editor as never, cellsOf(editor)[1]!); }],
+    ['row', 0, 3, (editor) => { deleteRowAt(editor as never, cellsOf(editor)[2]!); }],
+  ])('brings a %s of cells that were split apart back whole', (_what, first, second, remove) => {
+    const { me, manager } = two();
+    table(['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i'])(me);
+    dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me)[first]!, cellsOf(me)[second]!)))(me);
+    mergeSelectedCells(me);
+    splitCellAt(me, cellsOf(me)[0]!);
+    const ids = cellsOf(me).map((at) => me.prosemirrorState.doc.nodeAt(at)!.attrs['id'] as string);
+    expect(new Set(ids).size).toBe(9);
+    typeAt('e', 'MINE ')(me);
+    manager.clear();
+    const before = bodyOf(documentOf(me));
+    remove(me);
+    manager.undo();
+    expect(bodyOf(documentOf(me))).toBe(before);
   });
 
   it('takes back what it made, and leaves the block somebody else moved past it where that one is', () => {

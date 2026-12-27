@@ -270,6 +270,8 @@ export function moveRowsFromKeyboard(
   );
   const kept = selectionAfter(tr.doc, selection, moved, at);
   if (kept !== null) tr.setSelection(kept);
+  // What moved, for the write to Yjs: the rows they went past stay the elements collaborators type in.
+  tr.setMeta('moved', blocks.map((block) => block.id));
   view.dispatch(tr.scrollIntoView());
 }
 
