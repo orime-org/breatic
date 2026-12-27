@@ -30,6 +30,6 @@ export function weighed(filter: string): string {
  */
 export function halved(blur: string | null = null): string {
   const down = `pad=ceil(iw/2)*2:ceil(ih/2)*2:color=black@0,scale=iw/2:ih/2:flags=area${blur === null ? "" : `,${blur}`}`;
-  return `scale=flags=neighbor:sws_dither=none,format=yuva444p16le,split[near][far];[near]${blur === null ? "" : `${weighed(blur)},`}${ROUNDED}yuva444p[luma];[far]${weighed(down)},${ROUNDED}yuva444p[chroma];` +
-    "[luma][chroma]mergeplanes=0x00111203:yuva420p";
+  return `scale=flags=neighbor:sws_dither=none,format=yuva444p16le,split[near][far];[near]${blur === null ? "null" : weighed(blur)}[luma];[far]${weighed(down)}[chroma];` +
+    `[luma][chroma]mergeplanes=0x00111203:yuva420p16le,${ROUNDED}yuva420p`;
 }

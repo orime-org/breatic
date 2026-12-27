@@ -304,6 +304,14 @@ describe("the edge of a cut-out", () => {
     expectOneColour(row(output, edge - 24, 36), 16);
   }, 60_000);
 
+  it.skipIf(!HAS_VIDSTAB)("moves a shaking cut-out's colour and alpha together", async () => {
+    const input = join(mkdtempSync(join(dir, "source-")), "source.mov");
+    const plane = (value: number): string => `'if(lte(X,${EDGE}+6*mod(N,2)),${value},0)'`;
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=black:s=640x360:r=10:d=1,format=argb,geq=r=${plane(RED[0]!)}:g=${plane(RED[1]!)}:b=${plane(RED[2]!)}:a=${plane(255)}`, "-c:v", "qtrle", input]);
+    const output = await transparent("stabilize", { shakiness: 5, smoothing: 10 }, input);
+    for (const at of [0.3, 0.4]) expectOneColour(row(output, EDGE - 24, 40, at));
+  }, 60_000);
+
   it("makes a one-pixel side two", async () => {
     expect(streamOf(await transparent("adjust", { value: { exposure: 10 } }, cutOut(RED, undefined, "1x360")))).toMatchObject({ width: 2, height: 360 });
   }, 60_000);

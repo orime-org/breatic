@@ -115,9 +115,6 @@ const SOURCE = ["-protocol_whitelist", "file"];
  */
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
 
-// A transparent chain's frames at 8 bits in 4:4:4, a coarser chroma repeated, so `halved` reads it back as it was.
-const YUVA = "scale=flags=neighbor:sws_dither=none,format=yuva444p";
-
 /**
  * The source's primaries and transfer tags, put back after `halved`.
  * @param source - The source's probe.
@@ -292,7 +289,7 @@ function adjustPicture(source: ProbeReport, out: TransparentOut): string {
   if (!isHdrTransfer(video?.colorTransfer)) return pinned(source, out);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
   return `${out === null ? EVEN : opened(source)},zscale=min=${matrixOf(source)}:tin=${video!.colorTransfer!}:pin=${pin}:t=linear:npl=100:p=bt709,format=${out === null ? "gbrpf32le" : "gbrapf32le"},` +
-    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : `yuva444p10le,${halved()}`},${SDR_TAGS}`;
+    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : `yuva444p16le,${halved()}`},${SDR_TAGS}`;
 }
 
 /**
@@ -308,7 +305,7 @@ function sharpened(filter: string): string {
   const matrix = row.flatMap((a) => row.map((b) => a * b)).join(" ");
   const share = `1/${side === "7" ? 4096 : 256}`;
   return "format=yuva420p16le,split[own][near];" +
-    `[near]setparams=range=pc,premultiply=inplace=1,convolution=0m='${matrix}':3m='${matrix}':0rdiv=${share}:3rdiv=${share},unpremultiply=inplace=1,setparams=range=tv[soft];` +
+    `[near]${weighed(`convolution=0m='${matrix}':3m='${matrix}':0rdiv=${share}:3rdiv=${share}`)}[soft];` +
     `[own][soft]mix=inputs=2:weights='${(1 + Number(amount)).toFixed(4)} -${amount}':scale=1:planes=1,${ROUNDED}yuva420p`;
 }
 
@@ -553,8 +550,8 @@ export function opRuns(
           // `vidstabtransform` takes 8 bits at most, and no 4:4:4 with alpha: FFmpeg would halve its chroma unasked. So the
           // colour and the alpha each make the same moves.
           out === null ? shown(source, `${pinned(source, out)},${moved}`, out)
-            : `${opened(source)},${YUVA},setparams=range=pc,premultiply=inplace=1,split[colour][layer];[layer]alphaextract,${moved}[alpha];` +
-              `[colour]format=yuv444p,${moved}[moving];[moving][alpha]alphamerge,unpremultiply=inplace=1,setparams=range=tv,${halved()}${retagged(source)}`,
+            : `${opened(source)},${weighed(`${ROUNDED}yuva444p,split[colour][layer];[layer]alphaextract,${moved}[alpha];` +
+              `[colour]format=yuv444p,${moved}[moving];[moving][alpha]alphamerge`)},${halved()}${retagged(source)}`,
           ...videoEncode(out),
           ...audioOut(source, out),
           ...tail,
@@ -974,7 +971,7 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     // the same length its sound is padded or cut to below, so the crossfade
     // offsets read off that length meet both streams where they end.
     graph.push(
-      `[${i}:v:0]${out === null ? `${fit},${placed}` : `${opened(clip.probe, false, matrixOf(clips[0]!.probe))},${weighed(`${fit}:flags=bilinear`)},${placed}:color=black@0,setparams=range=pc,premultiply=inplace=1`},` +
+      `[${i}:v:0]${out === null ? `${fit},${placed}` : `${opened(clip.probe, false, matrixOf(clips[0]!.probe))},setparams=range=pc,premultiply=inplace=1,${fit}:flags=bilinear,${placed}:color=black@0`},` +
         `setsar=1,fps=${fps},format=${out === null ? "yuv420p" : "yuva444p16le"},setpts=PTS-STARTPTS,` +
         `tpad=stop_mode=clone:stop_duration=${length},trim=duration=${length}[v${i}]`,
     );
