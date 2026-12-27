@@ -23,6 +23,7 @@ import {
 import { decodedPicture } from "@ingest/container/playback-command.js";
 import { retakeComposite } from "@ingest/container/retake-composite.js";
 import { pngSize } from "@ingest/png-size.js";
+import { RGB_8_BIT } from "@ingest/shown-picture.js";
 
 /** The recipes this module runs. */
 export type ModelRecipe = MiniToolPlanRleJoin | MiniToolPlanBriaMask | MiniToolPlanModelWindow | MiniToolPlanModelWindowMask | MiniToolPlanFrameAt | MiniToolPlanEraseComposite
@@ -233,7 +234,7 @@ async function frameAt(recipe: MiniToolPlanFrameAt, request: ModelRecipeRequest,
   const file = local(request.inputs, recipe.inputId);
   const [index, decode] = await Promise.all([nearestFrame(file, recipe.time, run), probeModelResultDecode(file, run)]);
   await runPlanCommand("ffmpeg", [...HEAD, "-i", file, "-map", "0:v:0", "-vf",
-    `select=eq(n\\,${index}),scale=${recipe.target.width}:${recipe.target.height}:${decode},format=rgb24`,
+    `select=eq(n\\,${index}),scale=${recipe.target.width}:${recipe.target.height}:${decode},${RGB_8_BIT},format=rgb24`,
     "-frames:v", "1", "-c:v", "png", "-f", "image2", request.output], run);
 }
 

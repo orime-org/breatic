@@ -425,9 +425,11 @@ beforeAll(async () => {
   // by the frame, so every pixel of a blend tells which frames and which side it took; lossless.
   await make('tex-a.mp4', ['-f', 'lavfi', '-i', "color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum='16+3*X+N':cb=128:cr=128", ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
   await make('tex-b.mp4', ['-f', 'lavfi', '-i', "color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum='16+5*Y+N':cb=128:cr=128", ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
+  // Y 245, Cb 244, Cr 66: a blue brighter than RGB holds, shown as 155, 255, 255.
+  await make('clip-blue.mp4', ['-f', 'lavfi', '-i', 'color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum=245:cb=244:cr=66', ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
   for (const [name, fps] of [['greys.mp4', [25, 1]], ['greys-ntsc.mp4', [30000, 1001]], ['greys-x265.mp4', [25, 1]], ['greys-30.webm', [30, 1]],
     ['greys-2997.webm', [30000, 1001]], ['clip-a.mp4', [25, 1]], ['clip-b.mp4', [25, 1]], ['clip-b-mono.mp4', [25, 1]], ['clip-b-stereo.mp4', [25, 1]],
-    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-cut-out.mov', [25, 1]], ['clip-clear.mov', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
+    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-cut-out.mov', [25, 1]], ['clip-clear.mov', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['clip-blue.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
     ['tex-b.mp4', [25, 1]]] as const) grids.set(name, await gridOf(join(dir, name), { numerator: fps[0], denominator: fps[1] }));
 }, 180_000);
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
@@ -758,6 +760,13 @@ describe('transition_window (§7.17 transition_window and transition output prof
     expect(alpha.frames).toHaveLength(1);
     const mean = alpha.frames[0]!.reduce((sum, value) => sum + value, 0) / alpha.frames[0]!.length;
     expect(Math.abs(mean - 64)).toBeLessThan(3);
+  });
+
+  it.skipIf(!GL)(`TW10 a clip's blue that is brighter than RGB holds keeps its colour through the window [${GL_SKIP}]`, async () => {
+    const [file] = await produce({ [CLIP_A]: join(dir, 'clip-blue.mp4'), [CLIP_B]: join(dir, 'clip-b.mp4') }, [windowChunk('fade', 30, 31, ['clip-blue.mp4', 'clip-b.mp4'])]);
+    const { frames, width } = await rgbFrames(file!);
+    const seen = meanRgb(frames[0]!, width, { x: 8, y: 8, width: 48, height: 20 });
+    [155, 255, 255].forEach((value, at) => expect(Math.abs(seen[at]! - value), seen.join(',')).toBeLessThan(4));
   });
 
   it.skipIf(!GL)(`TF02 a narrower later clip lies in the window where its encode chunk puts it [${GL_SKIP}]`, async () => {

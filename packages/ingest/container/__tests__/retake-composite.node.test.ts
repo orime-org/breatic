@@ -220,6 +220,15 @@ describe('model_composite retake (inner#2262 design §4.2, §4.4)', () => {
     for (const { whole } of await means(file)) whole.forEach((channel) => expect(Math.abs(channel - 120)).toBeLessThan(CLOSE));
   });
 
+  it('RC12 a result whose blue is brighter than RGB holds is still brought back to its still', async () => {
+    // Every pixel of the result is Y 245, Cb 244, Cr 66, which shows 155, 255, 255; its stills are 163, 255, 255.
+    const blue = join(dir, 'blue.mp4');
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=${SIZE.width}x${SIZE.height}:r=24,format=yuv420p,geq=lum=245:cb=244:cr=66,setparams=colorspace=bt709:range=tv`, '-frames:v', '17', ...X264, blue]);
+    const stills = await encode(SIZE, 1, () => [163, 255, 255], { args: ['-frames:v', '1'], suffix: '.png' });
+    const { file } = await compose({ [SOURCE]: source, [RESULT]: blue, [HEAD]: stills, [TAIL]: stills }, retake(SPAN));
+    for (const { whole } of (await means(file)).slice(SPAN.start, SPAN.end)) expect(Math.abs(whole[0]! - 163), whole.join(',')).toBeLessThan(CLOSE);
+  });
+
   it('RC11 a result of one frame fails with model_output_mismatch', async () => {
     const single = await encode(SIZE, 1, (u, v) => scene(u, v, 4), { args: X264, suffix: '.mp4' });
     expect(await compose({ [SOURCE]: source, [RESULT]: single, [HEAD]: await still(4), [TAIL]: await still(20) }, retake(SPAN))).toMatchObject({ ok: false, reason: 'model_output_mismatch' });

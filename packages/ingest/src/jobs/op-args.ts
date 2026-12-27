@@ -19,7 +19,7 @@ import { DENOISE_NOISE_FLOOR_DB, denoiseReductionDb } from "@shared/audio-denois
 import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamics.js";
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { isHdrTransfer } from "@shared/mini-tools/video-encode-plan.js";
-import { resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
+import { RGB_8_BIT, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
 import { ROUNDED, halved, weighed } from "@ingest/transparent-picture.js";
 import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
@@ -324,7 +324,7 @@ function alphaKept(chain: string): string {
   for (const filter of chain.split(",")) {
     if (filter.startsWith("gblur=")) steps.push(halved(filter));
     else if (filter.startsWith("unsharp=")) steps.push(sharpened(filter));
-    else if (filter.startsWith("colorchannelmixer=")) steps.push("scale=flags=neighbor,format=gbrap", filter);
+    else if (filter.startsWith("colorchannelmixer=")) steps.push("scale=flags=neighbor", RGB_8_BIT, "format=gbrap", filter);
     else if (/^(?:noise|vignette)=/u.test(filter)) steps.push(`split[colour][layer];[layer]alphaextract[alpha];[colour]${filter}[graded];[graded][alpha]alphamerge`);
     else steps.push(filter);
   }

@@ -15,8 +15,8 @@ import { AUDIO_PEAK_RATE } from "@shared/audio-peaks.js";
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
 import type { LongMediaJobRequest } from "@shared/media/long-media-job-types.js";
 
-import { shownFilters } from "@ingest/shown-picture.js";
-import { NOTHING_FOUND } from "@ingest/media-metadata.js";
+import { RGB_8_BIT, shownFilters } from "@ingest/shown-picture.js";
+import { NOTHING_FOUND, realVideoStream } from "@ingest/media-metadata.js";
 import type { ProbeReport, ProbeStream } from "@ingest/media-metadata.js";
 
 /**
@@ -257,7 +257,7 @@ export function probeArgs(objectUrl: string, from: ReadFrom = "object"): string[
     "-read_intervals",
     "%+#1",
     "-show_entries",
-    "stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,color_transfer,color_primaries,color_space,avg_frame_rate,r_frame_rate,sample_rate,channels,channel_layout,start_pts,duration_ts,time_base:stream_side_data=rotation:stream_disposition=attached_pic:stream_tags=alpha_mode:format=duration:frame=stream_index,pts,best_effort_timestamp:frame_side_data=rotation",
+    "stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,pix_fmt,color_transfer,color_primaries,color_space,avg_frame_rate,r_frame_rate,sample_rate,channels,channel_layout,start_pts,duration_ts,time_base:stream_side_data=rotation:stream_disposition=attached_pic:stream_tags=alpha_mode:format=duration:frame=stream_index,pts,best_effort_timestamp:frame_side_data=rotation",
     "-of",
     "json",
     objectUrl,
@@ -286,12 +286,17 @@ export const ONE_DECODING_THREAD = ["-threads", "1"] as const;
  * way to becoming one (the earlier worker path went MJPEG then re-encoded).
  * @param objectUrl - Where the container reads the object.
  * @param from - Whether that is a served object or the container's own file.
- * @param report - The object's probe: the decoder options it needs (`coverDecoderArgs`) and the picture it shows
- * (`shownFilters`).
+ * @param report - The object's probe: the decoder options it needs (`coverDecoderArgs`), the picture it shows
+ * (`shownFilters`) and how it is stored.
  * @returns The argument list, without the program name.
  */
 export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: ProbeReport = NOTHING_FOUND): string[] {
-  const shown = shownFilters(report);
+  const filters = [
+    shownFilters(report),
+    COVER_SCALE,
+    // Only an 8-bit picture in 4:4:4 takes the conversion that overflows; a deeper one gives a 16-bit PNG.
+    /^yuva?444p$/u.test(realVideoStream(report)?.pixelFormat ?? "") ? RGB_8_BIT : null,
+  ];
   return [
     "-v",
     "error",
@@ -304,7 +309,7 @@ export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: 
     "-vframes",
     "1",
     "-vf",
-    shown === null ? COVER_SCALE : `${shown},${COVER_SCALE}`,
+    filters.filter((filter) => filter !== null).join(","),
     "-f",
     "image2",
     "-vcodec",
@@ -482,6 +487,7 @@ interface RawStream {
   color_transfer?: string;
   color_primaries?: string;
   color_space?: string;
+  pix_fmt?: string;
   sample_rate?: string;
   channels?: number;
   channel_layout?: string;
@@ -644,6 +650,7 @@ export function readProbeOutput(stdout: string): ProbeReport {
     ...(raw.color_transfer === undefined ? {} : { colorTransfer: raw.color_transfer }),
     ...(raw.color_primaries === undefined ? {} : { colorPrimaries: raw.color_primaries }),
     ...(raw.color_space === undefined ? {} : { colorSpace: raw.color_space }),
+    ...(raw.pix_fmt === undefined ? {} : { pixelFormat: raw.pix_fmt }),
     ...audioFieldsOf(raw),
     ...frameRateOf(raw),
   }));

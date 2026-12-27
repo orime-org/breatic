@@ -11,6 +11,7 @@ import { PACKED_PLANE_GAP, packedPlaneWidth } from '@shared/mini-tools/video-enc
 import type { FrameRate } from '@shared/upload/frame-grid-rate.js';
 import type { MiniToolPlanPixelRect, MiniToolPlanTarget } from '@shared/upload/mini-tool-plan-types.js';
 import { vp9EncoderArgs } from '@ingest/probe-command.js';
+import { RGB_8_BIT } from '@ingest/shown-picture.js';
 import { halved, weighed } from '@ingest/transparent-picture.js';
 
 /** The BT.709 limited-range tags every SDR output carries. */
@@ -50,12 +51,13 @@ export function scaleMatrix(matrix: string): string {
  * @throws {RangeError} When the matrix has no decode value.
  */
 export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number, height: number, output: PictureOutput): string {
+  const format = /^rgb(?:a|24)$/u.test(output.format) ? `${RGB_8_BIT},format=${output.format}` : `format=${output.format}`;
   if (/^(?:yuva|rgba)/u.test(output.format)) {
     return `scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
-      `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,format=${output.format},setsar=1`;
+      `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,${format},setsar=1`;
   }
   const out = output.bt709 === true ? ':out_color_matrix=bt709:out_range=tv' : '';
-  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${out},format=${output.format},setsar=1`;
+  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${out},${format},setsar=1`;
 }
 
 /**

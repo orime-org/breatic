@@ -50,6 +50,13 @@ export function shownFilters(report: ProbeReport): string | null {
 }
 
 /**
+ * The way from a YUV picture to 8-bit RGB, `rgba` when the picture has alpha and `rgb24` when not; the scale before it
+ * names the matrix. FFmpeg's own conversion to 8 bits overflows on a bright, very saturated blue and writes none of it
+ * (`yuv2rgb_write_full` in libswscale 8), which the way over 16 bits does not (inner#1615).
+ */
+export const RGB_8_BIT = "format=gbrp16le|gbrap16le,scale=sws_dither=none,format=rgb24|rgba";
+
+/**
  * Tagged ffprobe `color_space` values and the matrix the plan records for them: every matrix the recipes decode.
  */
 export const TAGGED_MATRICES: Readonly<Record<string, string>> = { bt709: "bt709", smpte170m: "bt601", bt470bg: "bt601", bt2020nc: "bt2020nc", smpte240m: "smpte240m", fcc: "fcc" };

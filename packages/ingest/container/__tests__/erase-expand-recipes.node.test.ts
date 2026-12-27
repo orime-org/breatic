@@ -686,6 +686,13 @@ describe('model_window, model_window_mask and frame_at (execution design §10.5 
     const file = await produce({ [RESULT]: previous }, frameAt(r(1, 16)), 'image/png');
     for (const { y, height, colour } of BAND_ROWS) expectRgb((await rgbMeans(file, { width: W, height: H }, { x: 4, y, width: 56, height }))[0]!, colour, `band at row ${y}`);
   });
+
+  it('FA04 frame_at keeps a 4:4:4 result\'s blue that is brighter than RGB holds', async () => {
+    const blue = join(dir, 'blue444.mp4');
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=16:d=0.5,format=yuv444p,geq=lum=245:cb=244:cr=66,setparams=colorspace=bt709:range=tv`, '-c:v', 'libx264', '-qp', '0', blue]);
+    const file = await produce({ [RESULT]: blue }, frameAt(r(1, 16)), 'image/png');
+    expectRgb((await rgbMeans(file, { width: W, height: H }, { x: 4, y: 4, width: 56, height: 28 }))[0]!, [155, 255, 255], 'the whole picture');
+  });
 });
 
 describe('model_composite erase (execution design §10.4 model grid and composite rows; §12.5 擦除合成)', () => {
