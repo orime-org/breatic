@@ -10,6 +10,7 @@
 
 import * as Y from 'yjs';
 
+import { itemNow } from '@web/data/yjs/keeping-undo-manager';
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 
 /** Attributes that are no user's edit: what the services write of a file, and the widths a table holds as it is drawn. */
@@ -37,6 +38,24 @@ function elementOf(item: Y.Item): Y.XmlElement | null {
 }
 
 /**
+ * What gives an item its id, for a box.
+ * @param item - The item, or one that was deleted.
+ * @returns The item of its id, or undefined when it is no box.
+ */
+export function idItemOf(item: Y.Item): Y.Item | undefined {
+  return elementOf(item)?._map.get('id');
+}
+
+/**
+ * The id of the box an item is, or was before it was deleted.
+ * @param item - The item.
+ * @returns The id, or undefined when it is no box.
+ */
+export function boxIdOf(item: Y.Item): string | undefined {
+  return idItemOf(item)?.content.getContent().at(-1) as string | undefined;
+}
+
+/**
  * The box an item is.
  * @param item - The item.
  * @returns The box, or null when it is none.
@@ -54,7 +73,7 @@ export function boxOf(item: Y.Item): Y.XmlElement | null {
  */
 export function boxHolding(item: Y.Item): Y.XmlElement | null {
   const box = (item.parent as Y.AbstractType<unknown>)._item;
-  return item.parentSub !== null || box === null || elementOf(item) === null || holdsBoxes(elementOf(item)!) ? null : boxOf(box);
+  return item.parentSub !== null || box === null || elementOf(item) === null || holdsBoxes(elementOf(item)) ? null : boxOf(box);
 }
 
 /**
@@ -62,8 +81,8 @@ export function boxHolding(item: Y.Item): Y.XmlElement | null {
  * @param part - The part.
  * @returns True when it is.
  */
-function holdsBoxes(part: unknown): boolean {
-  return part instanceof Y.XmlElement && (part.nodeName === 'blockGroup' || part.getAttribute('id') !== undefined);
+export function holdsBoxes(part: unknown): boolean {
+  return part instanceof Y.XmlElement && (part.nodeName === 'blockGroup' || (part._item !== null && boxIdOf(part._item) !== undefined));
 }
 
 /**
@@ -71,7 +90,7 @@ function holdsBoxes(part: unknown): boolean {
  * @param held - Them, by name.
  * @returns The ones a user sets.
  */
-function written(held: Record<string, unknown>): string {
+export function written(held: Record<string, unknown>): string {
   return JSON.stringify(Object.entries(held)
     // One that is not set, y-prosemirror writes in one editor and takes out in another.
     .filter(([name, value]) => value !== undefined && value !== null && value !== 'undefined' && !WRITTEN_FOR_THE_USER.test(name) && name !== COMMENT_MARK && !name.startsWith(`${COMMENT_MARK}--`))
@@ -96,6 +115,29 @@ function read(part: Y.XmlElement | Y.XmlText): string {
 }
 
 /**
+ * The text of a block, without the blocks nested in it.
+ * @param block - The block's item.
+ * @param counts - Which items count.
+ * @returns The items of the text that count, in order.
+ */
+export function textItems(block: Y.Item, counts: (item: Y.Item) => boolean): Y.Item[] {
+  const found: Y.Item[] = [];
+  /**
+   * Reads the text in a part of the block.
+   * @param type - The part.
+   */
+  const walk = (type: Y.AbstractType<unknown>): void => {
+    for (let item = type._start; item !== null; item = item.right) {
+      if (item.content instanceof Y.ContentString) {
+        if (counts(item)) found.push(item);
+      } else if (item.content instanceof Y.ContentType && !holdsBoxes(item.content.type)) walk(item.content.type);
+    }
+  };
+  if (block.content instanceof Y.ContentType) walk(block.content.type);
+  return found;
+}
+
+/**
  * How a box is now.
  * @param at - The item to know it by: the box's own, or that of its content.
  * @param box - The box.
@@ -116,15 +158,16 @@ export function leaveBox(at: Y.Item, box: Y.XmlElement, made: boolean): LeftBox 
  * Whether somebody has changed a box since a step left it.
  * @param doc - The document.
  * @param left - The box, as the step left it.
+ * @param made - What the step made, as it is now.
  * @returns Its item, or null when it is as it was, or gone: nothing of theirs is in it.
  */
-export function changedBox(doc: Y.Doc, left: LeftBox): Y.Item | null {
-  let item: Y.Item | Y.GC = Y.getItem(doc.store, left.at);
-  // Undoing what deleted it brings it back as another item.
-  while (item instanceof Y.Item && item.redone !== null) item = Y.getItem(doc.store, item.redone);
-  if (!(item instanceof Y.Item) || item.deleted) return null;
+export function changedBox(doc: Y.Doc, left: LeftBox, made: ReadonlySet<Y.Item>): Y.Item | null {
+  const item = itemNow(doc, Y.getItem(doc.store, left.at));
+  if (item === null) return null;
   const box = boxOf(item) ?? boxHolding(item);
   if (box === null) return null;
+  // Words somebody took out and put back are theirs, and would stay behind without the rest.
+  if (made.has(item) && textItems(box._item!, (text) => !text.deleted && !made.has(text)).length > 0) return item;
   const now = leaveBox(item, box, left.inside !== undefined);
   return now.id === left.id && now.own === left.own && now.inside === left.inside ? null : item;
 }

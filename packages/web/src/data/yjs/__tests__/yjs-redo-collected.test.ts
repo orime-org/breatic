@@ -233,7 +233,7 @@ describe('undo over values of one\'s own (inner#2487)', () => {
   const kept = (): { entries: Y.Map<Y.Map<number>>; manager: Y.UndoManager; step: (write: () => void) => void } => {
     const doc = new Y.Doc();
     const entries = doc.getMap<Y.Map<number>>('entries');
-    entries.set('a', new Y.Map());
+    entries.set('a', new Y.Map<number>());
     return { entries, manager: new Y.UndoManager(entries, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
   };
 
@@ -271,7 +271,7 @@ describe('undo over values of one\'s own (inner#2487)', () => {
           if (op === 'set') entry!.set('x', at);
           else if (op === 'unset') entry!.delete('x');
           else if (op === 'drop') entries.delete('a');
-          else entries.set('a', new Y.Map([['x', at]]));
+          else entries.set('a', new Y.Map<number>([['x', at]]));
         });
         states = [...states.slice(0, reached += 1), now()];
       });

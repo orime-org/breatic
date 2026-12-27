@@ -1,5 +1,5 @@
 diff --git a/dist/y-tiptap.cjs b/dist/y-tiptap.cjs
-index 653ffe79d5edb4a040555bb222f472af1e45edc8..5a3b365c5d8838673569668d96e6b95d9fed5e4a 100644
+index 653ffe79d5edb4a040555bb222f472af1e45edc8..bc6aa734201f302688c8fd65652ee4111bfe15ef 100644
 --- a/dist/y-tiptap.cjs
 +++ b/dist/y-tiptap.cjs
 @@ -927,6 +927,115 @@ const createNodeFromYElement = (
@@ -184,8 +184,41 @@ index 653ffe79d5edb4a040555bb222f472af1e45edc8..5a3b365c5d8838673569668d96e6b95d
      if (mark.type.name !== 'ychange') {
        const isOverlapping = map__namespace.setIfUndefined(meta.isOMark, mark.type, () => !mark.type.excludes(mark.type));
        pattrs[isOverlapping ? `${mark.type.name}--${hashOfJSON(mark.toJSON())}` : mark.type.name] = mark.attrs;
+@@ -1636,6 +1773,20 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+       }
+     }
+   }
++  // PATCH (inner#2487): a node is the one with its id. Written over into another, what somebody typed in it since would be left in
++  // that other one by an undo. Only where its id went to a new node ahead and all it holds to this one, as splitting it at its
++  // very start does, it becomes this one: whoever is typing in it goes on there.
++  let ids = null;
++  const mayBecome = (yElement, pNode) => {
++    if (!matchNodeName(yElement, pNode)) return false;
++    const [was, id] = [yElement.getAttribute('id'), pNode.attrs.id];
++    if (was == null || id == null || was === id) return true;
++    ids = ids || {
++      old: new Set(yChildren.map(child => child instanceof Y__namespace.XmlElement ? child.getAttribute('id') : null)),
++      now: new Set(pChildren.map(child => child instanceof Array ? null : child.attrs.id))
++    };
++    return ids.now.has(was) && !ids.old.has(id) && pNode.textContent !== '' && equalYTypePNode(yElement.get(0), pNode.child(0));
++  };
+   y.transact(() => {
+     // try to compare and update
+     while (yChildCnt - left - right > 0 && pChildCnt - left - right > 0) {
+@@ -1650,9 +1801,9 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+         left += 1;
+       } else {
+         let updateLeft = leftY instanceof Y__namespace.XmlElement &&
+-          matchNodeName(leftY, leftP);
++          mayBecome(leftY, leftP);
+         let updateRight = rightY instanceof Y__namespace.XmlElement &&
+-          matchNodeName(rightY, rightP);
++          mayBecome(rightY, rightP);
+         if (updateLeft && updateRight) {
+           // decide which which element to update
+           const equalityLeft = computeChildEqualityFactor(
 diff --git a/dist/y-tiptap.js b/dist/y-tiptap.js
-index 28c55820dff13cf3d5c303970f530c17eb38f757..7de5bf8c3fbfcb32d7e71b51c565ab927aa7e3ff 100644
+index 28c55820dff13cf3d5c303970f530c17eb38f757..4e10aebdcbc8b2acdb5c08e665a620ff547051ef 100644
 --- a/dist/y-tiptap.js
 +++ b/dist/y-tiptap.js
 @@ -893,6 +893,115 @@ const createNodeFromYElement = (
@@ -370,3 +403,36 @@ index 28c55820dff13cf3d5c303970f530c17eb38f757..7de5bf8c3fbfcb32d7e71b51c565ab92
      if (mark.type.name !== 'ychange') {
        const isOverlapping = map.setIfUndefined(meta.isOMark, mark.type, () => !mark.type.excludes(mark.type));
        pattrs[isOverlapping ? `${mark.type.name}--${hashOfJSON(mark.toJSON())}` : mark.type.name] = mark.attrs;
+@@ -1602,6 +1739,20 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+       }
+     }
+   }
++  // PATCH (inner#2487): a node is the one with its id. Written over into another, what somebody typed in it since would be left in
++  // that other one by an undo. Only where its id went to a new node ahead and all it holds to this one, as splitting it at its
++  // very start does, it becomes this one: whoever is typing in it goes on there.
++  let ids = null;
++  const mayBecome = (yElement, pNode) => {
++    if (!matchNodeName(yElement, pNode)) return false;
++    const [was, id] = [yElement.getAttribute('id'), pNode.attrs.id];
++    if (was == null || id == null || was === id) return true;
++    ids = ids || {
++      old: new Set(yChildren.map(child => child instanceof Y.XmlElement ? child.getAttribute('id') : null)),
++      now: new Set(pChildren.map(child => child instanceof Array ? null : child.attrs.id))
++    };
++    return ids.now.has(was) && !ids.old.has(id) && pNode.textContent !== '' && equalYTypePNode(yElement.get(0), pNode.child(0));
++  };
+   y.transact(() => {
+     // try to compare and update
+     while (yChildCnt - left - right > 0 && pChildCnt - left - right > 0) {
+@@ -1616,9 +1767,9 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+         left += 1;
+       } else {
+         let updateLeft = leftY instanceof Y.XmlElement &&
+-          matchNodeName(leftY, leftP);
++          mayBecome(leftY, leftP);
+         let updateRight = rightY instanceof Y.XmlElement &&
+-          matchNodeName(rightY, rightP);
++          mayBecome(rightY, rightP);
+         if (updateLeft && updateRight) {
+           // decide which which element to update
+           const equalityLeft = computeChildEqualityFactor(

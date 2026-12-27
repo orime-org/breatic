@@ -36,15 +36,16 @@ import { defaultDeleteFilter, redoCommand, undoCommand, ySyncPluginKey, yUndoPlu
 import * as Y from 'yjs';
 
 import { documentBodyFragment } from '@breatic/shared';
-import { itemsIn, KeepingUndoManager, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
+import { itemNow, itemsIn, KeepingUndoManager, liesIn, type Staying, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { docNameOf } from '@web/data/yjs/manager';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import { SPACE_DELETE_META } from '@web/features/collab-editor/space-delete-executor';
 import { gatedHistoryCommand } from '@web/features/collab-editor/space-size-gate';
-import { boxHolding, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
+import { boxHolding, boxIdOf, boxOf, idItemOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
+import { changedWords, movedWords, type MovedWords } from '@web/spaces/document/moved-words';
 import { documentUndoSelectionPlugin } from '@web/spaces/document/document-undo-selection';
 import { fromYjs } from '@web/spaces/document/document-yjs-origin';
 
@@ -95,10 +96,10 @@ function protectedNodes(): Set<string> {
  * (inner#1314). A container with no `_item` is a root type, which undo never
  * deletes.
  * @param item - The yjs item undo proposes to delete.
- * @param popping - The steps on the stack being taken back.
+ * @param made - What the step being taken back made, as it is now.
  * @returns True to allow the deletion, false to keep the item.
  */
-function isDeletableByUndo(item: Y.Item, popping: readonly UndoStep[]): boolean {
+function isDeletableByUndo(item: Y.Item, made: ReadonlySet<Y.Item>): boolean {
   const nodes = protectedNodes();
   if (!defaultDeleteFilter(item, nodes)) {
     return false;
@@ -107,45 +108,69 @@ function isDeletableByUndo(item: Y.Item, popping: readonly UndoStep[]): boolean 
     return true;
   }
   const container = (item.parent as { _item?: Y.Item | null } | null)?._item;
-  if (container == null || defaultDeleteFilter(container, nodes)) {
-    return true;
-  }
-  const step = popping.find((candidate) => Y.isDeleted(candidate.insertions, item.id));
-  return step !== undefined && !Y.isDeleted(step.insertions, container.id);
+  return container == null || defaultDeleteFilter(container, nodes) || !made.has(container);
+}
+
+/** What of the body a step changed, as the step left it. */
+interface LeftBody {
+  /** The blocks and tables it made, and those it gave another content. */
+  boxes: LeftBox[];
+  /** The words it moved between blocks. */
+  words: MovedWords[];
 }
 
 /**
- * The content item of a block, as opposed to the blocks nested in it.
+ * The item an item lies in.
  * @param item - The item.
- * @returns True when it is one.
+ * @returns The item, or null at the root.
  */
-function isBlockContent(item: Y.Item): boolean {
-  return item.parentSub === null && (item.parent as Partial<Y.XmlElement>).nodeName === 'blockContainer'
-    && item.content instanceof Y.ContentType && (item.content.type as Partial<Y.XmlElement>).nodeName !== 'blockGroup';
+function parentOf(item: Y.Item): Y.Item | null {
+  return (item.parent as Y.AbstractType<unknown>)._item;
 }
 
 /**
- * What a block holds beside the blocks nested in it: one item, or two while
- * an undo is putting an older one back.
- * @param block - The block.
- * @returns The items.
+ * The name of the node an item is.
+ * @param item - The item.
+ * @returns The name, or undefined when it is no node.
  */
-function contentsOf(block: Y.XmlElement): Y.Item[] {
-  return block.toArray().map((part) => part._item!).filter(isBlockContent);
+function nodeNameOf(item: Y.Item): string | undefined {
+  return ((item.content as Partial<Y.ContentType>).type as Y.XmlElement | undefined)?.nodeName;
 }
 
 /**
- * The undo manager of a document's body, with its delete filter: while it
- * takes a step back it tells the filter which steps are on the stack, since
- * yjs only says which step it took once the step is done (`UndoManager.js`
- * `popStackItem`).
+ * The blocks of a document's body, with the tables, rows and cells.
+ * @param doc - The document.
+ * @returns Their items.
+ */
+function blocksOf(doc: Y.Doc): Y.Item[] {
+  const found: Y.Item[] = [];
+  /**
+   * Reads the blocks in a part of the body.
+   * @param within - The part.
+   */
+  const walk = (within: Y.XmlFragment): void => {
+    for (const part of within.toArray()) {
+      if (!(part instanceof Y.XmlElement)) continue;
+      if (boxOf(part._item!) !== null) found.push(part._item!);
+      walk(part);
+    }
+  };
+  walk(documentBodyFragment(doc));
+  return found;
+}
+
+/**
+ * The undo manager of a document's body.
  *
  * What a step made stays whole once somebody else has changed it: taking it
  * back would take their change along. So every step keeps how it left the
  * blocks and tables it made, and the content it gave blocks that were there
- * (giving a block another type replaces its content). Where such a content
- * stays, the one it replaced does not come back: a block holds one, and
- * y-prosemirror deletes one that holds two, for everyone.
+ * (giving a block another type replaces its content).
+ *
+ * Moving a block deletes it and makes it anew with the same id. So where one
+ * stays, wherever that is, the older one does not come back beside it; nor
+ * does the content a block had before the one that stays: a block holds one,
+ * and y-prosemirror deletes one that holds two, for everyone.
  */
 class BodyUndoManager extends KeepingUndoManager {
   /**
@@ -160,11 +185,12 @@ class BodyUndoManager extends KeepingUndoManager {
      * @param event.stackItem - The step.
      */
     const note = ({ stackItem }: { stackItem: UndoStep }): void => {
-      stackItem.meta.set(BodyUndoManager, itemsIn(this.doc, stackItem.insertions).flatMap((item) => {
+      const boxes = itemsIn(this.doc, stackItem.insertions).flatMap((item) => {
         if (item.deleted) return [];
         const [made, holding] = [boxOf(item), boxHolding(item)];
         return made === null && holding === null ? [] : [leaveBox(item, (made ?? holding)!, made !== null)];
-      }));
+      });
+      stackItem.meta.set(BodyUndoManager, { boxes, words: movedWords(this.doc, stackItem) } satisfies LeftBody);
     };
     this.on('stack-item-added', note);
     this.on('stack-item-updated', note);
@@ -196,34 +222,123 @@ class BodyUndoManager extends KeepingUndoManager {
   }
 
   /**
-   * The blocks and tables a step made, and the contents it gave blocks, that somebody has changed since.
+   * What of a step stays.
+   *
+   * The blocks and tables it made, and the contents it gave blocks, that
+   * somebody has changed since. Where one lies in a table that was there,
+   * that table stands for it: half of what a step did to the rows and cells
+   * of a table leaves some out, or without what was in them. Both blocks
+   * whose words it moved, once somebody has changed those. And a block it
+   * moved whose old place is gone, or does not come back.
    * @param step - The step.
-   * @returns Their items.
+   * @param made - What the step made, as it is now.
+   * @returns What stays.
    */
-  protected override keptOf(step: UndoStep): Y.Item[] {
-    return ((step.meta.get(BodyUndoManager) as LeftBox[] | undefined) ?? []).map((left) => changedBox(this.doc, left)).filter((item) => item !== null);
+  protected override stays(step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
+    const { doc } = this;
+    const left = (step.meta.get(BodyUndoManager) ?? { boxes: [], words: [] }) as LeftBody;
+    const live = blocksOf(doc);
+    const old = new Map(itemsIn(doc, step.deletions).flatMap((item) => {
+      const id = boxIdOf(item);
+      return id === undefined || Y.isDeleted(step.insertions, item.id) ? [] : [[id, item]];
+    }));
+    const ids = new Set(live.map(boxIdOf));
+    /** The blocks that do not come back: somebody took the block itself away since it moved, or its words stay where they went. */
+    const away = new Set(left.boxes.filter((box) => box.inside !== undefined && !ids.has(box.id)).map((box) => box.id));
+    /** The blocks that are there once the step is taken back, without those it brings back. */
+    let standing: ReadonlySet<string | undefined> = away;
+    const kept = new Set<Y.Item>();
+    /**
+     * Keeps an item, or the table that was there around it.
+     * @param item - The item.
+     */
+    const keep = (item: Y.Item): void => {
+      let table = parentOf(item);
+      while (table !== null && (made.has(table) || nodeNameOf(table) !== 'docTable')) table = parentOf(table);
+      kept.add(table ?? item);
+    };
+    /**
+     * Whether the step made an item and it does not stay.
+     * @param item - The item.
+     * @returns True when it goes.
+     */
+    const goes = (item: Y.Item): boolean => made.has(item) && !liesIn(doc, item, kept);
+    /**
+     * Whether what an item lay in is there, or comes back.
+     * @param item - The item, which was deleted.
+     * @returns True when it does.
+     */
+    const hasPlace = (item: Y.Item): boolean => {
+      const parent = parentOf(item);
+      return parent === null || itemNow(doc, parent) !== null || (Y.isDeleted(step.deletions, parent.id) && returns(parent));
+    };
+    /**
+     * Whether a block the step deleted comes back.
+     * @param item - The block's item.
+     * @returns True when it does.
+     */
+    const returns = (item: Y.Item): boolean => !liesIn(doc, item, kept) && !standing.has(boxIdOf(item)) && hasPlace(item);
+
+    for (const box of left.boxes) {
+      const changed = changedBox(doc, box, made);
+      if (changed !== null) keep(changed);
+    }
+    // One that stays may be why another has to.
+    for (let known = -1; known < kept.size + away.size;) {
+      known = kept.size + away.size;
+      for (const words of left.words) {
+        const ends = [words.from, words.to].map((id) => Y.getItem(doc.store, id));
+        if (!changedWords(doc, words, made) && !ends.some((end) => liesIn(doc, end, kept) || away.has(boxIdOf(end)!))) continue;
+        for (const end of ends) {
+          const now = itemNow(doc, end);
+          if (now === null) away.add(boxIdOf(end)!);
+          else keep(now);
+        }
+      }
+      const going = live.filter(goes);
+      const renamed = live.filter((item) => !made.has(item) && made.has(idItemOf(item)!) && !liesIn(doc, item, kept));
+      const changing = new Set([...going, ...renamed]);
+      const others = new Set([...away, ...live.filter((item) => !changing.has(item)).map(boxIdOf)]);
+      /**
+       * The id a block had before the step gave it another.
+       * @param item - The block's item.
+       * @returns The id.
+       */
+      const idBefore = (item: Y.Item): string | undefined => idItemOf(item)!.left?.content.getContent().at(-1) as string | undefined;
+      standing = new Set([...others, ...renamed.map(idBefore)]);
+      renamed.filter((item) => others.has(idBefore(item))).forEach(keep);
+      going.filter((item) => old.has(boxIdOf(item)!) && !returns(old.get(boxIdOf(item)!)!)).forEach(keep);
+    }
+
+    // A block holds one list. What the step took out of the one that was there goes back in the one that is there now.
+    for (const item of itemsIn(doc, step.deletions)) {
+      const block = nodeNameOf(item) === 'blockGroup' && item.redone === null && parentOf(item) && itemNow(doc, parentOf(item)!);
+      const list = block && boxOf(block)?.toArray().find((part): part is Y.XmlElement => part instanceof Y.XmlElement && part.nodeName === 'blockGroup');
+      if (list && list.toArray().some(({ _item: part }) => !goes(part!))) item.redone = list._item!.id;
+    }
+
+    return {
+      kept,
+      back: (item) => {
+        if (item.redone !== null) return false;
+        if (boxIdOf(item) !== undefined) return !standing.has(boxIdOf(item));
+        // A block holds one content.
+        const block = parentOf(item) && itemNow(doc, parentOf(item)!);
+        if (!block || boxHolding(item) === null) return true;
+        return (boxOf(block)?.toArray() ?? []).every(({ _item: part }) => boxHolding(part!) === null || goes(part!));
+      },
+    };
   }
 
   /**
-   * What an undo may delete, by this manager's own stack.
-   * @param item - The yjs item undo proposes to delete.
-   * @returns True to allow the deletion.
+   * Whether an undo may delete an item that does not lie in what stays.
+   * @param item - The item.
+   * @param made - What the step made, as it is now.
+   * @returns True to allow it.
    */
-  override deleteFilter = (item: Y.Item): boolean => !this.staysWhole(item) && isDeletableByUndo(item, this.popping);
-
-  /**
-   * Leaves each block one content: what the step brought back goes again
-   * where the content that was there stayed.
-   * @param tr - The transaction of the undo or redo.
-   */
-  override afterStep = (tr: Y.Transaction): void => {
-    for (const type of [...tr.changed.keys()] as unknown[]) {
-      if (!(type instanceof Y.XmlElement) || type.nodeName !== 'blockContainer') continue;
-      const contents = contentsOf(type);
-      const back = contents.filter(({ id }) => id.clock >= (tr.beforeState.get(id.client) ?? 0));
-      if (back.length < contents.length) back.forEach((content) => { content.delete(tr); });
-    }
-  };
+  protected override mayGo(item: Y.Item, made: ReadonlySet<Y.Item>): boolean {
+    return isDeletableByUndo(item, made);
+  }
 }
 
 /** Whether the dispatch now reaching Yjs is one the user made. */

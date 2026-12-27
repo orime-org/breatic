@@ -142,7 +142,7 @@ export async function undoAgentStep(conversationId: string, hold: SpaceHold, sig
   if (history?.undoStack.includes(item) !== true) {
     throw new ToolRefusal(`Your last change, in Space ${spaceId}, can no longer be undone by itself, so nothing changed. Read that Space and change it back instead.`);
   }
-  const others = changedSince(held.doc, step.places);
+  const others = changedSince(held.doc, item, step.places);
   if (others.length > 0) {
     forget(step);
     throw new ToolRefusal(`Somebody has changed what you last changed in Space ${spaceId} (${others.join(', ')}) since, and undoing would write over that, so nothing changed. Read it again and change back only what is yours. Undoing again takes back the change before it.`);

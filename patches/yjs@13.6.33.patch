@@ -1,42 +1,62 @@
 diff --git a/dist/src/utils/UndoManager.d.ts b/dist/src/utils/UndoManager.d.ts
-index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..4a44aabefa91293364c20adc4b70d49e1c9603f1 100644
+index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..fd9d07e72193f2c003b657eaf833c16d1249870c 100644
 --- a/dist/src/utils/UndoManager.d.ts
 +++ b/dist/src/utils/UndoManager.d.ts
-@@ -20,6 +20,7 @@ export class StackItem {
+@@ -15,11 +15,12 @@ export class StackItem {
+  * @typedef {Object} UndoManagerOptions
+  * @property {number} [UndoManagerOptions.captureTimeout=500]
+  * @property {function(Transaction):boolean} [UndoManagerOptions.captureTransaction] Do not capture changes of a Transaction if result false.
+- * @property {function(Item):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
++ * @property {function(Item,StackItem):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
+  * it is necessary to filter what an Undo/Redo operation can delete. If this
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
-+ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
++ * @property {function(Item,StackItem):boolean} [restoreFilter=()=>true] PATCH (inner#2487): asked, before a step is taken back, about each item it deleted; false leaves the item out. Like `deleteFilter` it is told the step.
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
-@@ -52,7 +53,7 @@ export class UndoManager extends ObservableV2<{
+@@ -52,13 +53,13 @@ export class UndoManager extends ObservableV2<{
       * @param {Doc|AbstractType<any>|Array<AbstractType<any>>} typeScope Limits the scope of the UndoManager. If this is set to a ydoc instance, all changes on that ydoc will be undone. If set to a specific type, only changes on that type or its children will be undone. Also accepts an array of types.
       * @param {UndoManagerOptions} options
       */
 -    constructor(typeScope: Doc | AbstractType<any> | Array<AbstractType<any>>, { captureTimeout, captureTransaction, deleteFilter, trackedOrigins, ignoreRemoteMapChanges, doc }?: UndoManagerOptions);
-+    constructor(typeScope: Doc | AbstractType<any> | Array<AbstractType<any>>, { captureTimeout, captureTransaction, deleteFilter, trackedOrigins, ignoreRemoteMapChanges, afterStep, doc }?: UndoManagerOptions);
++    constructor(typeScope: Doc | AbstractType<any> | Array<AbstractType<any>>, { captureTimeout, captureTransaction, deleteFilter, trackedOrigins, ignoreRemoteMapChanges, restoreFilter, doc }?: UndoManagerOptions);
      /**
       * @type {Array<AbstractType<any> | Doc>}
       */
+     scope: Array<AbstractType<any> | Doc>;
+     doc: Doc;
+-    deleteFilter: (arg0: Item) => boolean;
++    deleteFilter: (arg0: Item, arg1: StackItem) => boolean;
+     trackedOrigins: Set<any>;
+     captureTransaction: (arg0: Transaction) => boolean;
+     /**
 @@ -84,6 +85,7 @@ export class UndoManager extends ObservableV2<{
      currStackItem: StackItem | null;
      lastChange: number;
      ignoreRemoteMapChanges: boolean;
-+    afterStep: (arg0: Transaction) => void;
++    restoreFilter: (arg0: Item, arg1: StackItem) => boolean;
      captureTimeout: number;
      /**
       * @param {Transaction} transaction
-@@ -168,6 +170,7 @@ export type UndoManagerOptions = {
+@@ -162,12 +164,13 @@ export type UndoManagerOptions = {
+      * filter returns false, the type/item won't be deleted even it is in the
+      * undo/redo scope.
+      */
+-    deleteFilter?: ((arg0: Item) => boolean) | undefined;
++    deleteFilter?: ((arg0: Item, arg1: StackItem) => boolean) | undefined;
+     trackedOrigins?: Set<any> | undefined;
+     /**
       * Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
       */
      ignoreRemoteMapChanges?: boolean | undefined;
-+    afterStep?: ((arg0: Transaction) => void) | undefined;
++    restoreFilter?: ((arg0: Item, arg1: StackItem) => boolean) | undefined;
      /**
       * The document that this UndoManager operates on. Only needed if typeScope is empty.
       */
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d4672fb0466 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57452728f3 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
 @@ -3528,15 +3528,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -68,7 +88,14 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d46
            }
          }
        });
-@@ -3550,8 +3557,16 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3545,19 +3552,28 @@ const popStackItem = (undoManager, stack, eventType) => {
+           struct instanceof Item &&
+           scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), struct)) &&
+           // Never redo structs in stackItem.insertions because they were created and deleted in the same capture interval.
+-          !isDeleted(stackItem.insertions, struct.id)
++          !isDeleted(stackItem.insertions, struct.id) &&
++          undoManager.restoreFilter(struct, stackItem)
+         ) {
            itemsToRedo.add(struct);
          }
        });
@@ -85,19 +112,24 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d46
        });
        // We want to delete in reverse order so that children are deleted before
        // parents, so we have more information available when items are filtered.
-@@ -3562,6 +3577,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+       for (let i = itemsToDelete.length - 1; i >= 0; i--) {
+         const item = itemsToDelete[i];
+-        if (undoManager.deleteFilter(item)) {
++        if (undoManager.deleteFilter(item, stackItem)) {
+           item.delete(transaction);
            performedChange = true;
          }
-       }
-+      if (performedChange) undoManager.afterStep(transaction);
-       undoManager.currStackItem = performedChange ? stackItem : null;
-     }
-     transaction.changed.forEach((subProps, type) => {
-@@ -3590,6 +3606,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3585,11 +3601,12 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * @typedef {Object} UndoManagerOptions
+  * @property {number} [UndoManagerOptions.captureTimeout=500]
+  * @property {function(Transaction):boolean} [UndoManagerOptions.captureTransaction] Do not capture changes of a Transaction if result false.
+- * @property {function(Item):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
++ * @property {function(Item,StackItem):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
+  * it is necessary to filter what an Undo/Redo operation can delete. If this
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
-+ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
++ * @property {function(Item,StackItem):boolean} [restoreFilter=()=>true] PATCH (inner#2487): asked, before a step is taken back, about each item it deleted; false leaves the item out. Like `deleteFilter` it is told the step.
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
@@ -105,7 +137,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d46
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
-+    afterStep = () => {},
++    restoreFilter = () => true,
      doc = /** @type {Doc} */ (array__namespace.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super();
@@ -113,7 +145,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d46
      this.currStackItem = null;
      this.lastChange = 0;
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
-+    this.afterStep = afterStep;
++    this.restoreFilter = restoreFilter;
      this.captureTimeout = captureTimeout;
      /**
       * @param {Transaction} transaction
@@ -203,7 +235,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d46
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b628863d49730 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d0822a27ea68 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
 @@ -3491,15 +3491,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -235,7 +267,14 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b6288
            }
          }
        });
-@@ -3513,8 +3520,16 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3508,19 +3515,28 @@ const popStackItem = (undoManager, stack, eventType) => {
+           struct instanceof Item &&
+           scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), struct)) &&
+           // Never redo structs in stackItem.insertions because they were created and deleted in the same capture interval.
+-          !isDeleted(stackItem.insertions, struct.id)
++          !isDeleted(stackItem.insertions, struct.id) &&
++          undoManager.restoreFilter(struct, stackItem)
+         ) {
            itemsToRedo.add(struct);
          }
        });
@@ -252,19 +291,24 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b6288
        });
        // We want to delete in reverse order so that children are deleted before
        // parents, so we have more information available when items are filtered.
-@@ -3525,6 +3540,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+       for (let i = itemsToDelete.length - 1; i >= 0; i--) {
+         const item = itemsToDelete[i];
+-        if (undoManager.deleteFilter(item)) {
++        if (undoManager.deleteFilter(item, stackItem)) {
+           item.delete(transaction);
            performedChange = true;
          }
-       }
-+      if (performedChange) undoManager.afterStep(transaction);
-       undoManager.currStackItem = performedChange ? stackItem : null;
-     }
-     transaction.changed.forEach((subProps, type) => {
-@@ -3553,6 +3569,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3548,11 +3564,12 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * @typedef {Object} UndoManagerOptions
+  * @property {number} [UndoManagerOptions.captureTimeout=500]
+  * @property {function(Transaction):boolean} [UndoManagerOptions.captureTransaction] Do not capture changes of a Transaction if result false.
+- * @property {function(Item):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
++ * @property {function(Item,StackItem):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
+  * it is necessary to filter what an Undo/Redo operation can delete. If this
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
-+ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
++ * @property {function(Item,StackItem):boolean} [restoreFilter=()=>true] PATCH (inner#2487): asked, before a step is taken back, about each item it deleted; false leaves the item out. Like `deleteFilter` it is told the step.
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
@@ -272,7 +316,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b6288
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
-+    afterStep = () => {},
++    restoreFilter = () => true,
      doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super();
@@ -280,7 +324,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b6288
      this.currStackItem = null;
      this.lastChange = 0;
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
-+    this.afterStep = afterStep;
++    this.restoreFilter = restoreFilter;
      this.captureTimeout = captureTimeout;
      /**
       * @param {Transaction} transaction
@@ -459,7 +503,7 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone)
 diff --git a/src/utils/UndoManager.js b/src/utils/UndoManager.js
-index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4d4bd28ba 100644
+index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..6e240c33f2d98bc2c345fb16934e3f31586f9a80 100644
 --- a/src/utils/UndoManager.js
 +++ b/src/utils/UndoManager.js
 @@ -7,6 +7,7 @@ import {
@@ -499,7 +543,14 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4
            }
          }
        })
-@@ -96,8 +104,16 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -91,19 +99,28 @@ const popStackItem = (undoManager, stack, eventType) => {
+           struct instanceof Item &&
+           scope.some(type => type === transaction.doc || isParentOf(/** @type {AbstractType<any>} */ (type), struct)) &&
+           // Never redo structs in stackItem.insertions because they were created and deleted in the same capture interval.
+-          !isDeleted(stackItem.insertions, struct.id)
++          !isDeleted(stackItem.insertions, struct.id) &&
++          undoManager.restoreFilter(struct, stackItem)
+         ) {
            itemsToRedo.add(struct)
          }
        })
@@ -516,19 +567,24 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4
        })
        // We want to delete in reverse order so that children are deleted before
        // parents, so we have more information available when items are filtered.
-@@ -108,6 +124,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+       for (let i = itemsToDelete.length - 1; i >= 0; i--) {
+         const item = itemsToDelete[i]
+-        if (undoManager.deleteFilter(item)) {
++        if (undoManager.deleteFilter(item, stackItem)) {
+           item.delete(transaction)
            performedChange = true
          }
-       }
-+      if (performedChange) undoManager.afterStep(transaction)
-       undoManager.currStackItem = performedChange ? stackItem : null
-     }
-     transaction.changed.forEach((subProps, type) => {
-@@ -136,6 +153,7 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -131,11 +148,12 @@ const popStackItem = (undoManager, stack, eventType) => {
+  * @typedef {Object} UndoManagerOptions
+  * @property {number} [UndoManagerOptions.captureTimeout=500]
+  * @property {function(Transaction):boolean} [UndoManagerOptions.captureTransaction] Do not capture changes of a Transaction if result false.
+- * @property {function(Item):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
++ * @property {function(Item,StackItem):boolean} [UndoManagerOptions.deleteFilter=()=>true] Sometimes
+  * it is necessary to filter what an Undo/Redo operation can delete. If this
   * filter returns false, the type/item won't be deleted even it is in the
   * undo/redo scope.
   * @property {Set<any>} [UndoManagerOptions.trackedOrigins=new Set([null])]
-+ * @property {function(Transaction):void} [afterStep] PATCH (inner#2487): called in the transaction of an undo or a redo, once the step has been applied.
++ * @property {function(Item,StackItem):boolean} [restoreFilter=()=>true] PATCH (inner#2487): asked, before a step is taken back, about each item it deleted; false leaves the item out. Like `deleteFilter` it is told the step.
   * @property {boolean} [ignoreRemoteMapChanges] Experimental. By default, the UndoManager will never overwrite remote changes. Enable this property to enable overwriting remote changes on key-value changes (Y.Map, properties on Y.Xml, etc..).
   * @property {Doc} [doc] The document that this UndoManager operates on. Only needed if typeScope is empty.
   */
@@ -536,7 +592,7 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4
      deleteFilter = () => true,
      trackedOrigins = new Set([null]),
      ignoreRemoteMapChanges = false,
-+    afterStep = () => {},
++    restoreFilter = () => true,
      doc = /** @type {Doc} */ (array.isArray(typeScope) ? typeScope[0].doc : typeScope instanceof Doc ? typeScope : typeScope.doc)
    } = {}) {
      super()
@@ -544,7 +600,7 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4
      this.currStackItem = null
      this.lastChange = 0
      this.ignoreRemoteMapChanges = ignoreRemoteMapChanges
-+    this.afterStep = afterStep
++    this.restoreFilter = restoreFilter
      this.captureTimeout = captureTimeout
      /**
       * @param {Transaction} transaction

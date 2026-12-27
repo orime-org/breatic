@@ -17,7 +17,7 @@ import {
   isMediaAnnotationNodeType,
 } from '@breatic/shared';
 
-import { KeepingUndoManager, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
+import { KeepingUndoManager, type Staying, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
 import { SCENE_ANALYSIS_APPLIED_PREFIX } from '@web/data/yjs/canvas-field-keys';
@@ -198,25 +198,28 @@ export const MAX_UNDO_DEPTH = 50;
 class CanvasUndoManager extends KeepingUndoManager {
   /**
    * The Groups of a step that hold a node of somebody else.
-   * @param step - The step.
-   * @returns Their items.
+   * @param _step - The step.
+   * @param made - What the step made, as it is now.
+   * @returns Them.
    */
-  protected override keptOf(step: UndoStep): Y.Item[] {
+  protected override stays(_step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
     const nodes = this.doc.getMap<Y.Map<unknown>>(NODES_KEY);
-    return [...nodes.values()].flatMap((node) => {
+    const kept = [...nodes.values()].flatMap((node) => {
       const joined = node._map.get('parentId');
       const group = nodes.get(node.get('parentId') as string)?._item;
-      return joined && group && Y.isDeleted(step.insertions, group.id) && !Y.isDeleted(step.insertions, joined.id) ? [group] : [];
+      return joined && group && made.has(group) && !made.has(joined) ? [group] : [];
     });
+    return { kept };
   }
 
   /**
-   * What an undo may delete.
-   * @param item - The yjs item undo proposes to delete.
-   * @returns True to allow the deletion.
+   * Whether an undo may delete an item that does not lie in what stays.
+   * @param item - The item.
+   * @returns True to allow it.
    */
-  override deleteFilter = (item: Y.Item): boolean =>
-    !this.staysWhole(item) && (typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX));
+  protected override mayGo(item: Y.Item): boolean {
+    return typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX);
+  }
 }
 
 /**

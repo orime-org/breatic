@@ -12,6 +12,7 @@ import {
   createGroup,
   addNode,
   removeNode,
+  setNodeParent,
   setNodePosition,
   setNodeName,
   setNodeLocked,
@@ -293,5 +294,55 @@ describe('canvas undo/redo (Y.UndoManager)', () => {
     }, CANVAS_UNDO);
     um.undo();
     expect(layout(doc)).toEqual({});
+  });
+
+  /**
+   * A canvas whose user put two nodes in a group.
+   * @returns The canvas, how it was before that, and its undo history.
+   */
+  const grouped = (): ReturnType<typeof space> & { before: Record<string, unknown>; um: Y.UndoManager } => {
+    const { p, s, doc } = space();
+    for (const [id, x] of [['a', 100], ['b', 200], ['c', 300]] as const) addNode(p, s, { ...makeNode(id), position: { x, y: x } });
+    const before = layout(doc);
+    const um = createCanvasUndoManager(doc);
+    createGroup(p, s, { ...makeNode('group'), type: 'group', position: { x: 80, y: 80 } } as CanvasNodeFields, [{ id: 'a', position: { x: 20, y: 20 } }, { id: 'b', position: { x: 120, y: 120 } }]);
+    return { p, s, doc, before, um };
+  };
+
+  it('puts a node back where it was, however often it went into another group and back since (inner#2487)', () => {
+    const { p, s, doc, um } = grouped();
+    createGroup(p, s, { ...makeNode('other'), type: 'group', position: { x: 280, y: 280 } } as CanvasNodeFields, [{ id: 'c', position: { x: 20, y: 20 } }]);
+    const was = layout(doc);
+    setNodeParent(p, s, 'a', null, { x: 500, y: 500 });
+    for (const x of [1, 2]) {
+      setNodeParent(p, s, 'a', 'other', { x, y: x });
+      um.undo();
+    }
+    um.undo();
+    expect(layout(doc)).toEqual(was);
+  });
+
+  it.each([
+    ['dragged out of it', ({ p, s }: ReturnType<typeof grouped>) => { setNodeParent(p, s, 'a', null, { x: 500, y: 500 }); }],
+    ['deleted', ({ p, s }: ReturnType<typeof grouped>) => { removeNode(p, s, 'a'); }],
+  ])('undoing a group takes it when a node of it was %s and put back', (_how, change) => {
+    const canvas = grouped();
+    change(canvas);
+    canvas.um.undo();
+    canvas.um.undo();
+    expect(layout(canvas.doc)).toEqual(canvas.before);
+  });
+
+  it('undoing a group that an undo brought back leaves it while it holds a node somebody else put in', () => {
+    const { p, s, doc, um } = grouped();
+    removeNode(p, s, 'group');
+    um.undo();
+    const theirs = nodesOf(doc).get('c')!;
+    doc.transact(() => {
+      theirs.set('parentId', 'group');
+      theirs.set('position', { x: 5, y: 5 });
+    }, 'remote');
+    um.undo();
+    expect(layout(doc)).toMatchObject({ c: ['group', { x: 5, y: 5 }], group: [undefined, { x: 80, y: 80 }] });
   });
 });

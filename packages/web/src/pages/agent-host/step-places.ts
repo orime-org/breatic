@@ -10,7 +10,7 @@
 
 import * as Y from 'yjs';
 
-import { itemsIn, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
+import { itemsIn, madeNow, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 
 /** What a step changed, as the step left it. */
@@ -115,12 +115,14 @@ export function placesOf(doc: Y.Doc, step: UndoStep): StepPlaces {
  * What of a step's places somebody has changed since. One that is no longer
  * there is left out: nothing of theirs is in it.
  * @param doc - The document.
+ * @param step - The step.
  * @param places - The places, as the step left them.
  * @returns The ids of the nodes, edges and blocks.
  */
-export function changedSince(doc: Y.Doc, places: StepPlaces): string[] {
+export function changedSince(doc: Y.Doc, step: UndoStep, places: StepPlaces): string[] {
+  const made = madeNow(doc, step);
   const changed = [...places.fields].filter(([field, was]) => ![was, undefined].includes(read(doc, field))).map(([field]) => (JSON.parse(field) as string[])[1]!);
-  const boxes = places.boxes.filter((left) => changedBox(doc, left) !== null).map(({ id }) => id);
+  const boxes = places.boxes.filter((left) => changedBox(doc, left, made) !== null).map(({ id }) => id);
   // Without its group a node would stand elsewhere.
   const groups = [...doc.getMap<Y.Map<unknown>>('nodesMap')].filter(([id]) => !places.made.has(id)).map(([, node]) => node.get('parentId') as string).filter((group) => places.made.has(group));
   return [...new Set([...changed, ...boxes, ...groups])];

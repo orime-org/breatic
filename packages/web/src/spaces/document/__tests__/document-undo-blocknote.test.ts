@@ -27,7 +27,8 @@ import fc from 'fast-check';
 import { describe, it, expect, afterEach } from 'vitest';
 import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { AllSelection } from '@tiptap/pm/state';
+import { AllSelection, TextSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 
 import { documentBodyFragment, encodeInitialSpaceContent } from '@breatic/shared';
 
@@ -35,6 +36,8 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   createDocumentUndo,
 } from '@web/spaces/document/document-undo-blocknote';
+import { insertColumn, mergeSelectedCells } from '@web/spaces/document/document-table-run';
+import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { historyBeside } from '@web/data/yjs/history-beside';
 import { nextHistoryStep } from '@web/data/yjs/history-step';
@@ -456,6 +459,145 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     manager.undo();
     expect(body()).toBe(left);
   });
+
+  /** Each block's words, with those of the blocks in it. */
+  const outline = (editor: Editor): string => {
+    type Block = { type: string; props: { colspan?: number }; content?: { text: string }[]; children: Block[] };
+    const one = ({ type, props, content, children }: Block): string => {
+      const inside = children.map(one).join(type === 'docTableRow' ? ' | ' : ', ');
+      if (type === 'docTableRow') return `[${inside}]`;
+      if (type === 'docTableCell') return `${(props.colspan ?? 1) > 1 ? `x${props.colspan} ` : ''}${inside}`;
+      return `${(content ?? []).map(({ text }) => text).join('')}${inside === '' ? '' : `(${inside})`}`;
+    };
+    return (editor.document as unknown as Block[]).map(one).join('; ');
+  };
+  /** Types into the words given. */
+  const typeAt = (words: string, text = 'PEER ') => dispatch((tr) => { tr.doc.descendants((node, pos) => { if (node.text?.includes(words)) tr.insertText(text, pos + node.text.indexOf(words)); }); });
+  const takeOut = (words: string) => dispatch((tr) => { tr.doc.descendants((node, pos) => { const at = node.text?.indexOf(words) ?? -1; if (at >= 0) tr.delete(pos + at, pos + at + words.length); }); });
+  const paragraphs = (...words: string[]) => (editor: Editor): void => { editor.replaceBlocks(editor.document, words.map((content) => ({ type: 'paragraph', content })) as never); };
+  /** Presses a key ahead of the words given. */
+  const press = (key: string, words: string) => (editor: Editor): void => {
+    const view = editor.prosemirrorView!;
+    let at = 0;
+    view.state.doc.descendants((node, pos) => { if (node.text?.includes(words)) at = pos + node.text.indexOf(words); });
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, at)))(editor);
+    view.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, code: key })));
+  };
+  const nest = (index: number) => (editor: Editor): void => {
+    editor.setTextCursorPosition(blockAt(editor, index).id);
+    editor.nestBlock();
+  };
+  const moveUp = (index: number) => (editor: Editor): void => {
+    editor.setTextCursorPosition(blockAt(editor, index).id);
+    editor.moveBlocksUp();
+  };
+  const outdent = (editor: Editor): void => {
+    editor.setTextCursorPosition(blockAt(editor, 0).children[0]!.id);
+    editor.unnestBlock();
+  };
+  const remove = (index: number) => (editor: Editor): void => { editor.removeBlocks([blockAt(editor, index).id]); };
+  const table = (...rows: string[][]) => (editor: Editor): void => { editor.replaceBlocks(editor.document, [tableBlock({ rows: rows.map((row) => ({ cells: row })) }), { type: 'paragraph', content: 'Tail.' }] as never); };
+  /** Where the cells of the tables are. */
+  const cellsOf = (editor: Editor): number[] => {
+    const at: number[] = [];
+    editor.prosemirrorState.doc.descendants((node, pos) => { if (node.type.name === 'docTableCell') at.push(pos); });
+    return at;
+  };
+  const mergeFirstTwo = (editor: Editor): void => {
+    const [first, second] = cellsOf(editor);
+    dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, first!, second!)))(editor);
+    mergeSelectedCells(editor);
+  };
+
+  type Act = (editor: Editor) => void;
+  it.each<[string, Act, Act, Act, string]>([
+    ['indented a paragraph, and somebody else types in it', paragraphs('One.', 'Two.', 'Three.'), nest(1), typeAt('Two.'), 'One.(PEER Two.); Three.'],
+    ['indented a paragraph with one in it, and somebody else types in that', (editor) => { paragraphs('One.', 'Two.', 'Three.', 'Four.')(editor); nest(2)(editor); }, nest(1), typeAt('Three.'), 'One.(Two.(PEER Three.)); Four.'],
+    ['moved a paragraph far up, and somebody else types in it', paragraphs('One.', 'Two.', 'Three.', 'Four.'), (editor) => { editor.transact(() => { const last = editor.document.at(-1)!; remove(3)(editor); editor.insertBlocks([last], blockAt(editor, 0).id, 'before'); }); }, typeAt('Four.'), 'PEER Four.; One.; Two.; Three.'],
+    ['indented a paragraph, and somebody else moves it on', paragraphs('One.', 'Two.', 'Three.'), nest(1), (editor) => { outdent(editor); moveUp(1)(editor); }, 'Two.; One.; Three.'],
+    ['outdented a paragraph, and somebody else deletes the one it was in', (editor) => { paragraphs('One.', 'Two.', 'Three.')(editor); nest(1)(editor); }, outdent, remove(0), 'Two.; Three.'],
+    ['split a paragraph, and somebody else takes words out of the second half and puts them back', paragraphs('One Two.', 'Three'), press('Enter', 'Two.'), (editor) => { takeOut('wo')(editor); typeAt('.', 'wo')(editor); }, 'One ; Two.; Three'],
+    ['moved a paragraph on, and somebody else deletes it there', paragraphs('One.', 'Two.', 'Three.'), moveUp(1), remove(0), 'One.; Three.'],
+    ['merged two cells, and somebody else types in the words that moved', table(['a', 'b'], ['c', 'd']), mergeFirstTwo, typeAt('b'), '[x2 a, PEER b], [c | d]; Tail.'],
+    ['split a paragraph, and somebody else types in the second half', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.'), typeAt('Two.'), 'One ; PEER Two.; Three.'],
+    ['split a paragraph, and somebody else puts it together again', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.'), press('Backspace', 'Two.'), 'One Two.; Three.'],
+    ['put a paragraph behind the one before, and somebody else types in it', paragraphs('One ', 'Two.', 'Three.'), press('Backspace', 'Two.'), typeAt('wo.'), 'One TPEER wo.; Three.'],
+    ['put a paragraph behind the one before, and somebody else splits it off', paragraphs('One ', 'Two.', 'Three.'), press('Backspace', 'Two.'), press('Enter', 'Two.'), 'One ; Two.; Three.'],
+    ['put a paragraph with one in it behind the one before, and somebody else types in it', (editor) => { paragraphs('One ', 'Two.', 'Kid.', 'Three.')(editor); nest(2)(editor); }, press('Backspace', 'Two.'), typeAt('wo.'), 'One TPEER wo.; Kid.; Three.'],
+    ['added a column, and somebody else types in one cell of it', table(['a', 'b'], ['c', 'd']), (editor) => { insertColumn(editor, cellsOf(editor)[0]!, 'right'); }, (editor) => { dispatch((tr) => tr.insertText('PEER', cellsOf(editor)[1]! + 3))(editor); }, '[a | PEER | b], [c |  | d]; Tail.'],
+  ])('keeps one of each block, whichever way the history goes, where the user %s', (_what, start, mine, theirs, left) => {
+    const { me, peer, manager } = two();
+    start(me);
+    manager.clear();
+    mine(me);
+    theirs(peer);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      const now = outline(me).replace(/^\((.*)\); Tail\.$/, '$1; Tail.');
+      expect(now).toBe(left);
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it.each<[string, Act, Act]>([
+    ['indented', paragraphs('One.', 'Two.', 'Three.'), nest(1)],
+    ['swapped', paragraphs('One.', 'Two.', 'Three.'), moveUp(1)],
+    ['split', paragraphs('One Two.', 'Three.'), press('Enter', 'Two.')],
+    ['put together', (editor) => { paragraphs('One ', 'Two.', 'Kid.', 'Three.')(editor); nest(2)(editor); }, press('Backspace', 'Two.')],
+    ['merged cells', table(['a', 'b'], ['c', 'd']), mergeFirstTwo],
+  ])('takes back what nobody else has touched, both ways: %s', (_what, start, mine) => {
+    const { me, manager } = two();
+    start(me);
+    manager.clear();
+    const before = outline(me);
+    mine(me);
+    const after = outline(me);
+    expect(after).not.toBe(before);
+    for (const [go, state] of [['undo', before], ['redo', after], ['undo', before]] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(state);
+    }
+  });
+
+  it('leaves a paragraph split at its start to whoever types in it, and takes the empty one away', () => {
+    const { me, peer, manager } = two();
+    paragraphs('One.', 'Two.')(me);
+    manager.clear();
+    press('Enter', 'Two.')(me);
+    typeAt('wo.')(peer);
+    for (const [go, state] of [['undo', 'One.; TPEER wo.'], ['redo', 'One.; ; TPEER wo.'], ['undo', 'One.; TPEER wo.']] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(state);
+      expect(outline(peer)).toBe(state);
+    }
+  });
+
+  it.each<[string, Act]>([
+    ['moved', outdent],
+    ['deleted', (editor) => { editor.removeBlocks([blockAt(editor, 0).children[0]!.id]); }],
+  ])('puts a paragraph the user %s back in the list somebody else made in its place', (_what, mine) => {
+    const { me, peer, manager } = two();
+    paragraphs('One.', 'Two.')(me);
+    nest(1)(me);
+    manager.clear();
+    mine(me);
+    peer.insertBlocks([{ type: 'paragraph', content: 'Three.' }] as never, blockAt(peer, 0).id, 'after');
+    nest(1)(peer);
+    manager.undo();
+    expect(outline(me)).toMatch(/^One\.\((Two\., Three\.|Three\., Two\.)\)$/);
+    expect(outline(peer)).toBe(outline(me));
+  });
+
+  it('keeps what somebody else types in a paragraph it was swapped with another in that one', () => {
+    const { me, peer, manager } = two();
+    paragraphs('Alpha.', 'Beta.', 'Tail.')(me);
+    manager.clear();
+    moveUp(1)(me);
+    typeAt('Beta.')(peer);
+    manager.undo();
+    expect(outline(me).split('; ').sort()).toEqual(['Alpha.', 'PEER Beta.', 'Tail.']);
+    expect(outline(peer)).toBe(outline(me));
+  });
 });
 
 describe('undoing a clear', () => {
@@ -580,6 +722,31 @@ describe('an attribute given to a block that was already there', () => {
 
     manager.undo();
 
+    expect(widths()).toEqual([null]);
+  });
+
+  it('goes again with a second undo, once the first brought the table back', () => {
+    const doc = new Y.Doc();
+    const { manager, extension } = createDocumentUndo(doc);
+    const editor = buildDocumentEditor({ fragment: documentBodyFragment(doc), extensions: [extension] });
+    editor.mount(document.createElement('div'));
+    mounted.push(editor);
+    editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'lead' }, tableBlock({ rows: [{ cells: ['a'] }] })] as never);
+    manager.clear();
+    const widths = (): unknown[] => {
+      const out: unknown[] = [];
+      editor.prosemirrorState.doc.descendants((node) => { if (node.type.name === 'docTableCell') out.push(node.attrs['colwidth']); });
+      return out;
+    };
+    const { tr } = editor.prosemirrorView!.state;
+    tr.doc.descendants((node, pos) => { if (node.type.name === 'docTableCell') tr.setNodeMarkup(pos, undefined, { ...node.attrs, colwidth: [200] }); });
+    editor.prosemirrorView!.dispatch(tr);
+    manager.stopCapturing();
+    editor.removeBlocks([(editor.document as unknown as { id: string }[])[1]!.id]);
+    expect(widths()).toEqual([]);
+    manager.undo();
+    expect(widths()).toEqual([[200]]);
+    manager.undo();
     expect(widths()).toEqual([null]);
   });
 });
