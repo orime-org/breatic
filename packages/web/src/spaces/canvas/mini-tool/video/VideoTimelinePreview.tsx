@@ -271,9 +271,11 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
   React.useEffect(() => {
     const surface = canvas.current;
     if (surface === null) return undefined;
-    const gl = surface.getContext('webgl', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    const gl = surface.getContext('webgl', { alpha: true, preserveDrawingBuffer: true });
     if (gl === null) { setGlFailed(true); return undefined; }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    // The colour under a transparent pixel has no part in a blend (inner#1615); render.mjs uploads the same way.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     // gl-transition draws three vertices from the ARRAY_BUFFER bound when it is created; bind the covering triangle first (render.mjs does the same).
     const triangle = gl.createBuffer();
     if (triangle === null) { setGlFailed(true); return undefined; }
