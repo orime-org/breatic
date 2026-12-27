@@ -19,7 +19,6 @@ const IN = "/tmp/job/source";
 const OUT = "/tmp/job/out.mp4";
 const WORK = "/tmp/job";
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
-const YUV = "yuv420p|yuv422p|yuv444p|yuv420p10le|yuv422p10le|yuv444p10le|yuv420p12le|yuv422p12le|yuv444p12le";
 
 /**
  * The first step of a run that encodes its picture anew: even sides, the source's own matrix at limited range, tagged.
@@ -28,7 +27,7 @@ const YUV = "yuv420p|yuv422p|yuv444p|yuv420p10le|yuv422p10le|yuv444p10le|yuv420p
  * @returns The filter text.
  */
 function pinned(tag = "smpte170m", matrix = tag): string {
-  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv,format=${YUV},setsar=1,setparams=colorspace=${tag}:range=tv`;
+  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:in_color_matrix=${matrix}:out_color_matrix=${matrix}:out_range=tv,format=yuv420p,setsar=1,setparams=colorspace=${tag}:range=tv`;
 }
 const PINNED = pinned();
 
@@ -116,7 +115,8 @@ describe("opRuns", () => {
       // The frame itself carries the range and chroma location the plan names; `2020_ncl` and `bt2020nc` are one matrix to zscale.
       const toneMap = edit.slice(0, edit.indexOf("r=tv,format=") + "r=tv".length).replace(":rin=limited:cin=left", "").replace("min=2020_ncl", "min=bt2020nc");
       expect(toneMap).toContain("tonemap=tonemap=hable:desat=0");
-      expect(chain.startsWith(`${EVEN},${toneMap},format=`)).toBe(true);
+      if (tier === "edit_prores") expect(chain).toContain(`,setsar=1,${toneMap},format=`);
+      else expect(chain.startsWith(`${EVEN},${toneMap},format=`)).toBe(true);
       expect(chain).toContain(edit.slice(edit.indexOf("setparams=")));
     }
   });

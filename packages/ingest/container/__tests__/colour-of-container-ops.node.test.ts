@@ -153,6 +153,17 @@ describe("the colours a re-encoding container tool writes", () => {
     expect(gap(shownColour(output), [0xc8, 0x28, 0x28]), shownColour(output).join(",")).toBeLessThanOrEqual(5);
   }, 60_000);
 
+  // The sliders preview a 4:2:0 frame, so a finer chroma would come out of a blur and a warmth with harder colour edges.
+  it("grades a 4:4:4 source as the 4:2:0 picture the node plays", async () => {
+    const [coarse, fine] = await Promise.all(["yuv420p", "yuv444p"].map(async (format) => {
+      const input = join(mkdtempSync(join(dir, "source-")), "source.mp4");
+      run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=10:d=0.4", "-vf", `scale=out_color_matrix=bt601:out_range=tv,format=yuv420p,format=${format},setparams=colorspace=smpte170m:range=tv`,
+        "-c:v", "libx264", "-crf", "0", input]);
+      return run("ffmpeg", ["-v", "error", "-i", await apply("adjust", { value: { noiseReduction: 100, temperature: 100 } }, input), "-frames:v", "1", "-vf", "scale=in_color_matrix=bt601:in_range=tv,format=rgb24", "-f", "rawvideo", "-"]);
+    }));
+    expect(fine!.reduce((sum, value, at) => sum + Math.abs(value - coarse![at]!), 0) / fine!.length).toBeLessThan(2);
+  }, 60_000);
+
   // An untagged 360p source is BT.601 on the node; HDR read it as BT.709.
   it("reads an untagged small source as the node does when it turns it into HDR", async () => {
     const [untagged, rgb] = await Promise.all(["untagged 360p", "RGB QuickTime Animation 360p"].map(async (kind) => {
@@ -198,16 +209,51 @@ describe("the edge of a cut-out", () => {
   }
 
   /**
-   * The pixels of one row of a result's first frame.
+   * The pixels of one row of a result.
    * @param path - The result.
    * @param from - The first column.
    * @param count - How many.
+   * @param at - The second it is read at.
    * @returns Each one's red, green, blue and alpha.
    */
-  function row(path: string, from: number, count: number): number[][] {
+  function row(path: string, from: number, count: number, at = 0): number[][] {
     // One value of chroma to each pair of pixels, as the presentation's decoder and players read a 4:2:0 frame.
-    const bytes = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", path, "-frames:v", "1", "-vf", `scale=in_color_matrix=bt601:in_range=tv:flags=neighbor,format=rgba,crop=${count}:2:${from}:180`, "-f", "rawvideo", "-"]);
+    const bytes = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", path, "-ss", String(at), "-frames:v", "1", "-vf", `scale=in_color_matrix=bt601:in_range=tv:flags=neighbor,format=rgba,crop=${count}:2:${from}:170`, "-f", "rawvideo", "-"]);
     return Array.from({ length: count }, (_, x) => [...bytes.subarray(x * 4, x * 4 + 4)]);
+  }
+
+  /**
+   * Check that every pixel up to the edge has the colour of the one furthest inside.
+   * @param seen - The pixels, from the inside out.
+   * @param faint - The alpha a pixel needs to count.
+   */
+  function expectOneColour(seen: readonly number[][], faint = 64): void {
+    const held = seen.filter((pixel) => pixel[3]! > faint);
+    expect(held.length, JSON.stringify(seen)).toBeGreaterThanOrEqual(16);
+    for (const pixel of held) expect(gap(pixel.slice(0, 3), held[0]!.slice(0, 3)), JSON.stringify(held)).toBeLessThanOrEqual(12);
+  }
+
+  /**
+   * How much a file's opaque middle varies: the standard deviation of its luma codes.
+   * @param path - The file.
+   * @param decoder - Decoder options before the input.
+   * @returns The deviation.
+   */
+  function contrast(path: string, decoder: readonly string[]): number {
+    const bytes = run("ffmpeg", ["-v", "error", ...decoder, "-i", path, "-frames:v", "1", "-vf", "extractplanes=y,crop=200:200:50:80", "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
+    const mean = bytes.reduce((sum, value) => sum + value, 0) / bytes.length;
+    return Math.sqrt(bytes.reduce((sum, value) => sum + (value - mean) ** 2, 0) / bytes.length);
+  }
+
+  /**
+   * A result's picture stream as ffprobe reads it.
+   * @param path - The result.
+   * @returns The stream's facts.
+   */
+  function streamOf(path: string): Record<string, string | number> {
+    const out = JSON.parse(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,sample_aspect_ratio,color_space,color_transfer,color_primaries,color_range", "-of", "json", path])
+      .toString("utf8")) as { streams: Record<string, string | number>[] };
+    return out.streams[0]!;
   }
 
   /**
@@ -236,20 +282,86 @@ describe("the edge of a cut-out", () => {
 
   it.each(EDITS)("keeps its colour through %s with %o", async (op, params) => {
     const input = cutOut(RED);
-    const seen = row(await transparent(op, params, op === "adjust" || op === "stabilize" ? input : withSound(input)), EDGE - 20, 32).filter((pixel) => pixel[3]! > 64);
-    expect(seen.length).toBeGreaterThanOrEqual(18);
-    for (const pixel of seen) expect(gap(pixel.slice(0, 3), seen[0]!.slice(0, 3)), JSON.stringify(seen)).toBeLessThanOrEqual(12);
+    expectOneColour(row(await transparent(op, params, op === "adjust" || op === "stabilize" ? input : withSound(input)), EDGE - 20, 32));
   }, 60_000);
 
   it("keeps its colour through a crop that leaves the edge on an odd column", async () => {
-    const seen = row(await transparent("crop", { rect: { x: 20, y: 0, w: 600, h: 300 } }, cutOut(RED)), EDGE - 40, 32).filter((pixel) => pixel[3]! > 64);
-    for (const pixel of seen) expect(gap(pixel.slice(0, 3), seen[0]!.slice(0, 3)), JSON.stringify(seen)).toBeLessThanOrEqual(12);
+    expectOneColour(row(await transparent("crop", { rect: { x: 20, y: 0, w: 600, h: 300 } }, cutOut(RED)), EDGE - 40, 32));
+  }, 60_000);
+
+  // `crop` starts on an odd column here: the picture moves by one pixel under the chroma grid.
+  it("keeps its colour through a crop that starts on an odd column", async () => {
+    expectOneColour(row(await transparent("crop", { rect: { x: 21, y: 0, w: 600, h: 300 } }, cutOut(RED)), EDGE - 41, 32));
+  }, 60_000);
+
+  it.each([
+    ["an odd size", "641x361", []],
+    ["pixels that are not square", "480x360", ["-vf", "setsar=4/3"]],
+  ])("keeps its colour, square pixels and an even size from a source with %s", async (_name, size, args) => {
+    const output = await transparent("adjust", { value: { exposure: 10 } }, cutOut(RED, { ext: "mov", args: [...args, "-c:v", "qtrle"] }, size));
+    expect(streamOf(output)).toMatchObject({ width: 640, height: 360, sample_aspect_ratio: "1:1" });
+    const edge = size === "480x360" ? Math.round((EDGE * 4) / 3) : EDGE;
+    expectOneColour(row(output, edge - 24, 36), 16);
+  }, 60_000);
+
+  // A 16-bit edge on a picture whose colour is 10 bits deep: dither on the way down would leave its middle at 253 and 254.
+  it.each([["adjust", { value: { exposure: 10 } }], ["crop", { rect: { x: 0, y: 0, w: 600, h: 300 } }]] as const)("keeps the middle of a 10-bit source opaque through %s", async (op, params) => {
+    const deep = { ext: "mov", args: ["-vf", "scale=out_color_matrix=bt601:out_range=tv,format=yuva444p10le,setparams=colorspace=smpte170m:range=tv", "-c:v", "prores_ks", "-profile:v", "4444"] };
+    const bytes = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", await transparent(op, params, cutOut(RED, deep)), "-frames:v", "1", "-vf", "alphaextract,crop=100:100:100:100", "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
+    expect(Math.min(...bytes)).toBe(255);
+  }, 60_000);
+
+  // FFmpeg 8.0.1's `unsharp` does next to nothing above 8 bits, which an edge alone does not show.
+  it.each([{ sharpness: 100 }, { clarity: 100 }])("sharpens its middle as much as an opaque video's, %o", async (value) => {
+    const input = join(mkdtempSync(join(dir, "source-")), "source.webm");
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=640x360:r=10:d=0.4,format=yuva420p,geq=lum='125+30*sin(X*0.9)*cos(Y*0.7)':cb=128:cr=128:a='if(lte(X,320),255,0)'",
+      "-c:v", "libvpx-vp9", "-lossless", "1", "-auto-alt-ref", "0", input]);
+    const work = mkdtempSync(join(dir, "opaque-"));
+    const opaque = join(work, "out.mp4");
+    await runSteps(opSteps("adjust", { value }, input, opaque, work, probe(input)));
+    const vp9 = ["-c:v", "libvpx-vp9"];
+    const [plain, want, got] = [contrast(input, vp9), contrast(opaque, []), contrast(await transparent("adjust", { value }, input), vp9)];
+    expect(want).toBeGreaterThan(plain * 1.15);
+    expect(Math.abs(got - want), `${got} against ${want}, ${plain} before`).toBeLessThanOrEqual((want - plain) * 0.15);
   }, 60_000);
 
   it("keeps its colour when a join fits it into another clip's frame", async () => {
     const first = withSound(cutOut(RED, undefined, "480x270"));
-    const seen = row(await transparent("join", { crossfade: 0, output_fps: 10 }, first, [withSound(cutOut(RED, undefined, "640x360"))]), EDGE - 20, 32).filter((pixel) => pixel[3]! > 64);
-    for (const pixel of seen) expect(gap(pixel.slice(0, 3), seen[0]!.slice(0, 3)), JSON.stringify(seen)).toBeLessThanOrEqual(12);
+    // The second clip, from the first's probed second on, is the one made smaller.
+    const output = await transparent("join", { crossfade: 0, output_fps: 10 }, first, [withSound(cutOut(RED, undefined, "640x360"))]);
+    for (const at of [0, 1.2]) expectOneColour(row(output, EDGE * (at === 0 ? 1 : 0.75) - 24, 36, at));
+  }, 60_000);
+
+  // The result names one matrix, the first clip's; an RGB clip of another height would have been written with its own.
+  it("shows a second clip's own colour when its height stands for another matrix", async () => {
+    const output = await transparent("join", { crossfade: 0, output_fps: 10 }, withSound(cutOut(RED)), [withSound(cutOut([40, 160, 80], undefined, "1280x720"))]);
+    expect(gap(row(output, 60, 1, 1.2)[0]!.slice(0, 3), [40, 160, 80])).toBeLessThanOrEqual(6);
+  }, 60_000);
+
+  // Halfway through, one clip shows and the other is transparent black, which must not darken it.
+  it("keeps its colour while a join fades it into a transparent clip", async () => {
+    const [first, second] = [cutOut(RED), cutOut([0, 0, 0, 0])].map(withSound);
+    const output = await transparent("join", { crossfade: 0.2, output_fps: 10 }, first!, [second!]);
+    const [before, during] = [0, 0.9].map((at) => row(output, 100, 1, at)[0]!);
+    expect(during![3]).toBeGreaterThan(60);
+    expect(during![3]).toBeLessThan(200);
+    expect(gap(during!.slice(0, 3), before!.slice(0, 3)), `${during!.join(",")} against ${before!.join(",")}`).toBeLessThanOrEqual(6);
+  }, 60_000);
+
+  // A resize with negative weights overshoots at an edge between a colour and nothing.
+  it.each(["an odd size", "a join"])("grows no rim of another colour around a round cut-out through %s", async (way) => {
+    const joined = way === "a join";
+    const [width, height] = joined ? [640, 360] : [641, 361];
+    const input = join(mkdtempSync(join(dir, "source-")), "source.mov");
+    const disc = (level: number): string => `'if(lt(hypot(X-320.5,Y-180.5),120),${level},0)'`;
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=10:d=0.4,format=argb,geq=r=${disc(214)}:g=${disc(120)}:b=${disc(60)}:a=${disc(255)}`, "-c:v", "qtrle", input]);
+    const output = joined ? await transparent("join", { crossfade: 0, output_fps: 10 }, withSound(cutOut(RED, undefined, "480x270")), [withSound(input)]) : await transparent("adjust", { value: {} }, input);
+    const { width: across, height: down } = streamOf(output) as { width: number; height: number };
+    const bytes = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", output, "-ss", joined ? "1.2" : "0", "-frames:v", "1", "-vf", "scale=in_color_matrix=bt601:in_range=tv:flags=neighbor,format=rgba", "-f", "rawvideo", "-"]);
+    const pixel = (at: number): number[] => [...bytes.subarray(at * 4, at * 4 + 4)];
+    const middle = pixel((down / 2) * across + across / 2);
+    const off = Array.from({ length: across * down }, (_, at) => pixel(at)).filter((seen) => seen[3]! > 64 && gap(seen.slice(0, 3), middle.slice(0, 3)) > 12);
+    expect(off.length, JSON.stringify(off.slice(0, 5))).toBeLessThanOrEqual(8);
   }, 60_000);
 
   // Drawn over black, no pixel is brighter than the flat picture: a sharpen that reads the hidden colour rings at the edge.
@@ -283,11 +395,9 @@ describe("the edge of a cut-out", () => {
     }
   }, 60_000);
 
-  it.each([{}, { noiseReduction: 30 }, { sharpness: 30 }])("keeps its colour tags, %o", async (value) => {
+  it.each([["adjust", { value: {} }], ["adjust", { value: { noiseReduction: 30 } }], ["adjust", { value: { sharpness: 30 } }], ["crop", { rect: { x: 0, y: 0, w: 600, h: 300 } }]] as const)("keeps its colour tags, %s %o", async (op, params) => {
     const tagged = { ext: "mov", args: ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "prores_ks", "-profile:v", "4444"] };
-    const output = await transparent("adjust", { value }, cutOut(RED, tagged));
-    const out = JSON.parse(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,color_transfer,color_primaries,color_range", "-of", "json", output]).toString("utf8")) as { streams: Record<string, string>[] };
-    expect(out.streams[0]).toMatchObject({ color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", color_range: "tv" });
+    expect(streamOf(await transparent(op, params, cutOut(RED, tagged)))).toMatchObject({ color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", color_range: "tv" });
   }, 60_000);
 });
 
@@ -335,5 +445,19 @@ describe("an adjust of an HDR source", () => {
     const tags = JSON.parse(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,color_transfer,color_primaries,color_range", "-of", "json", output])
       .toString("utf8")) as { streams: Record<string, string>[] };
     expect(tags.streams[0]).toMatchObject({ color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", color_range: "tv" });
+  }, 60_000);
+
+  // Sides made even before the tone map mix the transparent half's black into the last opaque columns.
+  it.each([["adjust", { value: {}, output_format: "webm", output_crf: 4 }], ["hdr", { transfer: "hlg", output_format: "mov" }]] as const)("keeps the edge of an odd-sized cut-out through %s", async (op, params) => {
+    const input = join(mkdtempSync(join(dir, "hdr-")), "source.mov");
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xD81A1A:s=641x361:r=10:d=0.4", "-vf",
+      "format=gbrap,geq=r='if(lte(X,320),r(X,Y),0)':g='if(lte(X,320),g(X,Y),0)':b='if(lte(X,320),b(X,Y),0)':a='if(lte(X,320),255,0)',zscale=tin=bt709:pin=bt709:min=gbr:t=linear:npl=203:p=bt709,format=gbrapf32le," +
+      "zscale=p=bt2020:t=smpte2084:m=bt2020nc:r=tv:npl=203,format=yuva444p10le",
+      "-c:v", "prores_ks", "-profile:v", "4444", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", input]);
+    const output = await apply(op, params, input);
+    const bytes = run("ffmpeg", ["-v", "error", ...(op === "adjust" ? ["-c:v", "libvpx-vp9"] : []), "-i", output, "-frames:v", "1", "-vf", "scale=flags=neighbor,format=yuva444p,format=rgba,crop=40:2:290:180", "-f", "rawvideo", "-"]);
+    const seen = Array.from({ length: 40 }, (_, x) => [...bytes.subarray(x * 4, x * 4 + 4)]).filter((pixel) => pixel[3]! > 64);
+    expect(seen.length).toBeGreaterThanOrEqual(28);
+    for (const pixel of seen) expect(gap(pixel.slice(0, 3), seen[0]!.slice(0, 3)), JSON.stringify(seen)).toBeLessThanOrEqual(12);
   }, 60_000);
 });
