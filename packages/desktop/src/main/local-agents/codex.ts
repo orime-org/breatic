@@ -151,7 +151,13 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
   void (async () => {
     await io.request("initialize", { clientInfo: { name: turn.name, title: turn.title, version: turn.version }, capabilities: null });
     io.notify("initialized");
-    const options = { cwd, approvalPolicy: "never", developerInstructions: turn.instructions };
+    // The user may have its commands see only some of the environment.
+    const { include_only: seen } = await io.request("config/read", { cwd }).then((read) => (read["config"] as { shell_environment_policy?: { include_only?: string[] | null } | null }).shell_environment_policy ?? {}).catch((): { include_only?: string[] | null } => ({}));
+    const config = {
+      ...Object.fromEntries(Object.entries(git.env).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
+      ...(seen && { "shell_environment_policy.include_only": [...seen, ...Object.keys(git.env)] }),
+    };
+    const options = { cwd, approvalPolicy: "never", developerInstructions: turn.instructions, config };
     const resumed = turn.session ? await io.request("thread/resume", { threadId: turn.session, ...options }).catch(() => null) : null;
     const thread = (resumed ?? (await io.request("thread/start", options)))["thread"] as { id: string };
     threadId = thread.id;

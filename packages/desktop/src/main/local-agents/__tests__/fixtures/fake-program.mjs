@@ -73,6 +73,7 @@ if (kind === "codex") {
     const { id, method, params } = JSON.parse(line);
     log({ method, params });
     if (method === "initialize") say({ id, result: {} });
+    if (method === "config/read") say(script === "stale" ? { id, error: { code: -32601, message: "unknown method" } } : { id, result: { config: { shell_environment_policy: script === "picky" ? { include_only: ["PATH"] } : null } } });
     if (method === "thread/resume" && script === "stale") say({ id, error: { code: -32600, message: "no rollout found" } });
     else if (method === "thread/start" || method === "thread/resume") say({ id, result: { thread: { id: params.threadId ?? "thread-new" } } });
     if (method === "turn/steer") say(script === "late" ? { id, error: { code: -32600, message: "no active turn" } } : { id, result: {} });
@@ -92,7 +93,7 @@ if (kind === "codex") {
         say({ method: "item/completed", params: { threadId, item: { ...item, id: "w2", action: { type: "open_page", url: "https://a.test/" } } } });
         return say({ method: "turn/completed", params: { threadId, turn: { id: "turn", status: "completed" } } });
       }
-      const lines = recorded(["stale", "wait", "late", "agents"].includes(script) ? "codex" : script).filter((one) => JSON.parse(one).method);
+      const lines = recorded(["stale", "wait", "late", "agents", "picky"].includes(script) ? "codex" : script).filter((one) => JSON.parse(one).method);
       const end = lines.findIndex((one) => JSON.parse(one).method === "turn/completed");
       lines.slice(0, script === "wait" || script === "late" ? end : undefined).forEach((one) => say(inThread(one, params.threadId)));
     }

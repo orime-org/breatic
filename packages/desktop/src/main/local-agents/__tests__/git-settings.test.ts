@@ -8,11 +8,11 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { copyGitSettings } from "@desktop/main/local-agents/git-settings.js";
+import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
 import { under } from "@desktop/main/local-agents/limits.js";
 
 let root = "";
@@ -79,17 +79,17 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     write({ ".gitconfig": [
       "[user]", '\tname = "A # \\"B\\" \\\\ ; C "', "\temail = a@b.test", "[alias]", '\tl = "!f() { git log \\n\\t; }; f"', "\tempty =", "[core]", "\tbare", "[url \"git@x.test:\"]", "\tinsteadOf = https://x.test/", '[a "q\\"u\\\\o.t]e"]', "\tb = 1", "\tb = 2", "",
     ].join("\n") });
-    const main = copyGitSettings(copy, home);
+    const main = copyGitSettings(copy, home).main;
     expect(said(main)).toEqual(said());
     expect(said(main).length).toBe(8);
   });
 
   it("reads both places git does, and only the one the environment names when it does", () => {
     write({ ".config/git/config": "[user]\n name = first\n[a]\n b = 1\n", ".gitconfig": "[user]\n name = second\n", other: "[user]\n name = third\n" });
-    expect(git(["config", "user.name"], copyGitSettings(copy, home)).trim()).toBe("second");
-    expect(git(["config", "a.b"], copyGitSettings(copy, home)).trim()).toBe("1");
+    expect(git(["config", "user.name"], copyGitSettings(copy, home).main).trim()).toBe("second");
+    expect(git(["config", "a.b"], copyGitSettings(copy, home).main).trim()).toBe("1");
     vi.stubEnv("GIT_CONFIG_GLOBAL", join(home, "other"));
-    expect(said(copyGitSettings(copy, home))).toEqual(["user.name\nthird"]);
+    expect(said(copyGitSettings(copy, home).main)).toEqual(["user.name\nthird"]);
   });
 
   it("holds real files alone, of links and of what they include too", () => {
@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     symlinkSync("dot/parts", join(home, "parts"));
     write({ ".config/git/config": "[core]\n attributesFile = ~/dot/attributes\n" });
     symlinkSync("../../dot/ignore", join(home, ".config/git/ignore"));
-    const main = copyGitSettings(copy, home);
+    const main = copyGitSettings(copy, home).main;
     expect(said(main)).toEqual(["user.name\nW", "user.email\nh@x.test"]);
     expect(named(main).length).toBeGreaterThan(4);
     for (const path of named(main)) {
@@ -112,7 +112,7 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
 
   it("leaves it to git which settings are for which folder, one made only now too", () => {
     write({ ".gitconfig": `[user]\n name = A\n[includeIf "gitdir:${home}/film/"]\n path = work\n[includeIf "gitdir:./beside/"]\n path = beside-it\n[includeIf "hasconfig:remote.*.url:https://x.test/**"]\n path = x\n`, work: "[user]\n name = W\n", "beside-it": "[user]\n name = B\n", x: "[user]\n email = x@x.test\n" });
-    const main = copyGitSettings(copy, home);
+    const main = copyGitSettings(copy, home).main;
     const name = (dir: string, key = "user.name"): string => git(["config", key], main, dir).trim();
     git(["init", "-q"], main);
     expect(name(join(home, "film"))).toBe("W");
@@ -125,7 +125,7 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
 
   it("names no folder, however a file is given, and nothing that is not there", () => {
     write({ ".gitconfig": "[core]\n excludesFile =\n attributesFile = ~/.config/git\n[blame]\n ignoreRevsFile = ~/gone\n[mailmap]\n file = ~/gone\n[commit]\n template = ~/gone\n", ".config/git/ignore": "*.tmp\n", ".config/git/credentials": "https://a:secret@x.test\n" });
-    const main = copyGitSettings(copy, home);
+    const main = copyGitSettings(copy, home).main;
     // An empty one says there is none, also in place of git's usual.
     expect(git(["config", "core.excludesFile"], main)).toBe("\n");
     expect(git(["config", "core.attributesFile"], main)).toBe("\n");
@@ -138,8 +138,55 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
   });
 
+  it("holds the certificates of a site, but no key to one", () => {
+    write({ "ca.pem": "CA", "site.pem": "SITE", "key.pem": "secret", ".gitconfig": '[http]\n sslCAInfo = ~/ca.pem\n sslKey = ~/key.pem\n[http "https://x.test/A"]\n sslCAInfo = ~/site.pem\n' });
+    const { main } = copyGitSettings(copy, home);
+    const cert = (url: string): string => readFileSync(git(["config", "--get-urlmatch", "http.sslcainfo", url], main).trim(), "utf8");
+    expect(cert("https://y.test/")).toBe("CA");
+    expect(cert("https://x.test/A/b")).toBe("SITE");
+    for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
+  });
+
+  it("runs the user's hooks for every repository, links and the files beside them too", () => {
+    write({ "dot/check": "#!/bin/sh\n. \"$(dirname \"$0\")/lib/say\"\n", "dot/hooks/lib/say": "echo checked > ../said\n", ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n" });
+    chmodSync(join(home, "dot/check"), 0o555);
+    symlinkSync("../check", join(home, "dot/hooks/pre-commit"));
+    symlinkSync("../gone", join(home, "dot/hooks/commit-msg"));
+    symlinkSync(".", join(home, "dot/hooks/round"));
+    const { main } = copyGitSettings(copy, home);
+    expect(under(git(["config", "core.hooksPath"], main).trim(), copy)).toBe(true);
+    git(["init", "-q"], main);
+    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
+    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked\n");
+  });
+
+  it("leaves a hooks folder that is counted from the repository, and one that holds the home folder", () => {
+    write({ ".gitconfig": "[core]\n hooksPath = .hooks\n" });
+    expect(git(["config", "core.hooksPath"], copyGitSettings(copy, home).main).trim()).toBe(".hooks");
+    write({ ".gitconfig": "[core]\n hooksPath = ~/\n" });
+    expect(git(["config", "core.hooksPath"], copyGitSettings(copy, home).main)).toBe("\n");
+  });
+
+  it("keeps what the computer's own settings ignore, when the user's say nothing of it", () => {
+    write({ system: "[core]\n excludesFile = ~/theirs\n", theirs: "*.tmp\n", ".config/git/ignore": "*.log\n" });
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", undefined);
+    vi.stubEnv("GIT_CONFIG_SYSTEM", join(home, "system"));
+    const ignored = (): string => readFileSync(git(["config", "core.excludesFile"], copyGitSettings(copy, home).main).trim(), "utf8");
+    expect(ignored()).toBe("*.tmp\n");
+    write({ ".gitconfig": "[core]\n excludesFile = ~/mine\n", mine: "*.bak\n" });
+    expect(ignored()).toBe("*.bak\n");
+  });
+
+  it("opens the files it is a copy of too, for tools that read those alone; never the passwords beside them", () => {
+    write({ ".gitconfig": "[include]\n path = more\n", more: "[user]\n name = A\n", ".config/git/ignore": "*.tmp\n", ".config/git/credentials": "https://a:secret@x.test\n", other: "" });
+    symlinkSync("../../other", join(home, ".config/git/attributes"));
+    const { needs } = gitSettingsFor(copy, home);
+    // A link cannot be opened.
+    expect(needs).toEqual([join(copy, "git"), ...[".config/git/ignore", ".gitconfig", "more"].map((file) => join(home, file))]);
+  });
+
   it("is there also for a user with no settings, and one whose files include each other", () => {
-    const main = copyGitSettings(copy, home);
+    const main = copyGitSettings(copy, home).main;
     expect(existsSync(main)).toBe(true);
     expect(said(main)).toEqual([]);
     write({ ".gitconfig": "[include]\n path = b\n[user]\n name = A\n", b: "[include]\n path = .gitconfig\n" });

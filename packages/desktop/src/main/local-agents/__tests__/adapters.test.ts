@@ -338,6 +338,21 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
   });
 });
 
+describe.skipIf(process.platform === "win32")("Codex, whose user says what its commands may see", () => {
+  it("still has them see the copy of the git settings", async () => {
+    for (const session of [undefined, "t-1"]) {
+      await ran("codex", "picky", { session, history: "" });
+      const copy = log()[0]!.env!["GIT_CONFIG_GLOBAL"];
+      expect(log().find((one) => one.method === (session ? "thread/resume" : "thread/start"))!.params).toMatchObject({
+        config: { "shell_environment_policy.set.GIT_CONFIG_GLOBAL": copy, "shell_environment_policy.include_only": ["PATH", "GIT_CONFIG_GLOBAL"] },
+      });
+      rmSync(join(base, "log"));
+    }
+    await ran("codex", "codex");
+    expect(Object.keys((log().find((one) => one.method === "thread/start")!.params as { config: object }).config)).toEqual(["shell_environment_policy.set.GIT_CONFIG_GLOBAL"]);
+  });
+});
+
 describe("any of them", () => {
   it.skipIf(process.platform === "win32").each(["claude", "codex", "acp"] as const)("%s fails when it dies, though what it started lives on", async (kind) => {
     expect((await ran(kind, "dies")).events.at(-1)).toEqual({ kind: "failed", reason: "local_program_failed", said: "killed" });
