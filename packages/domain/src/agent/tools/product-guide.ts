@@ -943,7 +943,8 @@ export function renderProductGuide(): string {
       "Codex, so it also writes code and uses files there. Its thinking runs on the user's account with that program and " +
       "takes no credits; what it generates, and the videos and sounds it watches or listens to, take credits as usual. A " +
       "local Agent can only be made in the desktop app; in a browser the choice shows " +
-      `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. In the desktop app the ` +
+      `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. In the desktop app ` +
+      `${quoted(t("chat.agent.home.local"))} is already picked once a program is chosen on this computer. There the ` +
       `dialog also names the ${quoted(t("chat.local.folder"))} on this computer, where the project's local Agents work: a ` +
       "new folder made along with the Agent, or one of the user's own picked there with " +
       `${quoted(t("chat.agent.home.chooseFolder"))}. Once the project has a local Agent on the computer, the dialog only ` +
