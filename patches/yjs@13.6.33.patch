@@ -56,7 +56,7 @@ index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..fd9d07e72193f2c003b657eaf833c16d
       * The document that this UndoManager operates on. Only needed if typeScope is empty.
       */
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57452728f3 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..6bba626fa475438f454bea52da5410d48ca13f95 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
 @@ -3528,15 +3528,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -164,7 +164,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9701,36 +9728,30 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9701,36 +9728,37 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      // Is an array item. Insert at the old position
      left = item.left;
      right = item;
@@ -200,21 +200,28 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57
 +      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
 +      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
 +      while (left !== null) {
-+        /**
-+         * @type {Item|GC|null}
-+         */
-+        let now = left;
 +        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
 +        const again = left.redone && getItem(store, left.redone);
 +        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
-+          while (now instanceof Item && now.redone) {
-+            const end = createID(now.redone.client, now.redone.clock + now.length - 1);
-+            now = getItem(store, end);
-+            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end);
++          // A peer may have taken the end of it away since, so it goes behind the last of it that is there: what shares a fate is looked at once.
++          let now = null;
++          for (let rest = left.length, same = 0; now === null && rest > 0; rest -= same) {
++            let at = createID(left.id.client, left.id.clock + rest - 1);
++            /**
++             * @type {Item|GC}
++             */
++            let one = getItem(store, at);
++            same = Math.min(rest, at.clock - one.id.clock + 1);
++            while (one instanceof Item && one.redone) {
++              at = createID(one.redone.client, one.redone.clock + at.clock - one.id.clock);
++              one = getItem(store, at);
++              same = Math.min(same, at.clock - one.id.clock + 1);
++            }
++            if (one instanceof Item && /** @type {AbstractType<any>} */ (one.parent)._item === parentItem) now = getItemCleanEnd(transaction, store, at);
 +          }
-+          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++          if (now !== null) {
 +            left = now;
-+            break;
++            break
 +          }
 +        }
 +        left = left.left;
@@ -224,7 +231,7 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57
      }
    } else {
      right = null;
-@@ -9738,7 +9759,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9738,7 +9766,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
@@ -234,8 +241,22 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..9ae0f63fe27ca92ab403580348778f57
          left = left.right;
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
+@@ -9751,6 +9780,13 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     } else {
+       left = parentType._map.get(item.parentSub) || null;
+     }
++    // PATCH (inner#2487): what the field was in went and came back, so a peer's change to it since is in one of the copies.
++    for (let copy = /** @type {AbstractType<any>} */ (item.parent)._item; !ignoreRemoteMapChanges && copy !== parentItem;) {
++      copy = /** @type {Item} */ (getItem(store, /** @type {ID} */ (/** @type {Item} */ (copy).redone)));
++      for (let there = copy.content instanceof ContentType ? copy.content.type._map.get(item.parentSub) : null; there; there = there.left) {
++        if (there.id.client !== ownClientID) return null
++      }
++    }
+     // drop cross-parent left so origin doesn't mislead the remote (#757)
+     if (left !== null && /** @type {AbstractType<any>} */ (left.parent)._item !== parentItem) {
+       left = parentType._map.get(item.parentSub) || null;
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d0822a27ea68 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..adef75c7d8aad9f70064bfd5ac55dfad0a06ff93 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
 @@ -3491,15 +3491,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -343,7 +364,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d082
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9664,36 +9691,30 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9664,36 +9691,37 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
      // Is an array item. Insert at the old position
      left = item.left;
      right = item;
@@ -379,21 +400,28 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d082
 +      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
 +      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
 +      while (left !== null) {
-+        /**
-+         * @type {Item|GC|null}
-+         */
-+        let now = left;
 +        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
 +        const again = left.redone && getItem(store, left.redone);
 +        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
-+          while (now instanceof Item && now.redone) {
-+            const end = createID(now.redone.client, now.redone.clock + now.length - 1);
-+            now = getItem(store, end);
-+            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end);
++          // A peer may have taken the end of it away since, so it goes behind the last of it that is there: what shares a fate is looked at once.
++          let now = null;
++          for (let rest = left.length, same = 0; now === null && rest > 0; rest -= same) {
++            let at = createID(left.id.client, left.id.clock + rest - 1);
++            /**
++             * @type {Item|GC}
++             */
++            let one = getItem(store, at);
++            same = Math.min(rest, at.clock - one.id.clock + 1);
++            while (one instanceof Item && one.redone) {
++              at = createID(one.redone.client, one.redone.clock + at.clock - one.id.clock);
++              one = getItem(store, at);
++              same = Math.min(same, at.clock - one.id.clock + 1);
++            }
++            if (one instanceof Item && /** @type {AbstractType<any>} */ (one.parent)._item === parentItem) now = getItemCleanEnd(transaction, store, at);
 +          }
-+          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++          if (now !== null) {
 +            left = now;
-+            break;
++            break
 +          }
 +        }
 +        left = left.left;
@@ -403,7 +431,7 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d082
      }
    } else {
      right = null;
-@@ -9701,7 +9722,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9701,7 +9729,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
@@ -413,8 +441,22 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..bae092736aa3f532172652530834d082
          left = left.right;
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
+@@ -9714,6 +9743,13 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     } else {
+       left = parentType._map.get(item.parentSub) || null;
+     }
++    // PATCH (inner#2487): what the field was in went and came back, so a peer's change to it since is in one of the copies.
++    for (let copy = /** @type {AbstractType<any>} */ (item.parent)._item; !ignoreRemoteMapChanges && copy !== parentItem;) {
++      copy = /** @type {Item} */ (getItem(store, /** @type {ID} */ (/** @type {Item} */ (copy).redone)));
++      for (let there = copy.content instanceof ContentType ? copy.content.type._map.get(item.parentSub) : null; there; there = there.left) {
++        if (there.id.client !== ownClientID) return null
++      }
++    }
+     // drop cross-parent left so origin doesn't mislead the remote (#757)
+     if (left !== null && /** @type {AbstractType<any>} */ (left.parent)._item !== parentItem) {
+       left = parentType._map.get(item.parentSub) || null;
 diff --git a/src/structs/Item.js b/src/structs/Item.js
-index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e8dddc726 100644
+index fca5827090ca1b0fd6fdff1b74d260308e6c9196..708d92f0cfc5ca39b7e22323107e318481799418 100644
 --- a/src/structs/Item.js
 +++ b/src/structs/Item.js
 @@ -165,6 +165,14 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
@@ -432,7 +474,7 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type
-@@ -173,36 +181,30 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+@@ -173,36 +181,37 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
      // Is an array item. Insert at the old position
      left = item.left
      right = item
@@ -468,19 +510,26 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e
 +      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
 +      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
 +      while (left !== null) {
-+        /**
-+         * @type {Item|GC|null}
-+         */
-+        let now = left
 +        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
 +        const again = left.redone && getItem(store, left.redone)
 +        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
-+          while (now instanceof Item && now.redone) {
-+            const end = createID(now.redone.client, now.redone.clock + now.length - 1)
-+            now = getItem(store, end)
-+            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end)
++          // A peer may have taken the end of it away since, so it goes behind the last of it that is there: what shares a fate is looked at once.
++          let now = null
++          for (let rest = left.length, same = 0; now === null && rest > 0; rest -= same) {
++            let at = createID(left.id.client, left.id.clock + rest - 1)
++            /**
++             * @type {Item|GC}
++             */
++            let one = getItem(store, at)
++            same = Math.min(rest, at.clock - one.id.clock + 1)
++            while (one instanceof Item && one.redone) {
++              at = createID(one.redone.client, one.redone.clock + at.clock - one.id.clock)
++              one = getItem(store, at)
++              same = Math.min(same, at.clock - one.id.clock + 1)
++            }
++            if (one instanceof Item && /** @type {AbstractType<any>} */ (one.parent)._item === parentItem) now = getItemCleanEnd(transaction, store, at)
 +          }
-+          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++          if (now !== null) {
 +            left = now
 +            break
 +          }
@@ -492,7 +541,7 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e
      }
    } else {
      right = null
-@@ -210,7 +212,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+@@ -210,7 +219,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
        left = item
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
@@ -502,6 +551,20 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e
          left = left.right
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone)
+@@ -223,6 +233,13 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+     } else {
+       left = parentType._map.get(item.parentSub) || null
+     }
++    // PATCH (inner#2487): what the field was in went and came back, so a peer's change to it since is in one of the copies.
++    for (let copy = /** @type {AbstractType<any>} */ (item.parent)._item; !ignoreRemoteMapChanges && copy !== parentItem;) {
++      copy = /** @type {Item} */ (getItem(store, /** @type {ID} */ (/** @type {Item} */ (copy).redone)))
++      for (let there = copy.content instanceof ContentType ? copy.content.type._map.get(item.parentSub) : null; there; there = there.left) {
++        if (there.id.client !== ownClientID) return null
++      }
++    }
+     // drop cross-parent left so origin doesn't mislead the remote (#757)
+     if (left !== null && /** @type {AbstractType<any>} */ (left.parent)._item !== parentItem) {
+       left = parentType._map.get(item.parentSub) || null
 diff --git a/src/utils/UndoManager.js b/src/utils/UndoManager.js
 index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..6e240c33f2d98bc2c345fb16934e3f31586f9a80 100644
 --- a/src/utils/UndoManager.js

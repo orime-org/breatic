@@ -193,6 +193,33 @@ describe('undo of words that came back once already (inner#2487)', () => {
     expect(reloaded(body)).toBe('quick red fox');
   });
 
+  it.each([
+    ['took the end of the words before them', 18, ''],
+    ['put another word in place of the one before them', 16, 'cat'],
+  ])('puts them where they go had their block never gone, once a peer %s', (_, from, instead) => {
+    const after = (times: number): string => {
+      const doc = new Y.Doc();
+      const blocks = doc.getArray<Y.Text>('blocks');
+      const manager = new Y.UndoManager(blocks, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+      blocks.push([new Y.Text('The quick brown fox jumps')]);
+      doc.transact(() => { blocks.get(0).delete(19, 6); }, 'local');
+      const goAndComeBack = (): void => {
+        doc.transact(() => { blocks.delete(0); }, 'local');
+        manager.undo();
+      };
+      if (times > 0) goAndComeBack();
+      doc.transact(() => {
+        blocks.get(0).delete(from, 19 - from);
+        blocks.get(0).insert(from, instead);
+      }, 'peer');
+      if (times > 1) goAndComeBack();
+      manager.undo();
+      return blocks.get(0).toString();
+    };
+    expect(after(0)).toMatch(/^The quick brown .*jumps/);
+    expect([after(1), after(2)]).toEqual([after(0), after(0)]);
+  });
+
   it('goes through every state one user left, both ways, whatever they did', () => {
     const at = fc.nat(30);
     const op = fc.oneof(
@@ -301,6 +328,35 @@ describe('undo over a peer\'s value (inner#2487)', () => {
         sync();
         if (step === 'undo' && before?.startsWith('peer')) expect(map.get('name')).toBe(before);
         expect(peer.getMap('m').get('name')).toBe(map.get('name'));
+      });
+    }), { numRuns: 2000 });
+  });
+
+  it('never changes a field of a thing that went and came back since', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('own', 'unset', 'peer', 'gone', 'undo', 'undo', 'redo'), { maxLength: 16 }), (steps) => {
+      const doc = new Y.Doc();
+      const nodes = doc.getMap<Y.Map<string>>('nodes');
+      nodes.set('n', new Y.Map([['group', 'first']]));
+      const peer = new Y.Doc();
+      const sync = (): void => {
+        Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(peer)), 'remote');
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
+      };
+      sync();
+      const manager = new Y.UndoManager(nodes, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+      const group = (): string | undefined => nodes.get('n')?.get('group');
+      steps.forEach((step, at) => {
+        const before = group();
+        const was = nodes.has('n');
+        if (step === 'undo' || step === 'redo') manager[step]();
+        else if (step === 'peer') peer.getMap<Y.Map<string>>('nodes').get('n')?.set('group', `peer ${at}`);
+        else doc.transact(() => {
+          if (step === 'gone') nodes.delete('n');
+          else if (step === 'unset') nodes.get('n')?.delete('group');
+          else nodes.get('n')?.set('group', `own ${at}`);
+        }, 'local');
+        sync();
+        if (step === 'undo' && was && nodes.has('n') && before?.startsWith('peer')) expect(group()).toBe(before);
       });
     }), { numRuns: 2000 });
   });
