@@ -69,8 +69,8 @@ function main() {
   const createContext = require("gl");
   const glsl = readFileSync(new URL(`./node_modules/gl-transitions/transitions/${transition}.glsl`, import.meta.url), "utf8");
   const gl = createContext(width, height, { alpha: true, preserveDrawingBuffer: true });
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   if (gl === null) throw new Error("No WebGL context");
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 4, 4, -1]), gl.STATIC_DRAW);
