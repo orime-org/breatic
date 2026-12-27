@@ -105,6 +105,7 @@ import { convertStoredTablesOnLoad, type ConversionOnLoad } from "@collab/servic
 import { convertRetiredModelsOnLoad } from "@collab/services/retired-model-conversion.js";
 import { upgradeTemplateStylesOnLoad } from "@collab/services/template-style-upgrade.js";
 import { seedMediaAnnotationThreadsOnLoad } from "@collab/services/media-annotation-seed.js";
+import { renewRepeatedCellIdsOnLoad } from "@collab/services/table-cell-ids.js";
 import { convertStoredTimelineTransformsOnLoad } from "@collab/services/legacy-timeline-transform-conversion.js";
 import {
   acknowledge,
@@ -589,6 +590,8 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       // own, and clients are answered only once it returns.
       if (parsed?.kind === "document") {
         await runOnLoad(convertStoredTablesOnLoad, getCollabConfig().doc_table_migrate_lock_ms, "doc_table_migrated", "doc_table_migrate_failed");
+        // Cells that one split left with the same id get one each (inner#2487).
+        await runOnLoad(renewRepeatedCellIdsOnLoad, getCollabConfig().table_cell_ids_lock_ms, "table_cell_ids_renewed", "table_cell_ids_failed");
       }
 
       // A stored Timeline is brought to the current version (frame offsets,
