@@ -164,6 +164,15 @@ describe("the colours a re-encoding container tool writes", () => {
     expect(fine!.reduce((sum, value, at) => sum + Math.abs(value - coarse![at]!), 0) / fine!.length).toBeLessThan(2);
   }, 60_000);
 
+  // FFmpeg's scale refuses frames of these matrices; a crop changes no colour, so it leaves them and their tag as they are.
+  it.each([["ycgco", 8], ["bt2020c", 10], ["ictcp", 14]] as const)("crops a %s source and keeps its tag", async (name, code) => {
+    const input = source("BT.709 tagged 720p", "C82828");
+    const tagged = join(mkdtempSync(join(dir, "source-")), "source.mp4");
+    run("ffmpeg", ["-v", "error", "-y", "-i", input, "-c", "copy", "-bsf:v", `h264_metadata=matrix_coefficients=${code}`, tagged]);
+    const output = await apply("crop", { rect: { x: 0, y: 0, w: 400, h: 300 } }, tagged);
+    expect(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,color_space", "-of", "csv=p=0", output]).toString("utf8").trim()).toBe(`400,300,${name}`);
+  }, 60_000);
+
   // An untagged 360p source is BT.601 on the node; HDR read it as BT.709.
   it("reads an untagged small source as the node does when it turns it into HDR", async () => {
     const [untagged, rgb] = await Promise.all(["untagged 360p", "RGB QuickTime Animation 360p"].map(async (kind) => {

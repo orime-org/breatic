@@ -19,7 +19,7 @@ import { DENOISE_NOISE_FLOOR_DB, denoiseReductionDb } from "@shared/audio-denois
 import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamics.js";
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { isHdrTransfer } from "@shared/mini-tools/video-encode-plan.js";
-import { resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
+import { TAGGED_MATRICES, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
 import { ROUNDED, halved, weighed } from "@ingest/transparent-picture.js";
 import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
@@ -510,8 +510,11 @@ export function opRuns(
       const rect = params.rect as { x: number; y: number; w: number; h: number } | null;
       if (rect === null) return [[...head, ...videoOut(source, out), ...audioOut(source, out), ...tail]];
       const crop = `crop=${even(rect.w)}:${even(rect.h)}:${Math.floor(rect.x)}:${Math.floor(rect.y)}`;
+      // The scale filter refuses frames of any other matrix; a crop leaves them, and their tag, as they are.
+      const tag = realVideoStream(source)?.colorSpace;
+      const readable = tag === undefined || tag === "gbr" || Object.hasOwn(TAGGED_MATRICES, tag);
       // Cut in 4:4:4, a transparent picture may start on an odd column or row.
-      const cropped = out === null ? shown(source, `${crop},${pinned(source, out)}`, out) : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
+      const cropped = out === null ? shown(source, readable ? `${crop},${pinned(source, out)}` : crop, out) : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
       return [[...head, "-vf", cropped, ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "speed": {
