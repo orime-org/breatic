@@ -550,9 +550,11 @@ export function opRuns(
         [
           ...head,
           "-vf",
-          // `vidstabtransform` takes 8 bits at most.
+          // `vidstabtransform` takes 8 bits at most, and no 4:4:4 with alpha: FFmpeg would halve its chroma unasked. So the
+          // colour and the alpha each make the same moves.
           out === null ? shown(source, `${pinned(source, out)},${moved}`, out)
-            : `${opened(source)},${YUVA},setparams=range=pc,premultiply=inplace=1,${moved},unpremultiply=inplace=1,setparams=range=tv,${halved()}${retagged(source)}`,
+            : `${opened(source)},${YUVA},setparams=range=pc,premultiply=inplace=1,split[colour][layer];[layer]alphaextract,${moved}[alpha];` +
+              `[colour]format=yuv444p,${moved}[moving];[moving][alpha]alphamerge,unpremultiply=inplace=1,setparams=range=tv,${halved()}${retagged(source)}`,
           ...videoEncode(out),
           ...audioOut(source, out),
           ...tail,
