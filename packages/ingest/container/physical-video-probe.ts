@@ -3,8 +3,7 @@
 
 /**
  * The probe's physical video facts on the frame grid (frames-split design §5.1 step 2, §4.1, §3.2 item 7, §4.3): every video
- * packet read without `-ignore_editlist` (FFmpeg's default interpretation, the `-ss` timeline), timed by pts or else dts, and
- * the plan's colour matrix.
+ * packet read without `-ignore_editlist` (FFmpeg's default interpretation, the `-ss` timeline), timed by pts or else dts.
  */
 import type { SourcePacket } from "@shared/upload/frame-grid.js";
 

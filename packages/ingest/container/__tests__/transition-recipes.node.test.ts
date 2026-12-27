@@ -427,9 +427,12 @@ beforeAll(async () => {
   await make('tex-b.mp4', ['-f', 'lavfi', '-i', "color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum='16+5*Y+N':cb=128:cr=128", ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
   // Y 245, Cb 244, Cr 66: a blue brighter than RGB holds, shown as 155, 255, 255.
   await make('clip-blue.mp4', ['-f', 'lavfi', '-i', 'color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum=245:cb=244:cr=66', ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
+  // The same in 4:4:4 BT.601, whose blue leaves RGB further out.
+  await make('clip-blue-601.mp4', ['-f', 'lavfi', '-i', 'color=c=black:s=64x36:r=25:d=1.6,format=yuv444p,geq=lum=250:cb=254:cr=66', '-c:v', 'libx264', '-qp', '0', '-bf', '0', '-g', '10',
+    '-colorspace', 'smpte170m', '-color_range', 'tv', '-video_track_timescale', '25']);
   for (const [name, fps] of [['greys.mp4', [25, 1]], ['greys-ntsc.mp4', [30000, 1001]], ['greys-x265.mp4', [25, 1]], ['greys-30.webm', [30, 1]],
     ['greys-2997.webm', [30000, 1001]], ['clip-a.mp4', [25, 1]], ['clip-b.mp4', [25, 1]], ['clip-b-mono.mp4', [25, 1]], ['clip-b-stereo.mp4', [25, 1]],
-    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-cut-out.mov', [25, 1]], ['clip-clear.mov', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['clip-blue.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
+    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-cut-out.mov', [25, 1]], ['clip-clear.mov', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['clip-blue.mp4', [25, 1]], ['clip-blue-601.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
     ['tex-b.mp4', [25, 1]]] as const) grids.set(name, await gridOf(join(dir, name), { numerator: fps[0], denominator: fps[1] }));
 }, 180_000);
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
@@ -762,11 +765,11 @@ describe('transition_window (§7.17 transition_window and transition output prof
     expect(Math.abs(mean - 64)).toBeLessThan(3);
   });
 
-  it.skipIf(!GL)(`TW10 a clip's blue that is brighter than RGB holds keeps its colour through the window [${GL_SKIP}]`, async () => {
-    const [file] = await produce({ [CLIP_A]: join(dir, 'clip-blue.mp4'), [CLIP_B]: join(dir, 'clip-b.mp4') }, [windowChunk('fade', 30, 31, ['clip-blue.mp4', 'clip-b.mp4'])]);
+  it.skipIf(!GL).each([['clip-blue.mp4', 'bt709', [155, 255, 255]], ['clip-blue-601.mp4', 'bt601', [174, 255, 255]]] as const)(`TW10 the blue of %s (%s) that is brighter than RGB holds keeps its colour through the window [${GL_SKIP}]`, async (name, colorMatrix, want) => {
+    const [file] = await produce({ [CLIP_A]: join(dir, name), [CLIP_B]: join(dir, 'clip-b.mp4') }, [windowChunk('fade', 30, 31, [name, 'clip-b.mp4'], [{ colorMatrix }, {}])]);
     const { frames, width } = await rgbFrames(file!);
     const seen = meanRgb(frames[0]!, width, { x: 8, y: 8, width: 48, height: 20 });
-    [155, 255, 255].forEach((value, at) => expect(Math.abs(seen[at]! - value), seen.join(',')).toBeLessThan(4));
+    want.forEach((value, at) => expect(Math.abs(seen[at]! - value), seen.join(',')).toBeLessThan(4));
   });
 
   it.skipIf(!GL)(`TF02 a narrower later clip lies in the window where its encode chunk puts it [${GL_SKIP}]`, async () => {

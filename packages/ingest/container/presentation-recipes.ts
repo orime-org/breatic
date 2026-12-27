@@ -24,9 +24,9 @@ import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
 import type { ModelRecipe } from "@ingest/container/model-recipes.js";
 import type { LipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
-import { RGB_8_BIT, TAGGED_MATRICES } from "@ingest/shown-picture.js";
+import { TAGGED_MATRICES } from "@ingest/shown-picture.js";
 import { halved } from "@ingest/transparent-picture.js";
-import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
+import { BT709_TAGS, audioOutput, decodedPicture, intoBt709, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
 import { editEncode, editMuxer, editPicture } from "@ingest/container/edit-command.js";
 import { MFRA, alphaDecoderArgs, demuxerOptions, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
 import { pickMediaMetadata } from "@ingest/media-metadata.js";
@@ -665,8 +665,8 @@ async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, requ
     const facts = await sourceFacts(file, run);
     const { read, chain } = clipOnOutput(clip.grid.fps, clip.placement, profile, frames);
     const out = join(request.directory, `transition-${at}.rgba`);
-    const convert = `${decodedPicture(clip.colorMatrix, facts.range, clip.fit.width, clip.fit.height, { format: profile.alpha ? "rgba" : "yuv444p", bt709: true })},` +
-      `${profile.alpha ? "" : `scale=in_color_matrix=bt709:in_range=tv:out_range=pc,${RGB_8_BIT},`}pad=${width}:${height}:${clip.fit.x}:${clip.fit.y}:color=${fill},setsar=1`;
+    const convert = `${decodedPicture(clip.colorMatrix, facts.range, clip.fit.width, clip.fit.height, { format: profile.alpha ? "rgba" : "rgb24" })},` +
+      `pad=${width}:${height}:${clip.fit.x}:${clip.fit.y}:color=${fill},setsar=1`;
     await decodeGridWindow({ file, grid: clip.grid, source: clip.source, frames: read }, facts, request.directory, run, (input, graph) => [
       ...input, "-filter_complex", `${graph};[g]${convert},${chain},format=rgba[v]`, "-map", "[v]", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba", out,
     ]);
@@ -795,7 +795,7 @@ async function compositeWindow(recipe: MiniToolPlanExpandComposite, request: Pre
       const previous = recipe.backgrounds[at - 1];
       const overlap = previous === undefined ? 0 : valueOf(previous.window.end) - valueOf(background.window.start);
       const fade = overlap <= 0 ? "" : `,setpts=PTS-STARTPTS,format=yuva420p,fade=t=in:st=0:d=${overlap.toFixed(6)}:alpha=1`;
-      graph.push(`[${at + 1}:v:0]${crop}scale=${target.width}:${target.height}:${decodes[at]!}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,${BT709_TAGS}${fade},` +
+      graph.push(`[${at + 1}:v:0]${crop}scale=${target.width}:${target.height}:${decodes[at]!}${intoBt709("yuv420p")},setsar=1,${BT709_TAGS}${fade},` +
         `setpts=PTS-STARTPTS+(${(valueOf(background.window.start) - origin).toFixed(6)})/TB[f${at}]`, `[b${at}][f${at}]overlay[b${at + 1}]`);
     });
     graph.push(`[b${recipe.backgrounds.length}][sv]overlay=${rect.x}:${rect.y},trim=end_frame=${count}[c]`);

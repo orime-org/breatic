@@ -18,7 +18,7 @@ import { halved, weighed } from '@ingest/transparent-picture.js';
 export const BT709_TAGS = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
 /** Seconds between playback keyframes (`presentation.playback_gop_seconds`, §4.3 opaque row). */
 export const PLAYBACK_GOP_SECONDS = 2;
-// The plan's matrix names (physical-video-probe.ts) as the scale filter spells them.
+// The plan's matrix names (src/shown-picture.ts) as the scale filter spells them.
 const SCALE_MATRICES: Readonly<Record<string, string>> = { bt709: 'bt709', bt601: 'bt601', bt2020nc: 'bt2020', smpte240m: 'smpte240m', fcc: 'fcc' };
 // The audio of every user-facing video output, at the bitrate the audio mini-tools write (src/jobs/op-args.ts AUDIO_OUT).
 const AAC = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'];
@@ -39,6 +39,17 @@ export function scaleMatrix(matrix: string): string {
 }
 
 /**
+ * The end of a `scale` that turns frames of any matrix into limited-range BT.709. FFmpeg changes a matrix by way of RGB as
+ * deep as its output, and at 8 bits that takes the conversion `RGB_8_BIT` names, so the output is 16 bits deep, then rounded.
+ * @param format - The 8-bit format to end with.
+ * @returns The scale's options and the filters after it.
+ * @throws {never} Never.
+ */
+export function intoBt709(format: string): string {
+  return `:out_color_matrix=bt709:out_range=tv,format=${format}16le,scale=sws_dither=none,format=${format}`;
+}
+
+/**
  * Decoded frames as a picture of a size (§4.3 colour row): decoded with the plan matrix and the source's range, scaled to the
  * display size with square pixels and converted to the output format. A format with alpha is scaled weighed by its opacity,
  * so the colour under a transparent pixel stays out of a cut-out's edge (inner#1615).
@@ -56,8 +67,8 @@ export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number
     return `scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
       `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,${format},setsar=1`;
   }
-  const out = output.bt709 === true ? ':out_color_matrix=bt709:out_range=tv' : '';
-  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${out},${format},setsar=1`;
+  const same = output.bt709 === true ? `:out_color_matrix=bt709:out_range=tv,${format}` : `,${format}`;
+  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${output.bt709 === true && matrix !== 'bt709' ? intoBt709(output.format) : same},setsar=1`;
 }
 
 /**

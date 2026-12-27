@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, vi } from "vitest";
 import { runPlanJob, type PlanRunBody } from "@ingest/container/plan-run.js";
+import { RGB_8_BIT } from "@ingest/shown-picture.js";
 import { miniToolPlanRecipeSchema } from "@shared/upload/mini-tool-plan-job.js";
 import type { FrameRate } from "@shared/upload/frame-grid-rate.js";
 
@@ -230,13 +231,14 @@ export function gridChain(grid: GridRef, k0 = 0, k1 = grid.frameCount): string {
  * @param format - `rgb24` or `rgba`.
  * @param filter - A chain before the conversion (the grid chain for the oracle).
  * @param input - Input options.
+ * @param convert - The conversion to the format, by default the one a frame's PNG takes.
  * @returns The frames.
  */
-export async function rawFrames(path: string, format: "rgb24" | "rgba", filter?: string, input: string[] = []): Promise<Buffer[]> {
+export async function rawFrames(path: string, format: "rgb24" | "rgba", filter?: string, input: string[] = [], convert = `${RGB_8_BIT},format=${format}`): Promise<Buffer[]> {
   const probe = await run("ffmpeg", ["-hide_banner", "-v", "info", ...input, "-i", path, "-map", "0:v:0", "-frames:v", "1", "-vf", `${filter === undefined ? "" : `${filter},`}showinfo`, "-f", "null", "-"]);
   const size = /Parsed_showinfo.* s:(\d+)x(\d+)/u.exec(probe.stderr);
   expect(size, `the size of ${path}'s first picture`).not.toBeNull();
-  const { stdout } = await run("ffmpeg", ["-v", "error", ...input, "-i", path, "-map", "0:v:0", "-vf", `${filter === undefined ? "" : `${filter},`}format=${format}`, "-f", "rawvideo", "-"],
+  const { stdout } = await run("ffmpeg", ["-v", "error", ...input, "-i", path, "-map", "0:v:0", "-vf", `${filter === undefined ? "" : `${filter},`}${convert}`, "-f", "rawvideo", "-"],
     { encoding: "buffer", maxBuffer: 1 << 30 });
   const bytes = stdout as unknown as Buffer;
   const frame = Number(size![1]) * Number(size![2]) * (format === "rgba" ? 4 : 3);
@@ -248,12 +250,13 @@ export async function rawFrames(path: string, format: "rgb24" | "rgba", filter?:
  * @param path - The file.
  * @param grid - The grid.
  * @param format - The raw format.
+ * @param convert - The conversion to the format, by default the one a frame's PNG takes.
  * @returns frameCount pictures.
  */
-export async function oracleFrames(path: string, grid: GridRef, format: "rgb24" | "rgba" = "rgb24"): Promise<Buffer[]> {
+export async function oracleFrames(path: string, grid: GridRef, format: "rgb24" | "rgba" = "rgb24", convert?: string): Promise<Buffer[]> {
   // `-copyts`: the grid start is a source time as ffprobe reads it, so the decode keeps the source's own timestamps; without
   // it the CLI moves a source that starts late (an MPEG-TS from 1.48 s) to 0 and the chain shifts it a second time.
-  const frames = await rawFrames(path, format, gridChain(grid), ["-copyts"]);
+  const frames = await rawFrames(path, format, gridChain(grid), ["-copyts"], convert);
   expect(frames, "the oracle decode yields one picture per grid slot").toHaveLength(grid.frameCount);
   return frames;
 }
