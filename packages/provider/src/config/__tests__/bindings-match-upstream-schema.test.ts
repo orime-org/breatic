@@ -632,14 +632,18 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
   const params = models.get(model) ?? {};
   /**
    * The schema of the endpoint a filled param goes to: one that sends the run to another model by being filled (`"*"`)
-   * is a field of that model's alone.
+   * is a field of that model's alone, and so is one the model's own endpoint lacks (a dynamic range on HappyWan Prime),
+   * which the values test below then lets no unswitched run send.
    * @param name - The param.
    * @returns The schema.
    */
   const schemaOf = (name: string): SchemaSnapshot => {
     const by = config.media.models[model]?.model_by;
     const filled = binding.model_id_by?.["*"];
-    return filled !== undefined && by?.param === name ? snapshotFor(binding.upstream, filled)! : snapshot!;
+    if (filled !== undefined && by?.param === name) return snapshotFor(binding.upstream, filled)!;
+    const field = binding.params?.[name]?.field;
+    const switched = Object.values(binding.model_id_by ?? {}).map((id) => snapshotFor(binding.upstream, id)!);
+    return field === undefined || snapshot!.fields[field] !== undefined ? snapshot! : (switched.find((s) => s.fields[field] !== undefined) ?? snapshot!);
   };
 
   it("has a committed schema snapshot", () => {
@@ -702,6 +706,8 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
         if ((await rejectedInput(rules, binding.upstream, sampleRun({ ...base, [name]: value }, SAMPLE_TEXT))) !== undefined) continue;
         const written = at(buildBody(binding, { prompt: "", params: { [name]: value } }), field);
         if (written === undefined) continue;
+        // The run of `base` is not switched, so its own endpoint has to have the field.
+        if (snapshot.fields[field] === undefined && binding.model_id_by?.["*"] === undefined) bad.push(`${name}=${JSON.stringify(value)} -> ${field}, which ${binding.model_id} lacks`);
         if (!fieldFits(schemaOf(name), field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)}`);
       }
     }

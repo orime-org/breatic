@@ -203,7 +203,7 @@ export function promptTaken(
  * @returns The first conditional range whose condition holds, its missing ends
  *   taken from the param's own, or the param's own range.
  */
-function boundsOf(spec: ResolvableParam, params: Readonly<Record<string, unknown>>): { min?: number; max?: number } {
+export function boundsOf(spec: ResolvableParam, params: Readonly<Record<string, unknown>>): { min?: number; max?: number } {
   const found = spec.bounds?.find((bound) => gateHolds(bound.when, params));
   return { min: found?.min ?? spec.min, max: found?.max ?? spec.max };
 }

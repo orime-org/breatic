@@ -1338,7 +1338,7 @@ models:
         pricing:
           kind: formula
           base_price: 20000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1368,6 +1368,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:
@@ -1414,7 +1419,7 @@ models:
         pricing:
           kind: formula
           base_price: 28000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1451,6 +1456,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:
@@ -1485,7 +1495,7 @@ models:
       model: gpt-image-2.6-sunburst-seam-repair
       params: { aspect_ratio: "2:1", quality: low, complexity: low, background_mode: opaque }
       values:
-        resolution: { 1k: 1k, 1.5k: 2k, 2k: 2k }
+        resolution: { 1k: 1k, 1.5k: 2k, 2k: 2k, 3k: 4k }
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1508,7 +1518,7 @@ models:
         pricing:
           kind: formula
           base_price: 20000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1530,6 +1540,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:

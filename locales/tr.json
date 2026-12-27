@@ -1151,6 +1151,7 @@
         "keep_original_sound": "Orijinal sesi koru",
         "relaxed_moderation": "Esnek Moderasyon",
         "prime": "Prime",
+        "delivery_mode": "Anlatım",
         "dynamic_range": "Dinamik aralık",
         "motion_prompt": "Hareket",
         "ambience": "Ortam sesi",
@@ -1289,7 +1290,9 @@
         "expired": "Taslağın süresi doldu. Yeni bir taslak üretin."
       },
       "force": {
-        "draft_480p": "Taslak bunu 480p'ye sabitler"
+        "draft_480p": "Taslak bunu 480p'ye sabitler",
+        "hdr_4k": "HDR bunu 4K'ya sabitler",
+        "prime_4k": "4K için Prime gerekir"
       }
     },
     "edge": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "Standart",
             "degraded": "Bozulmuş görüntü (bulanık veya aşırı sıkıştırılmış)",
-            "creative": "Yaratıcı (istemden detay ekler, en fazla 20 sn)"
+            "creative": "Yaratıcı (istemden detay ekler, en fazla 60 sn)"
           },
           "prompt": "Hangi detayların öne çıkacağı; isteğe bağlı"
         },

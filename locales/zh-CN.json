@@ -1128,6 +1128,7 @@
         "keep_original_sound": "保留原声",
         "relaxed_moderation": "宽松审核",
         "prime": "Prime",
+        "delivery_mode": "语气",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
@@ -1266,7 +1267,9 @@
         "expired": "样片已过期，重新出样片"
       },
       "force": {
-        "draft_480p": "样片固定 480p"
+        "draft_480p": "样片固定 480p",
+        "hdr_4k": "HDR 固定 4K",
+        "prime_4k": "4K 需要 Prime"
       }
     },
     "nodeMenu": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "标准",
             "degraded": "劣化素材（模糊、压缩严重的视频）",
-            "creative": "创意（按提示词补细节，20 秒以内）"
+            "creative": "创意（按提示词补细节，60 秒以内）"
           },
           "prompt": "想补出什么样的细节，可以不写"
         },

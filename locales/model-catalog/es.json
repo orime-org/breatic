@@ -5,6 +5,7 @@
     "Align image": "Alinear con la imagen",
     "Angry": "Enfado",
     "Auto": "Auto",
+    "Balanced": "Equilibrada",
     "BGM": "Música de fondo",
     "Back": "Atrás",
     "Back left": "Atrás a la izquierda",
@@ -25,6 +26,7 @@
     "Edit": "Edición",
     "Edit Sequential": "Edición en serie",
     "Elevated": "Elevado",
+    "Expressive": "Expresiva",
     "Extend": "Extensión",
     "Eye level": "A la altura de los ojos",
     "Face": "Cara",
@@ -95,6 +97,7 @@
     "Shake": "Temblor de cámara",
     "Soft": "Suave",
     "Song": "Canción",
+    "Stable": "Estable",
     "Standard": "Estándar",
     "Static shot": "Plano fijo",
     "Stem Separation": "Separación de pistas",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "Repara la unión de una imagen VR"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y ofrece las mismas capacidades",
-    "happywan-reference-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y ofrece las mismas capacidades",
-    "happywan-image-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y ofrece las mismas capacidades",
-    "happywan-motion-control.prime": "Ejecutar en HappyWan Prime, que termina antes y ofrece las mismas capacidades",
-    "happywan-talking-avatar.prime": "Ejecutar en HappyWan Prime, que termina antes y ofrece las mismas capacidades"
+    "happywan-text-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y puede generar en 4K",
+    "happywan-reference-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y puede generar en 4K",
+    "happywan-image-to-video.prime": "Ejecutar en HappyWan Prime, que termina antes y puede generar en 4K",
+    "happywan-motion-control.prime": "Ejecutar en HappyWan Prime, que termina antes y puede generar en 4K",
+    "happywan-talking-avatar.prime": "Ejecutar en HappyWan Prime, que termina antes y puede generar en 4K"
   },
   "voices": {
     "Adam": "Narración profunda y resonante",

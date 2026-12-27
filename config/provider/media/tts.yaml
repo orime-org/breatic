@@ -53,6 +53,8 @@ models:
         params:
           speed:
             field: speaking_rate
+          delivery_mode:
+            field: delivery_mode
           voice_id:
             field: voice_id
         pricing:

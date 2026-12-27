@@ -308,6 +308,7 @@ describe("the limits a reseller states beyond its schema", () => {
   // (each sent with the catalog's defaults), and words of the reason; every binding reject has one.
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
+    ["flux-3-video-upscale", "wavespeed", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5x to 5x"],
     ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A } }, { prompt: "x".repeat(12000), params: { video: URL_A } }, "12000"],
     ["lyria-3-pro-music", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
@@ -376,6 +377,15 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
     ["happywan-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 23] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 22] } }, "45 seconds"],
     ["happywan-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 23] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 22] } }, "45 seconds"],
+    // inner#2496: 4K and HDR are HappyWan Prime's; the catalog's forces turn it on, so the refused runs skip them.
+    ["happywan-text-to-video", unforced({ prompt: "a fox", params: { resolution: "4k" } }), { prompt: "a fox", params: { resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-text-to-video", unforced({ prompt: "a fox", params: { resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-image-to-video", unforced({ prompt: "a fox", params: { image: URL_A, resolution: "4k" } }), { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-image-to-video", unforced({ prompt: "a fox", params: { image: URL_A, resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { image: URL_A, dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-reference-to-video", unforced({ prompt: "a fox", params: { images: [URL_A], resolution: "4k" } }), { prompt: "a fox", params: { images: [URL_A], resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-reference-to-video", unforced({ prompt: "a fox", params: { images: [URL_A], resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { images: [URL_A], dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-motion-control", unforced({ prompt: "a fox", params: { video: URL_A, images: [URL_A], resolution: "4k" }, durations: { video: [5] } }), { prompt: "a fox", params: { video: URL_A, images: [URL_A], resolution: "4k" }, durations: { video: [5] } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-talking-avatar", unforced({ prompt: "a fox", params: { image: URL_A, audio: URL_A, resolution: "4k" }, durations: { audio: [5] } }), { prompt: "a fox", params: { image: URL_A, audio: URL_A, resolution: "4k" }, durations: { audio: [5] } }, "only HappyWan Prime outputs 4K"],
     ["happywan-motion-control", { prompt: "x".repeat(5001), params: { video: URL_A } }, { prompt: "x".repeat(5000), params: { video: URL_A } }, "5,000"],
     ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
@@ -421,9 +431,10 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedream-v5.0-lite-edit-sequential", { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 6 } }, { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 5 } }, "≤ 15"],
     ["flashvsr", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
     ["video-restorer", { params: { video: URL_A }, durations: { video: [121] } }, { params: { video: URL_A }, durations: { video: [120] } }, "up to 2 minutes"],
-    ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [21] } }, { params: { video: URL_A }, durations: { video: [20] } }, "20 seconds"],
-    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 3.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 3 }, durations: { video: [5] } }, "1.5 to 3"],
-    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5 to 3"],
+    ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [61] } }, { params: { video: URL_A }, durations: { video: [60] } }, "60 seconds"],
+    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 5.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 5 }, durations: { video: [5] } }, "1 to 5"],
+    // inner#2496: the faithful way stops at three times.
+    ["flux-3-video-upscale", { params: { video: URL_A, creativity: 0, upscale_factor: 3.5 }, durations: { video: [5] } }, { params: { video: URL_A, creativity: 0, upscale_factor: 3 }, durations: { video: [5] } }, "1 to 3 in precise"],
     ["realtime-tts-2", { prompt: "x".repeat(2001) }, { prompt: "x".repeat(2000) }, "2,000"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 1.55 } }, { prompt: "hi", params: { speed: 1.5 } }, "[0.5, 1.5]"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 0.45 } }, { prompt: "hi", params: { speed: 0.5 } }, "[0.5, 1.5]"],

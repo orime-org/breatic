@@ -50,6 +50,8 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "minimax-speech-2.8-hd": ["language_boost"],
   // A model main added after the freeze (inner#1825): a voice described in words.
   "qwen3-tts-voice-design": ["voice_description", "language"],
+  // Inworld's delivery mode, added after the freeze (inner#2496); its body is checked in `inworld-delivery.test.ts`.
+  "realtime-tts-2": ["delivery_mode"],
   // The optional rig after a Tripo generation (inner#1692); its switch never reaches the generation.
   "tripo-h3.1-t23d": ["rig_skeleton"],
   "tripo-h3.1-i23d": ["rig_skeleton"],
@@ -98,9 +100,9 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seed-audio-1.5-video-to-audio": ["video", "audios"],
   "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
   // HappyWan, added after the freeze (inner#2350); its bodies are checked in `happywan.test.ts`.
-  "happywan-text-to-video": ["aspect_ratio", "duration", "generate_audio", "resolution"],
-  "happywan-image-to-video": ["image", "end_image", "aspect_ratio", "duration", "generate_audio", "resolution"],
-  "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-text-to-video": ["aspect_ratio", "duration", "generate_audio", "resolution", "dynamic_range"],
+  "happywan-image-to-video": ["image", "end_image", "aspect_ratio", "duration", "generate_audio", "resolution", "dynamic_range"],
+  "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution", "dynamic_range"],
   "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
   "happywan-talking-avatar": ["image", "audio", "resolution"],
   // Kling 4.5 Preview and Muse Video 2, added after the freeze (inner#2425, inner#2438); their bodies are checked in

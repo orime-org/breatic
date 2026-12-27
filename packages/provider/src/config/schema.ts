@@ -445,8 +445,19 @@ function overlaps(a: string, b: string): boolean {
 }
 
 /**
+ * Whether an expression reads a dotted field as a bare path: a run's fields are flat, so JSONata finds one only by its
+ * whole name in backquotes (`` `provider.options.alibaba.dynamic_range` ``), and a bare path is silently undefined.
+ * @param expression - The formula or condition.
+ * @param field - The dotted field.
+ * @returns True when the field stands outside backquotes.
+ */
+function readsBare(expression: string, field: string): boolean {
+  return expression.replaceAll(`\`${field}\``, "").includes(field);
+}
+
+/**
  * The problems with what one binding writes: a fixed field another entry also writes, a pricing formula or a
- * `rejects` condition reading a dotted field, and a condition that is not JSONata.
+ * `rejects` condition reading a dotted field outside backquotes, and a condition that is not JSONata.
  * @param model - The model.
  * @param binding - Its binding.
  * @returns The problem lines.
@@ -464,13 +475,13 @@ function bindingFieldProblems(model: string, binding: MediaBinding): string[] {
     return read.success ? [read.data.formula] : [];
   });
   for (const field of written.filter((f) => f.includes("."))) {
-    if (formulas.some((f) => f.includes(field))) problems.push(`${model}: the binding to "${binding.upstream}" prices on "${field}", a dotted field pricing does not read`);
+    if (formulas.some((f) => readsBare(f, field))) problems.push(`${model}: the binding to "${binding.upstream}" prices on "${field}", a dotted field pricing reads only in backquotes`);
   }
   for (const { when } of binding.rejects ?? []) {
     const problem = formulaProblem(when);
     if (problem !== undefined) problems.push(`${model}: the binding to "${binding.upstream}" rejects when "${when}", which is not JSONata: ${problem}`);
-    const dotted = written.find((f) => f.includes(".") && when.includes(f));
-    if (dotted !== undefined) problems.push(`${model}: the binding to "${binding.upstream}" rejects when "${when}", which reads "${dotted}", a dotted field conditions do not read`);
+    const dotted = written.find((f) => f.includes(".") && readsBare(when, f));
+    if (dotted !== undefined) problems.push(`${model}: the binding to "${binding.upstream}" rejects when "${when}", which reads "${dotted}", a dotted field conditions read only in backquotes`);
   }
   return problems;
 }

@@ -5,6 +5,7 @@
     "Align image": "จัดให้ตรงกับรูปภาพ",
     "Angry": "โกรธ",
     "Auto": "อัตโนมัติ",
+    "Balanced": "สมดุล",
     "BGM": "ดนตรีพื้นหลัง",
     "Back": "ด้านหลัง",
     "Back left": "ด้านหลังซ้าย",
@@ -25,6 +26,7 @@
     "Edit": "แก้ไข",
     "Edit Sequential": "แก้ไขเป็นชุด",
     "Elevated": "ยกสูงเล็กน้อย",
+    "Expressive": "เปี่ยมอารมณ์",
     "Extend": "ต่อความยาว",
     "Eye level": "ระดับสายตา",
     "Face": "ใบหน้า",
@@ -95,6 +97,7 @@
     "Shake": "กล้องสั่น",
     "Soft": "แสงนุ่ม",
     "Song": "เพลง",
+    "Stable": "เสถียร",
     "Standard": "มาตรฐาน",
     "Static shot": "ช็อตนิ่ง",
     "Stem Separation": "แยกแทร็กเสียง",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "ซ่อมรอยต่อของรูปภาพ VR"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าโดยความสามารถเท่ากัน",
-    "happywan-reference-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าโดยความสามารถเท่ากัน",
-    "happywan-image-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าโดยความสามารถเท่ากัน",
-    "happywan-motion-control.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าโดยความสามารถเท่ากัน",
-    "happywan-talking-avatar.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าโดยความสามารถเท่ากัน"
+    "happywan-text-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าและสร้างแบบ 4K ได้",
+    "happywan-reference-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าและสร้างแบบ 4K ได้",
+    "happywan-image-to-video.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าและสร้างแบบ 4K ได้",
+    "happywan-motion-control.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าและสร้างแบบ 4K ได้",
+    "happywan-talking-avatar.prime": "รันบน HappyWan Prime ซึ่งเสร็จเร็วกว่าและสร้างแบบ 4K ได้"
   },
   "voices": {
     "Adam": "เสียงบรรยายทุ้มลึกก้องกังวาน",

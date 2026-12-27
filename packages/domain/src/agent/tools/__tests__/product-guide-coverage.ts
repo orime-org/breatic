@@ -636,7 +636,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.param.generate_audio": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.enable_prompt_expansion": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.keep_original_sound": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.dynamic_range": { excluded: REASONS.MODEL_SETTING_NAME },
+  "canvas.generatePanel.param.delivery_mode": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.motion_prompt": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.ambience": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.adjust.exposure": { excluded: REASONS.MODEL_SETTING_NAME },

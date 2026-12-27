@@ -1151,6 +1151,7 @@
         "keep_original_sound": "Keep original sound",
         "relaxed_moderation": "Relaxed Moderation",
         "prime": "Prime",
+        "delivery_mode": "Delivery",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
@@ -1289,7 +1290,9 @@
         "expired": "Draft expired. Make a new draft."
       },
       "force": {
-        "draft_480p": "Draft fixes it at 480p"
+        "draft_480p": "Draft fixes it at 480p",
+        "hdr_4k": "HDR is made at 4K",
+        "prime_4k": "4K needs Prime"
       }
     },
     "edge": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "Standard",
             "degraded": "Degraded footage (blurry or heavily compressed)",
-            "creative": "Creative (adds detail from a prompt, up to 20 s)"
+            "creative": "Creative (adds detail from a prompt, up to 60 s)"
           },
           "prompt": "What detail to bring out; optional"
         },

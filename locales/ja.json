@@ -1128,6 +1128,7 @@
         "keep_original_sound": "元の音を保持",
         "relaxed_moderation": "審査の緩和",
         "prime": "Prime",
+        "delivery_mode": "話し方",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
@@ -1266,7 +1267,9 @@
         "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
       },
       "force": {
-        "draft_480p": "ドラフトは 480p に固定"
+        "draft_480p": "ドラフトは 480p に固定",
+        "hdr_4k": "HDR は 4K に固定",
+        "prime_4k": "4K には Prime が必要"
       }
     },
     "nodeMenu": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
-            "creative": "クリエイティブ（プロンプトで細部を補う、20 秒以内）"
+            "creative": "クリエイティブ（プロンプトで細部を補う、60 秒以内）"
           },
           "prompt": "補いたい細部（任意）"
         },

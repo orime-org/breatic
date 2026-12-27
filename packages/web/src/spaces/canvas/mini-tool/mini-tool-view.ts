@@ -7,6 +7,7 @@
  */
 
 import {
+  boundsOf,
   isAdjustValueNeutral,
   parseAdjustValue,
   type ModelEntry,
@@ -206,6 +207,13 @@ export function resolvedParams(
     if (typeof value === 'number' && most !== undefined) out[param.key] = Math.min(value, most);
     else if (value !== undefined && value !== null) out[param.key] = value;
     else if (param.display === 'point' && source.duration !== undefined) out[param.key] = defaultPointOf(source.duration);
+  }
+  // A number whose range another setting decides is sent within it, as its slider shows it (inner#2496).
+  for (const [key, value] of Object.entries(out)) {
+    const declared = entry?.params[key];
+    if (typeof value !== 'number' || declared?.bounds === undefined) continue;
+    const { min = value, max = value } = boundsOf(declared, out);
+    out[key] = Math.min(Math.max(value, min), max);
   }
   return { ...out, ...way };
 }

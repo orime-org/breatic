@@ -1151,6 +1151,7 @@
         "keep_original_sound": "Conservar sonido original",
         "relaxed_moderation": "Moderación flexible",
         "prime": "Prime",
+        "delivery_mode": "Expresividad",
         "dynamic_range": "Rango dinámico",
         "motion_prompt": "Movimiento",
         "ambience": "Ambiente",
@@ -1289,7 +1290,9 @@
         "expired": "El borrador expiró. Crea uno nuevo."
       },
       "force": {
-        "draft_480p": "El borrador la fija en 480p"
+        "draft_480p": "El borrador la fija en 480p",
+        "hdr_4k": "El HDR la fija en 4K",
+        "prime_4k": "4K requiere Prime"
       }
     },
     "edge": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "Estándar",
             "degraded": "Material degradado (borroso o muy comprimido)",
-            "creative": "Creativo (añade detalle a partir de un prompt, hasta 20 s)"
+            "creative": "Creativo (añade detalle a partir de un prompt, hasta 60 s)"
           },
           "prompt": "Qué detalle quieres resaltar; opcional"
         },

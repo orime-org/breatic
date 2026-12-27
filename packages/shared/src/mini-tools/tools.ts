@@ -706,7 +706,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
         },
         {
           value: "creative",
-          label: "Creative (adds detail from a prompt, up to 20 s)",
+          label: "Creative (adds detail from a prompt, up to 60 s)",
           model: "flux-3-video-upscale",
           outputs: [{ modality: "video", namePrefix: "UPSCALE" }],
           params: [{ key: "upscale_factor", display: "times" }, { key: "creativity" }],

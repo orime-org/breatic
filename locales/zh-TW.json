@@ -1128,6 +1128,7 @@
         "keep_original_sound": "保留原始聲音",
         "relaxed_moderation": "寬鬆審核",
         "prime": "Prime",
+        "delivery_mode": "語氣",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
@@ -1266,7 +1267,9 @@
         "expired": "樣片已過期，重新出樣片"
       },
       "force": {
-        "draft_480p": "樣片固定 480p"
+        "draft_480p": "樣片固定 480p",
+        "hdr_4k": "HDR 固定 4K",
+        "prime_4k": "4K 需要 Prime"
       }
     },
     "nodeMenu": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
-            "creative": "創意（依提示詞補細節，20 秒以內）"
+            "creative": "創意（依提示詞補細節，60 秒以內）"
           },
           "prompt": "想補出什麼樣的細節，可以不寫"
         },

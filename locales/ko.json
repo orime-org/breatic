@@ -1128,6 +1128,7 @@
         "keep_original_sound": "원본 소리 유지",
         "relaxed_moderation": "완화된 심사",
         "prime": "Prime",
+        "delivery_mode": "말투",
         "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",
@@ -1266,7 +1267,9 @@
         "expired": "초안이 만료되었습니다. 새 초안을 만드세요."
       },
       "force": {
-        "draft_480p": "초안은 480p로 고정"
+        "draft_480p": "초안은 480p로 고정",
+        "hdr_4k": "HDR은 4K로 고정",
+        "prime_4k": "4K에는 Prime이 필요함"
       }
     },
     "nodeMenu": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "표준",
             "degraded": "열화 영상(흐릿하거나 압축이 심한 영상)",
-            "creative": "크리에이티브(프롬프트로 디테일 추가, 20초 이내)"
+            "creative": "크리에이티브(프롬프트로 디테일 추가, 60초 이내)"
           },
           "prompt": "더할 디테일(선택)"
         },

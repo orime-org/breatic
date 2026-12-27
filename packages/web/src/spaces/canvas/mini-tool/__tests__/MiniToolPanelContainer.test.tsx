@@ -455,6 +455,39 @@ describe('an audio source past the model\'s ceilings', () => {
   });
 });
 
+// inner#2496: FLUX.3 enlarges five times while adding detail, three while faithful to the source.
+describe('an enlargement whose most depends on the way picked', () => {
+  const UPSCALE = {
+    name: 'flux-3-video-upscale',
+    display_name: 'FLUX.3 Video Upscale',
+    modality: 'video',
+    mode: ['upscale'],
+    description: '',
+    guide: '',
+    tier: 'internal',
+    generation_time: 30,
+    takes_prompt: true,
+    params: {
+      video: { description: '', default: null, accepts: 'video', fill: 'tool' },
+      creativity: { description: '', default: 1, values: [0, 1], fill: 'tool' },
+      upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.5, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }] },
+    },
+    availability: { upstreams: [] },
+  } as unknown as ModelEntry;
+
+  it.each([[1, '5', '4'], [0, '3', '3']])('with creativity %d slides to %s and shows a pick of 4 as %s', (creativity, max, shown) => {
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative', creativity, upscale_factor: 4 } });
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 640, height: 360 } },
+    ] as unknown as CanvasNodeView[], vi.fn(() => Promise.resolve())));
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAttribute('aria-valuemax', max);
+    expect(slider).toHaveAttribute('aria-valuenow', shown);
+  });
+});
+
 // #1521: why no upstream here takes the run as set up is said on the press, and nothing runs.
 describe('a mini-tool run no upstream here takes', () => {
   /** The vocal remover served here, its vendor refusing audio over half a minute. */

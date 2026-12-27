@@ -2407,13 +2407,13 @@ models:
           discount_rate: 100
   flux-3-video-upscale:
     rejects:
-      - when: get_duration(video) > 20
-        limit: { field: video, measure: seconds, max: 20 }
-        reason: 'FLUX.3 video upscale video: "MP4 video to upscale. Maximum duration: 20 seconds. Maximum file size: 50 MB."'
-        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
-      - when: upscale_factor < 1.5 or upscale_factor > 3
-        reason: 'FLUX.3 video upscale upscale_factor: "Range: 1.5 to 3"'
-        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+      - when: get_duration(video) > 60
+        limit: { field: video, measure: seconds, max: 60 }
+        reason: 'FLUX.3 video upscale input_video: "Clips up to 60 seconds are upscaled whole"'
+        source: https://api.bfl.ai/openapi.json
+      - when: upscale_factor > 5 or (creativity = 0 and upscale_factor > 3)
+        reason: 'FLUX.3 video upscale upscale_factor: "1 to 5 in creative mode, 1 to 3 in precise mode"'
+        source: https://api.bfl.ai/openapi.json
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -2430,10 +2430,12 @@ models:
           - when: $length(prompt) > 12000
             limit: { field: prompt, measure: characters, max: 12000 }
             reason: WaveSpeed prompt maxLength 12000
+          - when: upscale_factor < 1.5
+            reason: 'WaveSpeed upscale_factor: "1.5x to 5x"'
         pricing:
           kind: formula
           base_price: 830000
-          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 20]) * (creativity = 0 ? 590000 : 830000)}'
+          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 60]) * (creativity = 0 ? 590000 : 830000)}'
           discount_rate: 100
   p-video-replace:
     upstreams:
@@ -2510,6 +2512,13 @@ models:
           formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
           discount_rate: 100
   happywan-text-to-video:
+    rejects:
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2530,12 +2539,16 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2553,6 +2566,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2561,9 +2579,16 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 100
   happywan-image-to-video:
+    rejects:
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2589,12 +2614,16 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2629,6 +2658,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2637,7 +2671,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 100
   happywan-reference-to-video:
     rejects:
@@ -2649,6 +2683,12 @@ models:
         limit: { field: audios, measure: seconds, max: 45 }
         reason: "HappyWan audios: 45 seconds in total"
         source: https://wavespeed.ai/models/alibaba/happywan/reference-to-video
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2675,6 +2715,10 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         mentions:
@@ -2684,7 +2728,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) * duration + 310000 * $ceil(get_duration(reference_videos, min=2, max=45, total=45)) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45)))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2720,6 +2764,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2733,7 +2782,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "4k" ? 310000 : resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
           discount_rate: 100
   happywan-motion-control:
     rejects:
@@ -2741,6 +2790,9 @@ models:
         limit: { field: prompt, measure: characters, max: 5000 }
         reason: "HappyWan prompt: maximum 5,000 characters"
         source: https://wavespeed.ai/models/alibaba/happywan/motion-control
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2766,7 +2818,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6 * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? 820000 : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6) * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
           discount_rate: 95
   happywan-talking-avatar:
     rejects:
@@ -2774,6 +2826,9 @@ models:
         limit: { field: prompt, measure: characters, max: 5000 }
         reason: "HappyWan prompt: maximum 5,000 characters"
         source: https://wavespeed.ai/models/alibaba/happywan/talking-avatar
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2795,5 +2850,5 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? 510000 : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
           discount_rate: 95

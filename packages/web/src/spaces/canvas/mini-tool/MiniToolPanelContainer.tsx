@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
 
-import { getLocale } from '@breatic/shared';
+import { boundsOf, getLocale } from '@breatic/shared';
 import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 
 import {
@@ -387,7 +387,8 @@ function OpenMiniToolPanel({
     const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
       if (control.kind === 'range') {
         const param = own.get(control.name);
-        return { ...control, max: (param === undefined ? undefined : sharedCapOf(param, control.max, slots)) ?? control.max };
+        const { min = control.min, max = control.max } = boundsOf(entry.params[control.name] ?? {}, params);
+        return { ...control, min, max: (param === undefined ? undefined : sharedCapOf(param, max, slots)) ?? max };
       }
       const held = control.kind === 'choice' ? blocked[control.name] : undefined;
       return held === undefined || control.kind !== 'choice'

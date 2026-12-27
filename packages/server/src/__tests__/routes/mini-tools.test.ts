@@ -141,8 +141,8 @@ const CREATIVE = {
   name: "flux-3-video-upscale",
   takes_prompt: true,
   params: {
-    video: { fill: "tool", accepts: "video", max_total_duration: 20, max_bytes: 52_428_800, containers: ["mp4"] },
-    upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 3 },
+    video: { fill: "tool", accepts: "video", max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"] },
+    upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 5, bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }] },
     creativity: { fill: "tool", values: [0, 1], default: 1 },
   },
 };
@@ -573,12 +573,12 @@ describe("POST /mini-tools", () => {
     expect(call[5]).toMatchObject({ prompt: "sharper leaves", upscale_factor: 2, method: "creative" });
   });
 
-  it("refuses a creative run on a clip the ledger measured past 20 seconds, saying so in seconds", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 21, mimeType: "video/mp4" } as never);
+  it("refuses a creative run on a clip the ledger measured past 60 seconds, saying so", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 61, mimeType: "video/mp4" } as never);
     const res = await post({
       tool: "video.upscale",
       node_ids: [NODE_A],
-      source: { url: OURS, duration: 21 },
+      source: { url: OURS, duration: 61 },
       params: { method: "creative" },
     });
     expect(res.status).toBe(400);

@@ -1151,6 +1151,7 @@
         "keep_original_sound": "Manter som original",
         "relaxed_moderation": "Moderação flexível",
         "prime": "Prime",
+        "delivery_mode": "Expressividade",
         "dynamic_range": "Alcance dinâmico",
         "motion_prompt": "Movimento",
         "ambience": "Som ambiente",
@@ -1289,7 +1290,9 @@
         "expired": "O rascunho expirou. Faça um novo."
       },
       "force": {
-        "draft_480p": "O rascunho é sempre em 480p"
+        "draft_480p": "O rascunho é sempre em 480p",
+        "hdr_4k": "O HDR é sempre em 4K",
+        "prime_4k": "4K precisa do Prime"
       }
     },
     "edge": {
@@ -1582,7 +1585,7 @@
           "variant": {
             "standard": "Padrão",
             "degraded": "Vídeo degradado (desfocado ou muito comprimido)",
-            "creative": "Criativo (acrescenta detalhes a partir de um prompt, até 20 s)"
+            "creative": "Criativo (acrescenta detalhes a partir de um prompt, até 60 s)"
           },
           "prompt": "Que detalhes realçar; opcional"
         },

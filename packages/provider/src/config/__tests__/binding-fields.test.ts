@@ -106,11 +106,13 @@ describe("reseller bindings load", () => {
     expect(loadProblems([bind("wavespeed", 1, { params: { mode: { field: "mode" }, auto_mode: { field: "mode", values: { true: "auto" }, absent_value: false } } })])).toEqual([]);
   });
 
-  it("refuses a pricing formula that reads a dotted field", () => {
+  it("refuses a pricing formula that reads a dotted field as a bare path, and loads one that names it in backquotes", () => {
     const formula = '{"total_price": base_price * voice_setting.speed}';
     expect(loadProblems([bind("reseller", 2, { params: { speed: { field: "voice_setting.speed" } }, pricing: { ...pricing, formula } })])).toEqual([
       expect.stringMatching(/m.*reseller.*voice_setting\.speed/),
     ]);
+    const quoted = '{"total_price": base_price * `voice_setting.speed`}';
+    expect(loadProblems([bind("reseller", 2, { params: { speed: { field: "voice_setting.speed" } }, pricing: { ...pricing, formula: quoted } })])).toEqual([]);
   });
 
   it("refuses an unknown as and a drops entry of the wrong shape", () => {
