@@ -66,19 +66,20 @@ export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 's
   const alpha = tier === 'edit_prores';
   const square = alpha ? weighed(`${squarePixels()}:flags=bilinear`) : squarePixels();
   const repeated = 'scale=flags=neighbor:sws_dither=none';
+  const matrix = named(SCALE_MATRICES, color.matrix);
+  const colours = `:in_color_matrix=${matrix}:in_range=${color.range}:out_color_matrix=${matrix}:out_range=tv`;
   if (toneMap === 'sdr-bt709') {
     const inputs = `min=${named(ZSCALE_MATRICES, color.matrix)}:${color.transfer === null ? '' : `tin=${color.transfer}:`}pin=${color.primaries ?? 'bt709'}:` +
-      `rin=${color.range === 'pc' ? 'full' : 'limited'}:cin=${color.chromaLocation}`;
+      `rin=${color.range === 'pc' && !alpha ? 'full' : 'limited'}:cin=${color.chromaLocation}`;
     // The linear step names its output primaries: from a source without a tag for them zimg finds no path otherwise.
     // The linear format carries the alpha of a transparent original (inner#2261); without it every pixel turns opaque.
     const chain = `zscale=${inputs}:t=linear:npl=100:p=bt709,format=${alpha ? 'gbrapf32le' : 'gbrpf32le'},tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv`;
     // Odd sides: zimg cannot read subsampled planes there, so the frames reach it in 4:4:4.
+    // A transparent picture gets there as limited-range YUV, which an original stored as RGB is not yet.
     const full = alpha ? 'yuva444p16le' : 'yuv444p16le';
-    const head = alpha ? `${repeated},format=${full},` : oddSubsampled ? `format=${full},` : '';
+    const head = alpha ? `${repeated}${colours},format=${full},` : oddSubsampled ? `format=${full},` : '';
     return `${head}${chain},format=${full},${square},format=${format},setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
   }
-  const matrix = named(SCALE_MATRICES, color.matrix);
-  const colours = `:in_color_matrix=${matrix}:in_range=${color.range}:out_color_matrix=${matrix}:out_range=tv`;
   return `${alpha ? `${repeated}${colours},${square}` : `${square}${colours}`},format=${format},setsar=1,` +
     `setparams=colorspace=${named(TAG_MATRICES, color.matrix)}:range=tv`;
 }
