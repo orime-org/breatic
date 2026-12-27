@@ -11,6 +11,7 @@ import { PACKED_PLANE_GAP, packedPlaneWidth } from '@shared/mini-tools/video-enc
 import type { FrameRate } from '@shared/upload/frame-grid-rate.js';
 import type { MiniToolPlanPixelRect, MiniToolPlanTarget } from '@shared/upload/mini-tool-plan-types.js';
 import { vp9EncoderArgs } from '@ingest/probe-command.js';
+import { halved, weighed } from '@ingest/transparent-picture.js';
 
 /** The BT.709 limited-range tags every SDR output carries. */
 export const BT709_TAGS = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
@@ -38,7 +39,8 @@ export function scaleMatrix(matrix: string): string {
 
 /**
  * Decoded frames as a picture of a size (§4.3 colour row): decoded with the plan matrix and the source's range, scaled to the
- * display size with square pixels and converted to the output format.
+ * display size with square pixels and converted to the output format. A format with alpha is scaled weighed by its opacity,
+ * so the colour under a transparent pixel stays out of a cut-out's edge (inner#1615).
  * @param matrix - The plan matrix.
  * @param range - The source's range.
  * @param width - The output width.
@@ -48,6 +50,10 @@ export function scaleMatrix(matrix: string): string {
  * @throws {RangeError} When the matrix has no decode value.
  */
 export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number, height: number, output: PictureOutput): string {
+  if (/^(?:yuva|rgba)/u.test(output.format)) {
+    return `scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
+      `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,format=${output.format},setsar=1`;
+  }
   const out = output.bt709 === true ? ':out_color_matrix=bt709:out_range=tv' : '';
   return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${out},format=${output.format},setsar=1`;
 }
@@ -81,10 +87,9 @@ export function picture(target: MiniToolPlanTarget, range: 'tv' | 'pc', label: s
   const upright = `${BT709_TAGS},sidedata=mode=delete:type=DISPLAYMATRIX`;
   if (target.format === 'webm-vp9') {
     const straight = target.alpha === 'straight';
-    const format = straight ? 'yuva420p' : 'yuv420p';
-    if (target.displayRect === null) return `${head({ format, bt709: true })},${upright}`;
-    return `${head({ format: straight ? 'yuva444p' : 'yuv444p', bt709: true })},pad=${target.width}:${target.height}:${rect.x}:${rect.y}:color=black${straight ? '@0' : ''},` +
-      `format=${format},${upright}`;
+    if (target.displayRect === null && !straight) return `${head({ format: 'yuv420p', bt709: true })},${upright}`;
+    const placed = target.displayRect === null ? '' : `pad=${target.width}:${target.height}:${rect.x}:${rect.y}:color=black${straight ? '@0' : ''},`;
+    return `${head({ format: straight ? 'yuva444p16le' : 'yuv444p', bt709: true })},${placed}${straight ? halved() : 'format=yuv420p'},${upright}`;
   }
   const tail = `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,${upright}`;
   // Unpadded, the picture goes to 4:2:0 in one conversion: a 4:4:4 round trip would resample the chroma twice.
@@ -93,7 +98,9 @@ export function picture(target: MiniToolPlanTarget, range: 'tv' | 'pc', label: s
   const below = target.height - rect.y - rect.height;
   const colourPlane = `${pad},fillborders=left=${rect.x}:right=${planeWidth - rect.x - rect.width}:top=${rect.y}:bottom=${below}:mode=smear,` +
     `pad=${planeWidth + 2}:${target.height}:0:0,fillborders=right=2:mode=smear,pad=${planeWidth + PACKED_PLANE_GAP}:${target.height}:0:0:color=black`;
-  return `${head({ format: 'gbrap' })},split=2[${label}r][${label}a];[${label}r]premultiply=inplace=1,format=gbrp,${colourPlane},format=rgb24[${label}c];` +
+  // Scaled as premultiplied colour, so a transparent pixel's own stays out of the edge (inner#1615).
+  return `scale=flags=neighbor:in_color_matrix=${scaleMatrix(target.colorMatrix)}:in_range=${range},format=gbrap16le,premultiply=inplace=1,` +
+    `scale=${rect.width}:${rect.height}:flags=bilinear,format=gbrap,setsar=1,split=2[${label}r][${label}a];[${label}r]format=gbrp,${colourPlane},format=rgb24[${label}c];` +
     `[${label}a]alphaextract,format=rgb24,${pad}[${label}m];[${label}c][${label}m]hstack,${tail}`;
 }
 

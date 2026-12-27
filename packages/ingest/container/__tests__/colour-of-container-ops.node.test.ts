@@ -304,6 +304,10 @@ describe("the edge of a cut-out", () => {
     expectOneColour(row(output, edge - 24, 36), 16);
   }, 60_000);
 
+  it("makes a one-pixel side two", async () => {
+    expect(streamOf(await transparent("adjust", { value: { exposure: 10 } }, cutOut(RED, undefined, "1x360")))).toMatchObject({ width: 2, height: 360 });
+  }, 60_000);
+
   // A 16-bit edge on a picture whose colour is 10 bits deep: dither on the way down would leave its middle at 253 and 254.
   it.each([["adjust", { value: { exposure: 10 } }], ["crop", { rect: { x: 0, y: 0, w: 600, h: 300 } }]] as const)("keeps the middle of a 10-bit source opaque through %s", async (op, params) => {
     const deep = { ext: "mov", args: ["-vf", "scale=out_color_matrix=bt601:out_range=tv,format=yuva444p10le,setparams=colorspace=smpte170m:range=tv", "-c:v", "prores_ks", "-profile:v", "4444"] };

@@ -400,6 +400,11 @@ beforeAll(async () => {
   await make('clip-narrow.mp4', ['-f', 'lavfi', '-i', 'color=c=white:s=48x36:r=25:d=2', ...h264, '-g', '10']);
   // A transparent clip: 2 s of grey at alpha 64 in a VP9 WebM, which stores its alpha in BlockAdditional.
   await make('clip-alpha.webm', ['-f', 'lavfi', '-i', 'color=c=0x808080:s=64x36:r=25:d=2,format=yuva420p,colorchannelmixer=aa=0.25', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p']);
+  // A cut-out: red up to column 32, transparent black after it; and a clip of nothing but transparent black.
+  for (const [name, edge] of [['clip-cut-out.mov', 33], ['clip-clear.mov', 0]] as const) {
+    const plane = (level: number): string => `'if(lt(X,${edge}),${level},0)'`;
+    await make(name, ['-f', 'lavfi', '-i', `color=c=black:s=64x36:r=25:d=2,format=argb,geq=r=${plane(215)}:g=${plane(26)}:b=${plane(26)}:a=${plane(255)}`, '-c:v', 'qtrle']);
+  }
   // The two transition clips: 1.6 s at 25 fps, flat greys 0x404040 and 0xC0C0C0, with 500 Hz and 1500 Hz ALAC tones at 48 kHz.
   for (const [name, grey, tone] of [['clip-a.mp4', '0x404040', 500], ['clip-b.mp4', '0xC0C0C0', 1500]] as const) {
     await make(name, ['-f', 'lavfi', '-i', `color=c=${grey}:s=64x36:r=25:d=1.6`, '-f', 'lavfi', '-i', `sine=f=${tone}:r=48000:d=1.6`,
@@ -422,7 +427,7 @@ beforeAll(async () => {
   await make('tex-b.mp4', ['-f', 'lavfi', '-i', "color=c=black:s=64x36:r=25:d=1.6,format=yuv420p,geq=lum='16+5*Y+N':cb=128:cr=128", ...h264, '-qp', '0', '-g', '10', '-video_track_timescale', '25']);
   for (const [name, fps] of [['greys.mp4', [25, 1]], ['greys-ntsc.mp4', [30000, 1001]], ['greys-x265.mp4', [25, 1]], ['greys-30.webm', [30, 1]],
     ['greys-2997.webm', [30000, 1001]], ['clip-a.mp4', [25, 1]], ['clip-b.mp4', [25, 1]], ['clip-b-mono.mp4', [25, 1]], ['clip-b-stereo.mp4', [25, 1]],
-    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
+    ['clip-narrow.mp4', [25, 1]], ['clip-alpha.webm', [25, 1]], ['clip-cut-out.mov', [25, 1]], ['clip-clear.mov', [25, 1]], ['clip-b30.mp4', [30, 1]], ['clip-601.mp4', [25, 1]], ['tex-a.mp4', [25, 1]],
     ['tex-b.mp4', [25, 1]]] as const) grids.set(name, await gridOf(join(dir, name), { numerator: fps[0], denominator: fps[1] }));
 }, 180_000);
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
@@ -559,6 +564,41 @@ describe('a clip whose shape differs from the profile\'s (§13.5 output profile 
     expect(pixels.length).toBe(63 * 36 * 4);
     const alpha = (x: number): number => pixels[(18 * 63 + x) * 4 + 3]!;
     expect([alpha(6), alpha(7), alpha(54), alpha(55)]).toEqual([0, 255, 255, 0]);
+  });
+});
+
+// A transparent pixel holds a colour nobody sees; an encode chunk keeps it out of the clip's edge, and a fade out of the clip.
+describe('a cut-out through a transition on a transparent profile (inner#1615)', () => {
+  const LOSSLESS_ALPHA = { ...ALPHA_PROFILE, encode: { crf: 4, preset: 'medium' } };
+
+  /**
+   * One row of a WebM's first frame.
+   * @param file - The file.
+   * @returns Each pixel's red, green, blue and alpha.
+   */
+  async function row(file: string): Promise<number[][]> {
+    const { stdout } = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-c:v', 'libvpx-vp9', '-i', file, '-frames:v', '1', '-vf', 'scale=in_color_matrix=bt709:in_range=tv:flags=neighbor,format=rgba,crop=64:2:0:18',
+      '-f', 'rawvideo', '-'], { encoding: 'buffer', maxBuffer: 1 << 24 });
+    const pixels = stdout as unknown as Buffer;
+    return Array.from({ length: 64 }, (_unused, x) => [...pixels.subarray(x * 4, x * 4 + 4)]);
+  }
+
+  it.each([['at its own size', FULL], ['fitted smaller, on an odd column', { x: 7, y: 0, width: 50, height: 28 }]])('TA01 an encode chunk keeps its edge %s', async (_name, fit) => {
+    const profile = fit === FULL ? LOSSLESS_ALPHA : { ...LOSSLESS_ALPHA, height: 28 };
+    const [file] = await produce({ [CLIP_A]: join(dir, 'clip-cut-out.mov') }, [clipChunk(CLIP_A, 'clip-cut-out.mov', 0, 2, { profile, target: { width: 64, height: 36 } })]);
+    const seen = (await row(file!)).filter((pixel) => pixel[3]! > 64);
+    expect(seen.length).toBeGreaterThan(20);
+    for (const pixel of seen) expect(Math.max(...[215, 26, 26].map((value, at) => Math.abs(value - pixel[at]!))), JSON.stringify(seen)).toBeLessThanOrEqual(16);
+  });
+
+  it.skipIf(!GL)(`TA02 a fade into nothing leaves its colour and halves its alpha [${GL_SKIP}]`, async () => {
+    const recipe = { ...windowChunk('fade', 35, 36, ['clip-cut-out.mov', 'clip-clear.mov']), profile: LOSSLESS_ALPHA };
+    const [file] = await produce({ [CLIP_A]: join(dir, 'clip-cut-out.mov'), [CLIP_B]: join(dir, 'clip-clear.mov') }, [recipe]);
+    const seen = (await row(file!)).slice(0, 32);
+    for (const pixel of seen) {
+      expect(Math.abs(pixel[3]! - 128), JSON.stringify(seen)).toBeLessThanOrEqual(4);
+      expect(Math.max(...[215, 26, 26].map((value, at) => Math.abs(value - pixel[at]!))), JSON.stringify(seen)).toBeLessThanOrEqual(16);
+    }
   });
 });
 

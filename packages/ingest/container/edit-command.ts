@@ -5,11 +5,13 @@
  * The edit-file command builder (frames-split design §4.2, §4.3 colour/HDR row, §3.5 edit-file receipt row): the tier's
  * encoder, its container and the picture an edit chunk encodes, the HDR tone map included. Kept apart from the playback
  * commands (`playback-command.ts`): its source digest, embedded at the container build, is part of the edit profile version,
- * so a change to playback commands never invalidates an edit file.
+ * together with that of the filters it takes from `transparent-picture.ts`, so a change to playback commands never
+ * invalidates an edit file.
  */
 import type { EditFileTier } from '@shared/mini-tools/video-encode-plan.js';
 import type { FrameRate } from '@shared/upload/frame-grid-rate.js';
 import type { MiniToolPlanColorInputs } from '@shared/upload/mini-tool-plan-types.js';
+import { weighed } from '@ingest/transparent-picture.js';
 
 /** The frozen edit-file settings a tier's encoder reads (`presentation.edit`). */
 export interface EditSettings { crf: number; preset: string; proresProfile: string }
@@ -50,7 +52,8 @@ function squarePixels(): string {
  * The picture an edit chunk encodes (§4.2, §4.3): an HDR source tone mapped once to SDR BT.709 with every input fact named
  * (the plan matrix, the probed transfer, primaries, range and chroma location; odd-sided subsampled frames go to 4:4:4
  * first, which zimg needs); an SDR source keeps its plan matrix; square pixels at the display size; the tier's format; the
- * matrix written as a tag.
+ * matrix written as a tag. A transparent picture goes to 4:4:4 with each chroma value repeated and is scaled weighed by its
+ * opacity, so the colour under a transparent pixel stays out of a cut-out's edge (inner#1615).
  * @param color - The plan's explicit colour inputs.
  * @param toneMap - The plan's conversion.
  * @param tier - The edit tier.
@@ -61,6 +64,8 @@ function squarePixels(): string {
 export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 'sdr-bt709', tier: EditFileTier, oddSubsampled: boolean): string {
   const format = TIER_FORMATS[tier];
   const alpha = tier === 'edit_prores';
+  const square = alpha ? weighed(`${squarePixels()}:flags=bilinear`) : squarePixels();
+  const repeated = 'scale=flags=neighbor:sws_dither=none';
   if (toneMap === 'sdr-bt709') {
     const inputs = `min=${named(ZSCALE_MATRICES, color.matrix)}:${color.transfer === null ? '' : `tin=${color.transfer}:`}pin=${color.primaries ?? 'bt709'}:` +
       `rin=${color.range === 'pc' ? 'full' : 'limited'}:cin=${color.chromaLocation}`;
@@ -68,12 +73,13 @@ export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 's
     // The linear format carries the alpha of a transparent original (inner#2261); without it every pixel turns opaque.
     const chain = `zscale=${inputs}:t=linear:npl=100:p=bt709,format=${alpha ? 'gbrapf32le' : 'gbrpf32le'},tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv`;
     // Odd sides: zimg cannot read subsampled planes there, so the frames reach it in 4:4:4.
-    const head = oddSubsampled ? `format=${alpha ? 'yuva444p16le' : 'yuv444p16le'},` : '';
     const full = alpha ? 'yuva444p16le' : 'yuv444p16le';
-    return `${head}${chain},format=${full},${squarePixels()},format=${format},setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
+    const head = alpha ? `${repeated},format=${full},` : oddSubsampled ? `format=${full},` : '';
+    return `${head}${chain},format=${full},${square},format=${format},setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
   }
   const matrix = named(SCALE_MATRICES, color.matrix);
-  return `${squarePixels()}:in_color_matrix=${matrix}:in_range=${color.range}:out_color_matrix=${matrix}:out_range=tv,format=${format},setsar=1,` +
+  const colours = `:in_color_matrix=${matrix}:in_range=${color.range}:out_color_matrix=${matrix}:out_range=tv`;
+  return `${alpha ? `${repeated}${colours},${square}` : `${square}${colours}`},format=${format},setsar=1,` +
     `setparams=colorspace=${named(TAG_MATRICES, color.matrix)}:range=tv`;
 }
 

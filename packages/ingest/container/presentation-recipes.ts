@@ -25,6 +25,7 @@ import type { ModelRecipe } from "@ingest/container/model-recipes.js";
 import type { LipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
 import { TAGGED_MATRICES } from "@ingest/shown-picture.js";
+import { halved } from "@ingest/transparent-picture.js";
 import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
 import { editEncode, editMuxer, editPicture } from "@ingest/container/edit-command.js";
 import { MFRA, alphaDecoderArgs, demuxerOptions, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
@@ -627,7 +628,7 @@ async function renderTransitionChunk(recipe: TransitionChunk, request: Presentat
   const target = profileTarget(profile);
   const fit = transitionFitRect(recipe.target, profile);
   const head = profile.alpha
-    ? `${decodedPicture(recipe.target.colorMatrix, facts.range, fit.width, fit.height, { format: "yuva444p", bt709: true })},pad=${profile.width}:${profile.height}:${fit.x}:${fit.y}:color=black@0,format=yuva420p,${BT709_TAGS}`
+    ? `${decodedPicture(recipe.target.colorMatrix, facts.range, fit.width, fit.height, { format: "yuva444p16le", bt709: true })},pad=${profile.width}:${profile.height}:${fit.x}:${fit.y}:color=black@0,${halved()},${BT709_TAGS}`
     : picture({ ...target, displayRect: fit, colorMatrix: recipe.target.colorMatrix }, facts.range, "t");
   const { read, chain } = clipOnOutput(recipe.grid.fps, recipe.placement, profile, recipe.frames);
   const { video, muxer } = profileOutput(profile);
@@ -664,8 +665,8 @@ async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, requ
     const facts = await sourceFacts(file, run);
     const { read, chain } = clipOnOutput(clip.grid.fps, clip.placement, profile, frames);
     const out = join(request.directory, `transition-${at}.rgba`);
-    const convert = `${decodedPicture(clip.colorMatrix, facts.range, clip.fit.width, clip.fit.height, { format: profile.alpha ? "yuva444p" : "yuv444p", bt709: true })},` +
-      `scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgba,pad=${width}:${height}:${clip.fit.x}:${clip.fit.y}:color=${fill},setsar=1`;
+    const convert = `${decodedPicture(clip.colorMatrix, facts.range, clip.fit.width, clip.fit.height, { format: profile.alpha ? "rgba" : "yuv444p", bt709: true })},` +
+      `${profile.alpha ? "" : "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgba,"}pad=${width}:${height}:${clip.fit.x}:${clip.fit.y}:color=${fill},setsar=1`;
     await decodeGridWindow({ file, grid: clip.grid, source: clip.source, frames: read }, facts, request.directory, run, (input, graph) => [
       ...input, "-filter_complex", `${graph};[g]${convert},${chain},format=rgba[v]`, "-map", "[v]", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba", out,
     ]);
@@ -677,8 +678,11 @@ async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, requ
     progress: Array.from({ length: count }, (_unused, at) => transitionProgress(window, frames.start + at)) });
   await runPlanCommand("node", [GL_RENDERER, description], run);
   const { video, muxer } = profileOutput(profile);
+  const colours = "out_color_matrix=bt709:out_range=tv";
+  // The renderer blends premultiplied colour and writes it so.
+  const encoded = profile.alpha ? `format=gbrap16le,unpremultiply=inplace=1,scale=flags=neighbor:sws_dither=none:${colours},format=yuva444p16le,${halved()}` : `scale=in_range=pc:${colours},format=yuv420p`;
   await runPlanCommand("ffmpeg", [...HEAD, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-framerate", `${profile.fps.numerator}/${profile.fps.denominator}`,
-    "-i", rendered, "-vf", `scale=in_range=pc:out_color_matrix=bt709:out_range=tv,format=${profile.alpha ? "yuva420p" : "yuv420p"},setsar=1,${BT709_TAGS}`,
+    "-i", rendered, "-vf", `${encoded},setsar=1,${BT709_TAGS}`,
     ...video, "-an", ...muxer, request.output], run);
   await checkWritten(request.output, { start: 0, end: count }, run);
 }

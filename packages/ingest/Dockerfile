@@ -137,7 +137,7 @@ RUN mkdir -p /out && node scripts/release.mjs build-info "$RELEASE_VERSION" "$VC
 RUN npm install --no-audit --no-fund --global esbuild@0.25.12 \
   && esbuild container/server.ts \
     --define:__PLAYBACK_BUILDER_SHA256__="\"$(sha256sum container/playback-command.ts | cut -d ' ' -f 1)\"" \
-    --define:__EDIT_BUILDER_SHA256__="\"$(sha256sum container/edit-command.ts | cut -d ' ' -f 1)\"" \
+    --define:__EDIT_BUILDER_SHA256__="\"$(cat container/edit-command.ts src/transparent-picture.ts | sha256sum | cut -d ' ' -f 1)\"" \
     --bundle --platform=node --format=esm --target=node24 \
     --tsconfig=tsconfig.json \
     --outfile=/out/server.mjs
