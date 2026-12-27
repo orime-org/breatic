@@ -133,6 +133,21 @@ describe('approved native and VAP rendering boundary', () => {
     expect(callbacks.error).toHaveBeenCalledTimes(2);
   });
 
+  it('ends quietly when the draw after a seek fails without frame callbacks and its failure releases the player', async () => {
+    const thrown = vi.fn((event: ErrorEvent) => { event.preventDefault(); });
+    window.addEventListener('error', thrown);
+    const resource = createVideoRenderer(host, source, callbacks);
+    vi.mocked(callbacks.error).mockImplementation(() => { resource.dispose(); });
+    vi.spyOn(FakeVap.prototype, 'drawFrame').mockImplementation(() => { throw new Error('no draw'); });
+    await settle();
+    Object.defineProperty(player.video, 'readyState', { value: HTMLMediaElement.HAVE_CURRENT_DATA });
+    player.video.dispatchEvent(new Event('seeked'));
+    window.removeEventListener('error', thrown);
+    expect(thrown).not.toHaveBeenCalled();
+    expect(vi.mocked(callbacks.error).mock.calls).toEqual([['media-render-failed']]);
+    expect(player.destroyed).toBe(1);
+  });
+
   it('binds native from the selected native bundle and plays its carrier', () => {
     const resource = createVideoRenderer(host, nativeSource, callbacks);
     const element = host.querySelector('video')!;
@@ -257,5 +272,15 @@ describe('frames drawn across a seek', () => {
     resource.dispose();
     resource.repaint?.();
     expect(player.draws).toBe(1);
+  });
+
+  it('ends quietly when a repaint fails and its failure releases the player', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    vi.mocked(callbacks.error).mockImplementation(() => { resource.dispose(); });
+    vi.spyOn(FakeVap.prototype, 'drawFrame').mockImplementation(() => { throw new Error('no draw'); });
+    await settle();
+    expect(() => resource.repaint?.()).not.toThrow();
+    expect(vi.mocked(callbacks.error).mock.calls).toEqual([['media-render-failed']]);
+    expect(player.destroyed).toBe(1);
   });
 });

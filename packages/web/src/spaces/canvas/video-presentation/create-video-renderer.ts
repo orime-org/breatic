@@ -298,6 +298,8 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     if (!live || suspended || !settled || !player) return;
     const waiting = player.animId;
     player.drawFrame(0, null);
+    // A draw that failed has reported it, and the owner may have released the player by now.
+    if (!live) return;
     player.cancelRequestAnimation();
     player.animId = waiting;
   }
@@ -310,7 +312,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     if (!live || suspended || !settled || !player) return;
     player.cancelRequestAnimation();
     player.drawFrame(0, null);
-    if (video.paused) player.cancelRequestAnimation();
+    if (live && video.paused) player.cancelRequestAnimation();
   }
   /**
    * Starts one fallback loop after VAP's own playing listener has run.

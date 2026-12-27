@@ -156,7 +156,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
             },
             repaint: () => {
               if (!live || terminal || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
-              if (surface !== element) resource?.repaint?.();
+              resource?.repaint?.();
               return true;
             },
           };
