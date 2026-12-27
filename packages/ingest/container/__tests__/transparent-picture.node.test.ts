@@ -98,9 +98,12 @@ describe('a cut-out in the pictures the container builds', () => {
     expect(offColour(drawn(decodedPicture('bt709', 'tv', width, height, { format: 'rgba' })))).toEqual([]);
   });
 
-  it('keeps its edge in the edit file of a WebM, whose chroma is halved', () => {
+  it('keeps its edge in a picture, a WebM and the edit file made of a WebM, whose chroma is halved', () => {
     const [webm, edit] = [join(dir, 'made.webm'), join(dir, 'made-edit.mov')];
     ffmpeg(['-i', SOURCE, '-vf', picture({ ...target, width: 640, height: 360, displayRect: null }, 'tv', 'p'), '-c:v', 'libvpx-vp9', '-lossless', '1', '-auto-alt-ref', '0', webm]);
+    for (const graph of [decodedPicture('bt709', 'tv', 640, 360, { format: 'rgba' }), `${picture({ ...target, width: 640, height: 360, displayRect: null }, 'tv', 'p')},${RGBA}`]) {
+      expect(offColour(ffmpeg([...DECODER, '-i', webm, '-filter_complex', graph, '-frames:v', '1', '-f', 'rawvideo', '-']))).toEqual([]);
+    }
     ffmpeg([...DECODER, '-i', webm, '-vf', editPicture(COLOR, 'none', 'edit_prores', false), '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', edit]);
     expect(offColour(ffmpeg(['-i', edit, '-vf', RGBA, '-frames:v', '1', '-f', 'rawvideo', '-']))).toEqual([]);
   });
