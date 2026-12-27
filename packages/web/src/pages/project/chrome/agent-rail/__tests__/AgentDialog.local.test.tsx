@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 describe('where a new Agent runs', () => {
-  it('is online unless told otherwise', async () => {
+  it('is online in the client too while no program is chosen', async () => {
     installLocalAgents();
     open();
     expect(within(screen.getByTestId('home-online')).getByText('Online')).toBeInTheDocument();
@@ -49,14 +49,23 @@ describe('where a new Agent runs', () => {
     expect(startNew.mock.calls[0]![1]).not.toHaveProperty('computer');
   });
 
-  it('is this computer when local is picked, with the program it runs with named', async () => {
+  it('is this computer once a program is chosen, which is named', async () => {
     installLocalAgents().chosen = { id: 'claude', name: 'Claude Code' };
     open();
-    await userEvent.click(screen.getByTestId('home-local'));
     expect(await screen.findByText(/Runs with/)).toHaveTextContent('Runs with Claude Code');
     await userEvent.click(create());
     await waitFor(() => expect(startNew.mock.calls[0]?.[1]).toMatchObject({ computer: THIS_COMPUTER, role: { template: 'general' } }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('is online when online is picked, whatever is chosen on this computer', async () => {
+    installLocalAgents().chosen = { id: 'claude', name: 'Claude Code' };
+    open();
+    await screen.findByText(/Runs with/);
+    await userEvent.click(screen.getByTestId('home-online'));
+    await userEvent.click(create());
+    await waitFor(() => expect(startNew).toHaveBeenCalled());
+    expect(startNew.mock.calls[0]![1]).not.toHaveProperty('computer');
   });
 
   it('waits for a program to be chosen, in the settings opened from here', async () => {
@@ -81,10 +90,15 @@ describe('where a new Agent runs', () => {
     expect(create()).toBeEnabled();
   });
 
-  it('is not asked again when the Agent is edited', () => {
-    installLocalAgents();
+  it('is not asked again when the Agent is edited, which can be saved whatever became of the folder', async () => {
+    const client = installLocalAgents();
+    client.chosen = { id: 'claude', name: 'Claude Code' };
+    client.folder = { ...client.folder, missing: true };
     open({ id: 'c-1', title: 'Ann', avatar: { kind: 'default' }, avatarColor: 'violet', role: { template: 'general', prompt: '' }, runsOn: 'local' } as unknown as ConversationOnTheWire);
+    await waitFor(() => expect(client.bridge.folder).toHaveBeenCalled());
+    await new Promise((done) => { setTimeout(done); });
     expect(screen.queryByTestId('home-local')).toBeNull();
+    expect(create()).toBeEnabled();
   });
 });
 

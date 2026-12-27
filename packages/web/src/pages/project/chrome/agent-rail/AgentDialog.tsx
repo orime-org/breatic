@@ -72,10 +72,12 @@ export function AgentDialog({ projectId, projectName, editing, color, onClose }:
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const creating = useStartingNew(projectId);
-  const [local, setLocal] = React.useState(false);
+  const [picked, setPicked] = React.useState<boolean | null>(null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const computer = useThisComputer().data;
   const program = useChosenProgram().data;
+  // Whoever chose a program on this computer means to work with it; where an Agent runs cannot be changed later.
+  const local = !editing && (picked ?? Boolean(program));
   const userId = useCurrentUserStore((s) => s.user?.id) ?? '';
   const project = React.useMemo(() => ({ userId, projectId, name: projectName }), [userId, projectId, projectName]);
   const folderMissing = useProjectFolder(project).data?.missing === true;
@@ -240,7 +242,7 @@ export function AgentDialog({ projectId, projectName, editing, color, onClose }:
                 />
               </div>
             </div>
-            {editing ? null : <AgentHomePicker local={local} project={project} onChange={setLocal} onSettings={() => setSettingsOpen(true)} />}
+            {editing ? null : <AgentHomePicker local={local} project={project} onChange={setPicked} onSettings={() => setSettingsOpen(true)} />}
             <div className='flex flex-col gap-1.5'>
               <Label>{t('chat.agent.dialog.role')}</Label>
               <AgentRoleEditor draft={role} />
