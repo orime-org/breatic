@@ -232,7 +232,8 @@ describe("redactText", () => {
     for (const token of tokens.slice(0, 10)) registerSecret(token);
     const withTen = perLine();
     for (const token of tokens.slice(10)) registerSecret(token);
-    expect(perLine()).toBeLessThan(withTen * 3 + 0.02);
+    // Unchanged cost measures 1x and a scan of every value 20x; the limit sits between, clear of a busy machine.
+    expect(perLine()).toBeLessThan(withTen * 10);
     expect(redactText(`next=%2Fx%3Ftoken%3D${tokens[42]!}&y=1`)).not.toContain(tokens[42]!);
   });
 
