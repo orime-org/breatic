@@ -75,6 +75,7 @@ function press(onBuilt: UnderstandRun['onBuilt']): UnderstandRun {
     projectId: PID,
     spaceId: SID,
     userId: 'u1',
+    prompt: 'Describe it',
     onBuilt,
     source: {
       id: 'v1',

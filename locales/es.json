@@ -876,6 +876,63 @@
       "pending": "Reemplazando…"
     },
     "understand": {
+      "title": "Analizar",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe esta imagen en detalle: el sujeto, la acción, el escenario, la iluminación, los colores y el estilo."
+          },
+          "prompt": {
+            "label": "Escribir un prompt",
+            "prompt": "Convierte esta imagen en un único prompt listo para generar imágenes similares. Indica el sujeto, la composición, la cámara, la iluminación, los colores y el estilo. Devuelve solo el prompt."
+          },
+          "composition": {
+            "label": "Composición y luz",
+            "prompt": "Analiza la composición, el tamaño de plano, el ángulo de cámara, la iluminación y los colores de esta imagen, y el efecto de cada uno."
+          },
+          "text": {
+            "label": "Extraer texto",
+            "prompt": "Transcribe todo el texto de esta imagen tal como aparece, en su idioma original y con sus saltos de línea. Devuelve solo ese texto."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe este vídeo en orden cronológico: quién aparece, dónde ocurre, qué sucede y el estilo visual."
+          },
+          "shots": {
+            "label": "Lista de planos",
+            "prompt": "Divide este vídeo plano a plano. De cada plano indica el inicio y el final, el tamaño de plano, el movimiento de cámara, lo que se ve, lo que hacen las personas y el sonido."
+          },
+          "camera": {
+            "label": "Lenguaje visual",
+            "prompt": "Analiza el lenguaje visual de este vídeo: tamaños de plano, ángulos de cámara, movimientos de cámara, ritmo de montaje y transiciones, y la función de cada uno."
+          },
+          "motion": {
+            "label": "Movimientos",
+            "prompt": "Describe en orden cronológico cómo se mueven las personas de este vídeo: posturas, manos, expresiones, posiciones y ritmo, con detalle suficiente para volver a interpretarlo."
+          },
+          "prompt": {
+            "label": "Escribir un prompt",
+            "prompt": "Convierte este vídeo en un único prompt listo para generar vídeos similares. Indica el sujeto, la acción, el escenario, el movimiento de cámara, la iluminación y el estilo. Devuelve solo el prompt."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe este audio: las voces, la música y otros sonidos, lo que ocurre en orden y la atmósfera general."
+          },
+          "summary": {
+            "label": "Resumir",
+            "prompt": "Resume lo que se dice en este audio: el tema, los puntos clave y la conclusión."
+          },
+          "music": {
+            "label": "Estilo musical",
+            "prompt": "Analiza la música de este audio: género, atmósfera, tempo, instrumentos, parte vocal y estructura."
+          }
+        }
+      },
       "couldNotStart": "No se pudo iniciar. Inténtalo de nuevo.",
       "sourceGone": "El nodo que se analiza ya no existe. Este análisis no tiene conector con él."
     },
@@ -1422,7 +1479,7 @@
         "media_refused": "El modelo no aceptó este archivo.",
         "tool_failed": "La herramienta no pudo procesar este archivo.",
         "no_audio_track": "{kind, select, audio {Este audio no tiene sonido que leer.} other {Este vídeo no tiene pista de audio.}}",
-        "cut_short": "Es demasiado largo para transcribirlo entero.",
+        "cut_short": "{reading, select, transcribe {Es demasiado largo para transcribirlo entero.} other {La respuesta es demasiado larga y no se pudo terminar.}}",
         "upstream_failed": "El paso anterior no produjo ningún resultado, así que este no se ejecutó.",
         "missing_source": "Este modelo necesita un origen a partir del cual trabajar y el paso no le dio ninguno, así que no se ejecutó.",
         "prompt_not_taken": "Este modelo no admite un prompt con esta configuración, así que no se ejecutó.",

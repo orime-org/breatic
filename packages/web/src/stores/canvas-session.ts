@@ -215,6 +215,7 @@ export interface CanvasSessionState {
     | 'annotation'
     | 'miniTool'
     | 'transcribe'
+    | 'understand'
     | 'record'
     | null;
   /** The open mini-tool panel's draft; null whenever another panel or none is open. */
@@ -368,6 +369,8 @@ export interface CanvasSessionState {
   openAnnotationPanel: (nodeId: string) => void;
   /** Open the transcribe panel on an audio or video node (inner#856). */
   openTranscribePanel: (nodeId: string) => void;
+  /** Open the understand panel on an image, video or audio node (inner#2234). */
+  openUnderstandPanel: (nodeId: string) => void;
   /** Open the record panel on an audio node (inner#1697); on the node being recorded into it changes nothing. */
   openRecordPanel: (nodeId: string) => void;
   /** Close whichever bottom panel is open (exit button, or execute hands off). */
@@ -831,6 +834,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         })),
       openAnnotationPanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'annotation'))),
       openTranscribePanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'transcribe'))),
+      openUnderstandPanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'understand'))),
       openRecordPanel: (nodeId) => {
         const { panelKind, panelHostId } = get();
         if (panelKind === 'record' && panelHostId === nodeId) return;

@@ -251,8 +251,7 @@ import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
   startUnderstandRun,
-  useUnderstanding,
-  type UnderstandRun,
+  type ReadingRun,
 } from '@web/spaces/canvas/start-understand-run';
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
@@ -267,6 +266,7 @@ import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/vi
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { RecordPanelContainer } from '@web/spaces/canvas/record/RecordPanelContainer';
 import { TranscribePanelContainer } from '@web/spaces/canvas/transcribe/TranscribePanelContainer';
+import { UnderstandPanelContainer } from '@web/spaces/canvas/understand/UnderstandPanelContainer';
 import { exportsBeforeRun } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import { startPlannedVideoRun, type PlannedVideoPress, type PlannedVideoRun } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { createVideoToolDraft, videoToolSourceOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
@@ -4413,14 +4413,12 @@ function CanvasSpaceInner({
   );
   // Understand is offered on exactly what Download is offered on — the asset
   // the node's body is showing — so it reads the same answer. What happens
-  // after the press is `startUnderstandRun`'s: it settles what the browser
-  // can settle, builds the text node and its edge, and asks for the run.
-  // A press still waiting shows on the menu item (inner#1490). Transcribe
-  // (inner#856) is the same reading behind a panel, so both build their run
-  // here.
-  const understandingMenuNode = useUnderstanding(spaceId, nodeMenu.nodeId ?? '');
+  // after its panel's Run is `startUnderstandRun`'s: it settles what the
+  // browser can settle, builds the text node and its edge, and asks for the
+  // run. Transcribe (inner#856) is the same reading behind its own panel, so
+  // both build their run here.
   const readingRunOf = React.useCallback(
-    (nodeId: string | null, url: string | null): UnderstandRun | null => {
+    (nodeId: string | null, url: string | null): ReadingRun | null => {
       const host = nodes.find((n) => n.id === nodeId);
       if (
         url === null ||
@@ -4462,10 +4460,11 @@ function CanvasSpaceInner({
     },
     [frameBuilt, sourceRectOf, nodes, projectId, spaceId, viewerId],
   );
+  const openUnderstandPanel = useCanvasSession((s) => s.openUnderstandPanel);
   const understandFromMenu = React.useCallback((): void => {
-    const run = readingRunOf(nodeMenu.nodeId, menuDownloadUrl);
-    if (run !== null) void startUnderstandRun(run);
-  }, [readingRunOf, nodeMenu.nodeId, menuDownloadUrl]);
+    if (menuDownloadUrl === null || nodeMenu.nodeId === null) return;
+    openOn(nodeMenu.nodeId, () => openUnderstandPanel(nodeMenu.nodeId));
+  }, [menuDownloadUrl, nodeMenu.nodeId, openOn, openUnderstandPanel]);
   const openTranscribePanel = useCanvasSession((s) => s.openTranscribePanel);
   const transcribeFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl === null || nodeMenu.nodeId === null) return;
@@ -4482,21 +4481,32 @@ function CanvasSpaceInner({
       if (sessionStore.getState().panelHostId === nodeId) selectOnlyNode(nodeId);
     }
   }, [nodeMenu.nodeId, projectId, spaceId, openRecordPanel, sessionStore, selectOnlyNode, t]);
-  // The panel's Run reads the asset as the node holds it at the press: the
+  // Either panel's Run reads the asset as the node holds it at the press: the
   // menu that opened the panel may be long closed.
-  const runTranscribe = React.useCallback(
-    (nodeId: string, keepFillers: boolean): void => {
+  const readingRunFromPanel = React.useCallback(
+    (nodeId: string): ReadingRun | null => {
       const run = readingRunOf(
         nodeId,
         readOnly ? null : downloadableAsset(nodes.find((n) => n.id === nodeId)),
       );
-      if (run === null) {
-        toast.warning(t('canvas.miniTool.panel.sourceMissing'));
-        return;
-      }
-      void startTranscribeRun({ ...run, keepFillers });
+      if (run === null) toast.warning(t('canvas.miniTool.panel.sourceMissing'));
+      return run;
     },
     [readingRunOf, readOnly, nodes, t],
+  );
+  const runUnderstand = React.useCallback(
+    (nodeId: string, prompt: string): void => {
+      const run = readingRunFromPanel(nodeId);
+      if (run !== null) void startUnderstandRun({ ...run, prompt });
+    },
+    [readingRunFromPanel],
+  );
+  const runTranscribe = React.useCallback(
+    (nodeId: string, keepFillers: boolean): void => {
+      const run = readingRunFromPanel(nodeId);
+      if (run !== null) void startTranscribeRun({ ...run, keepFillers });
+    },
+    [readingRunFromPanel],
   );
   /**
    * Select and frame the output graph of the still-open mini-tool press.
@@ -5533,6 +5543,8 @@ function CanvasSpaceInner({
               />
               {/* The transcribe panel (inner#856), in the same slot. */}
               <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />
+              {/* The understand panel (inner#2234), in the same slot. */}
+              <UnderstandPanelContainer nodes={nodes} onRun={runUnderstand} />
               {/* The record panel (inner#1697), in the same slot. */}
               <RecordPanelContainer nodes={nodes} />
               {/* An expanded annotation: the fifth panel in that same host +
@@ -5737,7 +5749,6 @@ function CanvasSpaceInner({
             onUnderstand={
               menuDownloadUrl === null ? undefined : understandFromMenu
             }
-            understanding={understandingMenuNode}
             onOpenSourceAnimation={menuSourceAnimation === null ? undefined : openSourceAnimationFromMenu}
             // Transcribe hears speech, which only audio and video carry; it
             // greys on the same answer the two above read.

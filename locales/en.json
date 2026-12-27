@@ -876,6 +876,63 @@
       "pending": "Replacing…"
     },
     "understand": {
+      "title": "Understand",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Describe",
+            "prompt": "Describe this image in detail: the subject, action, setting, lighting, colours and style."
+          },
+          "prompt": {
+            "label": "Write a prompt",
+            "prompt": "Turn this image into one prompt ready to generate similar images. Cover the subject, composition, camera, lighting, colours and style. Give only the prompt."
+          },
+          "composition": {
+            "label": "Composition and light",
+            "prompt": "Analyse this image’s composition, shot size, camera angle, lighting and colours, and the effect each one has."
+          },
+          "text": {
+            "label": "Extract text",
+            "prompt": "Write out all the text in this image exactly as it appears, keeping its language and line breaks. Give only that text."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Describe",
+            "prompt": "Describe this video from start to finish: who appears, where it is, what happens, and the visual style."
+          },
+          "shots": {
+            "label": "Shot list",
+            "prompt": "Break this video down shot by shot. For each shot give the start and end time, shot size, camera movement, what is on screen, what people do, and the sound."
+          },
+          "camera": {
+            "label": "Camera work",
+            "prompt": "Analyse the camera work in this video: shot sizes, camera angles, camera movement, editing rhythm and transitions, and what each one does."
+          },
+          "motion": {
+            "label": "Movements",
+            "prompt": "Describe how the people in this video move, from start to finish: poses, hands, expressions, positions and rhythm, in enough detail to act it out again."
+          },
+          "prompt": {
+            "label": "Write a prompt",
+            "prompt": "Turn this video into one prompt ready to generate similar videos. Cover the subject, action, setting, camera movement, lighting and style. Give only the prompt."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Describe",
+            "prompt": "Describe this audio: the voices, music and other sounds in it, what happens from start to finish, and the overall atmosphere."
+          },
+          "summary": {
+            "label": "Summarise",
+            "prompt": "Summarise what is said in this audio: the topic, main points and conclusion."
+          },
+          "music": {
+            "label": "Music style",
+            "prompt": "Analyse the music in this audio: genre, mood, tempo, instruments, vocals and structure."
+          }
+        }
+      },
       "couldNotStart": "Could not start. Try again.",
       "sourceGone": "The node being read is gone. This reading has no wire to it."
     },
@@ -1422,7 +1479,7 @@
         "media_refused": "The model would not take this file.",
         "tool_failed": "The tool could not process this file.",
         "no_audio_track": "{kind, select, audio {This audio has no sound to read.} other {This video has no audio track.}}",
-        "cut_short": "This is too long to transcribe in full.",
+        "cut_short": "{reading, select, transcribe {This is too long to transcribe in full.} other {The answer is too long to finish.}}",
         "upstream_failed": "The step before this one did not produce a result, so this one did not run.",
         "missing_source": "This model needs a source to work from, and the step gave it none, so it did not run.",
         "prompt_not_taken": "This model takes no prompt with these settings, so this did not run.",

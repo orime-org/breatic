@@ -1104,9 +1104,26 @@ export function renderProductGuide(): string {
       `with more than one download ${quoted(t("desktopDownloads.showAll", { count: 2 }))} lists them all and ` +
       `${quoted(t("desktopDownloads.showLatest"))} goes back to the newest, and the panel stays until its ` +
       `${quoted(t("desktopDownloads.close"))} button, an X, closes it), then ` +
-      `${quoted(t("canvas.nodeMenu.understand"))}, which writes a description of what the node holds into a new ` +
-      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools). " +
-      "Both are greyed while the node holds nothing. A reading that cannot " +
+      `${quoted(t("canvas.nodeMenu.understand"))}, which has a model look at or listen to what the node holds and ` +
+      "answer in writing. Both are greyed while the node holds nothing.",
+    `- ${quoted(t("canvas.nodeMenu.understand"))} opens a panel headed ${quoted(t("canvas.understand.title"))} ` +
+      "with a box holding what to ask, written by the user and already filled with a request to describe the " +
+      "picture, video or sound. Above the box, buttons replace its whole text with a common request, which can then " +
+      "be edited (undo while the box is focused brings the earlier text back). On a picture: " +
+      `${quoted(t("canvas.understand.preset.image.describe.label"))}, ${quoted(t("canvas.understand.preset.image.prompt.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.image.composition.label"))}, ${quoted(t("canvas.understand.preset.image.text.label"))}. On a video: ` +
+      `${quoted(t("canvas.understand.preset.video.describe.label"))}, ${quoted(t("canvas.understand.preset.video.shots.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.camera.label"))}, ${quoted(t("canvas.understand.preset.video.motion.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.prompt.label"))}. On a sound: ` +
+      `${quoted(t("canvas.understand.preset.audio.describe.label"))}, ${quoted(t("canvas.understand.preset.audio.summary.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.audio.music.label"))}. The first of each ` +
+      "is the one filled in at first; an emptied box shows it in grey and asks that. The text is kept for each of the three kinds across Spaces and " +
+      `Projects until the page reloads. The bottom row shows ${quoted(t("canvas.miniTool.panel.usage"))} and a round ` +
+      "button with an upward arrow that starts it; X or Esc closes the panel. The answer goes into a new " +
+      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools), to " +
+      "its right, which is selected, closing the panel. It is written in the interface language unless the request " +
+      "names another language. A long video or sound is read in parts and gets one answer about the whole. An answer " +
+      "too long to finish, or refused, fails without writing a partial result. A reading that cannot " +
       `begin says ${quoted(t("canvas.understand.couldNotStart"))} A format or size refusal detected before ` +
       "the request creates no node. A refusal detected by the run appears on the new node's task row. " +
       "Either says why: the file is larger than a reading takes, or of a type it cannot read. " +

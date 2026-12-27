@@ -54,6 +54,7 @@ const RUN = {
   projectId: 'p-1',
   spaceId: 's-1',
   userId: 'u-1',
+  prompt: 'Which brands are visible?',
   onBuilt: (): void => {},
   source: {
     id: 'n-1',
@@ -133,6 +134,7 @@ describe('one press of Understand', () => {
         source_type: 'image',
         source_url: RUN.source.url,
         node_ids: [(node as { id: string }).id],
+        prompt: 'Which brands are visible?',
       }),
       expect.any(String),
     );
@@ -342,7 +344,7 @@ describe('when the press cannot reach its end', () => {
     expect(vi.mocked(canvasApi.understand)).toHaveBeenCalledTimes(2);
     const [first, again] = vi.mocked(canvasApi.understand).mock.calls;
     expect(again?.[1]).toBe(first?.[1]);
-    expect(again?.[0]).toBe(first?.[0]);
+    expect(again?.[0]).toEqual(first?.[0]);
     expect(toast.error).not.toHaveBeenCalled();
   });
 
