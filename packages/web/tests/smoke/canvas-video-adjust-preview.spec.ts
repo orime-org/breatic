@@ -60,7 +60,8 @@ function frameOf(url: string, frame: number, width: number, height: number): Uin
 }
 
 /**
- * How far two pictures are apart: the mean over their channels, of the pixels neither shows as transparent, and over the alpha.
+ * How far two pictures are apart: the mean over the channels of the pixels neither shows as transparent, and over the alpha of
+ * those either shows as partly so, the edge a blur softens.
  * @param a - One picture.
  * @param b - The other.
  * @returns The two means, in levels.
@@ -69,13 +70,17 @@ function apart(a: ArrayLike<number>, b: ArrayLike<number>): { colour: number; al
   let colour = 0;
   let seen = 0;
   let alpha = 0;
+  let edge = 0;
   for (let i = 0; i < a.length; i += 4) {
-    alpha += Math.abs(a[i + 3]! - b[i + 3]!);
+    if ([a, b].some((picture) => picture[i + 3]! > 0 && picture[i + 3]! < 255)) {
+      alpha += Math.abs(a[i + 3]! - b[i + 3]!);
+      edge++;
+    }
     if (a[i + 3]! < 250 || b[i + 3]! < 250) continue;
     for (let k = 0; k < 3; k++) colour += Math.abs(a[i + k]! - b[i + k]!);
     seen += 3;
   }
-  return { colour: colour / seen, alpha: alpha / (a.length / 4) };
+  return { colour: colour / seen, alpha: edge === 0 ? 0 : alpha / edge };
 }
 
 for (const file of ['sdr.mp4', 'hdr.mp4', 'alpha.webm']) {

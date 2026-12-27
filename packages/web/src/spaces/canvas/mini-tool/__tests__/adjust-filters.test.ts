@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 
 import { ADJUST_RANGES, defaultAdjustValue, type AdjustValue } from '@breatic/shared';
 
-import { adjustPixels, chromaWeight, grainSeedOf } from '@web/spaces/canvas/mini-tool/adjust-filters';
+import { adjustFilters, adjustPixels, chromaWeight, grainSeedOf } from '@web/spaces/canvas/mini-tool/adjust-filters';
 import { previewFrame } from '@web/spaces/canvas/mini-tool/adjust-export';
 
 /** A picture's pixels. */
@@ -88,6 +88,16 @@ function half(source: Pixels): Pixels {
   }
   return { data, width, height: width };
 }
+
+describe('adjustFilters', () => {
+  // The page shares one Fabric backend: a program found under another matrix's key would draw with that matrix.
+  it('compiles a program of its own for each matrix', () => {
+    const size = { width: 8, height: 8 };
+    const keys = (['bt601', 'bt709'] as const).flatMap((matrix) => adjustFilters({ ...defaultAdjustValue, hue: 20 }, 1, size, size, size, { matrix })
+      .map((filter) => filter.getCacheKey()).filter((key) => key.startsWith('AdjustCodes')));
+    expect(new Set(keys).size).toBe(4);
+  });
+});
 
 describe('adjustPixels', () => {
   it('leaves the picture as it was at zero', () => {

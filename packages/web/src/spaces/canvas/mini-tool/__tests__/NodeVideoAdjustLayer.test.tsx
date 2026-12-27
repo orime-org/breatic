@@ -50,7 +50,7 @@ function playerOf(width = 1920, height = 1080) {
     paused: { get: () => state.paused },
     videoWidth: { value: width },
     videoHeight: { value: height },
-    requestVideoFrameCallback: { value: () => 1 },
+    requestVideoFrameCallback: { value: () => 1, configurable: true },
   });
   const listeners = new Set<(mediaTime: number) => void>();
   const repaint = vi.fn(() => state.readable);
@@ -317,6 +317,34 @@ describe('while playing', () => {
     player.pause();
     flush();
     expect(asked()).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('keeps a portrait video at 270 across', async () => {
+    const player = playerOf(1080, 1920);
+    await mount(WARM, player, sourceOf(1080, 1920, 25));
+    act(() => setZoom(3));
+    player.play();
+    for (let i = 0; i < 5; i++) second(player, i * 1.2, 5);
+    act(() => setZoom(1));
+    player.draw(9);
+    expect(asked().width).toBe(270);
+  });
+
+  it('draws a transparent video at no more pixels than its packed file holds', async () => {
+    const source = sourceOf(3840, 2160, 25, undefined, 'alpha-packed');
+    Object.assign(source.manifest!, { colorRect: { x: 0, y: 0, width: 1920, height: 1080 } });
+    await mount(WARM, playerOf(3840, 2160), source);
+    act(() => setZoom(9));
+    flush();
+    expect(asked()).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it('leaves the video alone when its player reports no frames', () => {
+    const player = playerOf();
+    Object.defineProperty(player.element, 'requestVideoFrameCallback', { value: undefined });
+    render(tree(sourceOf(), player.binding));
+    open(WARM);
+    expect(screen.queryByTestId('video-adjust-preview')).toBeNull();
   });
 
   it('does not count the frames played while the sliders changed nothing', async () => {
