@@ -290,13 +290,16 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
    */
   function mediaError(): void { if (live) callbacks.error('media-load-failed'); }
   /**
-   * Draws the picture on screen again; the browser clears the buffer once it has shown it.
+   * Draws the picture on screen again; the browser clears the buffer once it has shown it. The frame callback already
+   * waiting stays, so the next frame still reports its time; the one drawing asks for is dropped.
    * @throws {never} Draw failures are reported through callbacks.
    */
   function repaint(): void {
     if (!live || suspended || !settled || !player) return;
-    player.cancelRequestAnimation();
+    const waiting = player.animId;
     player.drawFrame(0, null);
+    player.cancelRequestAnimation();
+    player.animId = waiting;
   }
   /**
    * Paints paused fallback pictures without claiming an exact presented time.
@@ -304,8 +307,10 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
    */
   function fallbackDraw(): void {
     if (typeof video.requestVideoFrameCallback === 'function' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-    repaint();
-    if (video.paused) player?.cancelRequestAnimation();
+    if (!live || suspended || !settled || !player) return;
+    player.cancelRequestAnimation();
+    player.drawFrame(0, null);
+    if (video.paused) player.cancelRequestAnimation();
   }
   /**
    * Starts one fallback loop after VAP's own playing listener has run.

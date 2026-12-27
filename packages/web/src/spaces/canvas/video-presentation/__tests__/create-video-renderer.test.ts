@@ -56,8 +56,11 @@ class FakeVap {
   }
   initTexture(): void {}
   initVideoTexture(): void {}
-  drawFrame(_now: number, _info: unknown): void { this.draws++; }
-  cancelRequestAnimation(): void {}
+  animId = 0;
+  canceled: number[] = [];
+  // Every draw waits on a new frame, and a cancel drops the one waited on.
+  drawFrame(_now: number, _info: unknown): void { this.animId = 100 + this.draws++; }
+  cancelRequestAnimation(): void { if (this.animId !== 0) this.canceled.push(this.animId); this.animId = 0; }
   destroy(): void { this.destroyed++; this.canvas?.remove(); this.video.remove(); }
 }
 
@@ -242,12 +245,13 @@ describe('frames drawn across a seek', () => {
     resource.dispose();
   });
 
-  it('puts a transparent picture back into its cleared buffer without reporting a new frame', async () => {
+  it('puts a transparent picture back into its cleared buffer without reporting a new frame or losing the one waited for', async () => {
     const resource = createVideoRenderer(host, source, callbacks);
     await settle();
-    const canceled = vi.spyOn(player, 'cancelRequestAnimation');
+    player.animId = 7;
     resource.repaint?.();
-    expect(canceled).toHaveBeenCalledTimes(1);
+    expect(player.canceled).toEqual([100]);
+    expect(player.animId).toBe(7);
     expect(player.draws).toBe(1);
     expect(callbacks.frame).not.toHaveBeenCalled();
     resource.dispose();

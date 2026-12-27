@@ -156,10 +156,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
             },
             repaint: () => {
               if (!live || terminal || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
-              if (surface === element) return true;
-              // Drawing again rearms the callback the next frame is waiting on, which would lose that frame's time.
-              if (typeof element.requestVideoFrameCallback === 'function' && frameClock.getFrame() === null) return false;
-              resource?.repaint?.();
+              if (surface !== element) resource?.repaint?.();
               return true;
             },
           };

@@ -18,6 +18,8 @@ declare module 'video-animation-player' {
   }
   export interface VapPlayer {
     video: HTMLVideoElement;
+    /** The frame callback or animation frame its next draw waits on, 0 for none. */
+    animId: number;
     play: (options: VapOptions) => unknown;
     initWebGL: () => WebGLRenderingContext;
     initTexture: () => void;

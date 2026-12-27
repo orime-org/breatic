@@ -104,9 +104,8 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
    * @throws {Error} When there is no WebGL to filter it with.
    */
   function take(mediaTime: number): void {
-    // The playback file of an odd-sized video is padded to even sides, and its surface holds the padding.
-    const own = (playback.kind === 'native' ? playback.displayRect : null)
-      ?? (surface instanceof HTMLVideoElement ? { width: surface.videoWidth, height: surface.videoHeight } : { width: surface.width, height: surface.height });
+    // The playback file of an odd-sized video is padded to even sides; a transparent one is drawn at the size it is shown.
+    const own = playback.kind === 'native' ? playback.displayRect ?? { width: element.videoWidth, height: element.videoHeight } : video.size;
     const most = source.manifest?.colorRect.width ?? own.width;
     const onScreen = Math.max(1, Math.min(box.clientWidth * zoom * (window.devicePixelRatio || 1), most));
     const least = (MIN_SHORT_SIDE * display.width) / Math.min(display.width, display.height);
@@ -130,7 +129,6 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
     } catch {
       // Not tried again at every frame: each try may make a WebGL context, and a page has few.
       failed = true;
-      taken = null;
       show(null);
     }
   }

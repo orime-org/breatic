@@ -184,7 +184,7 @@ describe('effect-owned video surface lifecycle', () => {
     expect(seen).toHaveLength(2);
   });
 
-  it('repaints a transparent picture only while no frame is on its way, and a native one never needs it', () => {
+  it('repaints a transparent picture whether or not a frame has reported its time', () => {
     const repaint = vi.fn();
     createRenderer = vi.fn((_host, _source, callbacks) => {
       sessions.push({ element: document.createElement('video'), callbacks, dispose: vi.fn() });
@@ -195,11 +195,11 @@ describe('effect-owned video surface lifecycle', () => {
     Object.assign(element, { requestVideoFrameCallback: () => 1, cancelVideoFrameCallback: () => {} });
     Object.defineProperty(element, 'readyState', { value: HTMLMediaElement.HAVE_CURRENT_DATA });
     act(() => callbacks.ready(element, document.createElement('canvas')));
-    expect(result.current.binding!.repaint()).toBe(false);
-    expect(repaint).not.toHaveBeenCalled();
+    expect(result.current.binding!.getPresentedFrame()).toBeNull();
+    expect(result.current.binding!.repaint()).toBe(true);
     act(() => callbacks.frame(0.125, 0));
     expect(result.current.binding!.repaint()).toBe(true);
-    expect(repaint).toHaveBeenCalledTimes(1);
+    expect(repaint).toHaveBeenCalledTimes(2);
   });
 
   it('has nothing to repaint before the element holds a picture', () => {
