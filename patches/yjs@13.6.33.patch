@@ -36,7 +36,7 @@ index 97fd01c3f94a8518b3467f91ce2e720faa6a1869..4a44aabefa91293364c20adc4b70d49e
       * The document that this UndoManager operates on. Only needed if typeScope is empty.
       */
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..91700127bdc70ee7a53dabdfaa2dca0176a1ae72 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..ec78001fd553857e10c5c0fae4d27d4672fb0466 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
 @@ -3528,15 +3528,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -68,22 +68,23 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..91700127bdc70ee7a53dabdfaa2dca01
            }
          }
        });
-@@ -3550,7 +3557,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3550,8 +3557,16 @@ const popStackItem = (undoManager, stack, eventType) => {
            itemsToRedo.add(struct);
          }
        });
-+      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      // PATCH (inner#2487): restoring one struct may cut it, or another that is still to come, in two; its other half is this step's too.
 +      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]));
        itemsToRedo.forEach(struct => {
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
 +        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length;
 +        if (rest > 0) {
 +          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)));
 +          lengths.set(half, rest);
 +          itemsToRedo.add(half);
 +        }
-         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
        });
        // We want to delete in reverse order so that children are deleted before
+       // parents, so we have more information available when items are filtered.
 @@ -3562,6 +3577,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true;
          }
@@ -131,18 +132,78 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..91700127bdc70ee7a53dabdfaa2dca01
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9738,7 +9765,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9701,36 +9728,30 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     // Is an array item. Insert at the old position
+     left = item.left;
+     right = item;
+-    // find next cloned_redo items
+-    while (left !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let leftTrace = left;
+-      // trace redone until parent matches
+-      while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
+-        leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone);
+-      }
+-      if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
+-        left = leftTrace;
+-        break
+-      }
+-      left = left.left;
+-    }
+-    while (right !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let rightTrace = right;
+-      // trace redone until parent matches
+-      while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
+-        rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone);
+-      }
+-      if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
+-        right = rightTrace;
+-        break
++    if (/** @type {AbstractType<any>} */ (item.parent)._item !== parentItem) {
++      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
++      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
++      while (left !== null) {
++        /**
++         * @type {Item|GC|null}
++         */
++        let now = left;
++        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
++        const again = left.redone && getItem(store, left.redone);
++        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
++          while (now instanceof Item && now.redone) {
++            const end = createID(now.redone.client, now.redone.clock + now.length - 1);
++            now = getItem(store, end);
++            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end);
++          }
++          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++            left = now;
++            break;
++          }
++        }
++        left = left.left;
+       }
+-      right = right.right;
++      right = left !== null ? left.right : parentType._start;
+     }
+   } else {
+     right = null;
+@@ -9738,7 +9759,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
 -      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
-+      // PATCH (inner#2487): a peer's change that an undo brought back is still a conflict; only this client's own are passed over for having been restored.
-+      while (left !== null && left.right !== null && ((left.right.redone && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): a peer's change is a conflict, also once an undo brought it back; this client's own that is gone, however it went, never is.
++      while (left !== null && left.right !== null && ((left.right.deleted && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
          left = left.right;
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..6c5c744ff4f77557fbc099ecddad3c49b7e3b3aa 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..0c75afb61c5b2532e98f1ebea50b628863d49730 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
 @@ -3491,15 +3491,22 @@ const popStackItem = (undoManager, stack, eventType) => {
@@ -174,22 +235,23 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..6c5c744ff4f77557fbc099ecddad3c49
            }
          }
        });
-@@ -3513,7 +3520,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -3513,8 +3520,16 @@ const popStackItem = (undoManager, stack, eventType) => {
            itemsToRedo.add(struct);
          }
        });
-+      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      // PATCH (inner#2487): restoring one struct may cut it, or another that is still to come, in two; its other half is this step's too.
 +      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]));
        itemsToRedo.forEach(struct => {
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
 +        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length;
 +        if (rest > 0) {
 +          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)));
 +          lengths.set(half, rest);
 +          itemsToRedo.add(half);
 +        }
-         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange;
        });
        // We want to delete in reverse order so that children are deleted before
+       // parents, so we have more information available when items are filtered.
 @@ -3525,6 +3540,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true;
          }
@@ -237,18 +299,78 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..6c5c744ff4f77557fbc099ecddad3c49
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9701,7 +9728,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+@@ -9664,36 +9691,30 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     // Is an array item. Insert at the old position
+     left = item.left;
+     right = item;
+-    // find next cloned_redo items
+-    while (left !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let leftTrace = left;
+-      // trace redone until parent matches
+-      while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
+-        leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone);
+-      }
+-      if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
+-        left = leftTrace;
+-        break
+-      }
+-      left = left.left;
+-    }
+-    while (right !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let rightTrace = right;
+-      // trace redone until parent matches
+-      while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
+-        rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone);
+-      }
+-      if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
+-        right = rightTrace;
+-        break
++    if (/** @type {AbstractType<any>} */ (item.parent)._item !== parentItem) {
++      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
++      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
++      while (left !== null) {
++        /**
++         * @type {Item|GC|null}
++         */
++        let now = left;
++        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
++        const again = left.redone && getItem(store, left.redone);
++        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
++          while (now instanceof Item && now.redone) {
++            const end = createID(now.redone.client, now.redone.clock + now.length - 1);
++            now = getItem(store, end);
++            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end);
++          }
++          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++            left = now;
++            break;
++          }
++        }
++        left = left.left;
+       }
+-      right = right.right;
++      right = left !== null ? left.right : parentType._start;
+     }
+   } else {
+     right = null;
+@@ -9701,7 +9722,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
        left = item;
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
 -      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
-+      // PATCH (inner#2487): a peer's change that an undo brought back is still a conflict; only this client's own are passed over for having been restored.
-+      while (left !== null && left.right !== null && ((left.right.redone && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): a peer's change is a conflict, also once an undo brought it back; this client's own that is gone, however it went, never is.
++      while (left !== null && left.right !== null && ((left.right.deleted && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
          left = left.right;
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone);
 diff --git a/src/structs/Item.js b/src/structs/Item.js
-index fca5827090ca1b0fd6fdff1b74d260308e6c9196..72213c33c79a07a0513306e899ef2f1f160a022f 100644
+index fca5827090ca1b0fd6fdff1b74d260308e6c9196..df89da097ca2914329ea58c11cd3db7e8dddc726 100644
 --- a/src/structs/Item.js
 +++ b/src/structs/Item.js
 @@ -165,6 +165,14 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
@@ -266,18 +388,78 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..72213c33c79a07a0513306e899ef2f1f
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type
-@@ -210,7 +218,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+@@ -173,36 +181,30 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+     // Is an array item. Insert at the old position
+     left = item.left
+     right = item
+-    // find next cloned_redo items
+-    while (left !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let leftTrace = left
+-      // trace redone until parent matches
+-      while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
+-        leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone)
+-      }
+-      if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
+-        left = leftTrace
+-        break
+-      }
+-      left = left.left
+-    }
+-    while (right !== null) {
+-      /**
+-       * @type {Item|null}
+-       */
+-      let rightTrace = right
+-      // trace redone until parent matches
+-      while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
+-        rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone)
+-      }
+-      if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
+-        right = rightTrace
+-        break
++    if (/** @type {AbstractType<any>} */ (item.parent)._item !== parentItem) {
++      // PATCH (inner#2487): what the item lay in came back as another. It goes behind the nearest of those before it that is in there
++      // now. Left and right are not looked for apart from each other: what came back in several pieces may stand anywhere between them.
++      while (left !== null) {
++        /**
++         * @type {Item|GC|null}
++         */
++        let now = left
++        // One that came back in the old list stands there again at a place of its own, where this loop meets it.
++        const again = left.redone && getItem(store, left.redone)
++        if (!(again instanceof Item && /** @type {AbstractType<any>} */ (again.parent)._item === /** @type {AbstractType<any>} */ (item.parent)._item)) {
++          while (now instanceof Item && now.redone) {
++            const end = createID(now.redone.client, now.redone.clock + now.length - 1)
++            now = getItem(store, end)
++            if (now instanceof Item) now = getItemCleanEnd(transaction, store, end)
++          }
++          if (now instanceof Item && /** @type {AbstractType<any>} */ (now.parent)._item === parentItem) {
++            left = now
++            break
++          }
++        }
++        left = left.left
+       }
+-      right = right.right
++      right = left !== null ? left.right : parentType._start
+     }
+   } else {
+     right = null
+@@ -210,7 +212,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
        left = item
        // Iterate right while right is in itemsToDelete
        // If it is intended to delete right while item is redone, we can expect that item should replace right.
 -      while (left !== null && left.right !== null && (left.right.redone || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
-+      // PATCH (inner#2487): a peer's change that an undo brought back is still a conflict; only this client's own are passed over for having been restored.
-+      while (left !== null && left.right !== null && ((left.right.redone && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
++      // PATCH (inner#2487): a peer's change is a conflict, also once an undo brought it back; this client's own that is gone, however it went, never is.
++      while (left !== null && left.right !== null && ((left.right.deleted && left.right.id.client === ownClientID) || isDeleted(itemsToDelete, left.right.id) || isDeletedByUndoStack(um.undoStack, left.right.id) || isDeletedByUndoStack(um.redoStack, left.right.id))) {
          left = left.right
          // follow redone
          while (left.redone) left = getItemCleanStart(transaction, left.redone)
 diff --git a/src/utils/UndoManager.js b/src/utils/UndoManager.js
-index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..038b9df77c2fffeb51cf8e086569df5f7a89acf0 100644
+index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..0bcd4a446203068b51d2c785bebc40e4d4bd28ba 100644
 --- a/src/utils/UndoManager.js
 +++ b/src/utils/UndoManager.js
 @@ -7,6 +7,7 @@ import {
@@ -317,22 +499,23 @@ index e5c4dc82585b811b179ad4d9a7dfd9b25d98bf3f..038b9df77c2fffeb51cf8e086569df5f
            }
          }
        })
-@@ -96,7 +104,15 @@ const popStackItem = (undoManager, stack, eventType) => {
+@@ -96,8 +104,16 @@ const popStackItem = (undoManager, stack, eventType) => {
            itemsToRedo.add(struct)
          }
        })
-+      // PATCH (inner#2487): restoring one struct may cut another that is still to come in two; its other half is this step's too.
++      // PATCH (inner#2487): restoring one struct may cut it, or another that is still to come, in two; its other half is this step's too.
 +      const lengths = new Map(Array.from(itemsToRedo, struct => [struct, struct.length]))
        itemsToRedo.forEach(struct => {
+         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange
 +        const rest = /** @type {number} */ (lengths.get(struct)) - struct.length
 +        if (rest > 0) {
 +          const half = /** @type {Item} */ (getItem(store, createID(struct.id.client, struct.id.clock + struct.length)))
 +          lengths.set(half, rest)
 +          itemsToRedo.add(half)
 +        }
-         performedChange = redoItem(transaction, struct, itemsToRedo, stackItem.insertions, undoManager.ignoreRemoteMapChanges, undoManager) !== null || performedChange
        })
        // We want to delete in reverse order so that children are deleted before
+       // parents, so we have more information available when items are filtered.
 @@ -108,6 +124,7 @@ const popStackItem = (undoManager, stack, eventType) => {
            performedChange = true
          }

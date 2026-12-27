@@ -12,7 +12,8 @@
  * The patch also keeps a peer's value a conflict once an undo brought it back (inner#2487): yjs passes over it for having
  * been restored, and the undo after that writes an older value over it. And an undo of words that came back joined with a
  * peer's words behind them no longer takes those along. Words that came back in more than one piece are taken back
- * whole, and whole they come back with what they lay in.
+ * whole, and whole they come back with what they lay in, where they were. And a value of one's own that was taken back
+ * is no conflict for the value before it.
  */
 
 import fc from 'fast-check';
@@ -135,6 +136,17 @@ describe('undo of words that came back once already (inner#2487)', () => {
     return { body, manager: new Y.UndoManager(body, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
   };
 
+  /**
+   * A body as a page that opens the document reads it.
+   * @param body - The body.
+   * @returns Its texts.
+   */
+  const reloaded = (body: Y.Array<Y.Text>): string => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(body.doc!));
+    return doc.getArray<Y.Text>('body').toArray().map((text) => text.toString()).join('/');
+  };
+
   it('takes all of them back where something was written between them since', () => {
     const { body, manager, step } = written();
     step(() => { body.get(0).insert(0, 'quick fox'); });
@@ -158,6 +170,29 @@ describe('undo of words that came back once already (inner#2487)', () => {
     expect(body.get(0).toString()).toBe('The quick fox');
   });
 
+  it('brings back whole what was typed ahead of words that came back', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'fox'); });
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).delete(4, 3); });
+    manager.undo();
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The fox');
+  });
+
+  it('puts them where they were, for a peer and after a reload too', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).delete(5, 4); });
+    manager.undo();
+    step(() => { body.get(0).insert(6, 'red '); });
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('quick red fox');
+    expect(reloaded(body)).toBe('quick red fox');
+  });
+
   it('goes through every state one user left, both ways, whatever they did', () => {
     const at = fc.nat(30);
     const op = fc.oneof(
@@ -178,6 +213,7 @@ describe('undo of words that came back once already (inner#2487)', () => {
           manager[kind]();
           reached = to;
           expect(now()).toBe(states[to]);
+          expect(reloaded(body)).toBe(states[to]);
           continue;
         }
         if (!text || (kind === 'delete' && text.length === 0)) continue;
@@ -185,6 +221,60 @@ describe('undo of words that came back once already (inner#2487)', () => {
         step(() => { if (kind === 'insert') text.insert(from, 'abcdefgh'.slice(0, length)); else if (kind === 'delete') text.delete(from, Math.min(length, text.length - from)); else body.delete(0); });
         states = [...states.slice(0, reached += 1), now()];
       }
+    }), { numRuns: 3000 });
+  });
+});
+
+describe('undo over values of one\'s own (inner#2487)', () => {
+  /**
+   * A field in an entry, whose changes are a step each.
+   * @returns The entries, their undo history, and what makes a step.
+   */
+  const kept = (): { entries: Y.Map<Y.Map<number>>; manager: Y.UndoManager; step: (write: () => void) => void } => {
+    const doc = new Y.Doc();
+    const entries = doc.getMap<Y.Map<number>>('entries');
+    entries.set('a', new Y.Map());
+    return { entries, manager: new Y.UndoManager(entries, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
+  };
+
+  it('brings a value back past those that were set and taken back after it', () => {
+    const { entries, manager, step } = kept();
+    const field = entries.get('a')!;
+    entries.doc!.transact(() => { field.set('x', 1); });
+    step(() => { field.delete('x'); });
+    for (const value of [2, 3]) {
+      step(() => { field.set('x', value); });
+      manager.undo();
+    }
+    manager.undo();
+    expect(field.get('x')).toBe(1);
+  });
+
+  it('goes through every state one user left, both ways, whatever they did', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('set', 'set', 'unset', 'drop', 'make', 'undo', 'undo', 'undo', 'redo', 'redo'), { maxLength: 20 }), (ops) => {
+      const { entries, manager, step } = kept();
+      const now = (): string => JSON.stringify(entries.toJSON());
+      let states = [now()];
+      let reached = 0;
+      ops.forEach((op, at) => {
+        if (op === 'undo' || op === 'redo') {
+          const to = reached + (op === 'undo' ? -1 : 1);
+          if (states[to] === undefined) return;
+          manager[op]();
+          reached = to;
+          expect(now()).toBe(states[to]);
+          return;
+        }
+        const entry = entries.get('a');
+        if (op === 'make' ? entry !== undefined : entry === undefined || (op === 'unset' && !entry.has('x'))) return;
+        step(() => {
+          if (op === 'set') entry!.set('x', at);
+          else if (op === 'unset') entry!.delete('x');
+          else if (op === 'drop') entries.delete('a');
+          else entries.set('a', new Y.Map([['x', at]]));
+        });
+        states = [...states.slice(0, reached += 1), now()];
+      });
     }), { numRuns: 3000 });
   });
 });
