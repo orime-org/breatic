@@ -234,13 +234,14 @@ describe("the edge of a cut-out", () => {
   }
 
   /**
-   * How much a file's opaque middle varies: the standard deviation of its luma codes.
+   * How much a file's opaque middle varies: the standard deviation of one plane's codes.
    * @param path - The file.
    * @param decoder - Decoder options before the input.
+   * @param plane - The plane.
    * @returns The deviation.
    */
-  function contrast(path: string, decoder: readonly string[]): number {
-    const bytes = run("ffmpeg", ["-v", "error", ...decoder, "-i", path, "-frames:v", "1", "-vf", "extractplanes=y,crop=200:200:50:80", "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
+  function contrast(path: string, decoder: readonly string[], plane: "y" | "u" = "y"): number {
+    const bytes = run("ffmpeg", ["-v", "error", ...decoder, "-i", path, "-frames:v", "1", "-vf", `extractplanes=${plane},crop=${plane === "y" ? "200:200:50:80" : "100:100:25:40"}`, "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
     const mean = bytes.reduce((sum, value) => sum + value, 0) / bytes.length;
     return Math.sqrt(bytes.reduce((sum, value) => sum + (value - mean) ** 2, 0) / bytes.length);
   }
@@ -317,7 +318,7 @@ describe("the edge of a cut-out", () => {
   }, 60_000);
 
   // A 16-bit edge on a picture whose colour is 10 bits deep: dither on the way down would leave its middle at 253 and 254.
-  it.each([["adjust", { value: { exposure: 10 } }], ["crop", { rect: { x: 0, y: 0, w: 600, h: 300 } }]] as const)("keeps the middle of a 10-bit source opaque through %s", async (op, params) => {
+  it.each([["adjust", { value: { exposure: 10 } }], ["adjust", { value: { grain: 50 } }], ["crop", { rect: { x: 0, y: 0, w: 600, h: 300 } }]] as const)("keeps the middle of a 10-bit source opaque through %s", async (op, params) => {
     const deep = { ext: "mov", args: ["-vf", "scale=out_color_matrix=bt601:out_range=tv,format=yuva444p10le,setparams=colorspace=smpte170m:range=tv", "-c:v", "prores_ks", "-profile:v", "4444"] };
     const bytes = run("ffmpeg", ["-v", "error", "-c:v", "libvpx-vp9", "-i", await transparent(op, params, cutOut(RED, deep)), "-frames:v", "1", "-vf", "alphaextract,crop=100:100:100:100", "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
     expect(Math.min(...bytes)).toBe(255);
@@ -335,6 +336,20 @@ describe("the edge of a cut-out", () => {
     const [plain, want, got] = [contrast(input, vp9), contrast(opaque, []), contrast(await transparent("adjust", { value }, input), vp9)];
     expect(want).toBeGreaterThan(plain * 1.15);
     expect(Math.abs(got - want), `${got} against ${want}, ${plain} before`).toBeLessThanOrEqual((want - plain) * 0.15);
+  }, 60_000);
+
+  it("takes as much colour noise out of its middle as out of an opaque video's", async () => {
+    const input = join(mkdtempSync(join(dir, "source-")), "source.webm");
+    run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=640x360:r=10:d=0.4,format=yuva420p,geq=lum=125:cb='128+40*sin(X*0.9)*cos(Y*0.7)':cr=128:a='if(lte(X,320),255,0)'",
+      "-c:v", "libvpx-vp9", "-lossless", "1", "-auto-alt-ref", "0", input]);
+    const work = mkdtempSync(join(dir, "opaque-"));
+    const opaque = join(work, "out.mp4");
+    const value = { noiseReduction: 50 };
+    await runSteps(opSteps("adjust", { value }, input, opaque, work, probe(input)));
+    const vp9 = ["-c:v", "libvpx-vp9"];
+    const [plain, want, got] = [contrast(input, vp9, "u"), contrast(opaque, [], "u"), contrast(await transparent("adjust", { value }, input), vp9, "u")];
+    expect(want).toBeLessThan(plain * 0.6);
+    expect(Math.abs(got - want), `${got} against ${want}, ${plain} before`).toBeLessThanOrEqual(plain * 0.1);
   }, 60_000);
 
   it("keeps its colour when a join fits it into another clip's frame", async () => {

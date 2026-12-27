@@ -19,7 +19,7 @@ import { DENOISE_NOISE_FLOOR_DB, denoiseReductionDb } from "@shared/audio-denois
 import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamics.js";
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { isHdrTransfer } from "@shared/mini-tools/video-encode-plan.js";
-import { RGB_8_BIT, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
+import { resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
 import { ROUNDED, halved, weighed } from "@ingest/transparent-picture.js";
 import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
@@ -303,9 +303,8 @@ function sharpened(filter: string): string {
   const [side, , amount] = filter.slice("unsharp=".length).split(":");
   const row = side === "7" ? [1, 6, 15, 20, 15, 6, 1] : [1, 4, 6, 4, 1];
   const matrix = row.flatMap((a) => row.map((b) => a * b)).join(" ");
-  const share = `1/${side === "7" ? 4096 : 256}`;
   return "format=yuva420p16le,split[own][near];" +
-    `[near]${weighed(`convolution=0m='${matrix}':3m='${matrix}':0rdiv=${share}:3rdiv=${share}`)}[soft];` +
+    `[near]${weighed(`convolution=0m='${matrix}':3m='${matrix}'`)}[soft];` +
     `[own][soft]mix=inputs=2:weights='${(1 + Number(amount)).toFixed(4)} -${amount}':scale=1:planes=1,${ROUNDED}yuva420p`;
 }
 
@@ -321,7 +320,7 @@ function alphaKept(chain: string): string {
   for (const filter of chain.split(",")) {
     if (filter.startsWith("gblur=")) steps.push(halved(filter));
     else if (filter.startsWith("unsharp=")) steps.push(sharpened(filter));
-    else if (filter.startsWith("colorchannelmixer=")) steps.push("scale=flags=neighbor", RGB_8_BIT, "format=gbrap", filter);
+    else if (filter.startsWith("colorchannelmixer=")) steps.push(`scale=flags=neighbor,format=gbrap16le,${ROUNDED}gbrap`, filter);
     else if (/^(?:noise|vignette)=/u.test(filter)) steps.push(`split[colour][layer];[layer]alphaextract[alpha];[colour]${filter}[graded];[graded][alpha]alphamerge`);
     else steps.push(filter);
   }

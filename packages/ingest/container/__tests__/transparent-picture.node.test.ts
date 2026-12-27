@@ -11,9 +11,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { opSteps } from '@ingest/jobs/op-args.js';
+import { probeArgs, readProbeOutput } from '@ingest/probe-command.js';
 import { packedCarrierWidth } from '@shared/mini-tools/video-encode-plan.js';
 import { editPicture } from '../edit-command.js';
 import { decodedPicture, picture } from '../playback-command.js';
+import { runSteps } from '../run-steps.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'transparent-picture-'));
 const RED = [215, 26, 26];
@@ -98,7 +101,12 @@ describe('a cut-out in the pictures the container builds', () => {
     expect(offColour(drawn(decodedPicture('bt709', 'tv', width, height, { format: 'rgba' })))).toEqual([]);
   });
 
-  it('keeps its edge in a picture, a WebM and the edit file made of a WebM, whose chroma is halved', () => {
+  it('keeps the last column and row of an odd-sized picture', () => {
+    const graph = `${picture({ ...target, width: 427, height: 239, displayRect: null }, 'tv', 'p')},${RGBA}`;
+    expect(offColour(ffmpeg(['-f', 'lavfi', '-i', 'color=c=0xD71A1A:s=427x239:r=1:d=1,format=rgba', '-filter_complex', graph, '-frames:v', '1', '-f', 'rawvideo', '-']))).toEqual([]);
+  });
+
+  it('keeps its edge in a picture, a WebM, the edit file and an adjust made of a WebM, whose chroma is halved', async () => {
     const [webm, edit] = [join(dir, 'made.webm'), join(dir, 'made-edit.mov')];
     ffmpeg(['-i', SOURCE, '-vf', picture({ ...target, width: 640, height: 360, displayRect: null }, 'tv', 'p'), '-c:v', 'libvpx-vp9', '-lossless', '1', '-auto-alt-ref', '0', webm]);
     for (const graph of [decodedPicture('bt709', 'tv', 640, 360, { format: 'rgba' }), `${picture({ ...target, width: 640, height: 360, displayRect: null }, 'tv', 'p')},${RGBA}`]) {
@@ -106,6 +114,12 @@ describe('a cut-out in the pictures the container builds', () => {
     }
     ffmpeg([...DECODER, '-i', webm, '-vf', editPicture(COLOR, 'none', 'edit_prores', false), '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', edit]);
     expect(offColour(ffmpeg(['-i', edit, '-vf', RGBA, '-frames:v', '1', '-f', 'rawvideo', '-']))).toEqual([]);
+    const probe = { ...readProbeOutput(execFileSync('ffprobe', probeArgs(webm, 'own-file')).toString('utf8')), durationSeconds: 0.2 };
+    for (const value of [{}, { temperature: 1 }]) {
+      const adjusted = join(dir, 'made-adjusted.webm');
+      await runSteps(opSteps('adjust', { value, output_format: 'webm', output_crf: 0 }, webm, adjusted, dir, probe));
+      expect(offColour(ffmpeg([...DECODER, '-i', adjusted, '-vf', RGBA, '-frames:v', '1', '-f', 'rawvideo', '-'])), JSON.stringify(value)).toEqual([]);
+    }
   });
 
   it('keeps its edge in the edit file', () => {
