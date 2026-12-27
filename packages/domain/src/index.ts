@@ -373,6 +373,7 @@ export {
   UnderstandRefused,
   understandMediaInBatches,
   LongMediaBatchFailureError,
+  LongMediaBatchIncompleteError,
   openLongMediaBatchOperation,
   longMediaInputDigest,
   longMediaOperationId,
