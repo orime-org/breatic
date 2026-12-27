@@ -113,11 +113,11 @@ describe("opRuns", () => {
       const chain = after(opRuns("adjust", { value: defaultAdjustValue, ...params }, IN, OUT, WORK, videoProbe(tags))[0]!, "-vf")!;
       const edit = editPicture({ matrix: "bt2020nc", transfer, primaries: "bt2020", range: "tv", chromaLocation: "left" }, "sdr-bt709", tier, false);
       // The frame itself carries the range and chroma location the plan names; `2020_ncl` and `bt2020nc` are one matrix to zscale.
-      const toneMap = edit.slice(0, edit.indexOf("r=tv,format=") + "r=tv".length).replace(":rin=limited:cin=left", "").replace("min=2020_ncl", "min=bt2020nc");
+      const toneMap = edit.slice(edit.indexOf("zscale="), edit.indexOf("r=tv,format=") + "r=tv".length).replace(":rin=limited:cin=left", "").replace("min=2020_ncl", "min=bt2020nc");
       expect(toneMap).toContain("tonemap=tonemap=hable:desat=0");
       if (tier === "edit_prores") expect(chain).toContain(`,setsar=1,${toneMap},format=`);
       else expect(chain.startsWith(`${EVEN},${toneMap},format=`)).toBe(true);
-      expect(chain).toContain(edit.slice(edit.indexOf("setparams=")));
+      expect(chain).toContain(edit.slice(edit.lastIndexOf("setparams=")));
     }
   });
 
