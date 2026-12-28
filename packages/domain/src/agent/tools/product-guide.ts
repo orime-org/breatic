@@ -945,7 +945,8 @@ export function renderProductGuide(): string {
       "pastes there as its name in a text node, so paste files with Cmd/Ctrl+V.",
     `- On a canvas space a floating menu of icons runs along the ${start} edge; each names itself when hovered. ` +
       `${quoted(t("menu.item.nodes"))} (a sparkle) opens a list of the same types; the node appears in the ` +
-      "middle of the view.",
+      "middle of the view or, when something is already there, in the first clear spot to its right, and the view " +
+      "slides to it if it lands out of sight.",
     "- Drop files onto the canvas, or paste one. Pictures, videos and sounds become nodes of their kind; one in " +
       "a format that is not supported, or over the size limit, makes no node, and a message names it. A media file " +
       "whose stored bytes turn out to be an unsupported format is refused after its node appears, and " +
@@ -957,7 +958,9 @@ export function renderProductGuide(): string {
       "a node that exists, use double-click or its right-click menu (the Node menus section).",
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
       "that lists supported pictures, videos, sounds and plain text files; PDF, Word and Excel files go in by dropping or " +
-      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view.",
+      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view or, when " +
+      "something is already there, in the first clear spot to its right, and the view slides to it if it lands " +
+      "out of sight, zooming out only when a group of files does not fit.",
     "- Drag from the dot on a node's right edge (a plus just outside it while that node is the only one selected) " +
       "and let go on " +
       "empty canvas: a menu lists the types that can take that connection, and the one you pick appears there, " +

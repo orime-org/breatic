@@ -190,7 +190,7 @@ async function upload(file: string): Promise<string> {
       { timeout: 5 * 60_000, intervals: [2_000] },
     )
     .not.toBe('');
-  // Every upload lands where the last one did; the sources line up in one row.
+  // The sources line up in one row from the origin.
   await moveNode(id, { x: sources.size * 450, y: 0 });
   return id;
 }

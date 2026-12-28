@@ -132,7 +132,7 @@ import {
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
-import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
+import { frameProposal, occupiedRects, shiftToClearSpot } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -416,17 +416,6 @@ const UPLOAD_ACCEPT: Partial<Record<Modality, string>> = {
   video: uploadAcceptFor('video'),
   audio: uploadAcceptFor('audio'),
 };
-
-/**
- * Steps repeated centre-drops apart so library creations don't stack exactly.
- *
- * This is the chrome button's path, which creates one node per press: the
- * offset only has to keep the one before it visible underneath. A drop of
- * several files at once is laid out by `batchCentresAt` instead, which steps
- * by a whole node so none of them is buried.
- */
-const STAGGER_STEP_PX = 24;
-const STAGGER_WRAP = 8;
 
 /**
  * Operation id for the drop/upload batch prefix in the per-space operation
@@ -2247,6 +2236,13 @@ function CanvasSpaceInner({
     },
     [getInternalNode],
   );
+  // How far right nodes the user gave no point for move to a clear spot, read
+  // from the document, so one made a moment ago counts before it has rendered.
+  const clearSpotShift = React.useCallback(
+    (boxes: readonly Rect[], group: Rect | null): number =>
+      shiftToClearSpot(boxes, group, occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf)),
+    [projectId, spaceId, measuredSizeOf],
+  );
   // Slide what an action just made in front of the user, together with what
   // it was made from. Pans only, keeping the user's zoom, the way locate does
   // above; `framedBox` picks what of it to frame and `frameBuiltNode` whether
@@ -2359,7 +2355,6 @@ function CanvasSpaceInner({
     },
     [getInternalNode, measuredRects, panToFrame],
   );
-  const staggerRef = React.useRef(0);
   const [contextMenu, setContextMenu] = React.useState({
     open: false,
     x: 0,
@@ -2457,7 +2452,7 @@ function CanvasSpaceInner({
 
   // ---- Upload (canvas-level: left button / drag-drop / file paste) ----
   // All three entries funnel here: classify each file, drop a `handling` node
-  // at a staggered offset from `origin` (flow coords), then fill its content.
+  // around `origin` (flow coords), then fill its content.
   // Media (image/video/audio) → ticket → the ingest Worker, and the server
   // writes the node's content through Yjs. Everything else →
   // a text node whose content is read or extracted locally (text/* read
@@ -2488,7 +2483,7 @@ function CanvasSpaceInner({
     (
       files: File[],
       origin: { x: number; y: number },
-      pasted = false,
+      arrival: 'dropped' | 'pasted' | 'picked' = 'dropped',
     ): void => {
       if (readOnly || files.length === 0) return;
       // Register the batch SYNCHRONOUSLY (before the config-fetch await) so the
@@ -2533,18 +2528,24 @@ function CanvasSpaceInner({
         // One drop is one thing to take back, so every node it makes and the
         // Group around them go down as a single undo step.
         let selectAfter: string[] = [];
+        // What the drop takes up: its Group's box, or its one node's.
+        let arrived: Rect | null = null;
         // One add for the size cap: the empty nodes and their Group. A full
         // Space refuses the whole drop, and nothing is uploaded or read.
         const built = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
           // Two or more files arrive inside a Group, framed the way
           // `planGroupCreation` frames them below.
           const { centres: laid, tops, frame } = batchLayoutAt(origin, admitted.length);
-          // Only a paste steps the whole batch, its Group included, past nodes
-          // already on its spot, so it shows (inner#1235 A20).
-          const step =
-            pasted
-              ? stepPaste(frame === null ? tops : [...tops, frame])
-              : { dx: 0, dy: 0 };
+          const boxes = tops.map((top) => ({ ...top, ...EMPTY_NODE_SIZE }));
+          // A paste steps the whole batch, its Group included, past nodes
+          // already on its spot, so it shows (inner#1235 A20). Files picked
+          // with the button name no point, so they take the first clear spot
+          // (inner#834). A drop lands where the user let go.
+          let step = { dx: 0, dy: 0 };
+          if (arrival === 'pasted') step = stepPaste(frame === null ? tops : [...tops, frame]);
+          else if (arrival === 'picked') step = { dx: clearSpotShift(boxes, frame), dy: 0 };
+          const box = frame ?? boxes[0];
+          if (box !== undefined) arrived = { ...box, x: box.x + step.dx, y: box.y + step.dy };
           const centres = laid.map((centre) => ({
             x: centre.x + step.dx,
             y: centre.y + step.dy,
@@ -2594,9 +2595,10 @@ function CanvasSpaceInner({
         });
         if (!built.ok) return;
         if (selectAfter.length > 0) {
-          if (pasted) selectPasted(selectAfter);
+          if (arrival === 'pasted') selectPasted(selectAfter);
           else setSelectAfterCreate(selectAfter);
         }
+        if (arrival === 'picked' && arrived !== null) frameBuilt(arrived, null);
         // The bytes travel once the canvas holds the nodes they belong to; the
         // uploader sees each node wait until the server answers (inner#1303
         // §6.7).
@@ -2659,6 +2661,8 @@ function CanvasSpaceInner({
       failUploadNode,
       createUploadNodeAt,
       stepPaste,
+      clearSpotShift,
+      frameBuilt,
       t,
       trackOperation,
       selectPasted,
@@ -2688,7 +2692,7 @@ function CanvasSpaceInner({
     if (!pendingUploadFiles) return;
     const files = pendingUploadFiles;
     const rect = containerRef.current?.getBoundingClientRect();
-    if (rect && !readOnly) processFiles(files, viewCentre(rect));
+    if (rect && !readOnly) processFiles(files, viewCentre(rect), 'picked');
     consumePendingUpload();
   }, [
     pendingUploadFiles,
@@ -2725,8 +2729,8 @@ function CanvasSpaceInner({
   );
 
   // Mailbox path: chrome posted one node type from the library. Chrome has no
-  // viewport, so the drop point is decided here: the viewport centre, staggered
-  // so repeats don't stack exactly. Always clear the mailbox afterward.
+  // viewport, so the drop point is decided here: the viewport centre, or the
+  // first clear spot right of it (inner#834). Always clear the mailbox afterward.
   React.useEffect(() => {
     if (!pendingNodeCreate) return;
     const intent = pendingNodeCreate;
@@ -2735,12 +2739,15 @@ function CanvasSpaceInner({
       consumePendingNodeCreate();
       return;
     }
-    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
-    staggerRef.current += 1;
-    createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
+    const centre = viewCentre(rect);
+    const aimed = { ...centerToTopLeft(centre, EMPTY_NODE_SIZE), ...EMPTY_NODE_SIZE };
+    const dx = clearSpotShift([aimed], null);
+    const id = createNodeAt(intent, { x: centre.x + dx, y: centre.y });
+    setSelectAfterCreate([id]);
+    // A full Space refuses the node; there is then nothing to slide to.
+    if (nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), id) !== null) frameBuilt({ ...aimed, x: aimed.x + dx }, null);
     consumePendingNodeCreate();
-  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, screenToFlowPosition, createNode]);
+  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, viewCentre, clearSpotShift, createNodeAt, frameBuilt, projectId, spaceId]);
 
   // A proposal card's group for this canvas (inner#2193): taken once this canvas
   // has synced, so its free-spot search reads the nodes already here. The card
@@ -3200,7 +3207,7 @@ function CanvasSpaceInner({
       if (files && files.length > 0) {
         event.preventDefault();
         const rect = containerRef.current?.getBoundingClientRect();
-        if (rect) processFiles([...files], viewCentre(rect), true);
+        if (rect) processFiles([...files], viewCentre(rect), 'pasted');
         return;
       }
 
@@ -4041,7 +4048,7 @@ function CanvasSpaceInner({
         for (const item of items) {
           if (!item.types.includes('image/png')) continue;
           const blob = await item.getType('image/png');
-          processFiles([new File([blob], 'image.png', { type: 'image/png' })], point, true);
+          processFiles([new File([blob], 'image.png', { type: 'image/png' })], point, 'pasted');
           return;
         }
         const { html, plain } = await clipboardTextOf(items);

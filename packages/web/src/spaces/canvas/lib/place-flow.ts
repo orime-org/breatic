@@ -19,7 +19,7 @@ import { getViewportForBounds, type Viewport } from '@xyflow/react';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
-import { EMPTY_NODE_SIZE, mediaNodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, groupRectForMembers, mediaNodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
 import { GENERATE_PANEL_WIDTH_PX } from '@web/spaces/canvas/generate/panel-width';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
 
@@ -218,6 +218,20 @@ export function shiftRightPastOccupied(batch: Rect, occupied: readonly Rect[], g
     if (hits.length === 0) return left === start ? 0 : left + gap - batch.x;
     left = Math.max(...hits.map((r) => r.x + r.width));
   }
+}
+
+/**
+ * How far right new nodes move to land on a clear spot: past everything already there, their group's frame and the
+ * task counts they will hang off their corners taken along.
+ * @param nodes - Each new node's rect where it was aimed.
+ * @param group - The frame of the group they land in, or null.
+ * @param occupied - Rects already on the canvas, from {@link occupiedRects}.
+ * @returns The distance to move right, zero when the spot is clear.
+ * @throws {never} Never.
+ */
+export function shiftToClearSpot(nodes: readonly Rect[], group: Rect | null, occupied: readonly Rect[]): number {
+  const taken = groupRectForMembers([...(group ? [group] : []), ...nodes.map(withTaskCounts)], 0);
+  return taken ? shiftRightPastOccupied(taken, occupied, ROW_GAP_PX) : 0;
 }
 
 /**
