@@ -28,6 +28,7 @@ import type {
 import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
 import { readYuNetFaces } from "@ingest/container/analysis-detection.js";
 import { runPlanCommand, startPlanCommand, type PlanPipe } from "@ingest/container/plan-command.js";
+import { intoBt709 } from "@ingest/container/playback-command.js";
 import { readRleTrack, rleForeground } from "@ingest/container/rle-track.js";
 import {
   BT709_TAGS, READ_PROTOCOLS, RecipeFailure, detect, local, modelResultDecode, picture, placement, readMediaMetadata, readVideoMetadata, settleGridWindow, sourceFacts,
@@ -749,7 +750,7 @@ async function writeComposite(recipe: MiniToolPlanLipsyncComposite, request: Lip
         const seek = (Math.floor(Math.max(0, at - seconds(times.lead)) * 1e6) / 1e6).toFixed(6);
         decode = startDecode([...READ_HEAD, "-copyts", "-noaccurate_seek", "-seek_timestamp", "1",
           "-ss", seek, "-i", result, "-map", "0:v:0", "-frames:v", String(to - from + 1),
-          "-vf", `select=gte(t\\,${at}),scale=${person.cropSize}:${person.cropSize}:${times.decode}:out_color_matrix=bt709:out_range=tv`], false, run);
+          "-vf", `select=gte(t\\,${at}),scale=${person.cropSize}:${person.cropSize}:${times.decode}${intoBt709("yuv420p")}`], false, run);
       }
       persons.push({ faces, track, shows, decode, results: decode === null ? null : frameStream(decode, person.cropSize, person.cropSize, false),
         position: (used[0] ?? 0) - 1, current: null, cropSize: person.cropSize });

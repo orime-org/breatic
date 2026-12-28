@@ -39,6 +39,8 @@ export interface ProbeStream {
   colorTransfer?: string;
   colorPrimaries?: string;
   colorSpace?: string;
+  /** How its picture is stored, as FFmpeg names it (`yuv420p`). */
+  pixelFormat?: string;
   /** An audio stream's sample rate in hertz, when ffprobe read one; the audio tools resample to it. */
   sampleRate?: number;
   /** An audio stream's channel count, when ffprobe read one. */

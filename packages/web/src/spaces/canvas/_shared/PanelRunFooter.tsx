@@ -86,7 +86,8 @@ export function PanelRunFooter({
   divided = true,
 }: PanelRunFooterProps): React.JSX.Element {
   const cost = (
-    <div className='flex items-center gap-3'>
+    // Long words take a second line, so Run stays inside the panel in every language.
+    <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5'>
       {beforeCost}
       {creditText === '' ? null : <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId={creditTestId} />}
       {children}

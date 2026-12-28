@@ -4482,7 +4482,6 @@ describe('what opening a tool on a node does to the camera and its layers', () =
   // picture's own pixels and never past the canvas's own limit.
   it('zooms in on a picture adjust when it opens', () => {
     expect(open).toContain('inspectNode(nodeId)');
-    expect(open).toContain('spec.source === \'image\'');
     expect(inspect).toContain('viewportToInspect(');
     expect(inspect).toContain('- MEDIA_FRAME_PX');
     expect(inspect).toContain('Math.min(own / media, CANVAS_MAX_ZOOM)');

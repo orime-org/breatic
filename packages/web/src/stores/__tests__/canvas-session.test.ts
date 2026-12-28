@@ -159,6 +159,7 @@ describe('mini-tool draft (inner#888 §7.2)', () => {
       drawing: null,
       expand: null,
       exporting: false,
+      comparing: false,
     });
   });
 

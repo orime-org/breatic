@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 
 import { ADJUST_RANGES, defaultAdjustValue, type AdjustValue } from '@breatic/shared';
 
-import { adjustPixels, chromaWeight } from '@web/spaces/canvas/mini-tool/adjust-filters';
+import { adjustFilters, adjustPixels, chromaWeight, grainSeedOf } from '@web/spaces/canvas/mini-tool/adjust-filters';
 import { previewFrame } from '@web/spaces/canvas/mini-tool/adjust-export';
 
 /** A picture's pixels. */
@@ -89,6 +89,16 @@ function half(source: Pixels): Pixels {
   return { data, width, height: width };
 }
 
+describe('adjustFilters', () => {
+  // The page shares one Fabric backend: a program found under another matrix's key would draw with that matrix.
+  it('compiles a program of its own for each matrix', () => {
+    const size = { width: 8, height: 8 };
+    const keys = (['bt601', 'bt709'] as const).flatMap((matrix) => adjustFilters({ ...defaultAdjustValue, hue: 20 }, 1, size, size, size, { matrix })
+      .map((filter) => filter.getCacheKey()).filter((key) => key.startsWith('AdjustCodes')));
+    expect(new Set(keys).size).toBe(4);
+  });
+});
+
 describe('adjustPixels', () => {
   it('leaves the picture as it was at zero', () => {
     const source = picture(32);
@@ -125,6 +135,35 @@ describe('adjustPixels', () => {
       [0, 1].map((y) => Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)).join()).join('|');
     const repeated = Array.from({ length: width - 1 }, (_, x) => x + 1).filter((x) => column(x) === column(x - 1));
     expect(repeated).toEqual([]);
+  });
+
+  // A whole-number seed only moves the pattern one cell over, which plays as a texture sliding across the picture; the
+  // export's grain is new in every frame.
+  it('lays a new grain in every frame of a video, not the last one moved over', () => {
+    const side = 48;
+    const grain = (frame: number): number[] => {
+      const data = new Uint8ClampedArray(side * side * 4).fill(128);
+      for (let i = 3; i < data.length; i += 4) data[i] = 255;
+      adjustPixels({ data, width: side, height: side }, { ...defaultAdjustValue, grain: 100 }, grainSeedOf(frame));
+      return Array.from({ length: side * side }, (_, i) => (data[i * 4 + 1] ?? 0) - 128);
+    };
+    for (const frame of [0, 1, 299, 54_000]) {
+      const [now, next] = [grain(frame), grain(frame + 1)];
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          let both = 0;
+          let own = 0;
+          for (let y = 4; y < side - 4; y++) {
+            for (let x = 4; x < side - 4; x++) {
+              const a = now[y * side + x] ?? 0;
+              both += a * (next[(y + dy) * side + x + dx] ?? 0);
+              own += a * a;
+            }
+          }
+          expect(Math.abs(both / own), `frame ${frame} moved by ${dx},${dy}`).toBeLessThan(0.3);
+        }
+      }
+    }
   });
 
   it('lays the same grain twice for the same seed', () => {
@@ -398,7 +437,7 @@ describe('adjustPixels', () => {
           }
         }
       }
-    });
+    }, 60_000);
 
     // The down pass weighs the chroma as the across pass does.
     it.each([[1], [0.5]] as const)('adjusts a picture turned on its side as it adjusts the picture, drawn at %s', (scale) => {

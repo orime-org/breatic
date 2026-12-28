@@ -21,7 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { runAnalysisPipeline } from '@ingest/container/analysis-pipeline.js';
 import type * as frameGrid from '@shared/upload/frame-grid.js';
 import { runPlanJob, type PlanRunBody } from '@ingest/container/plan-run.js';
-import { resolveVideoColorMatrix } from '@ingest/container/physical-video-probe.js';
+import { resolveVideoColorMatrix } from '@ingest/shown-picture.js';
 import { FIXTURES, expectSlot, gridOf, oracleFrames, servedObject, type GridFacts } from './helpers/frame-grid-harness.js';
 
 vi.mock('@ingest/container/analysis-pipeline.js', () => ({ runAnalysisPipeline: vi.fn() }));
@@ -41,6 +41,8 @@ const LIMITS = { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, std
 const PNG_TARGET = { width: 160, height: 96, colorMatrix: 'bt709', toneMap: 'none', pngBitDepth: 8, alpha: 'none' };
 const SCENE_TARGET = { width: 160, height: 96, colorMatrix: 'bt709', toneMap: 'none' };
 const PEOPLE = { id: 'opencv-yunet-2023mar', version: '2023mar', weightsHash: '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4', params: { scoreThreshold: 0.6, nmsThreshold: 0.3, topK: 5000 } };
+/** How the detectors' frames are converted. */
+const AS_PIPED = 'format=bgr24,format=rgb24';
 const SCENE = { id: 'pyscenedetect-content', version: '0.7.2', weightsHash: null, params: { threshold: 27, minSceneLength: 15 } };
 
 let dir: string;
@@ -125,7 +127,7 @@ describe('scene cuts over the window grid frames (§93 D5-8; design §7.17 scene
     const detector = pipeToDetector();
     const json = await analyseFrom(long, longFacts, { kind: 'scene_cuts', frames, profile: SCENE, target: SCENE_TARGET });
     expect(json, 'the same cuts as the file route').toEqual({ schemaVersion: 1, kind: 'scene_cuts', cuts: [{ frameIndex: 55, detectionScore: 85 }] });
-    const oracle = await oracleFrames(long, longFacts.grid);
+    const oracle = await oracleFrames(long, longFacts.grid, 'rgb24', AS_PIPED);
     const piped = detector.frames(160, 96);
     expect(piped, 'every window frame reaches the detector').toHaveLength(frames.end - frames.start);
     for (let at = 0; at < piped.length; at += 25) expectSlot(piped[at]!, oracle, frames.start + at, `detector frame ${at}`);
@@ -142,7 +144,7 @@ describe('scene cuts over the window grid frames (§93 D5-8; design §7.17 scene
     seeks.lateFirst = true;
     try { await analyseFrom(long, longFacts, { kind: 'scene_cuts', frames, profile: SCENE, target: SCENE_TARGET }); }
     finally { seeks.lateFirst = false; }
-    const oracle = await oracleFrames(long, longFacts.grid);
+    const oracle = await oracleFrames(long, longFacts.grid, 'rgb24', AS_PIPED);
     const piped = detector.frames(160, 96);
     expect(piped).toHaveLength(frames.end - frames.start);
     piped.forEach((frame, at) => expectSlot(frame, oracle, frames.start + at, `detector frame ${at}`));
@@ -154,7 +156,7 @@ describe('scene cuts over the window grid frames (§93 D5-8; design §7.17 scene
     const read = await gridOf(path, { numerator, denominator }, false);
     const streams = JSON.parse((await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_streams', '-of', 'json', path])).stdout) as { streams: Record<string, unknown>[] };
     const target = { width: read.width, height: read.height, colorMatrix: resolveVideoColorMatrix(streams.streams[0]!), toneMap: 'none' };
-    const oracle = await oracleFrames(path, read.grid);
+    const oracle = await oracleFrames(path, read.grid, 'rgb24', AS_PIPED);
     for (let start = 1; start + 7 <= read.grid.frameCount; start += 11) {
       const frames = { start, end: start + 7 };
       const detector = pipeToDetector();

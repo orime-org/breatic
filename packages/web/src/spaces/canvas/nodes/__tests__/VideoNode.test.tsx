@@ -106,7 +106,7 @@ describe('VideoNode while a crop tool is open on it', () => {
         pickSession: null,
         miniTool: {
           toolId, sourceContent: content, prompt: '', params: {}, slots: {}, sourceSize: null,
-          drawing: null, expand: null, exporting: false,
+          drawing: null, expand: null, exporting: false, comparing: false,
         } satisfies MiniToolDraft,
       });
     });
@@ -125,6 +125,22 @@ describe('VideoNode while a crop tool is open on it', () => {
     expect(screen.getByTestId('controls').hasAttribute('inert')).toBe(false);
     openTool('video.crop', 'other-node');
     expect(screen.getByTestId('controls').hasAttribute('inert')).toBe(false);
+  });
+
+  // The sliders are judged on the whole picture, whose bottom the bar would cover.
+  it('keeps its control bar away until the pointer is on the picture while the adjust is open on it', () => {
+    renderWithTooltips(
+      <NodeIdContext.Provider value='n1'>
+        <VideoNode data={{ handling: false, content }} />
+      </NodeIdContext.Provider>,
+    );
+    const bar = screen.getByTestId('controls');
+    expect(bar).not.toHaveClass('invisible');
+    openTool('video.adjust', 'n1');
+    expect(bar).toHaveClass('invisible', 'translate-y-full', 'group-hover/player:visible', 'group-hover/player:translate-y-0');
+    expect(bar.hasAttribute('inert')).toBe(false);
+    openTool('video.adjust', 'other-node');
+    expect(bar).not.toHaveClass('invisible');
   });
 });
 

@@ -1875,6 +1875,7 @@
         "couldNotStart": "Araç başlatılamadı. Yeniden deneyin.",
         "drawingEmpty": "Önce görselin üzerine çizin.",
         "reset": "Sıfırla",
+        "compare": "Karşılaştır",
         "imageTooLarge": "Bu görsel, bu cihazda renk ayarı yapılamayacak kadar büyük.",
         "sourceTooLargeToExpand": "Bu görsel zaten \"Genişlet\" aracıyla ulaşılabilecek en büyük boyutta.",
         "ratioTooLarge": "\"Genişlet\" aracının bu görsel için ulaşabileceği boyuttan büyük",

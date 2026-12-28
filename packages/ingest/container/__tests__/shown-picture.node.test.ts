@@ -23,6 +23,7 @@ import { uploadProbeReport, withDecodedDisplay } from "@ingest/container/decoded
 import { opSteps } from "@ingest/jobs/op-args.js";
 import { pickMediaMetadata, type ProbeReport } from "@ingest/media-metadata.js";
 import { coverArgs, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
+import { RGB_8_BIT } from "@ingest/shown-picture.js";
 import { runSteps } from "../run-steps.js";
 import { writePixelCropped } from "./helpers/matroska-pixel-crop.js";
 
@@ -43,13 +44,13 @@ async function probed(name: string): Promise<ProbeReport> {
 
 /**
  * The first frame of a file's default decode as RGB bytes: the container crop runs as FFmpeg's crop filter in the stream's own
- * pixel format (a 4:2:0 crop of left 3, top 1 lands at 2, 0), and the picture is converted after it, through PNG.
+ * pixel format (a 4:2:0 crop of left 3, top 1 lands at 2, 0), and the picture is converted after it as a cover is, through PNG.
  * @param path - The file.
  * @returns The bytes.
  */
 async function decodedRgb(path: string): Promise<Buffer> {
   const png = `${path}.first.png`;
-  await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", path, "-map", "0:v:0", "-frames:v", "1", "-vf", "null", "-c:v", "png", png]);
+  await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", path, "-map", "0:v:0", "-frames:v", "1", "-vf", `scale,${RGB_8_BIT}`, "-c:v", "png", png]);
   return (await run("ffmpeg", ["-v", "error", "-i", png, "-vf", "format=rgb24", "-f", "rawvideo", "-"], { encoding: "buffer", maxBuffer: 1 << 24 })).stdout;
 }
 
@@ -260,7 +261,7 @@ describe("the earlier batches' video tools on an uploaded source", () => {
     const output = join(dir, "adjust-crop.mp4");
     await runSteps(opSteps("adjust", { value: {} }, join(dir, "crop.mkv"), output, dir, await probed("crop.mkv")));
     const raw = async (path: string): Promise<Buffer> =>
-      (await run("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-vf", "format=rgb24", "-f", "rawvideo", "-"], { encoding: "buffer", maxBuffer: 1 << 24 })).stdout;
+      (await run("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-vf", `${RGB_8_BIT},format=rgb24`, "-f", "rawvideo", "-"], { encoding: "buffer", maxBuffer: 1 << 24 })).stdout;
     const [got, want] = [await raw(output), await decodedRgb(join(dir, "crop.mkv"))];
     expect(got.length).toBe(want.length);
     expect(got.reduce((sum, value, index) => sum + Math.abs(value - want[index]!), 0) / got.length).toBeLessThan(2);

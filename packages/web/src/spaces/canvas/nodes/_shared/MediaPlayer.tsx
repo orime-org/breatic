@@ -126,6 +126,11 @@ export interface MediaPlayerProps {
    * all lose it.
    */
   controlsHidden?: boolean;
+  /**
+   * Keep the control bar slid away until the pointer is on the picture (video only, inner#1615). Set while the adjust is
+   * open on the node: its sliders are judged on the whole picture. A drag that began on the bar and an open menu keep it.
+   */
+  controlsOnHover?: boolean;
   /** Optional document-owned physical control surface. */
   videoControls?: VideoControlsTarget;
   /**
@@ -134,6 +139,9 @@ export interface MediaPlayerProps {
    */
   onPickFrame?: (mode: FrameMode) => void;
 }
+
+/** The control bar slid away, and back for the pointer on the picture, a drag that began on the bar and an open menu. */
+const HOVER_CONTROLS = 'invisible translate-y-full group-hover/player:visible group-hover/player:translate-y-0 group-active/player:visible group-active/player:translate-y-0 has-aria-expanded:visible has-aria-expanded:translate-y-0';
 
 /** The frames the camera menu offers. */
 export type FrameMode = 'first' | 'last' | 'current';
@@ -234,6 +242,7 @@ function useOriginalCover(url: string | undefined): CoverOutcome {
  * @param root0.variant - `'full'` (default) or `'preview'` (hover preview: no volume).
  * @param root0.onDimensions - Reports the video's intrinsic pixel size on metadata load (video only).
  * @param root0.controlsHidden - Slide the control bar out and make it unreachable (video only, #1987).
+ * @param root0.controlsOnHover - Slide the control bar in only for the pointer (video only, inner#1615).
  * @param root0.videoControls - The document-owned control destination and interaction callbacks.
  * @param root0.onPickFrame - Opens Extract frames in the chosen mode; shows the camera menu on the full player.
  * @returns The media player element.
@@ -258,6 +267,7 @@ export function MediaPlayer({
   onDimensions,
   variant = 'full',
   controlsHidden = false,
+  controlsOnHover = false,
   videoControls,
   onPickFrame,
 }: MediaPlayerProps): React.JSX.Element {
@@ -576,7 +586,7 @@ export function MediaPlayer({
       onBlurCapture={(event) => {
         if (!pointer.migrating.current && !event.currentTarget.contains(event.relatedTarget)) videoControls?.onFocusChange?.(false, event.relatedTarget);
       }}
-      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-[translate,visibility] ${controlsHidden ? 'invisible translate-y-full' : ''}`}
+      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 via-black/50 via-60% to-transparent px-2 pb-1.5 pt-6 text-white transition-[translate,visibility] ${controlsHidden ? 'invisible translate-y-full' : controlsOnHover ? HOVER_CONTROLS : ''}`}
     >
       {playButton}
       <span

@@ -330,7 +330,8 @@ test('a node paused on its original switches to the prepared file at the same ti
     await expect.poll(() => shownSource(media), { timeout: 60_000 }).toBe(original);
     await stillPreparing(c, original);
     await seek(c, 'paused.mp4', 0.4);
-    await expect.poll(() => media.evaluate((el: HTMLMediaElement) => !el.seeking)).toBe(true);
+    // The original's bytes past the playhead still come over the network.
+    await expect.poll(() => media.evaluate((el: HTMLMediaElement) => !el.seeking), { timeout: 30_000 }).toBe(true);
     const at = await media.evaluate((el: HTMLMediaElement) => el.currentTime);
     expect(await media.evaluate((el: HTMLMediaElement) => el.paused)).toBe(true);
     await playsCarrier(media, await playbackOf(page, c.projectId, original));

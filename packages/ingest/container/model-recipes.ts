@@ -20,9 +20,10 @@ import {
   BT709_TAGS, HEAD, READ_PROTOCOLS, decodeGridWindow, local, picture, placement, probeModelResultDecode, readResultFrames, readVideoMetadata, RecipeFailure, sourceFacts, videoOutput,
   writeJson, type PlanLimits, type Run,
 } from "@ingest/container/presentation-recipes.js";
-import { decodedPicture } from "@ingest/container/playback-command.js";
+import { decodedPicture, intoBt709 } from "@ingest/container/playback-command.js";
 import { retakeComposite } from "@ingest/container/retake-composite.js";
 import { pngSize } from "@ingest/png-size.js";
+import { RGB_8_BIT } from "@ingest/shown-picture.js";
 
 /** The recipes this module runs. */
 export type ModelRecipe = MiniToolPlanRleJoin | MiniToolPlanBriaMask | MiniToolPlanModelWindow | MiniToolPlanModelWindowMask | MiniToolPlanFrameAt | MiniToolPlanEraseComposite
@@ -233,7 +234,7 @@ async function frameAt(recipe: MiniToolPlanFrameAt, request: ModelRecipeRequest,
   const file = local(request.inputs, recipe.inputId);
   const [index, decode] = await Promise.all([nearestFrame(file, recipe.time, run), probeModelResultDecode(file, run)]);
   await runPlanCommand("ffmpeg", [...HEAD, "-i", file, "-map", "0:v:0", "-vf",
-    `select=eq(n\\,${index}),scale=${recipe.target.width}:${recipe.target.height}:${decode},format=rgb24`,
+    `select=eq(n\\,${index}),scale=${recipe.target.width}:${recipe.target.height}:${decode},${RGB_8_BIT},format=rgb24`,
     "-frames:v", "1", "-c:v", "png", "-f", "image2", request.output], run);
 }
 
@@ -270,7 +271,7 @@ async function decodeResultSlots(file: string, slots: { first: number; last: num
   const frame = area * 3;
   const wanted = slots.last - slots.first + 1;
   const ffmpeg = startPlanCommand("ffmpeg", [...HEAD, "-i", file, "-map", "0:v:0", "-fps_mode", "passthrough",
-    "-vf", `select=between(n\\,${slots.first}\\,${slots.last}),scale=${size.width}:${size.height}:${await probeModelResultDecode(file, run)}:out_color_matrix=bt709:out_range=tv,format=yuv444p`,
+    "-vf", `select=between(n\\,${slots.first}\\,${slots.last}),scale=${size.width}:${size.height}:${await probeModelResultDecode(file, run)}${intoBt709("yuv444p")}`,
     "-frames:v", String(wanted), "-f", "rawvideo", "pipe:1"], run, { stdout: true });
   // The pipe's chunks are joined once a frame's worth has arrived, not on every chunk.
   let [parts, held, written] = [[] as Buffer[], 0, 0];

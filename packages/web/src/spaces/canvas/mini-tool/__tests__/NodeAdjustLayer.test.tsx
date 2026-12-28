@@ -26,6 +26,7 @@ vi.mock('@web/spaces/canvas/crop/crop-export', async (original) => ({ ...(await 
 
 import { defaultAdjustValue } from '@breatic/shared';
 
+import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import { cropCanvas, installLayout } from '@web/spaces/canvas/crop/__tests__/crop-harness';
 import { canvasSessions } from '@web/stores/canvas-session';
 
@@ -123,12 +124,27 @@ describe('NodeAdjustLayer', () => {
     );
   });
 
-  // A semi-transparent pixel shows the card behind it, as on the result node,
+  // A transparent pixel shows the checkerboard the node's own picture stands on,
   // not the unadjusted picture under the layer.
-  it('covers the picture under it with the card', async () => {
+  it('covers the picture under it with the checkerboard', async () => {
     mount('image.adjust', { value: { ...defaultAdjustValue, exposure: 20 } });
     await pictureLoaded();
-    expect(screen.getByTestId('mini-tool-adjust-layer')).toHaveClass('bg-card');
+    const layer = screen.getByTestId('mini-tool-adjust-layer');
+    expect(layer).toHaveStyle(TRANSPARENCY_BACKDROP as Record<string, string>);
+    expect(layer).not.toHaveClass('bg-card');
+  });
+
+  it('gives way to the node’s own picture while Compare is held', async () => {
+    mount('image.adjust', { value: { ...defaultAdjustValue, exposure: 20 } });
+    await pictureLoaded();
+    flushFrames();
+    await act(async () => { await Promise.resolve(); });
+    const layer = screen.getByTestId('mini-tool-adjust-layer');
+    expect(layer).not.toHaveClass('invisible');
+    act(() => store().setMiniToolComparing(true));
+    expect(layer).toHaveClass('invisible');
+    act(() => store().setMiniToolComparing(false));
+    expect(layer).not.toHaveClass('invisible');
   });
 
   it('leaves the picture showing until the first frame is drawn', async () => {

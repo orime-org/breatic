@@ -11,15 +11,23 @@ import { PACKED_PLANE_GAP, packedPlaneWidth } from '@shared/mini-tools/video-enc
 import type { FrameRate } from '@shared/upload/frame-grid-rate.js';
 import type { MiniToolPlanPixelRect, MiniToolPlanTarget } from '@shared/upload/mini-tool-plan-types.js';
 import { vp9EncoderArgs } from '@ingest/probe-command.js';
+import { RGB_8_BIT } from '@ingest/shown-picture.js';
+import { halved, weighed } from '@ingest/transparent-picture.js';
 
 /** The BT.709 limited-range tags every SDR output carries. */
 export const BT709_TAGS = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
 /** Seconds between playback keyframes (`presentation.playback_gop_seconds`, §4.3 opaque row). */
 export const PLAYBACK_GOP_SECONDS = 2;
-// The plan's matrix names (physical-video-probe.ts) as the scale filter spells them.
+// The plan's matrix names (src/shown-picture.ts) as the scale filter spells them.
 const SCALE_MATRICES: Readonly<Record<string, string>> = { bt709: 'bt709', bt601: 'bt601', bt2020nc: 'bt2020', smpte240m: 'smpte240m', fcc: 'fcc' };
 // The audio of every user-facing video output, at the bitrate the audio mini-tools write (src/jobs/op-args.ts AUDIO_OUT).
 const AAC = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'];
+
+/**
+ * What a chain over a source's own frames starts with. FFmpeg converts no frame tagged YCgCo, BT.2020 constant luminance or
+ * ICtCp, though the chain names the matrix the picture is read with; the tag changes nothing else about such a chain.
+ */
+const READABLE_TAG = 'setparams=colorspace=bt709';
 
 /** The format a decoded picture is converted to, and whether to limited-range BT.709. */
 export interface PictureOutput { format: string; bt709?: boolean }
@@ -37,8 +45,20 @@ export function scaleMatrix(matrix: string): string {
 }
 
 /**
+ * The end of a `scale` that turns frames of any matrix into limited-range BT.709. FFmpeg changes a matrix by way of RGB as
+ * deep as its output, and at 8 bits that takes the conversion `RGB_8_BIT` names, so the output is 16 bits deep, then rounded.
+ * @param format - The 8-bit format to end with.
+ * @returns The scale's options and the filters after it.
+ * @throws {never} Never.
+ */
+export function intoBt709(format: string): string {
+  return `:out_color_matrix=bt709:out_range=tv,format=${format}16le,scale=sws_dither=none,format=${format}`;
+}
+
+/**
  * Decoded frames as a picture of a size (§4.3 colour row): decoded with the plan matrix and the source's range, scaled to the
- * display size with square pixels and converted to the output format.
+ * display size with square pixels and converted to the output format. A format with alpha is scaled weighed by its opacity,
+ * so the colour under a transparent pixel stays out of a cut-out's edge (inner#1615).
  * @param matrix - The plan matrix.
  * @param range - The source's range.
  * @param width - The output width.
@@ -48,8 +68,13 @@ export function scaleMatrix(matrix: string): string {
  * @throws {RangeError} When the matrix has no decode value.
  */
 export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number, height: number, output: PictureOutput): string {
-  const out = output.bt709 === true ? ':out_color_matrix=bt709:out_range=tv' : '';
-  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${out},format=${output.format},setsar=1`;
+  const format = /^rgb(?:a|24)$/u.test(output.format) ? `${RGB_8_BIT},format=${output.format}` : `format=${output.format}`;
+  if (/^(?:yuva|rgba)/u.test(output.format)) {
+    return `${READABLE_TAG},scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
+      `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,${format},setsar=1`;
+  }
+  const converted = output.bt709 !== true ? `,${format}` : matrix === 'bt709' ? `:out_color_matrix=bt709:out_range=tv,${format}` : intoBt709(output.format);
+  return `${READABLE_TAG},scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${converted},setsar=1`;
 }
 
 /**
@@ -81,10 +106,9 @@ export function picture(target: MiniToolPlanTarget, range: 'tv' | 'pc', label: s
   const upright = `${BT709_TAGS},sidedata=mode=delete:type=DISPLAYMATRIX`;
   if (target.format === 'webm-vp9') {
     const straight = target.alpha === 'straight';
-    const format = straight ? 'yuva420p' : 'yuv420p';
-    if (target.displayRect === null) return `${head({ format, bt709: true })},${upright}`;
-    return `${head({ format: straight ? 'yuva444p' : 'yuv444p', bt709: true })},pad=${target.width}:${target.height}:${rect.x}:${rect.y}:color=black${straight ? '@0' : ''},` +
-      `format=${format},${upright}`;
+    if (target.displayRect === null && !straight) return `${head({ format: 'yuv420p', bt709: true })},${upright}`;
+    const placed = target.displayRect === null ? '' : `pad=${target.width}:${target.height}:${rect.x}:${rect.y}:color=black${straight ? '@0' : ''},`;
+    return `${head({ format: straight ? 'yuva444p16le' : 'yuv444p', bt709: true })},${placed}${straight ? halved() : 'format=yuv420p'},${upright}`;
   }
   const tail = `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,${upright}`;
   // Unpadded, the picture goes to 4:2:0 in one conversion: a 4:4:4 round trip would resample the chroma twice.
@@ -93,7 +117,9 @@ export function picture(target: MiniToolPlanTarget, range: 'tv' | 'pc', label: s
   const below = target.height - rect.y - rect.height;
   const colourPlane = `${pad},fillborders=left=${rect.x}:right=${planeWidth - rect.x - rect.width}:top=${rect.y}:bottom=${below}:mode=smear,` +
     `pad=${planeWidth + 2}:${target.height}:0:0,fillborders=right=2:mode=smear,pad=${planeWidth + PACKED_PLANE_GAP}:${target.height}:0:0:color=black`;
-  return `${head({ format: 'gbrap' })},split=2[${label}r][${label}a];[${label}r]premultiply=inplace=1,format=gbrp,${colourPlane},format=rgb24[${label}c];` +
+  // Scaled as premultiplied colour, so a transparent pixel's own stays out of the edge (inner#1615).
+  return `${READABLE_TAG},scale=flags=neighbor:in_color_matrix=${scaleMatrix(target.colorMatrix)}:in_range=${range},format=gbrap16le,premultiply=inplace=1,` +
+    `scale=${rect.width}:${rect.height}:flags=bilinear,format=gbrap,setsar=1,split=2[${label}r][${label}a];[${label}r]format=gbrp,${colourPlane},format=rgb24[${label}c];` +
     `[${label}a]alphaextract,format=rgb24,${pad}[${label}m];[${label}c][${label}m]hstack,${tail}`;
 }
 

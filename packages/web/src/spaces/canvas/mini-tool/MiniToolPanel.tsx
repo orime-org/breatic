@@ -7,6 +7,7 @@ import * as React from 'react';
 import {
   ADJUST_RANGES,
   defaultAdjustValue,
+  isAdjustValueNeutral,
   denoiseReductionDb,
   getLocale,
   parseAdjustValue,
@@ -134,6 +135,8 @@ export interface MiniToolPanelProps {
   /** A line at the body's end saying why Run waits, such as a video's preparation and its Retry (inner#2261). */
   notice?: React.ReactNode;
   onRun: () => void;
+  /** Told when Compare in an adjust's panel is pressed and let go. */
+  onCompare?: (comparing: boolean) => void;
   onClose: () => void;
   /** An expand tool's ratio presets: the one in use, which fit under the model's cap, and the setter. */
   expand?: {
@@ -465,6 +468,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     runBlockedReason,
     notice,
     onRun,
+    onCompare,
     onClose,
   } = props;
   const t = useTranslation();
@@ -652,6 +656,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const joinTotal = joinSlot === undefined ? undefined : joinTotalSeconds(slots, crossfade);
   // The adjust's sliders, whose Reset sits in the footer.
   const adjustParam = isModelTool(spec) ? undefined : spec.params.find((param) => param.kind === 'adjust');
+  const untouched = adjustParam !== undefined && isAdjustValueNeutral(parseAdjustValue(params[adjustParam.key]));
   return (
     <CanvasPanel
       title={
@@ -762,20 +767,40 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
           )
         }
       >
-        {/* The adjust's Reset clears every slider; it sits in the footer
-            beside the credit, at the other end of the row from Run. */}
+        {/* The adjust's Reset clears every slider and Compare shows the node's own picture while it is held; they sit in
+            the footer beside the credit, at the other end of the row from Run. */}
         {adjustParam === undefined ? null : (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            data-testid='mini-tool-adjust-reset'
-            onClick={() => onParams({ [adjustParam.key]: defaultAdjustValue })}
-            className='gap-1 text-xs'
-          >
-            <RotateCcw className='h-3 w-3' aria-hidden='true' />
-            {t('canvas.miniTool.panel.reset')}
-          </Button>
+          <div className='flex gap-3'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              data-testid='mini-tool-adjust-reset'
+              disabled={untouched}
+              onClick={() => onParams({ [adjustParam.key]: defaultAdjustValue })}
+              className='gap-1 text-xs'
+            >
+              <RotateCcw className='h-3 w-3' aria-hidden='true' />
+              {t('canvas.miniTool.panel.reset')}
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              data-testid='mini-tool-adjust-compare'
+              disabled={untouched}
+              // Captured, so letting go anywhere ends it; a canceled press ends it through the lost capture as well.
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                onCompare?.(true);
+              }}
+              onLostPointerCapture={() => onCompare?.(false)}
+              className='text-xs'
+            >
+              {t('canvas.miniTool.panel.compare')}
+            </Button>
+          </div>
         )}
       </PanelRunFooter>
     </CanvasPanel>

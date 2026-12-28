@@ -1875,6 +1875,7 @@
         "couldNotStart": "Das Werkzeug konnte nicht gestartet werden. Versuche es erneut.",
         "drawingEmpty": "Zeichne zuerst auf das Bild.",
         "reset": "Zurücksetzen",
+        "compare": "Vergleichen",
         "imageTooLarge": "Dieses Bild ist für die Farbkorrektur auf diesem Gerät zu groß.",
         "sourceTooLargeToExpand": "Dieses Bild ist bereits so groß, wie es mit „Erweitern“ werden kann.",
         "ratioTooLarge": "Größer, als „Erweitern“ dieses Bild machen kann",

@@ -1284,9 +1284,18 @@ describe("mini-tools and the task rows", () => {
   // The canvas moves by itself on these two presses; the user may ask why.
   it("says the canvas zooms in when Adjust opens and moves to show what a press built", () => {
     const tools = section("Mini-tools");
-    expect(tools).toMatch(/opening it on a picture zooms the canvas in until the node and its panel fill the view/i);
+    expect(tools).toMatch(/opening it zooms the canvas in until the node and its panel fill the view/i);
     expect(tools).toMatch(/not already in view, the canvas slides to show them, with the source too when both fit at the current zoom, and zooms out only when the new nodes alone do not fit/i);
     expect(renderProductGuide()).toMatch(/text node connected to it \(the canvas slides to show it when it lands out of view/i);
+  });
+
+  // A hidden bar and a button that works only while held are the two things a user would ask about.
+  it("says an open Adjust shows its result, hides the play bar and compares while held", () => {
+    const tools = section("Mini-tools");
+    expect(tools).toMatch(/the node shows the result as the sliders move, on a video while it plays too/i);
+    expect(tools).toMatch(/its play bar shows only while the pointer is on the picture/i);
+    expect(tools).toMatch(/holding "Compare" next to it shows the picture as it was until you let go/i);
+    expect(tools).toMatch(/a video in HDR comes out of an adjust as an ordinary SDR one/i);
   });
 
   it("says what each task row offers, View opening history at that result", () => {

@@ -172,6 +172,8 @@ export interface MiniToolDraft {
    * of this opening writes it; the layer, the panel and undo read it.
    */
   readonly exporting: boolean;
+  /** Compare is held in an adjust's panel, so the node shows its own picture (inner#1615). */
+  readonly comparing: boolean;
 }
 
 /** One canvas's session state and its writers. */
@@ -300,6 +302,8 @@ export interface CanvasSessionState {
   ) => void;
   /** Set one param in the open mini-tool draft. */
   setMiniToolParam: (key: string, value: unknown) => void;
+  /** Show the node's own picture instead of the open adjust's, or go back. */
+  setMiniToolComparing: (comparing: boolean) => void;
   /** Set the open mini-tool draft's prompt. */
   setMiniToolPrompt: (prompt: string) => void;
   /** Fill one of the draft's slots: a single slot is replaced, a list slot appended to. */
@@ -695,6 +699,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
               drawing: miniToolById(toolId)?.drawing === undefined ? null : castDraft(EMPTY_DRAWING),
               expand: miniToolById(toolId)?.expand === undefined ? null : castDraft(EMPTY_EXPAND),
               exporting: false,
+              comparing: false,
             };
           }
         })),
@@ -709,6 +714,10 @@ export function createCanvasSessionStore(): CanvasSessionStore {
             params[count.except] = [];
           }
           s.miniTool = { ...s.miniTool, params };
+        }),
+      setMiniToolComparing: (comparing) =>
+        set((s) => {
+          if (s.miniTool) s.miniTool = { ...s.miniTool, comparing };
         }),
       setMiniToolPrompt: (prompt) =>
         set((s) => {
@@ -748,6 +757,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
             drawing: null,
             expand: null,
             exporting: false,
+            comparing: false,
           };
         })),
       moveMiniToolSlotItem: (slotKey, nodeId, toIndex) =>

@@ -686,6 +686,13 @@ describe('model_window, model_window_mask and frame_at (execution design §10.5 
     const file = await produce({ [RESULT]: previous }, frameAt(r(1, 16)), 'image/png');
     for (const { y, height, colour } of BAND_ROWS) expectRgb((await rgbMeans(file, { width: W, height: H }, { x: 4, y, width: 56, height }))[0]!, colour, `band at row ${y}`);
   });
+
+  it('FA04 frame_at keeps a 4:4:4 result\'s blue that is brighter than RGB holds', async () => {
+    const blue = join(dir, 'blue444.mp4');
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=16:d=0.5,format=yuv444p,geq=lum=245:cb=244:cr=66,setparams=colorspace=bt709:range=tv`, '-c:v', 'libx264', '-qp', '0', blue]);
+    const file = await produce({ [RESULT]: blue }, frameAt(r(1, 16)), 'image/png');
+    expectRgb((await rgbMeans(file, { width: W, height: H }, { x: 4, y: 4, width: 56, height: 28 }))[0]!, [155, 255, 255], 'the whole picture');
+  });
 });
 
 describe('model_composite erase (execution design §10.4 model grid and composite rows; §12.5 擦除合成)', () => {
@@ -879,6 +886,21 @@ describe('model_composite expand (execution design §10.5 composite row and fail
       expectRgb(right[n]!, GREEN, `frame ${n} top-right margin`);
       expectRgb(bottom[n]!, BLUE, `frame ${n} bottom margin`);
     });
+  });
+});
+
+describe('model_composite, both modes', () => {
+  it.each(['erase', 'expand'])('CX01 a result bluer than RGB holds keeps its colour in an %s composite', async (mode) => {
+    const result = join(dir, `cx01-${mode}.mp4`);
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=25,format=yuv444p,geq=lum=250:cb=254:cr=66`, '-frames:v', '10', '-c:v', 'libx264', '-qp', '0', result]);
+    const shared = { kind: 'model_composite', mode, inputId: SOURCE, grid: cfr(r(25), 10), source: ORIGINAL, frames: { start: 0, end: 10 } };
+    const file = mode === 'erase'
+      ? await produce({ [SOURCE]: join(dir, 'greys25.mp4'), [RESULT]: result, [RLE]: await rle('cx01.json', Array(10).fill(() => true)) },
+        { ...shared, target: LOSSLESS_TARGET, result: RESULT, rle: RLE, range: { startFrame: 0, frameCount: 10 }, model: { mode: 'frames', rate: 25, frameCount: 10 }, matte: { dilate: 0, feather: 0 }, rleSize: { width: W, height: H } })
+      : await produce({ [SOURCE]: join(dir, 'greys25.mp4'), [BACKGROUND]: result },
+        { ...shared, target: { ...LOSSLESS_TARGET, width: 128, height: 72, displayRect: { x: 32, y: 18, width: 64, height: 36 } }, backgrounds: [{ inputId: BACKGROUND, window: { start: r(0), end: r(2, 5) } }] });
+    const size = mode === 'erase' ? { width: W, height: H } : { width: 128, height: 72 };
+    expectRgb((await rgbMeans(file, size, { x: 4, y: 2, width: 52, height: 10 }))[0]!, [174, 255, 255], mode);
   });
 });
 

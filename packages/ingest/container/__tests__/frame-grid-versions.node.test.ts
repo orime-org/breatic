@@ -8,8 +8,8 @@
  *
  * - producer version = sha256 over {the fixed FFmpeg version, the playback command builder module's source digest};
  * - playback profile version = sha256 over the frozen playback encode values (crf, preset, gop seconds, carrier);
- * - edit profile version = sha256 over {the values the chosen tier's encoder reads, the edit builder module's source
- *   digest}; FFmpeg is not in it, and `presentation.edit.bytes_per_pixel` is in none of them.
+ * - edit profile version = sha256 over {the values the chosen tier's encoder reads, the source digest of the edit
+ *   builder's two modules, `edit-command.ts` and `src/transparent-picture.ts`}; FFmpeg is not in it, and `presentation.edit.bytes_per_pixel` is in none of them.
  *
  * The versions feed `chooseVideoCarrierRoute`, which takes the new job's identity and the latest published version V's.
  * Exports are read at call time so a missing one fails each case on its own.

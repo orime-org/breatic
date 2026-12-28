@@ -109,7 +109,7 @@ describe("moving a seek back until it lands no later than its target", () => {
   });
 
   it("asks the probe for the input's format, and opens the decode with the demuxer options the probe searched with", () => {
-    expect(seekLandingArgs(URL_FOR_KEY, 400_000n)).toEqual(expect.arrayContaining([...MFRA, "packet=pts_time,dts_time:format=format_name"]));
+    expect(seekLandingArgs(URL_FOR_KEY, 400_000n)).toEqual(expect.arrayContaining([...MFRA, "packet=pts_time,dts_time:stream=color_space:format=format_name"]));
     expect(landingDemuxer('0.480000,0.400000\n"mov,mp4,m4a,3gp,3g2,mj2"\n')).toEqual(MFRA);
     // FFmpeg refuses the mov demuxer's option for any other input ("Option use_mfra_for not found").
     expect(landingDemuxer('0.000000,0.000000\n"matroska,webm"\n')).toEqual([]);

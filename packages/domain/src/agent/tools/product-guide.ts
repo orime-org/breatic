@@ -1791,10 +1791,13 @@ export function renderProductGuide(): string {
       "picture on the node as you press. Adjusting gives a slider for each setting, starting at zero, in four " +
       `groups headed ${quoted(t("canvas.miniTool.adjustGroup.light"))}, ${quoted(t("canvas.miniTool.adjustGroup.color"))}, ` +
       `${quoted(t("canvas.miniTool.adjustGroup.detail"))} and ${quoted(t("canvas.miniTool.adjustGroup.effects"))}, and ` +
-      "opening it on a picture zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
-      "picture at its own pixels, and never out); " +
-      `${quoted(t("canvas.miniTool.panel.reset"))} on the bottom line beside the cost puts every one back to zero, and the upward-arrow button stays ` +
-      `greyed out while they are all at zero. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
+      "opening it zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
+      "picture or video at its own pixels, and never out). The node shows the result as the sliders move, on a video while it plays too; " +
+      "while a video is being adjusted, its play bar shows only while the pointer is on the picture. " +
+      `${quoted(t("canvas.miniTool.panel.reset"))} at the bottom of the panel, by the cost, puts every one back to zero, and holding ` +
+      `${quoted(t("canvas.miniTool.panel.compare"))} next to it shows the picture as it was until you let go; these two and the ` +
+      "upward-arrow button stay greyed out while they are all at zero. A video in HDR comes out of an adjust as an ordinary SDR " +
+      `one, the way the node plays it. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
       `${quoted(t("canvas.miniTool.image.erase.label"))} and ${quoted(t("canvas.miniTool.image.sketch.label"))} ` +
       "take the drawing straight on the node: drag " +
       `with the left button to draw. Their panel starts with a row of icons whose names show on hover: ` +

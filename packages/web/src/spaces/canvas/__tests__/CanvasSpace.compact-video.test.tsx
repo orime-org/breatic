@@ -46,7 +46,7 @@ vi.mock('@web/spaces/canvas/nodes/VideoNode', () => ({
     React.useEffect(() => {
       const send = (): void => {
         const element = document.createElement('video');
-        const binding = { sourceKey: JSON.stringify([data.content, HASH, page.shown]), sourceEpoch: 1, element, surface: element, container: document.createElement('div'), original: { width: 400, height: 200, duration: 4 }, getSeekEpoch: () => 0, getPresentedFrame: () => ({ sourceKey: JSON.stringify([data.content, HASH, page.shown]), sourceEpoch: 1, seekEpoch: 0, mediaTime: 2.62, surface: element }), seek: vi.fn(), play: async () => undefined, pause: () => undefined };
+        const binding = { sourceKey: JSON.stringify([data.content, HASH, page.shown]), sourceEpoch: 1, element, surface: element, container: document.createElement('div'), original: { width: 400, height: 200, duration: 4 }, getSeekEpoch: () => 0, getPresentedFrame: () => ({ sourceKey: JSON.stringify([data.content, HASH, page.shown]), sourceEpoch: 1, seekEpoch: 0, mediaTime: 2.62, surface: element }), seek: vi.fn(), play: async () => undefined, pause: () => undefined, onDrawn: () => () => undefined, repaint: () => false };
         notify?.(SOURCE, data.content, { binding, status: 'ready', error: null, sourceBinding: sourceResponse().sourceBinding });
       };
       send();

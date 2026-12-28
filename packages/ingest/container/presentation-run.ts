@@ -21,7 +21,8 @@ import { PRESENTATION_RUN_PATH, type PresentationProbeAnswer, type PresentationP
 import { classifyVideoAlpha } from '@ingest/video-alpha-classification.js';
 import { download } from '@ingest/container/mini-tool-run.js';
 import { PlanCommandExit, runPlanCommand, runPlanCommandWithStderr } from '@ingest/container/plan-command.js';
-import { packetProbeArgs, parsePackets, resolveVideoColorMatrix } from '@ingest/container/physical-video-probe.js';
+import { packetProbeArgs, parsePackets } from '@ingest/container/physical-video-probe.js';
+import { resolveVideoColorMatrix } from '@ingest/shown-picture.js';
 import { decodedDisplay, decodedSample } from '@ingest/container/decoded-display.js';
 import { PLAYBACK_GOP_SECONDS } from '@ingest/container/playback-command.js';
 
@@ -45,7 +46,7 @@ export interface PresentationVersionInput {
   ffmpegVersion: string;
   /** The sha256 of the playback command builder's source (`playback-command.ts`). */
   playbackBuilderSha256: string;
-  /** The sha256 of the edit command builder's source (`edit-command.ts`). */
+  /** The sha256 of the edit command builder's source (`edit-command.ts` and `transparent-picture.ts`). */
   editBuilderSha256: string;
   /** The frozen playback encode values. */
   playback: { crf: number; preset: string; playbackGopSeconds: number; carrier: Record<string, CanonicalJson> };
@@ -77,15 +78,17 @@ export async function presentationVersions(input: PresentationVersionInput): Pro
 }
 
 /**
- * A builder module's digest: the one the build embedded, or the module source's own when run from source.
+ * A builder's digest: the one the build embedded, or that of its modules' sources when run from source.
  * @param embedded - The embedded digest, if any.
- * @param module - The module file next to this one.
+ * @param modules - The module files, relative to this one, in the build's order.
  * @returns The lowercase sha256 hex.
  * @throws {Error} When the source cannot be read.
  */
-async function builderDigest(embedded: string | undefined, module: string): Promise<string> {
+async function builderDigest(embedded: string | undefined, ...modules: string[]): Promise<string> {
   if (embedded !== undefined) return embedded;
-  return createHash('sha256').update(await readFile(new URL(module, import.meta.url), 'utf8')).digest('hex');
+  const hash = createHash('sha256');
+  for (const module of modules) hash.update(await readFile(new URL(module, import.meta.url), 'utf8'));
+  return hash.digest('hex');
 }
 
 let ffmpegVersionText: Promise<string> | null = null;
@@ -294,7 +297,7 @@ async function plan(body: PresentationProbeRequest, input: string, directory: st
   const versions = await presentationVersions({
     ffmpegVersion: await ffmpegVersion(signal),
     playbackBuilderSha256: await builderDigest(typeof __PLAYBACK_BUILDER_SHA256__ === 'string' ? __PLAYBACK_BUILDER_SHA256__ : undefined, './playback-command.ts'),
-    editBuilderSha256: await builderDigest(typeof __EDIT_BUILDER_SHA256__ === 'string' ? __EDIT_BUILDER_SHA256__ : undefined, './edit-command.ts'),
+    editBuilderSha256: await builderDigest(typeof __EDIT_BUILDER_SHA256__ === 'string' ? __EDIT_BUILDER_SHA256__ : undefined, './edit-command.ts', '../src/transparent-picture.ts'),
     playback: { crf: body.limits.crf, preset: body.limits.preset, playbackGopSeconds: PLAYBACK_GOP_SECONDS, carrier: body.encoding.carrier },
     edit: body.encoding.edit, editTier,
   });
