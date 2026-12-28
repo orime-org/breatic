@@ -378,7 +378,8 @@ export function movedWords(doc: Y.Doc, step: UndoStep, rewritten: readonly Rewri
       if (words !== null) moved.push({ ...words.moved, look: JSON.stringify(looks.slice(words.start, end)) });
       words = null;
     };
-    for (const [index, id] of lettersOf(to, (item) => !item.deleted).entries()) {
+    const letters = lettersOf(to, (item) => !item.deleted);
+    for (const [index, id] of letters.entries()) {
       const was = source(id);
       const item = was && Y.getItem(doc.store, was);
       const from = item instanceof Y.Item && took(item) ? blockAround(item) : null;
@@ -387,7 +388,10 @@ export function movedWords(doc: Y.Doc, step: UndoStep, rewritten: readonly Rewri
       if (words === null) {
         let home: Y.Item | null = from.deleted ? null : (item!.parent as Y.AbstractType<unknown>)._item;
         while (home !== null && took(home)) home = (home.parent as Y.AbstractType<unknown>)._item;
-        words = { from, start: index, moved: { from: from.id, home: home && home.id, to: to.id, letters: [], look: '' } };
+        // What the step wrote right ahead of them, such as a formula, goes with them: words typed in between would else end up behind them.
+        let start = index;
+        while (start > 0 && Y.isDeleted(step.insertions, letters[start - 1]!) && source(letters[start - 1]!) === null) start -= 1;
+        words = { from, start, moved: { from: from.id, home: home && home.id, to: to.id, letters: letters.slice(start, index).map((one) => ({ id: one, length: 1 })), look: '' } };
       }
       const last = words.moved.letters.at(-1);
       if (last && Y.compareIDs(behind(last.id, last.length), id)) last.length += 1;

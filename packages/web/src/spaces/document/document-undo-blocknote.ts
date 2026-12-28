@@ -125,8 +125,8 @@ interface LeftBody {
 
 /** Where a drag took what it put down. */
 interface Dragged {
-  /** The blocks, cells and tables it lay in that are still there. */
-  from: Y.ID[];
+  /** Each place it lay in, by what marks it: gone once all of that is. */
+  from: Y.ID[][];
   /** What taking it away wrote there, such as the empty paragraph of a cell: no part of what the drag put down. */
   wrote: UndoStep['insertions'];
 }
@@ -153,19 +153,27 @@ function nodeNameOf(item: Y.Item): string | undefined {
 }
 
 /**
- * The blocks, cells and tables a step took something out of that are still there.
+ * Where a step took something from: the innermost thing around it that is
+ * still there, and for words also the letters on both sides of them.
  * @param doc - The document, as the step left it.
  * @param step - The step.
- * @returns Them.
+ * @returns Each place, by what marks it: it is gone once all of that is.
  */
-function takenFrom(doc: Y.Doc, step: UndoStep): Y.ID[] {
+function takenFrom(doc: Y.Doc, step: UndoStep): Y.ID[][] {
   const found = new Set<Y.Item>();
+  const beside: Y.ID[][] = [];
   for (const item of itemsIn(doc, step.deletions)) {
     let around = parentOf(item);
-    while (around !== null && (around.deleted || boxOf(around) === null)) around = parentOf(around);
+    if (around !== null && !around.deleted && (around.content as Partial<Y.ContentType>).type instanceof Y.XmlText) {
+      let { left, right } = item;
+      while (left !== null && (left.deleted || !left.countable)) left = left.left;
+      while (right !== null && (right.deleted || !right.countable)) right = right.right;
+      if (left !== null || right !== null) beside.push([...(left ? [left.lastId] : []), ...(right ? [right.id] : [])]);
+    }
+    while (around !== null && around.deleted) around = parentOf(around);
     if (around !== null) found.add(around);
   }
-  return [...found].map(({ id }) => id);
+  return [...[...found].map(({ id }) => [id]), ...beside];
 }
 
 /** The dispatch now reaching Yjs. */
@@ -221,7 +229,9 @@ class BodyUndoManager extends KeepingUndoManager {
       const before = ((this.currStackItem ?? stackItem).meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
       // A drag first takes away, and then puts down.
       const wrote = before.dragged?.wrote ?? (this.currStackItem === null && writing?.dispatch?.drags === true ? stackItem.insertions : null);
-      const there = new Set(wrote === null ? [] : itemsIn(this.doc, wrote).map((item) => itemNow(this.doc, item)));
+      // A block it wrote anew by the id it had moved along, as one under a line that joined another does.
+      const moved = new Set(wrote === null ? [] : itemsIn(this.doc, stackItem.deletions).flatMap((item) => boxIdOf(item) ?? []));
+      const there = new Set(wrote === null ? [] : itemsIn(this.doc, wrote).filter((item) => !moved.has(boxIdOf(item) ?? '')).map((item) => itemNow(this.doc, item)));
       const boxes = itemsIn(this.doc, stackItem.insertions).flatMap((item) => {
         if (item.deleted || there.has(item)) return [];
         const [made, holding] = [boxOf(item), boxHolding(item)];
@@ -282,7 +292,7 @@ class BodyUndoManager extends KeepingUndoManager {
   protected override stays(step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
     const { doc } = this;
     const left = (step.meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
-    if (left.dragged !== null && (left.dragged.from.some((id) => itemNow(doc, Y.getItem(doc.store, id)) === null) || left.boxes.some((box) => changedBox(doc, box, made) !== null) || left.words.some((words) => changedWords(doc, words)))) {
+    if (left.dragged !== null && (left.dragged.from.some((place) => place.every((id) => itemNow(doc, Y.getItem(doc.store, id)) === null)) || left.boxes.some((box) => changedBox(doc, box, made) !== null) || left.words.some((words) => changedWords(doc, words)))) {
       return { kept: new Set(made), back: () => false };
     }
     const live = blocksOf(doc);

@@ -777,6 +777,18 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     return [outline(editor), ...formulas].join(' ');
   };
   const family = tree('paragraph', 'Zz Bbbb zz', ['Cccc zz', 'zz Dddd'], 'mid', 'pppp', 'zz.');
+  const parent = tree('paragraph', 'Zz Aaaa', ['Bbbb zz', 'Cccc'], 'mid', 'zz.');
+  const parentOfEmpty = tree('paragraph', 'Zz Aaaa', ['Bbbb zz', ''], 'mid', 'zz.');
+  const dragLines = drag('Aaaa', 'Bbbb', 'zz.');
+  const half = lineOf('Zz Aaaa Bbbb Cccc zz');
+  const dragWord = drag('Cccc', 'Cccc', 'zz.');
+  const addUnder = (words: string): Act => (editor) => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, words))))(editor);
+    editor.insertBlocks([{ type: 'paragraph', content: 'PEER' }] as never, (editor.getTextCursorPosition().block as { id: string }).id, 'after');
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, 'PEER'))))(editor);
+    editor.nestBlock();
+  };
+  const typeInEmptyLine: Act = dispatch((tr) => { let at = 0; tr.doc.descendants((node, pos) => { if (at === 0 && node.type.name === 'paragraph' && node.childCount === 0) at = pos + 1; }); tr.insertText('PEER', at); });
 
   it.each<[string, Act, Act, Act]>([
     ['typed in one of two paragraphs dragged out of a cell', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), typeAt('aaa', 'X')],
@@ -797,6 +809,15 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['deleted the one a word came from, and typed in the word', read, theWord, (editor) => { remove(0)(editor); typeAt('the', 'X')(editor); }],
     ['deleted the one a word went to', read, theWord, remove(2)],
     ['deleted the table words came from', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), remove(0)],
+    ['typed behind the words of a block that moved along', parent, dragLines, dispatch((tr) => tr.insertText('X', placeOf(tr.doc, 'Cccc') + 4))],
+    ['typed ahead of them', parent, dragLines, typeAt('Cccc', 'X')],
+    ['added a block under one that moved along', parent, dragLines, addUnder('Cccc')],
+    ['typed in an empty block that moved along', parentOfEmpty, dragLines, typeInEmptyLine],
+    ['made a heading of the paragraph a word came from', half, dragWord, retypeAt('Aaaa')],
+    ['broke the line a word came from ahead of a line break', lineOf('Zz Aaaa\nBbbb Cccc zz'), dragWord, press('Enter', 'aaa')],
+    ['broke it ahead of a formula', lineOf('Zz Aaaa ', math, ' Bbbb Cccc zz'), dragWord, press('Enter', 'aaa')],
+    ['broke the line a word came from', half, dragWord, press('Enter', 'aaa')],
+    ['put a formula in the line a word came from', half, dragWord, dispatch((tr) => { tr.insert(placeOf(tr.doc, 'aaa'), tr.doc.type.schema.nodes['math']!.create()); })],
   ])('leaves a drag whole, both ways, where somebody else %s, and takes back what was done before it', (_what, start, mine, theirs) => {
     const { me, peer, manager } = two();
     start(me);
@@ -857,7 +878,40 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
   });
 
   const putInLine = (name: string): Act => dispatch((tr) => { const at = placeOf(tr.doc, 'Bbbb'); tr.insert(at, tr.doc.type.schema.nodes[name]!.create()); });
-  const half = lineOf('Zz Aaaa Bbbb Cccc zz');
+
+  it.each<[string, Act, string]>([
+    ['took out the word beside the place it came from', takeOut('Bbbb '), 'Zz Aaaa Cccc zz; mid; zz.'],
+    ['typed beside it', typeAt('Bbbb', 'X'), 'Zz Aaaa XBbbb Cccc zz; mid; zz.'],
+  ])('takes a word dragged away back where somebody else %s', (_what, theirs, back) => {
+    const { me, peer, manager } = two();
+    half(me);
+    manager.clear();
+    dragWord(me);
+    theirs(peer);
+    const moved = outline(me);
+    for (const [go, now] of [['undo', back], ['redo', moved], ['undo', back]] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(now);
+      expect(outline(peer)).toBe(now);
+    }
+  });
+
+  it.each<[string, Act, string]>([
+    ['a formula', putInLine('math'), 'Zz Aaaa XBbbb Cccc zz; mid; zz.'],
+    ['a line break', putInLine('hardBreak'), 'Zz Aaaa \nXBbbb Cccc zz; mid; zz.'],
+    ['a formula and words behind it', (editor) => { putInLine('math')(editor); dispatch((tr) => tr.insertText('so ', placeOf(tr.doc, 'Bbbb')))(editor); }, 'Zz Aaaa so XBbbb Cccc zz; mid; zz.'],
+  ])('leaves the line where the user put %s once somebody else typed right behind it', (_what, mine, left) => {
+    const { me, peer, manager } = two();
+    half(me);
+    manager.clear();
+    mine(me);
+    typeAt('Bbbb', 'X')(peer);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(left);
+      expect(outline(peer)).toBe(left);
+    }
+  });
 
   it.each<[string, string, Act | null, string]>([
     ['a formula', 'math', null, 'Zz Aaaa BXbbb Cccc zz; mid; zz.'],
