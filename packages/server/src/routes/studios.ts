@@ -25,7 +25,7 @@ import { frontendOriginFor, validate, logger, NotFoundError, ValidationError } f
 import { z } from "zod";
 import { getActiveLocale, SPEND_LIMIT_MAX_CREDITS, t } from "@breatic/shared";
 import { createTeamStudioSchema, emailSchema, updateStudioSchema } from "@breatic/shared";
-import { creditPageQuerySchema, projectListQuerySchema } from "@server/routes/schemas.js";
+import { projectListQuerySchema, studioCreditsQuerySchema, usageQuerySchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import { requireStudioRole } from "@server/middleware/studio-role.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
@@ -41,6 +41,7 @@ import * as studioMemberService from "@server/modules/studio/studioMember.servic
 import * as studioAvatarService from "@server/modules/studio/studioAvatar.service.js";
 import * as studioTransferService from "@server/modules/studio/studioTransfer.service.js";
 import * as studioInviteService from "@server/modules/studio/studioInvite.service.js";
+import * as usageService from "@server/modules/usage/usage.service.js";
 import * as spendLimitService from "@server/modules/studio/spend-limit.service.js";
 
 /** Invite body — recipient mailbox and granted role (never admin). */
@@ -536,19 +537,44 @@ studio.delete(
 studio.get(
   "/:slug/credits",
   requireStudioRole("admin"),
-  validate("query", creditPageQuerySchema),
+  validate("query", studioCreditsQuerySchema),
   async (c) => {
     const slug = c.req.param("slug");
     const target = await studioService.getStudioBySlug(slug);
     if (!target) throw new NotFoundError(t("server.error.not_found"));
-    const { limit, cursor } = c.req.valid("query");
+    const { limit, cursor, project_id: projectId, actor_id: actorUserId, time_zone: timeZone } = c.req.valid("query");
     const data = await creditViewService.getStudioCredits(
       target.id,
       limit,
       cursor,
+      { projectId, actorUserId },
+      timeZone,
     );
     return c.json({ data });
   },
 );
+
+/**
+ * `GET /api/v1/studio/:slug/credits/filters` — the Projects and people its ledger can be narrowed to.
+ * @returns `200` with `{ data: LedgerFiltersView }`; `403` and `401` as the credits themselves
+ */
+studio.get("/:slug/credits/filters", requireStudioRole("admin"), async (c) => {
+  const target = await studioService.getStudioBySlug(c.req.param("slug"));
+  if (!target) throw new NotFoundError(t("server.error.not_found"));
+  return c.json({ data: await usageService.getLedgerFilters(target.id) });
+});
+
+/**
+ * `GET /api/v1/studio/:slug/usage` — what this studio stored and consumed, in
+ * all, per Project and per person. The admin's alone, like its credits.
+ * @returns `200` with `{ data: StudioUsageView }`; `403` for anyone who is not
+ *   this studio's admin, `401` when signed out, `422` for a range not offered
+ */
+studio.get("/:slug/usage", requireStudioRole("admin"), validate("query", usageQuerySchema), async (c) => {
+  const target = await studioService.getStudioBySlug(c.req.param("slug"));
+  if (!target) throw new NotFoundError(t("server.error.not_found"));
+  const { range, time_zone: timeZone } = c.req.valid("query");
+  return c.json({ data: await usageService.getStudioUsage(target.id, range, timeZone) });
+});
 
 export { studios as studiosRoute, studio as studioRoute };

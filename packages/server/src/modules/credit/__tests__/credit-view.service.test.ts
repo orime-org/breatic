@@ -20,9 +20,12 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 vi.mock("@breatic/domain", () => ({
+  activityOf: () => null,
+  modelDisplayName: () => null,
+  taskRepo: { listMiniToolTaskTypes: vi.fn(async () => new Map()) },
   assetService: { resolveOwnerStudioId: vi.fn() },
   creditSourceRepo: { readReceiptDetails: vi.fn(async () => new Map()) },
-  creditLotRepo: { listLedgerByStudio },
+  creditLotRepo: { listLedgerByStudio, sumConsumed: vi.fn(async () => []) },
   creditLotService: { readStudioCredits },
 }));
 
@@ -85,7 +88,7 @@ describe("GET a studio's credits", () => {
     await getStudioCredits("s-1", undefined, undefined);
 
     // One row over the page size is what tells a full page from a last one.
-    expect(readStudioCredits).toHaveBeenCalledWith("s-1", 21);
+    expect(readStudioCredits).toHaveBeenCalledWith("s-1", 21, {});
     expect(listLedgerByStudio).not.toHaveBeenCalled();
   });
 
@@ -102,7 +105,7 @@ describe("GET a studio's credits", () => {
     expect(listLedgerByStudio).toHaveBeenCalledWith("s-1", 21, {
       createdAt: "2026-08-22 10:00:00.123456+00",
       id: "0b8f8a52-9f1c-4f6e-9a52-1c2d3e4f5a6b",
-    });
+    }, { filter: {} });
   });
 
   it("carries the ledger page and its next cursor back out", async () => {

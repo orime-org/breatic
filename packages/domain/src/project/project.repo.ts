@@ -361,6 +361,31 @@ export async function getProjectById(
   return rows[0] ? toEntity(rows[0]) : null;
 }
 
+/** One project as the usage views name it. */
+export interface NamedProject {
+  id: string;
+  name: string;
+  slug: string;
+  archived: boolean;
+  deleted: boolean;
+}
+
+/**
+ * Every project a studio has or had, live ones first, then by name.
+ * @param studioId - The studio.
+ * @returns The projects, archived and deleted ones included and marked.
+ */
+export async function listNamesInStudio(studioId: string): Promise<NamedProject[]> {
+  return db
+    .select({
+      id: projects.id, name: projects.name, slug: projects.slug,
+      archived: sql<boolean>`${projects.archivedAt} IS NOT NULL`, deleted: sql<boolean>`${projects.deletedAt} IS NOT NULL`,
+    })
+    .from(projects)
+    .where(eq(projects.studioId, studioId))
+    .orderBy(sql`${projects.archivedAt} IS NOT NULL`, projects.name, projects.id);
+}
+
 /**
  * Which of some Projects in a Studio are no longer being copied (inner#1706): live ones that were never a copy, or
  * whose copy collab has recorded as completed. An id outside the Studio, or of a deleted Project, is left out.
@@ -382,7 +407,7 @@ export async function listCopiedInStudio(studioId: string, ids: readonly string[
 /** A studio's project as listed, before the caller's card permissions are added. */
 export type StudioProjectRow = Omit<
   ProjectSummary,
-  "canManageMeta" | "canDuplicate" | "canArchive" | "canRestore" | "canLeave"
+  "canManageMeta" | "canDuplicate" | "canArchive" | "canRestore" | "canLeave" | "canViewUsage"
 >;
 
 /** What one page of a studio's projects list is asked for with. */

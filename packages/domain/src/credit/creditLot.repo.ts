@@ -1454,6 +1454,21 @@ export interface PayerLedgerRow {
   amount: string;
 }
 
+/** What the rows of one ledger line share: a charge's reference, or the row's own id when it has none. */
+const LEDGER_LINE_KEY = sql<string>`COALESCE(${creditLedger.referenceId}, ${creditLedger.id}::text)`;
+
+/**
+ * The rows past the last line of the page before. The first condition says
+ * nothing the second does not; it is the one an index on `created_at` can use.
+ * @param cursor - That line, or null for the first page.
+ * @returns The condition, or undefined for the first page.
+ */
+function afterLedgerCursor(cursor: ActivityCursor | null): SQL | undefined {
+  if (cursor === null) return undefined;
+  return sql`${creditLedger.createdAt} <= ${cursor.createdAt}::timestamptz
+    AND (${creditLedger.createdAt}, ${LEDGER_LINE_KEY}) < (${cursor.createdAt}::timestamptz, ${cursor.id})`;
+}
+
 /**
  * One account's ledger, newest first, one keyset page at a time.
  *
@@ -1475,18 +1490,11 @@ export async function listLedgerByPayer(
   // table), the same place the activity feed reads an actor's name from.
   const actorStudio = alias(studios, "actor_studio");
   const spendingStudio = alias(studios, "spending_studio");
-  // Same three expressions `listLedgerByStudio` groups on, and for the same
-  // reason: uuid has no min/max aggregate before PostgreSQL 18 and this
-  // repository runs 16, and a keyset comparison against a differently-computed
-  // id skips or repeats rows.
-  const groupId = sql<string>`(ARRAY_AGG(${creditLedger.id} ORDER BY ${creditLedger.id}))[1]`;
-  const groupAt = sql<Date>`MAX(${creditLedger.createdAt})`;
-  const groupCursorAt = sql<string>`MAX(${creditLedger.createdAt})::text`;
   const rows = await db
     .select({
-      id: groupId,
-      createdAt: groupAt,
-      cursorAt: groupCursorAt,
+      id: LEDGER_LINE_KEY,
+      createdAt: creditLedger.createdAt,
+      cursorAt: sql<string>`${creditLedger.createdAt}::text`,
       actorUserId: sql<string | null>`MAX(${creditLedger.actorUserId}::text)`,
       actorName: sql<string | null>`MAX(${actorStudio.name})`,
       studioId: sql<string | null>`MAX(${creditLedger.studioId}::text)`,
@@ -1541,33 +1549,30 @@ export async function listLedgerByPayer(
           administeredByUser(payerUserId),
         ),
         studioId ? eq(creditLedger.studioId, studioId) : undefined,
+        afterLedgerCursor(cursor),
       ),
     )
     // One generation writes a row per lot it drew on, all in the same instant.
     // Grouping in SQL rather than after paging is what keeps a page boundary
     // from landing inside a generation and showing it twice, each time with a
     // fragment of its total.
-    .groupBy(sql`COALESCE(${creditLedger.referenceId}, ${creditLedger.id}::text)`)
-    .having(
-      cursor
-        ? sql`(${groupAt}, ${groupId}) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
-        : sql`TRUE`,
-    )
-    .orderBy(sql`${groupAt} DESC`, sql`${groupId} DESC`)
+    .groupBy(creditLedger.createdAt, LEDGER_LINE_KEY)
+    .orderBy(desc(creditLedger.createdAt), desc(LEDGER_LINE_KEY))
     .limit(limit);
-  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
+  return rows;
+}
+
+/** What a studio's ledger can be narrowed to. */
+export interface StudioLedgerFilter {
+  projectId?: string;
+  actorUserId?: string;
 }
 
 /** One line of a studio's ledger: everything one event moved. */
 export interface StudioLedgerRow {
-  /**
-   * The lowest ledger id in this group. A uuid, which the read side's cursor
-   * check requires — a grouping key can be an idempotency string like
-   * `texttool:abc`, and a cursor carrying that would be rejected on the way
-   * back in and silently start the list over.
-   */
+  /** What its rows share: the charge's reference, or the row's own id when it has none. Also the cursor's tie-break. */
   id: string;
-  /** The latest timestamp in the group, which is what the page is ordered by. */
+  /** When its rows were written, all in one transaction; the page is ordered by it. */
   createdAt: Date;
   /** The same instant at the precision the column stores, for the cursor. */
   cursorAt: string;
@@ -1575,10 +1580,13 @@ export interface StudioLedgerRow {
   kind: "generation" | "debt_repayment";
   actorUserId: string | null;
   actorName: string | null;
+  actorAvatarUrl: string | null;
   projectId: string | null;
   projectName: string | null;
   model: string | null;
   provider: string | null;
+  /** The text the charge was written with; `activityOf` reads it. */
+  description: string | null;
   /** What left the pool: spends and repayments that drew on a lot. */
   charged: string;
   /** What the generation used, whether or not a lot covered it. */
@@ -1595,9 +1603,9 @@ export interface StudioLedgerRow {
  * a page boundary lands inside a generation and shows it twice with a
  * fragment of its total each time.
  *
- * `COALESCE(reference_id, id::text)` is the grouping key. A generation shares
- * one reference id across its rows; a repayment has none, and each such row
- * stands alone.
+ * `(created_at, LEDGER_LINE_KEY)` is what lines are grouped and paged by: the
+ * cursor trims the rows before they are grouped, so a late page reads as few
+ * of them as the first (inner#1047).
  *
  * The three amounts come from disjoint filters because no single sum answers
  * all three: a generation nothing could cover writes a `spend` row with a
@@ -1615,32 +1623,30 @@ export interface StudioLedgerRow {
  * @param studioId - The studio whose ledger to read.
  * @param limit - How many lines to return.
  * @param cursor - The `(created_at, id)` of the previous page's last line.
- * @param tx - Optional transaction, so a page can share one snapshot.
+ * @param options - What narrows the read.
+ * @param options.filter - Only one project's lines, one person's, or both.
+ * @param options.tx - Optional transaction, so a page can share one snapshot.
  * @returns The page, newest first.
  */
 export async function listLedgerByStudio(
   studioId: string,
   limit: number,
   cursor: ActivityCursor | null,
-  tx?: DbTx,
+  options: { filter?: StudioLedgerFilter; tx?: DbTx } = {},
 ): Promise<StudioLedgerRow[]> {
-  // `ARRAY_AGG(...)[1]` rather than `min()`: uuid has no min/max aggregate
-  // before PostgreSQL 18 and this repository runs 16, where the query fails
-  // outright. The ORDER BY below uses the same expression, because a keyset
-  // comparison against a differently-computed id skips or repeats rows.
-  const groupId = sql<string>`(ARRAY_AGG(${creditLedger.id} ORDER BY ${creditLedger.id}))[1]`;
-  const groupAt = sql<Date>`MAX(${creditLedger.createdAt})`;
-  const groupCursorAt = sql<string>`MAX(${creditLedger.createdAt})::text`;
+  const { filter = {}, tx } = options;
   const rows = await (tx ?? db)
     .select({
-      id: groupId,
-      createdAt: groupAt,
-      cursorAt: groupCursorAt,
+      id: LEDGER_LINE_KEY,
+      createdAt: creditLedger.createdAt,
+      cursorAt: sql<string>`${creditLedger.createdAt}::text`,
       kind: sql<"generation" | "debt_repayment">`CASE
         WHEN BOOL_AND(${creditLedger.entryType} = 'debt_repayment')
         THEN 'debt_repayment' ELSE 'generation' END`,
       actorUserId: sql<string | null>`MAX(${creditLedger.actorUserId}::text)`,
       actorName: sql<string | null>`MAX(${studios.name})`,
+      actorAvatarUrl: sql<string | null>`MAX(${studios.avatarUrl})`,
+      description: sql<string | null>`MAX(${creditLedger.description})`,
       projectId: sql<string | null>`MAX(${creditLedger.projectId}::text)`,
       projectName: sql<string | null>`MAX(${projects.name})`,
       model: sql<string | null>`MAX(${creditLedger.model})`,
@@ -1663,19 +1669,77 @@ export async function listLedgerByStudio(
       ),
     )
     .leftJoin(projects, eq(projects.id, creditLedger.projectId))
-    .where(and(eq(creditLedger.studioId, studioId), ne(creditLedger.entryType, "rounding_adjustment")))
-    .groupBy(sql`COALESCE(${creditLedger.referenceId}, ${creditLedger.id}::text)`)
-    .having(
-      cursor
-        ? sql`(${groupAt}, ${groupId}) < (${cursor.createdAt}::timestamptz, ${cursor.id}::uuid)`
-        : sql`TRUE`,
-    )
-    .orderBy(sql`${groupAt} DESC`, sql`${groupId} DESC`)
+    .where(and(
+      eq(creditLedger.studioId, studioId),
+      ne(creditLedger.entryType, "rounding_adjustment"),
+      filter.projectId === undefined ? undefined : eq(creditLedger.projectId, filter.projectId),
+      filter.actorUserId === undefined ? undefined : eq(creditLedger.actorUserId, filter.actorUserId),
+      afterLedgerCursor(cursor),
+    ))
+    .groupBy(creditLedger.createdAt, LEDGER_LINE_KEY)
+    .orderBy(desc(creditLedger.createdAt), desc(LEDGER_LINE_KEY))
     .limit(limit);
-  return rows.map((row) => ({
-    ...row,
-    createdAt: new Date(row.createdAt),
-  }));
+  return rows;
+}
+
+/** The entries a run's consumption is made of: what a lot or nobody paid for, and what the studio owes for it. */
+const CONSUMING_ENTRY_TYPES = ["spend", "debt_incurred"] as const;
+
+/** The user's own calendar days a sum covers, as `YYYY-MM-DD`, both ends included; a null start is no start. */
+export interface UsageWindow {
+  from: string | null;
+  until: string;
+  /** A zone both `Intl` and PostgreSQL know, since it decides which day a run fell on. */
+  timeZone: string;
+}
+
+/**
+ * What a studio or a project consumed over a window, split one way. Every
+ * split reads the same rows, so the parts of any two add up to the same total.
+ * @param scope - A studio's id or a project's.
+ * @param scope.studioId - The studio, when it is one's.
+ * @param scope.projectId - The project, when it is one's.
+ * @param window - The days.
+ * @param by - What to split by: the calendar day, the month's first day, the project or the person.
+ * @returns One positive amount per part that consumed anything; a null key is a run with no project or no person.
+ */
+export async function sumConsumed(
+  scope: { studioId: string } | { projectId: string }, window: UsageWindow, by: "day" | "month" | "project" | "actor",
+): Promise<{ key: string | null; consumed: string }[]> {
+  const local = sql`(${creditLedger.createdAt} AT TIME ZONE ${window.timeZone})`;
+  const key = {
+    day: sql<string | null>`${local}::date::text`,
+    month: sql<string | null>`date_trunc('month', ${local})::date::text`,
+    project: sql<string | null>`${creditLedger.projectId}::text`,
+    actor: sql<string | null>`${creditLedger.actorUserId}::text`,
+  }[by];
+  return db
+    .select({ key, consumed: sql<string>`(-SUM(${creditLedger.amount}))::text` })
+    .from(creditLedger)
+    .where(and(
+      "studioId" in scope ? eq(creditLedger.studioId, scope.studioId) : eq(creditLedger.projectId, scope.projectId),
+      inArray(creditLedger.entryType, CONSUMING_ENTRY_TYPES),
+      sql`${local}::date <= ${window.until}::date`,
+      window.from === null ? undefined : sql`${local}::date >= ${window.from}::date`,
+      // The index holds instants, not the user's days: two days early covers every zone.
+      window.from === null ? undefined : sql`${creditLedger.createdAt} >= ${window.from}::date - 2`,
+    ))
+    // By position: the zone is bound again wherever the expression is repeated, which PostgreSQL reads as another one.
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+}
+
+/**
+ * Everyone whose runs a studio's ledger holds.
+ * @param studioId - The studio.
+ * @returns Their ids.
+ */
+export async function listLedgerActors(studioId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ userId: creditLedger.actorUserId })
+    .from(creditLedger)
+    .where(and(eq(creditLedger.studioId, studioId), ne(creditLedger.entryType, "rounding_adjustment"), isNotNull(creditLedger.actorUserId)));
+  return rows.flatMap((row) => row.userId ?? []);
 }
 
 /**

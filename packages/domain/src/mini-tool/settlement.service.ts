@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { db, env } from "@breatic/core";
+import { CHARGE_DESCRIPTIONS } from "@domain/credit/charge-activity.js";
 import { toChargeCredits } from "@domain/credit/credit-math.js";
 import * as creditHoldRepo from "@domain/credit/creditHold.repo.js";
 import { requestCharge, settleCharge, type ChargeOutcome } from "@domain/credit/creditLot.service.js";
@@ -54,7 +55,7 @@ export async function settleMiniToolCharge(taskId: string): Promise<MiniToolChar
     if (credits > 0) {
       requestId = await requestCharge({
         kind: "task", projectId: task.projectId, actorUserId: task.userId, amount: credits,
-        referenceId: taskId, releaseHold: taskId, description: "Video mini-tool",
+        referenceId: taskId, releaseHold: taskId, description: CHARGE_DESCRIPTIONS.videoMiniTool,
         model: task.model ?? undefined,
         provider: chargeProvider(consumptions, env.CLOUD_PROVIDER),
       }, tx);

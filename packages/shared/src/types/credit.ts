@@ -304,6 +304,8 @@ export interface CreditLedgerView {
   /** Where it was spent, by name. */
   projectName: string | null;
   model: string | null;
+  /** The model's name, or null when it has none here; `model` is its id. */
+  modelName: string | null;
   provider: string | null;
   /**
    * What this run came to, as a negative exact amount.
@@ -316,6 +318,16 @@ export interface CreditLedgerView {
   createdAt: string;
 }
 
+/** What a line of the ledger says was done (inner#1680). */
+export const CREDIT_ACTIVITIES = [
+  "agent_chat", "memory", "text_tool", "prompt_rewrite", "understand", "motion",
+  "image_generation", "video_generation", "audio_generation", "three_d_generation",
+  "image_tool", "video_tool", "audio_tool",
+] as const;
+
+/** One of {@link CREDIT_ACTIVITIES}. */
+export type CreditActivity = (typeof CREDIT_ACTIVITIES)[number];
+
 /** One line of a studio's ledger: everything one event moved. */
 export interface StudioLedgerView {
   id: string;
@@ -324,6 +336,11 @@ export interface StudioLedgerView {
   /** Who ran it, which in a team is often not who paid. */
   actorUserId: string | null;
   actorName: string | null;
+  actorAvatarUrl: string | null;
+  /** What was done, or null when the line does not say. */
+  activity: CreditActivity | null;
+  /** The model's name, or null when none ran or it has no name here; `model` is its id. */
+  modelName: string | null;
   projectId: string | null;
   /** Where it ran, by name. */
   projectName: string | null;
@@ -350,6 +367,10 @@ export interface ProjectCreditsView {
 
 /** What one studio holds and has spent, for its credits tab. */
 export interface StudioCreditsView {
+  /** Whether this deployment charges credits. First page only. */
+  charging?: boolean;
+  /** What was used in the last 30 days, today included, as a positive number. First page only. */
+  consumedLast30Days?: CreditDecimal;
   /**
    * What this studio can spend right now, below zero when it owes. Present on
    * the first page only — it does not change between pages.
@@ -451,15 +472,17 @@ export const studioLotViewSchema = z.object({ id, sourceKind: z.enum(CREDIT_SOUR
 export const creditLedgerViewSchema = z.object({
   id, kind: z.enum(["generation", "debt_repayment", "unbilled"]), actorUserId: id.nullable(), actorName: nullableText,
   studioId: id.nullable(), studioName: nullableText, projectId: id.nullable(), projectName: nullableText,
-  model: nullableText, provider: nullableText, amount: creditDecimalSchema, createdAt: z.string(),
+  model: nullableText, modelName: nullableText, provider: nullableText, amount: creditDecimalSchema, createdAt: z.string(),
 });
 export const studioLedgerViewSchema = z.object({
   id, kind: z.enum(["generation", "debt_repayment"]), actorUserId: id.nullable(), actorName: nullableText,
+  actorAvatarUrl: nullableText, activity: z.enum(CREDIT_ACTIVITIES).nullable(), modelName: nullableText,
   projectId: id.nullable(), projectName: nullableText, model: nullableText, provider: nullableText,
   charged: creditDecimalSchema, consumed: creditDecimalSchema, owed: creditDecimalSchema, createdAt: z.string(),
 });
 export const projectCreditsViewSchema = z.object({ spendable: creditDecimalSchema, held: amount, available: creditDecimalSchema });
 export const studioCreditsViewSchema = z.object({
+  charging: z.boolean().optional(), consumedLast30Days: amount.optional(),
   spendable: creditDecimalSchema.optional(), debt: amount.optional(), held: amount.optional(), available: creditDecimalSchema.optional(),
   lots: z.array(studioLotViewSchema).optional(), ledger: z.object({ items: z.array(studioLedgerViewSchema), nextCursor: nullableText }),
 });

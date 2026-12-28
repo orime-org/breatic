@@ -10,7 +10,7 @@
 
 import type { Job } from "bullmq";
 import { db, getWorkerConfig, logger } from "@breatic/core";
-import { TIMELINE_QUEUE, creditLotService, runningSlotService, sumCreditsByOperationKeys, timelineOperationKey, toChargeCredits, timelineExecutionRepo, type TimelineExecutionJobData } from "@breatic/domain";
+import { CHARGE_DESCRIPTIONS, TIMELINE_QUEUE, creditLotService, runningSlotService, sumCreditsByOperationKeys, timelineOperationKey, toChargeCredits, timelineExecutionRepo, type TimelineExecutionJobData } from "@breatic/domain";
 import type { CompletionWaiter, TimelineExecution } from "@breatic/shared";
 import { WebAnimationJobError } from "@breatic/shared/web-animation-job";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
@@ -191,7 +191,7 @@ export async function chargeExecution(row: TimelineExecution, charge: { model: s
         actorUserId: row.actorUserId,
         projectId: row.projectId,
         amount,
-        description: "timeline_web_animation",
+        description: CHARGE_DESCRIPTIONS.webAnimation,
         model: charge.model,
         provider: charge.provider,
       },

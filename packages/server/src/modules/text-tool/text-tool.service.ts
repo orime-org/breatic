@@ -29,7 +29,7 @@ import { ModelStopped, provider, streamTextRetry, type ResolvedKeys } from "@bre
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { highestScene, sectionContext, splitSections } from "@server/modules/text-tool/extract-sections.js";
 import { logger } from "@breatic/core";
-import { creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
+import { creditLotService, createUsageRecorder, textToolChargeDescription, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
 import type { UsageRecorder } from "@breatic/domain";
 
 /** SSE event yielded during text tool execution. */
@@ -169,7 +169,7 @@ export async function* executeTextTool(
     // No temperature: Gemini 3.8 deprecates the sampling parameters.
     const wants = { thinking: true, thinkingLevel: getTextToolsConfig().thinking_level, cache: false } as const;
     const prepared = provider().llm.prepare(model, wants, undefined, resolved.keys);
-    const watch = watchModelCalls(usage, { model, description: `Text tool: ${tool}`, keyId: resolved.keyId }, prepared.pendingCosts, provider().llm);
+    const watch = watchModelCalls(usage, { model, description: textToolChargeDescription(tool), keyId: resolved.keyId }, prepared.pendingCosts, provider().llm);
     calls = watch;
     const systemPrompt = getPromptForTool(tool);
 
@@ -503,7 +503,7 @@ async function chargeRecorded(
         amount: credits,
         model: modelString ?? undefined,
         provider: calls?.served(),
-        description: `Text tool: ${tool}`,
+        description: textToolChargeDescription(tool),
       },
     );
     return outcome?.charged ?? serializeCreditMicro(0n);
