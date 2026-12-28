@@ -1317,6 +1317,10 @@ models:
           formula: ""
           discount_rate: 100
   seedream-v5.5-text-to-image:
+    rejects:
+      - when: relaxed_moderation = true and aspect_ratio in ["1:2", "2:1", "1:3", "3:1", "4:5", "5:4", "9:21"]
+        reason: "Seedream 5.5 with relaxed moderation: aspect ratios 1:2, 2:1, 1:3, 3:1, 4:5, 5:4 and 9:21 are not offered"
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1392,6 +1396,13 @@ models:
           formula: '{"total_price": resolution = "2k" ? 35000 : base_price}'
           discount_rate: 100
   seedream-v5.5-edit:
+    rejects:
+      - when: relaxed_moderation = true and aspect_ratio in ["1:2", "2:1", "1:3", "3:1", "4:5", "5:4", "9:21"]
+        reason: "Seedream 5.5 with relaxed moderation: aspect ratios 1:2, 2:1, 1:3, 3:1, 4:5, 5:4 and 9:21 are not offered"
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
+      - when: relaxed_moderation = true and resolution = "3k" and aspect_ratio = "auto"
+        reason: "Seedream 5.5 with relaxed moderation at 3K: name an aspect ratio, as the picture's own is not kept"
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
     upstreams:
       - upstream: wavespeed
         weight: 1

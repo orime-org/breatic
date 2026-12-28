@@ -11,6 +11,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelCatalog, ModelEntry } from '@breatic/shared';
 
+import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { voicesApi } from '@web/data/api/voices';
 import { addNode, setNodeMode } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
@@ -116,6 +117,7 @@ describe('handing an audio node to the agent', () => {
 
 describe('handing a pick over', () => {
   beforeEach(() => {
+    vi.spyOn(byokApi, 'keyPlan').mockRejectedValue(new Error('down'));
     _resetForTests();
     addNode(PID, SID, {
       id: 'a1',
@@ -126,6 +128,37 @@ describe('handing a pick over', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  // Whose key pays decides whether a draft is one, so the panel and the Agent must read the same plan (inner#2496).
+  it.each([[true, { draft: false }], [false, { resolution: '480p' }]])('says what a draft runs as with the payer\'s own key on the model being %s', async (own, forced) => {
+    const drafting = {
+      ...SPEECH,
+      name: 'drafting',
+      modality: 'video',
+      mode: ['t2v'],
+      params: {
+        resolution: { description: '', default: '720p', values: ['480p', '1080p'], fill: 'panel' },
+        draft: { description: '', default: false, values: [true, false], fill: 'panel' },
+      },
+      availability: { upstreams: [], exclusive: 'orime' },
+      forces: [{ id: 'draft_480p', when: { flag_on: 'draft' }, set: { resolution: '480p' }, lock: true }],
+    };
+    vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ relaxedModeration: false, models: own ? { drafting: { upstream: 'wavespeed' } } : {} } as unknown as KeyPlan);
+    const attached = vi.spyOn(attach, 'attachToChat').mockResolvedValue();
+    const queryClient = client();
+    queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [drafting] });
+    addNode(PID, SID, {
+      id: 'v1',
+      type: 'video',
+      position: { x: 0, y: 0 },
+      data: { name: 'Shot', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] },
+    });
+    setNodeMode(PID, SID, 'v1', 't2v', 'drafting', { drafting: { resolution: '1080p', draft: true } });
+
+    await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v1']);
+    const entry = speechEntry(attached.mock.calls[0][1][0]);
+    expect(entry?.current).toMatchObject({ params: { resolution: '1080p', draft: true }, forced });
   });
 
   it('attaches the pick once the catalog is read', async () => {

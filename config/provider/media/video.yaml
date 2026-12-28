@@ -415,6 +415,15 @@ models:
       - when: get_duration(audios, min=1.8, max=1000000, total=1000000) > get_duration(audios)
         reason: "Seedance 2.5 Flash reference audios: Each file must be 1.8 to 30.2 seconds"
         source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video
+      - when: relaxed_moderation = true and get_duration(videos, min=2, max=30, total=30) != get_duration(videos)
+        reason: "Seedance 2.5 Flash with relaxed moderation: reference videos of 2 to 30 seconds each, 30 seconds in all"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
+      - when: relaxed_moderation = true and get_duration(audios, min=2, max=30, total=30) != get_duration(audios)
+        reason: "Seedance 2.5 Flash with relaxed moderation: reference audios of 2 to 30 seconds each, 30 seconds in all"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -562,6 +571,9 @@ models:
         limit: { field: audios, measure: seconds, max: 15 }
         reason: "Seedance 2.0 Fast reference audios: total length must not exceed 15 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1049,6 +1061,9 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1361,6 +1376,9 @@ models:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "Seedance 2.5 Flash duration: The duration of the generated video in seconds (4-30s)."
         source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/image-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1469,6 +1487,9 @@ models:
       - when: duration < 4 or duration > 15 or duration != $floor(duration)
         reason: "Seedance 2.0 Fast duration: The duration of the generated video in seconds (4-15s)."
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/image-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1556,6 +1577,12 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
+      - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
+        reason: "Kling 4.0 image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1589,6 +1616,9 @@ models:
       - when: duration < 3 or duration > 20 or duration != $floor(duration)
         reason: "Kling V4.0 Flash duration: The duration of the generated video in seconds (3-20)."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/image-to-video
+      - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
+        reason: "Kling 4.0 Flash image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0-flash/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1664,6 +1694,9 @@ models:
       - when: $count(images) + $count(videos) + $count(audios) > 15
         reason: "Kling V4.0 references: Combine up to 10 images, 5 videos and 3 audios (15 files at most) in one request."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1850,6 +1883,12 @@ models:
       - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
         reason: "MiniMax H3 audio_url (reference): per-clip duration [2, 15] s"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
+      - when: relaxed_moderation = true and $exists(audios) and $not($exists(images) or $exists(videos))
+        reason: "MiniMax H3 with relaxed moderation: reference audio needs a reference image or video"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
+      - when: relaxed_moderation = true and $count(images) + $count(videos) + $count(audios) > 12
+        reason: "MiniMax H3 with relaxed moderation: at most 12 reference files in all"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
     upstreams:
       - upstream: wavespeed
         weight: 1

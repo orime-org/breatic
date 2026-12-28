@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { RELAXED_MODERATION, type ModelCatalog, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 
 /**
@@ -213,5 +214,31 @@ describe('what a node would run right now', () => {
     expect(hdr?.forced).toEqual({ resolution: '4k', prime: true });
     expect(now({ resolution: '4k', prime: true })).not.toHaveProperty('forced');
     expect(now({})).not.toHaveProperty('forced');
+  });
+
+  // The panel turns a draft off where the run does not go to our gateway, before it applies the forced values.
+  it('says a draft runs as a finished clip where the payer\'s own key runs the model (inner#2496)', () => {
+    const drafting: ModelEntry = {
+      ...video('drafting', ['t2v'], {
+        resolution: { description: '', default: '720p', values: ['480p', '720p', '1080p'], fill: 'panel' },
+        draft: { description: '', default: false, values: [true, false], fill: 'panel' },
+      }),
+      availability: { upstreams: [], exclusive: 'orime' },
+      forces: [{ id: 'draft_480p', when: { flag_on: 'draft' }, set: { resolution: '480p' }, lock: true }],
+    };
+    const plan = (models: Record<string, unknown>): KeyPlan => ({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models, upstreamNames: {} }) as unknown as KeyPlan;
+    const now = (keyPlan: KeyPlan | undefined): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'drafting', paramsByModel: { drafting: { resolution: '1080p', draft: true } } },
+      { ...catalog, video: [drafting] },
+      noVoice,
+      keyPlan,
+    );
+    expect(now(plan({}))?.forced).toEqual({ resolution: '480p' });
+    const own = now(plan({ drafting: { upstream: 'wavespeed' } }));
+    expect(own?.forced).toEqual({ draft: false });
+    expect(own?.params).toMatchObject({ resolution: '1080p', draft: true });
+    // A plan that could not be read says nothing of whose key runs it, so the model's own rules stand.
+    expect(now(undefined)?.forced).toEqual({ resolution: '480p' });
   });
 });

@@ -51,6 +51,8 @@ export type ParamViolation =
       readonly given: unknown;
       /** The forced value's id. */
       readonly force: string;
+      /** While what the forced value applies. */
+      readonly when: ParamGate;
       /** The value it locks the param to. */
       readonly value: ParamScalar;
     };
@@ -246,7 +248,7 @@ export function checkParamCombination(
     const given = input[param];
     const force = forcedBy[param];
     if (force !== undefined && !isBlank(spec, given) && given !== afterForces[param]) {
-      found.push({ param, rule: "forced", given, force: force.id, value: afterForces[param] as ParamScalar });
+      found.push({ param, rule: "forced", given, force: force.id, when: force.when, value: afterForces[param] as ParamScalar });
       continue;
     }
     const value = resolved[param];

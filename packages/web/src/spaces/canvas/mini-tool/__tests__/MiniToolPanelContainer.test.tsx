@@ -470,12 +470,12 @@ describe('an enlargement whose most depends on the way picked', () => {
     params: {
       video: { description: '', default: null, accepts: 'video', fill: 'tool', max_frame: [2560, 1440] },
       creativity: { description: '', default: 1, values: [0, 1], fill: 'tool' },
-      upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.5, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
+      upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.1, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     },
     availability: { upstreams: [] },
   } as unknown as ModelEntry;
 
-  it.each([[1, 640, 360, '5', '4'], [0, 640, 360, '3', '3'], [1, 1920, 1080, '2.5', '2.5']])('with creativity %d on a %d by %d clip slides to %s and shows a pick of 4 as %s', (creativity, width, height, max, shown) => {
+  it.each([[1, 640, 360, '5', '4'], [0, 640, 360, '3', '3'], [1, 1280, 720, '3.8', '3.8'], [1, 1920, 1080, '2.5', '2.5'], [1, 2560, 1440, '1.9', '1.9']])('with creativity %d on a %d by %d clip slides to %s and shows a pick of 4 as %s', (creativity, width, height, max, shown) => {
     client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
     canvasSessions.of('').getState().closeActivePanel();
     canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative', creativity, upscale_factor: 4 } });
@@ -485,6 +485,19 @@ describe('an enlargement whose most depends on the way picked', () => {
     const slider = screen.getByRole('slider');
     expect(slider).toHaveAttribute('aria-valuemax', max);
     expect(slider).toHaveAttribute('aria-valuenow', shown);
+  });
+
+  it('says how large a frame the tool takes when a larger clip is run', () => {
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative' } });
+    const onRun = vi.fn(() => Promise.resolve());
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 3840, height: 2160 } },
+    ] as unknown as CanvasNodeView[], onRun));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(onRun).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/2,?560 × 1,?440/));
   });
 });
 

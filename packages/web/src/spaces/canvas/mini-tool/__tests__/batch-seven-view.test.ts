@@ -52,7 +52,7 @@ const LOSSLESS = entry({
 const CREATIVE = entry(
   {
     video: { description: '', default: null, fill: 'tool', max_total_duration: 60, max_bytes: 52_428_800, containers: ['mp4'], max_frame: [2560, 1440] },
-    upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.5, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
+    upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.1, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     creativity: { description: '', values: [0, 1], default: 1, fill: 'tool' },
   },
   true,
@@ -113,7 +113,7 @@ describe('upscale ways in the panel', () => {
     const spec = tool('video.upscale');
     const sent = (width: number, height: number, creativity: number): unknown =>
       resolvedParams(spec, CREATIVE, { method: 'creative', creativity, upscale_factor: 5 }, { width, height }).upscale_factor;
-    expect([sent(640, 360, 1), sent(1280, 720, 1), sent(1920, 1080, 1), sent(1080, 1920, 0), sent(2560, 1440, 1)]).toEqual([5, 3.5, 2.5, 2.5, 1.5]);
+    expect([sent(640, 360, 1), sent(1280, 720, 1), sent(1920, 1080, 1), sent(1080, 1920, 0), sent(2560, 1440, 1)]).toEqual([5, 3.8, 2.5, 2.5, 1.9]);
   });
 
   it('refuses a clip whose frame is past the largest the model takes', () => {

@@ -42,7 +42,7 @@ export function gateWords(gate: ParamGate, quoted = true): string {
  * @returns The sentence.
  */
 export function forcedWords(v: Extract<ParamViolation, { rule: "forced" }>): string {
-  return `"${v.param}" cannot be ${JSON.stringify(v.given)}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)} with these settings. Leave "${v.param}" out, or change what triggers ${v.force}.`;
+  return `"${v.param}" cannot be ${JSON.stringify(v.given)} while ${gateWords(v.when)}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)}. Leave "${v.param}" out, or change that.`;
 }
 
 /** Every refusal the proposal check gives, each marked with where its one fix acts, or false for none. */

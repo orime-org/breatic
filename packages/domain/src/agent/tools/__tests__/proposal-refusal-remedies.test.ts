@@ -982,10 +982,10 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
   }],
   "param-forced": [{
     meets: group([gen("video", "t2v", "happywan-text-to-video", { params: { dynamic_range: "hdr", resolution: "480p" } })]),
-    states: ['"resolution" cannot be "480p": the forced value hdr_4k sets it to "4k" with these settings.'],
+    states: ['"resolution" cannot be "480p" while "dynamic_range" is "hdr": the forced value hdr_4k sets it to "4k".'],
   }, {
     meets: group([gen("video", "t2v", "happywan-text-to-video", { params: { resolution: "4k", prime: false } })]),
-    states: ['"prime" cannot be false: the forced value prime_4k sets it to true with these settings.'],
+    states: ['"prime" cannot be false while "resolution" is "4k": the forced value prime_4k sets it to true.'],
   }],
   "edge-kind-not-taken": [{
     meets: group([HELD_PIC, DRAW, { ...gen("image", "i2i", EDIT), name: "Edit" }], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),

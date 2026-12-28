@@ -129,9 +129,21 @@ export function checkParams(chosen: ModelInfo, node: ProposalNode, at: NodeLabel
     const offStep = offStepReason(key, value, info);
     if (offStep !== null) return refuse("param-off-step", offStep);
   }
-  // A value the node keeps from before stands: it comes back once nothing forces it. One sent now would never run (inner#2496).
-  for (const violation of checkParamCombination({ params: chosen.params, forces: chosen.forces }, node.params ?? {})) {
-    if (violation.rule === "forced" && (sent === undefined || sent.has(violation.param))) return refuse("param-forced", forcedWords(violation));
-  }
   return { ok: true };
+}
+
+/**
+ * Judge the values a proposal sends against the ones the model forces over them (inner#2496): a value sent now that
+ * would never run is refused, all of them at once. A value the node keeps from before stands, since it comes back once
+ * nothing forces it. A price is asked past this check, for the run applies the forced values itself.
+ * @param chosen - The model the proposal picked.
+ * @param node - The node being judged.
+ * @param sent - The params the proposal sends; every one the node carries when not given.
+ * @returns Whether every value sent runs as sent, and which ones do not.
+ * @throws {never} Never.
+ */
+export function checkForced(chosen: ModelInfo, node: ProposalNode, sent?: ReadonlySet<string>): ProposalVerdict {
+  const said = checkParamCombination({ params: chosen.params, forces: chosen.forces }, node.params ?? {}).flatMap((violation) =>
+    violation.rule === "forced" && (sent === undefined || sent.has(violation.param)) ? [forcedWords(violation)] : []);
+  return said.length > 0 ? refuse("param-forced", said.join(" ")) : { ok: true };
 }

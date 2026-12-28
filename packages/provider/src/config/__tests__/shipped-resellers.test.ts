@@ -789,6 +789,9 @@ describe("the limits a reseller states beyond its schema", () => {
     return said;
   };
 
+  /** A limit of a run with relaxed moderation on, which no reseller takes at all; relaxed-moderation.test.ts holds each. */
+  const ofTheSwitch = (when: string): boolean => when.startsWith("relaxed_moderation = true and ");
+
   it("exercises every part of every vendor limit: for each top-level `or` operand, a VENDOR row's run is refused on the model's first upstream that takes its values with exactly its reason, and by that operand alone", async () => {
     const untested: string[] = [];
     for (const [model, { rejects, upstreams }] of Object.entries(models)) {
@@ -796,6 +799,7 @@ describe("the limits a reseller states beyond its schema", () => {
       const rules = provider.pricingRules(model);
       const rows = VENDOR.filter(([m]) => m === model).map(([, refusedRow]) => run(withDefaults(model, refusedRow)));
       for (const reject of rejects ?? []) {
+        if (ofTheSwitch(reject.when)) continue;
         for (const part of disjuncts(reject.when)) {
           // The operand alone, on a binding stripped of its own checks, tells which operand, and which of two limits sharing a reason, holds.
           const said = reject.limit === undefined ? { reason: reject.reason } : { reason: reject.reason, limit: reject.limit };
@@ -862,6 +866,7 @@ describe("the limits a reseller states beyond its schema", () => {
         Promise.all(runs.flatMap((input) => upstreams.map(async (upstream) => (await rejectedInput(rules, upstream, input)) === undefined)));
       const before = await verdicts(provider.pricingRules(model));
       for (const [i, reject] of rejects.entries()) {
+        if (ofTheSwitch(reject.when)) continue;
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };

@@ -118,13 +118,14 @@ vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => 
   peekDocumentEditor: (name: string) => editors.get(name),
 }));
 
-const { addNode } = await import('@web/data/yjs/canvas-space');
+const { addNode, setNodeMode } = await import('@web/data/yjs/canvas-space');
 const { _resetForTests, docName, getDoc, hasDoc } = await import('@web/data/yjs/manager');
 const { _resetCollabSocketForTests, acquireDocProvider, readDocProvider } = await import('@web/data/yjs/collab-socket');
 const { ChunkingWebSocket } = await import('@web/data/yjs/chunking-websocket');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
+const { byokApi } = await import('@web/data/api/byok');
 const { timelineApi } = await import('@web/data/api/timeline');
 const { evictTimelineEditSession, getTimelineEditSession } = await import('@web/data/yjs/timeline-edit-session');
 
@@ -290,6 +291,7 @@ beforeEach(() => {
   editors.clear();
   wsInstances.length = 0;
   providerInstances.length = 0;
+  vi.spyOn(byokApi, 'keyPlan').mockRejectedValue(new Error('down'));
 });
 
 afterEach(() => {
@@ -425,6 +427,26 @@ describe('a Timeline (inner#1451)', () => {
 });
 
 describe('a Space this tab already holds synced', () => {
+  // Whose key pays decides whether a draft is one, so a read asks for it (inner#2496).
+  it('is read with the settings a run on the payer\'s own key goes with', async () => {
+    const seed = 'seed-draft';
+    addNode(seed, 'src', { id: 'v1', type: 'video', position: { x: 0, y: 0 }, data: { name: 'Shot', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } });
+    setNodeMode(seed, 'src', 'v1', 't2v', 'drafting', { drafting: { draft: true } });
+    holdSynced(docName.canvasSpace(PID, canvas.id), Y.encodeStateAsUpdate(getDoc(docName.canvasSpace(seed, 'src'))));
+    const drafting = {
+      name: 'drafting', display_name: 'Drafting', modality: 'video', mode: ['t2v'], description: '', guide: '', tier: 'optional', generation_time: 10, takes_prompt: true,
+      params: { draft: { description: '', default: false, values: [true, false], fill: 'panel' } },
+      availability: { upstreams: [], exclusive: 'orime' },
+    };
+    const queryClient = warmClient();
+    queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [drafting] });
+    const keyPlan = vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ relaxedModeration: false, models: { drafting: { upstream: 'wavespeed' } } } as never);
+
+    const got = await read([{ id: 'c1' }], { queryClient });
+    expect(keyPlan).toHaveBeenCalledWith(PID);
+    expect((JSON.parse((got[0] as { content: string }).content) as { nodes: unknown[] }).nodes[0]).toMatchObject({ current: { forced: { draft: false } } });
+  });
+
   it('is read as it stands, without opening a connection', async () => {
     holdSynced(docName.canvasSpace(PID, canvas.id), canvasUpdate(['a', 'b']));
     const socketsBefore = wsInstances.length;

@@ -1910,7 +1910,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
       `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
       "clip of up to 60 seconds, 50 MB and 2560 by 1440; it enlarges up to 5 times while adding detail and up to 3 times while faithful to " +
-      "the source, and its slider ends sooner on a large clip (3.5 times for 720p, 2.5 for 1080p), at the largest size the model makes; on another clip pressing the upward-arrow button says why. " +
+      "the source, and its slider ends sooner on a large clip (3.8 times for 720p, 2.5 for 1080p), at the largest size the model makes; on another clip pressing the upward-arrow button says why. " +
       `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
       `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
       "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +

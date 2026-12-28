@@ -73,6 +73,16 @@ export function keyPlanKey(projectId: string | undefined): readonly unknown[] {
 }
 
 /**
+ * Whose key a project's runs use, from the cache while it is fresh, else read now.
+ * @param queryClient - Holds the plan the panels read.
+ * @param projectId - The project.
+ * @returns The plan, or undefined when it cannot be read.
+ */
+export function readKeyPlan(queryClient: QueryClient, projectId: string): Promise<KeyPlan | undefined> {
+  return queryClient.fetchQuery({ queryKey: keyPlanKey(projectId), queryFn: () => byokApi.keyPlan(projectId), retry: false }).catch(() => undefined);
+}
+
+/**
  * Whose key a project's runs use (inner#1953).
  * @param projectId - The project the panel is in; undefined reads nothing.
  * @returns The query.

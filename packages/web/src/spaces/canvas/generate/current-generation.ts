@@ -20,9 +20,11 @@ import {
   type ModelEntry,
 } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { AUDIO_MODE_OPTIONS } from '@web/spaces/canvas/generate/audio-mode-options';
 import { buildAudioPanelViewModel, withListDefaultVoice } from '@web/spaces/canvas/generate/audio-panel-view-model';
+import { withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
 import { IMAGE_MODE_OPTIONS } from '@web/spaces/canvas/generate/image-mode-selection';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { resolveModelSwitch } from '@web/spaces/canvas/generate/model-params';
@@ -42,7 +44,7 @@ export interface CurrentGeneration {
   readonly model: string;
   /** The settings as chosen, each coming back once nothing forces it. */
   readonly params: Record<string, unknown>;
-  /** The settings that run at another value than the chosen one, at the value the model's own rules set. */
+  /** The settings that run at another value than the chosen one, at the value they run at. */
   readonly forced?: Record<string, unknown>;
 }
 
@@ -59,6 +61,8 @@ const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string
  * @param catalog - The model catalog, or undefined before it arrives.
  * @param firstVoiceOf - The first voice of a model's list, which the audio
  *   panel sends when nobody picked one; undefined when it is not known.
+ * @param keyPlan - Whose key the Project's runs use: a draft is one on our gateway alone (inner#2410). Undefined when
+ *   it was not read, and a draft is then taken as one.
  * @returns The generation in effect, or null when the catalog is missing or
  *   serves nothing for this type.
  */
@@ -67,6 +71,7 @@ export function currentGeneration(
   content: ContentNodeView,
   catalog: ModelCatalog | undefined,
   firstVoiceOf: (model: string) => { id: string } | null | undefined,
+  keyPlan?: KeyPlan,
 ): CurrentGeneration | null {
   const models = modelsForModality(catalog, kind);
   const mode = resolveAvailableMode(content.mode, filterAvailableModes(MODE_OPTIONS[kind], models));
@@ -90,7 +95,7 @@ export function currentGeneration(
     entry.params,
     mode,
   );
-  const running = applyForces(entry.forces ?? [], params).params;
+  const running = applyForces(entry.forces ?? [], keyPlan === undefined ? params : withGatewayParams(entry, params, keyPlan)).params;
   const forced = Object.entries(running).filter(([key, value]) => value !== params[key]);
   return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}) };
 }
