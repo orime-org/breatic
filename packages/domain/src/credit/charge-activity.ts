@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a charge says was done (inner#1680). Every ledger row stores one of the
- * texts written here, and the ledger pages read it back as a
+ * What a charge says was done (inner#1680). Every charge's ledger rows store
+ * one of the texts written here, and the ledger pages read it back as a
  * {@link CreditActivity} they have words for.
  */
 
