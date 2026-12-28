@@ -118,6 +118,7 @@
     "react-selecto": "^1.26.3",
     "react-split-pane": "^3.2.0",
     "react-svg": "^16.4.2",
+    "recharts": "3.11.3",
     "redux-logger": "^3.0.6",
     "redux-undo": "^1.1.0",
     "rehype-highlight": "^7.0.2",
