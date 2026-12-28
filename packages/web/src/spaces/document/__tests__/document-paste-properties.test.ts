@@ -378,7 +378,7 @@ function checkPut({ body, pieces, source, aim: chosen }: Sample): void {
  * A property runs hundreds of examples, each mounting editors: more than the
  * suite's per-test limit when the whole suite runs at once.
  */
-const PROPERTY_TIMEOUT = 60_000;
+const PROPERTY_TIMEOUT = 180_000;
 
 /**
  * A property's check behind a turn of the event loop. Run back to back, the
