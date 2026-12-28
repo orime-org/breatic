@@ -327,7 +327,8 @@
         "bytes_max": "{model}의 {field}은(는) 최대 {max, number}바이트입니다(한중일 문자는 한 글자에 3바이트, 영문자는 1바이트).",
         "seconds_max": "{model}의 {field}은(는) 호출당 최대 {max, number}초입니다.",
         "seconds_min": "{model}의 {field}은(는) 호출당 {min, number}초 이상이어야 합니다.",
-        "unsupported": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요."
+        "unsupported": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요.",
+        "relaxed_moderation": "완화된 심사를 켜면 {model}은(는) 현재 {field} 설정을 지원하지 않습니다. 설정을 바꾸거나 완화된 심사를 끄세요."
       },
       "input_field": {
         "prompt": "텍스트",

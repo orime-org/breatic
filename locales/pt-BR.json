@@ -327,7 +327,8 @@
         "bytes_max": "{model} aceita no máximo {max, number} bytes neste campo: {field} (um caractere chinês, japonês ou coreano conta como 3; uma letra do inglês, como 1).",
         "seconds_max": "{model} aceita no máximo {max, plural, one {# segundo} many {# de segundos} other {# segundos}} de {field} por chamada.",
         "seconds_min": "{model} precisa de pelo menos {min, plural, one {# segundo} many {# de segundos} other {# segundos}} de {field} por chamada.",
-        "unsupported": "{model} não pode fazer esta execução com a configuração atual. Altere as configurações ou escolha outro modelo."
+        "unsupported": "{model} não pode fazer esta execução com a configuração atual. Altere as configurações ou escolha outro modelo.",
+        "relaxed_moderation": "Com a moderação flexível ativada, {model} não aceita a configuração atual de “{field}”. Altere-a ou desative a moderação flexível."
       },
       "input_field": {
         "prompt": "texto",

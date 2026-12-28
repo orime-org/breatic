@@ -123,7 +123,7 @@ function problemWords(problem: SceneGenerationProblem): string {
     case "not_a_setting":
       return `"${problem.model}" has no setting "${problem.param}"; leave it out of params.`;
     case "violation":
-      return violationWords(problem.violation);
+      return problem.violations.map(violationWords).join(" ");
   }
 }
 

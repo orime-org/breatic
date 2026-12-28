@@ -327,7 +327,8 @@
         "bytes_max": "{model}, {field} için en fazla {max, number} bayt kabul eder (Çince, Japonca veya Korece bir karakter 3, İngilizce bir harf 1 sayılır).",
         "seconds_max": "{model}, {field} için çağrı başına en fazla {max} saniye kabul eder.",
         "seconds_min": "{model}, {field} için çağrı başına en az {min} saniye ister.",
-        "unsupported": "{model} bu ayarlarla çalıştırılamıyor. Ayarları değiştirin veya başka bir model seçin."
+        "unsupported": "{model} bu ayarlarla çalıştırılamıyor. Ayarları değiştirin veya başka bir model seçin.",
+        "relaxed_moderation": "Esnek Moderasyon açıkken {model} geçerli \"{field}\" ayarını desteklemiyor. Ayarı değiştirin veya Esnek Moderasyon'u kapatın."
       },
       "input_field": {
         "prompt": "metin",

@@ -417,12 +417,15 @@ models:
         source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video
       - when: relaxed_moderation = true and get_duration(videos, min=2, max=30, total=30) != get_duration(videos)
         reason: "Seedance 2.5 Flash with relaxed moderation: reference videos of 2 to 30 seconds each, 30 seconds in all"
+        relaxed: videos
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
       - when: relaxed_moderation = true and get_duration(audios, min=2, max=30, total=30) != get_duration(audios)
         reason: "Seedance 2.5 Flash with relaxed moderation: reference audios of 2 to 30 seconds each, 30 seconds in all"
+        relaxed: audios
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
       - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
         reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        relaxed: resolution
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
@@ -573,6 +576,7 @@ models:
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
       - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
         reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        relaxed: resolution
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
@@ -1063,7 +1067,12 @@ models:
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
       - when: relaxed_moderation = true and resolution = "4k"
         reason: "Kling 4.0 with relaxed moderation: 1080p and below"
-        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1378,6 +1387,7 @@ models:
         source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/image-to-video
       - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
         reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        relaxed: resolution
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
@@ -1489,6 +1499,7 @@ models:
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/image-to-video
       - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
         reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        relaxed: resolution
         source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
@@ -1579,10 +1590,20 @@ models:
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
       - when: relaxed_moderation = true and resolution = "4k"
         reason: "Kling 4.0 with relaxed moderation: 1080p and below"
-        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
         reason: "Kling 4.0 image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
-        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
+        relaxed: aspect_ratio
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(end_image)
+        reason: "Kling 4.0 with relaxed moderation: no end frame"
+        relaxed: end_image
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1618,7 +1639,8 @@ models:
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/image-to-video
       - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
         reason: "Kling 4.0 Flash image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
-        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0-flash/generation
+        relaxed: aspect_ratio
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1696,7 +1718,20 @@ models:
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
       - when: relaxed_moderation = true and resolution = "4k"
         reason: "Kling 4.0 with relaxed moderation: 1080p and below"
-        source: https://docs.toapis.com/docs/en/api-reference/videos/kling-4.0/generation
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(videos)
+        reason: "Kling 4.0 with relaxed moderation: no reference video"
+        relaxed: videos
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(audios)
+        reason: "Kling 4.0 with relaxed moderation: no reference audio"
+        relaxed: audios
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1741,6 +1776,10 @@ models:
       - when: keep_original_sound = true and $count(videos) = 0
         reason: "Kling V4.0 Flash keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video
+      - when: relaxed_moderation = true and $exists(videos)
+        reason: "Kling 4.0 Flash with relaxed moderation: no reference video"
+        relaxed: videos
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1885,9 +1924,11 @@ models:
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: relaxed_moderation = true and $exists(audios) and $not($exists(images) or $exists(videos))
         reason: "MiniMax H3 with relaxed moderation: reference audio needs a reference image or video"
+        relaxed: audios
         source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
       - when: relaxed_moderation = true and $count(images) + $count(videos) + $count(audios) > 12
         reason: "MiniMax H3 with relaxed moderation: at most 12 reference files in all"
+        relaxed: references
         source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
     upstreams:
       - upstream: wavespeed

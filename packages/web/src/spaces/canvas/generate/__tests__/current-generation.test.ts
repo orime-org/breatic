@@ -238,7 +238,7 @@ describe('what a node would run right now', () => {
     const own = now(plan({ drafting: { upstream: 'wavespeed' } }));
     expect(own?.forced).toEqual({ draft: false });
     expect(own?.params).toMatchObject({ resolution: '1080p', draft: true });
-    // A plan that could not be read says nothing of whose key runs it, so the model's own rules stand.
-    expect(now(undefined)?.forced).toEqual({ resolution: '480p' });
+    // A plan not read yet: as the panel reads it, off until the run is known to go to our gateway.
+    expect(now(undefined)?.forced).toEqual({ draft: false });
   });
 });

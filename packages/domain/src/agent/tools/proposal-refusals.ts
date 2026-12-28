@@ -37,12 +37,14 @@ export function gateWords(gate: ParamGate, quoted = true): string {
 }
 
 /**
- * A value a forced value overrides, in words the agent reads.
+ * A value a forced value overrides, in words the agent reads: what the value rests on, and what holds that in turn, so
+ * one correction clears it.
  * @param v - The rule broken.
  * @returns The sentence.
  */
 export function forcedWords(v: Extract<ParamViolation, { rule: "forced" }>): string {
-  return `"${v.param}" cannot be ${JSON.stringify(v.given)} while ${gateWords(v.when)}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)}. Leave "${v.param}" out, or change that.`;
+  const held = (v.held ?? []).map((h) => ` (${gateWords(h.when)}, which holds "${h.param}" at ${JSON.stringify(h.value)})`).join("");
+  return `"${v.param}" cannot be ${JSON.stringify(v.given)} while ${gateWords(v.when)}${held}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)}. Leave "${v.param}" out, or change that.`;
 }
 
 /** Every refusal the proposal check gives, each marked with where its one fix acts, or false for none. */

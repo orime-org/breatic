@@ -327,7 +327,8 @@
         "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは 1 文字 3 バイト、英字は 1 文字 1 バイト）。",
         "seconds_max": "{model} の{field}は 1 回の呼び出しあたり最大 {max, number} 秒です。",
         "seconds_min": "{model} の{field}は 1 回の呼び出しあたり {min, number} 秒以上必要です。",
-        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
+        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
+        "relaxed_moderation": "審査の緩和がオンのとき、{model} は現在の{field}の設定に対応していません。設定を変えるか、審査の緩和をオフにしてください。"
       },
       "input_field": {
         "prompt": "テキスト",

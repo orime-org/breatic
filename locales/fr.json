@@ -327,7 +327,8 @@
         "bytes_max": "{model} accepte au maximum {max, number} octets dans {field} (un caractère chinois, japonais ou coréen compte pour 3, une lettre sans accent pour 1).",
         "seconds_max": "Pour {field}, {model} accepte au maximum {max, plural, one {# seconde} many {# de secondes} other {# secondes}} par appel.",
         "seconds_min": "Pour {field}, {model} demande au moins {min, plural, one {# seconde} many {# de secondes} other {# secondes}} par appel.",
-        "unsupported": "{model} ne peut pas s’exécuter avec cette configuration. Modifiez les paramètres ou choisissez un autre modèle."
+        "unsupported": "{model} ne peut pas s’exécuter avec cette configuration. Modifiez les paramètres ou choisissez un autre modèle.",
+        "relaxed_moderation": "Avec la modération assouplie activée, {model} ne prend pas en charge le paramètre actuel « {field} ». Modifiez-le ou désactivez la modération assouplie."
       },
       "input_field": {
         "prompt": "le texte",

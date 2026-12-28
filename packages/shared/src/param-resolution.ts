@@ -55,6 +55,8 @@ export type ParamViolation =
       readonly when: ParamGate;
       /** The value it locks the param to. */
       readonly value: ParamScalar;
+      /** Each param `when` reads that a forced value holds itself, what holds it and at what, back to a choice. */
+      readonly held?: readonly { readonly param: string; readonly value: ParamScalar; readonly when: ParamGate }[];
     };
 
 /** Params after the forced values are applied, and which forced value set what. */
@@ -124,6 +126,23 @@ export function applyForces(
  */
 function isBlank(spec: ResolvableParam, value: unknown): boolean {
   return value === undefined || value === null || (spec.type === "integer" && value === "");
+}
+
+/**
+ * What holds the params a condition reads, where a forced value does, back to values nothing forces: turning only the
+ * condition around would leave the forced value on it standing.
+ * @param when - The condition.
+ * @param applied - The params after the forced values, and who set what.
+ * @param seen - The params already followed.
+ * @returns The held params, nearest first.
+ */
+function heldBehind(when: ParamGate, applied: AppliedForces, seen: Set<string> = new Set()): { param: string; value: ParamScalar; when: ParamGate }[] {
+  return gateParams(when).flatMap((param) => {
+    const force = applied.forcedBy[param];
+    if (force === undefined || seen.has(param)) return [];
+    seen.add(param);
+    return [{ param, value: applied.params[param] as ParamScalar, when: force.when }, ...heldBehind(force.when, applied, seen)];
+  });
 }
 
 /**
@@ -242,13 +261,15 @@ export function checkParamCombination(
       found.push({ param: "prompt", rule: "prompt_max_length", length, max: model.prompt_max_length });
     }
   }
-  const { params: afterForces, forcedBy } = forced(model, input);
+  const applied = forced(model, input);
+  const { params: afterForces, forcedBy } = applied;
   const resolved = resolveParams(model, input);
   for (const [param, spec] of Object.entries(specs)) {
     const given = input[param];
     const force = forcedBy[param];
     if (force !== undefined && !isBlank(spec, given) && given !== afterForces[param]) {
-      found.push({ param, rule: "forced", given, force: force.id, when: force.when, value: afterForces[param] as ParamScalar });
+      const held = heldBehind(force.when, applied, new Set([param]));
+      found.push({ param, rule: "forced", given, force: force.id, when: force.when, value: afterForces[param] as ParamScalar, ...(held.length > 0 && { held }) });
       continue;
     }
     const value = resolved[param];

@@ -648,14 +648,14 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
 };
 
 /**
- * Every WaveSpeed binding of the shipped configuration, keyed by its endpoint.
+ * Every WaveSpeed binding of the shipped configuration, keyed by its endpoint, which two models can share.
  * @returns The bindings' pricing by `model_id`.
  */
-function wavespeedEndpoints(): Map<string, { base_price: number; formula: string; discount_rate: number }> {
-  const byEndpoint = new Map<string, { base_price: number; formula: string; discount_rate: number }>();
+function wavespeedEndpoints(): Map<string, { base_price: number; formula: string; discount_rate: number }[]> {
+  const byEndpoint = new Map<string, { base_price: number; formula: string; discount_rate: number }[]>();
   for (const bindings of Object.values(parseProviderConfig(shipped()).models)) {
     for (const binding of bindings) {
-      if (binding.upstream === "wavespeed") byEndpoint.set(binding.model_id, binding.pricing as { base_price: number; formula: string; discount_rate: number });
+      if (binding.upstream === "wavespeed") byEndpoint.set(binding.model_id, [...(byEndpoint.get(binding.model_id) ?? []), binding.pricing as { base_price: number; formula: string; discount_rate: number }]);
     }
   }
   return byEndpoint;
@@ -674,10 +674,11 @@ describe("WaveSpeed pricing contracts in the shipped configuration", () => {
     it(`prices ${endpoint} as its readme does`, async () => {
       const pricing = endpoints.get(endpoint);
       expect(pricing, `${endpoint} declares no pricing`).toBeDefined();
-      const { base_price, formula, discount_rate } = pricing!;
-      for (const c of cases) {
-        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
-        expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
+      for (const { base_price, formula, discount_rate } of pricing!) {
+        for (const c of cases) {
+          const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
+          expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
+        }
       }
     });
   }
@@ -721,8 +722,7 @@ describe("WaveSpeed bindings charge what WaveSpeed charges", () => {
     it(`charges ${endpoint} at WaveSpeed's quoted price`, async () => {
       const pricing = endpoints.get(endpoint);
       expect(pricing, `no WaveSpeed binding for ${endpoint}`).toBeDefined();
-      const { base_price, formula, discount_rate } = pricing!;
-      for (const c of cases) expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {})).toBeCloseTo(c.usd, 6);
+      for (const { base_price, formula, discount_rate } of pricing!) for (const c of cases) expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {})).toBeCloseTo(c.usd, 6);
     });
   }
 });

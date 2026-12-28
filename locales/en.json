@@ -327,7 +327,8 @@
         "bytes_max": "{model} takes at most {max, number} bytes in {field} (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).",
         "seconds_max": "{model} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.",
         "seconds_min": "{model} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.",
-        "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model."
+        "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model.",
+        "relaxed_moderation": "With Relaxed Moderation on, {model} doesn’t support the current {field} setting. Change it, or turn off Relaxed Moderation."
       },
       "input_field": {
         "prompt": "the text",

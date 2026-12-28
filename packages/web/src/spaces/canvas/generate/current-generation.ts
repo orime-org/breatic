@@ -62,7 +62,7 @@ const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string
  * @param firstVoiceOf - The first voice of a model's list, which the audio
  *   panel sends when nobody picked one; undefined when it is not known.
  * @param keyPlan - Whose key the Project's runs use: a draft is one on our gateway alone (inner#2410). Undefined when
- *   it was not read, and a draft is then taken as one.
+ *   it was not read, and a draft of a model our gateway runs is then taken as one.
  * @returns The generation in effect, or null when the catalog is missing or
  *   serves nothing for this type.
  */
@@ -95,7 +95,7 @@ export function currentGeneration(
     entry.params,
     mode,
   );
-  const running = applyForces(entry.forces ?? [], keyPlan === undefined ? params : withGatewayParams(entry, params, keyPlan)).params;
+  const running = applyForces(entry.forces ?? [], withGatewayParams(entry, params, keyPlan)).params;
   const forced = Object.entries(running).filter(([key, value]) => value !== params[key]);
   return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}) };
 }

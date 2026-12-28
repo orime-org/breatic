@@ -327,7 +327,8 @@
         "bytes_max": "{model} nimmt für {field} höchstens {max, number} Byte an (ein chinesisches, japanisches oder koreanisches Zeichen zählt als 3, ein lateinischer Buchstabe als 1).",
         "seconds_max": "{model} nimmt für {field} höchstens {max, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf an.",
         "seconds_min": "{model} benötigt für {field} mindestens {min, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf.",
-        "unsupported": "{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell."
+        "unsupported": "{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell.",
+        "relaxed_moderation": "Wenn die Gelockerte Moderation eingeschaltet ist, unterstützt {model} die aktuelle Einstellung für „{field}“ nicht. Ändere sie oder schalte die Gelockerte Moderation aus."
       },
       "input_field": {
         "prompt": "den Text",

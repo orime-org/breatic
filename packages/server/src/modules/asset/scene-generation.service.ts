@@ -93,7 +93,7 @@ function problemMessage(problem: SceneGenerationProblem): string {
     case "not_a_setting":
       return t("server.three_d.not_a_setting", { model: problem.model, param: problem.param });
     case "violation":
-      return violationMessage(problem.violation);
+      return violationMessage(problem.violations[0]);
   }
 }
 

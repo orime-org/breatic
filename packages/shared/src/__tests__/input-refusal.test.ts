@@ -66,6 +66,25 @@ describe("inputRefusalText", () => {
     expect(inputRefusalText({ reason: "r", limit: { field: "reference_audios", measure: "seconds", min: 1 } }, "Bria")).toBe("Bria needs at least 1 second of the audio per call.");
   });
 
+  it("says a setting relaxed moderation does not take is its limit, by the setting's name on the panel (inner#2496)", () => {
+    const said = (code: string, relaxed: string): string => {
+      resetLocales();
+      setLocaleMessages(code, catalog(code));
+      setLocale(code);
+      return inputRefusalText({ reason: "r", relaxed }, "Kling 4.0");
+    };
+    expect(said("zh-CN", "resolution")).toBe("开着宽松审核时，Kling 4.0 不支持现在的分辨率设置。请修改它，或关掉宽松审核。");
+    expect(said("en", "resolution")).toBe("With Relaxed Moderation on, Kling 4.0 doesn’t support the current Resolution setting. Change it, or turn off Relaxed Moderation.");
+    for (const [field, name] of [["aspect_ratio", "比例"], ["dynamic_range", "动态范围"], ["end_image", "尾帧"], ["videos", "视频"], ["audios", "音频"], ["references", "参考"]] as const) {
+      expect(said("zh-CN", field)).toBe(`开着宽松审核时，Kling 4.0 不支持现在的${name}设置。请修改它，或关掉宽松审核。`);
+    }
+    for (const code of LOCALES) {
+      const words = (catalog(code) as { canvas: { generatePanel: { param: Record<string, string> } } }).canvas.generatePanel.param;
+      expect(said(code, "resolution"), code).toContain(words.resolution);
+      expect(said(code, "resolution"), code).not.toMatch(/server\.|canvas\.|[{}]/);
+    }
+  });
+
   it("calls the recording whose voice a model changes by its name on the panel, beside the voice sample (inner#2478)", () => {
     const refusal = { reason: "r", limit: { field: "source_audio", measure: "seconds", max: 40 } } as const;
     for (const [code, sentence] of [

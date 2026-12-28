@@ -327,7 +327,8 @@
         "bytes_max": "{model} 的{field}最多 {max, number} 字节（一个中日韩字符算 3 字节，一个英文字母算 1 字节）。",
         "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
         "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 无法按现在的设置运行，请修改设置或另选一个模型。"
+        "unsupported": "{model} 无法按现在的设置运行，请修改设置或另选一个模型。",
+        "relaxed_moderation": "开着宽松审核时，{model} 不支持现在的{field}设置。请修改它，或关掉宽松审核。"
       },
       "input_field": {
         "prompt": "文字",

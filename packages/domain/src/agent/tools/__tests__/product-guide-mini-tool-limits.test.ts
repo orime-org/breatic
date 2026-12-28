@@ -14,6 +14,7 @@ import type * as Core from "@breatic/core";
 import { getMiniToolsConfig, loadLocales } from "@breatic/core";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { findCatalogEntry } from "@domain/model-catalog/model-catalog.js";
 import { initGuideProvider } from "./guide-provider.js";
 
 vi.mock("@domain/mini-tool/model-call-admission.js", async (importOriginal) => ({
@@ -57,6 +58,12 @@ describe("video tool limits in the guide", () => {
 
   it("states the split limit the config sets", () => {
     expect(renderProductGuide()).toContain("up to 13 segments");
+  });
+
+  it("states how long a clip the creative upscale takes and how far it enlarges, from its model's catalog (inner#2496)", () => {
+    const { video, upscale_factor: factor } = findCatalogEntry("flux-3-video-upscale")!.params;
+    expect(renderProductGuide()).toContain(`clip of up to ${video!.max_total_duration} seconds, ${video!.max_bytes! / 1024 ** 2} MB and ${video!.max_frame!.join(" by ")}`);
+    expect(renderProductGuide()).toContain(`up to ${factor!.max} times while adding detail and up to ${factor!.bounds![0]!.max} times while faithful`);
   });
 
   it("states the erase range from the eraser's provider rejects", () => {

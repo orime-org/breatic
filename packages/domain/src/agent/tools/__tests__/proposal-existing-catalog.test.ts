@@ -152,7 +152,7 @@ describe("a setting sent to a node whose own settings force it", () => {
   it("names every setting that cannot stand and what sets each, so one correction clears them all", async () => {
     const said = await sent({ dynamic_range: "hdr" }, { resolution: "720p", prime: false });
     expect(said).toContain('"resolution" cannot be "720p" while "dynamic_range" is "hdr"');
-    expect(said).toContain('"prime" cannot be false while "resolution" is "4k"');
+    expect(said).toContain('"prime" cannot be false while "resolution" is "4k" ("dynamic_range" is "hdr", which holds "resolution" at "4k")');
     expect(await sent({ dynamic_range: "hdr" }, { dynamic_range: "sdr", resolution: "720p", prime: false })).toBeUndefined();
   });
 

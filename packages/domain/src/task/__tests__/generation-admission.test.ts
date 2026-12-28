@@ -288,6 +288,12 @@ describe("admitting a generation request", () => {
       expect(admitted.outcome === "refused" && admitted.refusal.detail).toEqual({ model: "Test Model", limit: { field: "prompt", measure: "characters", max: 8000 } });
       expect(admitted.outcome === "refused" && admitted.refusal.log).toEqual(expect.objectContaining({ reason: "input_refused" }));
     });
+
+    it("keeps the setting relaxed moderation does not take (inner#2496)", async () => {
+      h.inputRefusalFor.mockResolvedValue({ reason: "1080p and below", relaxed: "resolution" });
+      const admitted = await admit();
+      expect(admitted.outcome === "refused" && admitted.refusal.detail).toEqual({ model: "Test Model", relaxed: "resolution" });
+    });
   });
 
   describe("relaxed moderation (inner#2376)", () => {

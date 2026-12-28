@@ -327,7 +327,8 @@
         "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。"
+        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
+        "relaxed_moderation": "開啟寬鬆審核時，{model} 不支援目前的{field}設定。請修改它，或關閉寬鬆審核。"
       },
       "input_field": {
         "prompt": "文字",

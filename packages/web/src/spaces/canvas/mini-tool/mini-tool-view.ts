@@ -234,7 +234,7 @@ export function rangeOf(declared: ParamDescriptor, params: Readonly<Record<strin
   const { min, max } = range;
   if (cap === undefined || step === undefined || min === undefined || max === undefined || source.width === undefined || source.height === undefined) return range;
   const most = Math.sqrt(cap / (source.width * source.height));
-  return { min, max: Math.min(max, Number((min + Math.max(0, Math.floor((most - min) / step + 1e-9)) * step).toFixed(6))) };
+  return { min, max: Math.min(max, Number((min + Math.max(0, Math.floor((most - min) / step)) * step).toFixed(6))) };
 }
 
 /** The draft slots, by slot key. */
