@@ -458,6 +458,15 @@ describe('StudioContainerPage', () => {
     expect(viewport.scrollTop).toBe(0);
   });
 
+  it('opens each section at its top, however far down the last one was read', async () => {
+    setup('acme-studio');
+    await screen.findByText('Real Studio Project');
+    (screen.getByTestId('container-toolbar').closest('[data-radix-scroll-area-viewport]') as HTMLElement).scrollTop = 600;
+    await userEvent.click(screen.getByRole('link', { name: 'Credits' }));
+    const viewport = (await screen.findByTestId('studio-spendable')).closest('[data-radix-scroll-area-viewport]') as HTMLElement;
+    expect(viewport.scrollTop).toBe(0);
+  });
+
   it('lists the archived projects on the admin\'s Archived tab', async () => {
     vi.mocked(studiosApi.listProjects).mockImplementation(async (_slug, { archived }) =>
       archived

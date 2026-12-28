@@ -45,16 +45,6 @@ function negated(value: CreditDecimal): CreditDecimal {
 }
 
 /**
- * What of an amount is above zero.
- * @param value - The amount.
- * @returns It in millionths, zero for one below zero.
- */
-function aboveZero(value: CreditDecimal): bigint {
-  const micro = parseCreditDecimal(value);
-  return micro > 0n ? micro : 0n;
-}
-
-/**
  * The Credits tab, the admin's alone (inner#1680): what this studio can spend,
  * the packs it comes from, its spend limits, and what the credits went on. The
  * container renders it with the studio as its key.
@@ -78,8 +68,11 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
     getNextPageParam: (last) => last.ledger.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
     staleTime: 0,
+    // Every answer carries the balance too. Kept, a selection picked again
+    // would put back the balance of when it was last read.
+    gcTime: 0,
   });
-  const { fetchNextPage, refetch, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError } = query;
+  const { fetchNextPage, refetch, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = query;
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
   const retry = React.useCallback((): void => void refetch(), [refetch]);
 
@@ -133,7 +126,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
                 {t('studio.container.credits.activityPageError')}
                 <Button size='compact' variant='outline' onClick={loadMore}>{t('pageLoadError.retry')}</Button>
               </span>
-            ) : hasNextPage
+            ) : hasNextPage || isPlaceholderData
               ? (isFetchingNextPage ? <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' /> : null)
               : <span data-testid='studio-ledger-end'>{t('studio.container.credits.activityEnd')}</span>}
           </div>
@@ -156,10 +149,8 @@ const Balance = React.memo(function Balance({ slug, head }: { slug: string; head
   // What running tasks hold (inner#1611) is taken off: the figure a run is admitted against.
   const available = head.available ?? spendable;
   const owed = parseCreditDecimal(head.debt ?? ZERO) > 0n;
-  // The part of the balance the holds take. They can come to more than is
-  // left, and take nothing from a studio that owes: counted like this, what is
-  // left less what is held is always the balance above.
-  const held = aboveZero(spendable) - aboveZero(available);
+  // What the holds take from the balance: never more than is left, and nothing from a studio that owes.
+  const held = parseCreditDecimal(spendable) - parseCreditDecimal(available);
   // Zero alone cannot tell "never assigned" from "all spent", and credits that
   // are only held come back or are charged: each reads differently.
   const notice = owed ? 'debtPrompt' : parseCreditDecimal(available) > 0n || held > 0n ? null : (head.lots ?? []).length > 0 ? 'depletedPrompt' : 'nonePrompt';
@@ -202,7 +193,7 @@ const NO_LOTS: readonly StudioLotView[] = [];
 /**
  * The packs assigned to this studio, the used-up ones folded away.
  * @param props - The packs.
- * @param props.lots - Every pack, in the order they are spent.
+ * @param props.lots - Every pack, newest first.
  * @returns The card.
  */
 const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly StudioLotView[] | undefined }): React.JSX.Element {
@@ -215,30 +206,29 @@ const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly Stu
   }
   return (
     <TabCard testId='studio-packs' title={t('studio.container.credits.lotsTitle')}>
-      {live.length === 0 && !unfolded ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.lotsNoneLeft')}</p> : (
-        <table className='w-full table-fixed text-start text-sm'>
-          <thead className='text-xs text-muted-foreground'>
-            <tr>
-              <th className='pb-2 font-medium'>{t('studio.container.credits.colSource')}</th>
-              <th className='pb-2 font-medium'>{t('studio.container.credits.colOwner')}</th>
-              <th className='w-28 pb-2 font-medium'>{t('studio.container.credits.colDate')}</th>
-              <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colTotal')}</th>
-              <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colRemaining')}</th>
+      <table className='w-full table-fixed text-start text-sm'>
+        <thead className='text-xs text-muted-foreground'>
+          <tr>
+            <th className='pb-2 font-medium'>{t('studio.container.credits.colSource')}</th>
+            <th className='pb-2 font-medium'>{t('studio.container.credits.colOwner')}</th>
+            <th className='w-28 pb-2 font-medium'>{t('studio.container.credits.colDate')}</th>
+            <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colTotal')}</th>
+            <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colRemaining')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(unfolded ? [...live, ...used] : live).map((lot) => (
+            <tr key={lot.id} data-testid={`studio-lot-${lot.id}`} className='border-t border-border'>
+              <td className='py-2.5 pe-3'>{lot.sourceKind === undefined ? '—' : creditSourceText({ ...lot, sourceKind: lot.sourceKind }, t)}</td>
+              <td className='pe-3 text-muted-foreground'><PersonName name={lot.buyerName} avatarUrl={lot.buyerAvatarUrl} /></td>
+              <td className='tabular-nums text-muted-foreground'>{formatLocalDay(lot.createdAt)}</td>
+              <td className='text-end tabular-nums text-muted-foreground'>{formatCreditColumnAmount(lot.purchasedCredits)}</td>
+              <td className='text-end font-semibold tabular-nums'>{formatCreditColumnAmount(lot.remainingCredits)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {(unfolded ? [...live, ...used] : live).map((lot) => (
-              <tr key={lot.id} data-testid={`studio-lot-${lot.id}`} className='border-t border-border'>
-                <td className='py-2.5 pe-3'>{lot.sourceKind === undefined ? '—' : creditSourceText({ ...lot, sourceKind: lot.sourceKind }, t)}</td>
-                <td className='pe-3 text-muted-foreground'><PersonName name={lot.buyerName} avatarUrl={lot.buyerAvatarUrl} /></td>
-                <td className='tabular-nums text-muted-foreground'>{formatLocalDay(lot.createdAt)}</td>
-                <td className='text-end tabular-nums text-muted-foreground'>{formatCreditColumnAmount(lot.purchasedCredits)}</td>
-                <td className='text-end font-semibold tabular-nums'>{formatCreditColumnAmount(lot.remainingCredits)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+          ))}
+        </tbody>
+      </table>
+      {live.length === 0 && !unfolded ? <p className='border-t border-border pt-2.5 text-sm text-muted-foreground'>{t('studio.container.credits.lotsNoneLeft')}</p> : null}
       {used.length === 0 ? null : (
         <Button variant={null} size={null} className='mt-2 text-xs font-normal text-muted-foreground hover-enabled:text-foreground' onClick={() => setUnfolded(!unfolded)}>
           {unfolded ? t('studio.container.credits.lotsHideUsed') : t('studio.container.credits.lotsShowUsed', { count: used.length })}

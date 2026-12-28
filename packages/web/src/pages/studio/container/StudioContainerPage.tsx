@@ -225,7 +225,8 @@ export default function StudioContainerPage(): React.JSX.Element {
             }
             className='min-h-0 flex-1'
           >
-            <ScrollArea className='h-full' viewportRef={viewportRef}>
+            {/* Each section of each studio scrolls on its own, so it opens at its top. */}
+            <ScrollArea key={`${slug}/${tab}`} className='h-full' viewportRef={viewportRef}>
               <div className={`${CENTER_COLUMN} pt-[18px] pb-12`}>
                 {tab === 'projects' ? (
                   <ProjectsTab

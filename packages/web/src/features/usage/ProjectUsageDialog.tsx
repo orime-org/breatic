@@ -61,6 +61,8 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
     queryFn: async () => ({ range, view: await fetchProjectUsage(projectId, range) }),
     placeholderData: keepPreviousData,
     staleTime: 0,
+    // Every answer carries the storage too. Kept, a range picked again would put back an older one.
+    gcTime: 0,
   });
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);

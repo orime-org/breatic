@@ -198,6 +198,10 @@ describe('the credit packs (C2)', () => {
     fetchStudioCredits.mockResolvedValue(credits({ lots: [lot({ remainingCredits: amount(0) })] }));
     const { unmount } = show();
     expect(await screen.findByText('没有还能用的积分包。')).toBeInTheDocument();
+    expect(within(screen.getByTestId('studio-packs')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['来源', '谁的', '日期', '总量', '剩余']);
+    await userEvent.click(screen.getByRole('button', { name: '显示已用完的 1 个' }));
+    expect(screen.queryByText('没有还能用的积分包。')).toBeNull();
+    expect(screen.getByTestId('studio-lot-lot-1')).toBeInTheDocument();
     unmount();
     fetchStudioCredits.mockResolvedValue(credits());
     show();
@@ -385,6 +389,36 @@ describe('narrowing the ledger (C5)', () => {
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('studio-ledger-e9')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not say there is no more while the old lines wait for a selection\'s own', async () => {
+    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line()], nextCursor: 'next' } }));
+    show();
+    await screen.findByTestId('studio-ledger-e1');
+    let answer: (value: StudioCreditsView) => void = () => {};
+    fetchStudioCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await pick('项目', '旧片');
+    expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-ledger-end')).toBeNull();
+    act(() => answer(credits({ ledger: { items: [line({ id: 'e9' })], nextCursor: null } })));
+    expect(await screen.findByTestId('studio-ledger-end')).toBeInTheDocument();
+  });
+
+  it('keeps the newest balance when an earlier selection is picked again, read or not', async () => {
+    fetchStudioCredits.mockResolvedValueOnce(credits({ spendable: amount(0), available: amount(0), lots: [] }));
+    show();
+    expect(await screen.findByTestId('studio-credits-notice')).toBeInTheDocument();
+    fetchStudioCredits.mockResolvedValueOnce(credits({ spendable: amount(100), available: amount(100) }));
+    await pick('项目', '旧片');
+    await waitFor(() => expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100'));
+    let fail: (error: Error) => void = () => {};
+    fetchStudioCredits.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await pick('项目', '全部项目');
+    expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100');
+    expect(screen.queryByTestId('studio-credits-notice')).toBeNull();
+    act(() => fail(new Error('down')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('消耗记录没能加载。');
+    expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100');
   });
 
   it('tells an empty selection from an empty ledger', async () => {

@@ -38,6 +38,8 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
     queryFn: async () => ({ range, view: await fetchStudioUsage(slug, range) }),
     placeholderData: keepPreviousData,
     staleTime: 0,
+    // Every answer carries the storage too. Kept, a range picked again would put back an older one.
+    gcTime: 0,
   });
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);
@@ -59,10 +61,12 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
       <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
         {failed ?? (
           <>
-            <div className='mb-4 flex items-baseline gap-2'>
-              <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(consumed)}</span>
-              <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
-            </div>
+            {Number(consumed) === 0 ? null : (
+              <div className='mb-4 flex items-baseline gap-2'>
+                <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(consumed)}</span>
+                <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
+              </div>
+            )}
             <UsageOverTime bars={bars} range={shown} consumed={consumed} />
           </>
         )}

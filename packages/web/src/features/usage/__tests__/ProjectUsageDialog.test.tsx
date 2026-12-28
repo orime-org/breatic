@@ -83,3 +83,15 @@ it('keeps the storage and the switch when another range cannot be read', async (
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   expect(screen.getByTestId('usage-total')).toHaveTextContent('321.5');
 });
+
+it('keeps the newest storage when an earlier range is picked again, read or not', async () => {
+  show();
+  await screen.findByText('7 GiB');
+  fetchProjectUsage.mockResolvedValueOnce({ ...VIEW, storageBytes: 8 * 1024 ** 3 });
+  await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
+  await screen.findByText('8 GiB');
+  fetchProjectUsage.mockRejectedValueOnce(new Error('down'));
+  await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('用量没能加载。');
+  expect(screen.getByText('8 GiB')).toBeInTheDocument();
+});

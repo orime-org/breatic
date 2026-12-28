@@ -193,6 +193,7 @@ describe('nothing used, nothing read (U10)', () => {
     show();
     expect(await screen.findByText('这段时间没有消耗积分。')).toBeInTheDocument();
     expect(screen.getByText('这个工作室还没有用量。')).toBeInTheDocument();
+    expect(screen.queryByTestId('usage-total')).toBeNull();
     expect(screen.queryByTestId('usage-chart')).toBeNull();
     expect(screen.queryByTestId('usage-members')).toBeNull();
   });
@@ -204,6 +205,18 @@ describe('nothing used, nothing read (U10)', () => {
     expect(failed).toHaveTextContent('用量没能加载。');
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+  });
+
+  it('keeps the newest storage when an earlier range is picked again, read or not', async () => {
+    show();
+    await screen.findByText('20 GiB');
+    fetchStudioUsage.mockResolvedValueOnce(usage({ storage: { studioBytes: 30 * GIB, accountBytes: 48 * GIB, limitBytes: 100 * GIB } }));
+    await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
+    await screen.findByText('30 GiB');
+    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('用量没能加载。');
+    expect(screen.getByText('30 GiB')).toBeInTheDocument();
   });
 
   it('keeps what it read and the switch when another range cannot be read', async () => {
