@@ -37,6 +37,12 @@ interface Item {
   error?: { message?: string } | null;
 }
 
+/** What the user says its commands see of the environment, as far as it is read here. */
+interface EnvironmentPolicy {
+  include_only?: string[] | null;
+  filters?: Record<string, string> | null;
+}
+
 /** An error, as it reports one. */
 interface CodexError {
   message?: string;
@@ -98,7 +104,7 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, cwd, [...(turn.launch.lies ?? [turn.launch.command]), ...git.needs]),
+    ...codexLimits(turn.name, cwd, turn.launch.lies ?? [turn.launch.command], git.needs),
   ];
   const child = spawn(turn.launch.command, args, { cwd, env: { ...env(), ...turn.launch.env, ...git.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   child.on("close", () => rmSync(own, { recursive: true, force: true }));
@@ -151,11 +157,13 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
   void (async () => {
     await io.request("initialize", { clientInfo: { name: turn.name, title: turn.title, version: turn.version }, capabilities: null });
     io.notify("initialized");
-    // The user may have its commands see only some of the environment.
-    const { include_only: seen } = await io.request("config/read", { cwd }).then((read) => (read["config"] as { shell_environment_policy?: { include_only?: string[] | null } | null }).shell_environment_policy ?? {}).catch((): { include_only?: string[] | null } => ({}));
+    // The user may have its commands see only some of the environment, in either of two ways. Codex takes an empty list for all of it.
+    const policy = await io.request("config/read", { cwd }).then((read) => (read["config"] as { shell_environment_policy?: EnvironmentPolicy | null }).shell_environment_policy ?? {}).catch((): EnvironmentPolicy => ({}));
+    const ours = Object.keys(git.env);
     const config = {
       ...Object.fromEntries(Object.entries(git.env).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
-      ...(seen && { "shell_environment_policy.include_only": [...seen, ...Object.keys(git.env)] }),
+      ...(policy.include_only?.length && { "shell_environment_policy.include_only": [...policy.include_only, ...ours] }),
+      ...(Object.values(policy.filters ?? {}).includes("include") && Object.fromEntries(ours.map((name) => [`shell_environment_policy.filters.${name}`, "include"]))),
     };
     const options = { cwd, approvalPolicy: "never", developerInstructions: turn.instructions, config };
     const resumed = turn.session ? await io.request("thread/resume", { threadId: turn.session, ...options }).catch(() => null) : null;

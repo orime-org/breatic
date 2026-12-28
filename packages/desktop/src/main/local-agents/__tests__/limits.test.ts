@@ -55,7 +55,7 @@ const claudeReads = (of: string, project = join(of, "app/film"), given: string[]
 
 describe.skipIf(process.platform === "win32")("what the commands of Codex can touch", () => {
   it("is the Project's folder, temporary files and the system, and nothing of the user's that is not named", () => {
-    const paths = codexPaths(homeWith(), home, [], "linux");
+    const paths = codexPaths(homeWith(), home, [], [], "linux");
     expect(paths).toMatchObject({ ":workspace_roots": { ".": "write" }, ":tmpdir": "write", ":slash_tmp": "write", ":minimal": "read" });
     expect(readable(paths)).toEqual([]);
     expect(Object.values(paths)).not.toContain("deny");
@@ -101,10 +101,14 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     mkdirSync(join(home, ".config/git"), { recursive: true });
     for (const file of [".gitconfig", ".config/git/config", ".config/git/ignore", ".config/git/credentials"]) writeFileSync(join(home, file), "");
     mkdirSync(join(home, "agent-temp/agent-1/git"), { recursive: true });
-    const given = [join(home, "agent-temp/agent-1/git")];
+    // A file it is given may lie in a folder named as those of programs are.
+    for (const dir of ["dot/bin", "dot/lib"]) mkdirSync(join(home, dir), { recursive: true });
+    writeFileSync(join(home, "dot/bin/ignore"), "");
+    const open = ["agent-temp/agent-1/git", "dot/bin/ignore"];
+    const given = open.map((path) => join(home, path));
     vi.stubEnv("PATH", "");
-    expect(readable(codexPaths(project, home, given))).toEqual(["agent-temp/agent-1/git"]);
-    expect(claudeReads(home, project, given)).toEqual(["agent-temp/agent-1/git"]);
+    expect(readable(codexPaths(project, home, [], given))).toEqual(open);
+    expect(claudeReads(home, project, given)).toEqual(open);
   });
 
   it("opens of a tool what it runs on, and not the logins beside it", () => {
@@ -151,9 +155,9 @@ describe.skipIf(process.platform === "win32")("what the commands of Codex can to
     vi.mocked(existsSync).mockImplementation((path) => String(path).startsWith("/mnt") || realExists(path));
     vi.mocked(realpathSync).mockImplementation(((path: string) => (path.startsWith("/mnt") ? path : realReal(path))) as typeof realpathSync);
     try {
-      expect(codexPaths(project, home, [], "linux")).toMatchObject({ "/mnt/c/tools/bin": "read" });
+      expect(codexPaths(project, home, [], [], "linux")).toMatchObject({ "/mnt/c/tools/bin": "read" });
       vi.stubEnv("WSL_DISTRO_NAME", "Ubuntu");
-      expect(codexPaths(project, home, [], "linux")).not.toHaveProperty(["/mnt/c/tools/bin"]);
+      expect(codexPaths(project, home, [], [], "linux")).not.toHaveProperty(["/mnt/c/tools/bin"]);
     } finally {
       vi.mocked(existsSync).mockImplementation(realExists);
       vi.mocked(realpathSync).mockImplementation(realReal);

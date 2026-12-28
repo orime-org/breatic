@@ -11,20 +11,34 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 import { env } from "@desktop/main/local-agents/process.js";
 
 /** How long git may take to say what is in a file of its settings, while everything else waits. */
 const GIT_MS = 2000;
 
-/** The settings that name one file for git to read, beside those that include more settings. */
-const NAMES_A_FILE = /^(blame\.ignorerevsfile|commit\.template|core\.(attributesfile|excludesfile)|format\.signaturefile|gpg\.ssh\.allowedsignersfile|http\.(.*\.)?(proxy)?sslcainfo|mailmap\.file)$/s;
+/*
+ * What of git's manual (2.49) names something git reads by itself, beside what
+ * includes more settings. Not here are the programs it starts, which the
+ * limits open where programs are; the key commits are signed with, which stays
+ * closed; and what only `git send-email` reads, which needs a login to a mail
+ * server.
+ */
+
+/** The settings that name one file. */
+const NAMES_A_FILE = /^(blame\.ignorerevsfile|commit\.template|core\.(attributesfile|excludesfile)|diff\.orderfile|format\.signaturefile|((fetch|receive)\.)?fsck\.skiplist|gpg\.ssh\.(allowedsignersfile|revocationfile)|http\.(.*\.)?(proxy)?sslcainfo|mailmap\.file)$/s;
 
 /** The settings that name a folder: of hooks, of what a new repository starts with, and of certificates. */
 const NAMES_A_FOLDER = /^(core\.hookspath|init\.templatedir|http\.(.*\.)?sslcapath)$/s;
+
+/** The settings that name a login to a site. The copy leaves them out: git stops at one it cannot read, for every site. */
+const NAMES_A_LOGIN = /^http\.(.*\.)?(cookiefile|(proxy)?ssl(cert|key))$/s;
+
+/** The settings that say with nothing in them that there is none. Git stops at the others when they are empty. */
+const NONE_WHEN_EMPTY = /^(blame\.ignorerevsfile|core\.(attributesfile|excludesfile|hookspath)|init\.templatedir|mailmap\.file)$/;
 
 /** A setting: its name, and what it says; none for one that is only named, which stands for yes. */
 type Setting = [name: string, value: string | undefined];
@@ -43,17 +57,20 @@ function written(setting: Setting): string {
 }
 
 /**
- * Copy a folder, with the files its links lead to: hooks are often links to
- * those of a tool. A link to a folder may lead back to this one, and is left.
+ * Copy a folder, with what its links lead to: hooks are often links to those
+ * of a tool. A link that leads back to a folder it lies in is left.
  * @param from - The folder.
  * @param to - Where to.
+ * @param around - The real paths of the folders it lies in, and of one it may not hold.
  */
-function copyFolder(from: string, to: string): void {
+function copyFolder(from: string, to: string, around: readonly string[]): void {
+  const within = [...around, realpathSync(from)];
   mkdirSync(to);
-  for (const entry of readdirSync(from, { withFileTypes: true })) {
-    const [here, there] = [join(from, entry.name), join(to, entry.name)];
-    if (entry.isDirectory()) copyFolder(here, there);
-    else if (statSync(here, { throwIfNoEntry: false })?.isFile()) copyFileSync(here, there);
+  for (const name of readdirSync(from)) {
+    const [here, there] = [join(from, name), join(to, name)];
+    const is = statSync(here, { throwIfNoEntry: false });
+    if (is?.isFile()) copyFileSync(here, there);
+    else if (is?.isDirectory() && !within.some((dir) => under(dir, realpathSync(here)))) copyFolder(here, there, within);
   }
 }
 
@@ -83,7 +100,7 @@ export function copyGitSettings(dir: string, home = homedir()): { main: string; 
       // Known before it is read: files may include each other.
       copies.set(file, to);
       if (read) writeFileSync(to, read(file), { mode: 0o600 });
-      else copyFolder(file, to);
+      else copyFolder(file, to, [realpathSync(home)]);
       return to;
     } catch {
       return null;
@@ -114,8 +131,13 @@ export function copyGitSettings(dir: string, home = homedir()): { main: string; 
         name = name.replace(/^(includeif\.gitdir(?:\/i)?:)\.(?=\/)/, (_all, before: string) => before + dirname(realpathSync(file)));
         return to === null ? "" : written([name, to]);
       }
+      if (NAMES_A_LOGIN.test(name)) return "";
       const names = NAMES_A_FILE.test(name) ? readFileSync : NAMES_A_FOLDER.test(name) ? undefined : null;
-      if (names !== null && isAbsolute(fromHome(value))) value = copy(fromHome(value), names) ?? "";
+      if (names !== null && isAbsolute(fromHome(value))) {
+        const to = copy(fromHome(value), names);
+        if (to === null && !NONE_WHEN_EMPTY.test(name)) return "";
+        value = to ?? "";
+      }
       return written([name, value]);
     }).join("");
   };
@@ -147,14 +169,34 @@ export function copyGitSettings(dir: string, home = homedir()): { main: string; 
 }
 
 /**
+ * Whether git runs here. A Mac without Apple's developer tools has one that
+ * does nothing but ask the user, in a window, to install them (as VS Code
+ * looks first, `extensions/git/src/git.ts`).
+ * @param platform - The system.
+ * @returns True when it does.
+ */
+function gitRuns(platform: NodeJS.Platform): boolean {
+  if (platform !== "darwin") return true;
+  const vars = env();
+  if ((vars["PATH"] ?? "").split(delimiter).map((dir) => join(dir, "git")).find((file) => existsSync(file)) !== "/usr/bin/git") return true;
+  try {
+    execFileSync("xcode-select", ["-p"], { env: vars, timeout: GIT_MS, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Give a run a copy of the user's git settings. Windows holds the programs to
  * no folder, so they read the user's own there.
  * @param own - The run's folder for its own files.
  * @param home - The user's home folder.
+ * @param platform - The system.
  * @returns What the program has to be able to read, and what its environment says.
  */
-export function gitSettingsFor(own: string, home = homedir()): { needs: string[]; env: NodeJS.ProcessEnv } {
-  if (process.platform === "win32") return { needs: [], env: {} };
+export function gitSettingsFor(own: string, home = homedir(), platform: NodeJS.Platform = process.platform): { needs: string[]; env: NodeJS.ProcessEnv } {
+  if (platform === "win32" || !gitRuns(platform)) return { needs: [], env: {} };
   const dir = join(realpathSync(own), "git");
   mkdirSync(dir);
   const { main, of } = copyGitSettings(dir, home);

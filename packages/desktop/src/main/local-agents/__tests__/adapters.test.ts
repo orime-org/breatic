@@ -348,8 +348,12 @@ describe.skipIf(process.platform === "win32")("Codex, whose user says what its c
       });
       rmSync(join(base, "log"));
     }
-    await ran("codex", "codex");
-    expect(Object.keys((log().find((one) => one.method === "thread/start")!.params as { config: object }).config)).toEqual(["shell_environment_policy.set.GIT_CONFIG_GLOBAL"]);
+  });
+
+  // An empty list picks none out, and Codex then shows its commands them all.
+  it.each<[string, string[]]>([["codex", []], ["picks-all", []], ["filters-out", []], ["filters", ["shell_environment_policy.filters.GIT_CONFIG_GLOBAL"]]])("adds to what they see only where they do not see all of it: %s", async (script, added) => {
+    await ran("codex", script);
+    expect(Object.keys((log().find((one) => one.method === "thread/start")!.params as { config: object }).config)).toEqual(["shell_environment_policy.set.GIT_CONFIG_GLOBAL", ...added]);
   });
 });
 

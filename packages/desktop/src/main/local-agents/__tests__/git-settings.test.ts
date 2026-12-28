@@ -147,17 +147,82 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
   });
 
-  it("runs the user's hooks for every repository, links and the files beside them too", () => {
-    write({ "dot/check": "#!/bin/sh\n. \"$(dirname \"$0\")/lib/say\"\n", "dot/hooks/lib/say": "echo checked > ../said\n", ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n" });
+  it("runs the user's hooks for every repository, links to files and to folders too", () => {
+    write({ "dot/check": "#!/bin/sh\n. \"$(dirname \"$0\")/lib/say\"\n", "dot/hooks/other": "", "shared/lib/say": "echo checked > ../said\n", ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n" });
     chmodSync(join(home, "dot/check"), 0o555);
     symlinkSync("../check", join(home, "dot/hooks/pre-commit"));
     symlinkSync("../gone", join(home, "dot/hooks/commit-msg"));
+    symlinkSync("../../shared/lib", join(home, "dot/hooks/lib"));
+    // These lead back to where they lie, and to everything the user has.
     symlinkSync(".", join(home, "dot/hooks/round"));
+    symlinkSync("../../dot/hooks", join(home, "shared/lib/back"));
+    symlinkSync("../..", join(home, "dot/hooks/all"));
     const { main } = copyGitSettings(copy, home);
     expect(under(git(["config", "core.hooksPath"], main).trim(), copy)).toBe(true);
     git(["init", "-q"], main);
     git(["commit", "-q", "--allow-empty", "-m", "one"], main);
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked\n");
+  });
+
+  it("gives a new repository what the user's do, hooks that lie elsewhere too", () => {
+    write({ "dot/hooks/pre-commit": "", ".gitconfig": "[init]\n templateDir = ~/template\n" });
+    mkdirSync(join(home, "template"));
+    symlinkSync("../dot/hooks", join(home, "template/hooks"));
+    git(["init", "-q"], copyGitSettings(copy, home).main);
+    expect(existsSync(join(home, "film/.git/hooks/pre-commit"))).toBe(true);
+  });
+
+  // Every setting of git's manual (2.49) that names something git reads by itself.
+  it.each([
+    "blame.ignoreRevsFile", "commit.template", "core.attributesFile", "core.excludesFile", "diff.orderFile", "fetch.fsck.skipList", "format.signatureFile", "fsck.skipList", "gpg.ssh.allowedSignersFile", "gpg.ssh.revocationFile", "http.proxySSLCAInfo", "http.sslCAInfo", "http.https://x.test/A.b.sslCAInfo", "mailmap.file", "receive.fsck.skipList",
+  ])("holds a copy of the file %s names", (setting) => {
+    write({ "dot/file": "what it says", ".gitconfig": "" });
+    git(["config", "--global", setting, "~/dot/file"]);
+    const at = git(["config", setting], copyGitSettings(copy, home).main).trim();
+    expect(under(at, copy)).toBe(true);
+    expect(readFileSync(at, "utf8")).toBe("what it says");
+  });
+
+  it.each(["core.hooksPath", "init.templateDir", "http.sslCAPath", "http.https://x.test/A.b.sslCAPath"])("holds a copy of the folder %s names", (setting) => {
+    write({ "dot/in/file": "what it says", ".gitconfig": "" });
+    git(["config", "--global", setting, "~/dot/in"]);
+    const at = git(["config", setting], copyGitSettings(copy, home).main).trim();
+    expect(under(at, copy)).toBe(true);
+    expect(readFileSync(join(at, "file"), "utf8")).toBe("what it says");
+  });
+
+  // Git would stop at one it cannot read, for sites that ask for none too.
+  it.each(["http.cookieFile", "http.proxySSLCert", "http.proxySSLKey", "http.sslCert", "http.sslKey", "http.https://x.test/A.b.sslKey"])("says nothing of the login %s names", (setting) => {
+    write({ "dot/file": "secret", ".gitconfig": "" });
+    git(["config", "--global", setting, "~/dot/file"]);
+    const { main, of } = copyGitSettings(copy, home);
+    expect(said(main)).toEqual([]);
+    expect(of).not.toContain(join(home, "dot/file"));
+    for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
+  });
+
+  it("lets git work where a file the user's settings name is gone", () => {
+    write({ ".gitconfig": "[diff]\n orderFile = ~/gone\n[fsck]\n skipList = ~/gone\n[commit]\n template = ~/gone\n[format]\n signatureFile = ~/gone\n" });
+    const main = copyGitSettings(copy, home).main;
+    git(["init", "-q"], main);
+    writeFileSync(join(home, "film/a"), "a\n");
+    git(["add", "a"], main);
+    expect(git(["status", "--short"], main)).toBe("A  a\n");
+    expect(git(["diff", "--cached", "--stat"], main)).toContain("a |");
+    git(["fsck"], main);
+  });
+
+  it("starts no git on a Mac without the developer tools, which would ask the user to install them", () => {
+    write({ ".gitconfig": "[user]\n name = A\n" });
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "xcode-select"), "#!/bin/sh\nexit $(cat \"$(dirname \"$0\")/says\")\n");
+    chmodSync(join(bin, "xcode-select"), 0o755);
+    vi.stubEnv("PATH", `${bin}:/usr/bin:/bin`);
+    writeFileSync(join(bin, "says"), "2");
+    expect(gitSettingsFor(copy, home, "darwin")).toEqual({ needs: [], env: {} });
+    writeFileSync(join(bin, "says"), "0");
+    expect(gitSettingsFor(copy, home, "darwin").env).toHaveProperty("GIT_CONFIG_GLOBAL");
   });
 
   it("leaves a hooks folder that is counted from the repository, and one that holds the home folder", () => {

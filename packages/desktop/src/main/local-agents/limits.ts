@@ -63,18 +63,19 @@ const DISKS = ["/Volumes", "/media", "/run/media", "/mnt"];
  * which may be a whole disk or ~/.local with the user's logins.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
- * @param needs - The files the program runs from, and what it is given for the run.
+ * @param runs - The files the program runs from.
+ * @param given - What it is given for the run, opened alone: it may lie anywhere.
  * @returns The real paths: a rule for a link holds nothing.
  */
-function openPlaces(project: string, home: string, needs: readonly string[]): string[] {
+function openPlaces(project: string, home: string, runs: readonly string[], given: readonly string[]): string[] {
   const vars = env();
   // The folders of Windows that WSL adds to the PATH hold no programs for Linux.
   const onPath = (vars["PATH"] ?? "").split(delimiter).filter((dir) => isAbsolute(dir) && (!vars["WSL_DISTRO_NAME"] || !/^\/mnt\/[a-z]\//.test(dir)));
-  const run = needs.filter((file) => existsSync(file)).map((file) => realpathSync(file));
-  const programs = [...onPath, ...run.map((file) => (basename(dirname(file)) === "bin" ? dirname(file) : file))]
+  const from = runs.filter((file) => existsSync(file)).map((file) => realpathSync(file));
+  const programs = [...onPath, ...from.map((file) => (basename(dirname(file)) === "bin" ? dirname(file) : file))]
     .flatMap((place) => (basename(place) === "bin" ? [place, join(dirname(place), "lib")] : [place]));
   const [own, root] = [project, home].map((dir) => realpathSync(dir)) as [string, string];
-  const real = [...programs, ...TOOL_PLACES.map((dir) => join(home, dir))].filter((place) => existsSync(place)).map((place) => realpathSync(place));
+  const real = [...programs, ...TOOL_PLACES.map((dir) => join(home, dir)), ...given].filter((place) => existsSync(place)).map((place) => realpathSync(place));
   return [...new Set(real)].filter((place) => !under(root, place) && !under(place, own) && !DISKS.includes(place));
 }
 
@@ -87,14 +88,15 @@ type Access = "write" | "read" | Record<string, "write" | "read">;
  * able to read itself.
  * @param project - The Project's folder.
  * @param home - The user's home folder.
- * @param needs - The files Codex runs from, and what it is given for the run.
+ * @param runs - The files Codex runs from.
+ * @param given - What it is given for the run.
  * @param platform - The system.
  * @returns The access by path.
  */
-export function codexPaths(project: string, home = homedir(), needs: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, Access> {
+export function codexPaths(project: string, home = homedir(), runs: readonly string[] = [], given: readonly string[] = [], platform: NodeJS.Platform = process.platform): Record<string, Access> {
   const system = (SYSTEM_PLACES[platform] ?? []).filter((place) => existsSync(place)).map((place) => realpathSync(place));
   // ponytail: Codex takes these signs for a pattern, which it can only close, so programs in a folder with one in its name are not found.
-  const open = [...system, ...openPlaces(project, home, needs)].filter((path) => !/[*?[\]]/.test(path));
+  const open = [...system, ...openPlaces(project, home, runs, given)].filter((path) => !/[*?[\]]/.test(path));
   // Codex keeps .git closed by itself, and nothing could be committed. What is in these git runs of its own accord, also outside the limits.
   const guarded = [".git/config", ".git/hooks"].filter((path) => existsSync(join(project, path)));
   return {
@@ -120,12 +122,13 @@ function table(paths: Record<string, Access>): string {
  * The arguments that hold Codex to the Project's folder.
  * @param profile - The name of its permission profile, the build's.
  * @param project - The Project's folder.
- * @param needs - The files Codex runs from, and what it is given for the run.
+ * @param runs - The files Codex runs from.
+ * @param given - What it is given for the run.
  * @returns The arguments.
  */
-export function codexLimits(profile: string, project: string, needs: readonly string[] = []): string[] {
+export function codexLimits(profile: string, project: string, runs: readonly string[] = [], given: readonly string[] = []): string[] {
   // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can.
-  const paths = process.platform === "win32" ? null : codexPaths(project, homedir(), needs);
+  const paths = process.platform === "win32" ? null : codexPaths(project, homedir(), runs, given);
   return [
     `default_permissions="${profile}"`,
     `permissions.${profile}.network.enabled=true`,
@@ -138,12 +141,12 @@ export function codexLimits(profile: string, project: string, needs: readonly st
  * to be asked, so what the limits leave open is allowed outright. Windows has
  * no sandbox for its commands; its file tools keep to the folder there too.
  * @param project - The Project's folder.
- * @param needs - What it is given for the run.
+ * @param given - What it is given for the run.
  * @param platform - The system.
  * @param home - The user's home folder.
  * @returns The settings, as JSON.
  */
-export function claudeLimits(project: string, needs: readonly string[] = [], platform: NodeJS.Platform = process.platform, home = homedir()): string {
+export function claudeLimits(project: string, given: readonly string[] = [], platform: NodeJS.Platform = process.platform, home = homedir()): string {
   const sandbox = {
     enabled: true,
     autoAllowBashIfSandboxed: true,
@@ -153,7 +156,7 @@ export function claudeLimits(project: string, needs: readonly string[] = [], pla
     // Without the packages the sandbox needs, Claude Code on Linux only warns and runs commands with no limits.
     ...(platform === "linux" ? { failIfUnavailable: true } : {}),
     network: { allowedDomains: ["*"] },
-    filesystem: { allowRead: openPlaces(project, home, needs), allowWrite: [tmpdir()] },
+    filesystem: { allowRead: openPlaces(project, home, [], given), allowWrite: [tmpdir()] },
   };
   return JSON.stringify({
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true, allow: ["Bash", "PowerShell", "WebSearch", "WebFetch"] },
