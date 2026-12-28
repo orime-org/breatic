@@ -593,11 +593,10 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }
   });
 
-  /** Drags all from the start of some words to the end of others ahead of a third, or behind it. */
-  const drag = (from: string, to: string, by: string, behind = false): Act => (editor) => {
+  /** Drags what is selected ahead of some words, or behind them. */
+  const carry = (editor: Editor, by: string, behind = false): void => {
     const view = editor.prosemirrorView!;
     const box = { x: 0, y: 0, left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) } as DOMRect;
-    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to) + to.length)))(editor);
     view.focus();
     view.dom.parentElement!.dispatchEvent(new Event('dragstart', { bubbles: true }));
     view.dragging = { slice: view.serializeForClipboard(view.state.selection.content()).slice, move: true };
@@ -608,6 +607,11 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/html'], files: [], items: [], getData: (): string => '<p>x</p>' } });
     view.dom.dispatchEvent(event);
     view.dragging = null;
+  };
+  /** Drags all from the start of some words to the end of others ahead of a third, or behind it. */
+  const drag = (from: string, to: string, by: string, behind = false): Act => (editor) => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to) + to.length)))(editor);
+    carry(editor, by, behind);
   };
   /** Words of four letters each, `Aaaa` to `Gggg`. */
   interface Nested extends ReadonlyArray<string | Nested> { 0: string }
@@ -746,6 +750,74 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }],
   ])('keeps every word once that somebody else changed, where the user %s', (_what, start, mine) => {
     expect(keepsWordsOnce(start, mine, true)).toEqual([]);
+  });
+
+  const dragCells = (from: string, to: string, by: string): Act => overCells(from, to, (editor) => { carry(editor, by); });
+  const cellsOfTwo = (editor: Editor): void => {
+    const cell = (...lines: string[]): object => ({ blocks: lines.map((content) => ({ type: 'paragraph', content })) });
+    editor.replaceBlocks(editor.document, [tableBlock({ rows: [{ cells: ['Name', cell('Aaaa', 'Bbbb')] }, { cells: ['Notes', 'Kkkk'] }] } as never), { type: 'paragraph', content: 'zz.' }, tableBlock({ rows: [{ cells: ['P', 'Q'] }, { cells: ['R', 'S'] }] }), { type: 'paragraph', content: 'end' }] as never);
+  };
+  const read = paragraphs('Read the thing', 'mid', 'one 22');
+  const theWord = drag('the ', 'the ', '22');
+  const twoLines = tree('paragraph', 'Zz Aaaa Bbbb zz', 'Cccc Dddd', 'mid', ['zz Ffff', 'Gggg'], 'zz.');
+  const coded = (editor: Editor): void => { paragraphs('Zz Aaaa Bbbb zz', 'Cccc Dddd', 'mid', 'zz ')(editor); editor.updateBlock(blockAt(editor, 3).id, { type: 'codeBlock' } as never); };
+  const family = tree('paragraph', 'Zz Bbbb zz', ['Cccc zz', 'zz Dddd'], 'mid', 'pppp', 'zz.');
+
+  it.each<[string, Act, Act, Act]>([
+    ['typed in one of two paragraphs dragged out of a cell', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), typeAt('aaa', 'X')],
+    ['typed in the other', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), typeAt('bbb', 'X')],
+    ['typed in all that was in a cell', cellsOfTwo, drag('Kkkk', 'Kkkk', 'zz.'), typeAt('kkk', 'X')],
+    ['typed in two paragraphs of a cell dragged into a word', cellsOfTwo, drag('Aaaa', 'Bbbb', 'z.'), typeAt('aaa', 'X')],
+    ['typed in a cell dragged to another table', cellsOfTwo, dragCells('Kkkk', 'Kkkk', 'R'), typeAt('kkk', 'X')],
+    ['typed in a row dragged to another table', cellsOfTwo, dragCells('Notes', 'Kkkk', 'R'), typeAt('kkk', 'X')],
+    ['typed in a table dragged to another', cellsOfTwo, dragCells('Name', 'Kkkk', 'P'), typeAt('aaa', 'X')],
+    ['typed in a word that begins as what was behind it does', read, theWord, typeAt('he ', 'X')],
+    ['made a heading of where a word went', read, theWord, retypeAt('one')],
+    ['typed in two lines dragged to one with a line in it', twoLines, drag('Bbbb', 'Cccc', 'Ffff', true), typeAt('bbb', 'X')],
+    ['typed in two lines dragged into code', coded, drag('Bbbb', 'Cccc', 'zz ', true), typeAt('bbb', 'X')],
+    ['typed in one of a paragraph, another and half of the one in it', family, drag('Bbbb', 'zz ', 'pp'), typeAt('ccc', 'X')],
+    ['deleted the paragraph a word came from', read, theWord, remove(0)],
+    ['deleted the one a word came from, and typed in the word', read, theWord, (editor) => { remove(0)(editor); typeAt('the', 'X')(editor); }],
+    ['deleted the one a word went to', read, theWord, remove(2)],
+    ['deleted the table words came from', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), remove(0)],
+  ])('leaves a drag whole, both ways, where somebody else %s, and takes back what was done before it', (_what, start, mine, theirs) => {
+    const { me, peer, manager } = two();
+    start(me);
+    me.insertBlocks([{ type: 'paragraph', content: 'last' }] as never, (me.document as { id: string }[]).at(-1)!.id, 'after');
+    manager.clear();
+    typeAt('last', 'earlier ')(me);
+    manager.stopCapturing();
+    const before = outline(me);
+    mine(me);
+    expect(outline(me)).not.toBe(before);
+    theirs(peer);
+    const left = outline(me);
+    for (const [go, now] of [['undo', left.replace('earlier ', '')], ['redo', left], ['undo', left.replace('earlier ', '')]] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(now);
+      expect(outline(peer)).toBe(now);
+    }
+  });
+
+  it.each<[string, Act, Act, Act]>([
+    ['beside a word where it went', read, theWord, typeAt('one', 'X')],
+    ['where a word came from', read, theWord, typeAt('Read', 'X')],
+    ['in another cell of the table words came from', cellsOfTwo, drag('Aaaa', 'Bbbb', 'zz.'), typeAt('Name', 'X')],
+    ['in another paragraph', family, drag('Bbbb', 'zz ', 'pp'), typeAt('mid', 'X')],
+  ])('takes a drag back whole, both ways, where somebody else typed %s', (_what, start, mine, theirs) => {
+    const { me, peer, manager } = two();
+    start(me);
+    manager.clear();
+    const before = outline(me);
+    mine(me);
+    const after = outline(me);
+    theirs(peer);
+    for (const [go, now] of [['undo', before], ['redo', after], ['undo', before]] as const) {
+      manager[go]();
+      expect(outline(me).replace('X', '')).toBe(now);
+      expect(outline(me)).toContain('X');
+      expect(outline(peer)).toBe(outline(me));
+    }
   });
 
   it.each<[string, Act, string]>([

@@ -11,8 +11,10 @@
  * Yjs only knows that letters went and others came. Which are the same ones,
  * the editor's own transactions say: they map each place in the document
  * before them to one after. One of ours that lays a whole line anew says it
- * itself (`tellLaidWords`), and so does a drag, which takes words away and
- * puts them down in transactions of their own (`tellTaken`, `tellPutDown`).
+ * itself (`tellLaidWords`).
+ *
+ * A drag (`tellDrag`) is one place, which goes back whole or not at all, so
+ * of its words only what they are where it put them counts (`wordsPut`).
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -45,34 +47,15 @@ export function tellLaidWords(tr: Transaction, from: number, to: number, at: num
   tr.setMeta(LAID_WORDS, { from, to, at } satisfies LaidWords);
 }
 
-/** A stretch of the editor's document. */
-interface Stretch {
-  from: number;
-  to: number;
-}
-
-/** The meta that says which words a transaction takes away for others to put down. */
-const TAKEN = 'documentTakenWords';
-
-/** The meta that says where the words that were taken away are now. */
-const PUT_DOWN = 'documentPutDownWords';
+/** The meta that says a transaction takes away what the same step puts down elsewhere. */
+const DRAGS = 'documentDrags';
 
 /**
- * Says which words a transaction takes away that go down elsewhere.
+ * Says that a transaction takes away what the same step puts down elsewhere.
  * @param tr - The transaction.
- * @param stretches - Where they are in the document before it, in order.
  */
-export function tellTaken(tr: Transaction, stretches: readonly Stretch[]): void {
-  tr.setMeta(TAKEN, stretches);
-}
-
-/**
- * Says where the words taken away before are now.
- * @param tr - A transaction that writes nothing.
- * @param stretches - Where, in order.
- */
-export function tellPutDown(tr: Transaction, stretches: readonly Stretch[]): void {
-  tr.setMeta(PUT_DOWN, stretches);
+export function tellDrag(tr: Transaction): void {
+  tr.setMeta(DRAGS, true);
 }
 
 /** What the user did in the editor at once, with all that plugins added to it. */
@@ -85,6 +68,8 @@ export interface Dispatch {
   mapping: Mapping;
   /** The words it says itself it lays anew. */
   laid: LaidWords | null;
+  /** Whether it takes away what the same step puts down elsewhere. */
+  drags: boolean;
 }
 
 /**
@@ -93,7 +78,7 @@ export interface Dispatch {
  * @returns It.
  */
 export function dispatched(tr: Transaction): Dispatch {
-  return { before: tr.before, after: tr.doc, mapping: new Mapping(tr.mapping.maps), laid: (tr.getMeta(LAID_WORDS) ?? null) as LaidWords | null };
+  return { before: tr.before, after: tr.doc, mapping: new Mapping(tr.mapping.maps), laid: (tr.getMeta(LAID_WORDS) ?? null) as LaidWords | null, drags: tr.getMeta(DRAGS) === true };
 }
 
 /**
@@ -105,7 +90,7 @@ export function dispatched(tr: Transaction): Dispatch {
 export function followedBy(dispatch: Dispatch, tr: Transaction): Dispatch {
   const mapping = new Mapping(dispatch.mapping.maps);
   mapping.appendMapping(tr.mapping);
-  return { before: dispatch.before, after: tr.doc, mapping, laid: dispatch.laid && { ...dispatch.laid, at: tr.mapping.map(dispatch.laid.at) } };
+  return { before: dispatch.before, after: tr.doc, mapping, laid: dispatch.laid && { ...dispatch.laid, at: tr.mapping.map(dispatch.laid.at) }, drags: dispatch.drags };
 }
 
 /** Letters that were written anew: what they were in Yjs, and what they are. */
@@ -194,64 +179,6 @@ function letterAt(doc: PMNode): (pos: number) => { block: string; ahead: number 
     }
     return { block, ahead: first + pos - start };
   };
-}
-
-/** A letter of the body, by the editor and by Yjs. */
-interface Letter {
-  letter: string;
-  id: Y.ID;
-}
-
-/**
- * The letters of some stretches of the body.
- * @param doc - The document.
- * @param body - The editor's document, which says the same.
- * @param stretches - Where.
- * @returns Them, in order; none when Yjs has another body.
- */
-function lettersIn(doc: Y.Doc, body: PMNode, stretches: readonly Stretch[]): Letter[] {
-  const at = letterAt(body);
-  const blocks = new Map(blocksOf(doc).map((block) => [boxIdOf(block), block]));
-  const letters = new Map<string, Y.ID[]>();
-  return stretches.flatMap(({ from, to }) => {
-    const found: Letter[] = [];
-    body.nodesBetween(from, to, (node, pos) => {
-      if (!node.isText) return;
-      const [start, end] = [Math.max(pos, from), Math.min(pos + node.nodeSize, to)];
-      const first = start < end ? at(start) : null;
-      const block = first && blocks.get(first.block);
-      if (!first || !block) return;
-      if (!letters.has(first.block)) letters.set(first.block, lettersOf(block, (item) => !item.deleted));
-      const ids = letters.get(first.block)!.slice(first.ahead, first.ahead + end - start);
-      ids.forEach((id, index) => found.push({ letter: node.text!.charAt(start - pos + index), id }));
-    });
-    return found;
-  });
-}
-
-/** Follows the words a drag takes away to where it puts them down. */
-export class TakenWords {
-  /** The letters taken away, and not put down yet. */
-  private taken: Letter[] = [];
-
-  /**
-   * Follows a transaction, before it is written to Yjs.
-   * @param doc - The document.
-   * @param tr - The transaction.
-   * @returns The letters it says were written anew, once they are put down.
-   */
-  follow(doc: Y.Doc, tr: Transaction): Rewritten[] {
-    const taken = tr.getMeta(TAKEN) as readonly Stretch[] | undefined;
-    if (taken !== undefined) this.taken = lettersIn(doc, tr.before, taken);
-    const down = tr.getMeta(PUT_DOWN) as readonly Stretch[] | undefined;
-    if (down === undefined) return [];
-    const [were, are] = [this.taken, lettersIn(doc, tr.doc, down)];
-    this.taken = [];
-    const rewritten: Rewritten[] = [];
-    // Where it went, a part may have been left out: which letter is which is then not known.
-    if (were.length === are.length && were.every(({ letter }, index) => letter === are[index]!.letter)) were.forEach(({ id }, index) => { add(rewritten, id, are[index]!.id); });
-    return rewritten;
-  }
 }
 
 /**
@@ -458,6 +385,26 @@ export function movedWords(doc: Y.Doc, step: UndoStep, rewritten: readonly Rewri
     over(looks.length);
   }
   return moved;
+}
+
+/**
+ * The words a step put in the document.
+ * @param doc - The document, as the step left it.
+ * @param step - The step.
+ * @returns Them, those that stand together as one.
+ */
+export function wordsPut(doc: Y.Doc, step: UndoStep): MovedWords[] {
+  return blocksOf(doc).flatMap((block) => {
+    const looks = looksOf(block);
+    const found: { start: number; letters: Y.ID[] }[] = [];
+    for (const [index, id] of lettersOf(block, (item) => !item.deleted).entries()) {
+      if (!Y.isDeleted(step.insertions, id)) continue;
+      const last = found.at(-1);
+      if (last && last.start + last.letters.length === index) last.letters.push(id);
+      else found.push({ start: index, letters: [id] });
+    }
+    return found.map(({ start, letters }) => ({ from: block.id, home: null, to: block.id, letters: letters.map((id) => ({ id, length: 1 })), look: JSON.stringify(looks.slice(start, start + letters.length)) }));
+  });
 }
 
 /**

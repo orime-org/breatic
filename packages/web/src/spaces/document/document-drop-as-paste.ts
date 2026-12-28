@@ -24,7 +24,7 @@
 
 import type { Slice } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
-import { cellAround, CellSelection } from '@tiptap/pm/tables';
+import { cellAround } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
 
 import { t } from '@breatic/shared';
@@ -34,7 +34,7 @@ import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/docum
 import { landingAsDrop, landingSlice, withoutRowIdsIn } from '@web/spaces/document/document-comment-paste';
 import { readClipboardSlice, rowsOf } from '@web/spaces/document/document-paste-slice';
 import { replaceStoredHeld, storedTableRange } from '@web/spaces/document/document-table-copy';
-import { tellPutDown, tellTaken } from '@web/spaces/document/moved-words';
+import { tellDrag } from '@web/spaces/document/moved-words';
 import { holdsContent, putContent, refusedInCell, selectPlaced, type Placed } from '@web/spaces/document/document-put';
 
 /** A stored (legacy) table's type, as a set to search the dragged content for. */
@@ -72,7 +72,7 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   const tr = view.state.tr;
   if (removes && node !== undefined) node.replace(tr);
   else if (removes && !replaceStoredHeld(selection, tr)) tr.deleteSelection();
-  if (removes) tellTaken(tr, ranges);
+  if (removes) tellDrag(tr);
   // The drag's own content as ProseMirror took it at dragstart, through the
   // copy transforms (`document-table-copy.ts`); the slice it hands over has
   // also been through the paste transforms against the selection the drag
@@ -128,11 +128,6 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
     return true;
   }
   if (placed !== null) {
-    if (removes) {
-      const down = view.state.tr;
-      tellPutDown(down, placed.kind === 'cells' ? CellSelection.create(down.doc, placed.anchor, placed.head).ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos })) : [placed]);
-      view.dispatch(down);
-    }
     selectPlaced(view, placed);
   }
   return true;
