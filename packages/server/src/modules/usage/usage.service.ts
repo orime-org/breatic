@@ -34,7 +34,7 @@ function totalOf(parts: Parts): CreditDecimal {
  * @param userIds - The people.
  * @returns Each one's name and picture, and whether they can no longer spend its credits.
  */
-async function identify(studioId: string, userIds: string[]): Promise<Map<string, Omit<UsageMember, "consumed">>> {
+async function identify(studioId: string, userIds: string[]): Promise<Map<string, LedgerFiltersView["members"][number]>> {
   const [identities, payers] = await Promise.all([studioRepo.getPersonalIdentitiesByCreators(userIds), spendLimitRepo.listPayers(studioId)]);
   const current = new Set(payers.map((payer) => payer.userId));
   return new Map(userIds.map((userId) => {
