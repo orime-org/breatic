@@ -42,6 +42,7 @@ import { runBlockType } from '@web/spaces/document/document-block-run';
 import { dropRowBeside } from '@web/spaces/document/document-column-drop';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { moveRowsFromKeyboard } from '@web/spaces/document/document-keyboard-move';
+import { wordsPut } from '@web/spaces/document/moved-words';
 import { columnsBlock } from '@web/spaces/document/__tests__/column-fixtures';
 import { pasteFormats, written } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -761,6 +762,20 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
   const theWord = drag('the ', 'the ', '22');
   const twoLines = tree('paragraph', 'Zz Aaaa Bbbb zz', 'Cccc Dddd', 'mid', ['zz Ffff', 'Gggg'], 'zz.');
   const coded = (editor: Editor): void => { paragraphs('Zz Aaaa Bbbb zz', 'Cccc Dddd', 'mid', 'zz ')(editor); editor.updateBlock(blockAt(editor, 3).id, { type: 'codeBlock' } as never); };
+  const math = { type: 'math', props: { source: 'x^2' } };
+  const lineOf = (...content: unknown[]): Act => (editor) => { editor.replaceBlocks(editor.document, [{ type: 'paragraph', content }, { type: 'paragraph', content: 'mid' }, { type: 'paragraph', content: 'zz.' }] as never); };
+  const [formula, formulaLast] = [lineOf('Zz Aaaa ', math, ' Bbbb zz'), lineOf('Zz Aaaa ', math, 'Bbbb zz')];
+  const onFormula = (act: (tr: Editor['prosemirrorState']['tr'], pos: number) => void): Act => dispatch((tr) => { tr.doc.descendants((node, pos) => { if (node.type.name === 'math') act(tr, pos); }); });
+  const dragFormula: Act = (editor) => {
+    onFormula((tr, pos) => { tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, 'Aaaa'), pos + 1)); })(editor);
+    carry(editor, 'zz.');
+  };
+  /** The document's outline and its formulas. */
+  const allOf = (editor: Editor): string => {
+    const formulas: string[] = [];
+    editor.prosemirrorState.doc.descendants((node) => { if (node.type.name === 'math') formulas.push(node.attrs['source'] as string); });
+    return [outline(editor), ...formulas].join(' ');
+  };
   const family = tree('paragraph', 'Zz Bbbb zz', ['Cccc zz', 'zz Dddd'], 'mid', 'pppp', 'zz.');
 
   it.each<[string, Act, Act, Act]>([
@@ -776,6 +791,8 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['typed in two lines dragged to one with a line in it', twoLines, drag('Bbbb', 'Cccc', 'Ffff', true), typeAt('bbb', 'X')],
     ['typed in two lines dragged into code', coded, drag('Bbbb', 'Cccc', 'zz ', true), typeAt('bbb', 'X')],
     ['typed in one of a paragraph, another and half of the one in it', family, drag('Bbbb', 'zz ', 'pp'), typeAt('ccc', 'X')],
+    ['edited the formula among words', formula, drag('Aaaa', 'Bbbb', 'zz.'), onFormula((tr, pos) => { tr.setNodeAttribute(pos, 'source', 'PEER'); })],
+    ['deleted the formula at the end of words', formulaLast, dragFormula, onFormula((tr, pos) => { tr.delete(pos, pos + 1); })],
     ['deleted the paragraph a word came from', read, theWord, remove(0)],
     ['deleted the one a word came from, and typed in the word', read, theWord, (editor) => { remove(0)(editor); typeAt('the', 'X')(editor); }],
     ['deleted the one a word went to', read, theWord, remove(2)],
@@ -791,12 +808,63 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     mine(me);
     expect(outline(me)).not.toBe(before);
     theirs(peer);
-    const left = outline(me);
+    const left = allOf(me);
     for (const [go, now] of [['undo', left.replace('earlier ', '')], ['redo', left], ['undo', left.replace('earlier ', '')]] as const) {
       manager[go]();
-      expect(outline(me)).toBe(now);
-      expect(outline(peer)).toBe(now);
+      expect(allOf(me)).toBe(now);
+      expect(allOf(peer)).toBe(now);
     }
+  });
+
+  const typeInEmptyCell: Act = (editor) => {
+    const at = cellsOf(editor).find((cell) => editor.prosemirrorState.doc.nodeAt(cell)!.textContent === '')!;
+    dispatch((tr) => tr.insertText('PEER', at + 3))(editor);
+  };
+
+  it.each<[string, Act, string, string]>([
+    ['a cell dragged to another table', dragCells('Kkkk', 'Kkkk', 'R'), '[Notes | PEER, Kkkk]', '[Notes | PEER]); zz.; ([P | Q], [Kkkk | S])'],
+    ['a cell dragged out', dragCells('Kkkk', 'Kkkk', 'zz.'), '[Notes | PEER, Kkkk]', '[Notes | PEER]); ([Kkkk]); zz.'],
+    ['a row dragged to another table', dragCells('Notes', 'Kkkk', 'R'), '[PEER, Notes | Kkkk]', '[PEER | ]); zz.; ([P | Q], [Notes | Kkkk])'],
+    ['all words of a cell dragged out', drag('Kkkk', 'Kkkk', 'zz.'), '[Notes | KkkkPEER]', '[Notes | PEER]); Kkkkzz.'],
+  ])('takes %s back whole, both ways, where somebody else typed in the cell it left empty', (_what, mine, back, there) => {
+    const { me, peer, manager } = two();
+    cellsOfTwo(me);
+    manager.clear();
+    const before = outline(me);
+    mine(me);
+    typeInEmptyCell(peer);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      if (go === 'redo') expect(outline(me)).toContain(there);
+      else expect(outline(me)).toBe(before.replace('[Notes | Kkkk]', back));
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it('leaves two paragraphs one where the user typed over the end of one and the start of the other, once somebody else edited the formula that moved', () => {
+    const { me, peer, manager } = two();
+    me.replaceBlocks(me.document, [{ type: 'paragraph', content: 'Read Cccc' }, { type: 'paragraph', content: ['zz ', math, ' Bbbb'] }] as never);
+    manager.clear();
+    dispatch((tr) => tr.insertText('Q', placeOf(tr.doc, 'Cccc'), placeOf(tr.doc, 'zz ') + 3))(me);
+    expect(outline(me)).toBe('Read Q Bbbb');
+    onFormula((tr, pos) => { tr.setNodeAttribute(pos, 'source', 'PEER'); })(peer);
+    const left = allOf(me);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(allOf(me)).toBe(left);
+      expect(allOf(peer)).toBe(left);
+    }
+  });
+
+  it('reads only the blocks a drag wrote words in, however long the document', () => {
+    const { me, manager } = two();
+    paragraphs(...Array.from({ length: 60 }, (_, index) => `line ${index}`), 'Read the thing', 'one 22')(me);
+    manager.clear();
+    theWord(me);
+    const reads = vi.spyOn(Y.XmlText.prototype, 'toDelta');
+    expect(wordsPut(documentOf(me), manager.undoStack.at(-1)!)).toHaveLength(1);
+    expect(reads.mock.calls.length).toBeLessThan(3);
+    reads.mockRestore();
   });
 
   it.each<[string, Act, Act, Act]>([

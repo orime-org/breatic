@@ -13,6 +13,9 @@
  * before them to one after. One of ours that lays a whole line anew says it
  * itself (`tellLaidWords`).
  *
+ * A formula, a line break or whatever else stands among the words is a letter
+ * here.
+ *
  * A drag (`tellDrag`) is one place, which goes back whole or not at all, so
  * of its words only what they are where it put them counts (`wordsPut`).
  */
@@ -144,10 +147,12 @@ function looksOf(block: Y.Item): [letter: string, marks: string][] {
   /**
    * Reads the letters of a part of the block.
    * @param part - The part.
+   * @param inLine - Whether it is in the block's line, and not the line itself.
    */
-  const walk = (part: unknown): void => {
+  const walk = (part: unknown, inLine: boolean): void => {
     if (holdsBoxes(part)) return;
-    if (part instanceof Y.XmlElement) part.toArray().forEach(walk);
+    if (part instanceof Y.XmlElement && inLine) looks.push([part.nodeName, written(part.getAttributes())]);
+    else if (part instanceof Y.XmlElement) part.toArray().forEach((one) => { walk(one, true); });
     else if (part instanceof Y.XmlText) {
       for (const { insert, attributes = {} } of part.toDelta() as { insert: unknown; attributes?: Record<string, unknown> }[]) {
         const marks = written(attributes);
@@ -155,7 +160,7 @@ function looksOf(block: Y.Item): [letter: string, marks: string][] {
       }
     }
   };
-  boxOf(block)?.toArray().forEach(walk);
+  boxOf(block)?.toArray().forEach((part) => { walk(part, false); });
   return looks;
 }
 
@@ -169,11 +174,11 @@ function letterAt(doc: PMNode): (pos: number) => { block: string; ahead: number 
   return (pos) => {
     if (pos < start || pos >= end) {
       const at = doc.resolve(pos);
-      if (!at.nodeAfter?.isText) return null;
+      if (!at.nodeAfter?.isInline) return null;
       start = pos - at.textOffset;
       end = pos + at.nodeAfter.nodeSize;
       first = 0;
-      for (let index = 0; index < at.index(); index += 1) first += at.parent.child(index).text?.length ?? 0;
+      for (let index = 0; index < at.index(); index += 1) first += at.parent.child(index).nodeSize;
       block = '';
       for (let depth = at.depth; depth > 0 && block === ''; depth -= 1) block = (at.node(depth).attrs['id'] as string | null | undefined) ?? '';
     }
@@ -229,7 +234,7 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   let next = 0;
   const [here, there] = [letterAt(before), letterAt(after)];
   before.nodesBetween(first, last, (node, pos) => {
-    if (!node.isText) return;
+    if (!node.isInline) return;
     const behindIt = Math.min(pos + node.nodeSize, last);
     for (let [at, end] = [Math.max(pos, first), 0]; at < behindIt; at = end) {
       while (next < parted.length && parted[next]! <= at) next += 1;
@@ -394,7 +399,8 @@ export function movedWords(doc: Y.Doc, step: UndoStep, rewritten: readonly Rewri
  * @returns Them, those that stand together as one.
  */
 export function wordsPut(doc: Y.Doc, step: UndoStep): MovedWords[] {
-  return blocksOf(doc).flatMap((block) => {
+  const blocks = new Set(itemsIn(doc, step.insertions).flatMap((item) => (item.deleted ? [] : blockAround(item) ?? [])));
+  return [...blocks].flatMap((block) => {
     const looks = looksOf(block);
     const found: { start: number; letters: Y.ID[] }[] = [];
     for (const [index, id] of lettersOf(block, (item) => !item.deleted).entries()) {

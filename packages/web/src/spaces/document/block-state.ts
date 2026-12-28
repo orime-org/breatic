@@ -138,7 +138,8 @@ function read(part: Y.XmlElement | Y.XmlText): string {
 }
 
 /**
- * The text of a block, without the blocks nested in it.
+ * The text of a block, without the blocks nested in it. A formula, a line
+ * break or whatever else stands among the words counts as one letter.
  * @param block - The block's item.
  * @param counts - Which items count.
  * @returns The items of the text that count, in order.
@@ -148,15 +149,17 @@ export function textItems(block: Y.Item, counts: (item: Y.Item) => boolean): Y.I
   /**
    * Reads the text in a part of the block.
    * @param type - The part.
+   * @param inLine - Whether it is the block's line, and not the block.
    */
-  const walk = (type: Y.AbstractType<unknown>): void => {
+  const walk = (type: Y.AbstractType<unknown>, inLine: boolean): void => {
     for (let item = type._start; item !== null; item = item.right) {
-      if (item.content instanceof Y.ContentString) {
+      const held = item.content instanceof Y.ContentType ? item.content.type : null;
+      if (item.content instanceof Y.ContentString || (inLine && held instanceof Y.XmlElement)) {
         if (counts(item)) found.push(item);
-      } else if (item.content instanceof Y.ContentType && !holdsBoxes(item.content.type)) walk(item.content.type);
+      } else if (held !== null && !holdsBoxes(held)) walk(held, true);
     }
   };
-  if (block.content instanceof Y.ContentType) walk(block.content.type);
+  if (block.content instanceof Y.ContentType) walk(block.content.type, false);
   return found;
 }
 

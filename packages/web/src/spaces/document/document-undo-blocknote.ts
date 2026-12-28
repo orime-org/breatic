@@ -119,8 +119,16 @@ interface LeftBody {
   words: MovedWords[];
   /** The letters it wrote anew. */
   rewritten: Rewritten[];
-  /** What it took something out of that is still there, where it is a drag; null where it is none. */
-  dragged: Y.ID[] | null;
+  /** Where it took what it put down, where it is a drag; null where it is none. */
+  dragged: Dragged | null;
+}
+
+/** Where a drag took what it put down. */
+interface Dragged {
+  /** The blocks, cells and tables it lay in that are still there. */
+  from: Y.ID[];
+  /** What taking it away wrote there, such as the empty paragraph of a cell: no part of what the drag put down. */
+  wrote: UndoStep['insertions'];
 }
 
 /** What a step left of which nothing is known. */
@@ -210,18 +218,20 @@ class BodyUndoManager extends KeepingUndoManager {
      * @param event.stackItem - The step.
      */
     const note = ({ stackItem }: { stackItem: UndoStep }): void => {
+      const before = ((this.currStackItem ?? stackItem).meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
+      // A drag first takes away, and then puts down.
+      const wrote = before.dragged?.wrote ?? (this.currStackItem === null && writing?.dispatch?.drags === true ? stackItem.insertions : null);
+      const there = new Set(wrote === null ? [] : itemsIn(this.doc, wrote).map((item) => itemNow(this.doc, item)));
       const boxes = itemsIn(this.doc, stackItem.insertions).flatMap((item) => {
-        if (item.deleted) return [];
+        if (item.deleted || there.has(item)) return [];
         const [made, holding] = [boxOf(item), boxHolding(item)];
         return made === null && holding === null ? [] : [leaveBox(item, (made ?? holding)!, made !== null)];
       });
       const rewritten = rewrittenIn(stackItem);
-      const before = (this.currStackItem ?? stackItem).meta.get(BodyUndoManager) as LeftBody | undefined;
-      const drag = (before ?? NOTHING_LEFT).dragged !== null || (this.currStackItem === null && writing?.dispatch?.drags === true);
       stackItem.meta.set(BodyUndoManager, {
         boxes, rewritten,
-        words: drag ? wordsPut(this.doc, stackItem) : movedWords(this.doc, stackItem, rewritten),
-        dragged: drag ? takenFrom(this.doc, stackItem) : null,
+        words: wrote !== null ? wordsPut(this.doc, stackItem) : movedWords(this.doc, stackItem, rewritten),
+        dragged: wrote && { from: takenFrom(this.doc, stackItem), wrote },
       } satisfies LeftBody);
     };
     this.on('stack-item-added', note);
@@ -272,7 +282,7 @@ class BodyUndoManager extends KeepingUndoManager {
   protected override stays(step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
     const { doc } = this;
     const left = (step.meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
-    if (left.dragged !== null && (left.dragged.some((id) => itemNow(doc, Y.getItem(doc.store, id)) === null) || left.boxes.some((box) => changedBox(doc, box, made) !== null) || left.words.some((words) => changedWords(doc, words)))) {
+    if (left.dragged !== null && (left.dragged.from.some((id) => itemNow(doc, Y.getItem(doc.store, id)) === null) || left.boxes.some((box) => changedBox(doc, box, made) !== null) || left.words.some((words) => changedWords(doc, words)))) {
       return { kept: new Set(made), back: () => false };
     }
     const live = blocksOf(doc);
