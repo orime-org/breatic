@@ -45,7 +45,7 @@ import { blocksOf, boxHolding, boxIdOf, boxOf, holdsBoxes, idItemOf, changedBox,
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
-import { changedWords, movedWords, type MovedWords } from '@web/spaces/document/moved-words';
+import { changedWords, dispatched, followedBy, goneOn, movedWords, rewrittenBy, takenBack, type Dispatch, type MovedWords, type Rewritten } from '@web/spaces/document/moved-words';
 import { documentUndoSelectionPlugin } from '@web/spaces/document/document-undo-selection';
 import { fromYjs } from '@web/spaces/document/document-yjs-origin';
 
@@ -117,7 +117,12 @@ interface LeftBody {
   boxes: LeftBox[];
   /** The words it moved between blocks. */
   words: MovedWords[];
+  /** The letters it wrote anew. */
+  rewritten: Rewritten[];
 }
+
+/** What a step left of which nothing is known. */
+const NOTHING_LEFT: LeftBody = { boxes: [], words: [], rewritten: [] };
 
 /**
  * The item an item lies in.
@@ -136,6 +141,19 @@ function parentOf(item: Y.Item): Y.Item | null {
 function nodeNameOf(item: Y.Item): string | undefined {
   return ((item.content as Partial<Y.ContentType>).type as Y.XmlElement | undefined)?.nodeName;
 }
+
+/** The dispatch now reaching Yjs. */
+interface Writing {
+  /** Whether it is one the user made: false while a `addToHistory: false` dispatch is being written through. */
+  userDriven: boolean;
+  /** What it does; null when it is none of the editor's own. */
+  dispatch: Dispatch | null;
+  /** What Yjs makes of it. */
+  tr: Y.Transaction | null;
+}
+
+/** What is written to each document, for every history of it: another one may be kept beside the Space's. */
+const writings = new WeakMap<Y.Doc, Writing>();
 
 /**
  * The undo manager of a document's body.
@@ -157,6 +175,17 @@ class BodyUndoManager extends KeepingUndoManager {
    */
   constructor(...args: ConstructorParameters<typeof Y.UndoManager>) {
     super(...args);
+    const writing = writings.get(this.doc);
+    /**
+     * The letters a step wrote anew.
+     * @param step - The step, or one that goes on.
+     * @returns Them.
+     */
+    const rewrittenIn = (step: UndoStep): Rewritten[] => {
+      const { rewritten } = (step.meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
+      if (this.currStackItem !== null) return takenBack(this.doc, ((this.currStackItem.meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody).rewritten, step);
+      return writing?.dispatch && writing.tr ? goneOn(rewritten, rewrittenBy(this.doc, writing.dispatch, writing.tr)) : rewritten;
+    };
     /**
      * Keeps how a step left what it made.
      * @param event - What yjs says of the step.
@@ -168,7 +197,8 @@ class BodyUndoManager extends KeepingUndoManager {
         const [made, holding] = [boxOf(item), boxHolding(item)];
         return made === null && holding === null ? [] : [leaveBox(item, (made ?? holding)!, made !== null)];
       });
-      stackItem.meta.set(BodyUndoManager, { boxes, words: movedWords(this.doc, stackItem) } satisfies LeftBody);
+      const rewritten = rewrittenIn(stackItem);
+      stackItem.meta.set(BodyUndoManager, { boxes, words: movedWords(this.doc, stackItem, rewritten), rewritten } satisfies LeftBody);
     };
     this.on('stack-item-added', note);
     this.on('stack-item-updated', note);
@@ -214,11 +244,16 @@ class BodyUndoManager extends KeepingUndoManager {
    */
   protected override stays(step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
     const { doc } = this;
-    const left = (step.meta.get(BodyUndoManager) ?? { boxes: [], words: [] }) as LeftBody;
+    const left = (step.meta.get(BodyUndoManager) ?? NOTHING_LEFT) as LeftBody;
     const live = blocksOf(doc);
     const old = new Map(itemsIn(doc, step.deletions).flatMap((item) => {
       const id = boxIdOf(item);
       return id === undefined || Y.isDeleted(step.insertions, item.id) ? [] : [[id, item]];
+    }));
+    /** The ids the step took from blocks that are there, to give them others. */
+    const idsBefore = new Map(itemsIn(doc, step.deletions).flatMap((item): [Y.Item, string][] => {
+      const block = item.parentSub === 'id' && !Y.isDeleted(step.insertions, item.id) ? itemNow(doc, parentOf(item)!) : null;
+      return block === null ? [] : [[block, item.content.getContent().at(-1) as string]];
     }));
     const ids = new Set(live.map(boxIdOf));
     /** The blocks that do not come back: somebody took the block itself away since it moved, or its words stay where they went. */
@@ -266,7 +301,7 @@ class BodyUndoManager extends KeepingUndoManager {
       known = kept.size + away.size;
       for (const words of left.words) {
         const ends = [words.from, words.to].map((id) => Y.getItem(doc.store, id));
-        if (!changedWords(doc, words, made) && !ends.some((end) => liesIn(doc, end, kept) || away.has(boxIdOf(end)!))) continue;
+        if (!changedWords(doc, words) && !ends.some((end) => liesIn(doc, end, kept) || away.has(boxIdOf(end)!))) continue;
         for (const end of ends) {
           const now = itemNow(doc, end);
           if (now === null) away.add(boxIdOf(end)!);
@@ -277,14 +312,8 @@ class BodyUndoManager extends KeepingUndoManager {
       const renamed = live.filter((item) => !made.has(item) && made.has(idItemOf(item)!) && !liesIn(doc, item, kept));
       const changing = new Set([...going, ...renamed]);
       const others = new Set([...away, ...live.filter((item) => !changing.has(item)).map(boxIdOf)]);
-      /**
-       * The id a block had before the step gave it another.
-       * @param item - The block's item.
-       * @returns The id.
-       */
-      const idBefore = (item: Y.Item): string | undefined => idItemOf(item)!.left?.content.getContent().at(-1) as string | undefined;
-      standing = new Set([...others, ...renamed.map(idBefore)]);
-      renamed.filter((item) => others.has(idBefore(item))).forEach(keep);
+      standing = new Set([...others, ...renamed.flatMap((item) => idsBefore.get(item) ?? [])]);
+      renamed.filter((item) => idsBefore.has(item) && others.has(idsBefore.get(item))).forEach(keep);
       going.filter((item) => old.has(boxIdOf(item)!) && !returns(old.get(boxIdOf(item)!)!)).forEach(keep);
     }
 
@@ -317,12 +346,6 @@ class BodyUndoManager extends KeepingUndoManager {
   protected override mayGo(item: Y.Item, made: ReadonlySet<Y.Item>): boolean {
     return isDeletableByUndo(item, made);
   }
-}
-
-/** Whether the dispatch now reaching Yjs is one the user made. */
-interface UserDrivenMarker {
-  /** False while a `addToHistory: false` dispatch is being written through. */
-  userDriven: boolean;
 }
 
 /** An undo manager and the extension that drives it. */
@@ -362,7 +385,8 @@ export interface DocumentUndo {
  * @returns The manager bound to that document's body, and its extension.
  */
 export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
-  const marker: UserDrivenMarker = { userDriven: true };
+  const marker: Writing = { userDriven: true, dispatch: null, tr: null };
+  writings.set(doc, marker);
   // Wrapped so `destroy()` also detaches the doc listener yjs leaks — see
   // `withDestroyListenerCleanup`; the canvas manager has the same problem and
   // the same wrapper.
@@ -379,8 +403,13 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
         // for was refused, so the marker never saw it, and the write says
         // itself whether it is the user's — a deletion, never a comment
         // highlight, so `addToHistory` is the whole answer.
-        captureTransaction: (tr) => tr.origin === manager
-          || (tr.meta.has(SPACE_DELETE_META) ? tr.meta.get('addToHistory') !== false : marker.userDriven),
+        captureTransaction: (tr) => {
+          marker.tr = tr;
+          if (tr.origin === manager) return true;
+          if (!tr.meta.has(SPACE_DELETE_META)) return marker.userDriven;
+          marker.dispatch = null;
+          return tr.meta.get('addToHistory') !== false;
+        },
       }),
   );
   return { manager, extension: undoExtension(manager, marker) };
@@ -412,7 +441,7 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
  * @param marker - The marker the manager reads.
  * @returns The ProseMirror plugin.
  */
-function userDrivenPlugin(marker: UserDrivenMarker): Plugin {
+function userDrivenPlugin(marker: Writing): Plugin {
   return new Plugin({
     key: new PluginKey('documentUndoUserDriven'),
     state: {
@@ -424,16 +453,16 @@ function userDrivenPlugin(marker: UserDrivenMarker): Plugin {
 
       /**
        * Records the dispatch's own answer, passing over the two kinds above
-       * and naming the comments sync false.
+       * and naming the comments sync false; and what the dispatch does, with
+       * the follow-ups in it.
        * @param tr - The transaction being applied.
        * @returns Null.
        */
       apply: (tr): null => {
-        if (
-          tr.docChanged &&
-          tr.getMeta('appendedTransaction') === undefined &&
-          !fromYjs(tr)
-        ) {
+        const first = tr.getMeta('appendedTransaction') === undefined;
+        if (first) marker.dispatch = fromYjs(tr) ? null : dispatched(tr);
+        else if (marker.dispatch !== null) marker.dispatch = followedBy(marker.dispatch, tr);
+        if (tr.docChanged && first && !fromYjs(tr)) {
           marker.userDriven =
             !isCommentMarkWrite(tr) && tr.getMeta('addToHistory') !== false;
         }
@@ -524,7 +553,7 @@ function ownStepPlugin(manager: Y.UndoManager): Plugin {
  */
 function undoExtension(
   manager: Y.UndoManager,
-  marker: UserDrivenMarker,
+  marker: Writing,
 ): ExtensionFactoryInstance {
   return createExtension(() => ({
     key: 'yUndo',

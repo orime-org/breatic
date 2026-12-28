@@ -6,9 +6,10 @@
  * (inner#1314 design §5.2).
  *
  * The move is two transactions, the put-down and then the take-away. Yjs has
- * no move, and each of the two only inserts or only deletes, so every other
- * column and block stays the Yjs element it is, and words a collaborator
- * types there stay.
+ * no move, and the first only inserts, or wraps a target that stands in no
+ * group yet, which writes that one anew; the second only deletes. So every
+ * other column and block stays the Yjs element it is, and words a
+ * collaborator types there stay.
  * Putting down first means a group never stands with one column in between:
  * a collaborator's own repair would dissolve it (§5.1), and the put-down
  * would then land in a group that is gone. The copy put down carries the

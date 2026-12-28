@@ -39,6 +39,7 @@ import {
 import { deleteColumnAt, deleteRowAt, insertColumn, mergeSelectedCells, moveLineAt, splitCellAt } from '@web/spaces/document/document-table-run';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { moveRowsFromKeyboard } from '@web/spaces/document/document-keyboard-move';
+import { pasteFormats, written } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { historyBeside } from '@web/data/yjs/history-beside';
@@ -514,11 +515,127 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     editor.prosemirrorState.doc.descendants((node, pos) => { if (node.type.name === 'docTableCell') at.push(pos); });
     return at;
   };
+  const placeOfCell = (editor: Editor, words: string): number => cellsOf(editor).findLast((at) => at < placeOf(editor.prosemirrorState.doc, words))!;
   const mergeFirstTwo = (editor: Editor): void => {
     const [first, second] = cellsOf(editor);
     dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, first!, second!)))(editor);
     mergeSelectedCells(editor);
   };
+
+  /** Pastes what the editor copies from the start of some words to the end of others, ahead of a third. */
+  const pasteCopy = (from: string, to: string, ahead: string): Act => (editor) => {
+    const view = editor.prosemirrorView!;
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to) + to.length)))(editor);
+    view.focus();
+    const copied = written(view.dom, 'copy');
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, ahead))))(editor);
+    pasteFormats(editor, copied);
+  };
+  /** Does something with all selected from the start of some words to the start of others. */
+  const upTo = (from: string, to: string, act: Act): Act => (editor) => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to))))(editor);
+    act(editor);
+  };
+  const typeOver = dispatch((tr) => tr.insertText('X'));
+  /** Gives the block some words are in another type. */
+  const retypeAt = (words: string, type = 'heading'): Act => (editor) => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, words))))(editor);
+    editor.updateBlock(editor.getTextCursorPosition().block, { type } as never);
+  };
+
+  /** Each a step that moves "Two." into another block. */
+  const wordsMoved: [string, Act, Act][] = [
+    ['pasted two paragraphs ahead of them', paragraphs('One Two.', 'src Alpha', 'Beta src'), pasteCopy('Alpha', 'Beta ', 'Two.')],
+    ['pressed Enter over the end of a paragraph and the start of theirs', paragraphs('One and', 'some Two.', 'Three.'), upTo('and', 'Two.', press('Enter'))],
+    ['typed over the end of a paragraph and the start of theirs, which had one in it', (editor) => { paragraphs('One and', 'some Two.', 'Kid.', 'Three.')(editor); nest(2)(editor); }, upTo('and', 'Two.', typeOver)],
+    ['typed over all from a paragraph into one nested in the next', (editor) => { paragraphs('One and', 'Mid.', 'some Two.', 'Three.')(editor); nest(2)(editor); }, upTo('and', 'Two.', typeOver)],
+    ['typed over the end of a paragraph into the one nested in it', (editor) => { paragraphs('Zero.', 'One and', 'some Two.', 'Three.')(editor); nest(2)(editor); }, upTo('and', 'Two.', typeOver)],
+    ['split the paragraph and made a heading of them at once', paragraphs('One Two.', 'Three.'), (editor) => { press('Enter', 'Two.')(editor); retypeAt('Two.')(editor); }],
+    ['made a heading of the paragraph and split it at once', paragraphs('One Two.', 'Three.'), (editor) => { retypeAt('Two.')(editor); press('Enter', 'Two.')(editor); }],
+    ['split the paragraph twice at once', paragraphs('One and Two.', 'Three.'), (editor) => { press('Enter', 'and')(editor); press('Enter', 'Two.')(editor); }],
+    ['split the paragraph and put them together again at once', paragraphs('One Two.', 'Three.'), (editor) => { press('Enter', 'Two.')(editor); press('Backspace', 'Two.')(editor); }],
+  ];
+  const others: [string, Act, RegExp][] = [
+    ['types in them', typeAt('wo.'), /TPEER wo\./],
+    ['makes list items of their paragraph', retypeAt('Two.', 'bulletListItem'), /Two\./],
+    ['splits them off', press('Enter', 'wo.'), /T; wo\./],
+  ];
+
+  it.each(wordsMoved.flatMap(([what, start, mine]) => others.map(([how, theirs, left]) => [what, how, start, mine, theirs, left] as const)))('keeps words once, as they are now, whichever way the history goes, where the user %s and somebody else %s', (_what, _how, start, mine, theirs, left) => {
+    const { me, peer, manager } = two();
+    start(me);
+    manager.clear();
+    mine(me);
+    expect(manager.undoStack).toHaveLength(1);
+    theirs(peer);
+    for (const go of ['undo', 'redo', 'undo', 'redo'] as const) {
+      manager[go]();
+      expect(outline(me)).toMatch(left);
+      expect(outline(me).match(/wo\./g)).toHaveLength(1);
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it.each(wordsMoved)('takes back what nobody else has touched, both ways, where the user %s', (_what, start, mine) => {
+    const { me, manager } = two();
+    start(me);
+    manager.clear();
+    const before = bodyOf(documentOf(me));
+    mine(me);
+    const after = bodyOf(documentOf(me));
+    for (const [go, state] of [['undo', before], ['redo', after], ['undo', before], ['redo', after]] as const) {
+      manager[go]();
+      expect(bodyOf(documentOf(me))).toBe(state);
+    }
+  });
+
+  it.each<[string, Act, Act]>([
+    ['undo', () => undefined, typeAt('wo.')],
+    ['undo and redo', (editor) => { editor.redo(); }, typeAt('wo.')],
+  ])('keeps words once that somebody else types in after an %s of what moved them', (_what, more, theirs) => {
+    const { me, peer, manager } = two();
+    paragraphs('One Two.', 'Three.')(me);
+    manager.clear();
+    press('Enter', 'Two.')(me);
+    manager.undo();
+    more(me);
+    theirs(peer);
+    const left = outline(me);
+    for (const go of ['redo', 'undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(outline(me).match(/wo\./g)).toHaveLength(1);
+      expect(outline(me)).toBe(left);
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it.each<[string, Act[]]>([
+    ['words typed once a paragraph with one in it was split at its end again and again', [
+      (editor) => { paragraphs('Title', 'Kid')(editor); nest(1)(editor); },
+      (editor) => { dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, 'Title') + 5)))(editor); press('Enter')(editor); }, press('Enter'), press('Enter'), dispatch((tr) => tr.insertText('Words')),
+    ]],
+    ['an empty paragraph with one in it that was split and indented', [
+      (editor) => { paragraphs('', '', 'Kid')(editor); nest(1)(editor); editor.setTextCursorPosition(blockAt(editor, 1).id); editor.nestBlock(); editor.nestBlock(); },
+      (editor) => { editor.setTextCursorPosition(blockAt(editor, 0).children[0]!.id, 'start'); press('Enter')(editor); }, (editor) => { editor.nestBlock(); },
+    ]],
+  ])('brings back in place, both ways, %s', (_what, [start, ...steps]) => {
+    const { me, manager } = two();
+    start!(me);
+    manager.clear();
+    const states = [outline(me)];
+    for (const step of steps) {
+      manager.stopCapturing();
+      step(me);
+      states.push(outline(me));
+    }
+    const back = states.slice(0, -1).reverse();
+    for (const [go, expected] of [['undo', back], ['redo', states.slice(1)], ['undo', back], ['redo', states.slice(1)]] as const) {
+      for (const state of expected) {
+        manager[go]();
+        expect(outline(me)).toBe(state);
+      }
+    }
+  });
 
   it.each<[string, Act, Act, Act, string]>([
     ['indented a paragraph, and somebody else types in it', paragraphs('One.', 'Two.', 'Three.'), nest(1), typeAt('Two.'), 'One.(PEER Two.); Three.'],
@@ -655,6 +772,31 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     manager.clear();
     const before = bodyOf(documentOf(me));
     remove(me);
+    manager.undo();
+    expect(bodyOf(documentOf(me))).toBe(before);
+  });
+
+  it.each<[string, Act]>([
+    ['row', (editor) => { deleteRowAt(editor as never, placeOfCell(editor, 'RIGHT')); }],
+    ['column', (editor) => { deleteColumnAt(editor as never, placeOfCell(editor, 'RIGHT')); }],
+  ])('brings a %s of cells pasted over a merged one back whole', (_what, remove) => {
+    const { me, manager } = two();
+    table(['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i'])(me);
+    dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me)[1]!, cellsOf(me)[5]!)))(me);
+    mergeSelectedCells(me);
+    dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me).at(-3)!, cellsOf(me).at(-2)!)))(me);
+    me.prosemirrorView!.focus();
+    const copied = written(me.prosemirrorView!.dom, 'copy');
+    expect(copied).not.toEqual({});
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, cellsOf(me)[0]! + 3)))(me);
+    pasteFormats(me, copied);
+    const ids = cellsOf(me).map((at) => me.prosemirrorState.doc.nodeAt(at)!.attrs['id'] as string);
+    expect(new Set(ids).size).toBe(ids.length);
+    dispatch((tr) => tr.insertText('RIGHT', cellsOf(me)[2]! + 3))(me);
+    manager.clear();
+    const before = bodyOf(documentOf(me));
+    remove(me);
+    expect(outline(me)).not.toContain('RIGHT');
     manager.undo();
     expect(bodyOf(documentOf(me))).toBe(before);
   });

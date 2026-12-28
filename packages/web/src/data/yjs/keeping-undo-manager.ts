@@ -6,6 +6,43 @@ import * as Y from 'yjs';
 /** One step on an undo or redo stack. */
 export type UndoStep = Y.UndoManager['undoStack'][number];
 
+/** Some of what an item holds, as the document has it now. */
+interface Piece {
+  /** How far into what was asked for it starts. */
+  at: number;
+  /** Where it is now. */
+  id: Y.ID;
+  length: number;
+  /** The item it is in. */
+  item: Y.Item | Y.GC;
+}
+
+/**
+ * Where something of a document is now: undoing what deleted it brings it
+ * back as another item, or as several.
+ * @param doc - The document.
+ * @param id - Where it starts.
+ * @param length - How long it is.
+ * @returns It, in pieces that went the same way.
+ */
+export function piecesNow(doc: Y.Doc, id: Y.ID, length: number): Piece[] {
+  const pieces: Piece[] = [];
+  for (let at = 0; at < length;) {
+    let now = Y.createID(id.client, id.clock + at);
+    let item: Y.Item | Y.GC = Y.getItem(doc.store, now);
+    let same = length - at;
+    for (;;) {
+      same = Math.min(same, item.id.clock + item.length - now.clock);
+      if (!(item instanceof Y.Item) || item.redone === null) break;
+      now = Y.createID(item.redone.client, item.redone.clock + now.clock - item.id.clock);
+      item = Y.getItem(doc.store, now);
+    }
+    pieces.push({ at, id: now, length: same, item });
+    at += same;
+  }
+  return pieces;
+}
+
 /**
  * What a step made, as it is now.
  * @param doc - The document.
@@ -13,23 +50,7 @@ export type UndoStep = Y.UndoManager['undoStack'][number];
  * @returns The items. Text may have come back as several.
  */
 export function madeNow(doc: Y.Doc, step: UndoStep): Set<Y.Item> {
-  const made = new Set<Y.Item>();
-  for (const { id, length } of itemsIn(doc, step.insertions)) {
-    for (let done = 0; done < length;) {
-      let at = Y.createID(id.client, id.clock + done);
-      let one: Y.Item | Y.GC = Y.getItem(doc.store, at);
-      let rest = length - done;
-      for (;;) {
-        rest = Math.min(rest, one.id.clock + one.length - at.clock);
-        if (!(one instanceof Y.Item) || one.redone === null) break;
-        at = Y.createID(one.redone.client, one.redone.clock + at.clock - one.id.clock);
-        one = Y.getItem(doc.store, at);
-      }
-      if (one instanceof Y.Item && !one.deleted) made.add(one);
-      done += rest;
-    }
-  }
-  return made;
+  return new Set(itemsIn(doc, step.insertions).flatMap(({ id, length }) => piecesNow(doc, id, length)).flatMap(({ item }) => (item instanceof Y.Item && !item.deleted ? [item] : [])));
 }
 
 /** What of a step is not taken back, as the document is now. */

@@ -36,6 +36,7 @@ import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelec
 import { heldTables, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { textblockWords } from '@web/spaces/document/document-math';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
+import { tellLaidWords } from '@web/spaces/document/moved-words';
 
 /** How a medium lands: its props as they go in, or null when it is left out. */
 export type JudgeMedium = (props: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>> | null;
@@ -878,6 +879,7 @@ function putInLine(view: EditorView, content: Rows, $caret: ResolvedPos, replace
     laid = [...(frontLine === null ? [] : [frontLine]), ...middle, ...(backLine === null ? [] : [backLine])];
     tr.replaceWith(start, end, laid);
     const backStart = startOf(laid, laid.length - 1);
+    if (backLine !== null) tellLaidWords(tr, $caret.pos, $caret.pos + backOwn.size, backStart + 2 + (lastJoined?.size ?? 0));
     const frontWords = start + 2 + frontOwn.size;
     // A split line's own halves bound what went in: the front's end and the
     // back's start, so a range over it takes leading and trailing media. At
