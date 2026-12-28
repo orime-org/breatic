@@ -269,8 +269,9 @@ function handleWholeBlockEnter(editor: ListEditor): boolean {
  * @param editor - The editor a key was pressed in.
  */
 function selectForward(editor: ListEditor): void {
-  const { constructor: kind, anchor, head } = editor.prosemirrorState.selection;
-  if (kind === TextSelection && anchor > head) editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, head, anchor)));
+  const { selection } = editor.prosemirrorState;
+  const { anchor, head } = selection;
+  if (selection instanceof TextSelection && anchor > head) editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, head, anchor)));
 }
 
 /** The key of the plugin that watches for a composition ending. */
@@ -394,10 +395,15 @@ export const documentEnterExtension = createExtension(() => {
         selectForward(editor);
         const { selection } = editor.prosemirrorState;
         // The library puts the break at the selection's head and leaves what
-        // is selected, so that goes first. Over code it opens a line under it.
+        // is selected. Were that taken away first, it would find an empty list
+        // item or indented line, which it turns into a plain one. Over code it
+        // opens a line under it.
         if (selection instanceof TextSelection && !selection.empty && !selection.$from.parent.type.spec.code) {
-          editor.transact((tr) => tr.deleteSelection());
-          return false;
+          editor.transact((tr) => {
+            tr.deleteSelection();
+            if (tr.selection instanceof TextSelection) tr.replaceSelectionWith(tr.doc.type.schema.nodes['hardBreak']!.create()).scrollIntoView();
+          });
+          return true;
         }
         return (
           (selection instanceof NodeSelection && !selection.node.isInline) ||

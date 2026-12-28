@@ -503,18 +503,9 @@ export const documentTableKeysExtension = createExtension(() => ({
   keyboardShortcuts: {
     Tab: ({ editor }: { editor: KeysEditor }) => tabForward(editor),
     'Shift-Tab': ({ editor }: { editor: KeysEditor }) => tabBack(editor),
-    // Enter over a selection holding a whole table is `document-enter`'s,
-    // which takes it away first. Over a text selection holding one, Shift+Enter
-    // takes it away through its own replace and then breaks the line at the
-    // caret it leaves (over a body-edge selection the key is `document-enter`'s,
-    // which does nothing): the body's
-    // leaves the range and breaks at its head (BlockNote `handleEnter(true)`),
-    // which here can be in a cell.
+    // Over a selection holding a whole table both are `document-enter`'s.
     Enter: ({ editor }: { editor: KeysEditor }) => breakLine(editor.prosemirrorView),
-    'Shift-Enter': ({ editor }: { editor: KeysEditor }) => {
-      takeAwayHeldTables(editor.prosemirrorView);
-      return breakLine(editor.prosemirrorView);
-    },
+    'Shift-Enter': ({ editor }: { editor: KeysEditor }) => breakLine(editor.prosemirrorView),
     // Over a selection holding a whole table, through the selection's own
     // replace (inner#1619 T14): the body's deletes the range by position.
     Backspace: ({ editor }: { editor: KeysEditor }) =>

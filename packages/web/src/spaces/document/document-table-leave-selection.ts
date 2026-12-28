@@ -21,14 +21,12 @@
  * Deleting is the selection's own replace, `replaceHeld`, shared by
  * `TableSpanSelection` and the body-edge selection: each table it takes
  * becomes an empty line (`swapHeld`), and the selection then goes as the
- * body's own does. Cut, a drag's move, Enter (`document-enter.ts`) and a
- * paste reach it through the selection's replace, and a typed key through
+ * body's own does. Cut, a drag's move, Enter and Shift+Enter
+ * (`document-enter.ts`) and a paste reach it through the selection's replace, and a typed key through
  * `tr.insertText`; a pasted link marks the selection, as in the body. These
  * take it away first through `takeAwayHeldTables`, which leaves the caret
- * where the body's deletes do: Backspace, Delete, the word and line deletes,
- * Shift+Enter over a `TableSpanSelection` (`document-table-keys.ts`; over a
- * body-edge selection `document-enter.ts` claims the key and does nothing),
- * an input method's composition and
+ * where the body's deletes do: Backspace, Delete, the word and line deletes
+ * (`document-table-keys.ts`), an input method's composition and
  * the browser's own deletes (`beforeinput`). A pasted table and text the
  * browser inserts with no key turn the held tables into empty lines first
  * (`swapHeldTables`) and then go over what is left as in the body.

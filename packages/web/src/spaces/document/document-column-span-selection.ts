@@ -21,7 +21,7 @@
  */
 
 import { createExtension } from '@blocknote/core';
-import type { Node as PMNode, Slice } from '@tiptap/pm/model';
+import type { Node as PMNode, ResolvedPos, Slice } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
@@ -108,6 +108,22 @@ function piecesOf(doc: PMNode, from: number, to: number): Piece[] {
 }
 
 /**
+ * Where the caret goes once whole columns were taken away and nothing put in:
+ * ahead of what is left of the line the selection ended in, else to the end of
+ * the column before, else to the start of the one behind, as where an empty
+ * column goes (`document-column-keys.ts`). Code takes no such caret: what is
+ * typed next would become part of it.
+ * @param $rest - Where the selection ended, once it is gone.
+ * @returns The caret, or null where no words are beside it.
+ */
+function caretBeside($rest: ResolvedPos): Selection | null {
+  if ($rest.parent.isTextblock) return TextSelection.create($rest.doc, $rest.pos);
+  if ($rest.parent.type.name !== DOC_COLUMN_LIST) return null;
+  return [-1, 1].map((step) => Selection.findFrom($rest, step)).find((found) =>
+    found instanceof TextSelection && !found.$head.parent.type.spec.code && found.$head.sharedDepth($rest.pos) >= $rest.depth) ?? null;
+}
+
+/**
  * Takes a selection across columns away and puts content in its place.
  * @param selection - The selection.
  * @param tr - The transaction.
@@ -122,14 +138,15 @@ function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number)
   for (const piece of [...pieces].reverse()) tr.delete(piece.from, piece.to);
   const after = tr.mapping.slice(first);
   const at = startGoes ? after.map(selection.to, -1) : after.map(selection.from, -1);
+  const $rest = tr.doc.resolve(after.map(selection.to, 1));
+  const caret = put === null && startGoes ? caretBeside($rest) : null;
   const placed = tr.steps.length;
+  // With no words beside it an empty line stays, as one does for a table.
+  if (put === null && startGoes && caret === null) tr.replaceRangeWith(at, at, tr.doc.type.schema.nodes['paragraph']!.create());
   put?.(at);
   let end = at;
   tr.mapping.slice(placed).maps.forEach((map) => map.forEach((_from, _to, _newFrom, newTo) => (end = newTo)));
-  const $rest = tr.doc.resolve(after.map(selection.to, 1));
-  // With nothing put in, the caret stands where words put in would.
-  if (put === null && startGoes && $rest.parent.isTextblock) tr.setSelection(TextSelection.create(tr.doc, $rest.pos));
-  else tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
+  tr.setSelection(caret ?? Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
 }
 
 /** A text selection across columns. */

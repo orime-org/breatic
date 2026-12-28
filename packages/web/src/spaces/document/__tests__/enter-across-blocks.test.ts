@@ -22,6 +22,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
+import type { Node } from '@tiptap/pm/model';
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 
@@ -31,6 +32,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import { documentFallbackExtension } from '@web/spaces/document/document-unsupported-blocknote';
 
 import { columnsBlock } from './column-fixtures';
+import { tableBlock } from './table-fixtures';
 import { textblocks } from './textblocks';
 
 const mounted: ReturnType<typeof buildDocumentEditor>[] = [];
@@ -380,20 +382,23 @@ describe('Enter on a selection that spans blocks', () => {
   const image = { type: 'image', props: { url: 'https://cdn.example/a.png' } };
   const columns = columnsBlock(['left words'], ['right words']);
 
+  /** How a line reads, a line break in it as `/`. */
+  const wordsOf = (line: Node): string => line.textBetween(0, line.content.size, '', (leaf) => (leaf.type.name === 'hardBreak' ? '/' : ''));
+
   /** Every line: how it reads, with what it is where it is no paragraph. */
   const linesOf = (editor: ReturnType<typeof buildDocumentEditor>): string[] => {
     const lines: string[] = [];
     editor.prosemirrorState.doc.descendants((node) => {
       if (node.type.name === 'docColumn') lines.push('|');
-      if (node.type.spec.group === 'blockContent' || node.isTextblock) lines.push(`${node.type.name === 'paragraph' ? '' : `${node.type.name}:`}${node.textContent}`);
+      if (node.type.spec.group === 'blockContent' || node.isTextblock) lines.push(`${node.type.name === 'paragraph' ? '' : `${node.type.name}:`}${wordsOf(node)}`);
     });
     return lines;
   };
 
   it.each<[string, Record<string, unknown>[], [line: number, at: number], [line: number, at: number], string[]]>([
-    ['whole columns under an image', [p('top'), image, columns, p('z')], [1, 0], [2, 11], ['top', 'image:', '', 'z']],
-    ['whole columns above an image', [p('top'), columns, image, p('z')], [1, 0], [2, 11], ['top', '', 'image:', 'z']],
-    ['whole columns above a divider', [p('top'), columns, { type: 'divider' }, p('z')], [1, 0], [2, 11], ['top', '', 'divider:', 'z']],
+    ['whole columns under an image', [p('top'), image, columns, p('z')], [1, 0], [2, 11], ['top', 'image:', '', '', 'z']],
+    ['whole columns above an image', [p('top'), columns, image, p('z')], [1, 0], [2, 11], ['top', '', '', 'image:', 'z']],
+    ['whole columns above a divider', [p('top'), columns, { type: 'divider' }, p('z')], [1, 0], [2, 11], ['top', '', '', 'divider:', 'z']],
     ['part of two columns', [p('top'), columns, p('z')], [1, 4], [2, 5], ['top', '|', 'left', '', '|', ' words', 'z']],
     ['an empty line and part of the next', [p('top'), p(''), p('hello world')], [1, 0], [2, 5], ['top', '', ' world']],
     ['an empty line and part of one further on', [p(''), p('mid'), p('hello world')], [0, 0], [2, 5], ['', ' world']],
@@ -417,6 +422,7 @@ describe('Enter on a selection that spans blocks', () => {
 
   const three = columnsBlock(['Aaa'], ['Bbb'], ['Ccc']);
   const code = { type: 'codeBlock', content: 'let a = 1\nlet b = 2' };
+  const divider = { type: 'divider' };
 
   /** Every line as it reads, a line break in it as `/`, once a key was pressed over a selection and N typed. */
   const typedAfter = (blocks: Record<string, unknown>[], first: [string, number], last: [string, number], back: boolean, press: (editor: ReturnType<typeof buildDocumentEditor>) => void): string[] => {
@@ -435,7 +441,7 @@ describe('Enter on a selection that spans blocks', () => {
     const lines: string[] = [];
     view.state.doc.descendants((node) => {
       if (node.type.name === 'docColumn') lines.push('|');
-      if (node.isTextblock) lines.push(node.textBetween(0, node.content.size, '', (leaf) => (leaf.type.name === 'hardBreak' ? '/' : '')));
+      if (node.isTextblock) lines.push(wordsOf(node));
     });
     return lines;
   };
@@ -445,6 +451,14 @@ describe('Enter on a selection that spans blocks', () => {
     ['the first column and part of the next, under code', [code, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['let a = 1\nlet b = 2', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', '/Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', 'Nbb', '|', 'Ccc', 'z']],
     ['the first column and part of the next, under a list', [{ type: 'bulletListItem', content: 'item' }, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['item', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['item', '|', '/Nbb', '|', 'Ccc', 'z'], ['item', '|', 'Nbb', '|', 'Ccc', 'z']],
     ['the last column and part of the line below', [three, p('zed')], ['Ccc', 0], ['zed', 1], ['|', 'Aaa', '|', 'Bbb', '', 'Ned'], ['|', 'Aaa', '|', 'Bbb', '/Ned'], ['|', 'Aaa', '|', 'Bbb', 'Ned']],
+    ['the first columns whole, under code', [code, three, p('z')], ['Aaa', 0], ['Bbb', 3], ['let a = 1\nlet b = 2', '', 'NCcc', 'z'], ['let a = 1\nlet b = 2', '/NCcc', 'z'], ['let a = 1\nlet b = 2', 'NCcc', 'z']],
+    ['the first columns whole, under a divider', [divider, three, p('z')], ['Aaa', 0], ['Bbb', 3], ['', 'NCcc', 'z'], ['/NCcc', 'z'], ['NCcc', 'z']],
+    ['the last columns whole', [p('top'), three, p('z')], ['Bbb', 0], ['Ccc', 3], ['top', 'Aaa', 'N', 'z'], ['top', 'Aaa/N', 'z'], ['top', 'AaaN', 'z']],
+    ['the last column whole, beside code', [columnsBlock({ blocks: [code] }, ['Bbb']), p('z')], ['Bbb', 0], ['Bbb', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', 'z']],
+    ['the last columns whole, beside code', [columnsBlock({ blocks: [code] }, ['Bbb'], ['Ccc']), p('z')], ['Bbb', 0], ['Ccc', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', 'z']],
+    ['all columns, under code', [code, three, p('z')], ['Aaa', 0], ['Ccc', 3], ['let a = 1\nlet b = 2', '', 'N', 'z'], ['let a = 1\nlet b = 2', '/N', 'z'], ['let a = 1\nlet b = 2', 'N', 'z']],
+    ['all columns, between code and a divider', [code, three, divider, p('z')], ['Aaa', 0], ['Ccc', 3], ['let a = 1\nlet b = 2', '', 'N', 'z'], ['let a = 1\nlet b = 2', '/N', 'z'], ['let a = 1\nlet b = 2', 'N', 'z']],
+    ['all words of a list item', [{ type: 'bulletListItem', content: 'item' }, p('z')], ['item', 0], ['item', 4], ['', 'N', 'z'], ['/N', 'z'], ['N', 'z']],
     ['part of two columns', [three, p('z')], ['Aaa', 1], ['Bbb', 1], ['|', 'A', 'N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'A/N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'AN', '|', 'bb', '|', 'Ccc', 'z']],
     ['part of a paragraph and of code', [p('hello'), code, p('z')], ['hello', 2], ['let a', 9], ['he', 'N\nlet b = 2', 'z'], ['he/N\nlet b = 2', 'z'], ['heN\nlet b = 2', 'z']],
     ['part of two paragraphs', [p('hello'), p('world')], ['hello', 2], ['world', 2], ['he', 'Nrld'], ['he/Nrld'], ['heNrld']],
@@ -461,15 +475,31 @@ describe('Enter on a selection that spans blocks', () => {
     }
   });
 
-  it('opens a line under code for Shift+Enter over words from the code on, taking none away', () => {
-    const editor = open([code, p('world')]);
+  it.each<[string, Record<string, unknown>[], string[]]>([
+    ['a line', [code, p('world')], ['let a = 1\nlet b = 2', 'N', 'world']],
+    ['the next column', [columnsBlock({ blocks: [code] }, ['world']), p('z')], ['|', 'let a = 1\nlet b = 2', 'N', '|', 'world', 'z']],
+    ['columns', [code, columnsBlock(['world'], ['Bbb']), p('z')], ['let a = 1\nlet b = 2', 'N', '|', 'world', '|', 'Bbb', 'z']],
+    ['a table', [code, tableBlock({ rows: [{ cells: ['world', 'cell'] }] }), p('z')], ['let a = 1\nlet b = 2', 'N', 'world', 'cell', 'z']],
+  ])('opens a line under code for Shift+Enter over words from the code into %s, taking none away', (_what, blocks, left) => {
+    for (const back of [false, true]) {
+      expect(typedAfter(blocks, ['let a', 5], ['world', 2], back, (editor) => { pressEnter(editor, true); })).toEqual(left);
+    }
+  });
+
+  it.each<[string, Record<string, unknown>[], string, string[]]>([
+    ['a list item', [{ type: 'numberedListItem', content: 'item' }, p('z')], 'item', ['numberedListItem:/', 'z']],
+    ['a paragraph under another', [{ ...p('top'), children: [p('item'), p('next')] }, p('z')], 'item', ['top', '/', 'next', 'z']],
+  ])('breaks the line where all words of %s were for Shift+Enter, which stays what it was', (_what, blocks, words, left) => {
+    const editor = open(blocks);
     const view = editor.prosemirrorView!;
+    const depths = (): number[] => { const found: number[] = []; view.state.doc.descendants((node, pos) => { if (node.isTextblock) found.push(view.state.doc.resolve(pos).depth); }); return found; };
+    const before = depths();
     let at = 0;
-    view.state.doc.descendants((node, pos) => { if (node.text === 'world') at = pos; });
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, at + 2)));
+    view.state.doc.descendants((node, pos) => { if (node.text === words) at = pos; });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at, at + words.length)));
     pressEnter(editor, true);
-    expect(textsOf(editor).join(' ')).toContain('let a = 1\nlet b = 2');
-    expect(textsOf(editor)).toContain('world');
+    expect(linesOf(editor)).toEqual(left);
+    expect(depths()).toEqual(before);
   });
 
   it('opens a block at the end when the whole document is selected', () => {
