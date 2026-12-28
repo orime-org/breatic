@@ -12421,6 +12421,7 @@
     "sense": "connection: the line linking two nodes on the canvas (edge / wire / connection)",
     "keys": [
       "canvas.edge.delete",
+      "canvas.toolbar.arrangeFlow",
       "canvas.transcribe.sourceGone",
       "canvas.understand.sourceGone",
       "chat.proposal.deleteEdge"
@@ -15055,6 +15056,7 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.property-full-tour.step.trim",
       "canvas.template.short-drama-episode.step.more",
+      "canvas.toolbar.arrangeFlow",
       "canvas.transcribe.sourceGone",
       "canvas.understand.sourceGone",
       "server.canvas.model_requires_source"

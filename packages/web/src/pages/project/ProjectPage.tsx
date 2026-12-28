@@ -754,6 +754,8 @@ function ProjectWorkspace({
   // undo manager); the toolbar posts commands back through the store mailbox.
   const canUndo = useCanvasStore((s) => s.canUndo);
   const canRedo = useCanvasStore((s) => s.canRedo);
+  const canTidyUp = useCanvasStore((s) => s.canTidyUp);
+  const requestTidyUp = useCanvasStore((s) => s.requestTidyUp);
   const requestHistoryCommand = useCanvasStore(
     (s) => s.requestHistoryCommand,
   );
@@ -1256,6 +1258,8 @@ function ProjectWorkspace({
                                 onZoomOut={() => requestViewportCommand('zoomOut')}
                                 onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
                                 onFit={() => requestViewportCommand('fit')}
+                                canTidyUp={canTidyUp}
+                                onTidyUp={requestTidyUp}
                                 onToggleSnap={toggleSnapToGrid}
                                 onToggleMinimap={toggleMinimap}
                                 onUndo={() => requestHistoryCommand('undo')}

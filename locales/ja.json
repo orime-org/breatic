@@ -780,6 +780,7 @@
       "arrangeGrid": "グリッドに並べる",
       "arrangeRow": "横に並べる",
       "arrangeColumn": "縦に並べる",
+      "arrangeFlow": "接続順に並べる",
       "download": "一括ダウンロード",
       "insertDocument": "ドキュメントに挿入"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "拡大",
     "fit": "フィット",
     "fitAria": "ビューポートにフィット",
+    "tidyUp": "すべて整列",
     "snap": {
       "on": "グリッドにスナップを有効化",
       "off": "グリッドにスナップを無効化",

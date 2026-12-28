@@ -2,22 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Arranging a selection into a grid, a row or a column (inner#2226): which
- * nodes move as one unit, where each lands, how a selected Group fits its
- * arranged members, and the canvas as it stands afterwards for the drag-stop
- * planner. Steps follow the multi-file drop (`drop-layout.ts`), so arranged
- * nodes sit as far apart as dropped ones and keep their task counts visible.
+ * Arranging a selection into a grid, a row or a column (inner#2226), or along
+ * its links (`arrange-flow.ts`): which nodes move as one unit, where each
+ * lands, how a selected Group fits its arranged members, and the canvas as it
+ * stands afterwards for the drag-stop planner. Grid, row and column steps
+ * follow the multi-file drop (`drop-layout.ts`), so arranged nodes sit as far
+ * apart as dropped ones and keep their task counts visible.
  */
 
 import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
 import type { DragNode, GroupDragOps } from '@web/spaces/canvas/group-drag';
-import { GROUP_PADDING, groupRectForMembers, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
+import { GROUP_PADDING, groupRectForMembers, rectContainsPoint, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
 import { canJoinGroup } from '@web/spaces/canvas/group-membership';
 import { loneGroupOf } from '@web/spaces/canvas/group-toolbar';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 
 /** How the units are laid out. */
-export type ArrangeLayout = 'grid' | 'row' | 'column';
+export type ArrangeLayout = 'grid' | 'row' | 'column' | 'flow';
 
 /** One thing that moves as a whole: a node, or a Group with its members. */
 export interface ArrangeUnit {
@@ -33,6 +34,8 @@ export interface ArrangeUnit {
 /** What an arrange moves, and what it had to leave where it was. */
 export interface ArrangeSelection {
   units: ArrangeUnit[];
+  /** What was picked but stays where it is: locked, or moved by somebody else. */
+  stays: ArrangeUnit[];
   /** The lone selected Group whose members are arranged inside it. */
   groupId?: string;
   /** A unit stayed because a lock froze it. */
@@ -42,12 +45,25 @@ export interface ArrangeSelection {
 }
 
 /**
- * A node as an arrange unit.
+ * The rect a node takes on its own.
  * @param node - The node in absolute form.
+ * @returns Its rect.
+ */
+function rectOf(node: DragNode): Rect {
+  return { x: node.absPos.x, y: node.absPos.y, width: node.size.width, height: node.size.height };
+}
+
+/**
+ * A node as an arrange unit. A Group takes its frame and every member, because
+ * a member can reach past the frame.
+ * @param node - The node in absolute form.
+ * @param nodes - Every node, for a Group's members.
  * @returns The unit.
  */
-function unitOf(node: DragNode): ArrangeUnit {
-  return { id: node.id, x: node.absPos.x, y: node.absPos.y, width: node.size.width, height: node.size.height };
+function unitOf(node: DragNode, nodes: readonly DragNode[]): ArrangeUnit {
+  const members = node.type === 'group' ? nodes.filter((other) => other.parentId === node.id) : [];
+  const rect = rectOf(node);
+  return { id: node.id, ...(groupRectForMembers([rect, ...members.map(rectOf)], 0) ?? rect) };
 }
 
 /**
@@ -80,7 +96,8 @@ export function arrangeUnits(
   const frozen = candidates.filter((node) => locked.has(node.id));
   const moving = candidates.filter((node) => !locked.has(node.id) && held.has(node.id));
   return {
-    units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map(unitOf),
+    units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map((node) => unitOf(node, nodes)),
+    stays: [...frozen, ...moving].map((node) => unitOf(node, nodes)),
     ...(lone && { groupId: lone.id }),
     skippedLocked: frozen.length > 0,
     skippedRemote: moving.length > 0,
@@ -97,7 +114,7 @@ export function arrangeUnits(
  * @param origin - Where the first unit goes.
  * @returns Each unit's new absolute top-left.
  */
-export function planArrange(units: readonly ArrangeUnit[], layout: ArrangeLayout, origin?: Point): Map<string, Point> {
+export function planArrange(units: readonly ArrangeUnit[], layout: Exclude<ArrangeLayout, 'flow'>, origin?: Point): Map<string, Point> {
   const at = new Map<string, Point>();
   if (units.length === 0) return at;
   const ordered = readingOrder(units.map((unit) => ({ unit, position: { x: unit.x, y: unit.y }, height: unit.height }))).map(
@@ -125,6 +142,42 @@ export function planArrange(units: readonly ArrangeUnit[], layout: ArrangeLayout
     at.set(unit.id, { x: left[index % columns], y: top[Math.floor(index / columns)] });
   });
   return at;
+}
+
+/**
+ * Where every node an arrange moves ends up: each unit that travels, and each
+ * note whose pin points into one, which goes along with it. A note over
+ * several nodes goes with the one drawn on top, and stays when that one does.
+ * A unit left where it was is not listed, so nothing is written for it.
+ * @param nodes - Every node, in absolute form.
+ * @param units - The arranged units.
+ * @param at - Each unit's new absolute top-left.
+ * @param still - Notes that stay whatever they are on: locked, or moved by somebody else.
+ * @returns The new absolute position of every node to write, members of a moved Group aside.
+ */
+export function movedNodes(
+  nodes: readonly DragNode[],
+  units: readonly ArrangeUnit[],
+  at: ReadonlyMap<string, Point>,
+  still: ReadonlySet<string>,
+): Map<string, Point> {
+  const travels = new Map<string, Point>();
+  for (const unit of units) {
+    const to = at.get(unit.id);
+    if (to !== undefined && (to.x !== unit.x || to.y !== unit.y)) travels.set(unit.id, { x: to.x - unit.x, y: to.y - unit.y });
+  }
+  // Groups are drawn under everything else, and among the rest a later node is drawn over an earlier one.
+  const drawn = [...nodes.filter((node) => node.type === 'group'), ...nodes.filter((node) => canJoinGroup(node.type))];
+  const moved = new Map<string, Point>();
+  for (const node of nodes) {
+    // A pin's position is the tip it points with.
+    const under = node.type === 'annotation' && !still.has(node.id)
+      ? drawn.findLast((other) => rectContainsPoint(rectOf(other), node.absPos))
+      : undefined;
+    const travel = travels.get(node.id) ?? (under && (travels.get(under.id) ?? travels.get(under.parentId ?? '')));
+    if (travel !== undefined) moved.set(node.id, { x: node.absPos.x + travel.x, y: node.absPos.y + travel.y });
+  }
+  return moved;
 }
 
 /**

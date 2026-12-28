@@ -780,6 +780,7 @@
       "arrangeGrid": "Cuadrícula",
       "arrangeRow": "Fila",
       "arrangeColumn": "Columna",
+      "arrangeFlow": "Por conectores",
       "download": "Descargar",
       "insertDocument": "Insertar en documento"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Aumentar zoom",
     "fit": "Ajustar",
     "fitAria": "Ajustar a la vista",
+    "tidyUp": "Organizar todo",
     "snap": {
       "on": "Activar ajuste a la cuadrícula",
       "off": "Desactivar ajuste a la cuadrícula",

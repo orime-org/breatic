@@ -780,6 +780,7 @@
       "arrangeGrid": "網格排列",
       "arrangeRow": "橫向排列",
       "arrangeColumn": "縱向排列",
+      "arrangeFlow": "按連線排列",
       "download": "批次下載",
       "insertDocument": "插入到文件"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "放大",
     "fit": "適應",
     "fitAria": "適應視窗",
+    "tidyUp": "一鍵整理",
     "snap": {
       "on": "啟用對齊格線",
       "off": "停用對齊格線",

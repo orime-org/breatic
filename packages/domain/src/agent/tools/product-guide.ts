@@ -1313,7 +1313,8 @@ export function renderProductGuide(): string {
       `${quoted(t("viewportToolbar.undo"))} and ${quoted(t("viewportToolbar.redo"))} (curved arrows); ` +
       `${quoted(t("viewportToolbar.zoomOut"))} (a minus), the zoom percentage and ` +
       `${quoted(t("viewportToolbar.zoomIn"))} (a plus); ${quoted(t("viewportToolbar.fit"))} (four corner ` +
-      "brackets), which frames every node; " +
+      `brackets), which frames every node; ${quoted(t("viewportToolbar.tidyUp"))} (two boxes joined by a line), ` +
+      "which arranges the whole canvas; " +
       `${quoted(t("viewportToolbar.snap.label"))} (a grid, off at first) and ` +
       `${quoted(t("viewportToolbar.minimap.label"))} (on at first), each a solid square while on. Clicking the ` +
       `percentage (hovering it shows ${quoted(t("viewportToolbar.zoomReset"))}) lists 10%, 25%, 50%, 100%, 150%, ` +
@@ -1321,6 +1322,13 @@ export function renderProductGuide(): string {
       `to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The ${start} menu ` +
       "and this bar slide out of sight while nodes are being picked for a panel. Each space reopens where you " +
       "left it; one never opened before frames all its nodes.",
+    `${quoted(t("viewportToolbar.tidyUp"))} lays the whole canvas out along its connections: each set of ` +
+      "connected nodes from left to right, upstream first, one set under another in the order they stood, and " +
+      "nodes with no connection in rows below them. A group moves as one with its members in place, a note standing on " +
+      "a node goes along with it, and other notes stay. Locked nodes and nodes someone else is dragging stay where " +
+      "they are and nothing is laid over them. The view then frames everything, one Cmd/Ctrl+Z takes it all back, " +
+      "and pressing it again on a tidy canvas moves nothing. It is dimmed for people who can only view and while " +
+      "the canvas has fewer than two unlocked nodes or groups to arrange.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
       "Right after clicking a node or dragging a box over several, the arrow keys move what is selected a " +
       "little at a time and further with Shift (with snap to grid on, one grid dot at a time, or four with " +
@@ -2141,7 +2149,9 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
       `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
       `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
-      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
+      "(rows from the top, left to right) from the selection's top-left corner, or " +
+      `${quoted(t("canvas.toolbar.arrangeFlow"))}, left to right along the connections between them as ` +
+      `${quoted(t("viewportToolbar.tidyUp"))} does for the whole canvas; a single selected group lays out ` +
       "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
       "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
       `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +

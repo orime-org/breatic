@@ -132,7 +132,7 @@ import {
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
-import { frameProposal, occupiedRects, shiftToClearSpot } from '@web/spaces/canvas/lib/place-flow';
+import { footprintOf, frameProposal, occupiedRects, shiftToClearSpot } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -212,6 +212,7 @@ import {
   GROUP_PADDING,
   groupResizeBounds,
   planGroupResize,
+  type Point,
   type Rect,
 } from '@web/spaces/canvas/group-geometry';
 import { planDuplicateGroupGrowth } from '@web/spaces/canvas/duplicate-group-growth';
@@ -290,13 +291,15 @@ import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
 import {
+  canTidyUp,
   computeSelectionToolbar,
   loneGroupOf,
   type NodeGroupInfo,
 } from '@web/spaces/canvas/group-toolbar';
-import { arrangeFrame, arrangeUnits, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
+import { planFlowArrange, unitLinks } from '@web/spaces/canvas/arrange-flow';
+import { arrangeFrame, arrangeUnits, movedNodes, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
 import { downloadEntries, planDownload, zipName } from '@web/spaces/canvas/batch-download';
-import { planGroupDrag, type GroupDragOps } from '@web/spaces/canvas/group-drag';
+import { planGroupDrag, type DragNode, type GroupDragOps } from '@web/spaces/canvas/group-drag';
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
 import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
@@ -450,6 +453,18 @@ const SNAP_GRID: [number, number] = [DOT_GAP_PX, DOT_GAP_PX];
 
 const GROUP_DRAG_FALLBACK_W = EMPTY_NODE_SIZE.width;
 const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
+
+/** What an arrange is about to write (inner#2226, inner#1858). */
+interface ArrangePlan {
+  /** Every node in absolute form, as the document has them. */
+  nodes: DragNode[];
+  /** Ids a remote gesture is moving. */
+  held: ReadonlySet<string>;
+  /** The lone selected Group whose members are arranged inside it. */
+  group: DragNode | undefined;
+  /** The new absolute position of every node that moves, notes included. */
+  moved: Map<string, Point>;
+}
 
 /**
  * The bounding box of a Group's members (matched by `parentId`) in GROUP-LOCAL
@@ -3609,35 +3624,118 @@ function CanvasSpaceInner({
   );
   const spaceName = projectSpaces.find((space) => space.id === spaceId)?.name ?? '';
 
+  // The nodes an arrange lays out, each at the size it takes on the canvas: a
+  // node off screen may never have been measured, so the document's own facts
+  // come first (`footprintOf`).
+  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): DragNode[] => {
+    const byId = new Map(settled.map((node) => [node.id, node]));
+    const sizes = new Map(
+      readNodePlacements(projectId, spaceId).map((placement) => [placement.id, footprintOf(placement, measuredSizeOf)]),
+    );
+    return settled.map((node) => {
+      const placed = toPlacedDragNode(node, byId);
+      return { ...placed, size: sizes.get(node.id) ?? placed.size };
+    });
+  }, [projectId, spaceId, measuredSizeOf]);
+
+  // What an arrange of these nodes moves and where to: a toast for what a lock
+  // or a collaborator keeps in place, then each unit in its new place with the
+  // notes standing on it. Null when fewer than two units can move.
+  const planArrangement = React.useCallback((ids: readonly string[], layout: ArrangeLayout): ArrangePlan | null => {
+    const settled = buffer.settled();
+    const nodes = arrangeableNodes(settled);
+    const held = buffer.heldByRemote();
+    const locked = lockedNodeIds(settled);
+    const picked = arrangeUnits(ids, nodes, locked, held);
+    if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
+    else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
+    if (picked.units.length < 2) return null;
+    const group = nodes.find((node) => node.id === picked.groupId);
+    const origin = group && { x: group.absPos.x + GROUP_PADDING, y: group.absPos.y + GROUP_PADDING };
+    const at = layout === 'flow'
+      ? planFlowArrange(
+        picked.units,
+        unitLinks(readEdges(getDoc(docName.canvasSpace(projectId, spaceId))), nodes, new Set([...picked.units, ...picked.stays].map((unit) => unit.id))),
+        picked.stays,
+        origin,
+      )
+      : planArrange(picked.units, layout, origin);
+    return { nodes, held, group, moved: movedNodes(nodes, picked.units, at, new Set([...locked, ...held])) };
+  }, [arrangeableNodes, buffer, projectId, spaceId, t]);
+
   // Arrange the selection: a lone Group's members inside it, the Group then
   // fitted to them; otherwise each selected node (a Group with its members)
   // as a move would land it. Locked and remotely held units stay put.
   const arrangeSelection = React.useCallback((layout: ArrangeLayout): void => {
     if (readOnly) return;
-    const settled = buffer.settled();
-    const byId = new Map(settled.map((node) => [node.id, node]));
-    const placed = settled.map((node) => toPlacedDragNode(node, byId));
-    const held = buffer.heldByRemote();
-    const picked = arrangeUnits(selectedIds, placed, lockedNodeIds(settled), held);
-    if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
-    else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
-    if (picked.units.length < 2) return;
-    const group = picked.groupId === undefined ? undefined : byId.get(picked.groupId);
+    const plan = planArrangement(selectedIds, layout);
+    if (plan === null) return;
+    const { nodes, held, group, moved } = plan;
     if (group !== undefined) {
-      const origin = { x: group.position.x + GROUP_PADDING, y: group.position.y + GROUP_PADDING };
-      const at = planArrange(picked.units, layout, origin);
       const members = new Map<string, Rect>();
-      for (const node of placed) {
-        if (node.parentId !== group.id || !canJoinGroup(node.type)) continue;
-        members.set(node.id, { ...(at.get(node.id) ?? node.absPos), width: node.size.width, height: node.size.height });
+      const notes: GroupDragOps['positions'] = [];
+      for (const node of nodes) {
+        const to = moved.get(node.id);
+        if (node.parentId === group.id && canJoinGroup(node.type)) members.set(node.id, { ...(to ?? node.absPos), ...node.size });
+        else if (to !== undefined) notes.push({ id: node.id, position: to, parentId: null });
       }
-      writeMoveOps(planGroupFit(group.id, members));
+      const fit = planGroupFit(group.id, members);
+      const fitted = fit.expansions.every(
+        (frame) =>
+          frame.position.x === group.absPos.x && frame.position.y === group.absPos.y && frame.width === group.size.width && frame.height === group.size.height,
+      );
+      if (moved.size === 0 && fitted) return;
+      writeMoveOps({ ...fit, positions: [...fit.positions, ...notes] });
       return;
     }
-    const at = planArrange(picked.units, layout);
-    const frame = arrangeFrame(placed, at);
-    writeMoveOps(planGroupDrag(frame.filter((node) => at.has(node.id)), frame, held, placed, buffer.resizedByRemote()));
-  }, [readOnly, buffer, selectedIds, t, writeMoveOps]);
+    if (moved.size === 0) return;
+    const frame = arrangeFrame(nodes, moved);
+    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote()));
+  }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
+
+  // Tidy up (inner#1858): the whole canvas along its links, then all of it in
+  // view. The camera goes to the bounds worked out here, because what was just
+  // written has not been drawn yet; a refused write leaves it where it is.
+  const tidyUp = React.useCallback((): void => {
+    const plan = planArrangement(
+      buffer.settled().filter((node) => node.parentId === undefined).map((node) => node.id),
+      'flow',
+    );
+    if (plan === null) return;
+    const { nodes, moved } = plan;
+    if (moved.size > 0) {
+      const positions = [...moved].map(([id, position]) => ({ id, position, parentId: null }));
+      if (writeMoveOps({ reparents: [], positions, expansions: [] }) === undefined) return;
+    }
+    const bounds = groupRectForMembers(
+      arrangeFrame(nodes, moved).map((node) => ({
+        x: node.absPos.x,
+        // A pin's position is its tip, the bottom of what is drawn.
+        y: node.type === 'annotation' ? node.absPos.y - node.size.height : node.absPos.y,
+        ...node.size,
+      })),
+      0,
+    );
+    if (bounds === null) return;
+    const { width, height } = rfStoreApi.getState();
+    void setViewport(frameProposal(bounds, { width, height }, FIT_VIEW_OPTIONS.maxZoom), {
+      duration: PROPOSAL_FRAME_MS,
+      interpolate: 'linear',
+    });
+  }, [planArrangement, buffer, writeMoveOps, rfStoreApi, setViewport]);
+
+  // The button lives in chrome, as undo and redo do: mirror whether it can
+  // run, and run what it posts.
+  const setCanTidyUp = useCanvasStore((s) => s.setCanTidyUp);
+  const tidyUpOffered = !readOnly && canTidyUp(groupInfos);
+  React.useEffect(() => { setCanTidyUp(tidyUpOffered); }, [setCanTidyUp, tidyUpOffered]);
+  const pendingTidyUp = useCanvasStore((s) => s.pendingTidyUp);
+  const consumeTidyUp = useCanvasStore((s) => s.consumeTidyUp);
+  React.useEffect(() => {
+    if (!pendingTidyUp) return;
+    consumeTidyUp();
+    if (!readOnly) tidyUp();
+  }, [pendingTidyUp, consumeTidyUp, readOnly, tidyUp]);
 
   // The selection's media and words as files: one as itself, several in a zip
   // named after the lone Group or this Space.

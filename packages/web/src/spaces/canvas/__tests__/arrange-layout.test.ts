@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import {
   arrangeFrame,
   arrangeUnits,
+  movedNodes,
   planArrange,
   planGroupFit,
   type ArrangeUnit,
@@ -172,6 +173,99 @@ describe('arrangeUnits — what moves', () => {
 
     expect(result.units).toEqual([]);
     expect(result.skippedLocked).toBe(true);
+  });
+});
+
+describe('arrangeUnits — what stays and how much room a Group takes (inner#1858)', () => {
+  it('hands back the locked and held ones as units that stay, so the rest is laid out around them', () => {
+    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 10), node('r', 'image', 400, 0)];
+
+    const result = arrangeUnits(['a', 'l', 'r'], nodes, new Set(['l']), new Set(['r']));
+
+    expect(result.stays).toEqual([unit('l', 200, 10), unit('r', 400, 0)]);
+  });
+
+  it('takes a Group as its frame and every member, one reaching past the frame included', () => {
+    const nodes = [
+      node('g', 'group', 100, 100, { size: { width: 300, height: 300 } }),
+      node('m', 'text', 80, 350, { parentId: 'g', size: { width: 100, height: 400 } }),
+      node('a', 'image', 900, 0),
+    ];
+
+    const result = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
+
+    expect(result.units).toContainEqual(unit('g', 80, 100, 320, 650));
+  });
+});
+
+describe('movedNodes — what an arrange writes (inner#1858)', () => {
+  it('moves a Group by its unit\'s travel, and leaves out a unit that did not travel', () => {
+    const nodes = [
+      node('g', 'group', 100, 100, { size: { width: 300, height: 300 } }),
+      node('m', 'text', 80, 350, { parentId: 'g' }),
+      node('a', 'image', 900, 0),
+    ];
+    const { units } = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['g', { x: 1080, y: 100 }], ['a', { x: 900, y: 0 }]]), new Set());
+
+    expect([...moved]).toEqual([['g', { x: 1100, y: 100 }]]);
+  });
+
+  it('carries a note whose pin points into a moving node, and leaves the others', () => {
+    const nodes = [
+      node('a', 'image', 0, 0),
+      node('b', 'image', 500, 0),
+      node('on', 'annotation', 100, 60),
+      node('off', 'annotation', 300, 60),
+      node('held', 'annotation', 20, 20),
+    ];
+    const { units } = arrangeUnits(['a', 'b'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['a', { x: 10, y: 20 }], ['b', { x: 500, y: 0 }]]), new Set(['held']));
+
+    expect([...moved]).toEqual([['a', { x: 10, y: 20 }], ['on', { x: 110, y: 80 }]]);
+  });
+
+  it('carries a note on a member along with that member, or with its Group when the Group moves whole', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('m2', 'image', 300, 50, { parentId: 'g' }),
+      node('n', 'annotation', 350, 100),
+      node('x', 'image', 900, 0),
+    ];
+    const inside = arrangeUnits(['g'], nodes, new Set(), new Set());
+    const whole = arrangeUnits(['g', 'x'], nodes, new Set(), new Set());
+
+    expect(movedNodes(nodes, inside.units, new Map([['m1', { x: 50, y: 50 }], ['m2', { x: 300, y: 250 }]]), new Set()).get('n')).toEqual({ x: 350, y: 300 });
+    expect(movedNodes(nodes, whole.units, new Map([['g', { x: 0, y: 70 }], ['x', { x: 900, y: 0 }]]), new Set()).get('n')).toEqual({ x: 350, y: 170 });
+  });
+
+  it('gives a note over several nodes to the one drawn on top: a node over a Group, the later over the earlier', () => {
+    const nodes = [
+      node('under', 'image', 0, 0),
+      node('over', 'image', 50, 50),
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('n', 'annotation', 60, 60),
+    ];
+    const { units } = arrangeUnits(['under', 'over', 'g'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['under', { x: 1, y: 0 }], ['over', { x: 50, y: 150 }], ['g', { x: 3, y: 0 }]]), new Set());
+
+    expect(moved.get('n')).toEqual({ x: 60, y: 160 });
+  });
+
+  it('leaves a note on a node that stays, even with a moving Group under it', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('locked', 'image', 50, 50),
+      node('x', 'image', 900, 0),
+      node('n', 'annotation', 60, 60),
+    ];
+    const { units } = arrangeUnits(['g', 'locked', 'x'], nodes, new Set(['locked']), new Set());
+
+    expect(movedNodes(nodes, units, new Map([['g', { x: 0, y: 500 }], ['x', { x: 900, y: 0 }]]), new Set()).has('n')).toBe(false);
   });
 });
 

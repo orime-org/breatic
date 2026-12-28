@@ -130,3 +130,13 @@ export function computeSelectionToolbar(
   const actions = picked.length >= 2 || (picked.length === 1 && picked[0].isGroup);
   return { group: computeGroupToolbar(selectedIds, nodes), actions };
 }
+
+/**
+ * Whether Tidy up has anything to arrange: two nodes or Groups standing on the
+ * canvas itself that are neither notes nor locked (inner#1858).
+ * @param nodes - Group-membership info for every node on the canvas.
+ * @returns True when it does.
+ */
+export function canTidyUp(nodes: ReadonlyArray<NodeGroupInfo>): boolean {
+  return nodes.filter((node) => node.parentId === undefined && node.isNote !== true && node.locked !== true).length >= 2;
+}

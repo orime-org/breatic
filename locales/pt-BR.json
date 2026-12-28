@@ -780,6 +780,7 @@
       "arrangeGrid": "Grade",
       "arrangeRow": "Linha",
       "arrangeColumn": "Coluna",
+      "arrangeFlow": "Por conectores",
       "download": "Baixar",
       "insertDocument": "Inserir no documento"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Aumentar zoom",
     "fit": "Ajustar",
     "fitAria": "Ajustar à área visível",
+    "tidyUp": "Organizar tudo",
     "snap": {
       "on": "Ativar encaixe na grade",
       "off": "Desativar encaixe na grade",

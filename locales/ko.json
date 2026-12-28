@@ -780,6 +780,7 @@
       "arrangeGrid": "격자로 배열",
       "arrangeRow": "가로로 배열",
       "arrangeColumn": "세로로 배열",
+      "arrangeFlow": "연결 순서로 배열",
       "download": "일괄 다운로드",
       "insertDocument": "문서에 삽입"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "확대",
     "fit": "맞춤",
     "fitAria": "뷰포트에 맞춤",
+    "tidyUp": "전체 정렬",
     "snap": {
       "on": "격자에 맞추기 사용",
       "off": "격자에 맞추기 해제",

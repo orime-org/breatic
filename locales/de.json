@@ -780,6 +780,7 @@
       "arrangeGrid": "Raster",
       "arrangeRow": "Zeile",
       "arrangeColumn": "Spalte",
+      "arrangeFlow": "Nach Verbindungslinien",
       "download": "Herunterladen",
       "insertDocument": "In Dokument einfügen"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Vergrößern",
     "fit": "Einpassen",
     "fitAria": "In Ansicht einpassen",
+    "tidyUp": "Alles anordnen",
     "snap": {
       "on": "Ausrichten am Raster einschalten",
       "off": "Ausrichten am Raster ausschalten",

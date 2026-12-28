@@ -780,6 +780,7 @@
       "arrangeGrid": "Grid",
       "arrangeRow": "Row",
       "arrangeColumn": "Column",
+      "arrangeFlow": "By connections",
       "download": "Download",
       "insertDocument": "Insert into Document"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Zoom in",
     "fit": "Fit",
     "fitAria": "Fit to viewport",
+    "tidyUp": "Tidy up",
     "snap": {
       "on": "Enable snap to grid",
       "off": "Disable snap to grid",

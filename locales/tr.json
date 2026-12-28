@@ -780,6 +780,7 @@
       "arrangeGrid": "Izgara",
       "arrangeRow": "Satır",
       "arrangeColumn": "Sütun",
+      "arrangeFlow": "Bağlantılara göre",
       "download": "İndir",
       "insertDocument": "Belgeye ekle"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Yakınlaştır",
     "fit": "Sığdır",
     "fitAria": "Görünüme sığdır",
+    "tidyUp": "Düzene sok",
     "snap": {
       "on": "Izgaraya yaslamayı aç",
       "off": "Izgaraya yaslamayı kapat",

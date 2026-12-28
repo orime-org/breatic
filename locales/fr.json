@@ -780,6 +780,7 @@
       "arrangeGrid": "Grille",
       "arrangeRow": "Ligne",
       "arrangeColumn": "Colonne",
+      "arrangeFlow": "Par connecteurs",
       "download": "Télécharger",
       "insertDocument": "Insérer dans un document"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "Zoom avant",
     "fit": "Ajuster",
     "fitAria": "Ajuster à la fenêtre",
+    "tidyUp": "Tout organiser",
     "snap": {
       "on": "Activer l’alignement sur la grille",
       "off": "Désactiver l’alignement sur la grille",

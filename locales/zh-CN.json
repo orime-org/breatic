@@ -780,6 +780,7 @@
       "arrangeGrid": "网格排列",
       "arrangeRow": "横向排列",
       "arrangeColumn": "纵向排列",
+      "arrangeFlow": "按连线排列",
       "download": "批量下载",
       "insertDocument": "插入到文档"
     },
@@ -5248,6 +5249,7 @@
     "zoomIn": "放大",
     "fit": "适应",
     "fitAria": "适应窗口",
+    "tidyUp": "一键整理",
     "snap": {
       "on": "开启网格吸附",
       "off": "关闭网格吸附",

@@ -730,7 +730,7 @@ Product-tag CI builds and tests backend/web on native AMD64 and ARM64 runners, a
 | 样式 | Tailwind CSS 3.4 + CSS 变量(浅色 / 深色经 `data-theme` 切换) |
 | 状态 | Zustand 5 + immer |
 | 协作 | Yjs 13 + @hocuspocus/provider 4(同步优先,无离线模式) |
-| 画布 | @xyflow/react 12;框选画面的选框手柄用 react-moveable 0.56(MIT) |
+| 画布 | @xyflow/react 12;框选画面的选框手柄用 react-moveable 0.56(MIT);按连线整理的分层用 @dagrejs/dagre 3.1(MIT) |
 | 富文本编辑器 | **BlockNote**(document space 的正文)+ **TipTap 3**(画布上的文本节点正文和生成 prompt)。两者共底:BlockNote 建在 ProseMirror 上,块不互相嵌套 —— 文档是 `blockGroup > blockContainer > blockContent` 三层,缩进另开一个组。document 正文在这个形状上把引用和标题序号做成了块的属性(库自带的是一个 `quote` 块类型,我们剔掉它、改挂 `quoted`;`numbered` / `number` 同样是我们加的)。document 快照的预览和对比用 BlockNote 0.58 自带的版本控制器(`createVersioning`)和差异渲染(`DiffVersioningExtension`),装在一个单独的只读预览编辑器上(`spaces/document/document-version-view.ts`);差异渲染依赖的 `@y/y` 14 和 `@y/prosemirror` 与正文协作用的 `yjs` 13 并存，只在快照面板第一次打开时加载(`verify-chunks.mjs` 检查) |
 | 音频 / 视频 | 原生 `<audio>` 与 canonical 视频的统一 `MediaPlayer` 控件；视频按 owned descriptor 使用原生 `<video>` 或 `video-animation-player` 1.0.5 的透明 surface；剪切面板的音频波形带子和录音面板的波形用 wavesurfer.js(BSD-3-Clause)只画不播；画布录音用 extendable-media-recorder 和它的 wav 编码器(MIT)，打开录音面板时才加载 |
 | 3D | Three.js r173 with native OrbitControls and TransformControls; models load through its GLTFLoader with DRACOLoader, KTX2Loader and MeshoptDecoder, ZIP packages through its bundled fflate, and declared texture sizes through image-dimensions; the licences of the decoders, the built-in figure and the pose bone-name map are in `packages/web/public/model-import-third-party-licences.txt` |
