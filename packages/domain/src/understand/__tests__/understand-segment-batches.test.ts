@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
+import { failedCallOf, type KeySet } from "@breatic/provider";
 import {
   LongMediaBatchFailureError,
   understandMediaInBatches,
@@ -233,6 +234,17 @@ describe("understandMediaInBatches", () => {
     expect(understandMediaAtMock).toHaveBeenCalledTimes(2);
   });
 
+  it("names the model and the upstream of a batch the model stopped", async () => {
+    understandMediaAtMock.mockImplementationOnce(async ({ onBilled }: typeof request) => {
+      onBilled({ state: "missing", reason: "no cost" }, "orime");
+      return { text: "The", finishReason: "length", kind: "audio", kinds: ["audio", "audio"] };
+    });
+
+    const thrown = await understandMediaInBatches(request, segments).catch((err: unknown) => err);
+
+    expect(failedCallOf(thrown)).toEqual({ model: request.model, upstream: "orime" });
+  });
+
   it("rejects an empty segment list before calling the model", async () => {
     await expect(understandMediaInBatches(request, [])).rejects.toThrow(RangeError);
     expect(understandMediaAtMock).not.toHaveBeenCalled();
@@ -242,6 +254,7 @@ describe("understandMediaInBatches", () => {
 // inner#2234: a user asks for one thing about the whole file, so a file read in several batches comes back as one answer.
 describe("understandMediaInBatches asked for one answer", () => {
   const one = { ...request, oneAnswer: true };
+  const ACCOUNT: KeySet = { owner: "account", keyOf: () => "sk-or-v1-acct" };
 
   /**
    * Answer both batches.
@@ -278,9 +291,14 @@ describe("understandMediaInBatches asked for one answer", () => {
 
   it("asks once more with the question and every batch's answer, and returns that one answer", async () => {
     bothBatchesAnswer();
-    understandMediaMock.mockResolvedValueOnce({ text: "The whole recording.", finishReason: "stop" });
+    const cost = { state: "known", usd: 0.002, source: "reported" };
+    understandMediaMock.mockImplementationOnce(async ({ onBilled }: typeof request) => {
+      onBilled(cost, "orime");
+      return { text: "The whole recording.", finishReason: "stop" };
+    });
+    const onBilled = vi.fn();
 
-    const answer = await understandMediaInBatches(one, segments);
+    const answer = await understandMediaInBatches({ ...one, keys: ACCOUNT, onBilled }, segments);
 
     expect(answer).toEqual({
       text: "The whole recording.",
@@ -290,7 +308,8 @@ describe("understandMediaInBatches asked for one answer", () => {
     });
     expect(understandMediaMock).toHaveBeenCalledTimes(1);
     const [asked] = understandMediaMock.mock.calls[0] as [{ question: string; media: unknown[] }];
-    expect(asked).toMatchObject({ media: [], model: request.model, maxOutputTokens: request.maxOutputTokens, timeoutMs: request.timeoutMs });
+    expect(asked).toMatchObject({ media: [], model: request.model, maxOutputTokens: request.maxOutputTokens, timeoutMs: request.timeoutMs, keys: ACCOUNT });
+    expect(onBilled.mock.calls).toEqual([[cost, "orime"]]);
     expect(asked.question).toContain("Request: Describe the recording.");
     expect(asked.question).toContain("[00:00–10:00]\nFirst interval.\n\n[10:00–20:00]\nSecond interval.");
   });
@@ -327,11 +346,17 @@ describe("understandMediaInBatches asked for one answer", () => {
   it.each([
     ["does not fit", { text: "The whole rec", finishReason: "length" }],
     ["is empty", { text: "", finishReason: "stop" }],
-  ])("returns the batches' answers in time order when the one answer %s", async (_when, merged) => {
+  ])("returns the batches' answers in time order when the one answer %s, and keeps none as the merge's", async (_when, merged) => {
+    const { checkpoint } = keepingCheckpoint();
     bothBatchesAnswer();
     understandMediaMock.mockResolvedValueOnce(merged);
 
-    const answer = await understandMediaInBatches(one, segments);
+    const answer = await understandMediaInBatches({ ...one, checkpoint }, segments);
+    const again = await understandMediaInBatches({ ...one, checkpoint }, segments);
+
+    expect(await checkpoint.begin("merge", "", { startUs: "0", endUs: "1" })).toMatchObject({ kind: "ready", answer: { text: "" } });
+    expect(again).toEqual(answer);
+    expect(understandMediaMock).toHaveBeenCalledTimes(1);
 
     expect(answer).toMatchObject({
       text: "[00:00–10:00]\nFirst interval.\n\n[10:00–20:00]\nSecond interval.",
@@ -355,6 +380,18 @@ describe("understandMediaInBatches asked for one answer", () => {
       message: "Long-media merge failed. Completed intervals: [-00:00:00.500000, 00:10:00.000000), [00:10:00.000000, 00:20:00.000000).",
       cause: expect.objectContaining({ message }),
     });
+  });
+
+  it("names the model and the upstream of a merge the filter stopped", async () => {
+    bothBatchesAnswer();
+    understandMediaMock.mockImplementationOnce(async ({ onBilled }: typeof request) => {
+      onBilled({ state: "missing", reason: "no cost" }, "orime");
+      return { text: "The", finishReason: "content-filter" };
+    });
+
+    const thrown = await understandMediaInBatches(one, segments).catch((err: unknown) => err);
+
+    expect(failedCallOf(thrown)).toEqual({ model: request.model, upstream: "orime" });
   });
 
   it("keeps the one answer as its own step, so a rerun asks nothing again", async () => {

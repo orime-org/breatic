@@ -35,7 +35,7 @@ import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
-import { failureOutcome, gradeFailure, keyOwnerOf, LongMediaBatchFailureError, ModelStopped, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
+import { failureOutcome, gradeFailure, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, provider, sceneTaskService } from "@breatic/domain";
 import {
@@ -3531,10 +3531,6 @@ export async function runUnderstand(
       }));
     }
   } catch (err) {
-    // A refused call names its model and upstream itself; an answer that stopped part way does not.
-    if (err instanceof LongMediaBatchFailureError && err.cause instanceof ModelStopped) {
-      noteFailedCall(err.cause, { model: UNDERSTAND_PINS.model, upstream: servedBy });
-    }
     // A call the service billed before failing was recorded; its row lands
     // before the failure goes on, and a row that cannot be written is logged
     // rather than let it replace the failure the run is really ending with.

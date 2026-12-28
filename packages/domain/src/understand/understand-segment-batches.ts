@@ -16,8 +16,10 @@ export class LongMediaBatchIncompleteError extends ModelStopped {
   /**
    * Build the failure for one incomplete answer.
    * @param finishReason - The reason the model stopped before finishing.
+   * @param model - The model that stopped, for the log.
+   * @param upstream - The upstream that served it, for the log.
    */
-  public constructor(finishReason: string) {
+  public constructor(finishReason: string, public readonly model?: string, public readonly upstream?: string) {
     super(finishReason, `Long-media call stopped before completion (${finishReason}).`);
     this.name = "LongMediaBatchIncompleteError";
   }
@@ -153,7 +155,15 @@ export async function understandMediaInBatches(
     maxBytes: request.maxBytes,
     maxItems: request.maxItems,
   });
-  const { maxItems: _maxItems, checkpoint, oneAnswer, ...understandRequest } = request;
+  const { maxItems: _maxItems, checkpoint, oneAnswer, ...callerRequest } = request;
+  let servedBy: string | undefined;
+  const understandRequest = {
+    ...callerRequest,
+    onBilled: (...billed: Parameters<typeof request.onBilled>): void => {
+      servedBy = billed[1];
+      request.onBilled(...billed);
+    },
+  };
   const texts: string[] = [];
   const kinds: UnderstandAtAnswer["kinds"] = [];
   let kind: UnderstandAtAnswer["kind"] | undefined;
@@ -187,7 +197,7 @@ export async function understandMediaInBatches(
           ),
           items: batch.map(({ url, ledgerType }) => ledgerType === undefined ? { url } : { url, ledgerType }),
         });
-        if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason);
+        if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason, request.model, servedBy);
         return fresh;
       });
     } catch (cause) {
@@ -220,13 +230,13 @@ export async function understandMediaInBatches(
         media: [],
         question,
       });
-      // Every batch was answered in full, so what does not fit in one answer, or came back empty, still stands as its parts.
-      if (fresh.finishReason === "length") return joined;
-      if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason);
-      if (fresh.text === "") return joined;
+      // An answer that did not fit is no whole answer, and is kept as none.
+      if (fresh.finishReason === "length") return { ...joined, text: "" };
+      if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason, request.model, servedBy);
       return { ...joined, text: fresh.text };
     });
-    return { ...merged, finishReason: "stop" };
+    // Every batch was answered in full, so without one answer about the whole file its parts still stand.
+    return { ...joined, text: merged.text || joined.text, finishReason: "stop" };
   } catch (cause) {
     throw new LongMediaBatchFailureError(completedIntervals, undefined, cause);
   }

@@ -64,8 +64,6 @@ vi.mock("@breatic/core", async (importOriginal) => {
 import {
   createUsageRecorder,
   handOffLookups,
-  LongMediaBatchFailureError,
-  LongMediaBatchIncompleteError,
   LongMediaProcessingFailed,
   MediaUnavailable,
   UnderstandRefused,
@@ -285,32 +283,13 @@ describe("running one understand task", () => {
     expect(settlesNow(thrown)).toBe(long);
   });
 
-  it.each([
-    ["a part", { startUs: "0", endUs: "300000000" }],
-    ["the merge", undefined],
-  ])("names the model and the upstream when a long recording's reading stopped at %s", async (_what, interval) => {
+  it("keeps a long transcription's parts as they are, never written again as one answer", async () => {
     longAudioIsSplit();
-    vi.mocked(understandMediaInBatches).mockImplementation(async (request) => {
-      request.onBilled({ state: "known", usd: 0.004, source: "reported" }, "orime");
-      throw new LongMediaBatchFailureError([], interval, new LongMediaBatchIncompleteError("content-filter"));
-    });
+    vi.mocked(understandMediaInBatches).mockResolvedValue({ text: "[00:00–05:00]\nHello.", finishReason: "stop", kind: "audio", kinds: ["audio"] });
 
-    const thrown = await runUnderstand({ ...PARAMS, source_type: "audio" }, recorder(), DEADLINE_AT, LONG_RUN).catch((err: unknown) => err);
+    await runUnderstand({ ...PARAMS, source_type: "audio", reading: "transcribe" }, recorder(), DEADLINE_AT, LONG_RUN);
 
-    expect(failedCallOf(thrown)).toEqual({ model: "google/gemini-3.8-flash", upstream: "orime" });
-  });
-
-  it("keeps the upstream a refused part names over the one that answered the part before", async () => {
-    longAudioIsSplit();
-    vi.mocked(understandMediaInBatches).mockImplementation(async (request) => {
-      request.onBilled({ state: "known", usd: 0.004, source: "reported" }, "orime");
-      const refusal = new UpstreamRequestRejected("google/gemini-3.8-flash", "openrouter", "refused", [], { status: 403 });
-      throw new LongMediaBatchFailureError([], undefined, new UnderstandRefused(403, "refused", "deployment", false, refusal));
-    });
-
-    const thrown = await runUnderstand({ ...PARAMS, source_type: "audio" }, recorder(), DEADLINE_AT, LONG_RUN).catch((err: unknown) => err);
-
-    expect(failedCallOf(thrown)).toEqual({ model: "google/gemini-3.8-flash", upstream: "openrouter" });
+    expect(vi.mocked(understandMediaInBatches).mock.calls[0]?.[0].oneAnswer).toBe(false);
   });
 
   it("inner#2457: lets a long-media processing failure through to be read as the node's reason, and keeps a failed call to ingest internal", async () => {

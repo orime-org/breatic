@@ -49,7 +49,6 @@ vi.mock("@breatic/domain", async () => ({
   nodeHistoryService: {},
   settleTaskForNode: vi.fn(),
   understandMediaAt: h.understandMediaAt,
-  LongMediaBatchFailureError: class extends Error {},
   UNDERSTAND_PINS: {},
   extractPromptText: vi.fn(),
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
