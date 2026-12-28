@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MediaBinding, ProviderConfigInput } from "../../../config/schema.js";
-import { costsOf, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "../../../errors.js";
+import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "../../../errors.js";
 import { NoAnswer } from "../../../http/errors.js";
 import { createProvider, type Provider } from "../../../provider.js";
 import { accountKeys } from "../../../__tests__/keys-harness.js";
@@ -250,12 +250,12 @@ describe("an OpenRouter video", () => {
     expect(done.warnings).toEqual([expect.objectContaining({ code: "billing_query_rejected" })]);
   });
 
-  it("a submit answered without a job id it can read is sent with its outcome unknown", async () => {
+  it("a submit answered without a job id it can read fails the run with its cost missing", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 202, body: { status: "pending" } }));
-    const error = await sent(run, "veo").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NoAnswer);
-    expect(costsOf(error)).toEqual([expect.objectContaining({ state: "missing" })]);
+    const failed = expectState(await sent(run, "veo"), "failed");
+    expect(failed.reason).toBeInstanceOf(NoAnswer);
+    expect(failed.costs).toEqual([expect.objectContaining({ state: "missing" })]);
   });
 
   it("a 400 naming the slug no model has is a missing model, and the run moves to the next upstream", async () => {
@@ -342,20 +342,20 @@ describe("an OpenRouter image, made in the one request", () => {
     expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", predictionId: "gen-img-2" } }]);
   });
 
-  it("an answer it cannot read naming no generation is sent with its outcome unknown", async () => {
+  it("an answer it cannot read naming no generation fails the run with its cost missing", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 200, raw: "<html>", contentType: "text/html" }));
-    const error = await sent(run, "image").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NoAnswer);
-    expect(costsOf(error)).toEqual([expect.objectContaining({ state: "missing" })]);
+    const failed = expectState(await sent(run, "image"), "failed");
+    expect(failed.reason).toBeInstanceOf(NoAnswer);
+    expect(failed.costs).toEqual([expect.objectContaining({ state: "missing" })]);
   });
 
-  it("an answer cut off before its end and naming no generation is sent with its outcome unknown", async () => {
+  it("an answer cut off before its end and naming no generation fails the run with its cost missing", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 200, raw: "{\"data\":[{\"url\":\"https://st", contentType: "application/json", cut: true }));
-    const error = await sent(run, "image").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NoAnswer);
-    expect(costsOf(error)).toEqual([expect.objectContaining({ state: "missing" })]);
+    const failed = expectState(await sent(run, "image"), "failed");
+    expect(failed.reason).toBeInstanceOf(NoAnswer);
+    expect(failed.costs).toEqual([expect.objectContaining({ state: "missing" })]);
   });
 
   it("an answer cut off before its end fails the step, billed by its generation", async () => {
@@ -581,10 +581,10 @@ describe("OpenRouter music (Lyria), streamed from chat completions", () => {
     expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", predictionId: "gen-mus-4" } }]);
   });
 
-  it("an answer with no event in it is sent with its outcome unknown", async () => {
+  it("an answer with no event in it fails the run with its cost missing", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 200, raw: "data: [DONE]\n\n", contentType: "text/event-stream" }));
-    expect(await sent(run, "lyria").catch((e: unknown) => e)).toBeInstanceOf(NoAnswer);
+    expect(expectState(await sent(run, "lyria"), "failed").reason).toBeInstanceOf(NoAnswer);
   });
 });
 

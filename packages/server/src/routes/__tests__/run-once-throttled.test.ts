@@ -75,6 +75,30 @@ function throttledFirst(route: Hono<{ Variables: AuthVariables }>): Map<string, 
   return found;
 }
 
+describe("membership routes", () => {
+  it("count a quote apart from the actions, so looking at prices never holds up a cancellation", () => {
+    const limits = new Map<string, string[]>();
+    let shared: string[] = [];
+    for (const r of subscriptionRoute.routes) {
+      const action = (r.handler as Tagged).throttles;
+      if (r.method === "ALL") {
+        if (action !== undefined) shared = [...shared, action];
+        continue;
+      }
+      const seen = limits.get(r.path) ?? shared;
+      limits.set(r.path, action === undefined ? seen : [...seen, action]);
+    }
+    expect(Object.fromEntries(limits)).toEqual({
+      "/quote": ["subscription-quote"],
+      "/checkout": ["subscription-write"],
+      "/change": ["subscription-write"],
+      "/cancel": ["subscription-write"],
+      "/resume": ["subscription-write"],
+      "/confirm": ["subscription-write"],
+    });
+  });
+});
+
 describe("run-once routes", () => {
   it("are each throttled before the claim", () => {
     const routers = {

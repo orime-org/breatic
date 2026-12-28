@@ -17,7 +17,7 @@ import {
   runWithLocale,
 } from "@breatic/core";
 import { daysLeftUntil, t, type MembershipTier } from "@breatic/shared";
-import { renderMail, type RenderedMail } from "@domain/mail/mail-shell.js";
+import { renderMail, utcInstant, type RenderedMail } from "@domain/mail/mail-shell.js";
 import { enqueueMail } from "@domain/mail/mail-queue.js";
 import type { LogLine } from "@domain/log-line.js";
 import * as notificationRepo from "@domain/notification/notification.repo.js";
@@ -113,10 +113,9 @@ export function buildMembershipExpiringMail(input: {
   periodEnd: string;
   daysLeft: number;
 }): Promise<RenderedMail> {
-  // The tier is named as the membership panel names it, in the recipient's language; the end is stated in UTC and
-  // labelled so, as the other membership mails state their instants, since the recipient's time zone is not known here.
+  // The tier is named as the membership panel names it, in the recipient's language.
   const tier = runWithLocale(input.locale, () => t(`membership.tier.${input.tier}`));
-  const date = `${new Date(input.periodEnd).toLocaleString(input.locale, { timeZone: "UTC" })} UTC`;
+  const date = utcInstant(input.periodEnd, input.locale);
   return renderMail(input.locale, {
     to: input.recipientEmail,
     subject: { key: "server.mail.membership_expiring.subject", params: { tier, days: input.daysLeft } },

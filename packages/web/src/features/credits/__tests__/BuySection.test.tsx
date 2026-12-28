@@ -264,6 +264,21 @@ describe('the confirmation before paying', () => {
     expect(pay).toBeEnabled();
   });
 
+  it('keeps the consent as given while the checkout is on its way', async () => {
+    const user = userEvent.setup();
+    startCheckout.mockReturnValueOnce(new Promise(() => {}));
+    renderBuy();
+    const packs = await screen.findAllByTestId('credit-pack');
+    await user.click(within(packs[0]).getByRole('button'));
+    const box = await screen.findByTestId('confirm-consent');
+    await user.click(box);
+    await user.click(screen.getByTestId('confirm-pay'));
+
+    await waitFor(() => expect(box).toBeDisabled());
+    await user.click(box);
+    expect(box).toBeChecked();
+  });
+
   it('starts the checkout for the chosen pack and hands the buyer over', async () => {
     const user = userEvent.setup();
     const assign = vi.fn();
@@ -420,6 +435,25 @@ describe('the confirmation before paying', () => {
       });
       expect(pay).toHaveAttribute('aria-busy', 'true');
       expect(pay).toHaveAttribute('aria-disabled', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('closes when the buyer comes back from Stripe through the page cache, so it is ticked again', async () => {
+    const user = userEvent.setup();
+    const assign = vi.fn();
+    vi.stubGlobal('location', { assign, href: 'https://app.test/s/mine' });
+    try {
+      renderBuy();
+      const packs = await screen.findAllByTestId('credit-pack');
+      await user.click(within(packs[0]).getByRole('button'));
+      await user.click(await screen.findByTestId('confirm-consent'));
+      await user.click(screen.getByTestId('confirm-pay'));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+
+      act(() => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      await waitFor(() => expect(screen.queryByTestId('confirm-pay')).toBeNull());
     } finally {
       vi.unstubAllGlobals();
     }

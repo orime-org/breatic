@@ -257,6 +257,8 @@
       "canvas.miniTool.image.upscale.note.detail",
       "canvas.miniTool.video.upscale.variant.creative",
       "canvas.shortcuts.row.toggleSelect",
+      "membership.confirm.belowMinimumNote",
+      "membership.confirm.nextBill",
       "model-catalog:descriptions.flux-3-video-upscale",
       "model-catalog:descriptions.seedance-2.5-video-extend",
       "model-catalog:values.Add detail",
@@ -2890,9 +2892,12 @@
       "consent.settings.save",
       "credits.designateFailed",
       "desktopDownloads.savedIn",
+      "membership.confirm.periodNote",
+      "membership.confirm.tierNote",
       "server.auth.reset_recovery_success",
       "server.byok.model_choice_refused",
       "server.document.versions_full",
+      "server.mail.membership_renewing.lead",
       "spaces.annotatedReadOnlyNotice",
       "spaces.document.comment.save",
       "spaces.document.comment.writeFailed",
@@ -3505,6 +3510,12 @@
       ]
     },
     "family": "cancelled",
+    "except": [
+      "membership.refundRule",
+      "server.mail.membership_renewing.cancel",
+      "server.mail.membership_renewing.every_month",
+      "server.mail.membership_renewing.every_year"
+    ],
     "accepted": {
       "ru": [
         "отмен*"
@@ -8833,6 +8844,7 @@
       "canvas.task.failure.lipsync_no_face",
       "canvas.template.launch-story-3-beat.step.trim",
       "chat.empty.role.character.intro",
+      "membership.confirm.periodNote",
       "studio.container.cover.cropHint",
       "studio.container.dialog.slugHelperProject",
       "studio.container.dialog.slugHelperStudio"
@@ -17386,6 +17398,10 @@
       "canvas.generatePanel.relaxedModeration.mailBody",
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "credits.buy.confirmTitle",
+      "membership.confirm.confirmUpgrade",
+      "membership.confirm.confirmYearly",
+      "membership.confirm.pay",
+      "membership.confirm.resumesUnchargedNote",
       "studio.container.settings.slugChangeMovesYou",
       "timeline.errors.permission_changed",
       "timeline.material.description"
@@ -22301,6 +22317,7 @@
       "pageLoadError.message",
       "project.space.timeout.retry",
       "server.idempotency.missing",
+      "server.mail.membership_renewing.cancel",
       "server.mail.signup_code.lead",
       "spaces.document.extract.stylesFailed",
       "spaces.document.media.failure.hashUnavailable",

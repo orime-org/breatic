@@ -497,6 +497,7 @@ export {
   type SubscriptionFactAnswer,
   type SubscriptionFactRequest,
   type SubscriptionNotice,
+  type MembershipRenewalNotice,
   type SubscriptionStarted,
   conversionReportSchema,
   type ConversionAnswer,

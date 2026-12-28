@@ -118,6 +118,7 @@ export type {
   CardActionInput,
   MembershipCard,
   SubscriptionSummary,
+  SubscriptionQuote,
   TierOffer,
   TierPrice,
   AccountUsage,
@@ -171,6 +172,8 @@ export {
   BILLING_PERIODS,
   PLAN_KINDS,
   PREPAID_CONFIRM_UNSETTLED_REASON,
+  QUOTE_EXPIRED_REASON,
+  CHANGE_WENT_THROUGH_REASON,
   DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS,
   daysLeftUntil,
   canMoveTo,
@@ -438,6 +441,7 @@ export {
   paymentCancelSchema,
   paymentHistoryQuerySchema,
   subscriptionPlanSchema,
+  subscriptionQuoteSchema,
   subscriptionChangeSchema,
   paginationSchema,
   chatConversationsQuerySchema,
@@ -839,6 +843,7 @@ export {
 export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
+export { formatPrice } from "@shared/format-price.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
 export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";

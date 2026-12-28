@@ -72,7 +72,7 @@ describe("inner#2457: what a long-media job that could not process the file is s
   ] as const)("reads %s as %s and settles it at once, with no queue retry", (reason, code) => {
     const failure = new LongMediaProcessingFailed(reason);
     expect(understandFailureCode(failure)).toBe(code);
-    expect(settlesNow(failure, false)).toBe(true);
+    expect(settlesNow(failure)).toBe(true);
   });
 });
 
@@ -202,32 +202,32 @@ describe("which failures settle without a queue retry", () => {
   // A read or a model call relies only on the transport's own sends, and a repeat re-reads the media and, for the
   // service ones, pays for the call again; a failure that still came back settles now, and the user starts it again.
   it.each(UNAVAILABLE_KINDS)("settles an address that yielded nothing (%s) now", (kind) => {
-    expect(settlesNow(new MediaUnavailable(kind, {}), true)).toBe(true);
+    expect(settlesNow(new MediaUnavailable(kind, {}))).toBe(true);
   });
 
   it.each(REFUSAL_KINDS)("settles a service's refusal (%s) now", (kind) => {
-    expect(settlesNow(new UnderstandRefused(503, "no", kind), true)).toBe(true);
+    expect(settlesNow(new UnderstandRefused(503, "no", kind))).toBe(true);
   });
 
   it("settles a model call that ended without an answer now", () => {
-    expect(settlesNow(new UnderstandInterrupted("gemini", [], new Error("no answer")), true)).toBe(true);
+    expect(settlesNow(new UnderstandInterrupted("gemini", [], new Error("no answer")))).toBe(true);
   });
 
   // A rerun after a batch was marked unknown cannot repeat that batch's request.
   it("settles a failed long-media batch now", () => {
     const failed = new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, new UnderstandRefused(503, "later", "transient"));
-    expect(settlesNow(failed, true)).toBe(true);
+    expect(settlesNow(failed)).toBe(true);
   });
 
   // provider answered the run failed; asking again reads the same answer.
   it("settles a run provider answered failed", () => {
-    expect(settlesNow(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"), true)).toBe(true);
+    expect(settlesNow(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"))).toBe(true);
   });
 
   // Whatever broke on our side is not a judgement about this media.
   it("leaves anything it does not recognise open", () => {
-    expect(settlesNow(new Error("boom"), true)).toBe(false);
-    expect(settlesNow(new AnsweredNothing(), true)).toBe(false);
+    expect(settlesNow(new Error("boom"))).toBe(false);
+    expect(settlesNow(new AnsweredNothing())).toBe(false);
   });
 });
 
@@ -243,9 +243,9 @@ describe("what a transcription that put nothing on the node is stored as", () =>
 
   // Preserve the existing retry policy for explicit service failures.
   it("tries a block and a broken answer again, and stands by length", () => {
-    expect(settlesNow(new TranscriptionBlocked("content_filter"), true)).toBe(false);
-    expect(settlesNow(new StoppedPartWay("error"), true)).toBe(false);
-    expect(settlesNow(new CutShort(), true)).toBe(true);
+    expect(settlesNow(new TranscriptionBlocked("content_filter"))).toBe(false);
+    expect(settlesNow(new StoppedPartWay("error"))).toBe(false);
+    expect(settlesNow(new CutShort())).toBe(true);
   });
 
   it("writes down that the truncated result was a transcription", () => {

@@ -126,19 +126,16 @@ export class StoppedPartWay extends ModelStopped {
  * the reading again; an empty answer or a blocked transcription is a fresh
  * sample that another attempt may not repeat.
  * @param err - Whatever the run threw.
- * @param reading - Whether the task is an understanding or a transcription, rather than a model run.
  * @returns True when the run settles now.
  */
-export function settlesNow(err: unknown, reading: boolean): boolean {
-  // provider answered the run failed: an upstream refused or failed it, or none can take it. A redelivery reads the
-  // same answer.
+export function settlesNow(err: unknown): boolean {
+  // provider answered the run failed: an upstream refused or failed it, a send got no answer, or none can take it. Each
+  // call relies only on the transport's own sends, and the user starts the run again (inner#2177).
   if (err instanceof MediaRunFailed) return true;
-  // An account's key failed, or its row is gone (inner#1953): our key is never tried instead. A reading or a
-  // transcription settles now whatever the failure, relying only on the transport's own sends (inner#2072 design 4.13);
-  // a model run settles a lasting failure and leaves a passing one (a 429, the upstream unreachable or a 5xx) to
-  // another attempt (inner#2177).
-  const keyFailure = accountKeyFailureIn(err);
-  if (keyFailure !== undefined) return reading || keyFailure.lasting;
+  // An account's key failed, or its row is gone (inner#1953): our key is never tried instead, and a passing failure (a
+  // 429, the upstream unreachable or a 5xx) stands too, since each call relies only on the transport's own sends
+  // (inner#2177).
+  if (accountKeyFailureIn(err) !== undefined) return true;
   // The job ended without its outputs, and a redelivery reads the same job; or a call to the ingest Worker still
   // failed after the transport's sends, and the user starts the run again.
   if (err instanceof ContainerJobFailed) return true;

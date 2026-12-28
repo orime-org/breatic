@@ -421,7 +421,7 @@ export {
 } from "@domain/mini-tool/model-step-output.service.js";
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
 export {
-  getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,
+  getStepTicket, storeStepTicket, markStepSending,
   endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
 } from "@domain/mini-tool/model-step.service.js";
 export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
@@ -432,7 +432,7 @@ export * as miniToolExecutionService from "@domain/mini-tool/execution.service.j
 export * as miniToolDeliveryService from "@domain/mini-tool/delivery.service.js";
 export type { MiniToolDeliveryOutput, MiniToolDeliveryState, MiniToolDeliveryContext, MiniToolDeliveryAck, MiniToolDeliveryAcknowledgement, MiniToolDeliveryDeferral, MiniToolDeliveryCursor, PendingMiniToolDelivery, PendingMiniToolDeliveryPage } from "@domain/mini-tool/delivery.service.js";
 export type { MiniToolExecutionJob, MiniToolExecution, MiniToolExecutionCompletion } from "@domain/mini-tool/execution.service.js";
-export { escapeHtml, renderMail, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
+export { escapeHtml, renderMail, utcInstant, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
 
 export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
 export * as notificationRepo from "@domain/notification/notification.repo.js";

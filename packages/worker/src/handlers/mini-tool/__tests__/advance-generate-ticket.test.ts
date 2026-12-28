@@ -11,11 +11,9 @@
  *   completion message (advance-generate-handover.test.ts holds the hand-over and its final check); a step found
  *   `returned` is only handed over, never sent again;
  * - `MediaRunFailed`: the step ends `failed` with its category, the error's costs and the task row code §12.3 maps it to,
- *   stored on the step; a later pickup reads that stored message back and maps nothing again;
- * - `SendNotAccepted`: counted on the step; under `job_attempts` the step comes back after `job_backoff_delay_ms × 2^n`,
- *   at the last the step ends `timeout`;
- * - any other throw (`NoAnswer`, `DeadlinePassed`): what `costsOf` hands over is appended to the step first, then the
- *   error is rethrown with the ticket and the send mark kept.
+ *   stored on the step; a later pickup reads that stored message back and maps nothing again; a send no upstream took ends
+ *   it so at once, `timeout` (inner#2177);
+ * - any other throw (`DeadlinePassed`, a failure of ours): rethrown, the ticket and the send mark kept.
  *
  * A run is one whole (frames-split §7.19): no step of another run is ever reused, and with `open` false a pickup only
  * recovers tickets already stored and hands returned steps over, never appending or sending a new step. The payer's key is read
@@ -28,7 +26,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
 import { logger } from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
-import { AccountKeyFailure, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type KeySet } from "@breatic/provider";
+import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type KeySet } from "@breatic/provider";
 import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { UNOPENED } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceGenerate, type GenerateStep, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
@@ -36,18 +34,17 @@ import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js"
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 const h = vi.hoisted(() => ({
-  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), transfer: vi.fn(), refused: vi.fn(), run: vi.fn(),
+  list: vi.fn(), ensure: vi.fn(), end: vi.fn(), record: vi.fn(), transfer: vi.fn(), run: vi.fn(),
   keys: vi.fn(), owner: vi.fn(),
 }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
-  return { ...actual, logger: { ...actual.logger, error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    getWorkerConfig: (): ReturnType<typeof actual.getWorkerConfig> => ({ ...actual.getWorkerConfig(), job_attempts: 3, job_backoff_delay_ms: 2000 }) };
+  return { ...actual, logger: { ...actual.logger, error: vi.fn(), warn: vi.fn(), info: vi.fn() } };
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
-  return { ...actual, endMiniToolModelStep: h.end, appendMiniToolStepDeliveredCosts: h.delivered, recordMiniToolStepResult: h.record,
-    recordStepSendNotAccepted: h.refused, keysById: h.keys, keyOwnerOf: h.owner,
+  return { ...actual, endMiniToolModelStep: h.end, recordMiniToolStepResult: h.record,
+    keysById: h.keys, keyOwnerOf: h.owner,
     startDerivedOutputFetch: h.transfer,
     upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure, recordInline: vi.fn(async () => undefined) } };
 });
@@ -70,6 +67,15 @@ const PLANNED: GenerateStep = {
   route: { mode: "upstream", upstream: "wavespeed" },
   input: () => Promise.resolve({ prompt: "", params: { video: "https://cdn.example/v.mp4", mask_video: "https://cdn.example/m.mp4", copy_audio: false } }),
 };
+
+/**
+ * A run whose send no upstream took.
+ * @param costs - What the run cost.
+ * @returns The failure.
+ */
+function notTaken(costs: (typeof KNOWN)[] = []): MediaRunFailed {
+  return new MediaRunFailed(new NoUpstreamAvailable(PLANNED.model, [{ upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 }]), costs, "Bria Video Eraser");
+}
 
 /**
  * The step row as `listSteps` reads it.
@@ -104,7 +110,6 @@ beforeEach(() => {
   h.list.mockResolvedValue([row("submitted", { providerTicket: { version: 1 } })]);
   h.ensure.mockResolvedValue([row("pending")]);
   h.end.mockResolvedValue(undefined);
-  h.delivered.mockResolvedValue(undefined);
   h.record.mockResolvedValue(undefined);
   h.transfer.mockResolvedValue(undefined);
   h.keys.mockResolvedValue({ keys: MEDIA });
@@ -163,11 +168,10 @@ describe("the task row code a failed step stores (execution design §12.3)", () 
 
   it("G23 logs a step the upstream failed or never took as a warning, and our request refused as an error (inner#2417)", async () => {
     const run = (reason: Error): MediaRunFailed => new MediaRunFailed(reason, [], "Bria Video Eraser");
-    h.refused.mockResolvedValue(3);
     for (const [thrown, level, cause, event] of [
       [run(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked")), "warn", "content_blocked", "mini_tool_erase_provider_failed"],
       [run(new UpstreamRequestRejected(PLANNED.model, "wavespeed", "bad input", [], { status: 400 })), "error", "request_rejected", "mini_tool_erase_provider_failed"],
-      [new SendNotAccepted("wavespeed", new Error("busy")), "warn", "upstream_unavailable", "mini_tool_erase_send_not_accepted"],
+      [notTaken(), "warn", "upstream_unavailable", "mini_tool_erase_provider_failed"],
     ] as const) {
       vi.mocked(logger.error).mockClear(); vi.mocked(logger.warn).mockClear();
       h.run.mockRejectedValue(thrown);
@@ -193,7 +197,7 @@ describe("the task row code a failed step stores (execution design §12.3)", () 
   });
 
   it("G08 a later pickup of a failed step reads the stored message back: no key read, no send, no new mapping", async () => {
-    const stored = keyFailureStored({ kind: "account_key_failed", upstream: "wavespeed", reason: "invalid", lasting: true }, { model: "Bria Video Eraser", keyOwner: OWNER });
+    const stored = keyFailureStored({ kind: "account_key_failed", upstream: "wavespeed", reason: "invalid" }, { model: "Bria Video Eraser", keyOwner: OWNER });
     h.list.mockResolvedValue([row("failed", { modelStepError: { category: "failed", code: "failed", message: stored } })]);
     // The key row is gone by now; reading it would fail the run with another sentence.
     h.keys.mockRejectedValue(keyGone()); h.owner.mockResolvedValue("someone-else");
@@ -209,27 +213,16 @@ describe("the task row code a failed step stores (execution design §12.3)", () 
   });
 });
 
-describe("refused sends and cut calls", () => {
-  it("G10 backs off a send the upstream did not take while attempts remain", async () => {
-    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
-    h.refused.mockResolvedValue(1);
-    const before = Date.now();
-    const thrown = await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true).catch((error: unknown) => error);
-    expect(thrown).toBeInstanceOf(StillRunning);
-    expect((thrown as StillRunning).resumeAt).toBeGreaterThanOrEqual(before + 2000 * 2);
-    expect(h.end).not.toHaveBeenCalled();
-  });
-
-  it("G11 ends the step timeout once the upstream refused every attempt", async () => {
-    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
-    h.refused.mockResolvedValue(3);
+describe("sends no upstream took, and cut calls", () => {
+  it("G11 ends the step timeout at once when no upstream took the send, with what the run cost", async () => {
+    h.run.mockRejectedValue(notTaken([KNOWN]));
     expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
-    expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "timeout", error: { code: "timeout", message: "tool_failed" } }, costs: [] }));
+    expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "timeout", error: { code: "timeout", message: "tool_failed" } }, costs: [KNOWN] }));
+    expect(h.run).toHaveBeenCalledOnce();
   });
 
-  it("G11b a lip-sync person's send the upstream refused every time ends the step naming the person (inner#2047 §13.6)", async () => {
-    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
-    h.refused.mockResolvedValue(3);
+  it("G11b a lip-sync person's send no upstream took ends the step naming the person (inner#2047 §13.6)", async () => {
+    h.run.mockRejectedValue(notTaken());
     const ended = await advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { failed: string; message: string };
     expect(ended.failed).toBe("timeout");
     expect(readTaskFailure(ended.message)).toEqual({ reason: "lipsync_model_failed", person: 2 });
@@ -243,32 +236,22 @@ describe("refused sends and cut calls", () => {
     expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "failed", message: "tool_failed" });
   });
 
-  it("G11d a tracking send the upstream refused every time stays tool_failed, a lip-sync person's included", async () => {
-    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
-    h.refused.mockResolvedValue(3);
+  it("G11d a tracking send no upstream took stays tool_failed, a lip-sync person's included", async () => {
+    h.run.mockRejectedValue(notTaken());
     expect(await advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" }, { ...PLANNED, failure: { step: "track", person: 2 } }, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
     expect(await advanceGenerate({ ...RUN, tool: "tracked_mask" }, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
   });
 
-  // inner#1953: provider tells a key's rate limit or an upstream that stays down only on the caller's last try.
-  it.each([[undefined, false], [1, false], [2, true], [3, true]])("G11e with %s sends refused before of three, the send is the last try: %s", async (before, last) => {
-    h.list.mockResolvedValue([row("submitted", { providerTicket: { version: 1 }, ...(before === undefined ? {} : { sendNotAccepted: before }) })]);
-    h.run.mockRejectedValue(new StillRunning(Date.now() + 1000));
-    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBeInstanceOf(StillRunning);
-    expect((h.run.mock.calls[0]![0] as { lastAttempt: boolean }).lastAttempt).toBe(last);
-  });
-
-  it.each(["video.lip-sync", "video.erase", "video.expand", "video.remove-bg"] as const)("G11f a %s step whose key is still rate limited on the last try names the key and its owner", async (tool) => {
+  it.each(["video.lip-sync", "video.erase", "video.expand", "video.remove-bg"] as const)("G11f a %s step whose key is rate limited names the key and its owner", async (tool) => {
     h.run.mockRejectedValue(new MediaRunFailed(new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }), [], "Model"));
     const ended = await advanceGenerate({ ...RUN, tool }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { message: string };
     expect(readTaskFailure(ended.message)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "rate_limited", keyOwner: OWNER });
   });
 
-  it("G12 keeps the costs a cut call handed over, then rethrows with the ticket kept", async () => {
-    const cut = new DeadlinePassed(Object.assign(new Error("cut"), { costs: [KNOWN] }));
+  it("G12 rethrows a cut call, the step not ended", async () => {
+    const cut = new DeadlinePassed();
     h.run.mockRejectedValue(cut);
     await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBe(cut);
-    expect(h.delivered).toHaveBeenCalledWith(TASK, STEP, expect.any(Array));
     expect(h.end).not.toHaveBeenCalled();
   });
 });

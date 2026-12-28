@@ -170,14 +170,20 @@ payment-cancel: { max: 20, window_seconds: 60 }
 payment-resend: { max: 5, window_seconds: 300 }
 credits-refund: { max: 20, window_seconds: 60 }
 
-# The four subscription actions (#106 §7). Each one reaches Stripe through the
-# billing service: checkout creates a Checkout Session, the other three update
-# a subscription. Nothing a
-# person does to their own membership needs more than a handful of tries in a
-# minute -- clicking "subscribe" ten times in sixty seconds is already well
-# past anything the panel asks for -- while an unthrottled caller here spends
-# our Stripe rate limit, and Stripe's limit is shared by every account we have.
+# The subscription actions. Each one reaches Stripe through the billing
+# service: checkout creates a Checkout Session, change, cancel and resume
+# update a subscription, and confirm reads the session the buyer comes back
+# from. Nothing a person does to their own membership needs more than
+# a handful of tries in a minute -- clicking "subscribe" ten times in sixty
+# seconds is already well past anything the panel asks for -- while an
+# unthrottled caller here spends our Stripe rate limit, and Stripe's limit is
+# shared by every account we have.
 subscription-write: { max: 10, window_seconds: 60 }
+# The quote a purchase is confirmed on: one per opened confirmation, and one
+# more for each retry and each time the confirmed one no longer holds.
+# Comparing every tier over both periods a few times in a minute stays inside
+# it.
+subscription-quote: { max: 30, window_seconds: 60 }
 
 # The referral program (inner#1868, post-auth, user-keyed). Reading the
 # membership panel's two sections is a page load; binding a code is typed by

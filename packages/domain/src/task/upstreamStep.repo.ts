@@ -299,6 +299,7 @@ export async function getStepTicket(taskId: string, stepId: string, tx?: DbTx): 
 
 /**
  * Store a model step's ticket over an older one: a run that kept an older ticket cannot write it back over a newer one.
+ * The mark of the older ticket's send goes with it, in the same write.
  * @param taskId - The owning task.
  * @param stepId - The step.
  * @param ticket - provider's ticket.
@@ -307,7 +308,7 @@ export async function getStepTicket(taskId: string, stepId: string, tx?: DbTx): 
 export async function storeStepTicket(taskId: string, stepId: string, ticket: { version: number } & Record<string, unknown>): Promise<boolean | null> {
   const patch = sql.param({ providerTicket: ticket }, taskUpstreamSteps.output);
   const rows = await db.update(taskUpstreamSteps).set({
-    output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${patch}`, updatedAt: sql`clock_timestamp()`,
+    output: sql`(coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) - 'providerSendingAt') || ${patch}`, updatedAt: sql`clock_timestamp()`,
   }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId),
     sql`coalesce((${taskUpstreamSteps.output}->'providerTicket'->>'version')::int, -1) < ${ticket.version}`))
     .returning({ id: taskUpstreamSteps.id });
@@ -316,39 +317,21 @@ export async function storeStepTicket(taskId: string, stepId: string, ticket: { 
 }
 
 /**
- * Set or clear a model step's send mark; a send also records the upstream it goes to, which clearing keeps.
+ * Set a model step's send mark, with the upstream the send goes to, which storing a newer ticket keeps.
  * @param taskId - The owning task.
  * @param stepId - The step.
- * @param send - The database instant of the send as text and its upstream, or null to clear the mark.
- * @param tx - The transaction, when one is open.
- * @returns Whether the task owns the step.
- */
-export async function setStepSending(taskId: string, stepId: string, send: { at: string; upstream: string } | null, tx?: DbTx): Promise<boolean> {
-  const output = send === null
-    ? sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) - 'providerSendingAt'`
-    : sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${sql.param({ providerSendingAt: send.at, providerUpstream: send.upstream }, taskUpstreamSteps.output)}`;
-  const rows = await (tx ?? db).update(taskUpstreamSteps).set({
-    output, ...(send === null ? {} : { status: sql`CASE WHEN ${taskUpstreamSteps.status} = 'pending' THEN 'submitted' ELSE ${taskUpstreamSteps.status} END` }),
-    updatedAt: sql`clock_timestamp()`,
-  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
-  return rows.length === 1;
-}
-
-/**
- * Append the costs a model step's run handed over on a throw, before the step ends.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @param costs - The costs, as JSON.
+ * @param send - The send.
+ * @param send.at - Its database instant, as text.
+ * @param send.upstream - The upstream it goes to.
  * @param tx - The transaction holding the task lock.
- * @throws {Error} When the task owns no such step.
  */
-export async function appendStepDeliveredCosts(taskId: string, stepId: string, costs: unknown[], tx: DbTx): Promise<void> {
-  const rows = await tx.update(taskUpstreamSteps).set({
-    output: sql`jsonb_set(coalesce(${taskUpstreamSteps.output}, '{}'::jsonb), '{deliveredCosts}',
-      coalesce(${taskUpstreamSteps.output}->'deliveredCosts', '[]'::jsonb) || ${sql.param(costs, taskUpstreamSteps.output)})`,
+export async function setStepSending(taskId: string, stepId: string, send: { at: string; upstream: string }, tx: DbTx): Promise<void> {
+  const patch = sql.param({ providerSendingAt: send.at, providerUpstream: send.upstream }, taskUpstreamSteps.output);
+  await tx.update(taskUpstreamSteps).set({
+    output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${patch}`,
+    status: sql`CASE WHEN ${taskUpstreamSteps.status} = 'pending' THEN 'submitted' ELSE ${taskUpstreamSteps.status} END`,
     updatedAt: sql`clock_timestamp()`,
-  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
-  if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
+  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId)));
 }
 
 /**
@@ -447,22 +430,4 @@ export async function storeStepEnd(taskId: string, stepId: string, status: "subm
     updatedAt: sql`clock_timestamp()`,
   }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
   if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
-}
-
-/**
- * Count one send of a model step the upstream did not take.
- * @param taskId - The owning task.
- * @param stepId - The step.
- * @returns How many sends of it the upstream has not taken.
- * @throws {Error} When the task owns no such step.
- */
-export async function countStepSendNotAccepted(taskId: string, stepId: string): Promise<number> {
-  const [row] = await db.update(taskUpstreamSteps).set({
-    output: sql`jsonb_set(coalesce(${taskUpstreamSteps.output}, '{}'::jsonb), '{sendNotAccepted}',
-      to_jsonb(coalesce((${taskUpstreamSteps.output}->>'sendNotAccepted')::int, 0) + 1))`,
-    updatedAt: sql`clock_timestamp()`,
-  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId)))
-    .returning({ count: sql<number>`(${taskUpstreamSteps.output}->>'sendNotAccepted')::int` });
-  if (row === undefined) throw new Error("Model step no longer belongs to its task");
-  return Number(row.count);
 }

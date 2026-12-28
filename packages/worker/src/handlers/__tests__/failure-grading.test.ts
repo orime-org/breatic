@@ -14,7 +14,7 @@ vi.mock("@breatic/core", async (original) => ({ ...(await original<object>()), l
 
 import type { Job } from "bullmq";
 import { gradeFailure } from "@breatic/domain";
-import { NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 import { readTaskFailure } from "@breatic/shared";
 import { logFailedJob } from "@worker/handlers/log-failed-job.js";
@@ -25,7 +25,7 @@ import { storedFailure } from "@worker/handlers/stored-failure.js";
 
 const TICKET = { version: 4, phase: "send", steps: [] } as unknown as MediaTicket;
 const CHILD: Omit<ProviderSyncJobData, "version" | "parentJobId" | "task"> = {
-  taskId: "task-1", model: "gpt-image-2.6", displayName: "GPT Image 2.6", deadlineAt: 1_900_000_000_000, lastAttempt: false, outputCount: 1,
+  taskId: "task-1", model: "gpt-image-2.6", displayName: "GPT Image 2.6", deadlineAt: 1_900_000_000_000, outputCount: 1,
   feature: "canvas_generation", studioId: null, cloneOwner: "deployment", keyId: null, llmKeyId: null,
 };
 
@@ -40,7 +40,7 @@ vi.mock("@breatic/domain", async (original) => {
  * @returns The outcome the tasks job reads.
  */
 async function childAnswer(send: () => Promise<MediaAnswer>): Promise<SyncOutcome> {
-  const tickets = { getProviderTicket: async () => ({ ticket: TICKET, sendingAt: null }), storeTicket: vi.fn(), markSending: vi.fn(), clearSending: vi.fn() };
+  const tickets = { getProviderTicket: async () => ({ ticket: TICKET, sendingAt: null }), storeTicket: vi.fn(), markSending: vi.fn() };
   const deps = { runner: { send }, tickets, clones: {}, keysOf: async () => undefined, stepTickets: () => tickets } as unknown as ProviderSyncDeps;
   const job = { data: { ...CHILD, version: 4, parentJobId: "job-1", task: { taskId: "task-1", taskType: "image" } } } as unknown as Job<ProviderSyncJobData>;
   return JSON.parse(JSON.stringify(await runProviderSync(job, deps))) as SyncOutcome;
@@ -84,9 +84,8 @@ describe("a synchronous call that failed in its provider-sync job", () => {
     expect(gradeFailure(thrown)).toEqual({ level: "warn", cause });
   });
 
-  it("stores a send whose answer was lost as the model not finishing, naming no upstream", async () => {
-    const lost = new SendNotAccepted("up", new Error("reset"));
-    const outcome = await childAnswer(() => Promise.reject(Object.assign(new Error("Request to https://up.example got no answer"), { cause: lost })));
+  it("stores a send no upstream took as the model not finishing, naming no upstream", async () => {
+    const outcome = await childAnswer(failed(new NoUpstreamAvailable("m", [{ upstream: "up", kind: "failed", failure: "http_status", status: 503 }])));
     const thrown = await thrownByParent(outcome);
 
     expect(readTaskFailure(storedFailure("image", thrown, { model: "GPT Image 2.6" }))).toEqual({ reason: "generation_failed", model: "GPT Image 2.6" });
@@ -112,7 +111,7 @@ describe("logFailedJob", () => {
     logFailedJob(job, ours, "job_failed");
     expect(h.logger.error).toHaveBeenCalledExactlyOnceWith({ err: ours, cause: undefined, jobId: "j", taskId: "task-1", attemptsMade: 1, attemptsAllowed: 3 }, "job_failed");
     logFailedJob(job, ours, "job_failed");
-    logFailedJob(undefined, new SendNotAccepted("up", new Error("503")), "job_failed");
+    logFailedJob(undefined, new UpstreamTaskFailed("up", "boom"), "job_failed");
     expect(h.logger.error).toHaveBeenCalledTimes(1);
     expect(h.logger.warn).toHaveBeenCalledTimes(2);
   });

@@ -145,6 +145,7 @@ export function BuyConfirmDialog({
             <Checkbox
               data-testid='confirm-consent'
               checked={consented}
+              disabled={starting}
               onCheckedChange={(next) => {
                 setConsented(next === true);
               }}
@@ -152,7 +153,7 @@ export function BuyConfirmDialog({
             {/* The server's wording, verbatim. Holding a copy here would let
                 the sentence shown drift from the version recorded against the
                 purchase, and the record would then name wording nobody read. */}
-            <span>{withEmphasis(consentText)}</span>
+            <span className={starting ? 'opacity-50' : undefined}>{withEmphasis(consentText)}</span>
           </label>
         </DialogBody>
 

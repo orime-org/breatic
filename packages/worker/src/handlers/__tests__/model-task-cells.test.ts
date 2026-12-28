@@ -40,7 +40,7 @@ const h = vi.hoisted(() => {
       throw new Error("not sent in these cases");
     }),
     getByIdInternal: vi.fn(async () => ({ providerTaskId: null })),
-    taskTickets: { getProviderTicket: vi.fn(), storeTicket: vi.fn(), markSending: vi.fn(), clearSending: vi.fn() },
+    taskTickets: { getProviderTicket: vi.fn(), storeTicket: vi.fn(), markSending: vi.fn() },
   };
 });
 
@@ -71,20 +71,14 @@ vi.mock("@breatic/domain", () => {
       if (step === undefined) return null;
       const held = (step.output as { providerTicket?: { version: number } }).providerTicket;
       if (held !== undefined && held.version >= ticket.version) return false;
-      step.output = { ...step.output, providerTicket: ticket };
+      const { providerSendingAt: _was, ...rest } = step.output;
+      step.output = { ...rest, providerTicket: ticket };
       return true;
     },
     mergeStepOutput: async (taskId: string, stepId: string, patch: Record<string, unknown>) => {
       const step = owned(taskId, stepId);
       if (step === undefined) throw new Error("Model step no longer belongs to its task");
       step.output = { ...step.output, ...patch };
-    },
-    setStepSending: async (taskId: string, stepId: string, send: { at: string } | null) => {
-      const step = owned(taskId, stepId);
-      if (step === undefined) return false;
-      const { providerSendingAt: _was, ...rest } = step.output;
-      step.output = send === null ? rest : { ...rest, providerSendingAt: send.at };
-      return true;
     },
   };
   return {
@@ -125,7 +119,6 @@ const TASK: ModelTask = {
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
-  lastAttempt: false,
 };
 
 /** A result step for cell `position`, holding nothing yet but its marker. */
@@ -183,11 +176,11 @@ describe("a cell's ticket", () => {
     const marked = await deps.tickets.getProviderTicket("task-1");
     expect(marked.ticket).toEqual(ticket);
     expect(marked.sendingAt).not.toBeNull();
-    await deps.tickets.clearSending("task-1");
+    expect(await deps.tickets.storeTicket("task-1", { ...ticket, version: 4 })).toBe(true);
     expect((await deps.tickets.getProviderTicket("task-1")).sendingAt).toBeNull();
 
     // Only cell 2's step holds it.
-    expect(JSON.stringify(h.steps.find((s) => s.position === 2)!.output)).toContain('"version":3');
+    expect(JSON.stringify(h.steps.find((s) => s.position === 2)!.output)).toContain('"version":4');
     for (const other of h.steps.filter((s) => s.position !== 2)) expect(other.output).toEqual({ type: "generationResult" });
     for (const fn of Object.values(h.taskTickets)) expect(fn).not.toHaveBeenCalled();
   });

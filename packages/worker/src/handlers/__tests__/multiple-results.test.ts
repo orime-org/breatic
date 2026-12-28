@@ -120,13 +120,14 @@ const h = vi.hoisted(() => {
   }));
   /**
    * What a run's ticket cost when it is given up: the task row's ticket for a run of one (none here), or the result
-   * step's own ticket when a cell is named; and whether the mark of a send with no answer is still on.
+   * step's own ticket when a cell is named; a send whose mark is still on got no answer, so its cost is missing.
    */
   const abandonedCosts = vi.fn(async (taskId: string, cell?: number) => {
-    if (cell === undefined) return { held: [], unanswered: world.row.providerSendingAt !== undefined };
+    const lost = (sendingAt: unknown): unknown[] => (sendingAt === undefined ? [] : [{ state: "missing", reason: "no answer" }]);
+    if (cell === undefined) return lost(world.row.providerSendingAt);
     const step = world.steps.find((s) => s.taskId === taskId && s.position === cell && s.output.type === "generationResult");
     const ticket = step?.output.providerTicket as { id?: string } | undefined;
-    return { held: ticket === undefined ? [] : abandon(ticket).costs, unanswered: step?.output.providerSendingAt !== undefined };
+    return [...(ticket === undefined ? [] : abandon(ticket).costs), ...lost(step?.output.providerSendingAt)];
   });
   return {
     world,
@@ -362,7 +363,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
 import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
-import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { NoUpstreamAvailable, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
 import { handOverCell, produced, runContextOf, runTask, type TaskJobData } from "@worker/handlers/dispatch.js";
@@ -410,9 +411,11 @@ const VENDOR_REASON = encodeTaskFailure("generation_failed", { model: "Nano Bana
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
   new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
-/** A passing failure of the payer's own key (a 429), which today goes to another attempt. */
+/** A failure of ours, which another attempt may not meet. */
+const ourFailure = (): Error => new Error("the connection was terminated");
+/** A passing failure of the payer's own key (a 429). */
 const passingKeyFailure = (): Error =>
-  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller", lasting: false }) });
+  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller" }) });
 
 /** How each cell answers its n-th send (0-based), by cell index. */
 type Script = Record<number, (n: number) => unknown>;
@@ -715,8 +718,8 @@ describe("N results, some cells failing", () => {
 });
 
 describe("each cell's own error boundary", () => {
-  it("keeps a passing key failure of one cell on that cell: the job sleeps, the task is not failed, the returned cell is not resent", async () => {
-    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? passingKeyFailure() : done(1, 2)) });
+  it("keeps a failure of ours in one cell on that cell: the job sleeps, the task is not failed, the returned cell is not resent", async () => {
+    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? ourFailure() : done(1, 2)) });
     const job = jobOf(2, {});
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
 
@@ -736,8 +739,8 @@ describe("each cell's own error boundary", () => {
     expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
   });
 
-  it("fails the one cell whose passing failure keeps coming back once its attempts run out, delivering the other", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
+  it("fails the one cell whose failure of ours keeps coming back once its attempts run out, delivering the other", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => ourFailure() });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
@@ -750,7 +753,7 @@ describe("each cell's own error boundary", () => {
     expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
     const cells = h.world.row.result?.cells as Array<Record<string, unknown>>;
     expect(cells[1]).toMatchObject({ index: 1, status: "failed" });
-    expect(String(cells[1]!.reason)).toContain("account_key_failed");
+    expect(String(cells[1]!.reason)).toContain("the connection was terminated");
   });
 
   it("never calls the runner again for a cell whose vendor-returned fact is on its step, handing storage the grants it recorded", async () => {
@@ -1142,7 +1145,7 @@ const ticketEveryStep = (): void => {
 };
 
 /** What a call that went out and got no answer is logged as costing. */
-const UNKNOWN = { state: "missing", reason: "no answer came back, so what the call was billed is not known" };
+const UNKNOWN: Cost = { state: "missing", reason: "no answer" };
 
 /** Leave the mark of a send that got no answer: on the task row, or on a result's step. */
 const cutSend = (cell?: number): void => {
@@ -1175,7 +1178,7 @@ describe("what a cell that ends without a failed answer cost upstream", () => {
   });
 
   it("logs the cell ticket's abandoned costs when the cell ends on a throw that is not a failed answer", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => (ticketCell1(), passingKeyFailure()) });
+    answerCells({ 0: () => done(0, 1), 1: () => (ticketCell1(), ourFailure()) });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
@@ -1239,10 +1242,19 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(answeredCosts()).toEqual([{ ...line(0), costs: [cost] }]);
   });
 
+  it("names what a send lost on an earlier upstream may have cost beside the run's own (inner#2177)", async () => {
+    answerCells({ 0: () => ({ ...done(0, 1), passedOverCosts: [UNKNOWN] }) });
+
+    await pickup(jobOf(1));
+
+    expect(billed()?.credits).toBe(1);
+    expect(answeredCosts()).toEqual([{ ...line(1), passedOverCosts: [UNKNOWN] }]);
+  });
+
   it("logs what a call that is tried again had cost, on a run of one and on a result alike, each naming its model", async () => {
     const lost: Cost = { state: "known", usd: 3, source: "billing" };
     /** A throw a further attempt may get past, carrying what the call it lost had cost. */
-    const interrupted = (): Error => Object.assign(passingKeyFailure(), { costs: [lost] });
+    const interrupted = (): Error => Object.assign(ourFailure(), { costs: [lost] });
 
     answerCells({ 0: (n) => (n === 0 ? interrupted() : done(0, 1)) });
     await expect(pickup(jobOf(1))).rejects.toThrow();
@@ -1258,33 +1270,24 @@ describe("what a call cost upstream, logged when its vendor answers", () => {
     expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [lost] }]);
   });
 
-  it("logs a call that got no answer as one whose cost is not known, before it is tried again and when it ends the run", async () => {
+  it("logs a call that got no answer as one whose cost is not known once, when it ends the run (inner#2177)", async () => {
     answerCells({ 0: () => (cutSend(), new Error("the connection was reset")) });
     await expect(pickup(jobOf(1))).rejects.toThrow();
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN] }]);
+    expect(failedCosts()).toEqual([]);
 
     vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
     await pickup(jobOf(1));
-    expect(failedCosts()).toEqual(Array(2).fill({ taskId: TASK, model: MODEL, costs: [UNKNOWN] }));
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN] }]);
   });
 
-  it("logs one of several results that got no answer in the same way, each time it is sent", async () => {
+  it("logs one of several results that got no answer in the same way", async () => {
     answerCells({ 0: () => done(0, 1), 1: () => (cutSend(1), new Error("the connection was reset")) });
     const job = jobOf(2);
 
     let outcome: Pickup = { slept: 0 };
     for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
 
-    expect(failedCosts()).toEqual(Array(3).fill({ taskId: TASK, cell: 1, model: MODEL, costs: [UNKNOWN] }));
-  });
-
-  it("names a lost answer's own cost alone when it is known", async () => {
-    const lost: Cost = { state: "missing", reason: "the answer could not be read" };
-    answerCells({ 0: () => (cutSend(), Object.assign(new Error("no answer"), { costs: [lost] })) });
-
-    await expect(pickup(jobOf(1))).rejects.toThrow();
-
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [lost] }]);
+    expect(failedCosts()).toEqual([{ taskId: TASK, cell: 1, model: MODEL, costs: [UNKNOWN] }]);
   });
 
   it("logs no cost of a call that never went out", async () => {
@@ -1321,7 +1324,7 @@ describe("what the calls of a run that died with its worker cost upstream", () =
   };
 
   it("logs a run of one its vendor had taken and not answered", async () => {
-    h.abandonedCosts.mockResolvedValueOnce({ held: [HELD], unanswered: false } as never);
+    h.abandonedCosts.mockResolvedValueOnce([HELD]);
 
     await giveUp(jobOf(1));
 
@@ -1329,11 +1332,11 @@ describe("what the calls of a run that died with its worker cost upstream", () =
   });
 
   it("logs what a run's earlier step cost beside its last send's unknown cost", async () => {
-    h.abandonedCosts.mockResolvedValueOnce({ held: [HELD], unanswered: true } as never);
+    h.abandonedCosts.mockResolvedValueOnce([HELD, UNKNOWN]);
 
     await giveUp(jobOf(1));
 
-    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [UNKNOWN, HELD] }]);
+    expect(failedCosts()).toEqual([{ taskId: TASK, model: MODEL, costs: [HELD, UNKNOWN] }]);
   });
 
   it("logs each result's call with no answer yet, none that answered or failed", async () => {
@@ -1433,17 +1436,20 @@ describe("one cell's step write failing", () => {
   });
 });
 
-describe("a cell's last attempt", () => {
-  it("sends a cell's third request as the last try when the queue allows three attempts", async () => {
-    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
-    const job = jobOf(2);
+describe("a cell whose send was not taken (inner#2177)", () => {
+  it.each([
+    ["the payer's key was rate limited", passingKeyFailure, "account_key_failed"],
+    ["no upstream took it", () => new MediaRunFailed(new NoUpstreamAvailable("nano-banana-2", [{ upstream: "reseller", kind: "failed", failure: "http_status", status: 503 }]), [], "Nano Banana 2"), "generation_failed"],
+  ] as const)("fails at once when %s, sent once, the other cell delivered", async (_name, failure, reason) => {
+    answerCells({ 0: () => done(0, 1), 1: () => failure() });
 
-    let outcome: Pickup = { slept: 0 };
-    for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
+    const outcome = await pickup(jobOf(2));
 
-    const cell1 = h.runModelTask.mock.calls.map(([task]) => task as { cell?: number; lastAttempt?: boolean }).filter((task) => task.cell === 1);
-    expect(cell1.map((task) => task.lastAttempt)).toEqual([false, false, true]);
-    expect(resultSteps().find((s) => s.position === 1)!.output.attempts).toBe(2);
+    expect("returned" in outcome && outcome.returned).not.toMatchObject({ failed: true });
+    expect(cellsSent().filter((c) => c === 1)).toHaveLength(1);
+    const cells = h.world.row.result?.cells as Array<Record<string, unknown>>;
+    expect(cells[1]).toMatchObject({ index: 1, status: "failed" });
+    expect(String(cells[1]!.reason)).toContain(reason);
   });
 });
 
@@ -1534,7 +1540,7 @@ describe("cells whose sends are synchronous upstream calls (inner#2160)", () => 
   });
 
   it("hands each cell its own attempts so far, for the child's id", async () => {
-    answerCells({ 0: () => done(0, 0.1), 1: (n) => (n === 0 ? passingKeyFailure() : new SyncChildAdded("child-1")) });
+    answerCells({ 0: () => done(0, 0.1), 1: (n) => (n === 0 ? ourFailure() : new SyncChildAdded("child-1")) });
     await pickup(jobOf(2));
     h.runModelTask.mockClear();
     answerCells({ 1: () => new SyncChildAdded("child-1") });

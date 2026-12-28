@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the panel does when the server refuses an action because the account
- * is not in the state the panel showed (#307 A10b).
+ * What the panel does when an action fails (#307 A10b, inner#1058): it says
+ * what is known and reads the account again, whatever the failure was.
  *
- * A refused checkout is the case that matters: before refusing, the server
- * asked Stripe about a subscription the panel was showing as ended, found it
- * still live and stored it. The panel and the avatar menu then have to show
- * that, or the user keeps looking at a tier and buttons the server no
- * longer agrees with.
+ * A refused checkout shows why: before refusing, the server asked Stripe
+ * about a subscription the panel was showing as ended, found it still live and
+ * stored it. The panel and the avatar menu then have to show that, or the user
+ * keeps looking at a tier and buttons the server no longer agrees with.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -36,8 +35,9 @@ vi.mock('@web/lib/toast', () => ({
 }));
 
 import { ApiException } from '@web/data/api/types';
-import { MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
+import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
+import { toast } from '@web/lib/toast';
 
 /** The rendered hook and the client it reads through. */
 interface Rendered {
@@ -47,9 +47,10 @@ interface Rendered {
 
 /**
  * Renders the hook inside a query client of its own.
+ * @param closeConfirming - What closes the open confirmation.
  * @returns The hook result and the query client.
  */
-function setup(): Rendered {
+function setup(closeConfirming: () => void = () => {}): Rendered {
   const client = new QueryClient();
   /**
    * Provides the client to the hook.
@@ -60,7 +61,7 @@ function setup(): Rendered {
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  const { result } = renderHook(() => useSubscriptionActions(null), { wrapper: Wrapper });
+  const { result } = renderHook(() => useSubscriptionActions(null, closeConfirming), { wrapper: Wrapper });
   return { result, client };
 }
 
@@ -68,7 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)', () => {
+describe('useSubscriptionActions — a failure re-reads the account (#307 A10b)', () => {
   it('re-reads the panel and the avatar menu when a checkout is refused as a conflict', async () => {
     api.startSubscriptionCheckout.mockRejectedValue(
       new ApiException({ status: 409, message: 'already subscribed', fromServer: true }),
@@ -77,31 +78,58 @@ describe('useSubscriptionActions — a refusal re-reads the account (#307 A10b)'
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
 
     await waitFor(() => {
       expect(refreshCurrentUser).toHaveBeenCalled();
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: MEMBERSHIP_QUERY_ROOT });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: membershipQueryKey(null), exact: true });
   });
 
-  it('leaves the account alone when a checkout fails for any other reason', async () => {
+  /** What the page says when nobody knows whether the action took effect. */
+  const UNKNOWN = 'Couldn\'t confirm whether that went through. Check the result.';
+  const down = { status: 503, message: 'told', fromServer: true };
+  it.each([
+    ['cancel', 'is made and shows later', { ...down, reason: 'change_went_through' }, 'success', 'told'],
+    ['resume', 'is made and shows later', { ...down, reason: 'change_went_through' }, 'success', 'told'],
+    ['cancel', 'got no answer', { status: 0, message: 'offline', network: true }, 'error', UNKNOWN],
+    ['resume', 'got no answer', { status: 0, message: 'offline', network: true }, 'error', UNKNOWN],
+    ['cancel', 'failed on the way', down, 'error', UNKNOWN],
+    ['cancel', 'was refused', { ...down, status: 409 }, 'error', 'told'],
+    ['resume', 'came too often', { ...down, status: 429 }, 'error', 'told'],
+  ] as const)('reads the account again after a %s that %s, and says what is known', async (action, _what, failure, tone, said) => {
+    api[`${action}Subscription`].mockRejectedValue(new ApiException(failure));
+    const { result, client } = setup();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    act(() => result.current[action]());
+
+    await waitFor(() => expect(refreshCurrentUser).toHaveBeenCalledTimes(1));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: membershipQueryKey(null), exact: true });
+    expect(vi.mocked(toast[tone]).mock.calls).toEqual([[said]]);
+    expect(toast[tone === 'success' ? 'error' : 'success']).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.busy).toBe(false));
+  });
+
+  it.each([
     // The server's own final answer: without `Idempotency-Status: done` a 503
     // leaves the outcome unknown and the press keeps asking (inner#1490).
-    api.startSubscriptionCheckout.mockRejectedValue(
-      new ApiException({ status: 503, message: 'down', fromServer: true, idempotencyStatus: 'done' }),
-    );
-    const { result } = setup();
+    ['no payment page could be opened', { status: 503, message: 'down', fromServer: true, idempotencyStatus: 'done' }],
+    ['the checkout was refused for what was sent', { status: 422, message: 'no', fromServer: true, idempotencyStatus: 'done' }],
+  ] as const)('reads the account again when %s, and leaves the confirmation to press again', async (_name, failure) => {
+    api.startSubscriptionCheckout.mockRejectedValue(new ApiException(failure));
+    const close = vi.fn();
+    const { result } = setup(close);
 
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
 
-    await waitFor(() => {
-      expect(result.current.busy).toBe(false);
-    });
-    expect(refreshCurrentUser).not.toHaveBeenCalled();
+    await waitFor(() => expect(refreshCurrentUser).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[failure.message]]);
+    expect(close).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.busy).toBe(false));
   });
 });
 
@@ -112,7 +140,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
     api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
     const first = setup();
     act(() => {
-      first.result.current.choose({ tier: 'pro', period: 'month' });
+      first.result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
     await waitFor(() => expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1));
 
@@ -123,7 +151,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
       offer: { tier: 'pro', period: 'month' },
     });
     act(() => {
-      reopened.result.current.choose({ tier: 'team', period: 'month' });
+      reopened.result.current.choose({ tier: 'team', period: 'month' }, { consented: true });
     });
     expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
     expect(api.startSubscriptionCheckout.mock.calls[0]?.[2]).toEqual(expect.any(String));
@@ -133,7 +161,7 @@ describe('useSubscriptionActions — one press, outside the panel', () => {
     api.startSubscriptionCheckout.mockReturnValue(new Promise(() => {}));
     const { result } = setup();
     act(() => {
-      result.current.choose({ tier: 'pro', period: 'month' });
+      result.current.choose({ tier: 'pro', period: 'month' }, { consented: true });
     });
     await waitFor(() => expect(result.current.busy).toBe(true));
     act(() => {

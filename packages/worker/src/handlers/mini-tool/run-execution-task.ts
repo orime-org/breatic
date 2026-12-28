@@ -104,7 +104,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         }
         // A throw goes back to the queue until its attempts are used.
         const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
+        if (!isTerminalAttempt(job) && !settlesNow(error)) throw error;
         const { level, ...why } = gradeFailure(error);
         logger[level]({ err: thrown, ...why, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
         // The payer's key row, read when a model step sends or recovers its ticket, was replaced or deleted (§12.3 row 1).

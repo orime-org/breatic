@@ -73,7 +73,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: h.ContainerJobFailed,
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => ({ held: [], unanswered: false }) }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -206,7 +206,7 @@ const LANES: Lane[] = [
     name: "a model generation",
     job: () => jobOf({}),
     costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller" }),
+      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller", passedOverCosts: [] }),
   },
   {
     name: "a reading",
@@ -334,6 +334,7 @@ describe("who a charge names", () => {
       outputs: [{ kind: "url", url: "https://cdn/out.png" }],
       costs: [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
 
     await runTask(jobOf({}), "lock-token");
@@ -395,7 +396,7 @@ describe("accepting registered media after the vendor has returned", () => {
       row.result = { ...rest, runDone, outputGrants };
       return true;
     });
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller" });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller", passedOverCosts: [] });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       await Promise.resolve();
       row.providerResultUrl = url;

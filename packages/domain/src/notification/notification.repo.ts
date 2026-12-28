@@ -44,6 +44,7 @@ export type NotificationType =
   | "project.join_rejected"
   | "membership.ended"
   | "membership.expiring"
+  | "membership.renewing"
   | "membership.subscription_settled"
   | "membership.upgrade_incomplete"
   | "storage.quota_exceeded"

@@ -24,19 +24,19 @@ beforeEach(() => {
 
 describe('changeSubscriptionPlan', () => {
   it('sends the return address with a prepaid upgrade', async () => {
-    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-1', 'https://app.test/s/mine');
+    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-1', { consented: true }, 'https://app.test/s/mine');
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
-      { tier: 'team', period: 'month', return_url: 'https://app.test/s/mine', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { tier: 'team', period: 'month', return_url: 'https://app.test/s/mine', consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-1' } },
     );
   });
 
   it('sends no return address when none is given', async () => {
-    await changeSubscriptionPlan({ tier: 'team', period: 'year' }, 'key-2');
+    await changeSubscriptionPlan({ tier: 'team', period: 'year' }, 'key-2', { consented: true });
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
-      { tier: 'team', period: 'year', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { tier: 'team', period: 'year', consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-2' } },
     );
   });

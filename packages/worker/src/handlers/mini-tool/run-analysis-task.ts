@@ -82,7 +82,7 @@ export async function runMiniToolAnalysisTask(
         // A tracking step that failed for good is stored with its code, task row code and step, with no other attempt (§12.3).
         const error = thrown instanceof TrackedMaskFailed ? thrown
           : thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
+        if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !settlesNow(error)) throw error;
         const { level, ...why } = gradeFailure(error);
         logger[level]({ err: thrown, ...why, ctx }, "mini_tool_analysis_computation_failed");
         if (error instanceof DeadlinePassed) endReason = "deadline";

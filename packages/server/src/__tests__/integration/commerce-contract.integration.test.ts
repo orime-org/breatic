@@ -166,7 +166,13 @@ describe("the billing contract, product side", () => {
         observedAt: instant,
         firstActiveAt: fc.option(instant, { nil: null }),
       }),
-      notices: fc.array(fc.record({ type: fc.constant("membership_upgrade_incomplete" as const), toTier: tier, toPeriod: period }), { maxLength: 10 }),
+      notices: fc.array(
+        fc.oneof(
+          fc.record({ type: fc.constant("membership_upgrade_incomplete" as const), toTier: tier, toPeriod: period }),
+          fc.record({ type: fc.constant("membership_renewal_upcoming" as const), tier, period, chargeAt: instant, amountCents: cents, currency: fc.constantFrom("usd", "CNY", "jpy") }),
+        ),
+        { maxLength: 10 },
+      ),
       started: fc.option(
         fc.record({ properties: fc.record({ tier, interval: period, amountCents: cents, currency }), consent, click, transactionId: text(64) }),
         { nil: null },

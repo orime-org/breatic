@@ -16,7 +16,7 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { runOnce } from "@server/middleware/run-once.js";
 import { idempotencyKeyHeaderSchema } from "@server/routes/schemas.js";
-import { paymentConfirmSchema, subscriptionChangeSchema, subscriptionPlanSchema } from "@breatic/shared";
+import { paymentConfirmSchema, subscriptionChangeSchema, subscriptionPlanSchema, subscriptionQuoteSchema } from "@breatic/shared";
 import { readAccountMembership } from "@server/modules/account/membership.service.js";
 import { takeCheckoutSnapshot } from "@server/modules/analytics/checkout-snapshot.js";
 import { userPath } from "@server/modules/commerce/commerce-client.js";
@@ -27,8 +27,21 @@ const subscription = new Hono<{ Variables: AuthVariables }>();
 
 subscription.use(requireAuth);
 subscription.use(requireSellingMemberships);
+/**
+ * `POST /account/subscription/quote` — what an auto-renewing membership costs
+ * today and every period after, for the purchase to be confirmed on
+ * (inner#1058). A first purchase's quote carries the referral discount, so
+ * the pending binding goes first, as on the checkout.
+ */
+subscription.post("/quote", rateLimitFor("subscription-quote", "user"), validate("json", subscriptionQuoteSchema), async (c) => {
+  const userId = c.get("user").id;
+  await sendPendingReferralBinding(userId);
+  return forwardToCommerce(c, { method: "POST", path: userPath(userId, "/subscription/quote"), body: c.req.valid("json") });
+});
+
 // Every endpoint below reaches Stripe through the billing service, and
-// Stripe's rate limit belongs to us as a whole.
+// Stripe's rate limit belongs to us as a whole. A quote is counted on its own,
+// so looking at prices never holds up a cancellation.
 subscription.use(rateLimitFor("subscription-write", "user"));
 
 /**
@@ -55,9 +68,9 @@ subscription.post(
 );
 
 /**
- * `POST /account/subscription/change` — move an existing membership up. A
- * prepaid upgrade the buyer consented to carries the checkout snapshot a
- * checkout does, so its consent is recorded the same way (inner#2158).
+ * `POST /account/subscription/change` — move an existing membership to another
+ * tier or period. It carries the checkout snapshot a checkout does, which a
+ * prepaid upgrade's order records (inner#2158).
  */
 subscription.post(
   "/change",
@@ -71,7 +84,8 @@ subscription.post(
     return forwardToCommerce(c, {
       method: "POST",
       path: userPath(userId, "/subscription/change"),
-      body: body.consented === true ? { ...body, checkoutSnapshot: await takeCheckoutSnapshot(userId) } : body,
+      body: { ...body, checkoutSnapshot: await takeCheckoutSnapshot(userId) },
+      change: true,
       ...idempotencyKeyOf(c.req.valid("header")),
     });
   },

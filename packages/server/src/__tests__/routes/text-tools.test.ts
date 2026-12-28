@@ -493,7 +493,7 @@ describe("the budgets in config/text-tools.yaml", () => {
 
 describe("the stream framing", () => {
   it("names the key, the upstream and why when the run fails on the payer's own key (inner#1953)", async () => {
-    model.failWith = Object.assign(new Error("refused"), { kind: "account_key_failed", upstream: "openrouter", reason: "no_balance", lasting: true });
+    model.failWith = Object.assign(new Error("refused"), { kind: "account_key_failed", upstream: "openrouter", reason: "no_balance" });
     const { events } = await run(bodyFor("shorten"));
     const failed = events.find((e) => e.event === "error");
     expect(JSON.parse(failed!.data)).toMatchObject({ type: "error", reason: "account_key_failed", upstream: "openrouter", keyReason: "no_balance" });

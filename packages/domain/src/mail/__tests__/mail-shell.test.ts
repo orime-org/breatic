@@ -122,6 +122,13 @@ function layoutAt(html: string, words: string): { direction: string; side: strin
   return { direction, side: align !== "start" ? align : direction === "rtl" ? "right" : "left" };
 }
 
+it("names the Mac system font as Chrome knows it before any Chinese one, whose Latin letters break the Turkish s-cedilla", async () => {
+  const { html } = await renderMail("tr", { to: "to@example.test", subject: { key: "server.mail.footer" }, body: [] });
+  const stacks = [...html.matchAll(/font-family:(-apple-system[^;"]*)/g)].map((found) => found[1]!.split(","));
+  expect(stacks.length).toBeGreaterThan(0);
+  for (const stack of stacks) expect(stack.slice(0, 2)).toEqual(["-apple-system", "BlinkMacSystemFont"]);
+});
+
 describe("the direction a mail is laid out in", () => {
   // One layout is compiled for every language, so the languages take turns on it.
   it("is declared on the page as the recipient's language's own, mail by mail", async () => {
@@ -133,6 +140,11 @@ describe("the direction a mail is laid out in", () => {
       directions.push(/\bdir="([^"]*)"/.exec(page)?.[1]);
     }
     expect(directions).toEqual(["ltr", "rtl", "ltr"]);
+  });
+
+  it("keeps the company line in its own order in Arabic", async () => {
+    const { html } = await renderMail("ar", { to: "to@example.test", subject: { key: "server.mail.footer" }, body: [] });
+    expect(html).toMatch(/<span dir="ltr">© \d{4} Orime, Inc\.<\/span>/);
   });
 
   // MJML writes `direction:ltr` and `text-align:left` inline on the sections
