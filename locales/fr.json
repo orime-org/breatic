@@ -1867,6 +1867,7 @@
         "couldNotStart": "Impossible de lancer l’outil. Réessayez.",
         "drawingEmpty": "Dessinez d’abord sur l’image.",
         "reset": "Réinitialiser",
+        "compare": "Comparer",
         "imageTooLarge": "Cette image est trop grande pour être ajustée sur cet appareil.",
         "sourceTooLargeToExpand": "Cette image a déjà la taille maximale que permet « Étendre ».",
         "ratioTooLarge": "Dépasse la taille que permet « Étendre » pour cette image",

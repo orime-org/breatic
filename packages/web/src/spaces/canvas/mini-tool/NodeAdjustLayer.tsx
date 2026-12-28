@@ -6,12 +6,13 @@ import * as React from 'react';
 
 import type { AdjustValue } from '@breatic/shared';
 
+import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import { useMediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
 import { prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
 import type { CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 import { cn } from '@web/lib/utils';
 import { drawAdjustedPreview, releasePreviewBackend } from '@web/spaces/canvas/mini-tool/adjust-export';
-import { useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
+import { useComparing, useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
 
 interface NodeAdjustLayerProps {
   /** The node this layer belongs to. */
@@ -32,6 +33,7 @@ interface NodeAdjustLayerProps {
  */
 export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): React.JSX.Element | null {
   const value = useOpenAdjust(nodeId, 'image');
+  const comparing = useComparing(nodeId);
   const open = value !== null;
   const geometry = useMediaGeometry(wrapper, open);
   const canvas = React.useRef<HTMLCanvasElement>(null);
@@ -137,8 +139,8 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
       <canvas
         ref={canvas}
         data-testid='mini-tool-adjust-layer'
-        className={cn('absolute top-0 inset-s-0 bg-card', drawn ? undefined : 'invisible')}
-        style={{ width: geometry.box.width * across, height: geometry.box.height * down }}
+        className={cn('absolute top-0 inset-s-0', (!drawn || comparing) && 'invisible')}
+        style={{ width: geometry.box.width * across, height: geometry.box.height * down, ...TRANSPARENCY_BACKDROP }}
       />
     </div>
   );

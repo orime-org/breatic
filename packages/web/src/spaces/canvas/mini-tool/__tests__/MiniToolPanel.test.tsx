@@ -78,6 +78,7 @@ function mount(over: Partial<MiniToolPanelProps> = {}): MiniToolPanelProps {
     creditText: 'Free',
     refusal: null,
     onRun: vi.fn(),
+    onCompare: vi.fn(),
     onClose: vi.fn(),
     ...over,
   };
@@ -388,12 +389,36 @@ describe('MiniToolPanel', () => {
     it('keeps Reset in the footer beside the credit', () => {
       mount({ spec: tool(id), params: {}, source });
       expect(screen.getByTestId('mini-tool-credit').parentElement).toContainElement(screen.getByTestId('mini-tool-adjust-reset'));
+      // German and Ukrainian words need more than one line; without the wrap they push Run out of the panel.
+      expect(screen.getByTestId('mini-tool-credit').parentElement).toHaveClass('min-w-0', 'flex-wrap');
     });
 
     it('puts every slider back to zero from Reset', () => {
       const props = mount({ spec: tool(id), params: { value: { ...defaultAdjustValue, exposure: 40 } }, source });
       fireEvent.click(screen.getByTestId('mini-tool-adjust-reset'));
       expect(props.onParams).toHaveBeenLastCalledWith({ value: defaultAdjustValue });
+    });
+
+    it('turns Reset and Compare off while every slider is at zero', () => {
+      mount({ spec: tool(id), params: {}, source });
+      expect(screen.getByTestId('mini-tool-adjust-reset')).toBeDisabled();
+      expect(screen.getByTestId('mini-tool-adjust-compare')).toBeDisabled();
+    });
+
+    it('compares for as long as Compare is held, with the main button only', () => {
+      const props = mount({ spec: tool(id), params: { value: { ...defaultAdjustValue, exposure: 40 } }, source, onCompare: vi.fn() });
+      const compare = screen.getByTestId('mini-tool-adjust-compare');
+      const capture = vi.spyOn(compare, 'setPointerCapture');
+      expect(compare).toBeEnabled();
+      expect(screen.getByTestId('mini-tool-adjust-reset')).toBeEnabled();
+      fireEvent.pointerDown(compare, { button: 2, pointerId: 1 });
+      expect(props.onCompare).not.toHaveBeenCalled();
+      fireEvent.pointerDown(compare, { button: 0, pointerId: 1 });
+      expect(props.onCompare).toHaveBeenLastCalledWith(true);
+      expect(capture).toHaveBeenCalledWith(1);
+      fireEvent.lostPointerCapture(compare, { pointerId: 1 });
+      expect(props.onCompare).toHaveBeenLastCalledWith(false);
+      expect(props.onParams).not.toHaveBeenCalled();
     });
   });
 
@@ -425,6 +450,7 @@ describe('MiniToolPanel', () => {
   it('shows no Reset for a tool without sliders to clear', () => {
     mount({ spec: tool('image.crop'), params: {}, source: { width: 1600, height: 1000 } });
     expect(screen.queryByTestId('mini-tool-adjust-reset')).toBeNull();
+    expect(screen.queryByTestId('mini-tool-adjust-compare')).toBeNull();
   });
 
   it('draws a prompt box for a tool that takes one', () => {

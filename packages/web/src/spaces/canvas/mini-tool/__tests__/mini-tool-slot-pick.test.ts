@@ -22,6 +22,7 @@ const DRAFT = {
   expand: null,
   mark: null,
   exporting: false,
+  comparing: false,
 };
 
 describe('activeMiniToolSlot', () => {

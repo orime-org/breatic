@@ -9,7 +9,7 @@ import type { AdjustValue } from '@breatic/shared';
 import { cn } from '@web/lib/utils';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
 import { loadAdjustRuntime, type AdjustRuntime } from '@web/spaces/canvas/mini-tool/adjust-export';
-import { useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
+import { useComparing, useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
 import { createVideoAdjustPreview, type VideoAdjustPreview } from '@web/spaces/canvas/mini-tool/video-adjust-preview';
 import type { MediaSurfaceBinding, VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
@@ -33,9 +33,10 @@ interface NodeVideoAdjustLayerProps {
  */
 export function NodeVideoAdjustLayer({ nodeId, source, binding }: NodeVideoAdjustLayerProps): React.JSX.Element | null {
   const value = useOpenAdjust(nodeId, 'video');
+  const comparing = useComparing(nodeId);
   // Without frame callbacks nothing tells which frame is on screen, and the preview would stand still over the video.
   if (value === null || binding === null || typeof binding.element.requestVideoFrameCallback !== 'function') return null;
-  return <OpenVideoAdjust source={source} binding={binding} value={value} />;
+  return <OpenVideoAdjust source={source} binding={binding} value={value} comparing={comparing} />;
 }
 
 /**
@@ -44,9 +45,10 @@ export function NodeVideoAdjustLayer({ nodeId, source, binding }: NodeVideoAdjus
  * @param root0.source - The version the player presents.
  * @param root0.binding - The player.
  * @param root0.value - The sliders.
+ * @param root0.comparing - Compare is held, so the player's own picture shows.
  * @returns The canvas over the player's picture.
  */
-function OpenVideoAdjust({ source, binding, value }: { source: VideoPresentationSource; binding: MediaSurfaceBinding; value: AdjustValue }): React.JSX.Element {
+function OpenVideoAdjust({ source, binding, value, comparing }: { source: VideoPresentationSource; binding: MediaSurfaceBinding; value: AdjustValue; comparing: boolean }): React.JSX.Element {
   const zoom = useStore((s) => s.transform[2]);
   const box = React.useRef<HTMLDivElement>(null);
   const canvas = React.useRef<HTMLCanvasElement>(null);
@@ -94,7 +96,7 @@ function OpenVideoAdjust({ source, binding, value }: { source: VideoPresentation
   );
   return (
     <div ref={box} className='absolute inset-0 overflow-hidden'>
-      <canvas ref={canvas} data-testid='video-adjust-preview' className={cn('absolute top-0 inset-s-0', frame === null && 'invisible')} style={style} />
+      <canvas ref={canvas} data-testid='video-adjust-preview' className={cn('absolute top-0 inset-s-0', (frame === null || comparing) && 'invisible')} style={style} />
     </div>
   );
 }

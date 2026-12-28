@@ -1867,6 +1867,7 @@
         "couldNotStart": "工具沒能啟動，請重試。",
         "drawingEmpty": "請先在圖片上畫。",
         "reset": "重設",
+        "compare": "比較",
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",

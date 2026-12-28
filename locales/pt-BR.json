@@ -1867,6 +1867,7 @@
         "couldNotStart": "Não foi possível iniciar a ferramenta. Tente novamente.",
         "drawingEmpty": "Desenhe na imagem primeiro.",
         "reset": "Redefinir",
+        "compare": "Comparar",
         "imageTooLarge": "Esta imagem é grande demais para ajustar as cores neste dispositivo.",
         "sourceTooLargeToExpand": "Esta imagem já tem o tamanho máximo que “Expandir” permite.",
         "ratioTooLarge": "Maior do que “Expandir” permite para esta imagem",

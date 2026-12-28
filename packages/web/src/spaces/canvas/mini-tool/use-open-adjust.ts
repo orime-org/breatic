@@ -23,3 +23,12 @@ export function useOpenAdjust(nodeId: string, source: 'image' | 'video'): Adjust
   const raw = param === undefined ? undefined : draft?.params[param.key];
   return React.useMemo(() => (param === undefined ? null : parseAdjustValue(raw)), [param, raw]);
 }
+
+/**
+ * Whether Compare is held in the adjust open on a node.
+ * @param nodeId - The node.
+ * @returns True while the node is to show its own picture.
+ */
+export function useComparing(nodeId: string): boolean {
+  return useCanvasSession((s) => miniToolOpenOn(nodeId)(s)?.comparing === true);
+}

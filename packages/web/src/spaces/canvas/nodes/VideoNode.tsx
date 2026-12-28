@@ -159,6 +159,8 @@ export const VideoNode = React.memo(function VideoNode({
   const fullPoster = useZoomedPastPreview(data.coverUrl);
   // A crop box or the erase selection on the node slides the player's bar away (`hidesVideoControls`).
   const controlsHidden = useCanvasSession((s) => hidesVideoControls(miniToolOpenOn(nodeId ?? null)(s)));
+  // The adjust is judged on the whole picture, so the bar comes only for the pointer.
+  const controlsOnHover = useCanvasSession((s) => miniToolOpenOn(nodeId ?? null)(s)?.toolId === 'video.adjust');
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
   const player = React.useRef<MediaPlayerHandle>(null);
   const fullscreen = useMediaFullscreen({ name: data.name ?? '', currentSrc: data.content, player });
@@ -202,6 +204,7 @@ export const VideoNode = React.memo(function VideoNode({
               duration={data.duration}
               onDimensions={setResolution}
               controlsHidden={controlsHidden}
+              controlsOnHover={controlsOnHover}
               restsOnCover={!demanded}
             />
             {fullscreen.layer}

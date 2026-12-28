@@ -130,6 +130,23 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
+describe('comparing', () => {
+  it('gives way to the video while Compare is held, and keeps the sliders', async () => {
+    const player = await mount(WARM);
+    player.draw(1);
+    flush();
+    expect(shown()).toBe(true);
+    act(() => store().setMiniToolComparing(true));
+    expect(shown()).toBe(false);
+    player.draw(1.04);
+    flush();
+    expect(shown()).toBe(false);
+    act(() => store().setMiniToolComparing(false));
+    expect(shown()).toBe(true);
+    expect(store().miniTool!.params.value).toEqual(WARM);
+  });
+});
+
 describe('opening', () => {
   it('draws nothing for another tool, or a node whose player is not ready', () => {
     const player = playerOf();
