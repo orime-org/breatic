@@ -6,7 +6,8 @@
  * frames-split design §3.2 身份表, §3.5 编辑用文件回执 row, §7.1 路线表 复用载体 and 复用编辑用文件 rows, §10.12
  * presentation-run.ts and video-encode-plan.ts rows).
  *
- * - producer version = sha256 over {the fixed FFmpeg version, the playback command builder module's source digest};
+ * - producer version = sha256 over {the fixed FFmpeg version, the source digest of the playback builder's two modules,
+ *   `playback-command.ts` and `src/transparent-picture.ts`};
  * - playback profile version = sha256 over the frozen playback encode values (crf, preset, gop seconds, carrier);
  * - edit profile version = sha256 over {the values the chosen tier's encoder reads, the source digest of the edit
  *   builder's two modules, `edit-command.ts` and `src/transparent-picture.ts`}; FFmpeg is not in it, and `presentation.edit.bytes_per_pixel` is in none of them.
@@ -157,6 +158,15 @@ describe('V04 a change to a builder module\'s code changes its version (design �
     expect(existsSync(EDIT_BUILDER), `${EDIT_BUILDER} exists`).toBe(true);
     expect(readFileSync(EDIT_BUILDER, 'utf8')).toContain('tonemap=hable');
     expect(readFileSync(PLAYBACK_BUILDER, 'utf8')).not.toContain('tonemap');
+  });
+
+  it.each([['PLAYBACK', 'container/playback-command.ts'], ['EDIT', 'container/edit-command.ts']])('V04 the %s digest covers the transparent-picture filters its builder uses, in the image and from source', (name, builder) => {
+    const read = (file: string): string => readFileSync(resolve(__dirname, '../..', file), 'utf8');
+    expect(read(builder)).toContain("from '@ingest/transparent-picture.js'");
+    const embedded = read('Dockerfile').split('\n').find((line) => line.includes(`--define:__${name}_BUILDER_SHA256__`));
+    expect(embedded).toContain(`cat ${builder} src/transparent-picture.ts | sha256sum`);
+    const fromSource = read('container/presentation-run.ts').split('\n').find((line) => line.includes(`typeof __${name}_BUILDER_SHA256__`));
+    expect(fromSource).toContain(`'./${builder.slice('container/'.length)}', '../src/transparent-picture.ts'`);
   });
 
   it('V04 one literal changed in the playback builder changes the producer version and leaves the edit profile version', async () => {
