@@ -127,13 +127,17 @@ export function copyGitSettings(dir: string, home = homedir(), named = env()["GI
   /**
    * Have a folder open where it lies.
    * @param path - The folder.
-   * @returns Its real path, as Codex can open no link; null when there is no such folder, or it holds the home folder.
+   * @returns Its real path, as Codex can open no link; null when there is none the user can reach, or it holds the home folder.
    */
   const opened = (path: string): string | null => {
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) return null;
-    openAll(path, realpathSync(home), folders);
-    const real = realpathSync(path);
-    return folders.some((place) => under(real, place)) ? real : null;
+    try {
+      const real = realpathSync(path);
+      if (!statSync(real).isDirectory()) return null;
+      openAll(real, realpathSync(home), folders);
+      return folders.some((place) => under(real, place)) ? real : null;
+    } catch {
+      return null;
+    }
   };
 
   /**

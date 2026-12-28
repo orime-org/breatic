@@ -264,6 +264,20 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     expect(gitSettingsFor(copy, undefined, home, "darwin").env).toHaveProperty("GIT_CONFIG_GLOBAL");
   });
 
+  it.each<[string, () => void]>([
+    ["leads back to itself", () => { symlinkSync(join(home, "odd"), join(home, "odd")); }],
+    ["lies in one closed to the user", () => { mkdirSync(join(home, "shut/in"), { recursive: true }); symlinkSync(join(home, "shut/in"), join(home, "odd")); chmodSync(join(home, "shut"), 0); }],
+  ])("says the rest where a folder the settings name %s", (_how, make) => {
+    make();
+    try {
+      for (const setting of ["core.hooksPath", "init.templateDir", "http.sslCAPath"]) git(["config", "--global", setting, "~/odd"]);
+      git(["config", "--global", "user.name", "A"]);
+      expect(git(["config", "user.name"], copyGitSettings(copy, home).main).trim()).toBe("A");
+    } finally {
+      if (existsSync(join(home, "shut"))) chmodSync(join(home, "shut"), 0o700);
+    }
+  });
+
   it("leaves a hooks folder that is counted from the repository, and one that holds the home folder", () => {
     write({ ".gitconfig": "[core]\n hooksPath = .hooks\n" });
     expect(git(["config", "core.hooksPath"], copyGitSettings(copy, home).main).trim()).toBe(".hooks");
