@@ -5535,6 +5535,8 @@
         "colDate": "Дата",
         "colTotal": "Всего",
         "colRemaining": "Осталось",
+        "activityLoadError": "Не удалось загрузить расходы.",
+        "filterLoadError": "Не удалось загрузить список.",
         "activityNoMatch": "По этим фильтрам ничего не найдено.",
         "allProjects": "Все проекты",
         "allMembers": "Все участники",

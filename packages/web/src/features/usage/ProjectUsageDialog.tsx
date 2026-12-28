@@ -13,6 +13,7 @@ import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/featur
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
+import { useLastDefined } from '@web/lib/use-last-defined';
 import { withNames } from '@web/lib/slotted-text';
 import { LoadFailed } from '@web/ui/LoadFailed';
 
@@ -63,10 +64,11 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
   });
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);
-  if (query.data === undefined) {
-    return query.isError ? <LoadFailed message={t('usage.loadFailed')} retrying={query.isFetching} onRetry={retry} /> : <Skeleton className='h-72 w-full' />;
-  }
-  const { view, range: shown } = query.data;
+  const held = useLastDefined(query.data);
+  // Another range that could not be read: the storage and the switch stay.
+  const failed = query.isError && query.data === undefined ? <LoadFailed message={t('usage.loadFailed')} onRetry={retry} /> : null;
+  if (held === undefined) return failed ?? <Skeleton className='h-72 w-full' />;
+  const { view, range: shown } = held;
   return (
     <div className='flex flex-col gap-5'>
       <div className='grid grid-cols-2 gap-6 border-b border-border pb-5'>
@@ -81,9 +83,9 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
       </div>
       <div>
         <div className='mb-3 flex justify-end'><RangeSwitch value={range} onChange={setRange} /></div>
-        <UsageOverTime bars={view.credits.bars} range={shown} consumed={view.credits.consumed} small />
+        {failed ?? <UsageOverTime bars={view.credits.bars} range={shown} consumed={view.credits.consumed} small />}
       </div>
-      {view.members.length === 0 ? null : <UsageMembers members={view.members} consumed={view.credits.consumed} />}
+      {failed !== null || view.members.length === 0 ? null : <UsageMembers members={view.members} consumed={view.credits.consumed} />}
     </div>
   );
 }

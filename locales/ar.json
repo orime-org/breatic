@@ -5535,6 +5535,8 @@
         "colDate": "التاريخ",
         "colTotal": "الإجمالي",
         "colRemaining": "المتبقي",
+        "activityLoadError": "تعذر تحميل الاستهلاك.",
+        "filterLoadError": "تعذر تحميل القائمة.",
         "activityNoMatch": "لا توجد نتائج تطابق عوامل التصفية هذه.",
         "allProjects": "كل المشاريع",
         "allMembers": "كل الأعضاء",

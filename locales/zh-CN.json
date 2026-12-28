@@ -5535,6 +5535,8 @@
         "colDate": "日期",
         "colTotal": "总量",
         "colRemaining": "剩余",
+        "activityLoadError": "消耗记录没能加载。",
+        "filterLoadError": "名单没能加载。",
         "activityNoMatch": "没有符合筛选条件的消耗记录。",
         "allProjects": "全部项目",
         "allMembers": "全部成员",

@@ -5535,6 +5535,8 @@
         "colDate": "Tarih",
         "colTotal": "Toplam",
         "colRemaining": "Kalan",
+        "activityLoadError": "Harcamalar yüklenemedi.",
+        "filterLoadError": "Liste yüklenemedi.",
         "activityNoMatch": "Bu filtrelere uyan kayıt yok.",
         "allProjects": "Tüm projeler",
         "allMembers": "Tüm üyeler",

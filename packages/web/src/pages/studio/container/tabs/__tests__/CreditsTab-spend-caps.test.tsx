@@ -9,7 +9,7 @@
  * (`studio.container.credits.spendCap.title`): the studio's monthly total, the
  * per-person default, what the studio spent this month, when it resets, and a
  * row per member with their relation, what they spent and the cap in force,
- * with Set own limit… (`spendCap.override`), whose dialog also puts the person
+ * with Set limit… (`spendCap.override`), whose dialog also puts the person
  * back on the default; a former member's row is read-only. A personal studio
  * has no such section; a member who is not admin sees neither the section nor
  * a way to edit.
@@ -216,11 +216,25 @@ describe('H-34 the spend caps section', () => {
 describe('the spend caps section when it cannot be read', () => {
   it('says so and reads again on Try again, for an answer other than 403 or 404', async () => {
     spendLimits.mockRejectedValueOnce(new ApiException({ status: 502, message: 'bad gateway', fromServer: false }));
-    spendLimits.mockResolvedValueOnce(LIMITS);
+    let answer: (value: unknown) => void = () => {};
+    spendLimits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     renderTab(<CreditsTab slug='acme' scroller={null} />);
     expect(await screen.findByText('无法加载花费上限。')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByTestId('studio-spend-caps-loading')).toBeInTheDocument();
+    act(() => answer(LIMITS));
     expect(await screen.findByText('工作室总额')).toBeInTheDocument();
+  });
+
+  it('is read again each time the tab opens, however short a while ago it was', async () => {
+    spendLimits.mockResolvedValue(LIMITS);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const tab = <QueryClientProvider client={client}><TooltipProvider><MemoryRouter><CreditsTab slug='acme' scroller={null} /></MemoryRouter></TooltipProvider></QueryClientProvider>;
+    const { unmount } = render(tab);
+    await screen.findByText('工作室总额');
+    unmount();
+    render(tab);
+    await waitFor(() => expect(spendLimits).toHaveBeenCalledTimes(2));
   });
 });
 

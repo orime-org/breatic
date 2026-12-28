@@ -5535,6 +5535,8 @@
         "colDate": "日付",
         "colTotal": "合計",
         "colRemaining": "残り",
+        "activityLoadError": "消費履歴を読み込めませんでした。",
+        "filterLoadError": "リストを読み込めませんでした。",
         "activityNoMatch": "条件に合う消費履歴はありません。",
         "allProjects": "すべてのプロジェクト",
         "allMembers": "すべてのメンバー",

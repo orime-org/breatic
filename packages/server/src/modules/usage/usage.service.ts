@@ -29,12 +29,24 @@ function totalOf(parts: Parts): CreditDecimal {
 }
 
 /**
+ * What was consumed over a range, in all and bar by bar.
+ * @param scope - The Studio or the Project.
+ * @param range - The range.
+ * @param window - The span it covers.
+ * @returns The total and the bars.
+ */
+async function creditsOf(scope: Parameters<typeof creditLotRepo.sumConsumed>[0], range: UsageRange, window: ReturnType<typeof windowOf>): Promise<StudioUsageView["credits"]> {
+  const parts = await creditLotRepo.sumConsumed(scope, window, range === "all" ? "month" : "day");
+  return { consumed: totalOf(parts), bars: barsOf(range, window, parts) };
+}
+
+/**
  * Name people as a Studio's pages do.
  * @param studioId - The Studio.
  * @param userIds - The people.
  * @returns Each one's name and picture, and whether they can no longer spend its credits.
  */
-async function identify(studioId: string, userIds: string[]): Promise<Map<string, LedgerFiltersView["members"][number]>> {
+async function identify(studioId: string, userIds: string[]): Promise<Map<string, Omit<UsageMember, "consumed">>> {
   const [identities, payers] = await Promise.all([studioRepo.getPersonalIdentitiesByCreators(userIds), spendLimitRepo.listPayers(studioId)]);
   const current = new Set(payers.map((payer) => payer.userId));
   return new Map(userIds.map((userId) => {
@@ -68,25 +80,25 @@ export async function getStudioUsage(studioId: string, range: UsageRange, timeZo
   const window = windowOf(range, timeZone);
   const scope = { studioId };
   return db.transaction(async () => {
-    const [quota, studioBytes, byProjectBytes, unassignedBytes, projects, bySpan, byProject, byActor] = await Promise.all([
+    const [quota, studioBytes, byProjectBytes, unassignedBytes, projects, credits, byProject, byActor] = await Promise.all([
       getStudioStorageQuota(studioId),
       assetRepo.usageByStudio(studioId),
       assetRepo.usageByProject(scope),
       assetRepo.usageOutsideProjects(studioId),
       projectRepo.listNamesInStudio(studioId),
-      creditLotRepo.sumConsumed(scope, window, range === "all" ? "month" : "day"),
+      creditsOf(scope, range, window),
       creditLotRepo.sumConsumed(scope, window, "project"),
       creditLotRepo.sumConsumed(scope, window, "actor"),
     ]);
-    const consumed = new Map(byProject.map((part) => [part.key, part]));
+    const consumed = new Map(byProject.map((part) => [part.key, totalOf([part])]));
     const listed = projects.filter((project) => !project.deleted || consumed.has(project.id) || byProjectBytes.has(project.id));
     return {
       storage: { studioBytes, accountBytes: await accountStorageUsage(quota.adminUserId), limitBytes: quota.storageBytes },
-      credits: { consumed: totalOf(bySpan), bars: barsOf(range, window, bySpan) },
+      credits,
       projects: listed.map(({ deleted: _deleted, ...project }) => ({
-        ...project, storageBytes: byProjectBytes.get(project.id) ?? 0, consumed: totalOf([consumed.get(project.id) ?? []].flat()),
+        ...project, storageBytes: byProjectBytes.get(project.id) ?? 0, consumed: consumed.get(project.id) ?? totalOf([]),
       })),
-      unassigned: { storageBytes: unassignedBytes, consumed: totalOf([consumed.get(null) ?? []].flat()) },
+      unassigned: { storageBytes: unassignedBytes, consumed: consumed.get(null) ?? totalOf([]) },
       members: await membersOf(studioId, byActor),
     };
   }, { isolationLevel: "repeatable read" });
@@ -105,14 +117,14 @@ export async function getProjectUsage(project: { id: string; studioId: string },
   const window = windowOf(range, timeZone);
   const scope = { projectId: project.id };
   return db.transaction(async () => {
-    const [bytes, bySpan, byActor] = await Promise.all([
+    const [bytes, credits, byActor] = await Promise.all([
       assetRepo.usageByProject(scope),
-      creditLotRepo.sumConsumed(scope, window, range === "all" ? "month" : "day"),
+      creditsOf(scope, range, window),
       creditLotRepo.sumConsumed(scope, window, "actor"),
     ]);
     return {
       storageBytes: bytes.get(project.id) ?? 0,
-      credits: { consumed: totalOf(bySpan), bars: barsOf(range, window, bySpan) },
+      credits,
       members: await membersOf(project.studioId, byActor),
     };
   }, { isolationLevel: "repeatable read" });
@@ -131,13 +143,13 @@ export async function consumedLast30Days(studioId: string, timeZone?: string): P
 /**
  * What a Studio's ledger can be narrowed to.
  * @param studioId - The Studio.
- * @returns Its Projects, archived ones too, and everyone its ledger names, by name.
+ * @returns Its Projects, archived ones too, and everyone its ledger names; the page puts them in its own language's order.
  */
 export async function getLedgerFilters(studioId: string): Promise<LedgerFiltersView> {
   const [projects, actors] = await Promise.all([projectRepo.listNamesInStudio(studioId), creditLotRepo.listLedgerActors(studioId)]);
-  const members = [...(await identify(studioId, actors)).values()];
+  const identities = await studioRepo.getPersonalIdentitiesByCreators(actors);
   return {
-    projects: projects.filter((project) => !project.deleted).map(({ id, name, archived }) => ({ id, name, archived })),
-    members: members.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
+    projects: projects.filter((project) => !project.deleted).map(({ id, name }) => ({ id, name })),
+    members: actors.map((userId) => ({ userId, name: identities.get(userId)?.name ?? null })),
   };
 }

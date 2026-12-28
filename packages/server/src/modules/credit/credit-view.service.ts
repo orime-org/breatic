@@ -11,7 +11,7 @@
 
 import { activityOf, assetService, creditHoldService, creditSourceRepo, creditLotRepo, creditLotService, modelDisplayName, taskRepo } from "@breatic/domain";
 import type { LotContext, PayerLedgerRow } from "@breatic/domain";
-import { decodeActivityCursor, env, NotFoundError, toPage } from "@breatic/core";
+import { db, decodeActivityCursor, env, NotFoundError, toPage } from "@breatic/core";
 import type { ActivityCursor } from "@breatic/core";
 import type {
   CreditLotEntity,
@@ -324,7 +324,11 @@ export async function getStudioCredits(
     return { ledger: await toStudioLedgerPage(rows, size) };
   }
 
-  const [snapshot, consumed] = await Promise.all([creditLotService.readStudioCredits(studioId, size + 1, filter), consumedLast30Days(studioId, timeZone)]);
+  // One after the other: inside this transaction the balance's own is a savepoint on the same connection.
+  const { snapshot, consumed } = await db.transaction(async () => ({
+    snapshot: await creditLotService.readStudioCredits(studioId, size + 1, filter),
+    consumed: await consumedLast30Days(studioId, timeZone),
+  }), { isolationLevel: "repeatable read" });
   const details = await creditSourceRepo.readReceiptDetails(snapshot.lots);
   return {
     charging: env.CHARGING_ENABLED,

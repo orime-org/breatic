@@ -18,6 +18,7 @@ import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-cr
 import { formatLocalDay } from '@web/lib/format-day';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { useLastDefined } from '@web/lib/use-last-defined';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
@@ -41,6 +42,16 @@ const ALL = 'all';
  */
 function negated(value: CreditDecimal): CreditDecimal {
   return serializeCreditMicro(-parseCreditDecimal(value));
+}
+
+/**
+ * What of an amount is above zero.
+ * @param value - The amount.
+ * @returns It in millionths, zero for one below zero.
+ */
+function aboveZero(value: CreditDecimal): bigint {
+  const micro = parseCreditDecimal(value);
+  return micro > 0n ? micro : 0n;
 }
 
 /**
@@ -72,7 +83,9 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
   const retry = React.useCallback((): void => void refetch(), [refetch]);
 
-  const head = query.data?.pages[0];
+  const head = useLastDefined(query.data?.pages[0]);
+  // A selection that could not be read leaves the rest of the page as it was read.
+  const failed = query.isError && query.data === undefined;
   const entries = React.useMemo(() => query.data?.pages.flatMap((page) => page.ledger.items) ?? [], [query.data]);
   const { scrollerRef, sentinelRef } = useScrolledToEnd({
     enabled: hasNextPage && !isFetching,
@@ -86,8 +99,8 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   if (head === undefined) {
     return (
       <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        {query.isError
-          ? <LoadFailed message={t('studio.container.credits.loadError')} retrying={isFetching} onRetry={retry} />
+        {failed
+          ? <LoadFailed message={t('studio.container.credits.loadError')} onRetry={retry} />
           : <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /><Skeleton className='h-72 w-full' /></>}
       </div>
     );
@@ -107,7 +120,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
         title={t('studio.container.credits.activityTitle')}
         action={<LedgerFilters slug={slug} projectId={projectId} actorId={actorId} onProject={setProjectId} onActor={setActorId} />}
       >
-        {entries.length === 0 ? (
+        {failed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={retry} /> : entries.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
             {t(projectId === ALL && actorId === ALL ? 'studio.container.credits.activityEmpty' : 'studio.container.credits.activityNoMatch')}
           </p>
@@ -143,10 +156,13 @@ const Balance = React.memo(function Balance({ slug, head }: { slug: string; head
   // What running tasks hold (inner#1611) is taken off: the figure a run is admitted against.
   const available = head.available ?? spendable;
   const owed = parseCreditDecimal(head.debt ?? ZERO) > 0n;
-  const held = parseCreditDecimal(head.held ?? ZERO) > 0n;
+  // The part of the balance the holds take. They can come to more than is
+  // left, and take nothing from a studio that owes: counted like this, what is
+  // left less what is held is always the balance above.
+  const held = aboveZero(spendable) - aboveZero(available);
   // Zero alone cannot tell "never assigned" from "all spent", and credits that
   // are only held come back or are charged: each reads differently.
-  const notice = owed ? 'debtPrompt' : parseCreditDecimal(available) > 0n || held ? null : (head.lots ?? []).length > 0 ? 'depletedPrompt' : 'nonePrompt';
+  const notice = owed ? 'debtPrompt' : parseCreditDecimal(available) > 0n || held > 0n ? null : (head.lots ?? []).length > 0 ? 'depletedPrompt' : 'nonePrompt';
   return (
     <>
       <div className='flex items-end justify-between gap-8'>
@@ -156,9 +172,9 @@ const Balance = React.memo(function Balance({ slug, head }: { slug: string; head
             <span className={cn(parseCreditDecimal(available) < 0n && 'text-status-error')}>{formatCreditAmount(available)}</span>
             <small className='ms-1 text-sm font-medium text-muted-foreground'>{t('studio.container.credits.unit')}</small>
           </p>
-          {held ? (
+          {held > 0n ? (
             <p data-testid='studio-held' className='mt-1 text-xs text-muted-foreground'>
-              {t('studio.container.credits.heldLine', { remaining: formatCreditAmount(spendable), held: formatCreditAmount(head.held ?? ZERO) })}
+              {t('studio.container.credits.heldLine', { remaining: formatCreditAmount(spendable), held: formatCreditAmount(serializeCreditMicro(held)) })}
             </p>
           ) : null}
         </div>
@@ -173,7 +189,7 @@ const Balance = React.memo(function Balance({ slug, head }: { slug: string; head
       {notice === null ? null : (
         <div data-testid='studio-credits-notice' className='flex items-center justify-between gap-4 rounded-content-md border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-sm'>
           <span>{t(`studio.container.credits.${notice}`, { amount: formatCreditAmount(head.debt ?? ZERO) })}</span>
-          <Button asChild variant='outline' className='shrink-0'><Link to={`?${MEMBERSHIP_PANEL_PARAM}=credits`}>{t('studio.container.credits.assign')}</Link></Button>
+          <Button asChild variant='outline' className='shrink-0'><Link replace to={`?${MEMBERSHIP_PANEL_PARAM}=credits`}>{t('studio.container.credits.assign')}</Link></Button>
         </div>
       )}
     </>
@@ -233,7 +249,8 @@ const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly Stu
 });
 
 /**
- * The two filters over the ledger, which narrow it together.
+ * The two filters over the ledger, which narrow it together. Opening one whose
+ * list could not be read reads it again.
  * @param props - What is picked.
  * @param props.slug - The studio.
  * @param props.projectId - The Project picked, or all.
@@ -244,21 +261,32 @@ const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly Stu
  */
 const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actorId, onProject, onActor }: { slug: string; projectId: string; actorId: string; onProject: (next: string) => void; onActor: (next: string) => void }): React.JSX.Element {
   const t = useTranslation();
-  const { data } = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'filters'], queryFn: () => fetchLedgerFilters(slug), staleTime: 0 });
+  const { data, isError, refetch } = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'filters'], queryFn: () => fetchLedgerFilters(slug), staleTime: 0 });
+  const locale = getLocale();
+  const projects = React.useMemo(() => [...data?.projects ?? []].sort((a, b) => a.name.localeCompare(b.name, locale)), [data, locale]);
+  const members = React.useMemo(() => [...data?.members ?? []].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', locale)), [data, locale]);
+  const readAgain = React.useCallback((open: boolean): void => {
+    if (open && isError) void refetch();
+  }, [isError, refetch]);
+  const missing = data !== undefined ? null : (
+    <p className='px-2 py-1.5 text-sm text-muted-foreground'>{t(isError ? 'studio.container.credits.filterLoadError' : 'common.loading')}</p>
+  );
   return (
     <>
-      <Select value={projectId} onValueChange={onProject}>
+      <Select value={projectId} onValueChange={onProject} onOpenChange={readAgain}>
         <SelectTrigger aria-label={t('studio.container.credits.colProject')} className='w-40'><SelectValue /></SelectTrigger>
         <SelectContent className='max-w-72'>
           <SelectItem value={ALL}>{t('studio.container.credits.allProjects')}</SelectItem>
-          {data?.projects.map((project) => <SelectItem key={project.id} value={project.id}><bdi>{project.name}</bdi></SelectItem>)}
+          {missing}
+          {projects.map((project) => <SelectItem key={project.id} value={project.id}><bdi>{project.name}</bdi></SelectItem>)}
         </SelectContent>
       </Select>
-      <Select value={actorId} onValueChange={onActor}>
+      <Select value={actorId} onValueChange={onActor} onOpenChange={readAgain}>
         <SelectTrigger aria-label={t('studio.container.credits.spendCap.colMember')} className='w-40'><SelectValue /></SelectTrigger>
         <SelectContent className='max-w-72'>
           <SelectItem value={ALL}>{t('studio.container.credits.allMembers')}</SelectItem>
-          {data?.members.map((member) => <SelectItem key={member.userId} value={member.userId}><bdi>{member.name ?? '—'}</bdi></SelectItem>)}
+          {missing}
+          {members.map((member) => <SelectItem key={member.userId} value={member.userId}><bdi>{member.name ?? '—'}</bdi></SelectItem>)}
         </SelectContent>
       </Select>
     </>
@@ -352,8 +380,9 @@ const LedgerRow = React.memo(function LedgerRow({ entry, charging }: { entry: St
         <>
           <td className='pe-3 text-muted-foreground'><span className='flex min-w-0'><CutName name={entry.projectName ?? '—'} /></span></td>
           <td className='py-2 pe-3'>
-            <span className='block break-words'>{t(`studio.container.credits.activity.${entry.activity ?? 'other'}`)}</span>
-            {entry.modelName === null ? null : <span className='block break-words text-xs text-muted-foreground'>{entry.modelName}</span>}
+            {/* Work we have no word for is named by its model, and by "other" only without one. */}
+            <span className='block break-words'>{entry.activity === null && entry.modelName !== null ? entry.modelName : t(`studio.container.credits.activity.${entry.activity ?? 'other'}`)}</span>
+            {entry.activity === null || entry.modelName === null ? null : <span className='block break-words text-xs text-muted-foreground'>{entry.modelName}</span>}
           </td>
         </>
       )}

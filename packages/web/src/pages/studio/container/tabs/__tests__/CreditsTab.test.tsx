@@ -8,7 +8,7 @@ import type { CreditDecimal, LedgerFiltersView, StudioCreditsView, StudioLedgerV
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale } from '@breatic/shared';
 
@@ -76,17 +76,17 @@ function credits(over: Partial<StudioCreditsView> = {}): StudioCreditsView {
 }
 
 const FILTERS: LedgerFiltersView = {
-  projects: [{ id: 'p1', name: '夏季广告片', archived: false }, { id: 'p2', name: '旧片', archived: true }],
-  members: [{ userId: 'u-guest', name: '李静', avatarUrl: null, former: false }, { userId: 'u-old', name: '周也', avatarUrl: null, former: true }],
+  projects: [{ id: 'p1', name: '夏季广告片' }, { id: 'p2', name: '旧片' }],
+  members: [{ userId: 'u-old', name: '周也' }, { userId: 'u-guest', name: '李静' }, { userId: 'u-a', name: '阿明' }],
 };
 
 /**
- * Where the router stands.
- * @returns The address.
+ * Where the router stands, and how it got there.
+ * @returns The address and the kind of navigation.
  */
 function Address(): React.JSX.Element {
   const { pathname, search } = useLocation();
-  return <output data-testid='address'>{pathname + search}</output>;
+  return <><output data-testid='address'>{pathname + search}</output><output data-testid='arrived-by'>{useNavigationType()}</output></>;
 }
 
 /**
@@ -128,6 +128,12 @@ describe('the head (C1)', () => {
     expect(screen.getByTestId('studio-held')).toHaveTextContent('积分包剩余 3,120，运行中的任务冻结 84');
     expect(screen.queryByTestId('studio-credits-notice')).toBeNull();
   });
+
+  it('counts no more as held than the packs have left, so the line adds up to the balance', async () => {
+    fetchStudioCredits.mockResolvedValue(credits({ spendable: amount(8), held: amount(9.5), available: amount(0) }));
+    show();
+    expect(await screen.findByTestId('studio-held')).toHaveTextContent('积分包剩余 8，运行中的任务冻结 8');
+  });
 });
 
 describe('what stands in the way of spending (C6)', () => {
@@ -136,13 +142,18 @@ describe('what stands in the way of spending (C6)', () => {
     ['debt', { ...EMPTY, spendable: amount(-70.05), available: amount(-70.05), debt: amount(70.05), lots: [lot({ remainingCredits: amount(0) })] }, '欠账 70.05 积分'],
     ['used up', { ...EMPTY, lots: [lot({ remainingCredits: amount(0) })] }, '已经用完'],
     ['never assigned', { ...EMPTY, lots: [] }, '需要先指定给一个工作室'],
+    ['debt with a task running', { ...EMPTY, spendable: amount(-2), available: amount(-2), debt: amount(2), held: amount(8) }, '欠账 2 积分'],
+    ['nothing left with a task running', { ...EMPTY, held: amount(84), lots: [lot({ remainingCredits: amount(0) })] }, '已经用完'],
+    ['no pack with a task running', { ...EMPTY, held: amount(84), lots: [] }, '需要先指定给一个工作室'],
   ])('says so when there is %s and opens the account panel to assign', async (_name, over, words) => {
     fetchStudioCredits.mockResolvedValue(credits(over));
     show();
     const notice = await screen.findByTestId('studio-credits-notice');
     expect(notice).toHaveTextContent(words);
+    expect(screen.queryByTestId('studio-held')).toBeNull();
     await userEvent.click(within(notice).getByRole('link', { name: '去指定' }));
     expect(screen.getByTestId('address')).toHaveTextContent('/studio/acme/credits?panel=credits');
+    expect(screen.getByTestId('arrived-by')).toHaveTextContent('REPLACE');
   });
 
   it('writes a balance below zero in red with the minus sign, and no other', async () => {
@@ -202,6 +213,20 @@ describe('the credit packs (C2)', () => {
 });
 
 describe('the ledger (C3)', () => {
+  const REAL_TZ = process.env['TZ'];
+  afterEach(() => {
+    if (REAL_TZ === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = REAL_TZ;
+  });
+
+  it('splits one UTC day into the two days it was for the user', async () => {
+    process.env['TZ'] = 'Asia/Shanghai';
+    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ id: 'a', createdAt: '2025-08-20T16:30:00.000Z' }), line({ id: 'b', createdAt: '2025-08-20T15:30:00.000Z' })], nextCursor: null } }));
+    show();
+    await screen.findByTestId('studio-ledger-a');
+    expect(screen.getAllByTestId('studio-ledger-day').map((day) => day.textContent)).toEqual(['2025年8月21日周四', '2025年8月20日周三']);
+  });
+
   it('groups lines under the user\'s own days, each with who, where, what and how much', async () => {
     fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [
       line({ id: 'a', createdAt: '2026-08-21T12:30:00.000Z' }), line({ id: 'b', createdAt: '2026-08-21T12:00:00.000Z', activity: 'agent_chat', modelName: 'DeepSeek V4.1 Flash' }), line({ id: 'c', createdAt: '2026-08-19T12:00:00.000Z' }),
@@ -225,6 +250,14 @@ describe('the ledger (C3)', () => {
     await screen.findByTestId('studio-ledger-e1');
     expect(document.body.textContent).not.toMatch(/nano-banana|kling/);
     expect(screen.getByTestId('studio-ledger-e2')).toHaveTextContent('其他');
+  });
+
+  it('names the model alone when what was done is not known', async () => {
+    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ activity: null })], nextCursor: null } }));
+    show();
+    const row = await screen.findByTestId('studio-ledger-e1');
+    expect(row).toHaveTextContent('Seedance 3.0');
+    expect(row).not.toHaveTextContent('其他');
   });
 
   it('shows what was used and, below it, what of it became debt', async () => {
@@ -313,6 +346,45 @@ describe('narrowing the ledger (C5)', () => {
     await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { projectId: 'p2', actorId: 'u-old' }));
     await pick('项目', '全部项目');
     await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { actorId: 'u-old' }));
+  });
+
+  it('lists projects and members by name as the interface language orders them', async () => {
+    show();
+    await userEvent.click(await screen.findByRole('combobox', { name: '成员' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['全部成员', '阿明', '李静', '周也']);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('combobox', { name: '项目' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['全部项目', '旧片', '夏季广告片']);
+  });
+
+  it('says a list is on its way, that it could not be loaded, and reads it again when opened again', async () => {
+    let fail: (error: Error) => void = () => {};
+    fetchLedgerFilters.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    show();
+    await userEvent.click(await screen.findByRole('combobox', { name: '项目' }));
+    expect(await screen.findByText('加载中…')).toBeInTheDocument();
+    act(() => fail(new Error('down')));
+    expect(await screen.findByText('名单没能加载。')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(fetchLedgerFilters).toHaveBeenCalledTimes(1);
+    await pick('项目', '旧片');
+    expect(fetchLedgerFilters).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the page and the filters when a selection cannot be read, and reads it again on the button', async () => {
+    show();
+    await screen.findByTestId('studio-ledger-e1');
+    fetchStudioCredits.mockRejectedValueOnce(new Error('down'));
+    await pick('项目', '旧片');
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent('消耗记录没能加载。');
+    for (const id of ['studio-spendable', 'studio-packs', 'spend-caps']) expect(screen.getByTestId(id), id).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-ledger-e1')).toBeNull();
+    expect(screen.getByRole('combobox', { name: '项目' })).toHaveTextContent('旧片');
+    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line({ id: 'e9' })], nextCursor: null } }));
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByTestId('studio-ledger-e9')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('tells an empty selection from an empty ledger', async () => {

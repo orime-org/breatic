@@ -5535,6 +5535,8 @@
         "colDate": "วันที่",
         "colTotal": "ทั้งหมด",
         "colRemaining": "คงเหลือ",
+        "activityLoadError": "โหลดการใช้เครดิตไม่สำเร็จ",
+        "filterLoadError": "โหลดรายการไม่สำเร็จ",
         "activityNoMatch": "ไม่มีรายการที่ตรงกับตัวกรองนี้",
         "allProjects": "โปรเจกต์ทั้งหมด",
         "allMembers": "สมาชิกทั้งหมด",

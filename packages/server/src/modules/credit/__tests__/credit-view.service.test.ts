@@ -13,10 +13,27 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const readStudioCredits = vi.fn();
 const listLedgerByStudio = vi.fn();
+const sumConsumed = vi.fn();
+
+/** The isolation of the transaction open right now, and the one each read ran in. */
+let open: string | undefined;
+const readIn: Record<string, string | undefined> = {};
 
 vi.mock("@breatic/core", async (importOriginal) => {
   const { coreMock } = await import("../../../__tests__/helpers/mock-core.js");
-  return coreMock(importOriginal);
+  return {
+    ...(await coreMock(importOriginal)),
+    db: {
+      transaction: async (body: () => Promise<unknown>, config?: { isolationLevel?: string }) => {
+        open = config?.isolationLevel ?? "default";
+        try {
+          return await body();
+        } finally {
+          open = undefined;
+        }
+      },
+    },
+  };
 });
 
 vi.mock("@breatic/domain", () => ({
@@ -25,7 +42,7 @@ vi.mock("@breatic/domain", () => ({
   taskRepo: { listMiniToolTaskTypes: vi.fn(async () => new Map()) },
   assetService: { resolveOwnerStudioId: vi.fn() },
   creditSourceRepo: { readReceiptDetails: vi.fn(async () => new Map()) },
-  creditLotRepo: { listLedgerByStudio, sumConsumed: vi.fn(async () => []) },
+  creditLotRepo: { listLedgerByStudio, sumConsumed },
   creditLotService: { readStudioCredits },
 }));
 
@@ -74,11 +91,13 @@ function ledgerRow(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  readStudioCredits.mockResolvedValue({
-    spendable: "100.000000",
-    debt: "0.000000",
-    lots: [],
-    ledger: [],
+  readStudioCredits.mockImplementation(async () => {
+    readIn["balance"] = open;
+    return { spendable: "100.000000", debt: "0.000000", lots: [], ledger: [] };
+  });
+  sumConsumed.mockImplementation(async () => {
+    readIn["last30Days"] = open;
+    return [];
   });
   listLedgerByStudio.mockResolvedValue([]);
 });
@@ -90,6 +109,11 @@ describe("GET a studio's credits", () => {
     // One row over the page size is what tells a full page from a last one.
     expect(readStudioCredits).toHaveBeenCalledWith("s-1", 21, {});
     expect(listLedgerByStudio).not.toHaveBeenCalled();
+  });
+
+  it("takes the last 30 days from the balance's own snapshot", async () => {
+    await getStudioCredits("s-1");
+    expect(readIn).toEqual({ balance: "repeatable read", last30Days: "repeatable read" });
   });
 
   it("reads only the ledger once the client is scrolling", async () => {

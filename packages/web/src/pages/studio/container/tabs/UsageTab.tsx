@@ -5,7 +5,7 @@ import * as React from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { StudioUsageView, UsageRange } from '@breatic/shared';
+import { getLocale, type StudioUsageView, type UsageRange } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
@@ -14,6 +14,7 @@ import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/featur
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { useLastDefined } from '@web/lib/use-last-defined';
 import { cn } from '@web/lib/utils';
 import { ArchivedBadge } from '@web/pages/studio/shared/badges';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
@@ -40,26 +41,31 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
   });
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);
-  if (query.data === undefined) {
+  const held = useLastDefined(query.data);
+  // Another range that could not be read: what was read stays, under the range it is of.
+  const failed = query.isError && query.data === undefined ? <LoadFailed message={t('usage.loadFailed')} onRetry={retry} /> : null;
+  if (held === undefined) {
     return (
       <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        {query.isError
-          ? <LoadFailed message={t('usage.loadFailed')} retrying={query.isFetching} onRetry={retry} />
-          : <><Skeleton className='h-28 w-full' /><Skeleton className='h-64 w-full' /><Skeleton className='h-72 w-full' /></>}
+        {failed ?? <><Skeleton className='h-28 w-full' /><Skeleton className='h-64 w-full' /><Skeleton className='h-72 w-full' /></>}
       </div>
     );
   }
-  const { view, range: shown } = query.data;
+  const { view, range: shown } = held;
   const { consumed, bars } = view.credits;
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       <StorageCard storage={view.storage} />
       <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
-        <div className='mb-4 flex items-baseline gap-2'>
-          <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(consumed)}</span>
-          <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
-        </div>
-        <UsageOverTime bars={bars} range={shown} consumed={consumed} />
+        {failed ?? (
+          <>
+            <div className='mb-4 flex items-baseline gap-2'>
+              <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(consumed)}</span>
+              <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
+            </div>
+            <UsageOverTime bars={bars} range={shown} consumed={consumed} />
+          </>
+        )}
       </TabCard>
       <ProjectsCard projects={view.projects} unassigned={view.unassigned} range={shown} />
       {view.members.length === 0 ? null : (
@@ -137,9 +143,10 @@ const COLUMNS = [['storageBytes', 'usage.colStorage'], ['consumed', 'usage.colCr
 const ProjectsCard = React.memo(function ProjectsCard({ projects, unassigned, range }: Pick<StudioUsageView, 'projects' | 'unassigned'> & { range: UsageRange }): React.JSX.Element {
   const t = useTranslation();
   const [sort, setSort] = React.useState<Sort>({ by: 'consumed', descending: true });
+  const locale = getLocale();
   const rows = React.useMemo(
-    () => [...projects].sort((a, b) => (Number(a[sort.by]) - Number(b[sort.by])) * (sort.descending ? -1 : 1)),
-    [projects, sort],
+    () => [...projects].sort((a, b) => (Number(a[sort.by]) - Number(b[sort.by])) * (sort.descending ? -1 : 1) || a.name.localeCompare(b.name, locale)),
+    [projects, sort, locale],
   );
   if (projects.length === 0 && unassigned.storageBytes === 0 && Number(unassigned.consumed) === 0) {
     return <TabCard title={t('usage.byProject')}><p className='text-sm text-muted-foreground'>{t('usage.empty')}</p></TabCard>;

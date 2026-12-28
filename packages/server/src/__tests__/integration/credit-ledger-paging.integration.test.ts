@@ -164,8 +164,8 @@ describe("filters (C5)", () => {
     const { status, data } = await read<unknown>(app, team.admin, `/studio/${team.slug}/credits/filters`);
     expect(status).toBe(200);
     expect(data).toEqual({
-      projects: [{ id: live, name: "Live", archived: false }, { id: old, name: "Old", archived: true }],
-      members: [{ userId: left.id, name: "Left", avatarUrl: null, former: true }],
+      projects: [{ id: live, name: "Live" }, { id: old, name: "Old" }],
+      members: [{ userId: left.id, name: "Left" }],
     });
     expect((await read(app, left, `/studio/${team.slug}/credits/filters`)).status).toBe(403);
   });

@@ -5535,6 +5535,8 @@
         "colDate": "Date",
         "colTotal": "Total",
         "colRemaining": "Remaining",
+        "activityLoadError": "Could not load the spending.",
+        "filterLoadError": "Could not load the list.",
         "activityNoMatch": "Nothing matches these filters.",
         "allProjects": "All Projects",
         "allMembers": "All members",

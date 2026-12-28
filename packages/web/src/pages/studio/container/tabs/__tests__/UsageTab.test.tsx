@@ -180,6 +180,13 @@ describe('by member (U5)', () => {
   });
 });
 
+it('orders Projects that used the same by name, in the interface language', async () => {
+  fetchStudioUsage.mockResolvedValue(usage({ projects: ['张伟', '李娜', '阿明'].map((name) => ({ id: name, name, slug: 'x', archived: false, storageBytes: 0, consumed: amount(0) })) }));
+  show();
+  const table = await screen.findByTestId('usage-projects');
+  expect(within(table).getAllByRole('link').map((link) => link.textContent)).toEqual(['阿明', '李娜', '张伟']);
+});
+
 describe('nothing used, nothing read (U10)', () => {
   it('says nothing was used in the period, and nothing at all by a Studio without Projects', async () => {
     fetchStudioUsage.mockResolvedValue(usage({ credits: { consumed: amount(0), bars: [] }, projects: [], members: [], unassigned: { storageBytes: 0, consumed: amount(0) } }));
@@ -196,6 +203,25 @@ describe('nothing used, nothing read (U10)', () => {
     const failed = await screen.findByRole('alert');
     expect(failed).toHaveTextContent('用量没能加载。');
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+  });
+
+  it('keeps what it read and the switch when another range cannot be read', async () => {
+    show();
+    await screen.findByTestId('usage-total');
+    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+    const failed = await screen.findByRole('alert');
+    expect(screen.queryByTestId('usage-total')).toBeNull();
+    for (const id of ['usage-storage', 'usage-projects', 'usage-members']) expect(screen.getByTestId(id), id).toBeInTheDocument();
+    expect(screen.getByText('积分为最近 30 天，存储为当前占用')).toBeInTheDocument();
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByText('积分为全部，存储为当前占用')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));
     expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
   });
 });

@@ -15418,6 +15418,7 @@
       "server.credit.refund_already_spent",
       "server.mail.credit_arrival.unassigned",
       "studio.container.credits.activityEmpty",
+      "studio.container.credits.activityLoadError",
       "studio.container.credits.activityTitle",
       "studio.container.credits.nonePrompt",
       "studio.container.credits.spendCap.colSpent",

@@ -5535,6 +5535,8 @@
         "colDate": "Datum",
         "colTotal": "Gesamt",
         "colRemaining": "Übrig",
+        "activityLoadError": "Der Verbrauch konnte nicht geladen werden.",
+        "filterLoadError": "Die Liste konnte nicht geladen werden.",
         "activityNoMatch": "Kein Eintrag passt zu diesen Filtern.",
         "allProjects": "Alle Projekte",
         "allMembers": "Alle Mitglieder",

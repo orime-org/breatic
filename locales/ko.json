@@ -5535,6 +5535,8 @@
         "colDate": "날짜",
         "colTotal": "전체",
         "colRemaining": "잔여",
+        "activityLoadError": "사용 내역을 불러오지 못했습니다.",
+        "filterLoadError": "목록을 불러오지 못했습니다.",
         "activityNoMatch": "조건에 맞는 사용 내역이 없습니다.",
         "allProjects": "모든 프로젝트",
         "allMembers": "모든 멤버",

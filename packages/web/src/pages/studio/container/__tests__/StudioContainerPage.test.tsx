@@ -5,7 +5,7 @@ import type * as ProjectsApiModule from '@web/data/api/projects';
 
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StudioContainerPage from '@web/pages/studio/container/StudioContainerPage';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
-import type { ProjectSummary, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
+import type { ProjectSummary, StudioCreditsView, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
 
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
@@ -35,6 +35,7 @@ vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof ProjectsApiModule>()),
   projectsApi: { create: vi.fn() },
 }));
+import { fetchStudioCredits } from '@web/data/api/credits';
 import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { projectsApi } from '@web/data/api/projects';
@@ -218,13 +219,29 @@ describe('StudioContainerPage', () => {
     // The top bar moved to the layout route, so the container renders the
     // studio header (name + type badge) + the section strip, not a banner.
     // The strip carries 7 sections (projects / archived / works / members /
-    // credits / settings).
+    // credits / usage / settings).
     expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
     expect(screen.getByText('Team')).toBeInTheDocument();
     // Scoped to the section nav: the project cards below are links too, and
     // counting every link on the page would count them.
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
     expect(within(nav).getAllByRole('link')).toHaveLength(7);
+  });
+
+  it('reads the next page of the credits ledger when the page itself is scrolled to its end', async () => {
+    const watchers: { root: unknown; fire: () => void }[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options?: { root?: unknown }) {
+        watchers.push({ root: options?.root, fire: () => callback([{ isIntersecting: true }]) });
+      }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    vi.mocked(fetchStudioCredits).mockResolvedValueOnce({ spendable: '1.000000', lots: [], ledger: { items: [], nextCursor: 'next' } } as unknown as StudioCreditsView);
+    setup('acme-studio', false, 'credits');
+    await waitFor(() => expect(watchers.at(-1)?.root).toBeInstanceOf(Element));
+    act(() => watchers.at(-1)!.fire());
+    await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme-studio', expect.objectContaining({ cursor: 'next' })));
   });
 
   it('defaults to the Projects section', async () => {

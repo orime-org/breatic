@@ -5535,6 +5535,8 @@
         "colDate": "Fecha",
         "colTotal": "Total",
         "colRemaining": "Restante",
+        "activityLoadError": "No se pudieron cargar los gastos.",
+        "filterLoadError": "No se pudo cargar la lista.",
         "activityNoMatch": "Nada coincide con estos filtros.",
         "allProjects": "Todos los proyectos",
         "allMembers": "Todos los miembros",

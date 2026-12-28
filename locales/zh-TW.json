@@ -5535,6 +5535,8 @@
         "colDate": "日期",
         "colTotal": "總量",
         "colRemaining": "剩餘",
+        "activityLoadError": "消耗紀錄沒能載入。",
+        "filterLoadError": "清單沒能載入。",
         "activityNoMatch": "沒有符合篩選條件的消耗紀錄。",
         "allProjects": "全部專案",
         "allMembers": "全部成員",

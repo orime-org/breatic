@@ -11,6 +11,7 @@ import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Progress } from '@web/components/ui/progress';
+import { Skeleton } from '@web/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@web/components/ui/radio-group';
 import {
   fetchSpendLimits,
@@ -61,7 +62,7 @@ function valueOf(draft: Draft): number | null | undefined {
 }
 
 /**
- * One limit, with "not set" and an amount per month.
+ * One limit: none, or an amount per month.
  * @param props - The limit.
  * @param props.label - What it limits.
  * @param props.hint - How it applies.
@@ -131,7 +132,7 @@ function limitText(value: string | null, t: ReturnType<typeof useTranslation>): 
  */
 export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element | null {
   const t = useTranslation();
-  const query = useQuery({ queryKey: spendLimitsQueryKey(slug), queryFn: () => fetchSpendLimits(slug), retry: false });
+  const query = useQuery({ queryKey: spendLimitsQueryKey(slug), queryFn: () => fetchSpendLimits(slug), staleTime: 0, retry: false });
   const view = query.data;
   const ids = React.useMemo(() => view?.members.map((member) => member.userId) ?? [], [view]);
   const people = useQuery({
@@ -145,13 +146,19 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
   const [editing, setEditing] = React.useState<SpendLimitMember | 'studio' | null>(null);
   const close = React.useCallback((): void => setEditing(null), []);
   const { refetch } = query;
-  const retry = React.useCallback((): void => void refetch(), [refetch]);
+  const [retried, setRetried] = React.useState(false);
+  const retry = React.useCallback((): void => {
+    setRetried(true);
+    void refetch();
+  }, [refetch]);
 
   if (view === undefined) {
     // A personal Studio or a deployment that charges no credits (404), or a user who is not its admin (403), has no such section; any other failure says so.
     const absent = query.error instanceof ApiException && (query.error.status === 403 || query.error.status === 404);
-    if (!query.isError || absent) return null;
-    return <LoadFailed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} retrying={query.isFetching} onRetry={retry} />;
+    if (absent) return null;
+    // Whether there is a section at all is not known before the first answer; after a failure there is one to wait for.
+    if (!query.isError) return retried ? <Skeleton data-testid='studio-spend-caps-loading' className='h-40 w-full' /> : null;
+    return <LoadFailed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} onRetry={retry} />;
   }
   const resetsAt = new Date(view.nextResetAt).toLocaleString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const total = view.studioMonthly;

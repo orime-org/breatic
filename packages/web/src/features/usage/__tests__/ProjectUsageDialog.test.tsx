@@ -71,3 +71,15 @@ it('says a failed read failed, and reads again on the button', async () => {
   await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: '重试' }));
   expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
 });
+
+it('keeps the storage and the switch when another range cannot be read', async () => {
+  show();
+  await screen.findByTestId('usage-total');
+  fetchProjectUsage.mockRejectedValueOnce(new Error('down'));
+  await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+  await screen.findByRole('alert');
+  expect(screen.getByText('7 GiB')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(screen.getByTestId('usage-total')).toHaveTextContent('321.5');
+});
