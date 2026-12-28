@@ -625,11 +625,8 @@ async function renderTransitionChunk(recipe: TransitionChunk, request: Presentat
   const { profile } = recipe;
   const file = local(request.inputs, recipe.inputId);
   const facts = await sourceFacts(file, run);
-  const target = profileTarget(profile);
-  const fit = transitionFitRect(recipe.target, profile);
-  const head = profile.alpha
-    ? `${decodedPicture(recipe.target.colorMatrix, facts.range, fit.width, fit.height, { format: "yuva444p16le", bt709: true })},pad=${profile.width}:${profile.height}:${fit.x}:${fit.y}:color=black@0,${halved()},${BT709_TAGS}`
-    : picture({ ...target, displayRect: fit, colorMatrix: recipe.target.colorMatrix }, facts.range, "t");
+  const target = { ...profileTarget(profile), displayRect: transitionFitRect(recipe.target, profile), colorMatrix: recipe.target.colorMatrix };
+  const head = picture(target, facts.range, "t");
   const { read, chain } = clipOnOutput(recipe.grid.fps, recipe.placement, profile, recipe.frames);
   const { video, muxer } = profileOutput(profile);
   await decodeGridWindow({ file, grid: recipe.grid, source: recipe.source, frames: read }, facts, request.directory, run, (input, graph) => [

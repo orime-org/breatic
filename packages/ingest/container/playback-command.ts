@@ -67,8 +67,8 @@ export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number
     return `scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
       `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,${format},setsar=1`;
   }
-  const same = output.bt709 === true ? `:out_color_matrix=bt709:out_range=tv,${format}` : `,${format}`;
-  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${output.bt709 === true && matrix !== 'bt709' ? intoBt709(output.format) : same},setsar=1`;
+  const converted = output.bt709 !== true ? `,${format}` : matrix === 'bt709' ? `:out_color_matrix=bt709:out_range=tv,${format}` : intoBt709(output.format);
+  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${converted},setsar=1`;
 }
 
 /**
