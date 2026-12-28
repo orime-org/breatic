@@ -316,7 +316,8 @@ export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: 
   const filters = [
     shownFilters(report),
     COVER_SCALE,
-    // An 8-bit picture takes the conversion that overflows in 4:4:4 and at an odd width; a deeper one gives a 16-bit PNG.
+    // An 8-bit picture takes the conversion that overflows in 4:4:4 and at an odd width; a deeper one gives a 16-bit PNG,
+    // and a full-range one (`yuvj`) holds no codes far enough outside RGB.
     /^yuva?4\d\dp$/u.test(video?.pixelFormat ?? "") ? RGB_8_BIT : null,
   ];
   return [

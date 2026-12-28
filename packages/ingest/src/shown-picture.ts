@@ -52,8 +52,8 @@ export function shownFilters(report: ProbeReport): string | null {
 
 /**
  * The way from a YUV picture to 8-bit RGB: `rgba` when the picture has alpha and what follows takes it, else `rgb24`. A chain
- * that must keep its alpha before a filter without one names its format itself (`alphaKept`). The scale before it names the
- * matrix. In 4:4:4, and whenever the picture's width is odd, FFmpeg's own conversion to 8 bits overflows on a bright, very
+ * that must keep its alpha before a filter without one names its format itself (`alphaKept`). The scale before it reads the
+ * matrix: a recipe's names it, a cover's takes the frame's tag. In 4:4:4, and whenever the picture's width is odd, FFmpeg's own conversion to 8 bits overflows on a bright, very
  * saturated blue and writes none of it (`yuv2rgb_write_full` in libswscale 8), which the way over 16 bits does not (inner#1615).
  */
 export const RGB_8_BIT = "format=gbrp16le|gbrap16le,scale=sws_dither=none,format=rgb24|rgba";

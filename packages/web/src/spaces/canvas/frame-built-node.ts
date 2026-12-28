@@ -149,10 +149,10 @@ export function viewportForBuilt(
 
 /**
  * Where to move the camera when a tool whose effect is seen in fine detail
- * opens on a node (the picture adjust, inner#1303 §6.1): close enough that the
- * node and its panel fill the view, and no closer than shows the picture at
- * its own pixels — the node then loads its full picture in place of the
- * thumbnail. The panel hangs under the node at its screen size whatever the
+ * opens on a node (an adjust, inner#1303 §6.1, inner#1615): close enough that the
+ * node and its panel fill the view, and no closer than shows the picture or
+ * the video at its own pixels — a picture's node then loads its full picture
+ * in place of the thumbnail. The panel hangs under the node at its screen size whatever the
  * zoom, so only the node scales; centred under the node in the centred view,
  * it fits across whatever the zoom, so only its height takes part. A user
  * already that close is left where they are; it never zooms out.

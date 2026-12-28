@@ -138,7 +138,7 @@ describe('the picture adjust against ffmpeg', () => {
 });
 
 // inner#1615: the video preview turns a frame's colours into the codes its export works on, which are those of the
-// source's own matrix, and softens a transparent layer's edge as the export does.
+// source's own matrix or, for an HDR source, of BT.709, and softens a transparent layer's edge as the export does.
 describe('the video preview against ffmpeg', () => {
   describe.each(videoFixture.colors709)('a BT.709 frame with $filter', ({ value, pixels }) => {
     it.each(Object.entries(pixels))('turns %s into what ffmpeg makes of it', (hex, expected) => {

@@ -8,9 +8,9 @@
  * video.
  *
  * ffmpeg hands its stages 8-bit limited-range YUV codes, BT.601's for a
- * picture and the source's own matrix's for a video, each stage
- * clipping its planes to 0..255 before the next reads them, and turns the
- * frame into RGB only for `colorchannelmixer`, after which `vignette` works on
+ * picture, the source's own matrix's for a video and BT.709's for an HDR one,
+ * which is toned down first, each stage clipping its planes to 0..255 before
+ * the next reads them, and turns the frame into RGB only for `colorchannelmixer`, after which `vignette` works on
  * RGB too. The chain does the same: the picture's RGB becomes Y, Cb and Cr
  * codes held in the red, green and blue channels, the YUV stages work on those
  * codes, and the codes become RGB again where ffmpeg's frame does.
@@ -953,7 +953,7 @@ type AdjustFilter = InstanceType<typeof filters.BaseFilter>;
  * The filters one adjust value comes to, in the order ffmpeg runs its stages.
  * Stages that change nothing are left out.
  * @param value - The sliders.
- * @param seed - The grain's seed, fixed for one panel so the preview and the export match.
+ * @param seed - The grain's seed: {@link ADJUST_GRAIN_SEED} for a picture, so its preview and export match, and a video frame's own.
  * @param source - The source's size in pixels.
  * @param drawn - The size the chain draws at, the source's own by default.
  * @param frame - The source pixels the drawn picture spans, the source's own by default.

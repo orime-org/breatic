@@ -111,7 +111,8 @@ const SOURCE = ["-protocol_whitelist", "file"];
 
 /**
  * An odd-sized source is legal, and the encoders, vidstab and zscale all need
- * even sides; an HDR chain, whose zscale names the source's colours itself, starts here, and every other one takes `pinned`.
+ * even sides. An opaque HDR chain, whose zscale names the source's colours itself, starts here; other opaque ones that
+ * re-encode take `pinned`, and transparent ones start with `opened`.
  */
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
 
