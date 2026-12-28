@@ -1295,6 +1295,7 @@ describe("mini-tools and the task rows", () => {
     expect(tools).toMatch(/the node shows the result as the sliders move, on a video while it plays too/i);
     expect(tools).toMatch(/its play bar shows only while the pointer is on the picture/i);
     expect(tools).toMatch(/holding "Compare" next to it shows the picture as it was until you let go/i);
+    expect(tools).toMatch(/a video in HDR comes out of an adjust as an ordinary SDR one/i);
   });
 
   it("says what each task row offers, View opening history at that result", () => {

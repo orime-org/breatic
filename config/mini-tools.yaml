@@ -140,6 +140,7 @@ encoding:
       sdr_png: 340000000
       sdr_other: 1080000000
     # Source pixels an HDR original's edit-file encode tone maps per second: the slowest measured filter graph (odd sizes).
+    # The estimate of an adjust of a transparent HDR video counts its tone map by it too.
     tonemap_pixels_per_second: 420000000
     # Output pixels per second each edit-file tier encodes; provisional until measured on Cloudflare standard-4.
     edit_h264_intra_8bit_420_pixels_per_second: 300000000
