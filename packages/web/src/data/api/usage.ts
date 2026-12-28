@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { projectUsageViewSchema, studioUsageViewSchema } from '@breatic/shared';
+import { CREDIT_AMOUNT_FORMAT, projectUsageViewSchema, studioUsageViewSchema } from '@breatic/shared';
 
 import type { ProjectUsageView, StudioUsageView, UsageRange } from '@breatic/shared';
 
@@ -15,7 +15,7 @@ import { apiGet } from '@web/data/api/request';
  */
 export async function fetchStudioUsage(slug: string, range: UsageRange): Promise<StudioUsageView> {
   return studioUsageViewSchema.parse(await apiGet<unknown>(`/studio/${encodeURIComponent(slug)}/usage`, {
-    params: { range, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    params: { amountFormat: CREDIT_AMOUNT_FORMAT, range, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   }));
 }
 
@@ -27,6 +27,6 @@ export async function fetchStudioUsage(slug: string, range: UsageRange): Promise
  */
 export async function fetchProjectUsage(projectId: string, range: UsageRange): Promise<ProjectUsageView> {
   return projectUsageViewSchema.parse(await apiGet<unknown>(`/projects/${encodeURIComponent(projectId)}/usage`, {
-    params: { range, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    params: { amountFormat: CREDIT_AMOUNT_FORMAT, range, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   }));
 }
