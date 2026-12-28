@@ -357,7 +357,7 @@ const LedgerRow = React.memo(function LedgerRow({ entry, charging }: { entry: St
           </td>
         </>
       )}
-      <td className='text-end tabular-nums'>
+      <td className='py-2 text-end tabular-nums'>
         {repayment ? '—' : formatCreditColumnAmount(negated(entry.consumed))}
         {note === null ? null : <span data-testid='studio-ledger-note' className='block text-2xs text-muted-foreground'>{note}</span>}
       </td>

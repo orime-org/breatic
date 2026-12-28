@@ -3,11 +3,19 @@
 
 /** What the bars of the usage chart are called (inner#1045). */
 
+import * as React from 'react';
+import { DirectionProvider } from '@radix-ui/react-direction';
 import { render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { setLocale, type CreditDecimal } from '@breatic/shared';
 
 import UsageChart, { barLabel } from '@web/features/usage/UsageChart';
+
+// jsdom measures every box as 0 wide, so the chart is told its size.
+vi.mock('recharts', async (original) => ({
+  ...(await original<typeof import('recharts')>()),
+  ResponsiveContainer: ({ children }: { children: React.ReactElement<{ width: number; height: number }> }) => React.cloneElement(children, { width: 300, height: 100 }),
+}));
 
 const NONE = '0.000000' as CreditDecimal;
 afterEach(() => setLocale('en'));
@@ -26,4 +34,23 @@ it('writes the first and the last bar\'s name under the chart', () => {
   expect(screen.getByText('October 2026')).toBeInTheDocument();
   expect(screen.getByText('December 2026')).toBeInTheDocument();
   expect(screen.queryByText('November 2026')).toBeNull();
+});
+
+it('draws the oldest day where the line starts, so on the right in a right-to-left language', () => {
+  const bars = ['5.000000', '1.000000'].map((consumed, n) => ({ start: `2026-12-0${n + 1}`, end: `2026-12-0${n + 1}`, consumed: consumed as CreditDecimal }));
+  /**
+   * Where the taller, older bar stands from the left.
+   * @param dir - The way the language is written.
+   * @returns Its place among the bars on screen, left to right.
+   */
+  const olderAt = (dir: 'ltr' | 'rtl'): number => {
+    const { container, unmount } = render(<DirectionProvider dir={dir}><UsageChart range='30d' bars={bars} /></DirectionProvider>);
+    const drawn = [...container.querySelectorAll('.recharts-bar-rectangle path')].map((bar) => ({ x: Number(bar.getAttribute('x')), height: Number(bar.getAttribute('height')) }));
+    unmount();
+    expect(drawn).toHaveLength(2);
+    const tallest = Math.max(...drawn.map((bar) => bar.height));
+    return drawn.sort((a, b) => a.x - b.x).findIndex((bar) => bar.height === tallest);
+  };
+  expect(olderAt('ltr')).toBe(0);
+  expect(olderAt('rtl')).toBe(1);
 });

@@ -37,7 +37,7 @@ export const RangeSwitch = React.memo(function RangeSwitch({ value, onChange }: 
   return (
     <Tabs value={value} onValueChange={change}>
       <TabsList>
-        {USAGE_RANGES.map((range) => <TabsTrigger key={range} value={range}>{t(RANGE_KEY[range])}</TabsTrigger>)}
+        {USAGE_RANGES.map((range) => <TabsTrigger key={range} value={range} className='flex-none px-3'>{t(RANGE_KEY[range])}</TabsTrigger>)}
       </TabsList>
     </Tabs>
   );

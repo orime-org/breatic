@@ -58,7 +58,7 @@ function BarTip({ active, payload }: { active?: boolean; payload?: readonly { pa
 
 const MARGIN = { top: 0, right: 0, bottom: 0, left: 0 };
 const TIP = <BarTip />;
-const CURSOR = { fill: 'var(--color-accent)' };
+const CURSOR = { fill: 'var(--color-accent)', stroke: 'none' };
 const ACTIVE = { fill: 'var(--color-foreground)' };
 const ROUNDED: [number, number, number, number] = [3, 3, 0, 0];
 

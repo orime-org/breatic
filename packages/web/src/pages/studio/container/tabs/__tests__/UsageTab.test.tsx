@@ -90,6 +90,17 @@ describe('storage (U1)', () => {
     expect(card).toHaveTextContent('38 GiB / 不限');
     expect(within(card).queryByTestId('usage-storage-bar')).toBeNull();
   });
+
+  it('turns the account total and its bar red once the limit is reached', async () => {
+    const { unmount } = show();
+    expect(within(await screen.findByTestId('usage-storage')).getByText('38 GiB / 100 GiB')).not.toHaveClass('text-status-error');
+    unmount();
+    fetchStudioUsage.mockResolvedValue(usage({ storage: { studioBytes: 20 * GIB, accountBytes: 100 * GIB, limitBytes: 100 * GIB } }));
+    show();
+    const card = await screen.findByTestId('usage-storage');
+    expect(within(card).getByText('100 GiB / 100 GiB')).toHaveClass('text-status-error');
+    for (const part of within(card).getByTestId('usage-storage-bar').children) expect(part).toHaveClass('bg-status-error');
+  });
 });
 
 describe('credits (U2, U6, U9)', () => {
@@ -163,6 +174,9 @@ describe('by member (U5)', () => {
     expect(within(table).getByText('林夏').closest('tr')).not.toHaveTextContent('已退出');
     expect(within(table).getByText('林夏').closest('tr')).toHaveTextContent('750.00');
     expect(ownDirection(table, '林夏')).toEqual({ dir: 'auto', from: '林夏' });
+    // Each bar is that person's share of the total: 750 and 250 of 1,000.
+    const shares = within(screen.getByTestId('usage-members')).getAllByRole('progressbar').map((bar) => bar.firstElementChild?.getAttribute('style'));
+    expect(shares).toEqual(['transform: translateX(-25%);', 'transform: translateX(-75%);']);
   });
 });
 
