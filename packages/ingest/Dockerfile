@@ -136,7 +136,7 @@ RUN mkdir -p /out && node scripts/release.mjs build-info "$RELEASE_VERSION" "$VC
 # part of the presentation producer and edit profile versions (container/presentation-run.ts, frames-split design §3.5).
 RUN npm install --no-audit --no-fund --global esbuild@0.25.12 \
   && esbuild container/server.ts \
-    --define:__PLAYBACK_BUILDER_SHA256__="\"$(sha256sum container/playback-command.ts | cut -d ' ' -f 1)\"" \
+    --define:__PLAYBACK_BUILDER_SHA256__="\"$(cat container/playback-command.ts src/transparent-picture.ts | sha256sum | cut -d ' ' -f 1)\"" \
     --define:__EDIT_BUILDER_SHA256__="\"$(cat container/edit-command.ts src/transparent-picture.ts | sha256sum | cut -d ' ' -f 1)\"" \
     --bundle --platform=node --format=esm --target=node24 \
     --tsconfig=tsconfig.json \

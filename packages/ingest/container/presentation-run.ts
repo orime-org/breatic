@@ -44,7 +44,7 @@ class ProbeFailure extends Error {
 export interface PresentationVersionInput {
   /** `ffmpeg -version` as the container reads it at start. */
   ffmpegVersion: string;
-  /** The sha256 of the playback command builder's source (`playback-command.ts`). */
+  /** The sha256 of the playback command builder's source (`playback-command.ts` and `transparent-picture.ts`). */
   playbackBuilderSha256: string;
   /** The sha256 of the edit command builder's source (`edit-command.ts` and `transparent-picture.ts`). */
   editBuilderSha256: string;
@@ -296,7 +296,7 @@ async function plan(body: PresentationProbeRequest, input: string, directory: st
   } as const;
   const versions = await presentationVersions({
     ffmpegVersion: await ffmpegVersion(signal),
-    playbackBuilderSha256: await builderDigest(typeof __PLAYBACK_BUILDER_SHA256__ === 'string' ? __PLAYBACK_BUILDER_SHA256__ : undefined, './playback-command.ts'),
+    playbackBuilderSha256: await builderDigest(typeof __PLAYBACK_BUILDER_SHA256__ === 'string' ? __PLAYBACK_BUILDER_SHA256__ : undefined, './playback-command.ts', '../src/transparent-picture.ts'),
     editBuilderSha256: await builderDigest(typeof __EDIT_BUILDER_SHA256__ === 'string' ? __EDIT_BUILDER_SHA256__ : undefined, './edit-command.ts', '../src/transparent-picture.ts'),
     playback: { crf: body.limits.crf, preset: body.limits.preset, playbackGopSeconds: PLAYBACK_GOP_SECONDS, carrier: body.encoding.carrier },
     edit: body.encoding.edit, editTier,
