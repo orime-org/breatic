@@ -43,7 +43,7 @@ export const projectUsageViewSchema = z.object({ storageBytes: bytes, credits: c
 /** `GET /studio/:slug/credits/filters`: who and what the ledger can be narrowed to. */
 export const ledgerFiltersViewSchema = z.object({
   projects: z.array(z.object({ id: z.string(), name: z.string(), archived: z.boolean() })),
-  members: z.array(usageMemberSchema.omit({ consumed: true })),
+  members: z.array(usageMemberSchema.omit({ consumed: true }).extend({ userId: z.string() })),
 });
 
 /** One bar of the chart. */

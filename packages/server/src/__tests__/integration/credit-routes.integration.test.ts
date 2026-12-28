@@ -569,6 +569,7 @@ describe("GET /studio/:slug/credits — what a lot carries (inner#1052)", () => 
     const body = (await res.json()) as { data: { lots: Record<string, unknown>[] } };
     expect(body.data.lots).toHaveLength(1);
     expect(Object.keys(body.data.lots[0]!).sort()).toEqual([
+      "buyerAvatarUrl",
       "buyerName",
       "createdAt",
       "id",
@@ -583,6 +584,7 @@ describe("GET /studio/:slug/credits — what a lot carries (inner#1052)", () => 
       remainingCredits: "120.000000",
       createdAt: stored!.created_at.toISOString(),
       buyerName: fx.personalStudioName,
+      buyerAvatarUrl: null,
     });
   });
 });

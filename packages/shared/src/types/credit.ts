@@ -268,6 +268,7 @@ export interface StudioLotView {
   createdAt: string;
   /** Who bought it. Absent when their personal studio is gone. */
   buyerName: string | null;
+  buyerAvatarUrl: string | null;
 }
 
 /**
@@ -468,7 +469,7 @@ export const creditLotViewSchema = z.object({
   designatedStudioId: id.nullable(), designatedStudioName: nullableText, designated: z.boolean(), paidCents: cash, currency: nullableText,
   lifecycle, refundAttempts: z.number().int().nonnegative(), everSpent: z.boolean(), everRestored: z.boolean(), createdAt: z.string(),
 });
-export const studioLotViewSchema = z.object({ id, sourceKind: z.enum(CREDIT_SOURCE_KINDS).optional(), giftOrigin: z.enum(["registration", "operator"]).nullable().optional(), contractNumber: nullableText.optional(), purchasedCredits: amount, remainingCredits: amount, createdAt: z.string(), buyerName: nullableText });
+export const studioLotViewSchema = z.object({ id, sourceKind: z.enum(CREDIT_SOURCE_KINDS).optional(), giftOrigin: z.enum(["registration", "operator"]).nullable().optional(), contractNumber: nullableText.optional(), purchasedCredits: amount, remainingCredits: amount, createdAt: z.string(), buyerName: nullableText, buyerAvatarUrl: nullableText });
 export const creditLedgerViewSchema = z.object({
   id, kind: z.enum(["generation", "debt_repayment", "unbilled"]), actorUserId: id.nullable(), actorName: nullableText,
   studioId: id.nullable(), studioName: nullableText, projectId: id.nullable(), projectName: nullableText,

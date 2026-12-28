@@ -171,10 +171,11 @@ describe("a lot on a studio's credits page (inner#1052)", () => {
       createdAt: new Date("2026-10-01T08:09:10.123Z"),
       updatedAt: new Date("2026-10-02T00:00:00.000Z"),
       buyerName,
+      buyerAvatarUrl: buyerName === null ? null : "https://cdn.test/alice.png",
     };
   }
 
-  const PAGE_FIELDS = ["buyerName", "createdAt", "id", "purchasedCredits", "remainingCredits", "sourceKind"];
+  const PAGE_FIELDS = ["buyerAvatarUrl", "buyerName", "createdAt", "id", "purchasedCredits", "remainingCredits", "sourceKind"];
 
   it("carries exactly what the page shows: who bought it, when, and what is left of it", async () => {
     readStudioCredits.mockResolvedValue({
@@ -190,6 +191,7 @@ describe("a lot on a studio's credits page (inner#1052)", () => {
       remainingCredits: "37.250000",
       createdAt: "2026-10-01T08:09:10.123Z",
       buyerName: "Alice",
+      buyerAvatarUrl: "https://cdn.test/alice.png",
     });
   });
 

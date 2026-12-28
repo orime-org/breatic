@@ -1372,10 +1372,11 @@ export async function listLotHistory(
     .limit(limit + 1);
 }
 
-/** One lot a studio holds, with the buyer's display name. */
+/** One lot a studio holds, with the buyer's display name and picture. */
 export interface StudioLot extends CreditLotEntity {
   /** Who bought it. Absent when their personal studio is gone. */
   buyerName: string | null;
+  buyerAvatarUrl: string | null;
 }
 
 /**
@@ -1398,7 +1399,7 @@ export async function listLotsByStudio(
 ): Promise<StudioLot[]> {
   const buyerStudio = alias(studios, "buyer_studio");
   const rows = await (tx ?? db)
-    .select({ lot: creditLots, buyerName: buyerStudio.name })
+    .select({ lot: creditLots, buyerName: buyerStudio.name, buyerAvatarUrl: buyerStudio.avatarUrl })
     .from(creditLots)
     .innerJoin(studios, eq(studios.id, creditLots.designatedStudioId))
     .leftJoin(
@@ -1414,6 +1415,7 @@ export async function listLotsByStudio(
   return rows.map((row) => ({
     ...toLotEntity(row.lot),
     buyerName: row.buyerName,
+    buyerAvatarUrl: row.buyerAvatarUrl,
   }));
 }
 

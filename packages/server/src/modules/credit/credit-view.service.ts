@@ -98,7 +98,7 @@ function toLotView(lot: CreditLotEntity & LotContext, details: creditSourceRepo.
 
 /**
  * Map a lot to its display shape on a studio's page.
- * @param lot - The stored lot, with the buyer's name joined in.
+ * @param lot - The stored lot, with the buyer's name and picture joined in.
  * @param details - The recorded funding provenance.
  * @returns The view model.
  */
@@ -111,6 +111,7 @@ function toStudioLotView(lot: creditLotRepo.StudioLot, details: creditSourceRepo
     remainingCredits: toDecimal(lot.remainingCredits),
     createdAt: lot.createdAt.toISOString(),
     buyerName: lot.buyerName,
+    buyerAvatarUrl: lot.buyerAvatarUrl,
   };
 }
 
