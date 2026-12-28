@@ -22,7 +22,9 @@ max_media_bytes: 20971520
 # How much the model may write about one piece of media, in tokens.
 # What it writes is the whole of what the new text node holds, and an answer
 # that reaches this figure fails the run: a user who asked for every shot
-# reads a list that ends early as the whole of it. Measured, a shot list of a
+# reads a list that ends early as the whole of it. The one exception is the
+# call that writes a long file's parts as one answer: each part was answered in
+# full, so the node holds the parts' answers under their times. Measured, a shot list of a
 # three-minute video with a hundred shots wrote 8871 tokens. This is the most
 # the model writes, so nothing longer could be asked for.
 max_output_tokens: 65536

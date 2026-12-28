@@ -1122,8 +1122,10 @@ export function renderProductGuide(): string {
       "button with an upward arrow that starts it; X or Esc closes the panel. The answer goes into a new " +
       "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools), to " +
       "its right, which is selected, closing the panel. It is written in the interface language unless the request " +
-      "names another language. A long video or sound is read in parts and gets one answer about the whole. An answer " +
-      "too long to finish, or refused, fails without writing a partial result. A reading that cannot " +
+      `names another language or asks to keep the original one, as ${quoted(t("canvas.understand.preset.image.text.label"))} ` +
+      "does. A long video or sound is read in parts and gets one answer about the whole; when that one answer would " +
+      "be too long to finish or comes back empty, the node holds the parts' answers in time order, each under its " +
+      "time range. Any other answer too long to finish, or refused, fails without writing a partial result. A reading that cannot " +
       `begin says ${quoted(t("canvas.understand.couldNotStart"))} A format or size refusal detected before ` +
       "the request creates no node. A refusal detected by the run appears on the new node's task row. " +
       "Either says why: the file is larger than a reading takes, or of a type it cannot read. " +

@@ -292,6 +292,26 @@ describe("understandMediaInBatches asked for one answer", () => {
     expect(asked.question).toContain("[00:00–10:00]\nFirst interval.\n\n[10:00–20:00]\nSecond interval.");
   });
 
+  it("sends the batches' answers as the model wrote them, and the user's request cleaned", async () => {
+    understandMediaAtMock
+      .mockResolvedValueOnce({ text: '<nav class="top">Home</nav>', finishReason: "stop", kind: "video", kinds: ["video"] })
+      .mockResolvedValueOnce({ text: "def f(x):\n    return List<String>", finishReason: "stop", kind: "video", kinds: ["video"] });
+    understandMediaMock.mockResolvedValueOnce({ text: "Both.", finishReason: "stop" });
+
+    await understandMediaInBatches({ ...one, question: "<p>Write out the code.</p>" }, segments);
+
+    const [asked] = understandMediaMock.mock.calls[0] as [{ question: string }];
+    expect(asked.question).toContain("Request: Write out the code.\n");
+    expect(asked.question).toContain('[00:00\u201310:00]\n<nav class="top">Home</nav>\n\n[10:00\u201320:00]\ndef f(x):\n    return List<String>');
+  });
+
+  it("asks nothing more when no batch answered anything", async () => {
+    understandMediaAtMock.mockResolvedValue({ text: "", finishReason: "stop", kind: "audio", kinds: ["audio", "audio"] });
+
+    expect(await understandMediaInBatches(one, segments)).toMatchObject({ text: "", finishReason: "stop" });
+    expect(understandMediaMock).not.toHaveBeenCalled();
+  });
+
   it("returns a single batch's answer as it is, with no label and no second call", async () => {
     understandMediaAtMock.mockResolvedValueOnce({ text: "Short clip.", finishReason: "stop", kind: "video", kinds: ["video"] });
 
@@ -301,9 +321,12 @@ describe("understandMediaInBatches asked for one answer", () => {
     expect(understandMediaMock).not.toHaveBeenCalled();
   });
 
-  it("returns the batches' answers in time order when the one answer does not fit", async () => {
+  it.each([
+    ["does not fit", { text: "The whole rec", finishReason: "length" }],
+    ["is empty", { text: "", finishReason: "stop" }],
+  ])("returns the batches' answers in time order when the one answer %s", async (_when, merged) => {
     bothBatchesAnswer();
-    understandMediaMock.mockResolvedValueOnce({ text: "The whole rec", finishReason: "length" });
+    understandMediaMock.mockResolvedValueOnce(merged);
 
     const answer = await understandMediaInBatches(one, segments);
 
@@ -316,7 +339,7 @@ describe("understandMediaInBatches asked for one answer", () => {
   it.each([
     ["the call fails", (): unknown => understandMediaMock.mockRejectedValueOnce(new Error("The service is down.")), "The service is down."],
     ["the filter stops it", (): unknown => understandMediaMock.mockResolvedValueOnce({ text: "The", finishReason: "content-filter" }), "Long-media batch stopped before completion (content-filter)."],
-  ])("fails the reading over the whole file when %s", async (_when, arrange, message) => {
+  ])("says the merge failed, not a batch, when %s", async (_when, arrange, message) => {
     bothBatchesAnswer();
     arrange();
 
@@ -324,7 +347,9 @@ describe("understandMediaInBatches asked for one answer", () => {
 
     expect(thrown).toBeInstanceOf(LongMediaBatchFailureError);
     expect(thrown).toMatchObject({
-      failedInterval: { startUs: "-500000", endUs: "1200000000" },
+      completedIntervals: [{ startUs: "-500000", endUs: "600000000" }, { startUs: "600000000", endUs: "1200000000" }],
+      failedInterval: undefined,
+      message: "Long-media merge failed. Completed intervals: [-00:00:00.500000, 00:10:00.000000), [00:10:00.000000, 00:20:00.000000).",
       cause: expect.objectContaining({ message }),
     });
   });

@@ -3547,14 +3547,13 @@ export async function runUnderstand(
   const credits = await usage.settle();
   try {
     const result = wholeAnswerOf(answer);
-    if (transcribing) return [result, credits, servedBy];
-
     // A run that answered nothing finished having put nothing on the node.
     // Writing it would replace what the user had with an empty node while
     // the count says the run succeeded, so it fails instead and the row says
     // so. The call was still paid for — the media was the prompt — and its row
     // above says what it cost; a run that fails charges nothing.
-    if (answer.text === "") throw new AnsweredNothing();
+    // A transcript may be empty: a recording with nobody speaking.
+    if (!transcribing && answer.text === "") throw new AnsweredNothing();
     return [result, credits, servedBy];
   } catch (err) {
     noteFailedCall(err, { model: UNDERSTAND_PINS.model, upstream: servedBy });
