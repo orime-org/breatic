@@ -97,7 +97,7 @@ const MARKS: Readonly<Record<string, readonly Mark[]>> = {
     { found: /[A-Za-z][)\]]?\u060C(?!\u200F)\s*\d/u, write: "\\u200f after the comma" },
   ],
   // Only this direction is certain: a noun may itself end in \uC744 or \uACFC after a vowel.
-  ko: [{ found: new RegExp(`(?![${OPEN_SYLLABLES}])[\uAC00-\uD7A3][\uB97C\uC640](?![\uAC00-\uD7A3])`, "u"), write: "\uC744 or \uACFC after a syllable that ends in a consonant" }],
+  ko: [{ found: new RegExp(`(?![${OPEN_SYLLABLES}])[\uAC00-\uD7A3](?:\uB97C|\uC640[\uC758\uB294\uB3C4]?)(?![\uAC00-\uD7A3])`, "u"), write: "\uC744 or \uACFC after a syllable that ends in a consonant" }],
   th: [{ found: /[\u0E00-\u0E7F]\s*,/u, write: "a space" }],
 };
 
