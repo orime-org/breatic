@@ -910,3 +910,15 @@ describe("a Latin word, an Arabic comma and a number (inner#2466)", () => {
     }
   });
 });
+
+describe("Korean particles (inner#2234)", () => {
+  it("reports the open-syllable particle after a syllable that ends in a consonant", () => {
+    const context = fakeContext({
+      "locales/ko.json": JSON.stringify({ object: "이 동영상를 설명해 주세요", with: "이 동영상와 비슷한 장면", right: "이 동영상을 이미지와 함께 오디오를 넣어 주세요", inside: "동영상 를" }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message)).toEqual([
+      expect.stringMatching(/^object reads "상를": write 을 or 과/),
+      expect.stringMatching(/^with reads "상와": write 을 or 과/),
+    ]);
+  });
+});

@@ -76,7 +76,10 @@ const GUILLEMETS: Mark = { found: STRAIGHT_QUOTES, write: "guillemets" };
 /** A date that ends its sentence: written in full it already ends in a full stop (\u0433., \u0440.). */
 const DATE_LAST: Mark = { found: new RegExp(`${DATE}\\.`, "u"), write: "the date earlier in the sentence, since a long date ends in a full stop of its own" };
 
-/** The marks each language writes its own way. */
+/** Every Hangul syllable that ends in a vowel; the block holds each vowel ending followed by its 27 consonant endings. */
+const OPEN_SYLLABLES = Array.from({ length: 399 }, (_, index) => String.fromCharCode(0xAC00 + index * 28)).join("");
+
+/** The marks each language writes its own way, and the particles Korean picks by the sound before them. */
 const MARKS: Readonly<Record<string, readonly Mark[]>> = {
   fr: [
     { found: /[^\u00A0\u202F\s;:!?(][;!?]|[^\u00A0\u202F\s;:!?(\d]:|\d:(?!\d)|[^\S\u00A0\u202F][;:!?]/u, write: "a no-break space before the mark" },
@@ -93,6 +96,8 @@ const MARKS: Readonly<Record<string, readonly Mark[]>> = {
     // A number after a Latin word joins it across the comma, and the two change places.
     { found: /[A-Za-z][)\]]?\u060C(?!\u200F)\s*\d/u, write: "\\u200f after the comma" },
   ],
+  // Only this direction is certain: a noun may itself end in \uC744 or \uACFC after a vowel.
+  ko: [{ found: new RegExp(`(?![${OPEN_SYLLABLES}])[\uAC00-\uD7A3][\uB97C\uC640](?![\uAC00-\uD7A3])`, "u"), write: "\uC744 or \uACFC after a syllable that ends in a consonant" }],
   th: [{ found: /[\u0E00-\u0E7F]\s*,/u, write: "a space" }],
 };
 
