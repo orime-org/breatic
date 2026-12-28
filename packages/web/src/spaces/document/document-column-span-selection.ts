@@ -126,7 +126,10 @@ function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number)
   put?.(at);
   let end = at;
   tr.mapping.slice(placed).maps.forEach((map) => map.forEach((_from, _to, _newFrom, newTo) => (end = newTo)));
-  tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
+  const $rest = tr.doc.resolve(after.map(selection.to, 1));
+  // With nothing put in, the caret stands where words put in would.
+  if (put === null && startGoes && $rest.parent.isTextblock) tr.setSelection(TextSelection.create(tr.doc, $rest.pos));
+  else tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
 }
 
 /** A text selection across columns. */

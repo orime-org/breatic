@@ -415,16 +415,61 @@ describe('Enter on a selection that spans blocks', () => {
     }
   });
 
-  it('does the same for Shift+Enter, whichever way a paragraph and code were selected', () => {
-    const left = [false, true].map((back) => {
-      const editor = open([p('hello'), { type: 'codeBlock', content: 'x = 1' }]);
-      const view = editor.prosemirrorView!;
-      const [from, to] = [5, view.state.doc.content.size - 6];
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
-      expect(pressEnter(editor, true)).toBe(true);
-      return editor.prosemirrorState.doc.toString();
+  const three = columnsBlock(['Aaa'], ['Bbb'], ['Ccc']);
+  const code = { type: 'codeBlock', content: 'let a = 1\nlet b = 2' };
+
+  /** Every line as it reads, a line break in it as `/`, once a key was pressed over a selection and N typed. */
+  const typedAfter = (blocks: Record<string, unknown>[], first: [string, number], last: [string, number], back: boolean, press: (editor: ReturnType<typeof buildDocumentEditor>) => void): string[] => {
+    const editor = open(blocks);
+    const view = editor.prosemirrorView!;
+    const [from, to] = [first, last].map(([words, by]) => {
+      let at = -1;
+      view.state.doc.descendants((node, pos) => { if (at < 0 && node.text?.includes(words)) at = pos + node.text.indexOf(words) + by; });
+      return at;
+    }) as [number, number];
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
+    press(editor);
+    expect(view.state.selection.empty).toBe(true);
+    view.dispatch(view.state.tr.insertText('N'));
+    view.state.doc.check();
+    const lines: string[] = [];
+    view.state.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') lines.push('|');
+      if (node.isTextblock) lines.push(node.textBetween(0, node.content.size, '', (leaf) => (leaf.type.name === 'hardBreak' ? '/' : '')));
     });
-    expect(left[1]).toBe(left[0]);
+    return lines;
+  };
+
+  it.each<[string, Record<string, unknown>[], [string, number], [string, number], enter: string[], shiftEnter: string[], backspace: string[]]>([
+    ['a whole column and part of the next', [three, p('z')], ['Bbb', 0], ['Ccc', 1], ['|', 'Aaa', '|', '', 'Ncc', 'z'], ['|', 'Aaa', '|', '/Ncc', 'z'], ['|', 'Aaa', '|', 'Ncc', 'z']],
+    ['the first column and part of the next, under code', [code, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['let a = 1\nlet b = 2', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', '/Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', 'Nbb', '|', 'Ccc', 'z']],
+    ['the first column and part of the next, under a list', [{ type: 'bulletListItem', content: 'item' }, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['item', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['item', '|', '/Nbb', '|', 'Ccc', 'z'], ['item', '|', 'Nbb', '|', 'Ccc', 'z']],
+    ['the last column and part of the line below', [three, p('zed')], ['Ccc', 0], ['zed', 1], ['|', 'Aaa', '|', 'Bbb', '', 'Ned'], ['|', 'Aaa', '|', 'Bbb', '/Ned'], ['|', 'Aaa', '|', 'Bbb', 'Ned']],
+    ['part of two columns', [three, p('z')], ['Aaa', 1], ['Bbb', 1], ['|', 'A', 'N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'A/N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'AN', '|', 'bb', '|', 'Ccc', 'z']],
+    ['part of a paragraph and of code', [p('hello'), code, p('z')], ['hello', 2], ['let a', 9], ['he', 'N\nlet b = 2', 'z'], ['he/N\nlet b = 2', 'z'], ['heN\nlet b = 2', 'z']],
+    ['part of two paragraphs', [p('hello'), p('world')], ['hello', 2], ['world', 2], ['he', 'Nrld'], ['he/Nrld'], ['heNrld']],
+    ['words of one paragraph', [p('hello world')], ['hello', 2], ['hello', 7], ['he', 'Norld'], ['he/Norld'], ['heNorld']],
+  ])('puts the caret where typing over %s would, for Enter, Shift+Enter and Backspace', (_what, blocks, first, last, enter, shiftEnter, backspace) => {
+    for (const back of [false, true]) {
+      expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor); })).toEqual(enter);
+      expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor, true); })).toEqual(shiftEnter);
+      expect(typedAfter(blocks, first, last, back, (editor) => {
+        const view = editor.prosemirrorView!;
+        const event = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true });
+        if (view.someProp('handleKeyDown', (handler) => handler(view, event)) !== true) view.dispatch(view.state.tr.deleteSelection());
+      })).toEqual(backspace);
+    }
+  });
+
+  it('opens a line under code for Shift+Enter over words from the code on, taking none away', () => {
+    const editor = open([code, p('world')]);
+    const view = editor.prosemirrorView!;
+    let at = 0;
+    view.state.doc.descendants((node, pos) => { if (node.text === 'world') at = pos; });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, at + 2)));
+    pressEnter(editor, true);
+    expect(textsOf(editor).join(' ')).toContain('let a = 1\nlet b = 2');
+    expect(textsOf(editor)).toContain('world');
   });
 
   it('opens a block at the end when the whole document is selected', () => {

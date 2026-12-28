@@ -393,6 +393,12 @@ export const documentEnterExtension = createExtension(() => {
       'Shift-Enter': ({ editor }: { editor: ListEditor }) => {
         selectForward(editor);
         const { selection } = editor.prosemirrorState;
+        // The library puts the break at the selection's head and leaves what
+        // is selected, so that goes first. Over code it opens a line under it.
+        if (selection instanceof TextSelection && !selection.empty && !selection.$from.parent.type.spec.code) {
+          editor.transact((tr) => tr.deleteSelection());
+          return false;
+        }
         return (
           (selection instanceof NodeSelection && !selection.node.isInline) ||
           selection instanceof BodyEdgeSelection
