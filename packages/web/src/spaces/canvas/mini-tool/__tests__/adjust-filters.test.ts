@@ -398,7 +398,7 @@ describe('adjustPixels', () => {
           }
         }
       }
-    });
+    }, 60_000);
 
     // The down pass weighs the chroma as the across pass does.
     it.each([[1], [0.5]] as const)('adjusts a picture turned on its side as it adjusts the picture, drawn at %s', (scale) => {

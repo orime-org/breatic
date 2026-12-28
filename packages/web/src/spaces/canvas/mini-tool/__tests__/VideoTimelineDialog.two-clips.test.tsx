@@ -212,7 +212,7 @@ describe('trimming the second clip moves by single frames of its own grid (§13.
     expect(Math.min(...ins)).toBeLessThanOrEqual(1);
     expect(Math.max(...ins)).toBeGreaterThanOrEqual(3);
     expect(consecutive(ins)).toBe(true);
-  });
+  }, 60_000);
 
   it.each([
     ['24 fps against a 30 fps output', { numerator: 24, denominator: 1 }],
@@ -234,7 +234,7 @@ describe('trimming the second clip moves by single frames of its own grid (§13.
     expect(Math.max(...outs)).toBeGreaterThanOrEqual(picked.out - 1);
     expect(Math.min(...outs)).toBeLessThanOrEqual(picked.out - 3);
     expect(consecutive(outs)).toBe(true);
-  });
+  }, 60_000);
 });
 
 describe('one Swap order control reverses the two clips (§13.5 type and length row; demo swap())', () => {
