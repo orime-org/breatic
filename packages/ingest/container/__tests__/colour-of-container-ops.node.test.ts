@@ -165,12 +165,13 @@ describe("the colours a re-encoding container tool writes", () => {
   }, 60_000);
 
   // FFmpeg's scale refuses frames of these matrices; a crop changes no colour, so it leaves them and their tag as they are.
-  it.each([["ycgco", 8], ["bt2020c", 10], ["ictcp", 14]] as const)("crops a %s source and keeps its tag", async (name, code) => {
-    const input = source("BT.709 tagged 720p", "C82828");
+  it.each([["ycgco", 8], ["bt2020c", 10], ["ictcp", 14]].flatMap(([name, code]) => [["yuv420p", "1/1"], ["yuv420p10le", "1/1"], ["yuv444p", "1/1"], ["yuv420p", "4/3"]].map(([format, pixel]) => [name, format, pixel, code])))("crops a %s source in %s with %s pixels and keeps its tag", async (name, format, pixel, code) => {
     const tagged = join(mkdtempSync(join(dir, "source-")), "source.mp4");
-    run("ffmpeg", ["-v", "error", "-y", "-i", input, "-c", "copy", "-bsf:v", `h264_metadata=matrix_coefficients=${code}`, tagged]);
+    run("ffmpeg", ["-v", "error", "-y", "-i", source("BT.709 tagged 720p", "C82828"), "-vf", `setsar=${pixel}`, "-c:v", "libx264", "-pix_fmt", String(format), "-bsf:v", `h264_metadata=matrix_coefficients=${code}`, tagged]);
     const output = await apply("crop", { rect: { x: 0, y: 0, w: 400, h: 300 } }, tagged);
-    expect(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,color_space", "-of", "csv=p=0", output]).toString("utf8").trim()).toBe(`400,300,${name}`);
+    expect(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,pix_fmt,color_space", "-of", "csv=p=0", output]).toString("utf8").trim()).toBe(`400,300,yuv420p,${name}`);
+    const levels = (path: string): number[] => [...run("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-vf", "setparams=colorspace=bt709,format=yuv444p,crop=1:1:100:100", "-f", "rawvideo", "-"])];
+    expect(gap(levels(output), levels(tagged))).toBeLessThanOrEqual(2);
   }, 60_000);
 
   // An untagged 360p source is BT.601 on the node; HDR read it as BT.709.

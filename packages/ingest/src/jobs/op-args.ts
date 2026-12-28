@@ -510,11 +510,14 @@ export function opRuns(
       const rect = params.rect as { x: number; y: number; w: number; h: number } | null;
       if (rect === null) return [[...head, ...videoOut(source, out), ...audioOut(source, out), ...tail]];
       const crop = `crop=${even(rect.w)}:${even(rect.h)}:${Math.floor(rect.x)}:${Math.floor(rect.y)}`;
-      // The scale filter refuses frames of any other matrix; a crop leaves them, and their tag, as they are.
+      // FFmpeg converts no frame of any other matrix, not even to 4:2:0, so such a tag is set aside until the picture is ready.
       const tag = realVideoStream(source)?.colorSpace;
       const readable = tag === undefined || tag === "gbr" || Object.hasOwn(TAGGED_MATRICES, tag);
+      const opaque = readable
+        ? shown(source, `${crop},${pinned(source, out)}`, out)
+        : `setparams=colorspace=bt709,${shown(source, `${crop},format=yuv420p,setparams=colorspace=${tag}`, out)}`;
       // Cut in 4:4:4, a transparent picture may start on an odd column or row.
-      const cropped = out === null ? shown(source, readable ? `${crop},${pinned(source, out)}` : crop, out) : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
+      const cropped = out === null ? opaque : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
       return [[...head, "-vf", cropped, ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "speed": {
