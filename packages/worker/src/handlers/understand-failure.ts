@@ -72,8 +72,11 @@ const LONG_MEDIA_FAILURE_AS: Readonly<Record<LongMediaFailureReason, TaskFailure
  * to stay spelled that way.
  */
 export class AnsweredNothing extends ModelStopped {
-  /** Builds the error a run with an empty answer throws. */
-  public constructor() {
+  /**
+   * Builds the error a run with an empty answer throws.
+   * @param saved - Whether the answer is kept with the task, so a rerun reads the same one back.
+   */
+  public constructor(public readonly saved: boolean = false) {
     super("stop", "the model answered nothing");
     this.name = "AnsweredNothing";
   }
@@ -123,8 +126,8 @@ export class StoppedPartWay extends ModelStopped {
  * A repeat is not free here: it re-reads the media, up to the ceiling, and a
  * refusal from the service means the call was paid for. A failed read or
  * model call relies only on the transport's own sends, and the user starts
- * the reading again; an empty answer or a blocked reading is a fresh
- * sample that another attempt may not repeat.
+ * the reading again; an empty answer that was not saved, or a blocked
+ * reading, is a fresh sample that another attempt may not repeat.
  * @param err - Whatever the run threw.
  * @returns True when the run settles now.
  */
@@ -154,6 +157,8 @@ export function settlesNow(err: unknown): boolean {
   ) return true;
   // The same output allowance applies on the next attempt.
   if (err instanceof CutShort) return true;
+  // A long file's answers are kept, so the next attempt reads the same nothing.
+  if (err instanceof AnsweredNothing && err.saved) return true;
   return false;
 }
 

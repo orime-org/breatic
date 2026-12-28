@@ -66,6 +66,9 @@ describe("understandMediaInBatches", () => {
       items: segments.slice(2).map(({ url, ledgerType }) => ({ url, ledgerType })),
       question: expect.stringContaining("item 1: [00:10:00.000000, 00:15:00.000000); item 2: [00:15:00.000000, 00:20:00.000000)"),
     }));
+    for (const [asked] of understandMediaAtMock.mock.calls as [{ question: string }][]) {
+      expect(asked.question).toContain("Question: Describe the recording.");
+    }
     expect(answer).toEqual({
       // The label the user reads: digits only, whole seconds, in any interface language (inner#2457).
       text: "[00:00–10:00]\nFirst interval.\n\n[10:00–20:00]\nSecond interval.",
@@ -224,7 +227,7 @@ describe("understandMediaInBatches", () => {
     await expect(understandMediaInBatches(request, segments)).rejects.toMatchObject({
       completedIntervals: [{ startUs: "-500000", endUs: "600000000" }],
       failedInterval: { startUs: "600000000", endUs: "1200000000" },
-      cause: expect.objectContaining({ message: "Long-media batch stopped before completion (length)." }),
+      cause: expect.objectContaining({ message: "Long-media call stopped before completion (length)." }),
     });
 
     expect(understandMediaAtMock).toHaveBeenCalledTimes(2);
@@ -338,7 +341,7 @@ describe("understandMediaInBatches asked for one answer", () => {
 
   it.each([
     ["the call fails", (): unknown => understandMediaMock.mockRejectedValueOnce(new Error("The service is down.")), "The service is down."],
-    ["the filter stops it", (): unknown => understandMediaMock.mockResolvedValueOnce({ text: "The", finishReason: "content-filter" }), "Long-media batch stopped before completion (content-filter)."],
+    ["the filter stops it", (): unknown => understandMediaMock.mockResolvedValueOnce({ text: "The", finishReason: "content-filter" }), "Long-media call stopped before completion (content-filter)."],
   ])("says the merge failed, not a batch, when %s", async (_when, arrange, message) => {
     bothBatchesAnswer();
     arrange();

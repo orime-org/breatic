@@ -11,14 +11,14 @@ import type { LongMediaSegmentReference } from "@domain/understand/segment-batch
 import type { UnderstandAtAnswer } from "@domain/understand/understand-at.js";
 import { longMediaInputDigest } from "@domain/understand/long-media-checkpoint.js";
 
-/** A required long-media batch returned an answer that was not complete. */
+/** A model call a long-media reading needs, a batch or the merge, returned an answer that was not complete. */
 export class LongMediaBatchIncompleteError extends ModelStopped {
   /**
-   * Build the failure for one required but incomplete batch.
+   * Build the failure for one incomplete answer.
    * @param finishReason - The reason the model stopped before finishing.
    */
   public constructor(finishReason: string) {
-    super(finishReason, `Long-media batch stopped before completion (${finishReason}).`);
+    super(finishReason, `Long-media call stopped before completion (${finishReason}).`);
     this.name = "LongMediaBatchIncompleteError";
   }
 }
@@ -120,8 +120,8 @@ async function answerOnce(
   if (!checkpoint) return call({});
   const start = await checkpoint.begin(key, inputDigest, interval);
   if (start.kind === "ready") return start.answer;
-  if (start.kind === "unknown") throw new Error("The long-media batch outcome is unknown; the model request was not repeated.");
-  if (start.kind === "busy") throw new Error("The long-media batch is already owned by another active attempt.");
+  if (start.kind === "unknown") throw new Error("The long-media call's outcome is unknown; the model request was not repeated.");
+  if (start.kind === "busy") throw new Error("The long-media call is already owned by another active attempt.");
   try {
     const { text, kind, kinds } = await call({
       onRequestSending: () => checkpoint.markSending(key, inputDigest, start.attemptId),
