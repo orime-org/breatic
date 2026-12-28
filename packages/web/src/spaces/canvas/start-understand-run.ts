@@ -229,7 +229,7 @@ function buildReadingRun(
   spaceId: string,
   userId: string,
   source: UnderstandSource,
-  onBuilt: UnderstandRun['onBuilt'],
+  onBuilt: ReadingRun['onBuilt'],
 ): ReadingBody | null {
   // The ceiling rides on the knobs the canvas warms on mount, read here
   // without waiting. It is allowed to be absent: the refusal judges format
