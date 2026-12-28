@@ -1793,6 +1793,13 @@ export const creditLedger = pgTable(
     index("credit_ledger_actor_debt_idx")
       .on(table.actorUserId, table.studioId)
       .where(sql`${table.entryType} = 'debt_incurred'`),
+    // A Project's usage, and a Studio's ledger narrowed to one Project or one person (0168).
+    index("credit_ledger_project_created_idx")
+      .on(table.projectId, desc(table.createdAt))
+      .where(sql`${table.projectId} IS NOT NULL`),
+    index("credit_ledger_studio_actor_created_idx")
+      .on(table.studioId, table.actorUserId, desc(table.createdAt))
+      .where(sql`${table.studioId} IS NOT NULL`),
     index("credit_ledger_payer_studio_created_idx")
       .on(table.payerUserId, table.studioId, desc(table.createdAt))
       .where(sql`${table.studioId} IS NOT NULL`),
