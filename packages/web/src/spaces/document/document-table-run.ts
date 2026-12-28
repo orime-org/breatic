@@ -346,19 +346,13 @@ export function isMerged(doc: PMNode, cellPos: number): boolean {
 
 /**
  * Splits a merged cell back into the cells it covers; its content stays in
- * the top-left one. `splitCell` copies its attributes onto the others, the id
- * with them; the editor gives those without one an id of their own.
+ * the top-left one.
  * @param editor - The editor to write to.
  * @param cellPos - The cell.
  */
 export function splitCellAt(editor: TableEditor, cellPos: number): void {
   runOnTable(editor, cellPos, (tr, _at, cell) => {
-    const id = tr.doc.nodeAt(cell)?.attrs['id'] as string;
     runInCell(tr, cell, splitCell);
-    const split = cellAt(tr.doc, cell)!;
-    split.table.descendants((node, pos) => {
-      if (split.tableStart + pos !== cell && node.attrs['id'] === id) tr.setNodeAttribute(split.tableStart + pos, 'id', null);
-    });
   });
 }
 
