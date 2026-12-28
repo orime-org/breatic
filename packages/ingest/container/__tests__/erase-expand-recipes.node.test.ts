@@ -889,6 +889,21 @@ describe('model_composite expand (execution design §10.5 composite row and fail
   });
 });
 
+describe('model_composite, both modes', () => {
+  it.each(['erase', 'expand'])('CX01 a result bluer than RGB holds keeps its colour in an %s composite', async (mode) => {
+    const result = join(dir, `cx01-${mode}.mp4`);
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=25,format=yuv444p,geq=lum=250:cb=254:cr=66`, '-frames:v', '10', '-c:v', 'libx264', '-qp', '0', result]);
+    const shared = { kind: 'model_composite', mode, inputId: SOURCE, grid: cfr(r(25), 10), source: ORIGINAL, frames: { start: 0, end: 10 } };
+    const file = mode === 'erase'
+      ? await produce({ [SOURCE]: join(dir, 'greys25.mp4'), [RESULT]: result, [RLE]: await rle('cx01.json', Array(10).fill(() => true)) },
+        { ...shared, target: LOSSLESS_TARGET, result: RESULT, rle: RLE, range: { startFrame: 0, frameCount: 10 }, model: { mode: 'frames', rate: 25, frameCount: 10 }, matte: { dilate: 0, feather: 0 }, rleSize: { width: W, height: H } })
+      : await produce({ [SOURCE]: join(dir, 'greys25.mp4'), [BACKGROUND]: result },
+        { ...shared, target: { ...LOSSLESS_TARGET, width: 128, height: 72, displayRect: { x: 32, y: 18, width: 64, height: 36 } }, backgrounds: [{ inputId: BACKGROUND, window: { start: r(0), end: r(2, 5) } }] });
+    const size = mode === 'erase' ? { width: W, height: H } : { width: 128, height: 72 };
+    expectRgb((await rgbMeans(file, size, { x: 4, y: 2, width: 52, height: 10 }))[0]!, [174, 255, 255], mode);
+  });
+});
+
 describe('modelResultDecode (the one decode rule for a model\'s video result)', () => {
   it.each([
     ['tagged BT.709 decodes BT.709', { color_space: 'bt709', color_range: 'tv' }, 'in_color_matrix=bt709:in_range=tv'],
