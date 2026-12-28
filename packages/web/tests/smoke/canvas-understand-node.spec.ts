@@ -4,8 +4,8 @@
 /**
  * Reading a node, and keeping what the reading said (#2175).
  *
- * Two halves the unit suite cannot reach. The first is whether one press on
- * Understand really produces a node downstream with a row counting the run —
+ * Two halves the unit suite cannot reach. The first is whether one Run in the
+ * Understand panel really produces a node downstream with a row counting the run —
  * the browser builds the node and the edge, the server opens the row, the
  * worker settles it, and collab writes the words into the body: four
  * processes, none of which a unit test has.

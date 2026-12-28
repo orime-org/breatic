@@ -440,10 +440,10 @@ describe("running one understand task", () => {
     );
   });
 
-  // A job queued before #1378 was deployed carries only the old name, and it
-  // has to ask word for word what it asked then: a long reading's digest
-  // covers the question, and a different one no longer matches the record
-  // the run already opened.
+  // A job queued before #1378 was deployed carries the locale only under its
+  // old name. It asks the same question as one carrying the new name: a long
+  // reading's digest covers the question, and a different one no longer
+  // matches the record the run already opened.
   it("asks the same question for a job queued before #1378 as for one queued after it", async () => {
     await runUnderstand({ ...PARAMS, reader_locale: "ja" }, recorder(), DEADLINE_AT);
     await runUnderstand({ ...PARAMS, user_locale: "ja", reader_locale: "ja" }, recorder(), DEADLINE_AT);

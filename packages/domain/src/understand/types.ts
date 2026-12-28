@@ -203,7 +203,7 @@ export type MediaTransport = "none" | "address" | "inline" | "mixed";
 /**
  * What is known about a call the service would not answer.
  *
- * Three facts rather than a status alone, because a status alone answers the
+ * More than a status alone, because a status alone answers the
  * wrong question in three places: the code that matters may be inside the
  * envelope while the transport says 200; a 400 means the endpoint could not
  * fetch what we named or could not take what we sent, and which one it is

@@ -2,15 +2,17 @@
 #
 # The canvas path has its own figures rather than the agent's, because the two
 # runs differ in what is waiting on them: the agent holds a conversation open
-# while it reads up to five pieces of media in turn, and a canvas run is one
+# while it reads several pieces of media, and a canvas run is one
 # press producing one task that nobody is watching.
 
-# The largest file a run will take, in bytes, for images, video and audio
-# alike. What this server will carry, not what the endpoint would accept:
+# The most media one model call carries, in bytes, and so the largest image a
+# run will take; larger audio and video is cut into segments first, up to
+# `long_media.max_source_bytes`. What this server will carry, not what the
+# endpoint would accept:
 # video and audio are downloaded here, base64'd and held inside a JSON body,
 # so one call at this ceiling occupies several times it in memory.
 #
-# The browser refuses a larger file before it builds anything, and says this
+# The browser refuses a larger image before it builds anything, and says this
 # number — so it is the figure a user is told, and 20 MiB is what "20 MB"
 # means to the file manager they got the file from.
 max_media_bytes: 20971520

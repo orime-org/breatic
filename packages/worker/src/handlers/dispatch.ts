@@ -3367,7 +3367,8 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
  * from `config/understand.yaml`, sized for one press producing one task —
  * and hands over.
  *
- * The task reads the node's source URL and returns text to that node.
+ * The task reads the node's source URL and returns text to the text node the
+ * browser built for it.
  *
  * Exported so a test that pins what this path sends can call it.
  * @param params - Task params carrying `source_type`, `source_url` and an optional prompt.
@@ -3571,7 +3572,7 @@ export async function runUnderstand(
  * written: a user who asked for every word (inner#856) or every shot (inner#2234) reads a half one as the whole.
  * @param answer - What the model wrote and why it stopped.
  * @param answer.text - What the model wrote.
- * @param answer.finishReason - Why it stopped, in the service's own words.
+ * @param answer.finishReason - Why it stopped, in the AI SDK's words.
  * @returns One output holding the text.
  * @throws {ReadingBlocked} when a content filter stopped the answer.
  * @throws {CutShort} when the answer reached the output ceiling.

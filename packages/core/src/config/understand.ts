@@ -9,7 +9,7 @@
  *
  * Its own file rather than a section of the agent's, because the two are
  * separate runs with separate ceilings — the agent's are sized for a
- * conversation reading several pieces of media in turn, and these are sized
+ * conversation reading several pieces of media, and these are sized
  * for one press producing one task.
  */
 

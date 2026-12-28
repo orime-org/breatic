@@ -73,8 +73,8 @@ describe('one press of Understand', () => {
     vi.clearAllMocks();
   });
 
-  // inner#1490: the press waits outside the menu, so pressing again from a
-  // reopened menu builds no second node and sends nothing.
+  // inner#1490: the press waits outside the panel, so pressing Run again from
+  // a reopened panel builds no second node and sends nothing.
   it('builds one node and sends one run for a press made while the first waits', async () => {
     let finish: (() => void) | undefined;
     vi.mocked(canvasApi.understand).mockImplementationOnce(
