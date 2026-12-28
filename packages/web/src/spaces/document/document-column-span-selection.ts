@@ -23,6 +23,7 @@
 import { createExtension } from '@blocknote/core';
 import type { Node as PMNode, ResolvedPos, Slice } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Transform } from '@tiptap/pm/transform';
 import type { EditorView } from '@tiptap/pm/view';
 
 import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-column-geometry';
@@ -116,11 +117,11 @@ function piecesOf(doc: PMNode, from: number, to: number): Piece[] {
  * @param $rest - Where the selection ended, once it is gone.
  * @returns The caret, or null where no words are beside it.
  */
-function caretBeside($rest: ResolvedPos): Selection | null {
-  if ($rest.parent.isTextblock) return TextSelection.create($rest.doc, $rest.pos);
+function caretBeside($rest: ResolvedPos): number | null {
+  if ($rest.parent.isTextblock) return $rest.pos;
   if ($rest.parent.type.name !== DOC_COLUMN_LIST) return null;
   return [-1, 1].map((step) => Selection.findFrom($rest, step)).find((found) =>
-    found instanceof TextSelection && !found.$head.parent.type.spec.code && found.$head.sharedDepth($rest.pos) >= $rest.depth) ?? null;
+    found instanceof TextSelection && !found.$head.parent.type.spec.code && found.$head.sharedDepth($rest.pos) >= $rest.depth)?.head ?? null;
 }
 
 /**
@@ -135,18 +136,33 @@ function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number)
   const pieces = piecesOf(tr.doc, range.from, range.to);
   const startGoes = pieces[0]?.startGoes === true;
   const first = tr.steps.length;
-  for (const piece of [...pieces].reverse()) tr.delete(piece.from, piece.to);
+  for (const piece of pieces.slice(1).reverse()) tr.delete(piece.from, piece.to);
+  const [start] = pieces;
+  if (start !== undefined && startGoes && put === null) {
+    const rest = tr.mapping.slice(first).map(selection.to, 1);
+    const gone = new Transform(tr.doc).delete(start.from, start.to);
+    const caret = caretBeside(gone.doc.resolve(gone.mapping.map(rest, 1)));
+    if (caret === null) {
+      // With no words beside it a column with an empty line takes its place,
+      // as a line does a table's; in one step, which a full Space takes as a
+      // delete, and with no id, which the repair would take as an emptied one.
+      const column = tr.doc.nodeAt(start.from)!;
+      tr.replaceWith(start.from, start.to, column.type.createAndFill({ ...column.attrs, id: null })!);
+      tr.setSelection(Selection.near(tr.doc.resolve(start.from + 1), 1));
+    } else {
+      tr.delete(start.from, start.to);
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+    }
+    return;
+  }
+  if (start !== undefined) tr.delete(start.from, start.to);
   const after = tr.mapping.slice(first);
   const at = startGoes ? after.map(selection.to, -1) : after.map(selection.from, -1);
-  const $rest = tr.doc.resolve(after.map(selection.to, 1));
-  const caret = put === null && startGoes ? caretBeside($rest) : null;
   const placed = tr.steps.length;
-  // With no words beside it an empty line stays, as one does for a table.
-  if (put === null && startGoes && caret === null) tr.replaceRangeWith(at, at, tr.doc.type.schema.nodes['paragraph']!.create());
   put?.(at);
   let end = at;
   tr.mapping.slice(placed).maps.forEach((map) => map.forEach((_from, _to, _newFrom, newTo) => (end = newTo)));
-  tr.setSelection(caret ?? Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
+  tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
 }
 
 /** A text selection across columns. */
