@@ -220,6 +220,24 @@ describe('undo of words that came back once already (inner#2487)', () => {
     expect([after(1), after(2)]).toEqual([after(0), after(0)]);
   });
 
+  it.each([1, 2])('takes only its own words back, where a peer put another in place of one, once their block went and came back %i times', (times) => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).insert(4, 'quick brown'); });
+    for (let time = 0; time < times; time += 1) {
+      step(() => { body.delete(0); });
+      manager.undo();
+      if (time > 0) continue;
+      body.doc!.transact(() => {
+        body.get(0).delete(10, 5);
+        body.get(0).insert(10, 'elephant');
+      }, 'peer');
+    }
+    expect(body.get(0).toString()).toBe('The quick elephant');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The elephant');
+  });
+
   it('goes through every state one user left, both ways, whatever they did', () => {
     const at = fc.nat(30);
     const op = fc.oneof(
