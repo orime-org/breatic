@@ -287,8 +287,8 @@ function toStudioLedgerView(
  *
  * The tab opens with figures that state they add up, so the first page
  * takes them from one snapshot. A continuation asks for ledger lines and
- * nothing else, and reads only those: the other three are on the client's
- * screen already, and one of them is the studio's whole list of lots, which
+ * nothing else, and reads only those: the rest is on the client's screen
+ * already, and part of it is the studio's whole list of lots, which
  * has no limit and grows with every lot the studio is given.
  *
  * Which page it is comes off the decoded cursor, the same value the ledger

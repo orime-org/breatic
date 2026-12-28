@@ -347,9 +347,9 @@ export interface StudioLedgerView {
   projectName: string | null;
   model: string | null;
   provider: string | null;
-  /** What left the pool. This is the figure the amount column shows. */
+  /** What left the pool. */
   charged: CreditDecimal;
-  /** What the run used. Equal to `charged` unless a lot could not cover it. */
+  /** What the run used, which the amount column shows. Equal to `charged` unless a lot could not cover it. */
   consumed: CreditDecimal;
   /** The part of that no lot covered. */
   owed: CreditDecimal;
