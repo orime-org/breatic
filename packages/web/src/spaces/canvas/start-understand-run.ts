@@ -291,8 +291,8 @@ function buildReadingRun(
   });
   if (!placed.ok) return null;
   // `addEdge` refuses an edge whose endpoint is gone and hands that back: the
-  // node being read can be deleted by a collaborator while this menu stands
-  // open. The address it holds was captured before that, so the reading goes
+  // node being read can be deleted by a collaborator before this page has
+  // drawn it gone. The address it holds was captured before that, so the reading goes
   // ahead — and the wire, which is the only thing saying what this reading is
   // about, is missing, so the user is told.
   if (!wired) toast.warning(t(READINGS[reading].sourceGone));

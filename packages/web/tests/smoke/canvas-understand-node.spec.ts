@@ -234,7 +234,8 @@ test('Understand opens a panel whose presets the browser can undo, and sends wha
   await page.getByTestId('understand-run').click();
   await expect(nodes).toHaveCount(3);
   await expect(page.getByTestId('understand-panel')).toHaveCount(0);
-  expect(sent).toEqual(['Which animal is this?']);
+  // The node is built first and the request follows it.
+  await expect.poll(() => sent).toEqual(['Which animal is this?']);
 });
 
 test('Understand puts a text node downstream with a row counting the run @needs-model @needs-internet', async () => {

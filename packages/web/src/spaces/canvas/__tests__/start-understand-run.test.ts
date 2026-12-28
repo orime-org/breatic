@@ -206,7 +206,7 @@ describe('one press of Understand', () => {
   });
 
   // The wire is the only thing tying the reading to what it is about, and the
-  // node it runs from can go while the menu stands open: `addEdge` refuses an
+  // node it runs from can go before the page has drawn it gone: `addEdge` refuses an
   // edge whose endpoint is gone and says so in its return. The reading still
   // has the address it captured, so it goes ahead and the user is told the
   // wire is missing.
