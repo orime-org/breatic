@@ -204,6 +204,27 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
   });
 
+  // As `npm install file:..` links them.
+  it("runs hooks of the package the folder of hooks lies in", () => {
+    write({
+      "lint/bin/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
+      "lint/bin/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
+      "lint/hooks/node_modules/.bin/.keep": "",
+      "lint/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/lint\"\n",
+      ".gitconfig": "[core]\n hooksPath = ~/lint/hooks\n[user]\n name = A\n email = a@x.test\n",
+    });
+    for (const file of ["lint/bin/cli.js", "lint/hooks/pre-commit"]) chmodSync(join(home, file), 0o755);
+    symlinkSync("../..", join(home, "lint/hooks/node_modules/lint"));
+    symlinkSync("node_modules/lint/bin", join(home, "lint/hooks/scripts"));
+    symlinkSync("../../scripts/cli.js", join(home, "lint/hooks/node_modules/.bin/lint"));
+    symlinkSync("node_modules/lint/bin/lib.js", join(home, "lint/hooks/commit-msg"));
+    const { main } = copyGitSettings(copy, home);
+    git(["init", "-q"], main);
+    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
+    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
+    expect(readFileSync(join(git(["config", "core.hooksPath"], main).trim(), "commit-msg"), "utf8")).toContain("checked");
+  });
+
   it("gives a new repository what the user's do, hooks that lie elsewhere too", () => {
     write({ "dot/hooks/pre-commit": "", ".gitconfig": "[init]\n templateDir = ~/template\n" });
     mkdirSync(join(home, "template"));

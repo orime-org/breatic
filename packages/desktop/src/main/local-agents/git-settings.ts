@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
@@ -60,14 +60,14 @@ function written(setting: Setting): string {
  * Copy a folder. A link in it to something else in it stays one: a program
  * finds what it needs from where it really lies, as npm's do, also in a
  * package that is a link itself. Any other is copied as what it leads to:
- * hooks are often links to those of a tool. One that leads back to a folder it
- * lies in is left.
+ * hooks are often links to those of a tool. So is one that goes by way of
+ * something not in the copy. One that leads back to a folder it lies in is left.
  * @param from - The folder.
  * @param to - Where to.
  * @param around - The real paths of the folders it lies in, and of one it may not hold.
- * @param top - The folder the links stay links in, by its real path, and its copy.
+ * @param top - The folder the links stay links in, by its real path, its copy, and the links in that so far, each with the folders it lies in.
  */
-function copyFolder(from: string, to: string, around: readonly string[], top = { from: realpathSync(from), to }): void {
+function copyFolder(from: string, to: string, around: readonly string[], top = { from: realpathSync(from), to, links: [] as { here: string; there: string; within: readonly string[] }[] }): void {
   const within = [...around, realpathSync(from)];
   mkdirSync(to);
   for (const name of readdirSync(from)) {
@@ -76,10 +76,21 @@ function copyFolder(from: string, to: string, around: readonly string[], top = {
     if (!is) continue;
     const [real, linked] = [realpathSync(here), lstatSync(here).isSymbolicLink()];
     const inside = linked ? [real, resolve(within.at(-1)!, readlinkSync(here))].find((path) => under(path, top.from)) : undefined;
-    // Linux makes no link to an empty path, which is what leads from a folder to itself.
-    if (inside !== undefined) symlinkSync(relative(to, join(top.to, relative(top.from, inside))) || ".", there);
-    else if (is.isFile()) copyFileSync(here, there);
+    if (inside !== undefined) {
+      // Linux makes no link to an empty path, which is what leads from a folder to itself.
+      symlinkSync(relative(to, join(top.to, relative(top.from, inside))) || ".", there);
+      top.links.push({ here, there, within });
+    } else if (is.isFile()) copyFileSync(here, there);
     else if (is.isDirectory() && !within.some((dir) => under(dir, real))) copyFolder(here, there, within, linked ? undefined : top);
+  }
+  if (to !== top.to) return;
+  // Folders first: others may go by way of them.
+  top.links.sort((a, b) => Number(statSync(a.here).isFile()) - Number(statSync(b.here).isFile()));
+  for (const { here, there, within: around } of top.links) {
+    if (existsSync(there)) continue;
+    rmSync(there);
+    if (statSync(here).isFile()) copyFileSync(here, there);
+    else if (!around.some((dir) => under(dir, realpathSync(here)))) copyFolder(here, there, around);
   }
 }
 

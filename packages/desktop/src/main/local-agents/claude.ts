@@ -8,7 +8,7 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
@@ -95,8 +95,8 @@ function gitSettingsNamed(cwd: string, vars: NodeJS.ProcessEnv): string | undefi
   const user = vars["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude");
   const project = join(cwd, ".claude");
   const root = mainCheckout(cwd);
-  // In the order it goes by; the last one that names a file is the one.
-  return [join(user, "settings.json"), join(project, "settings.json"), join(project, "settings.local.json"), ...(root === undefined ? [] : [join(root, ".claude/settings.local.json")])].map((file) => {
+  // In the order it goes by; the last one that names a file is the one. It leaves out the home folder's as a repository's.
+  return [join(user, "settings.json"), join(project, "settings.json"), join(project, "settings.local.json"), ...(root === undefined || root === realpathSync(homedir()) ? [] : [join(root, ".claude/settings.local.json")])].map((file) => {
     try {
       const said = (JSON.parse(readFileSync(file, "utf8")) as { env?: Record<string, unknown> } | null)?.env?.["GIT_CONFIG_GLOBAL"];
       return typeof said === "string" ? said : undefined;

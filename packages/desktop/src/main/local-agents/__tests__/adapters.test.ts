@@ -395,6 +395,21 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex, whose user
     await ran("claude", "claude", { cwd: join(base, cwd) });
     expect(log()[0]!.called).toBe(name);
   });
+
+  // As Claude Code 2.1.358 does.
+  it.each([["home", "other"], ["", "theirs"]])("have Claude Code see those its root names, unless that is the home folder: %j", async (root, name) => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(base, "user"));
+    vi.stubEnv("HOME", join(base, "home"));
+    execFileSync("git", ["init", "-q", join(base, root)]);
+    for (const [at, file] of [["user/settings.json", "other"], [join(root, ".claude/settings.local.json"), "theirs"]] as const) {
+      mkdirSync(dirname(join(base, at)), { recursive: true });
+      writeFileSync(join(base, at), JSON.stringify({ env: { GIT_CONFIG_GLOBAL: join(base, file) } }));
+    }
+    writeFileSync(join(base, "other"), "[user]\n name = other\n");
+    mkdirSync(join(base, "home/film"), { recursive: true });
+    await ran("claude", "claude", { cwd: join(base, "home/film") });
+    expect(log()[0]!.called).toBe(name);
+  });
 });
 
 describe.skipIf(process.platform === "win32")("Codex, whose user says what its commands may see", () => {
