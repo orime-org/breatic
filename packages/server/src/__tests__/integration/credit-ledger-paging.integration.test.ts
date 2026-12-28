@@ -10,6 +10,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { db, initCore, loadLocales } from "@breatic/core";
 import { creditLotRepo } from "@breatic/domain";
+import type { LedgerFiltersView } from "@breatic/shared";
 import { archive, read, seedLedger, seedPerson, seedProject, seedTeam, type LedgerSeed, type Person, type Team } from "./usage-fixtures.js";
 
 vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<object>()) }));
@@ -161,9 +162,9 @@ describe("filters (C5)", () => {
     const [live, old] = [await seedProject(sql, team, "Live"), await seedProject(sql, team, "Old")];
     await archive(sql, team, old);
     await seedLedger(sql, team, [{ type: "spend", amount: "-1.000000", at: new Date(), actor: left.id }]);
-    const { status, data } = await read<unknown>(app, team.admin, `/studio/${team.slug}/credits/filters`);
+    const { status, data } = await read<LedgerFiltersView>(app, team.admin, `/studio/${team.slug}/credits/filters`);
     expect(status).toBe(200);
-    expect(data).toEqual({
+    expect({ ...data, projects: data.projects.toSorted((a, b) => a.name.localeCompare(b.name)) }).toEqual({
       projects: [{ id: live, name: "Live" }, { id: old, name: "Old" }],
       members: [{ userId: left.id, name: "Left" }],
     });

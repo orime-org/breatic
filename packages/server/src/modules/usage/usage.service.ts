@@ -91,11 +91,10 @@ export async function getStudioUsage(studioId: string, range: UsageRange, timeZo
       creditLotRepo.sumConsumed(scope, window, "actor"),
     ]);
     const consumed = new Map(byProject.map((part) => [part.key, totalOf([part])]));
-    const listed = projects.filter((project) => !project.deleted || consumed.has(project.id) || byProjectBytes.has(project.id));
     return {
       storage: { studioBytes, accountBytes: await accountStorageUsage(quota.adminUserId), limitBytes: quota.storageBytes },
       credits,
-      projects: listed.map(({ deleted: _deleted, ...project }) => ({
+      projects: projects.map((project) => ({
         ...project, storageBytes: byProjectBytes.get(project.id) ?? 0, consumed: consumed.get(project.id) ?? totalOf([]),
       })),
       unassigned: { storageBytes: unassignedBytes, consumed: consumed.get(null) ?? totalOf([]) },
@@ -149,7 +148,7 @@ export async function getLedgerFilters(studioId: string): Promise<LedgerFiltersV
   const [projects, actors] = await Promise.all([projectRepo.listNamesInStudio(studioId), creditLotRepo.listLedgerActors(studioId)]);
   const identities = await studioRepo.getPersonalIdentitiesByCreators(actors);
   return {
-    projects: projects.filter((project) => !project.deleted).map(({ id, name }) => ({ id, name })),
+    projects: projects.map(({ id, name }) => ({ id, name })),
     members: actors.map((userId) => ({ userId, name: identities.get(userId)?.name ?? null })),
   };
 }

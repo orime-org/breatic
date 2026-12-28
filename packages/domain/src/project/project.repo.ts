@@ -367,23 +367,18 @@ export interface NamedProject {
   name: string;
   slug: string;
   archived: boolean;
-  deleted: boolean;
 }
 
 /**
- * Every project a studio has or had, live ones first, then by name.
+ * Every project a studio has, in no set order.
  * @param studioId - The studio.
- * @returns The projects, archived and deleted ones included and marked.
+ * @returns The projects, archived ones included and marked.
  */
 export async function listNamesInStudio(studioId: string): Promise<NamedProject[]> {
   return db
-    .select({
-      id: projects.id, name: projects.name, slug: projects.slug,
-      archived: sql<boolean>`${projects.archivedAt} IS NOT NULL`, deleted: sql<boolean>`${projects.deletedAt} IS NOT NULL`,
-    })
+    .select({ id: projects.id, name: projects.name, slug: projects.slug, archived: sql<boolean>`${projects.archivedAt} IS NOT NULL` })
     .from(projects)
-    .where(eq(projects.studioId, studioId))
-    .orderBy(sql`${projects.archivedAt} IS NOT NULL`, projects.name, projects.id);
+    .where(and(eq(projects.studioId, studioId), isNull(projects.deletedAt)));
 }
 
 /**
