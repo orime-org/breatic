@@ -914,7 +914,7 @@ describe("a Latin word, an Arabic comma and a number (inner#2466)", () => {
 describe("Korean particles (inner#2234)", () => {
   it("reports the open-syllable particle after a syllable that ends in a consonant", () => {
     const context = fakeContext({
-      "locales/ko.json": JSON.stringify({ object: "이 동영상를 설명해 주세요", with: "이 동영상와 비슷한 장면", compound: "이 동영상와의 차이", right: "이 동영상을 이미지와 함께 오디오를 넣어 주세요. 서버와의 연결, 오디오와는 달리", inside: "동영상 를" }),
+      "locales/ko.json": JSON.stringify({ object: "이 동영상를 설명해 주세요", with: "이 동영상와 비슷한 장면", compound: "이 동영상와의 차이", right: "이 동영상을 이미지와 함께 오디오를 넣어 주세요. 서버와의 연결, 오디오와는 달리", inside: "동영상 를", noun: "안와 주변의 그림자, 액와는 어둡게, 연와 벽" }),
     });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message)).toEqual([
       expect.stringMatching(/^object reads "상를": write 을 or 과/),

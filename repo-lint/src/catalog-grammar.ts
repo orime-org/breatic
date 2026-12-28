@@ -96,8 +96,9 @@ const MARKS: Readonly<Record<string, readonly Mark[]>> = {
     // A number after a Latin word joins it across the comma, and the two change places.
     { found: /[A-Za-z][)\]]?\u060C(?!\u200F)\s*\d/u, write: "\\u200f after the comma" },
   ],
-  // Only this direction is certain: a noun may itself end in \uC744 or \uACFC after a vowel.
-  ko: [{ found: new RegExp(`(?![${OPEN_SYLLABLES}])[\uAC00-\uD7A3](?:\uB97C|\uC640[\uC758\uB294\uB3C4]?)(?![\uAC00-\uD7A3])`, "u"), write: "\uC744 or \uACFC after a syllable that ends in a consonant" }],
+  // Only this direction is checked, since many nouns end in \uC744 or \uACFC after a vowel; the few that end in \uC640
+  // after a consonant (eye socket, armpit, brick) are let through.
+  ko: [{ found: new RegExp(`(?!(?<![\uAC00-\uD7A3])[\uC548\uC561\uC5F0]\uC640)(?![${OPEN_SYLLABLES}])[\uAC00-\uD7A3](?:\uB97C|\uC640[\uC758\uB294\uB3C4]?)(?![\uAC00-\uD7A3])`, "u"), write: "\uC744 or \uACFC after a syllable that ends in a consonant" }],
   th: [{ found: /[\u0E00-\u0E7F]\s*,/u, write: "a space" }],
 };
 
