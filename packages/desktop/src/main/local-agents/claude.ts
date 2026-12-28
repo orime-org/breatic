@@ -13,7 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
-import { gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
+import { gitSettingsFor, mainCheckout } from "@desktop/main/local-agents/git-settings.js";
 import { claudeLimits } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, lines, stopper } from "@desktop/main/local-agents/process.js";
 
@@ -92,9 +92,11 @@ function detailOf(cwd: string, name: string, input: Record<string, unknown>): st
  * @returns The file; undefined when they name none.
  */
 function gitSettingsNamed(cwd: string, vars: NodeJS.ProcessEnv): string | undefined {
+  const user = vars["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude");
   const project = join(cwd, ".claude");
+  const root = mainCheckout(cwd);
   // In the order it goes by; the last one that names a file is the one.
-  return [join(vars["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude"), "settings.json"), join(project, "settings.json"), join(project, "settings.local.json")].map((file) => {
+  return [join(user, "settings.json"), join(project, "settings.json"), join(project, "settings.local.json"), ...(root === undefined ? [] : [join(root, ".claude/settings.local.json")])].map((file) => {
     try {
       const said = (JSON.parse(readFileSync(file, "utf8")) as { env?: Record<string, unknown> } | null)?.env?.["GIT_CONFIG_GLOBAL"];
       return typeof said === "string" ? said : undefined;

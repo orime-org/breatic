@@ -8,7 +8,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -158,7 +158,10 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     symlinkSync("../../dot/hooks", join(home, "shared/lib/back"));
     symlinkSync("../..", join(home, "dot/hooks/all"));
     const { main } = copyGitSettings(copy, home);
-    expect(under(git(["config", "core.hooksPath"], main).trim(), copy)).toBe(true);
+    const hooks = git(["config", "core.hooksPath"], main).trim();
+    expect(under(hooks, copy)).toBe(true);
+    // Linux makes no link to an empty path.
+    expect(readlinkSync(join(hooks, "round"))).toBe(".");
     git(["init", "-q"], main);
     git(["commit", "-q", "--allow-empty", "-m", "one"], main);
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked\n");
@@ -179,6 +182,23 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     const { main } = copyGitSettings(copy, home);
     const hooks = git(["config", "core.hooksPath"], main).trim();
     expect(under(realpathSync(join(hooks, "packages/.bin/tool")), copy)).toBe(true);
+    git(["init", "-q"], main);
+    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
+    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
+  });
+
+  it("runs hooks of a package that is linked in from elsewhere, as `npm link` does", () => {
+    write({
+      "lint/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
+      "lint/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
+      "dot/hooks/node_modules/.bin/.keep": "",
+      "dot/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/lint\"\n",
+      ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n",
+    });
+    for (const file of ["lint/cli.js", "dot/hooks/pre-commit"]) chmodSync(join(home, file), 0o755);
+    symlinkSync("../../../lint", join(home, "dot/hooks/node_modules/lint"));
+    symlinkSync("../lint/cli.js", join(home, "dot/hooks/node_modules/.bin/lint"));
+    const { main } = copyGitSettings(copy, home);
     git(["init", "-q"], main);
     git(["commit", "-q", "--allow-empty", "-m", "one"], main);
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
@@ -268,6 +288,13 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     const { needs } = gitSettingsFor(copy, undefined, home);
     // A link cannot be opened.
     expect(needs).toEqual([join(copy, "git"), ...[".config/git/ignore", ".gitconfig", "more"].map((file) => join(home, file))]);
+  });
+
+  it("opens git's own places also when others are named, which are all the program's git reads", () => {
+    write({ ".gitconfig": "[include]\n path = more\n", more: "[user]\n name = A\n", ".config/git/config": "", other: "[user]\n name = B\n" });
+    const { needs, env } = gitSettingsFor(copy, join(home, "other"), home);
+    expect(needs).toEqual(expect.arrayContaining([".gitconfig", "more", ".config/git/config", "other"].map((file) => join(home, file))));
+    expect(said(env["GIT_CONFIG_GLOBAL"])).toEqual(["user.name\nB"]);
   });
 
   it("is there also for a user with no settings, and one whose files include each other", () => {

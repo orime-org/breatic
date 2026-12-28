@@ -7,6 +7,7 @@
  * Codex are played back from what the real programs wrote.
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -362,6 +363,37 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex, whose user
     expect(settings.sandbox.filesystem.allowRead).toEqual(expect.arrayContaining([dirname(settings.env["GIT_CONFIG_GLOBAL"]!), join(base, "theirs")]));
     // What it sets of its own it reads over the environment, so ours is said there as well.
     expect(settings.env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"]).toBe("1");
+  });
+
+  // As Claude Code 2.1.358 does, over the Project's own: not for a worktree of a repository without files.
+  it.each([
+    ["a folder of a repository", "main", "main/in", "theirs"],
+    ["a worktree", "main", "tree/in", "theirs"],
+    ["a submodule", "main/part", "main/part/in", "theirs"],
+    ["a worktree of a bare repository", "bare", "bare-tree/in", "other"],
+  ])("have Claude Code see those that %s names at its root", async (_of, root, cwd, name) => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(base, "user"));
+    /**
+     * Run git.
+     * @param args - Its arguments.
+     * @returns What it prints.
+     */
+    const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=A", "-c", "user.email=a@x.test", "-c", "protocol.file.allow=always", ...args], { cwd: base, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    for (const dir of ["lib", "main"]) {
+      git("init", "-q", dir);
+      git("-C", dir, "commit", "-qm", "one", "--allow-empty");
+    }
+    git("-C", "main", "submodule", "add", "-q", join(base, "lib"), "part");
+    git("-C", "main", "worktree", "add", "-q", join(base, "tree"));
+    git("clone", "-q", "--bare", "lib", "bare");
+    git("-C", "bare", "worktree", "add", "-q", join(base, "bare-tree"));
+    for (const [dir, file] of [[cwd, "other"], [root, "theirs"]] as const) {
+      mkdirSync(join(base, dir, ".claude"), { recursive: true });
+      writeFileSync(join(base, dir, ".claude/settings.local.json"), JSON.stringify({ env: { GIT_CONFIG_GLOBAL: join(base, file) } }));
+    }
+    writeFileSync(join(base, "other"), "[user]\n name = other\n");
+    await ran("claude", "claude", { cwd: join(base, cwd) });
+    expect(log()[0]!.called).toBe(name);
   });
 });
 

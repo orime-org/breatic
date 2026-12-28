@@ -11,9 +11,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 import { env } from "@desktop/main/local-agents/process.js";
 
@@ -58,9 +58,10 @@ function written(setting: Setting): string {
 
 /**
  * Copy a folder. A link in it to something else in it stays one: a program
- * finds what it needs from where it really lies, as npm's do. Any other is
- * copied as what it leads to: hooks are often links to those of a tool. One
- * that leads back to a folder it lies in is left.
+ * finds what it needs from where it really lies, as npm's do, also in a
+ * package that is a link itself. Any other is copied as what it leads to:
+ * hooks are often links to those of a tool. One that leads back to a folder it
+ * lies in is left.
  * @param from - The folder.
  * @param to - Where to.
  * @param around - The real paths of the folders it lies in, and of one it may not hold.
@@ -74,7 +75,9 @@ function copyFolder(from: string, to: string, around: readonly string[], top = {
     const is = statSync(here, { throwIfNoEntry: false });
     if (!is) continue;
     const [real, linked] = [realpathSync(here), lstatSync(here).isSymbolicLink()];
-    if (linked && under(real, top.from)) symlinkSync(relative(to, join(top.to, relative(top.from, real))), there);
+    const inside = linked ? [real, resolve(within.at(-1)!, readlinkSync(here))].find((path) => under(path, top.from)) : undefined;
+    // Linux makes no link to an empty path, which is what leads from a folder to itself.
+    if (inside !== undefined) symlinkSync(relative(to, join(top.to, relative(top.from, inside))) || ".", there);
     else if (is.isFile()) copyFileSync(here, there);
     else if (is.isDirectory() && !within.some((dir) => under(dir, real))) copyFolder(here, there, within, linked ? undefined : top);
   }
@@ -164,13 +167,16 @@ export function copyGitSettings(dir: string, home = homedir(), named = env()["GI
   };
 
   const usual = join(vars["XDG_CONFIG_HOME"] || join(home, ".config"), "git");
+  const own = [join(usual, "config"), join(home, ".gitconfig")];
   const main = join(dir, "config");
   writeFileSync(main, [
     // What git takes when the user's settings say nothing of these.
     written(["core.excludesfile", copy(ofComputer("core.excludesfile") ?? join(usual, "ignore"), readFileSync) ?? ""]),
     written(["core.attributesfile", copy(ofComputer("core.attributesfile") ?? join(usual, "attributes"), readFileSync) ?? ""]),
-    ...(named === undefined ? [join(usual, "config"), join(home, ".gitconfig")] : [named]).map((file) => copy(file, settings)).filter((to) => to !== null).map((to) => written(["include.path", to])),
+    ...(named === undefined ? own : [named]).map((file) => copy(file, settings)).filter((to) => to !== null).map((to) => written(["include.path", to])),
   ].join(""), { mode: 0o600 });
+  // Tools that read these without git know of no other the environment names.
+  for (const file of own) copy(file, settings);
   return { main, of: [...copies.keys()] };
 }
 
@@ -190,6 +196,23 @@ function gitRuns(platform: NodeJS.Platform): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The folder that holds the files of a repository, for a worktree those of the
+ * one it was made from.
+ * @param cwd - A folder in it.
+ * @returns The folder; undefined where there is none.
+ */
+export function mainCheckout(cwd: string): string | undefined {
+  if (!gitRuns(process.platform)) return undefined;
+  try {
+    const [own, common, root] = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel"], { cwd, env: env(), encoding: "utf8", timeout: GIT_MS, stdio: ["ignore", "pipe", "ignore"] }).split("\n") as [string, string, string];
+    if (own === common) return root;
+    return basename(common) === ".git" ? dirname(common) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
