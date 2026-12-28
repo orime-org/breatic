@@ -30,6 +30,7 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { documentFallbackExtension } from '@web/spaces/document/document-unsupported-blocknote';
 
+import { columnsBlock } from './column-fixtures';
 import { textblocks } from './textblocks';
 
 const mounted: ReturnType<typeof buildDocumentEditor>[] = [];
@@ -357,6 +358,21 @@ describe('Enter on a selection that spans blocks', () => {
     expect(top[1]?.children).toHaveLength(0);
     expect(top[2]?.children).toHaveLength(0);
     expect(editor.prosemirrorState.doc.textContent).toBe('parentkidtail');
+  });
+
+  it('breaks the line where the selection was, from a column into a line below the columns', () => {
+    const editor = open([columnsBlock(['Bbbb', 'Cccc'], ['Dddd']), { type: 'paragraph', content: 'zz Eeee' }]);
+    const view = editor.prosemirrorView!;
+    const at = (words: string): number => {
+      let found = -1;
+      view.state.doc.descendants((node, pos) => { if (node.text?.includes(words)) found = pos + node.text.indexOf(words); });
+      return found;
+    };
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at('Bbbb'), at('Eeee'))));
+
+    pressEnter(editor);
+
+    expect(textsOf(editor).slice(-2)).toEqual(['', 'Eeee']);
   });
 
   it('opens a block at the end when the whole document is selected', () => {

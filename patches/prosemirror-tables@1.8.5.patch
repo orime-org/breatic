@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..e3264ea4adc9dc32a907059a98644e1b367fc97f 100644
+index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..559425d6bd09fd9993365f2548e7428e67815c82 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -176,6 +176,15 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..e3264ea4adc9dc32a907059a98644e1b
  				...cell.attrs,
  				rowspan: cellTop + cell.attrs.rowspan - top
  			}));
+@@ -2104,7 +2130,7 @@ function insertCells(state, dispatch, tableStart, rect, cells) {
+ 		tr.replace(tr.mapping.slice(mapFrom).map(from + tableStart), tr.mapping.slice(mapFrom).map(to + tableStart), new prosemirror_model.Slice(cells.rows[row - top], 0, 0));
+ 	}
+ 	recomp();
+-	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + map.positionAt(top, left, table)), tr.doc.resolve(tableStart + map.positionAt(bottom - 1, right - 1, table))));
++	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + map.positionAt(top, left, table)), tr.doc.resolve(tableStart + map.map[(bottom - 1) * map.width + right - 1])));
+ 	dispatch(tr);
+ }
+ 
 @@ -2216,8 +2242,19 @@ function handleMouseDown$1(view, startEvent) {
  	function setCellSelection($anchor$1, event) {
  		let $head = cellUnderMouse(view, event);
@@ -287,7 +296,7 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..e3264ea4adc9dc32a907059a98644e1b
  			const cellPos = map.map[index];
  			const pos = start + cellPos + table.nodeAt(cellPos).nodeSize - 1;
 diff --git a/dist/index.js b/dist/index.js
-index 5b4ac25594ba5722409332b1e5c812f108c9bf11..b4d0aebabe1bc03bfa6611c521c225c2652c1f96 100644
+index 5b4ac25594ba5722409332b1e5c812f108c9bf11..047f9b601a869d9386a89b45e5327f97ec663c8d 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -464,6 +473,15 @@ index 5b4ac25594ba5722409332b1e5c812f108c9bf11..b4d0aebabe1bc03bfa6611c521c225c2
  				...cell.attrs,
  				rowspan: cellTop + cell.attrs.rowspan - top
  			}));
+@@ -2104,7 +2130,7 @@ function insertCells(state, dispatch, tableStart, rect, cells) {
+ 		tr.replace(tr.mapping.slice(mapFrom).map(from + tableStart), tr.mapping.slice(mapFrom).map(to + tableStart), new Slice(cells.rows[row - top], 0, 0));
+ 	}
+ 	recomp();
+-	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + map.positionAt(top, left, table)), tr.doc.resolve(tableStart + map.positionAt(bottom - 1, right - 1, table))));
++	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + map.positionAt(top, left, table)), tr.doc.resolve(tableStart + map.map[(bottom - 1) * map.width + right - 1])));
+ 	dispatch(tr);
+ }
+ 
 @@ -2216,8 +2242,19 @@ function handleMouseDown$1(view, startEvent) {
  	function setCellSelection($anchor$1, event) {
  		let $head = cellUnderMouse(view, event);

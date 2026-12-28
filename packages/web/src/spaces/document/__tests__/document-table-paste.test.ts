@@ -255,6 +255,22 @@ describe('pasting cells over cells (A16)', () => {
 
     expect(tables(editor)).toEqual([[['city', 'pop'], ['Oslo', '7']]]);
   });
+
+  it.each([
+    ['p', [['t1', 't2', 'u'], ['t3', 'v']]],
+    ['q', [['p', 't1', 't2'], ['r', 't3']]],
+    ['u', [['p', 'q', 't1', 't2'], ['r', 's', 't3']]],
+  ])('fills them with cells of which the last goes over two rows, from the one with %s', (word, expected) => {
+    const editor = open();
+    editor.replaceBlocks(editor.document, [tableBlock({ rows: [{ cells: ['p', 'q', 'u'] }, { cells: ['r', 's', 'v'] }] })] as never);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pasteAt(editor, word, 0))));
+
+    paste(editor, { 'text/html': '<table><tr><td>t1</td><td rowspan="2">t2</td></tr><tr><td>t3</td></tr></table>', 'text/plain': 't1\tt2\nt3' });
+
+    expect(tables(editor)).toEqual([expected]);
+    expect(() => { view.state.doc.check(); }).not.toThrow();
+  });
 });
 
 describe('a table pasted into a line with words (A16)', () => {
