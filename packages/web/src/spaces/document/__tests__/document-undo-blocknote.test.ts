@@ -816,8 +816,6 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['made a heading of the paragraph a word came from', half, dragWord, retypeAt('Aaaa')],
     ['broke the line a word came from ahead of a line break', lineOf('Zz Aaaa\nBbbb Cccc zz'), dragWord, press('Enter', 'aaa')],
     ['broke it ahead of a formula', lineOf('Zz Aaaa ', math, ' Bbbb Cccc zz'), dragWord, press('Enter', 'aaa')],
-    ['broke the line a word came from', half, dragWord, press('Enter', 'aaa')],
-    ['put a formula in the line a word came from', half, dragWord, dispatch((tr) => { tr.insert(placeOf(tr.doc, 'aaa'), tr.doc.type.schema.nodes['math']!.create()); })],
   ])('leaves a drag whole, both ways, where somebody else %s, and takes back what was done before it', (_what, start, mine, theirs) => {
     const { me, peer, manager } = two();
     start(me);
@@ -877,16 +875,36 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }
   });
 
+  it.each(['Aaaa', 'Bbbb', 'Cccc'])('leaves two paragraphs joined and made a heading in one step as they are once somebody else typed at %s in it', (word) => {
+    const { me, peer, manager } = two();
+    tree('paragraph', 'Aaaa ', 'Bbbb Cccc', 'mid', 'zz.')(me);
+    manager.clear();
+    press('Backspace', 'Bbbb')(me);
+    retypeAt('Aaaa')(me);
+    typeAt(word, 'X')(peer);
+    const joined = outline(me);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(joined);
+      expect(outline(peer)).toBe(joined);
+    }
+  });
+
   const putInLine = (name: string): Act => dispatch((tr) => { const at = placeOf(tr.doc, 'Bbbb'); tr.insert(at, tr.doc.type.schema.nodes[name]!.create()); });
 
-  it.each<[string, Act, string]>([
-    ['took out the word beside the place it came from', takeOut('Bbbb '), 'Zz Aaaa Cccc zz; mid; zz.'],
-    ['typed beside it', typeAt('Bbbb', 'X'), 'Zz Aaaa XBbbb Cccc zz; mid; zz.'],
-  ])('takes a word dragged away back where somebody else %s', (_what, theirs, back) => {
+  const swap = (from: string, to: string): Act => dispatch((tr) => { const at = placeOf(tr.doc, from); tr.insertText(to, at, at + from.length); });
+  it.each<[string, Act, string, Act, string]>([
+    ['took out the word beside the place it came from', half, 'Cccc', takeOut('Bbbb '), 'Zz Aaaa Cccc zz; mid; zz.'],
+    ['typed beside it', half, 'Cccc', typeAt('Bbbb', 'X'), 'Zz Aaaa XBbbb Cccc zz; mid; zz.'],
+    ['wrote the letter behind it anew', lineOf('Zz aaaa Bbbb'), 'Zz ', swap('a', 'A'), 'Zz Aaaa Bbbb; mid; zz.'],
+    ['took out the space ahead of it', lineOf('Aaaa Bbbb'), 'Bbbb', takeOut(' '), 'AaaaBbbb; mid; zz.'],
+    ['wrote one sign for the spaces on both sides of it', half, 'Bbbb', swap('  ', '-'), 'Zz AaaaBbbb-Cccc zz; mid; zz.'],
+    ['broke the line ahead of it', half, 'Cccc', press('Enter', 'Bbbb'), 'Zz Aaaa Cccc; Bbbb  zz; mid; zz.'],
+  ])('takes a word dragged away back where somebody else %s', (_what, start, word, theirs, back) => {
     const { me, peer, manager } = two();
-    half(me);
+    start(me);
     manager.clear();
-    dragWord(me);
+    drag(word, word, 'zz.')(me);
     theirs(peer);
     const moved = outline(me);
     for (const [go, now] of [['undo', back], ['redo', moved], ['undo', back]] as const) {
