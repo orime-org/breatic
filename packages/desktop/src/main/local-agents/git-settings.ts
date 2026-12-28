@@ -8,12 +8,14 @@
  * So the programs get a copy made of plain files in one folder. The files it
  * is a copy of are open to them as well: tools that read these settings
  * without git, such as cargo, know no other place and fail on a closed one.
+ * The folders they name are not copied but open where they lie: a hook finds
+ * what it needs, its package too, only from its own place.
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { type Dirent, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 import { env } from "@desktop/main/local-agents/process.js";
 
@@ -57,75 +59,81 @@ function written(setting: Setting): string {
 }
 
 /**
- * Copy a folder. A link in it to something else in it stays one: a program
- * finds what it needs from where it really lies, as npm's do, also in a
- * package that is a link itself. Any other is copied as what it leads to:
- * hooks are often links to those of a tool. So is one that goes by way of
- * something not in the copy. One that leads back to a folder it lies in is left.
- * @param from - The folder.
- * @param to - Where to.
- * @param around - The real paths of the folders it lies in, and of one it may not hold.
- * @param top - The folder the links stay links in, by its real path, its copy, and the links in that so far, each with the folders it lies in.
+ * Add what has to be open for all in a folder to be read: the folder, and what
+ * the links in it lead to, by way of others too. Never what holds the home folder.
+ * @param path - The folder, or what a link leads to.
+ * @param home - The real path of the home folder.
+ * @param open - The real paths so far, which it adds to.
  */
-function copyFolder(from: string, to: string, around: readonly string[], top = { from: realpathSync(from), to, links: [] as { here: string; there: string; within: readonly string[] }[] }): void {
-  const within = [...around, realpathSync(from)];
-  mkdirSync(to);
-  for (const name of readdirSync(from)) {
-    const [here, there] = [join(from, name), join(to, name)];
-    const is = statSync(here, { throwIfNoEntry: false });
-    if (!is) continue;
-    const [real, linked] = [realpathSync(here), lstatSync(here).isSymbolicLink()];
-    const inside = linked ? [real, resolve(within.at(-1)!, readlinkSync(here))].find((path) => under(path, top.from)) : undefined;
-    if (inside !== undefined) {
-      // Linux makes no link to an empty path, which is what leads from a folder to itself.
-      symlinkSync(relative(to, join(top.to, relative(top.from, inside))) || ".", there);
-      top.links.push({ here, there, within });
-    } else if (is.isFile()) copyFileSync(here, there);
-    else if (is.isDirectory() && !within.some((dir) => under(dir, real))) copyFolder(here, there, within, linked ? undefined : top);
-  }
-  if (to !== top.to) return;
-  // Folders first: others may go by way of them.
-  top.links.sort((a, b) => Number(statSync(a.here).isFile()) - Number(statSync(b.here).isFile()));
-  for (const { here, there, within: around } of top.links) {
-    if (existsSync(there)) continue;
-    rmSync(there);
-    if (statSync(here).isFile()) copyFileSync(here, there);
-    else if (!around.some((dir) => under(dir, realpathSync(here)))) copyFolder(here, there, around);
+function openAll(path: string, home: string, open: string[]): void {
+  try {
+    const real = realpathSync(path);
+    const is = statSync(real);
+    // What is neither, such as /dev/null, which turns a hook off, is the system's.
+    if (!(is.isFile() || is.isDirectory()) || under(home, real) || open.some((place) => under(real, place))) return;
+    open.push(real);
+    // ponytail: one after another while the app waits, so a link to a folder with very many files holds it up.
+    for (const folders = is.isDirectory() ? [real] : []; folders.length > 0;) {
+      const folder = folders.pop()!;
+      let within: Dirent[] = [];
+      try {
+        within = readdirSync(folder, { withFileTypes: true });
+      } catch {
+        // One the user cannot read either.
+      }
+      for (const one of within) {
+        if (one.isDirectory()) folders.push(join(folder, one.name));
+        else if (one.isSymbolicLink()) openAll(join(folder, one.name), home, open);
+      }
+    }
+  } catch {
+    // It leads nowhere.
   }
 }
 
 /**
- * Copy the user's git settings with every file and folder they name.
+ * Copy the user's git settings with every file they name.
  * @param dir - The folder to write them to, empty and named by its real path.
  * @param home - The user's home folder.
  * @param named - The file the environment names as the user's settings; none when it names none.
- * @returns The file git is to read as the user's settings, and all it is a copy of.
+ * @returns The file git is to read as the user's settings, and what else a program needs to read: the files it is a copy of, and the folders the settings name.
  */
-export function copyGitSettings(dir: string, home = homedir(), named = env()["GIT_CONFIG_GLOBAL"]): { main: string; of: string[] } {
+export function copyGitSettings(dir: string, home = homedir(), named = env()["GIT_CONFIG_GLOBAL"]): { main: string; needs: string[] } {
   const vars = env();
   const copies = new Map<string, string>();
+  const folders: string[] = [];
 
   /**
-   * Copy a file or a folder, once.
-   * @param file - The file or folder.
-   * @param read - What the copy of a file holds; none for a folder.
-   * @returns The copy, or null when there is no such file or folder.
+   * Copy a file, once.
+   * @param file - The file.
+   * @param read - What the copy holds.
+   * @returns The copy, or null when there is no such file.
    */
-  const copy = (file: string, read?: (file: string) => string | Buffer): string | null => {
+  const copy = (file: string, read: (file: string) => string | Buffer): string | null => {
     const had = copies.get(file);
     if (had !== undefined) return had;
     try {
-      const is = statSync(file);
-      if (read ? !is.isFile() : !is.isDirectory() || under(realpathSync(home), realpathSync(file))) return null;
+      if (!statSync(file).isFile()) return null;
       const to = join(dir, `${copies.size}`);
       // Known before it is read: files may include each other.
       copies.set(file, to);
-      if (read) writeFileSync(to, read(file), { mode: 0o600 });
-      else copyFolder(file, to, [realpathSync(home)]);
+      writeFileSync(to, read(file), { mode: 0o600 });
       return to;
     } catch {
       return null;
     }
+  };
+
+  /**
+   * Have a folder open where it lies.
+   * @param path - The folder.
+   * @returns Its real path, as Codex can open no link; null when there is no such folder, or it holds the home folder.
+   */
+  const opened = (path: string): string | null => {
+    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) return null;
+    openAll(path, realpathSync(home), folders);
+    const real = realpathSync(path);
+    return folders.some((place) => under(real, place)) ? real : null;
   };
 
   /**
@@ -138,7 +146,7 @@ export function copyGitSettings(dir: string, home = homedir(), named = env()["GI
   /**
    * What the copy of a file of settings holds.
    * @param file - The file.
-   * @returns The same settings, naming the copies.
+   * @returns The same settings, naming the copies of files.
    */
   const settings = (file: string): string => {
     const said = execFileSync("git", ["config", "--file", file, "--no-includes", "-z", "--list"], { cwd: home, env: vars, encoding: "utf8", timeout: GIT_MS, stdio: ["ignore", "pipe", "ignore"] });
@@ -153,9 +161,9 @@ export function copyGitSettings(dir: string, home = homedir(), named = env()["GI
         return to === null ? "" : written([name, to]);
       }
       if (NAMES_A_LOGIN.test(name)) return "";
-      const names = NAMES_A_FILE.test(name) ? readFileSync : NAMES_A_FOLDER.test(name) ? undefined : null;
-      if (names !== null && isAbsolute(fromHome(value))) {
-        const to = copy(fromHome(value), names);
+      const ofFile = NAMES_A_FILE.test(name);
+      if ((ofFile || NAMES_A_FOLDER.test(name)) && isAbsolute(fromHome(value))) {
+        const to = ofFile ? copy(fromHome(value), readFileSync) : opened(fromHome(value));
         if (to === null && !NONE_WHEN_EMPTY.test(name)) return "";
         value = to ?? "";
       }
@@ -188,7 +196,8 @@ export function copyGitSettings(dir: string, home = homedir(), named = env()["GI
   ].join(""), { mode: 0o600 });
   // Tools that read these without git know of no other the environment names.
   for (const file of own) copy(file, settings);
-  return { main, of: [...copies.keys()] };
+  // Codex can open no link, only what it leads to.
+  return { main, needs: [...[...copies.keys()].filter((file) => lstatSync(file).isFile()), ...folders] };
 }
 
 /**
@@ -240,7 +249,6 @@ export function gitSettingsFor(own: string, named?: string, home = homedir(), pl
   if (platform === "win32" || !gitRuns(platform)) return { needs: [], env: {} };
   const dir = join(realpathSync(own), "git");
   mkdirSync(dir);
-  const { main, of } = copyGitSettings(dir, home, named);
-  // Codex can open no link, only what it leads to.
-  return { needs: [dir, ...of.filter((file) => lstatSync(file).isFile())], env: { GIT_CONFIG_GLOBAL: main } };
+  const { main, needs } = copyGitSettings(dir, home, named);
+  return { needs: [dir, ...needs], env: { GIT_CONFIG_GLOBAL: main } };
 }

@@ -4,13 +4,13 @@
 /**
  * The copy of the user's git settings that the programs of local Agents read
  * (inner#2487, design 4.6), asked of git itself: it says what the user's say,
- * and every file it names is in the copy.
+ * every file it names is in the copy, and every folder can be read where it lies.
  */
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
 import { under } from "@desktop/main/local-agents/limits.js";
@@ -147,90 +147,67 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
   });
 
-  it("runs the user's hooks for every repository, links to files and to folders too", () => {
-    write({ "dot/check": "#!/bin/sh\n. \"$(dirname \"$0\")/lib/say\"\n", "dot/hooks/other": "", "shared/lib/say": "echo checked > ../said\n", ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n" });
-    chmodSync(join(home, "dot/check"), 0o555);
-    symlinkSync("../check", join(home, "dot/hooks/pre-commit"));
-    symlinkSync("../gone", join(home, "dot/hooks/commit-msg"));
-    symlinkSync("../../shared/lib", join(home, "dot/hooks/lib"));
-    // These lead back to where they lie, and to everything the user has.
-    symlinkSync(".", join(home, "dot/hooks/round"));
-    symlinkSync("../../dot/hooks", join(home, "shared/lib/back"));
-    symlinkSync("../..", join(home, "dot/hooks/all"));
-    const { main } = copyGitSettings(copy, home);
-    const hooks = git(["config", "core.hooksPath"], main).trim();
-    expect(under(hooks, copy)).toBe(true);
-    // Linux makes no link to an empty path.
-    expect(readlinkSync(join(hooks, "round"))).toBe(".");
+  /** Hooks that note they ran, and settings that name them. */
+  const HOOKED = { "dot/hooks/pre-commit": "#!/bin/sh\necho checked > ../said\n", ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n" };
+
+  /**
+   * Commit in the Project's folder by the copy, with the hooks it names.
+   * @param links - Links to make in the home folder first, by what each leads to.
+   * @returns The folders and files open where they lie, by their path from the home folder.
+   */
+  const committed = (links: Record<string, string>): string[] => {
+    chmodSync(join(home, "dot/hooks/pre-commit"), 0o755);
+    for (const [at, to] of Object.entries(links)) {
+      mkdirSync(dirname(join(home, at)), { recursive: true });
+      symlinkSync(to, join(home, at));
+    }
+    const { main, needs } = copyGitSettings(copy, home);
     git(["init", "-q"], main);
     git(["commit", "-q", "--allow-empty", "-m", "one"], main);
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked\n");
+    return needs.map((path) => relative(home, path)).filter((path) => path !== ".gitconfig").sort();
+  };
+
+  it("runs the user's hooks for every repository from where they lie, with all their links lead to but the home folder", () => {
+    write({ ...HOOKED, "dot/check": "", "dot/beside": "", "shared/lib/say": "", "more/file": "" });
+    expect(committed({
+      "dot/hooks/post-commit": "../check",
+      "dot/hooks/commit-msg": "../gone",
+      "dot/hooks/lib": "../../shared/lib",
+      "dot/hooks/round": ".",
+      "dot/hooks/all": "../..",
+      "shared/lib/back": "../../dot/hooks",
+      "shared/lib/deep/more": "../../../more",
+    })).toEqual(["dot/check", "dot/hooks", "more", "shared/lib"]);
   });
 
-  it("runs hooks that find what they need from where they really lie, as npm's do", () => {
-    write({
-      "dot/hooks/node_modules/tool/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
-      "dot/hooks/node_modules/tool/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
-      "dot/hooks/node_modules/.bin/.keep": "",
-      "dot/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/tool\"\n",
-      ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n",
-    });
-    for (const file of ["node_modules/tool/cli.js", "pre-commit"]) chmodSync(join(home, "dot/hooks", file), 0o755);
-    symlinkSync("../tool/cli.js", join(home, "dot/hooks/node_modules/.bin/tool"));
-    // One by its full path stays in the copy as well.
-    symlinkSync(join(home, "dot/hooks/node_modules"), join(home, "dot/hooks/packages"));
-    const { main } = copyGitSettings(copy, home);
-    const hooks = git(["config", "core.hooksPath"], main).trim();
-    expect(under(realpathSync(join(hooks, "packages/.bin/tool")), copy)).toBe(true);
-    git(["init", "-q"], main);
-    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
-    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
+  it.each<[string, Record<string, string>, string[]]>([
+    ["in it", { "dot/hooks/node_modules/.bin/lint": "../lint/cli.js" }, ["dot/hooks"]],
+    ["linked in from elsewhere, as `npm link` does", { "dot/hooks/node_modules/lint": "../../../lint", "dot/hooks/node_modules/.bin/lint": "../lint/cli.js" }, ["dot/hooks", "lint"]],
+    ["it lies in, as `npm install file:..` links it", { "dot/hooks/node_modules/lint": "../..", "dot/hooks/node_modules/.bin/lint": "../lint/cli.js" }, ["dot", "dot/hooks"]],
+  ])("opens the whole package of a tool the hooks use, one %s", (_where, links, open) => {
+    write({ ...HOOKED, "dot/hooks/node_modules/other/cli.js": "", "dot/cli.js": "", "lint/cli.js": "" });
+    expect(committed(links)).toEqual(open);
   });
 
-  it("runs hooks of a package that is linked in from elsewhere, as `npm link` does", () => {
-    write({
-      "lint/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
-      "lint/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
-      "dot/hooks/node_modules/.bin/.keep": "",
-      "dot/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/lint\"\n",
-      ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n",
-    });
-    for (const file of ["lint/cli.js", "dot/hooks/pre-commit"]) chmodSync(join(home, file), 0o755);
-    symlinkSync("../../../lint", join(home, "dot/hooks/node_modules/lint"));
-    symlinkSync("../lint/cli.js", join(home, "dot/hooks/node_modules/.bin/lint"));
-    const { main } = copyGitSettings(copy, home);
-    git(["init", "-q"], main);
-    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
-    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
-  });
-
-  // As `npm install file:..` links them.
-  it("runs hooks of the package the folder of hooks lies in", () => {
-    write({
-      "lint/bin/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
-      "lint/bin/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
-      "lint/hooks/node_modules/.bin/.keep": "",
-      "lint/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/lint\"\n",
-      ".gitconfig": "[core]\n hooksPath = ~/lint/hooks\n[user]\n name = A\n email = a@x.test\n",
-    });
-    for (const file of ["lint/bin/cli.js", "lint/hooks/pre-commit"]) chmodSync(join(home, file), 0o755);
-    symlinkSync("../..", join(home, "lint/hooks/node_modules/lint"));
-    symlinkSync("node_modules/lint/bin", join(home, "lint/hooks/scripts"));
-    symlinkSync("../../scripts/cli.js", join(home, "lint/hooks/node_modules/.bin/lint"));
-    symlinkSync("node_modules/lint/bin/lib.js", join(home, "lint/hooks/commit-msg"));
-    const { main } = copyGitSettings(copy, home);
-    git(["init", "-q"], main);
-    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
-    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
-    expect(readFileSync(join(git(["config", "core.hooksPath"], main).trim(), "commit-msg"), "utf8")).toContain("checked");
+  it("runs the other hooks where one is turned off by a link, also one by way of another, and where a folder is closed", () => {
+    write({ ...HOOKED, "dot/hooks/closed/file": "" });
+    chmodSync(join(home, "dot/hooks/closed"), 0);
+    try {
+      expect(committed({ "dot/off": "/dev/null", "dot/hooks/commit-msg": "../off", "dot/hooks/pre-push": "/dev/null" })).toEqual(["dot/hooks"]);
+    } finally {
+      chmodSync(join(home, "dot/hooks/closed"), 0o755);
+    }
   });
 
   it("gives a new repository what the user's do, hooks that lie elsewhere too", () => {
     write({ "dot/hooks/pre-commit": "", ".gitconfig": "[init]\n templateDir = ~/template\n" });
     mkdirSync(join(home, "template"));
-    symlinkSync("../dot/hooks", join(home, "template/hooks"));
-    git(["init", "-q"], copyGitSettings(copy, home).main);
+    symlinkSync(join(home, "dot/hooks"), join(home, "template/hooks"));
+    const { main, needs } = copyGitSettings(copy, home);
+    git(["init", "-q"], main);
     expect(existsSync(join(home, "film/.git/hooks/pre-commit"))).toBe(true);
+    expect(needs).toEqual(expect.arrayContaining([join(home, "template"), join(home, "dot/hooks")]));
   });
 
   // Every setting of git's manual (2.49) that names something git reads by itself.
@@ -244,21 +221,22 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     expect(readFileSync(at, "utf8")).toBe("what it says");
   });
 
-  it.each(["core.hooksPath", "init.templateDir", "http.sslCAPath", "http.https://x.test/A.b.sslCAPath"])("holds a copy of the folder %s names", (setting) => {
+  it.each(["core.hooksPath", "init.templateDir", "http.sslCAPath", "http.https://x.test/A.b.sslCAPath"])("names the folder %s does by where it really lies, and opens it", (setting) => {
     write({ "dot/in/file": "what it says", ".gitconfig": "" });
-    git(["config", "--global", setting, "~/dot/in"]);
-    const at = git(["config", setting], copyGitSettings(copy, home).main).trim();
-    expect(under(at, copy)).toBe(true);
-    expect(readFileSync(join(at, "file"), "utf8")).toBe("what it says");
+    symlinkSync("dot/in", join(home, "linked"));
+    git(["config", "--global", setting, "~/linked"]);
+    const { main, needs } = copyGitSettings(copy, home);
+    expect(git(["config", setting], main).trim()).toBe(join(home, "dot/in"));
+    expect(needs).toContain(join(home, "dot/in"));
   });
 
   // Git would stop at one it cannot read, for sites that ask for none too.
   it.each(["http.cookieFile", "http.proxySSLCert", "http.proxySSLKey", "http.sslCert", "http.sslKey", "http.https://x.test/A.b.sslKey"])("says nothing of the login %s names", (setting) => {
     write({ "dot/file": "secret", ".gitconfig": "" });
     git(["config", "--global", setting, "~/dot/file"]);
-    const { main, of } = copyGitSettings(copy, home);
+    const { main, needs } = copyGitSettings(copy, home);
     expect(said(main)).toEqual([]);
-    expect(of).not.toContain(join(home, "dot/file"));
+    expect(needs).not.toContain(join(home, "dot/file"));
     for (const file of readdirSync(copy)) expect(readFileSync(join(copy, file), "utf8")).not.toContain("secret");
   });
 

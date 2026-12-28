@@ -344,10 +344,17 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex, whose user
   afterEach(() => vi.unstubAllEnvs());
 
   it("have Codex's commands see a copy of those, in what they can read", async () => {
+    mkdirSync(join(base, "hooks"));
+    writeFileSync(join(base, "theirs"), `[user]\n name = theirs\n[core]\n hooksPath = ${join(base, "hooks")}\n`);
     await ran("codex", "names");
     const { called, params } = log().find((one) => one.method === "thread/start")!;
     expect(under((params as { config: Record<string, string> }).config["shell_environment_policy.set.GIT_CONFIG_GLOBAL"]!, dirname(log()[0]!.env!["GIT_CONFIG_GLOBAL"]!))).toBe(true);
     expect(called).toBe("theirs");
+    // It takes the paths of a thread in place of those it was started with.
+    const before = log()[0]!.args!.find((arg) => arg.startsWith("permissions.partner.filesystem="))!;
+    const paths = (params as { config: Record<string, Record<string, unknown>> }).config["permissions.partner.filesystem"]!;
+    expect(paths).toMatchObject({ [join(base, "hooks")]: "read", ":workspace_roots": { ".": "write" } });
+    for (const path of Object.keys(paths).filter((one) => ![join(base, "hooks"), join(base, "theirs")].includes(one))) expect(before).toContain(JSON.stringify(path));
   });
 
   it.each(["user/settings.json", "film/.claude/settings.json", "film/.claude/settings.local.json"])("have Claude Code see a copy of those over its own %s", async (file) => {

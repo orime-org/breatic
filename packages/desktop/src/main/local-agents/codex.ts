@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
 import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
-import { codexLimits } from "@desktop/main/local-agents/limits.js";
+import { codexLimits, codexPaths } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, rpc, stopper } from "@desktop/main/local-agents/process.js";
 
 /** What its own items do; an item not listed is not shown. */
@@ -100,13 +100,14 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
   const cwd = realpathSync(turn.cwd);
   const own = mkdtempSync(join(turn.temp, "agent-"));
   const git = gitSettingsFor(own);
+  const runs = turn.launch.lies ?? [turn.launch.command];
   const args = [
     ...turn.launch.args,
     "app-server",
     "-c", `mcp_servers.${turn.name}.url="${turn.toolsAddress}"`,
     "-c", `mcp_servers.${turn.name}.tool_timeout_sec=${TOOL_TIMEOUT_S}`,
     "-c", `mcp_servers.${turn.name}.default_tools_approval_mode="approve"`,
-    ...codexLimits(turn.name, cwd, turn.launch.lies ?? [turn.launch.command], git.needs),
+    ...codexLimits(turn.name, cwd, runs, git.needs),
   ];
   const child = spawn(turn.launch.command, args, { cwd, env: { ...env(), ...turn.launch.env, ...git.env }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   child.on("close", () => rmSync(own, { recursive: true, force: true }));
@@ -162,11 +163,13 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
     // The user may have its commands see only some of the environment, in either of two ways. Codex takes an empty list for all of it.
     const policy = await io.request("config/read", { cwd }).then((read) => (read["config"] as { shell_environment_policy?: EnvironmentPolicy | null }).shell_environment_policy ?? {}).catch((): EnvironmentPolicy => ({}));
     const ours = Object.keys(git.env);
-    // Git settings the user names here come before those of the environment. The copy lies in a folder its limits open already.
+    // Git settings the user names here come before those of the environment.
     const named = policy.set?.["GIT_CONFIG_GLOBAL"];
-    const seen = git.env["GIT_CONFIG_GLOBAL"] && named !== undefined ? { GIT_CONFIG_GLOBAL: copyGitSettings(mkdtempSync(join(dirname(git.env["GIT_CONFIG_GLOBAL"]), "named-")), homedir(), named).main } : git.env;
+    const theirs = git.env["GIT_CONFIG_GLOBAL"] && named !== undefined ? copyGitSettings(mkdtempSync(join(dirname(git.env["GIT_CONFIG_GLOBAL"]), "named-")), homedir(), named) : undefined;
     const config = {
-      ...Object.fromEntries(Object.entries(seen).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
+      ...Object.fromEntries(Object.entries(theirs ? { GIT_CONFIG_GLOBAL: theirs.main } : git.env).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
+      // It takes these in place of all it was started with.
+      ...(theirs && { [`permissions.${turn.name}.filesystem`]: codexPaths(cwd, homedir(), runs, [...git.needs, ...theirs.needs]) }),
       ...(policy.include_only?.length && { "shell_environment_policy.include_only": [...policy.include_only, ...ours] }),
       ...(Object.values(policy.filters ?? {}).includes("include") && Object.fromEntries(ours.map((name) => [`shell_environment_policy.filters.${name}`, "include"]))),
     };
