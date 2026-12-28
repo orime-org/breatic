@@ -25,7 +25,7 @@ describe('formatCreditAmount', () => {
     expect(formatCreditAmount(10.368)).toBe('10.37');
     // A third decimal rounds up, as the charge does (inner#1666).
     expect(formatCreditAmount(0.001)).toBe('0.01');
-    expect(formatCreditAmount(-320.5)).toBe('-320.5');
+    expect(formatCreditAmount(-320.5)).toBe('−320.5');
   });
 
   it('分组符跟着语言开关走，不跟着浏览器', () => {
