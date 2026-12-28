@@ -4089,12 +4089,14 @@ models:
         bounds:
           - when: { equals: { creativity: 0 } }
             max: 3
+        max_result_pixels: 13750000
       video:
         description: "Source video"
         default: null
         accepts: "video"
         max_total_duration: 60
         max_bytes: 52428800
+        max_frame: [2560, 1440]
         containers: ["mp4"]
         fill: "tool"
 

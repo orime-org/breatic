@@ -17,7 +17,7 @@
  * and each marked fix to clearing its refusal.
  */
 
-import type { ParamGate } from "@breatic/shared";
+import type { ParamGate, ParamViolation } from "@breatic/shared";
 
 /**
  * The condition a gate states, in words.
@@ -34,6 +34,15 @@ export function gateWords(gate: ParamGate, quoted = true): string {
   const named = (name: string): string => (quoted ? `"${name}"` : name);
   const equals = Object.entries(gate.equals ?? {}).map(([name, value]) => `${named(name)} is ${JSON.stringify(value)}`);
   return [...(gate.flag_on !== undefined ? [`${named(gate.flag_on)} is on`] : []), ...equals].join(" and ");
+}
+
+/**
+ * A value a forced value overrides, in words the agent reads.
+ * @param v - The rule broken.
+ * @returns The sentence.
+ */
+export function forcedWords(v: Extract<ParamViolation, { rule: "forced" }>): string {
+  return `"${v.param}" cannot be ${JSON.stringify(v.given)}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)} with these settings. Leave "${v.param}" out, or change what triggers ${v.force}.`;
 }
 
 /** Every refusal the proposal check gives, each marked with where its one fix acts, or false for none. */
@@ -128,6 +137,7 @@ export const REFUSALS = {
   "param-out-of-range": false,
   "param-off-step": false,
   "param-too-short": false,
+  "param-forced": false,
   "edge-kind-not-taken": false,
   "edge-kind-not-taken-link": false,
   "edge-into-ambiguous": false,

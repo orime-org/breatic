@@ -449,10 +449,10 @@ function overlaps(a: string, b: string): boolean {
  * whole name in backquotes (`` `provider.options.alibaba.dynamic_range` ``), and a bare path is silently undefined.
  * @param expression - The formula or condition.
  * @param field - The dotted field.
- * @returns True when the field stands outside backquotes.
+ * @returns True when the field stands outside backquotes and string literals.
  */
 function readsBare(expression: string, field: string): boolean {
-  return expression.replaceAll(`\`${field}\``, "").includes(field);
+  return expression.replace(/`[^`]*`|"[^"]*"/g, "").includes(field);
 }
 
 /**

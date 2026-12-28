@@ -12,6 +12,7 @@
  */
 
 import {
+  applyForces,
   paramsForMode,
   RELAXED_MODERATION,
   type GenerationNodeType,
@@ -39,7 +40,10 @@ import { VIDEO_MODE_OPTIONS } from '@web/spaces/canvas/generate/video-mode-optio
 export interface CurrentGeneration {
   readonly mode: string;
   readonly model: string;
+  /** The settings as chosen, each coming back once nothing forces it. */
   readonly params: Record<string, unknown>;
+  /** The settings that run at another value than the chosen one, at the value the model's own rules set. */
+  readonly forced?: Record<string, unknown>;
 }
 
 const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string }[]>> = {
@@ -86,7 +90,9 @@ export function currentGeneration(
     entry.params,
     mode,
   );
-  return { mode, model: entry.name, params };
+  const running = applyForces(entry.forces ?? [], params).params;
+  const forced = Object.entries(running).filter(([key, value]) => value !== params[key]);
+  return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}) };
 }
 
 /**

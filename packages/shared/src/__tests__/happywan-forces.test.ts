@@ -32,5 +32,6 @@ describe.each([...HDR, "happywan-motion-control", "happywan-talking-avatar"])("%
 
   it("locks what it sets", () => {
     expect(applyForces(model.forces ?? [], { resolution: "4k", prime: false }).forcedBy.prime).toMatchObject({ id: "prime_4k", lock: true });
+    if (HDR.includes(name)) expect(applyForces(model.forces ?? [], { dynamic_range: "hdr" }).forcedBy.resolution).toMatchObject({ id: "hdr_4k", lock: true });
   });
 });

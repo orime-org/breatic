@@ -134,6 +134,10 @@ exports[`every refusal states its fault, its rule and its facts > output-count-n
 
 exports[`every refusal states its fault, its rule and its facts > param-box (0): is met and says what is wrong, and its one fix clears it 1`] = `""lyrics" is written in a box of its own on the panel, and nothing set here reaches it. A written text node goes into "Gen" by an edge with into: "lyrics", which landing @s into that box, and no ref. On node 1 ("Gen"), leave "lyrics" out of params."`;
 
+exports[`every refusal states its fault, its rule and its facts > param-forced (0): is met and says what is wrong 1`] = `""resolution" cannot be "480p": the forced value hdr_4k sets it to "4k" with these settings. Leave "resolution" out, or change what triggers hdr_4k."`;
+
+exports[`every refusal states its fault, its rule and its facts > param-forced (1): is met and says what is wrong 1`] = `""prime" cannot be false: the forced value prime_4k sets it to true with these settings. Leave "prime" out, or change what triggers prime_4k."`;
+
 exports[`every refusal states its fault, its rule and its facts > param-from-list (0): is met and says what is wrong, and its one fix clears it 1`] = `""voice_id" is picked from a list only voices holds, so it cannot be written here; which one to pick goes in a note. On node 0 ("Gen"), leave "voice_id" out of params."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-gated-off (0): is met and says what is wrong 1`] = `""camera" only counts while "enable_camera" is on, and this proposal leaves it off."`;

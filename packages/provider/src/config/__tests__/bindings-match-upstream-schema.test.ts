@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MediaBinding } from "@provider/config/schema.js";
+import { modelIdOf, type MediaBinding } from "@provider/config/schema.js";
 import { fieldFits, missingRequired, type Leaf, type SchemaSnapshot } from "@provider/config/upstream-schema.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
@@ -703,12 +703,13 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
       // A param an extra step serves is sent as what that step made, not as the run's value.
       if (field === undefined || binding.extra_steps?.some((step) => step.for_param === name)) continue;
       for (const value of samplesOf(name, param, binding, snapshot)) {
-        if ((await rejectedInput(rules, binding.upstream, sampleRun({ ...base, [name]: value }, SAMPLE_TEXT))) !== undefined) continue;
+        // What the value forces on the others goes with it (4K runs on Prime), and with it the endpoint the run is sent to.
+        const run = { ...resolvedParams(catalogModels.get(model)!, { ...base, [name]: value }), [name]: value };
+        if ((await rejectedInput(rules, binding.upstream, sampleRun(run, SAMPLE_TEXT))) !== undefined) continue;
         const written = at(buildBody(binding, { prompt: "", params: { [name]: value } }), field);
         if (written === undefined) continue;
-        // The run of `base` is not switched, so its own endpoint has to have the field.
-        if (snapshot.fields[field] === undefined && binding.model_id_by?.["*"] === undefined) bad.push(`${name}=${JSON.stringify(value)} -> ${field}, which ${binding.model_id} lacks`);
-        if (!fieldFits(schemaOf(name), field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)}`);
+        const endpoint = modelIdOf({ ...binding, switch_param: config.media.models[model]?.model_by?.param }, run);
+        if (!fieldFits(snapshotFor(binding.upstream, endpoint)!, field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)} on ${endpoint}`);
       }
     }
     expect(bad, bad.join("\n")).toEqual([]);

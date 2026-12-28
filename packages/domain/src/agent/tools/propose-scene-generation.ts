@@ -24,6 +24,7 @@ import { SCENE_VIEW_SLOTS, THREE_D_GENERATION_MODES, type ParamViolation, type P
 import { resolveProjectImageInputs } from "@domain/asset/project-image-inputs.js";
 import { estimateTaskCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import { resolveKeys } from "@domain/provider/provider-keys.js";
+import { forcedWords } from "@domain/agent/tools/proposal-refusals.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { planSceneGeneration, type SceneGenerationProblem } from "@domain/model-catalog/scene-generation.js";
 import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
@@ -80,7 +81,7 @@ function refused(reason: string): ProposalRefused {
 function violationWords(v: ParamViolation): string {
   switch (v.rule) {
     case "forced":
-      return `"${v.param}" cannot be ${JSON.stringify(v.given)}: the forced value ${v.force} sets it to ${JSON.stringify(v.value)} with these settings. Leave "${v.param}" out, or change what triggers ${v.force}.`;
+      return forcedWords(v);
     case "values":
       return `"${v.param}" takes one of ${v.values.map((value) => JSON.stringify(value)).join(", ")}, not ${JSON.stringify(v.value)}.`;
     case "integer":

@@ -446,9 +446,10 @@ export function containersLabelOf(declared: { containers?: readonly string[] } |
 
 /**
  * Whether a factor keeps the result within the model's pixel cap (inner#2441): the source's pixels times the
- * factor squared.
+ * factor squared. It holds listed factors alone: past a range's cap the model enlarges by less.
  * @param declared - The factor param's declaration.
  * @param declared.max_result_pixels - The largest result in pixels.
+ * @param declared.values - The factors it lists.
  * @param factor - The factor.
  * @param size - The source's size; unknown is left to the model.
  * @param size.width - Its width in pixels.
@@ -457,21 +458,42 @@ export function containersLabelOf(declared: { containers?: readonly string[] } |
  * @throws {never} Never.
  */
 export function resultWithinCap(
-  declared: { max_result_pixels?: number } | undefined,
+  declared: { max_result_pixels?: number; values?: readonly unknown[] } | undefined,
   factor: unknown,
   size: { width?: number | null | undefined; height?: number | null | undefined },
 ): boolean {
   const cap = declared?.max_result_pixels;
-  if (cap === undefined || typeof factor !== "number" || size.width == null || size.height == null) return true;
+  if (cap === undefined || declared?.values === undefined || typeof factor !== "number" || size.width == null || size.height == null) return true;
   return size.width * size.height * factor * factor <= cap;
 }
 
 /**
- * A length ceiling as the user is told it: whole minutes, or seconds under a minute (inner#2441).
+ * Whether a source's frame is one the model takes (inner#2496): at most the pixels of the largest one it declares,
+ * whichever way it is turned.
+ * @param declared - The source param's declaration.
+ * @param declared.max_frame - The largest frame's width and height.
+ * @param size - The source's size; unknown is left to the model.
+ * @param size.width - Its width in pixels.
+ * @param size.height - Its height in pixels.
+ * @returns False only when the size is known and has more pixels.
+ * @throws {never} Never.
+ */
+export function sourceFrameAllowed(
+  declared: { max_frame?: readonly [number, number] } | undefined,
+  size: { width?: number | null | undefined; height?: number | null | undefined },
+): boolean {
+  const largest = declared?.max_frame;
+  if (largest === undefined || size.width == null || size.height == null) return true;
+  return size.width * size.height <= largest[0] * largest[1];
+}
+
+/**
+ * A length ceiling as the user is told it: whole minutes, or seconds under two minutes (inner#2441), so one minute
+ * reads "60 seconds", as the way it belongs to is labelled.
  * @param seconds - The ceiling in seconds.
  * @returns The amount and its unit, for the `sourceTooLong` messages.
  * @throws {never} Never.
  */
 export function lengthLimitOf(seconds: number): { amount: number; unit: "seconds" | "minutes" } {
-  return seconds < 60 ? { amount: seconds, unit: "seconds" } : { amount: Math.round(seconds / 60), unit: "minutes" };
+  return seconds < 120 ? { amount: seconds, unit: "seconds" } : { amount: Math.round(seconds / 60), unit: "minutes" };
 }

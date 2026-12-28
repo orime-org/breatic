@@ -189,4 +189,29 @@ describe('what a node would run right now', () => {
     expect(now?.params.duration).toBe(5);
     expect(Object.hasOwn(now?.params ?? {}, RELAXED_MODERATION)).toBe(false);
   });
+
+  it('says beside what the user chose the values the model forces over it, which is what runs (inner#2496)', () => {
+    const forcing: ModelEntry = {
+      ...video('forcing', ['t2v'], {
+        resolution: { description: '', default: '720p', values: ['480p', '720p', '4k'], fill: 'panel' },
+        prime: { description: '', default: false, values: [true, false], fill: 'panel' },
+        dynamic_range: { description: '', default: 'sdr', values: ['sdr', 'hdr'], fill: 'panel' },
+      }),
+      forces: [
+        { id: 'hdr_4k', when: { equals: { dynamic_range: 'hdr' } }, set: { resolution: '4k' }, lock: true },
+        { id: 'prime_4k', when: { equals: { resolution: '4k' } }, set: { prime: true }, lock: true },
+      ],
+    };
+    const now = (chosen: Record<string, unknown>): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'forcing', paramsByModel: { forcing: chosen } },
+      { ...catalog, video: [forcing] },
+      noVoice,
+    );
+    const hdr = now({ dynamic_range: 'hdr', resolution: '480p' });
+    expect(hdr?.params).toMatchObject({ dynamic_range: 'hdr', resolution: '480p', prime: false });
+    expect(hdr?.forced).toEqual({ resolution: '4k', prime: true });
+    expect(now({ resolution: '4k', prime: true })).not.toHaveProperty('forced');
+    expect(now({})).not.toHaveProperty('forced');
+  });
 });

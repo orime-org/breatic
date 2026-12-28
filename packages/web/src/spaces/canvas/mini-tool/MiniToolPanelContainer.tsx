@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
 
-import { boundsOf, getLocale } from '@breatic/shared';
+import { getLocale } from '@breatic/shared';
 import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 
 import {
@@ -60,6 +60,7 @@ import {
   sharedCapOf,
   sizeTierChoices,
   slotLengthCap,
+  rangeOf,
   sourceLimitOf,
   type MiniToolSourceInfo,
 } from '@web/spaces/canvas/mini-tool/mini-tool-view';
@@ -387,7 +388,8 @@ function OpenMiniToolPanel({
     const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
       if (control.kind === 'range') {
         const param = own.get(control.name);
-        const { min = control.min, max = control.max } = boundsOf(entry.params[control.name] ?? {}, params);
+        const declared = entry.params[control.name];
+        const { min = control.min, max = control.max } = declared === undefined ? {} : rangeOf(declared, params, source);
         return { ...control, min, max: (param === undefined ? undefined : sharedCapOf(param, max, slots)) ?? max };
       }
       const held = control.kind === 'choice' ? blocked[control.name] : undefined;
@@ -550,6 +552,11 @@ function OpenMiniToolPanel({
     }
     if (refusal === 'sourceFormat') {
       toast.warning(t('canvas.miniTool.panel.sourceFormat', { formats: containersLabelOf(entry?.params[spec.sourceParam]) }));
+      return;
+    }
+    if (refusal === 'sourceFrameTooLarge') {
+      const [width, height] = entry?.params[spec.sourceParam]?.max_frame ?? [0, 0];
+      toast.warning(t('canvas.miniTool.panel.sourceFrameTooLarge', { width, height }));
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {

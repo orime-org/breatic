@@ -980,6 +980,13 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     meets: group([gen("audio", "tts", TTS, { prompt: [{ text: "Hello." }], params: { speed: 0.52 } })]),
     states: ['"speed" moves in steps of 0.05 from 0.5'],
   }],
+  "param-forced": [{
+    meets: group([gen("video", "t2v", "happywan-text-to-video", { params: { dynamic_range: "hdr", resolution: "480p" } })]),
+    states: ['"resolution" cannot be "480p": the forced value hdr_4k sets it to "4k" with these settings.'],
+  }, {
+    meets: group([gen("video", "t2v", "happywan-text-to-video", { params: { resolution: "4k", prime: false } })]),
+    states: ['"prime" cannot be false: the forced value prime_4k sets it to true with these settings.'],
+  }],
   "edge-kind-not-taken": [{
     meets: group([HELD_PIC, DRAW, { ...gen("image", "i2i", EDIT), name: "Edit" }], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
     states: [`"${T2I}" takes no image node, so the edge from "Pic" goes nowhere in it.`, '"Pic" goes into "Edit" by an edge with into: "pool" and a ref @\'ing it, or through fills "style_images" on "Edit", with no edge and no ref.'],

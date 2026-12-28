@@ -141,8 +141,8 @@ const CREATIVE = {
   name: "flux-3-video-upscale",
   takes_prompt: true,
   params: {
-    video: { fill: "tool", accepts: "video", max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"] },
-    upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 5, bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }] },
+    video: { fill: "tool", accepts: "video", max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"], max_frame: [2560, 1440] },
+    upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 5, bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     creativity: { fill: "tool", values: [0, 1], default: 1 },
   },
 };
@@ -583,8 +583,21 @@ describe("POST /mini-tools", () => {
     });
     expect(res.status).toBe(400);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
-    expect(message).toBe(t("server.mini_tool.sourceTooLong", { amount: 20, unit: "seconds", kind: "video" }));
+    expect(message).toBe(t("server.mini_tool.sourceTooLong", { amount: 60, unit: "seconds", kind: "video" }));
     expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a creative run on a clip the ledger measured past 2560 by 1440, and takes one at it (inner#2496)", async () => {
+    const stored = (width: number, height: number) => ({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 12, width, height, mimeType: "video/mp4" }) as never;
+    const body = { tool: "video.upscale", node_ids: [NODE_A], source: { url: OURS, duration: 12 }, params: { method: "creative" } };
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(3840, 2160));
+    const refused = await post(body);
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFrameTooLarge", { width: 2560, height: 1440 }));
+    expect(mocks.taskService.create).not.toHaveBeenCalled();
+    // Twice as large is past the model's output cap here, which it meets by enlarging less.
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(2560, 1440));
+    expect((await post(body)).status).toBe(201);
   });
 
   it("refuses a creative run on a clip the ledger files as something other than MP4", async () => {

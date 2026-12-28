@@ -26,6 +26,7 @@ import {
   resultWithinCap,
   sizeTierOptions,
   sourceContainerAllowed,
+  sourceFrameAllowed,
   tieredParamKeys,
   type MiniToolModelParam,
   type MiniToolSlot,
@@ -98,6 +99,7 @@ export type MiniToolRefusal =
   | 'sourceTooLong'
   | 'sourceTooLarge'
   | 'sourceFormat'
+  | 'sourceFrameTooLarge'
   | 'noUsableFactor'
   | 'drawingEmpty'
   | 'adjustNeutral'
@@ -211,11 +213,28 @@ export function resolvedParams(
   // A number whose range another setting decides is sent within it, as its slider shows it (inner#2496).
   for (const [key, value] of Object.entries(out)) {
     const declared = entry?.params[key];
-    if (typeof value !== 'number' || declared?.bounds === undefined) continue;
-    const { min = value, max = value } = boundsOf(declared, out);
+    if (typeof value !== 'number' || (declared?.bounds === undefined && declared?.max_result_pixels === undefined)) continue;
+    const { min = value, max = value } = rangeOf(declared, out, source);
     out[key] = Math.min(Math.max(value, min), max);
   }
   return { ...out, ...way };
+}
+
+/**
+ * The range a number param slides over on this source: its own under the other settings, ending at the last step whose
+ * result is within the model's pixel cap, past which the model enlarges by less than was picked (inner#2496).
+ * @param declared - The param's catalog declaration.
+ * @param params - The run's params.
+ * @param source - The source as the panel knows it.
+ * @returns The range; an end the catalog does not give is left out.
+ */
+export function rangeOf(declared: ParamDescriptor, params: Readonly<Record<string, unknown>>, source: MiniToolSourceInfo): { min?: number; max?: number } {
+  const range = boundsOf(declared, params);
+  const { max_result_pixels: cap, step } = declared;
+  const { min, max } = range;
+  if (cap === undefined || step === undefined || min === undefined || max === undefined || source.width === undefined || source.height === undefined) return range;
+  const most = Math.sqrt(cap / (source.width * source.height));
+  return { min, max: Math.min(max, min + Math.max(0, Math.floor((most - min) / step)) * step) };
 }
 
 /** The draft slots, by slot key. */
@@ -425,6 +444,7 @@ export function miniToolRefusal(input: {
   const limit = sourceLimitOf(spec, entry, source);
   if (limit !== null) return limit.kind === 'duration' ? 'sourceTooLong' : 'sourceTooLarge';
   if (isModelTool(spec) && !sourceContainerAllowed(entry?.params[spec.sourceParam], source.mimeType)) return 'sourceFormat';
+  if (isModelTool(spec) && !sourceFrameAllowed(entry?.params[spec.sourceParam], source)) return 'sourceFrameTooLarge';
   // A factor is held to the model's pixel cap on the source; only a source no factor fits is refused (inner#2441).
   if (isModelTool(spec) && paramsOf(spec, params).some(({ key }) => !resultWithinCap(entry?.params[key], fittingValue(entry?.params[key], params[key] ?? entry?.params[key]?.default, source), source))) {
     return 'noUsableFactor';

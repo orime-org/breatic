@@ -115,6 +115,15 @@ describe("reseller bindings load", () => {
     expect(loadProblems([bind("reseller", 2, { params: { speed: { field: "voice_setting.speed" } }, pricing: { ...pricing, formula: quoted } })])).toEqual([]);
   });
 
+  it("reads a dotted field by its whole name: quoted beside another's name it is no bare path, bare beside its own quoted one it is", () => {
+    const params = { speed: { field: "voice_setting.speed" }, ratio: { field: "voice_setting.speed_ratio" } };
+    const longer = '{"total_price": base_price * `voice_setting.speed_ratio`}';
+    expect(loadProblems([bind("reseller", 2, { params, pricing: { ...pricing, formula: longer } })])).toEqual([]);
+    const mixed = '{"total_price": `voice_setting.speed` * voice_setting.speed}';
+    expect(loadProblems([bind("reseller", 2, { params, pricing: { ...pricing, formula: mixed } })])).toEqual([expect.stringMatching(/voice_setting\.speed/)]);
+    expect(loadProblems([bind("reseller", 2, { params, rejects: [{ when: "`voice_setting.speed_ratio` > 2", reason: "r" }] })])).toEqual([]);
+  });
+
   it("refuses an unknown as and a drops entry of the wrong shape", () => {
     expect(loadProblems([bind("reseller", 2, { params: { d: { field: "d", as: "boolean" } } })])).toHaveLength(1);
     expect(loadProblems([bind("reseller", 2, { drops: { seed: { all_values: "" } } })])).toHaveLength(1);

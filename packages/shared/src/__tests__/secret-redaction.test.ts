@@ -215,7 +215,7 @@ describe("redactText", () => {
     expect(redactText("bad key shared_value_registered_twice_01")).toBe("bad key shared_value_registered_twice_01");
   });
 
-  it("costs about the same per line with ten or ten thousand values registered, and still finds them glued to other text", () => {
+  it("costs about the same per line with ten or fifty thousand values registered, and still finds them glued to other text", () => {
     const line = JSON.stringify({ level: 50, userId: crypto.randomUUID(), path: "/api/v1/projects", msg: "request_failed", err: { message: "x".repeat(300) } });
     // The fastest of several batches, so a busy machine's pauses do not count.
     const perLine = (): number => {
@@ -228,11 +228,11 @@ describe("redactText", () => {
       }
       return fastest;
     };
-    const tokens = Array.from({ length: 10_000 }, () => crypto.randomUUID());
+    const tokens = Array.from({ length: 50_000 }, () => crypto.randomUUID());
     for (const token of tokens.slice(0, 10)) registerSecret(token);
     const withTen = perLine();
     for (const token of tokens.slice(10)) registerSecret(token);
-    // Unchanged cost measures 1x and a scan of every value 20x; the limit sits between, clear of a busy machine.
+    // Measured on an idle machine: 0.8x to 1x as it is, 53x to 65x with a scan of every value.
     expect(perLine()).toBeLessThan(withTen * 10);
     expect(redactText(`next=%2Fx%3Ftoken%3D${tokens[42]!}&y=1`)).not.toContain(tokens[42]!);
   });

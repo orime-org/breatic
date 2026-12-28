@@ -4,10 +4,10 @@
 /**
  * Whether the values a proposal sets on a generation are ones the panel offers.
  */
-import { extractPromptText, PANEL_EDITOR_PARAM, type ProposalNode } from "@breatic/shared";
+import { checkParamCombination, extractPromptText, PANEL_EDITOR_PARAM, type ProposalNode } from "@breatic/shared";
 
 import type { ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
-import { fixOn, gateWords, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
+import { fixOn, forcedWords, gateWords, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
 import { boxReason, slotSentence, spaced } from "@domain/agent/tools/proposal-routing.js";
 import { gateHoldsOn, type ModelInfo, type ParamInfo } from "@domain/model-catalog/mode-catalog.js";
 import { onStep } from "@domain/model-catalog/param-declaration.js";
@@ -128,6 +128,10 @@ export function checkParams(chosen: ModelInfo, node: ProposalNode, at: NodeLabel
     }
     const offStep = offStepReason(key, value, info);
     if (offStep !== null) return refuse("param-off-step", offStep);
+  }
+  // A value the node keeps from before stands: it comes back once nothing forces it. One sent now would never run (inner#2496).
+  for (const violation of checkParamCombination({ params: chosen.params, forces: chosen.forces }, node.params ?? {})) {
+    if (violation.rule === "forced" && (sent === undefined || sent.has(violation.param))) return refuse("param-forced", forcedWords(violation));
   }
   return { ok: true };
 }

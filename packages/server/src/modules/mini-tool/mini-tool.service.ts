@@ -39,6 +39,7 @@ import {
   resultWithinCap,
   containersLabelOf,
   sourceContainerAllowed,
+  sourceFrameAllowed,
   toolParamKeys,
   variantKeyOf,
   type ContainerOp,
@@ -121,8 +122,8 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
 }
 
 /**
- * Refuse a source the pinned model takes no longer, larger or in another
- * container than (inner#1305, inner#2441), or that a factor would enlarge past
+ * Refuse a source the pinned model takes no longer, larger, of a larger frame
+ * or in another container than (inner#1305, inner#2441, inner#2496), or that a factor would enlarge past
  * the model's pixel cap, measured by what the ledger recorded of the stored
  * file rather than what the request claims. A file the ledger has not measured
  * goes through, and the model answers for it.
@@ -137,7 +138,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   const maxSeconds = declared?.max_total_duration;
   const maxBytes = declared?.max_bytes;
   const capped = Object.entries(entry.params ?? {}).filter(([, param]) => param.max_result_pixels !== undefined);
-  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && capped.length === 0) return;
+  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && declared?.max_frame === undefined && capped.length === 0) return;
   const key = (await getStorageAdapter()).keyFromUrl(body.source.url);
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
@@ -149,6 +150,10 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   }
   if (!sourceContainerAllowed(declared, measured.mimeType)) {
     throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
+  }
+  if (declared?.max_frame !== undefined && !sourceFrameAllowed(declared, measured)) {
+    const [width, height] = declared.max_frame;
+    throw new AppError(400, t("server.mini_tool.sourceFrameTooLarge", { width, height }));
   }
   for (const [name, param] of capped) {
     if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
