@@ -164,6 +164,26 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     expect(readFileSync(join(home, "said"), "utf8")).toBe("checked\n");
   });
 
+  it("runs hooks that find what they need from where they really lie, as npm's do", () => {
+    write({
+      "dot/hooks/node_modules/tool/cli.js": "#!/usr/bin/env node\nrequire('./lib.js');\n",
+      "dot/hooks/node_modules/tool/lib.js": "require('fs').writeFileSync('../said', 'checked');\n",
+      "dot/hooks/node_modules/.bin/.keep": "",
+      "dot/hooks/pre-commit": "#!/bin/sh\n\"$(dirname \"$0\")/node_modules/.bin/tool\"\n",
+      ".gitconfig": "[core]\n hooksPath = ~/dot/hooks\n[user]\n name = A\n email = a@x.test\n",
+    });
+    for (const file of ["node_modules/tool/cli.js", "pre-commit"]) chmodSync(join(home, "dot/hooks", file), 0o755);
+    symlinkSync("../tool/cli.js", join(home, "dot/hooks/node_modules/.bin/tool"));
+    // One by its full path stays in the copy as well.
+    symlinkSync(join(home, "dot/hooks/node_modules"), join(home, "dot/hooks/packages"));
+    const { main } = copyGitSettings(copy, home);
+    const hooks = git(["config", "core.hooksPath"], main).trim();
+    expect(under(realpathSync(join(hooks, "packages/.bin/tool")), copy)).toBe(true);
+    git(["init", "-q"], main);
+    git(["commit", "-q", "--allow-empty", "-m", "one"], main);
+    expect(readFileSync(join(home, "said"), "utf8")).toBe("checked");
+  });
+
   it("gives a new repository what the user's do, hooks that lie elsewhere too", () => {
     write({ "dot/hooks/pre-commit": "", ".gitconfig": "[init]\n templateDir = ~/template\n" });
     mkdirSync(join(home, "template"));
@@ -220,9 +240,9 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     chmodSync(join(bin, "xcode-select"), 0o755);
     vi.stubEnv("PATH", `${bin}:/usr/bin:/bin`);
     writeFileSync(join(bin, "says"), "2");
-    expect(gitSettingsFor(copy, home, "darwin")).toEqual({ needs: [], env: {} });
+    expect(gitSettingsFor(copy, undefined, home, "darwin")).toEqual({ needs: [], env: {} });
     writeFileSync(join(bin, "says"), "0");
-    expect(gitSettingsFor(copy, home, "darwin").env).toHaveProperty("GIT_CONFIG_GLOBAL");
+    expect(gitSettingsFor(copy, undefined, home, "darwin").env).toHaveProperty("GIT_CONFIG_GLOBAL");
   });
 
   it("leaves a hooks folder that is counted from the repository, and one that holds the home folder", () => {
@@ -245,7 +265,7 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
   it("opens the files it is a copy of too, for tools that read those alone; never the passwords beside them", () => {
     write({ ".gitconfig": "[include]\n path = more\n", more: "[user]\n name = A\n", ".config/git/ignore": "*.tmp\n", ".config/git/credentials": "https://a:secret@x.test\n", other: "" });
     symlinkSync("../../other", join(home, ".config/git/attributes"));
-    const { needs } = gitSettingsFor(copy, home);
+    const { needs } = gitSettingsFor(copy, undefined, home);
     // A link cannot be opened.
     expect(needs).toEqual([join(copy, "git"), ...[".config/git/ignore", ".gitconfig", "more"].map((file) => join(home, file))]);
   });

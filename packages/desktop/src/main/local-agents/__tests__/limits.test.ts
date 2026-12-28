@@ -51,7 +51,7 @@ const readable = (paths: Record<string, unknown>): string[] => Object.keys(paths
  * @param given - What it is given for the run.
  * @returns The paths.
  */
-const claudeReads = (of: string, project = join(of, "app/film"), given: string[] = []): string[] => (JSON.parse(claudeLimits(project, given, "darwin", of)) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.filter((path) => under(path, of)).map((path) => relative(of, path));
+const claudeReads = (of: string, project = join(of, "app/film"), given: string[] = []): string[] => (claudeLimits(project, given, "darwin", of) as { sandbox: { filesystem: { allowRead: string[] } } }).sandbox.filesystem.allowRead.filter((path) => under(path, of)).map((path) => relative(of, path));
 
 describe.skipIf(process.platform === "win32")("what the commands of Codex can touch", () => {
   it("is the Project's folder, temporary files and the system, and nothing of the user's that is not named", () => {
@@ -207,7 +207,7 @@ describe("Codex", () => {
 });
 
 describe("Claude Code", () => {
-  const limits = (platform: NodeJS.Platform) => JSON.parse(claudeLimits(tmpdir(), [], platform)) as Record<string, Record<string, unknown>>;
+  const limits = (platform: NodeJS.Platform) => claudeLimits(tmpdir(), [], platform) as Record<string, Record<string, unknown>>;
 
   it("keeps its file tools to the folder on every system, and asks nobody about commands or the web", () => {
     for (const platform of ["darwin", "linux", "win32"] as const) {

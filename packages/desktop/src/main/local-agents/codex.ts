@@ -8,10 +8,11 @@
 
 import { spawn } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
-import { gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
+import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, rpc, stopper } from "@desktop/main/local-agents/process.js";
 
@@ -39,6 +40,7 @@ interface Item {
 
 /** What the user says its commands see of the environment, as far as it is read here. */
 interface EnvironmentPolicy {
+  set?: Record<string, string> | null;
   include_only?: string[] | null;
   filters?: Record<string, string> | null;
 }
@@ -160,8 +162,11 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
     // The user may have its commands see only some of the environment, in either of two ways. Codex takes an empty list for all of it.
     const policy = await io.request("config/read", { cwd }).then((read) => (read["config"] as { shell_environment_policy?: EnvironmentPolicy | null }).shell_environment_policy ?? {}).catch((): EnvironmentPolicy => ({}));
     const ours = Object.keys(git.env);
+    // Git settings the user names here come before those of the environment. The copy lies in a folder its limits open already.
+    const named = policy.set?.["GIT_CONFIG_GLOBAL"];
+    const seen = git.env["GIT_CONFIG_GLOBAL"] && named !== undefined ? { GIT_CONFIG_GLOBAL: copyGitSettings(mkdtempSync(join(dirname(git.env["GIT_CONFIG_GLOBAL"]), "named-")), homedir(), named).main } : git.env;
     const config = {
-      ...Object.fromEntries(Object.entries(git.env).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
+      ...Object.fromEntries(Object.entries(seen).map(([name, value]) => [`shell_environment_policy.set.${name}`, value])),
       ...(policy.include_only?.length && { "shell_environment_policy.include_only": [...policy.include_only, ...ours] }),
       ...(Object.values(policy.filters ?? {}).includes("include") && Object.fromEntries(ours.map((name) => [`shell_environment_policy.filters.${name}`, "include"]))),
     };

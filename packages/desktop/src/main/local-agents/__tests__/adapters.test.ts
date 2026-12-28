@@ -96,7 +96,7 @@ async function ran(...args: Parameters<typeof begin>): Promise<Ran> {
  * What the fake program was started with and told.
  * @returns The entries.
  */
-const log = (): Array<{ args?: string[]; cwd?: string; env?: Record<string, string>; instructions?: string; argv0?: string; told?: string; method?: string; params?: Record<string, unknown> }> =>
+const log = (): Array<{ args?: string[]; cwd?: string; env?: Record<string, string>; instructions?: string; argv0?: string; called?: string; told?: string; method?: string; params?: Record<string, unknown> }> =>
   readFileSync(join(base, "log"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as object);
 
 /**
@@ -335,6 +335,33 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
       await vi.waitFor(() => expect(existsSync(dirname(copy))).toBe(false));
       rmSync(join(base, "log"));
     }
+  });
+});
+
+describe.skipIf(process.platform === "win32")("Claude Code and Codex, whose user names git settings to the program alone", () => {
+  beforeEach(() => writeFileSync(join(base, "theirs"), "[user]\n name = theirs\n"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("have Codex's commands see a copy of those, in what they can read", async () => {
+    await ran("codex", "names");
+    const { called, params } = log().find((one) => one.method === "thread/start")!;
+    expect(under((params as { config: Record<string, string> }).config["shell_environment_policy.set.GIT_CONFIG_GLOBAL"]!, dirname(log()[0]!.env!["GIT_CONFIG_GLOBAL"]!))).toBe(true);
+    expect(called).toBe("theirs");
+  });
+
+  it.each(["user/settings.json", "film/.claude/settings.json", "film/.claude/settings.local.json"])("have Claude Code see a copy of those over its own %s", async (file) => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(base, "user"));
+    for (const [at, name] of [["user/settings.json", "other"], [file, "theirs"]] as const) {
+      mkdirSync(dirname(join(base, at)), { recursive: true });
+      writeFileSync(join(base, at), JSON.stringify({ env: { GIT_CONFIG_GLOBAL: join(base, name) } }));
+    }
+    await ran("claude", "claude");
+    const { args, called } = log()[0]!;
+    const settings = JSON.parse(args![args!.indexOf("--settings") + 1]!) as { env: Record<string, string>; sandbox: { filesystem: { allowRead: string[] } } };
+    expect(called).toBe("theirs");
+    expect(settings.sandbox.filesystem.allowRead).toEqual(expect.arrayContaining([dirname(settings.env["GIT_CONFIG_GLOBAL"]!), join(base, "theirs")]));
+    // What it sets of its own it reads over the environment, so ours is said there as well.
+    expect(settings.env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"]).toBe("1");
   });
 });
 

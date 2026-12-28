@@ -144,9 +144,9 @@ export function codexLimits(profile: string, project: string, runs: readonly str
  * @param given - What it is given for the run.
  * @param platform - The system.
  * @param home - The user's home folder.
- * @returns The settings, as JSON.
+ * @returns The settings.
  */
-export function claudeLimits(project: string, given: readonly string[] = [], platform: NodeJS.Platform = process.platform, home = homedir()): string {
+export function claudeLimits(project: string, given: readonly string[] = [], platform: NodeJS.Platform = process.platform, home = homedir()): object {
   const sandbox = {
     enabled: true,
     autoAllowBashIfSandboxed: true,
@@ -158,8 +158,8 @@ export function claudeLimits(project: string, given: readonly string[] = [], pla
     network: { allowedDomains: ["*"] },
     filesystem: { allowRead: openPlaces(project, home, [], given), allowWrite: [tmpdir()] },
   };
-  return JSON.stringify({
+  return {
     permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true, allow: ["Bash", "PowerShell", "WebSearch", "WebFetch"] },
     ...(platform === "win32" ? {} : { sandbox }),
-  });
+  };
 }

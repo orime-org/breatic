@@ -8,7 +8,8 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
@@ -84,6 +85,26 @@ function detailOf(cwd: string, name: string, input: Record<string, unknown>): st
 }
 
 /**
+ * The file the user's settings of Claude Code name as those of git. What they
+ * set it reads over the environment it is started with.
+ * @param cwd - The Project's folder.
+ * @param vars - The environment it is started with.
+ * @returns The file; undefined when they name none.
+ */
+function gitSettingsNamed(cwd: string, vars: NodeJS.ProcessEnv): string | undefined {
+  const project = join(cwd, ".claude");
+  // In the order it goes by; the last one that names a file is the one.
+  return [join(vars["CLAUDE_CONFIG_DIR"] || join(homedir(), ".claude"), "settings.json"), join(project, "settings.json"), join(project, "settings.local.json")].map((file) => {
+    try {
+      const said = (JSON.parse(readFileSync(file, "utf8")) as { env?: Record<string, unknown> } | null)?.env?.["GIT_CONFIG_GLOBAL"];
+      return typeof said === "string" ? said : undefined;
+    } catch {
+      return undefined;
+    }
+  }).findLast((said) => said !== undefined);
+}
+
+/**
  * Run a turn with Claude Code.
  * @param turn - The turn.
  * @param on - Hears of it.
@@ -94,7 +115,9 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
   const own = mkdtempSync(join(turn.temp, "agent-"));
   const instructions = join(own, "instructions.md");
   writeFileSync(instructions, turn.instructions, { mode: 0o600 });
-  const git = gitSettingsFor(own);
+  const theirs = { ...env(), ...turn.launch.env };
+  const git = gitSettingsFor(own, gitSettingsNamed(turn.cwd, theirs));
+  const ours = { ...git.env, ...SETTINGS };
   const args = [
     ...turn.launch.args,
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--replay-user-messages", "--verbose", "--include-partial-messages",
@@ -103,10 +126,10 @@ export function runClaude(turn: Turn, on: TurnListener): Going {
     "--allowedTools", `mcp__${turn.name}`,
     "--disallowedTools", LATER,
     "--append-system-prompt-file", instructions,
-    "--settings", claudeLimits(turn.cwd, git.needs),
+    "--settings", JSON.stringify({ ...claudeLimits(turn.cwd, git.needs), env: ours }),
     ...(turn.session ? ["--resume", turn.session] : []),
   ];
-  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...env(), ...turn.launch.env, ...git.env, ...SETTINGS }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
+  const child = spawn(turn.launch.command, args, { cwd: turn.cwd, env: { ...theirs, ...ours }, stdio: ["pipe", "pipe", "pipe"], ...GROUP });
   child.stdin.on("error", () => undefined);
   child.on("close", () => rmSync(own, { recursive: true, force: true }));
   const stop = stopper(child);

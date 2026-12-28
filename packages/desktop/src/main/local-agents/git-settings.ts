@@ -11,9 +11,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { under } from "@desktop/main/local-agents/limits.js";
 import { env } from "@desktop/main/local-agents/process.js";
 
@@ -57,20 +57,26 @@ function written(setting: Setting): string {
 }
 
 /**
- * Copy a folder, with what its links lead to: hooks are often links to those
- * of a tool. A link that leads back to a folder it lies in is left.
+ * Copy a folder. A link in it to something else in it stays one: a program
+ * finds what it needs from where it really lies, as npm's do. Any other is
+ * copied as what it leads to: hooks are often links to those of a tool. One
+ * that leads back to a folder it lies in is left.
  * @param from - The folder.
  * @param to - Where to.
  * @param around - The real paths of the folders it lies in, and of one it may not hold.
+ * @param top - The folder the links stay links in, by its real path, and its copy.
  */
-function copyFolder(from: string, to: string, around: readonly string[]): void {
+function copyFolder(from: string, to: string, around: readonly string[], top = { from: realpathSync(from), to }): void {
   const within = [...around, realpathSync(from)];
   mkdirSync(to);
   for (const name of readdirSync(from)) {
     const [here, there] = [join(from, name), join(to, name)];
     const is = statSync(here, { throwIfNoEntry: false });
-    if (is?.isFile()) copyFileSync(here, there);
-    else if (is?.isDirectory() && !within.some((dir) => under(dir, realpathSync(here)))) copyFolder(here, there, within);
+    if (!is) continue;
+    const [real, linked] = [realpathSync(here), lstatSync(here).isSymbolicLink()];
+    if (linked && under(real, top.from)) symlinkSync(relative(to, join(top.to, relative(top.from, real))), there);
+    else if (is.isFile()) copyFileSync(here, there);
+    else if (is.isDirectory() && !within.some((dir) => under(dir, real))) copyFolder(here, there, within, linked ? undefined : top);
   }
 }
 
@@ -78,9 +84,10 @@ function copyFolder(from: string, to: string, around: readonly string[]): void {
  * Copy the user's git settings with every file and folder they name.
  * @param dir - The folder to write them to, empty and named by its real path.
  * @param home - The user's home folder.
+ * @param named - The file the environment names as the user's settings; none when it names none.
  * @returns The file git is to read as the user's settings, and all it is a copy of.
  */
-export function copyGitSettings(dir: string, home = homedir()): { main: string; of: string[] } {
+export function copyGitSettings(dir: string, home = homedir(), named = env()["GIT_CONFIG_GLOBAL"]): { main: string; of: string[] } {
   const vars = env();
   const copies = new Map<string, string>();
 
@@ -157,7 +164,6 @@ export function copyGitSettings(dir: string, home = homedir()): { main: string; 
   };
 
   const usual = join(vars["XDG_CONFIG_HOME"] || join(home, ".config"), "git");
-  const named = vars["GIT_CONFIG_GLOBAL"];
   const main = join(dir, "config");
   writeFileSync(main, [
     // What git takes when the user's settings say nothing of these.
@@ -191,15 +197,16 @@ function gitRuns(platform: NodeJS.Platform): boolean {
  * Give a run a copy of the user's git settings. Windows holds the programs to
  * no folder, so they read the user's own there.
  * @param own - The run's folder for its own files.
+ * @param named - The file the user's settings of the program name as those of git; none when they name none.
  * @param home - The user's home folder.
  * @param platform - The system.
  * @returns What the program has to be able to read, and what its environment says.
  */
-export function gitSettingsFor(own: string, home = homedir(), platform: NodeJS.Platform = process.platform): { needs: string[]; env: NodeJS.ProcessEnv } {
+export function gitSettingsFor(own: string, named?: string, home = homedir(), platform: NodeJS.Platform = process.platform): { needs: string[]; env: NodeJS.ProcessEnv } {
   if (platform === "win32" || !gitRuns(platform)) return { needs: [], env: {} };
   const dir = join(realpathSync(own), "git");
   mkdirSync(dir);
-  const { main, of } = copyGitSettings(dir, home);
+  const { main, of } = copyGitSettings(dir, home, named);
   // Codex can open no link, only what it leads to.
   return { needs: [dir, ...of.filter((file) => lstatSync(file).isFile())], env: { GIT_CONFIG_GLOBAL: main } };
 }

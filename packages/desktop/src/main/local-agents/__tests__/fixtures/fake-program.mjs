@@ -9,15 +9,24 @@
  */
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 const [, , kind, script, ...args] = process.argv;
 const log = (entry) => process.env.FAKE_LOG && appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(entry)}\n`);
 const say = (message) => process.stdout.write(`${typeof message === "string" ? message : JSON.stringify(message)}\n`);
 const recorded = (name) => readFileSync(new URL(`./${name}.jsonl`, import.meta.url), "utf8").trim().split("\n");
+/** What git says the user is called in the settings it reads; they are gone with the run. */
+const called = (settings) => {
+  try {
+    return execFileSync("git", ["config", "--file", settings, "--includes", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+};
 const file = args[args.indexOf("--append-system-prompt-file") + 1];
-log({ args, argv0: process.argv0, cwd: process.cwd(), env: process.env, ...(kind === "claude" ? { instructions: readFileSync(file, "utf8") } : {}) });
+log({ args, argv0: process.argv0, cwd: process.cwd(), env: process.env, ...(kind === "claude" ? { instructions: readFileSync(file, "utf8"), called: called(JSON.parse(args[args.indexOf("--settings") + 1]).env?.GIT_CONFIG_GLOBAL ?? "") } : {}) });
 if (script === "dies") {
   // It falls over while something it started still holds its output.
   spawn("sleep", ["20"], { stdio: ["ignore", "inherit", "inherit"] }).unref();
@@ -71,9 +80,9 @@ if (kind === "codex") {
   };
   told.on("line", (line) => {
     const { id, method, params } = JSON.parse(line);
-    log({ method, params });
+    log({ method, params, ...(params?.config ? { called: called(params.config["shell_environment_policy.set.GIT_CONFIG_GLOBAL"] ?? "") } : {}) });
     if (method === "initialize") say({ id, result: {} });
-    if (method === "config/read") say(script === "stale" ? { id, error: { code: -32601, message: "unknown method" } } : { id, result: { config: { shell_environment_policy: { picky: { include_only: ["PATH"] }, "picks-all": { include_only: [] }, filters: { filters: { PATH: "include", HOME: "exclude" } }, "filters-out": { filters: { HOME: "exclude" } } }[script] ?? null } } });
+    if (method === "config/read") say(script === "stale" ? { id, error: { code: -32601, message: "unknown method" } } : { id, result: { config: { shell_environment_policy: { picky: { include_only: ["PATH"] }, names: { set: { GIT_CONFIG_GLOBAL: join(process.cwd(), "..", "theirs") } }, "picks-all": { include_only: [] }, filters: { filters: { PATH: "include", HOME: "exclude" } }, "filters-out": { filters: { HOME: "exclude" } } }[script] ?? null } } });
     if (method === "thread/resume" && script === "stale") say({ id, error: { code: -32600, message: "no rollout found" } });
     else if (method === "thread/start" || method === "thread/resume") say({ id, result: { thread: { id: params.threadId ?? "thread-new" } } });
     if (method === "turn/steer") say(script === "late" ? { id, error: { code: -32600, message: "no active turn" } } : { id, result: {} });
@@ -93,7 +102,7 @@ if (kind === "codex") {
         say({ method: "item/completed", params: { threadId, item: { ...item, id: "w2", action: { type: "open_page", url: "https://a.test/" } } } });
         return say({ method: "turn/completed", params: { threadId, turn: { id: "turn", status: "completed" } } });
       }
-      const lines = recorded(["stale", "wait", "late", "agents", "picky", "picks-all", "filters", "filters-out"].includes(script) ? "codex" : script).filter((one) => JSON.parse(one).method);
+      const lines = recorded(["stale", "wait", "late", "agents", "picky", "names", "picks-all", "filters", "filters-out"].includes(script) ? "codex" : script).filter((one) => JSON.parse(one).method);
       const end = lines.findIndex((one) => JSON.parse(one).method === "turn/completed");
       lines.slice(0, script === "wait" || script === "late" ? end : undefined).forEach((one) => say(inThread(one, params.threadId)));
     }
