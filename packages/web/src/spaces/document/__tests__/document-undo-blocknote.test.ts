@@ -24,11 +24,12 @@
  */
 
 import fc from 'fast-check';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
-import { CellSelection } from '@tiptap/pm/tables';
+import { cellAround, CellSelection } from '@tiptap/pm/tables';
+import { Mapping } from '@tiptap/pm/transform';
 
 import { documentBodyFragment, encodeInitialSpaceContent } from '@breatic/shared';
 
@@ -37,8 +38,11 @@ import {
   createDocumentUndo,
 } from '@web/spaces/document/document-undo-blocknote';
 import { deleteColumnAt, deleteRowAt, insertColumn, mergeSelectedCells, moveLineAt, splitCellAt } from '@web/spaces/document/document-table-run';
+import { runBlockType } from '@web/spaces/document/document-block-run';
+import { dropRowBeside } from '@web/spaces/document/document-column-drop';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { moveRowsFromKeyboard } from '@web/spaces/document/document-keyboard-move';
+import { columnsBlock } from '@web/spaces/document/__tests__/column-fixtures';
 import { pasteFormats, written } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
@@ -589,6 +593,178 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }
   });
 
+  /** Drags all from the start of some words to the end of others ahead of a third, or behind it. */
+  const drag = (from: string, to: string, by: string, behind = false): Act => (editor) => {
+    const view = editor.prosemirrorView!;
+    const box = { x: 0, y: 0, left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) } as DOMRect;
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, from), placeOf(tr.doc, to) + to.length)))(editor);
+    view.focus();
+    view.dom.parentElement!.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    view.dragging = { slice: view.serializeForClipboard(view.state.selection.content()).slice, move: true };
+    for (const element of [view.dom, view.dom.firstElementChild as HTMLElement]) element.getBoundingClientRect = (): DOMRect => box;
+    const at = placeOf(view.state.doc, by) + (behind ? by.length : 0);
+    view.posAtCoords = (): { pos: number; inside: number } => ({ pos: at, inside: -1 });
+    const event = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { clientX: 1, clientY: 1 });
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/html'], files: [], items: [], getData: (): string => '<p>x</p>' } });
+    view.dom.dispatchEvent(event);
+    view.dragging = null;
+  };
+  /** Words of four letters each, `Aaaa` to `Gggg`. */
+  interface Nested extends ReadonlyArray<string | Nested> { 0: string }
+  type Words = string | Nested;
+  const tree = (type: string, ...blocks: Words[]): Act => (editor) => {
+    const one = (words: Words): object => typeof words === 'string' ? { type, content: words } : { type, content: words[0], children: words.slice(1).map((nested) => one(nested as Words)) };
+    editor.replaceBlocks(editor.document, blocks.map(one) as never);
+  };
+  /** Each word's letters, and which block they are in. */
+  const wordsIn = (editor: Editor): Map<string, { times: number; block: string }> => {
+    const found = new Map<string, { times: number; block: string }>();
+    editor.prosemirrorState.doc.descendants((node, pos) => {
+      if (!node.isText) return;
+      const $at = editor.prosemirrorState.doc.resolve(pos);
+      const block = $at.node($at.depth - 1).attrs['id'] as string;
+      for (const letter of node.text!.replace(/[^a-g]/gi, '')) {
+        const word = `${letter.toUpperCase()}${letter.toLowerCase().repeat(3)}`;
+        found.set(word, { times: (found.get(word)?.times ?? 0) + 1, block });
+      }
+    });
+    return found;
+  };
+  /** Undoes, both ways, what moved words somebody else then changed: each word stays there once, as they left it. Asked for all, the words that stayed in their block too. */
+  const keepsWordsOnce = (start: Act, mine: Act, all = false): string[] => {
+    const wrong: string[] = [];
+    const theirs: [string, (word: string) => Act, (word: string) => RegExp][] = [
+      ['typed in', (word) => typeAt(word.slice(1), 'X'), (word) => new RegExp(`${word[0]}X${word.slice(1)}`)],
+      ['made a heading', (word) => retypeAt(word), (word) => new RegExp(word)],
+    ];
+    const first = two();
+    start(first.me);
+    const before = wordsIn(first.me);
+    first.manager.clear();
+    mine(first.me);
+    if (all && first.manager.undoStack.length === 0) return ['nothing done'];
+    const moved = [...wordsIn(first.me)].filter(([word, { block, times }]) => times === 4 && before.has(word) && (all || before.get(word)!.block !== block)).map(([word]) => word);
+    for (const word of moved) {
+      for (const [how, act, left] of theirs) {
+        const { me, peer, manager } = two();
+        start(me);
+        manager.clear();
+        mine(me);
+        act(word)(peer);
+        for (const go of ['undo', 'redo', 'undo'] as const) {
+          manager[go]();
+          const now = outline(me);
+          if (wordsIn(me).get(word)?.times !== 4 || !left(word).test(now) || outline(peer) !== now) { wrong.push(`${word} ${how}, ${go}: ${now}`); break; }
+        }
+      }
+    }
+    return moved.length === 0 ? ['nothing moved'] : wrong;
+  };
+
+  const trees: [string, Act, string[]][] = [
+    ['paragraphs', tree('paragraph', 'Aaaa', 'Bbbb', 'Cccc'), ['Aaaa', 'Bbbb', 'Cccc']],
+    ['a paragraph with one in it', tree('paragraph', ['Aaaa', 'Bbbb'], 'Cccc'), ['Aaaa', 'Bbbb', 'Cccc']],
+    ['paragraphs with two and one in them', tree('paragraph', ['Aaaa', 'Bbbb', 'Cccc'], ['Dddd', 'Eeee'], 'Ffff'), ['Aaaa', 'Bbbb', 'Cccc', 'Dddd', 'Eeee']],
+    ['a paragraph in one in another', tree('paragraph', ['Aaaa', ['Bbbb', 'Cccc'], 'Dddd'], ['Eeee', 'Ffff'], 'Gggg'), ['Aaaa', 'Bbbb', 'Cccc', 'Dddd']],
+    ['nested list items', tree('bulletListItem', ['Aaaa', 'Bbbb'], ['Cccc', 'Dddd'], 'Eeee'), ['Aaaa', 'Bbbb', 'Cccc', 'Dddd']],
+  ];
+  it.each(trees)('keeps a word once that a key moved and somebody else changed, in %s', (_what, start, words) => {
+    const wrong = words.flatMap((word) => (['Backspace', 'Delete', 'Enter'] as const).flatMap((key) => {
+      const mine: Act = (editor) => {
+        dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, word) + (key === 'Delete' ? 4 : 0))))(editor);
+        press(key)(editor);
+      };
+      return keepsWordsOnce(start, mine).filter((one) => one !== 'nothing moved').map((one) => `${key} at ${word}: ${one}`);
+    }));
+    expect(wrong).toEqual([]);
+  });
+
+  /** Presses Enter ahead of a word in a toggle that is open. */
+  const pressIn = (word: string): Act => (editor) => {
+    editor.updateBlock(blockAt(editor, 0).id, { props: { isToggleable: true } } as never);
+    window.localStorage.setItem(`toggle-${blockAt(editor, 0).id}`, 'true');
+    press('Enter', word)(editor);
+  };
+  const five = tree('paragraph', 'Zz Aaaa Bbbb zz', 'Cccc Dddd', 'zz Eeee', ['zz Ffff', 'Gggg'], 'zz.');
+  const tabled = (editor: Editor): void => { editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'Zz Aaaa zz Bbbb' }, tableBlock({ rows: [{ cells: ['Cccc', 'Dddd'] }, { cells: ['Eeee', 'Ffff'] }] }), { type: 'paragraph', content: 'zz.' }] as never); };
+  it.each<[string, Act, Act]>([
+    ['dragged a word into another paragraph', five, drag('Aaaa', 'Aaaa', 'Eeee')],
+    ['dragged a word behind another paragraph', five, drag('Aaaa', 'Aaaa', 'Eeee', true)],
+    ['dragged a word up into another paragraph', five, drag('Eeee', 'Eeee', 'Bbbb')],
+    ['dragged the end of a paragraph and the start of the next into another', five, drag('Bbbb', 'Cccc', 'Eeee')],
+    ['dragged the end of a paragraph, all of the next and the start of a third up', five, drag('Dddd', 'Ffff', 'Bbbb')],
+    ['dragged words into a paragraph in another', five, drag('Bbbb', 'Cccc', 'Gggg')],
+    ['dragged a word into a cell of a table', tabled, drag('Aaaa', 'Aaaa', 'Dddd')],
+    ['dragged a word out of a cell of a table', tabled, drag('Dddd', 'Dddd', 'Bbbb')],
+    ['pasted two paragraphs ahead of a word', five, pasteCopy('Bbbb', 'Cccc', 'Eeee')],
+    ['pasted two paragraphs into a paragraph with one in it', five, pasteCopy('Bbbb', 'Cccc', 'Ffff')],
+    ['typed over the end of a paragraph and the start of the next', five, upTo('Bbbb', 'Dddd', typeOver)],
+    ['pressed Enter over the end of a paragraph and the start of the next', five, upTo('Bbbb', 'Dddd', press('Enter'))],
+    ['deleted from a paragraph into one in another', five, upTo('Eeee', 'Gggg', press('Delete'))],
+    ['pressed Enter in an open toggle heading', tree('heading', ['Zz Aaaa', 'Bbbb'], 'Cccc'), pressIn('Aaaa')],
+    ['pressed Enter in an open toggle heading with nothing in it', tree('heading', 'Zz Aaaa', 'Cccc'), pressIn('Aaaa')],
+  ])('keeps each word once that moved and somebody else changed, where the user %s', (_what, start, mine) => {
+    expect(keepsWordsOnce(start, mine)).toEqual([]);
+  });
+
+  /** A line of the document, by its words. */
+  const blockWith = (editor: Editor, word: string): string => wordsIn(editor).get(word)!.block;
+  const columned = (editor: Editor): void => { editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'Zz Aaaa' }, columnsBlock(['Bbbb', 'Cccc'], ['Dddd']), { type: 'paragraph', content: 'Eeee', children: [{ type: 'paragraph', content: 'Ffff' }] }, { type: 'paragraph', content: 'zz.' }] as never); };
+  const beside = (word: string, by: string, side: 'left' | 'right'): Act => (editor) => { expect(dropRowBeside(editor as never, blockWith(editor, word), blockWith(editor, by), side)).toBe(true); };
+  /** Does something with the cells from one word's to another's selected. */
+  const overCells = (from: string, to: string, act: Act): Act => (editor) => {
+    const cell = (word: string): number => cellAround(editor.prosemirrorState.doc.resolve(placeOf(editor.prosemirrorState.doc, word)))!.pos;
+    dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cell(from), cell(to))))(editor);
+    act(editor);
+  };
+  const merged = (editor: Editor): void => { tabled(editor); overCells('Cccc', 'Eeee', mergeSelectedCells)(editor); };
+  const inLine = (word: string, act: Act): Act => (editor) => { editor.setTextCursorPosition(blockWith(editor, word)); act(editor); };
+  it.each<[string, Act, Act]>([
+    ['moved a paragraph up', five, inLine('Eeee', (editor) => { editor.moveBlocksUp(); })],
+    ['moved a paragraph down', five, inLine('Aaaa', (editor) => { editor.moveBlocksDown(); })],
+    ['indented a paragraph with one in it', five, inLine('Ffff', (editor) => { editor.nestBlock(); })],
+    ['brought a paragraph out', five, inLine('Gggg', (editor) => { editor.unnestBlock(); })],
+    ['made list items of all', five, (editor) => { dispatch((tr) => tr.setSelection(new AllSelection(tr.doc)))(editor); runBlockType(editor as never, 'bullet-list'); }],
+    ['made a heading of some', five, upTo('Bbbb', 'Eeee', (editor) => { runBlockType(editor as never, 'heading-1'); })],
+    ['made two columns of two paragraphs', five, beside('Eeee', 'Aaaa', 'right')],
+    ['put a paragraph into columns', columned, beside('Eeee', 'Dddd', 'left')],
+    ['moved a paragraph to another column', columned, beside('Bbbb', 'Dddd', 'right')],
+    ['took the last out of a column', columned, beside('Dddd', 'Aaaa', 'left')],
+    ['deleted across columns', columned, upTo('Cccc', 'Dddd', press('Delete'))],
+    ['merged two cells', tabled, overCells('Cccc', 'Dddd', mergeSelectedCells)],
+    ['merged all cells', tabled, overCells('Cccc', 'Ffff', mergeSelectedCells)],
+    ['split a cell', merged, (editor) => { splitCellAt(editor, cellsOf(editor)[0]!); }],
+    ['added a column', merged, (editor) => { insertColumn(editor, cellsOf(editor)[1]!, 'left'); }],
+    ['deleted a column', merged, (editor) => { deleteColumnAt(editor, cellsOf(editor)[1]!); }],
+    ['deleted a row', merged, (editor) => { deleteRowAt(editor, cellsOf(editor)[2]!); }],
+    ['moved a row', tabled, (editor) => { moveLineAt(editor as never, cellsOf(editor)[2]!, 'row', 0); }],
+    ['pasted a cell over another', tabled, (editor) => {
+      const view = editor.prosemirrorView!;
+      overCells('Cccc', 'Cccc', () => { view.focus(); })(editor);
+      const copied = written(view.dom, 'copy');
+      overCells('Ffff', 'Ffff', () => { pasteFormats(editor, copied); })(editor);
+    }],
+  ])('keeps every word once that somebody else changed, where the user %s', (_what, start, mine) => {
+    expect(keepsWordsOnce(start, mine, true)).toEqual([]);
+  });
+
+  it.each<[string, Act, string]>([
+    ['indents it', nest(1), 'One.(Two.); (Three., Four.); Tail.'],
+    ['deletes it', remove(1), 'One.; (Three., Four.); Tail.'],
+  ])('leaves the paragraphs in the one the user split at its end where they went, both ways, once somebody else %s', (_what, theirs, left) => {
+    const { me, peer, manager } = two();
+    tree('paragraph', 'One.', ['Two.', 'Three.', 'Four.'], 'Tail.')(me);
+    manager.clear();
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, 'Two.') + 4)))(me);
+    press('Enter')(me);
+    theirs(peer);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(left);
+      expect(outline(peer)).toBe(left);
+    }
+  });
+
   it.each<[string, Act, Act]>([
     ['undo', () => undefined, typeAt('wo.')],
     ['undo and redo', (editor) => { editor.redo(); }, typeAt('wo.')],
@@ -782,6 +958,7 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
   ])('brings a %s of cells pasted over a merged one back whole', (_what, remove) => {
     const { me, manager } = two();
     table(['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i'])(me);
+    me.insertBlocks([{ type: 'paragraph', content: 'Words ahead.' }] as never, blockAt(me, 0).id, 'before');
     dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me)[1]!, cellsOf(me)[5]!)))(me);
     mergeSelectedCells(me);
     dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me).at(-3)!, cellsOf(me).at(-2)!)))(me);
@@ -799,6 +976,42 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     expect(outline(me)).not.toContain('RIGHT');
     manager.undo();
     expect(bodyOf(documentOf(me))).toBe(before);
+  });
+
+  it('follows words by the stretch, not each letter: a long document changes type at once', () => {
+    const { me } = two();
+    paragraphs(...Array.from({ length: 50 }, () => 'words '.repeat(40)))(me);
+    dispatch((tr) => tr.setSelection(new AllSelection(tr.doc)))(me);
+    const asked = vi.spyOn(Mapping.prototype, 'mapResult');
+    runBlockType(me as never, 'bullet-list');
+    const times = asked.mock.calls.length;
+    asked.mockRestore();
+    // 12,000 letters stand in the 50 paragraphs.
+    expect(times).toBeLessThan(1000);
+  });
+
+  it('puts cells pasted into half of a merged one where they belong, with words ahead of the table, and takes them back', () => {
+    const { me, peer, manager } = two();
+    table(['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i'])(me);
+    me.insertBlocks([{ type: 'paragraph', content: 'Words ahead.' }] as never, blockAt(me, 0).id, 'before');
+    const over = (first: number, last: number): void => dispatch((tr) => tr.setSelection(CellSelection.create(tr.doc, cellsOf(me)[first]!, cellsOf(me)[last]!)))(me);
+    over(4, 7);
+    mergeSelectedCells(me);
+    const merged = outline(me);
+    over(0, 3);
+    me.prosemirrorView!.focus();
+    const copied = written(me.prosemirrorView!.dom, 'copy');
+    over(1, 1);
+    manager.clear();
+    pasteFormats(me, copied);
+    expect(outline(me)).toBe('Words ahead.; ([a | a | c], [d | d | f], [g |  | i]); Tail.');
+    manager.undo();
+    expect(outline(me)).toBe(merged);
+    manager.redo();
+    deleteRowAt(me as never, cellsOf(me)[0]!);
+    manager.undo();
+    expect(outline(me)).toBe('Words ahead.; ([a | a | c], [d | d | f], [g |  | i]); Tail.');
+    expect(outline(peer)).toBe(outline(me));
   });
 
   it('takes back what it made, and leaves the block somebody else moved past it where that one is', () => {

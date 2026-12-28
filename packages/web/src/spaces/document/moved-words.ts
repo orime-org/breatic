@@ -11,7 +11,8 @@
  * Yjs only knows that letters went and others came. Which are the same ones,
  * the editor's own transactions say: they map each place in the document
  * before them to one after. One of ours that lays a whole line anew says it
- * itself (`tellLaidWords`).
+ * itself (`tellLaidWords`), and so does a drag, which takes words away and
+ * puts them down in transactions of their own (`tellTaken`, `tellPutDown`).
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -42,6 +43,36 @@ const LAID_WORDS = 'documentLaidWords';
  */
 export function tellLaidWords(tr: Transaction, from: number, to: number, at: number): void {
   tr.setMeta(LAID_WORDS, { from, to, at } satisfies LaidWords);
+}
+
+/** A stretch of the editor's document. */
+interface Stretch {
+  from: number;
+  to: number;
+}
+
+/** The meta that says which words a transaction takes away for others to put down. */
+const TAKEN = 'documentTakenWords';
+
+/** The meta that says where the words that were taken away are now. */
+const PUT_DOWN = 'documentPutDownWords';
+
+/**
+ * Says which words a transaction takes away that go down elsewhere.
+ * @param tr - The transaction.
+ * @param stretches - Where they are in the document before it, in order.
+ */
+export function tellTaken(tr: Transaction, stretches: readonly Stretch[]): void {
+  tr.setMeta(TAKEN, stretches);
+}
+
+/**
+ * Says where the words taken away before are now.
+ * @param tr - A transaction that writes nothing.
+ * @param stretches - Where, in order.
+ */
+export function tellPutDown(tr: Transaction, stretches: readonly Stretch[]): void {
+  tr.setMeta(PUT_DOWN, stretches);
 }
 
 /** What the user did in the editor at once, with all that plugins added to it. */
@@ -165,6 +196,64 @@ function letterAt(doc: PMNode): (pos: number) => { block: string; ahead: number 
   };
 }
 
+/** A letter of the body, by the editor and by Yjs. */
+interface Letter {
+  letter: string;
+  id: Y.ID;
+}
+
+/**
+ * The letters of some stretches of the body.
+ * @param doc - The document.
+ * @param body - The editor's document, which says the same.
+ * @param stretches - Where.
+ * @returns Them, in order; none when Yjs has another body.
+ */
+function lettersIn(doc: Y.Doc, body: PMNode, stretches: readonly Stretch[]): Letter[] {
+  const at = letterAt(body);
+  const blocks = new Map(blocksOf(doc).map((block) => [boxIdOf(block), block]));
+  const letters = new Map<string, Y.ID[]>();
+  return stretches.flatMap(({ from, to }) => {
+    const found: Letter[] = [];
+    body.nodesBetween(from, to, (node, pos) => {
+      if (!node.isText) return;
+      const [start, end] = [Math.max(pos, from), Math.min(pos + node.nodeSize, to)];
+      const first = start < end ? at(start) : null;
+      const block = first && blocks.get(first.block);
+      if (!first || !block) return;
+      if (!letters.has(first.block)) letters.set(first.block, lettersOf(block, (item) => !item.deleted));
+      const ids = letters.get(first.block)!.slice(first.ahead, first.ahead + end - start);
+      ids.forEach((id, index) => found.push({ letter: node.text!.charAt(start - pos + index), id }));
+    });
+    return found;
+  });
+}
+
+/** Follows the words a drag takes away to where it puts them down. */
+export class TakenWords {
+  /** The letters taken away, and not put down yet. */
+  private taken: Letter[] = [];
+
+  /**
+   * Follows a transaction, before it is written to Yjs.
+   * @param doc - The document.
+   * @param tr - The transaction.
+   * @returns The letters it says were written anew, once they are put down.
+   */
+  follow(doc: Y.Doc, tr: Transaction): Rewritten[] {
+    const taken = tr.getMeta(TAKEN) as readonly Stretch[] | undefined;
+    if (taken !== undefined) this.taken = lettersIn(doc, tr.before, taken);
+    const down = tr.getMeta(PUT_DOWN) as readonly Stretch[] | undefined;
+    if (down === undefined) return [];
+    const [were, are] = [this.taken, lettersIn(doc, tr.doc, down)];
+    this.taken = [];
+    const rewritten: Rewritten[] = [];
+    // Where it went, a part may have been left out: which letter is which is then not known.
+    if (were.length === are.length && were.every(({ letter }, index) => letter === are[index]!.letter)) were.forEach(({ id }, index) => { add(rewritten, id, are[index]!.id); });
+    return rewritten;
+  }
+}
+
 /**
  * Adds a letter that was written anew to others.
  * @param rewritten - The others.
@@ -175,6 +264,24 @@ function add(rewritten: Rewritten[], was: Y.ID, is: Y.ID): void {
   const last = rewritten.at(-1);
   if (last && Y.compareIDs(behind(last.was, last.length), was) && Y.compareIDs(behind(last.is, last.length), is)) last.length += 1;
   else rewritten.push({ was, is, length: 1 });
+}
+
+/**
+ * Where in the document before a dispatch its steps part it. What stands
+ * between two of these goes the same way through all of them.
+ * @param mapping - The dispatch's mapping.
+ * @returns The places, in order.
+ */
+function partedAt(mapping: Mapping): number[] {
+  const { maps } = mapping;
+  const back = maps.map((map) => map.invert());
+  const places = new Set<number>();
+  for (const [index, map] of maps.entries()) {
+    map.forEach((start, end) => {
+      for (const place of [start, end]) for (const side of [-1, 1]) places.add(back.slice(0, index).reduceRight((pos, one) => one.map(pos, side), place));
+    });
+  }
+  return [...places].sort((a, b) => a - b);
 }
 
 /**
@@ -190,15 +297,21 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   const [start, end] = [before.content.findDiffStart(after.content), before.content.findDiffEnd(after.content)];
   if (start === null || end === null) return [];
   const [first, last] = [Math.min(start, end.a), Math.max(start, end.a)];
-  const same: [from: { block: string; ahead: number }, to: { block: string; ahead: number }][] = [];
+  const same: [from: { block: string; ahead: number }, to: { block: string; ahead: number }, length: number][] = [];
+  const parted = [...partedAt(mapping), ...(laid === null ? [] : [laid.from, laid.to])].sort((a, b) => a - b);
+  let next = 0;
   const [here, there] = [letterAt(before), letterAt(after)];
   before.nodesBetween(first, last, (node, pos) => {
-    for (let at = Math.max(pos, first); node.isText && at < Math.min(pos + node.nodeSize, last); at += 1) {
-      const [head, tail] = [mapping.mapResult(at, 1), mapping.mapResult(at + 1, -1)];
-      const stands = !head.deletedAfter && !tail.deletedBefore && tail.pos === head.pos + 1;
+    if (!node.isText) return;
+    const behindIt = Math.min(pos + node.nodeSize, last);
+    for (let [at, end] = [Math.max(pos, first), 0]; at < behindIt; at = end) {
+      while (next < parted.length && parted[next]! <= at) next += 1;
+      end = Math.min(parted[next] ?? behindIt, behindIt);
+      const [head, tail] = [mapping.mapResult(at, 1), mapping.mapResult(end, -1)];
+      const stands = !head.deletedAfter && !tail.deletedBefore && tail.pos === head.pos + end - at;
       if (!stands && (laid === null || at < laid.from || at >= laid.to)) continue;
       const [from, to] = [here(at), there(stands ? head.pos : laid!.at + at - laid!.from)];
-      if (from !== null && to !== null) same.push([from, to]);
+      if (from !== null && to !== null) same.push([from, to, end - at]);
     }
   });
   if (same.length === 0) return [];
@@ -222,10 +335,12 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   for (const item of live) if (needed[1].has(boxIdOf(item)!)) are.set(boxIdOf(item)!, lettersOf(item, (text) => !text.deleted));
 
   const rewritten: Rewritten[] = [];
-  for (const [from, to] of same) {
-    const [was, is] = [were.get(from.block)?.[from.ahead], are.get(to.block)?.[to.ahead]];
-    if (was === undefined || is === undefined || !Y.isDeleted(tr.deleteSet, was) || is.clock < (tr.beforeState.get(is.client) ?? 0)) continue;
-    add(rewritten, was, is);
+  for (const [from, to, length] of same) {
+    for (let by = 0; by < length; by += 1) {
+      const [was, is] = [were.get(from.block)?.[from.ahead + by], are.get(to.block)?.[to.ahead + by]];
+      if (was === undefined || is === undefined || !Y.isDeleted(tr.deleteSet, was) || is.clock < (tr.beforeState.get(is.client) ?? 0)) continue;
+      add(rewritten, was, is);
+    }
   }
   return rewritten;
 }

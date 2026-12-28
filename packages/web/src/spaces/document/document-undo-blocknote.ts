@@ -45,7 +45,7 @@ import { blocksOf, boxHolding, boxIdOf, boxOf, holdsBoxes, idItemOf, changedBox,
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { isOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { isCommentMarkWrite } from '@web/spaces/document/document-comment-undo-filter';
-import { changedWords, dispatched, followedBy, goneOn, movedWords, rewrittenBy, takenBack, type Dispatch, type MovedWords, type Rewritten } from '@web/spaces/document/moved-words';
+import { changedWords, dispatched, followedBy, goneOn, movedWords, rewrittenBy, takenBack, TakenWords, type Dispatch, type MovedWords, type Rewritten } from '@web/spaces/document/moved-words';
 import { documentUndoSelectionPlugin } from '@web/spaces/document/document-undo-selection';
 import { fromYjs } from '@web/spaces/document/document-yjs-origin';
 
@@ -223,6 +223,18 @@ class BodyUndoManager extends KeepingUndoManager {
     }
   };
 
+  /**
+   * Adds letters to those the last step wrote anew.
+   * @param rewritten - Them.
+   */
+  wroteAnew(rewritten: readonly Rewritten[]): void {
+    const step = this.undoStack.at(-1);
+    const left = step?.meta.get(BodyUndoManager) as LeftBody | undefined;
+    if (step === undefined || left === undefined || rewritten.length === 0) return;
+    const all = goneOn(left.rewritten, rewritten);
+    step.meta.set(BodyUndoManager, { ...left, words: movedWords(this.doc, step, all), rewritten: all } satisfies LeftBody);
+  }
+
   /** Stops keeping steps. */
   override destroy(): void {
     this.doc.off('afterTransaction', this.closeStep);
@@ -268,7 +280,10 @@ class BodyUndoManager extends KeepingUndoManager {
     const keep = (item: Y.Item): void => {
       let table = parentOf(item);
       while (table !== null && (made.has(table) || nodeNameOf(table) !== 'docTable')) table = parentOf(table);
-      kept.add(table ?? item);
+      let around = table ?? item;
+      // A block the step made that holds one that stays has to stay with it.
+      for (let parent = parentOf(around); parent !== null; parent = parentOf(parent)) if (made.has(parent) && boxIdOf(parent) !== undefined) around = parent;
+      kept.add(around);
     };
     /**
      * Whether the step made an item and it does not stay.
@@ -439,9 +454,11 @@ export function createDocumentUndo(doc: Y.Doc): DocumentUndo {
  * keep the `true` their last real edit left, and the highlight write would be
  * captured anyway.
  * @param marker - The marker the manager reads.
+ * @param manager - The manager.
  * @returns The ProseMirror plugin.
  */
-function userDrivenPlugin(marker: Writing): Plugin {
+function userDrivenPlugin(marker: Writing, manager: BodyUndoManager): Plugin {
+  const taken = new TakenWords();
   return new Plugin({
     key: new PluginKey('documentUndoUserDriven'),
     state: {
@@ -462,6 +479,7 @@ function userDrivenPlugin(marker: Writing): Plugin {
         const first = tr.getMeta('appendedTransaction') === undefined;
         if (first) marker.dispatch = fromYjs(tr) ? null : dispatched(tr);
         else if (marker.dispatch !== null) marker.dispatch = followedBy(marker.dispatch, tr);
+        manager.wroteAnew(taken.follow(manager.doc, tr));
         if (tr.docChanged && first && !fromYjs(tr)) {
           marker.userDriven =
             !isCommentMarkWrite(tr) && tr.getMeta('addToHistory') !== false;
@@ -552,7 +570,7 @@ function ownStepPlugin(manager: Y.UndoManager): Plugin {
  * @returns The extension, for the assembly to register.
  */
 function undoExtension(
-  manager: Y.UndoManager,
+  manager: BodyUndoManager,
   marker: Writing,
 ): ExtensionFactoryInstance {
   return createExtension(() => ({
@@ -565,7 +583,7 @@ function undoExtension(
     prosemirrorPlugins: [
       yUndoPlugin({ undoManager: manager }),
       documentUndoSelectionPlugin(),
-      userDrivenPlugin(marker),
+      userDrivenPlugin(marker, manager),
       ownStepPlugin(manager),
     ],
     dependsOn: ['yCursor', 'ySync'],
