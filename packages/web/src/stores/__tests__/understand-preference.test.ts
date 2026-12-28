@@ -10,7 +10,7 @@ beforeEach(() => useUnderstandPreference.setState({ prompts: {} }));
 // inner#2234 U6: one prompt per kind of media, kept for the whole page.
 describe('the understanding prompts', () => {
   it('starts untouched for every kind', () => {
-    expect(useUnderstandPreference.getState().prompts).toEqual({});
+    expect(useUnderstandPreference.getInitialState().prompts).toEqual({});
   });
 
   it('keeps each kind apart and tells a cleared box from an untouched one', () => {
