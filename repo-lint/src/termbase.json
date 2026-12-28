@@ -2144,6 +2144,8 @@
       "canvas.template.hero-orbit-reveal.node.keyframe.name",
       "canvas.template.hero-orbit-reveal.prompt#note",
       "canvas.template.vehicle-speed-cutlist.description",
+      "canvas.understand.preset.image.composition.prompt",
+      "canvas.understand.preset.video.camera.prompt",
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
       "model-catalog:descriptions.qwen-image-edit-multiple-angles",
@@ -4832,6 +4834,7 @@
     "family": "answer",
     "en": "\\banswer(s|ed)?\\b",
     "except": [
+      "canvas.task.failure.cut_short",
       "project.space.error.unreachable"
     ],
     "accepted": {
@@ -5491,6 +5494,9 @@
     "id": "size-2",
     "sense": "shot size: how close the camera frames a shot",
     "keys": [
+      "canvas.understand.preset.image.composition.prompt",
+      "canvas.understand.preset.video.camera.prompt",
+      "canvas.understand.preset.video.shots.prompt",
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
       "spaces.document.settings.field.shotSize"
@@ -7519,6 +7525,8 @@
       "canvas.template.two-speaker-talk.input.right-person.note",
       "canvas.template.two-voice-dialogue.description",
       "canvas.template.vertical-15s-quick-tip.input.subject.note",
+      "canvas.understand.preset.video.motion.prompt",
+      "canvas.understand.preset.video.shots.prompt",
       "model-catalog:descriptions.muse-image-2-edit",
       "model-catalog:descriptions.muse-image-2-text-to-image",
       "server.mini_tool.lipSyncAnchorTooLate",
@@ -7881,6 +7889,8 @@
     "except": [
       "canvas.miniTool.videoUI.transparentSource",
       "canvas.task.failure.missing_source",
+      "canvas.understand.preset.video.camera.label",
+      "canvas.understand.preset.video.camera.prompt",
       "chat.tool.readingGuide",
       "chat.tool.readingModelUsage",
       "chat.tool.step.modelUsage",
@@ -7989,7 +7999,8 @@
         "图生视频",
         "文生图",
         "草图",
-        "角色图"
+        "角色图",
+        "构图"
       ],
       "zh-TW": [
         "圖層",
@@ -7999,7 +8010,8 @@
         "參考圖",
         "草圖",
         "視圖",
-        "角色圖"
+        "角色圖",
+        "構圖"
       ],
       "ko": [
         "그림자"
@@ -8707,7 +8719,10 @@
       "canvas.template.stop-motion-short.input.subject.name",
       "canvas.template.transformation-6-shot.input.subject.name",
       "canvas.template.transformation-6-shot.input.subject.note",
-      "canvas.template.vertical-15s-quick-tip.input.subject.name"
+      "canvas.template.vertical-15s-quick-tip.input.subject.name",
+      "canvas.understand.preset.image.describe.prompt",
+      "canvas.understand.preset.image.prompt.prompt",
+      "canvas.understand.preset.video.prompt.prompt"
     ],
     "approved": {
       "zh-CN": "主体",
@@ -11012,6 +11027,7 @@
       ]
     },
     "except": [
+      "canvas.understand.preset.video.camera.prompt",
       "spaces.kind.timelineSub"
     ],
     "accepted": {
@@ -11308,6 +11324,8 @@
       "canvas.generatePanel.refuseExecuteTooLong",
       "canvas.handle.nodeText",
       "canvas.miniTool.mark.text",
+      "canvas.understand.preset.image.text.label",
+      "canvas.understand.preset.image.text.prompt",
       "canvas.upload.extractionFailed",
       "chat.attachment.kind",
       "chat.proposal.field.text",
@@ -11929,6 +11947,9 @@
       "canvas.template.variant-carousel-ad.input.variant-2.note",
       "canvas.template.variant-carousel-ad.input.variant-3.note",
       "canvas.template.variant-carousel-ad.name",
+      "canvas.understand.preset.image.composition.prompt",
+      "canvas.understand.preset.image.describe.prompt",
+      "canvas.understand.preset.image.prompt.prompt",
       "chat.agent.roleDesc.art_director",
       "model-catalog:values.Old film (worn film to clean colour)",
       "template-styles:canvas.template.styleSet.film-styles.style.bw-colour-accent.name",
@@ -15521,7 +15542,9 @@
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
       "spaces.document.settings.field.sound",
-      "timeline.preview.playBlocked"
+      "timeline.preview.playBlocked",
+      "canvas.understand.preset.video.shots.prompt",
+      "canvas.understand.preset.audio.describe.prompt"
     ],
     "approved": {
       "zh-CN": "声音",
@@ -15560,6 +15583,9 @@
       ],
       "ja": [
         "model-catalog:descriptions.kling-v4.0-text-to-video"
+      ],
+      "de": [
+        "canvas.understand.preset.audio.describe.prompt"
       ]
     },
     "accepted": {
@@ -17137,7 +17163,8 @@
       "canvas.nodeMenu.understand",
       "canvas.nodeNamePrefix.UNDERSTAND",
       "canvas.task.failure.understand_unsupported_type",
-      "canvas.task.kind.understand"
+      "canvas.task.kind.understand",
+      "canvas.understand.title"
     ],
     "approved": {
       "zh-CN": "理解",
@@ -17811,6 +17838,7 @@
       "canvas.miniTool.audio.voice.label",
       "canvas.nodeNamePrefix.VOICE",
       "canvas.record.denoiseOn",
+      "canvas.understand.preset.audio.describe.prompt",
       "model-catalog:descriptions.vocal-remover"
     ],
     "approved": {
@@ -18324,6 +18352,7 @@
     "except": [
       "canvas.miniTool.mark.line",
       "canvas.template.photo-paper-diorama.description",
+      "canvas.understand.preset.image.text.prompt",
       "chat.tool.failureTimes",
       "server.model.input_limit.line_characters_max",
       "server.model.input_limit.lines_max",
@@ -22936,6 +22965,7 @@
       "canvas.template.product-hero-motion.description",
       "canvas.template.property-full-tour.step.more",
       "canvas.template.stop-motion-short.description",
+      "canvas.understand.preset.video.motion.prompt",
       "chat.agent.roleDesc.storyboard_artist",
       "chat.proposal.conflict.model",
       "credits.assignEmptyNotice.body",
@@ -23069,6 +23099,14 @@
         "قوائم اللقطات",
         "قوائم لقطات",
         "قائمة لقطاتك"
+      ]
+    },
+    "exceptIn": {
+      "zh-CN": [
+        "canvas.understand.preset.video.shots.label"
+      ],
+      "zh-TW": [
+        "canvas.understand.preset.video.shots.label"
       ]
     }
   },
@@ -23341,7 +23379,9 @@
     "id": "setting-3",
     "sense": "setting: the place where a scene happens",
     "keys": [
-      "canvas.template.storyboard-sheet-9.input.setting.name"
+      "canvas.template.storyboard-sheet-9.input.setting.name",
+      "canvas.understand.preset.image.describe.prompt",
+      "canvas.understand.preset.video.prompt.prompt"
     ],
     "approved": {
       "zh-CN": "场景",
@@ -23694,7 +23734,9 @@
     "except": [
       "canvas.template.anime-action-climax.name",
       "canvas.template.goal.fight",
-      "canvas.template.trailer-beat-3-shot.description"
+      "canvas.template.trailer-beat-3-shot.description",
+      "canvas.understand.preset.image.describe.prompt",
+      "canvas.understand.preset.video.prompt.prompt"
     ],
     "accepted": {
       "ru": [
@@ -24857,6 +24899,12 @@
       "canvas.template.room-staging-still.description",
       "canvas.template.talking-head-pitch.description",
       "canvas.template.talking-presenter.description",
+      "canvas.understand.preset.image.composition.prompt",
+      "canvas.understand.preset.image.prompt.prompt",
+      "canvas.understand.preset.video.camera.label",
+      "canvas.understand.preset.video.camera.prompt",
+      "canvas.understand.preset.video.prompt.prompt",
+      "canvas.understand.preset.video.shots.prompt",
       "chat.agent.roleDesc.storyboard_artist",
       "spaces.document.settings.field.movement"
     ],
@@ -24956,6 +25004,9 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.reference-video-remix.description",
       "canvas.template.reference-video-remix.input.reference.note",
+      "canvas.understand.preset.video.camera.prompt",
+      "canvas.understand.preset.video.prompt.prompt",
+      "canvas.understand.preset.video.shots.prompt",
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
       "spaces.document.settings.field.movement"
@@ -25091,6 +25142,7 @@
     "except": [
       "byok.balanceForbidden",
       "canvas.generatePanel.paramField.pronunciation",
+      "canvas.task.failure.cut_short",
       "canvas.task.failure.understand_over_cap",
       "canvas.task.failure.understand_unsupported_type",
       "canvas.understand.sourceGone",
@@ -26415,6 +26467,8 @@
     "family": "detail",
     "en": "\\bdetails?\\b",
     "except": [
+      "canvas.understand.preset.image.describe.prompt",
+      "canvas.understand.preset.video.motion.prompt",
       "notifications.subscriptionSettled.unavailable",
       "spaces.webAnimation.details"
     ],

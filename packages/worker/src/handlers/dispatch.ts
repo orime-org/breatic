@@ -60,7 +60,7 @@ import {
   AnsweredNothing,
   CutShort,
   StoppedPartWay,
-  TranscriptionBlocked,
+  ReadingBlocked,
   settlesNow,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
@@ -3367,7 +3367,8 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
  * from `config/understand.yaml`, sized for one press producing one task —
  * and hands over.
  *
- * The task reads the node's source URL and returns text to that node.
+ * The task reads the node's source URL and returns text to the text node the
+ * browser built for it.
  *
  * Exported so a test that pins what this path sends can call it.
  * @param params - Task params carrying `source_type`, `source_url` and an optional prompt.
@@ -3388,9 +3389,9 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
  * @throws {StillRunning} when the Container is still producing registered segments or every reading place is taken.
  * @throws {Error} when canonical asset or long-media processing fails.
  * @throws {AnsweredNothing} when an understanding returns empty text.
- * @throws {TranscriptionBlocked} when a content filter blocks a transcription.
- * @throws {CutShort} when a transcription reaches the output ceiling.
- * @throws {StoppedPartWay} when a transcription ends for another abnormal reason.
+ * @throws {ReadingBlocked} when a content filter stops the answer, or refuses a transcription.
+ * @throws {CutShort} when the answer reaches the output ceiling.
+ * @throws {StoppedPartWay} when the answer ends for another abnormal reason.
  */
 export async function runUnderstand(
   params: Record<string, unknown>,
@@ -3434,6 +3435,7 @@ export async function runUnderstand(
   };
 
   let answer: Awaited<ReturnType<typeof understandMediaAt>>;
+  let answerSaved = false;
   try {
     const sourceUrl = params.source_url as string;
     const canCheckLongMedia = (sourceType === "audio" || sourceType === "video") &&
@@ -3499,12 +3501,15 @@ export async function runUnderstand(
           ...readingLimitsUntil(deadlineAt, cfg.max_media_bytes),
           model: UNDERSTAND_PINS.model,
           maxOutputTokens: transcribing ? cfg.transcribe_max_output_tokens : cfg.max_output_tokens,
+          // A transcript is its parts one after another; an understanding answers one question about the whole file.
+          oneAnswer: !transcribing,
           checkpoint: durableOperation.checkpoint,
           signal: durableOperation.signal,
           onBilled: record,
           ...(execution?.keys !== undefined && { keys: execution.keys }),
         }, progress.segments));
         await durableOperation.complete();
+        answerSaved = true;
       } finally {
         await durableOperation.release();
       }
@@ -3538,50 +3543,45 @@ export async function runUnderstand(
     // word says which. A block was measured once in three sends of the same
     // audio, so a transcription takes it as one worth asking again.
     if (transcribing && err instanceof UnderstandRefused && err.blocked) {
-      throw new TranscriptionBlocked("content_blocked", err);
+      throw new ReadingBlocked("content_blocked", err);
     }
     throw err;
   }
   const credits = await usage.settle();
   try {
-    if (transcribing) return [transcriptOf(answer), credits, servedBy];
-
+    const result = wholeAnswerOf(answer);
     // A run that answered nothing finished having put nothing on the node.
     // Writing it would replace what the user had with an empty node while
     // the count says the run succeeded, so it fails instead and the row says
     // so. The call was still paid for — the media was the prompt — and its row
     // above says what it cost; a run that fails charges nothing.
-    if (answer.text === "") throw new AnsweredNothing();
+    // A transcript may be empty: a recording with nobody speaking.
+    if (!transcribing && answer.text === "") throw new AnsweredNothing(answerSaved);
+    return [result, credits, servedBy];
   } catch (err) {
     noteFailedCall(err, { model: UNDERSTAND_PINS.model, upstream: servedBy });
     await recordUnpriced();
     throw err;
   }
-
-  return [
-    { outputs: [{ content: answer.text }], finish_reason: answer.finishReason },
-    credits,
-    servedBy,
-  ];
 }
 
 /**
- * What a transcription puts on its node, or why it puts nothing (inner#856).
+ * What a reading puts on its node, or why it puts nothing.
  *
- * A normal stop preserves the model's text verbatim, including empty text.
- * Explicit service failures do not write a partial result.
+ * A normal stop preserves the model's text verbatim, including empty text. An answer that stopped part way is not
+ * written: a user who asked for every word (inner#856) or every shot (inner#2234) reads a half one as the whole.
  * @param answer - What the model wrote and why it stopped.
  * @param answer.text - What the model wrote.
- * @param answer.finishReason - Why it stopped, in the service's own words.
- * @returns One output holding the transcript.
- * @throws {TranscriptionBlocked} when a content filter stopped the answer.
+ * @param answer.finishReason - Why it stopped, in the AI SDK's words.
+ * @returns One output holding the text.
+ * @throws {ReadingBlocked} when a content filter stopped the answer.
  * @throws {CutShort} when the answer reached the output ceiling.
  * @throws {StoppedPartWay} when it stopped for any other reason.
  */
-function transcriptOf(
+function wholeAnswerOf(
   answer: { text: string; finishReason: string },
 ): Record<string, unknown> {
-  if (answer.finishReason === "content-filter") throw new TranscriptionBlocked("content-filter");
+  if (answer.finishReason === "content-filter") throw new ReadingBlocked("content-filter");
   if (answer.finishReason === "length") throw new CutShort();
   if (answer.finishReason !== "stop") throw new StoppedPartWay(answer.finishReason);
   return { outputs: [{ content: answer.text }], finish_reason: answer.finishReason };

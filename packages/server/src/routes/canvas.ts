@@ -91,8 +91,10 @@ canvas.use("*", requireAuth);
  * `audioRecordingMaxSeconds`: the longest recording into an audio node, where
  * the record panel stops by itself (inner#1697).
  *
- * `understandMaxBytes`: largest file an Understand run will read. The browser
- * refuses a file over it before building anything and says the number, so the
+ * `understandMaxBytes`: largest file an Understand run reads in one call, and
+ * so the largest image; audio and video over it are segmented, up to
+ * `understandLongMediaMaxBytes`. The browser refuses an image over it before
+ * building anything and says the number, so the
  * number has to reach it — and it comes from the same file the run itself
  * reads, which is what keeps the two from drifting into a refusal the browser
  * allows and the run rejects.

@@ -77,7 +77,7 @@ function refusal409(reason: string, details: Record<string, unknown> = {}): ApiE
  */
 async function fillForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(screen.getByRole('combobox', { name: 'Country or region' }));
-  await user.click(await screen.findByRole('option', { name: 'Singapore' }));
+  await user.click(await screen.findByRole('option', { name: 'Singapore' }, { timeout: 10_000 }));
   await user.type(screen.getByPlaceholderText(/youtube/i), 'https://youtube.com/@me');
   await user.type(screen.getByLabelText('How you will promote'), 'Tutorials for designers');
 }
@@ -184,7 +184,9 @@ describe('the promoter program dialog (inner#1868 table 12.11)', () => {
   });
 });
 
-describe('the application dialog (inner#1868 table 12.12)', () => {
+// Each case fills the whole form key by key: more than the suite's per-test
+// limit when the whole suite runs at once.
+describe('the application dialog (inner#1868 table 12.12)', { timeout: 60_000 }, () => {
   it('scrolls the form inside the dialog, keeping the title and buttons on screen', async () => {
     // Up to ten channel rows can make the form taller than a laptop screen.
     const user = userEvent.setup();

@@ -139,6 +139,9 @@ describe("understandMedia — what a refusal is about", () => {
     [400, [IMAGE], "unfetchable"],
     [400, [IMAGE, AUDIO], "media"],
     [400, [AUDIO], "media"],
+    // With no media sent, a refused request says nothing about a file.
+    [400, [], "deployment"],
+    [413, [], "deployment"],
     // A refusal carried inside a 200 is the model declining the question.
     [200, [AUDIO], "content-filter"],
     // A 403 is the key or the budget: a content block says so on its own.

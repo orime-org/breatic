@@ -2,15 +2,17 @@
 #
 # The canvas path has its own figures rather than the agent's, because the two
 # runs differ in what is waiting on them: the agent holds a conversation open
-# while it reads up to five pieces of media in turn, and a canvas run is one
+# while it reads several pieces of media, and a canvas run is one
 # press producing one task that nobody is watching.
 
-# The largest file a run will take, in bytes, for images, video and audio
-# alike. What this server will carry, not what the endpoint would accept:
+# The most media one model call carries, in bytes, and so the largest image a
+# run will take; larger audio and video is cut into segments first, up to
+# `long_media.max_source_bytes`. What this server will carry, not what the
+# endpoint would accept:
 # video and audio are downloaded here, base64'd and held inside a JSON body,
 # so one call at this ceiling occupies several times it in memory.
 #
-# The browser refuses a larger file before it builds anything, and says this
+# The browser refuses a larger image before it builds anything, and says this
 # number — so it is the figure a user is told, and 20 MiB is what "20 MB"
 # means to the file manager they got the file from.
 max_media_bytes: 20971520
@@ -20,13 +22,17 @@ max_media_bytes: 20971520
 # deadline (inner#1367, `default_budget_ms` in config/node-tasks.yaml).
 
 # How much the model may write about one piece of media, in tokens.
-# What it writes is the whole of what the new text node holds, and a user
-# who asked for a description of a video is reading all of it.
-max_output_tokens: 8192
+# What it writes is the whole of what the new text node holds, and an answer
+# that reaches this figure fails the run: a user who asked for every shot
+# reads a list that ends early as the whole of it. The one exception is the
+# call that writes a long file's parts as one answer: each part was answered in
+# full, so the node holds the parts' answers under their times. Measured, a shot list of a
+# three-minute video with a hundred shots wrote 8871 tokens. This is the most
+# the model writes, so nothing longer could be asked for.
+max_output_tokens: 65536
 
-# How much a transcription may write, in tokens (inner#856). Separate from the
-# figure above because a transcript can be much longer than a description:
-# a measured 21-minute speech sample produced 5290 tokens. The byte limit
+# How much a transcription may write, in tokens (inner#856).
+# A measured 21-minute speech sample produced 5290 tokens. The byte limit
 # does not imply a duration limit; formats and bitrates vary.
 transcribe_max_output_tokens: 65536
 

@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { ModelStopped } from "@domain/provider/grade-failure.js";
 import { groupLongMediaSegments } from "@domain/understand/segment-batches.js";
+import { understandMedia } from "@domain/understand/understand.js";
 import { understandMediaAt } from "@domain/understand/understand-at.js";
 import { extractPromptText } from "@breatic/shared";
 import type { UnderstandAt } from "@domain/understand/types.js";
@@ -9,19 +11,17 @@ import type { LongMediaSegmentReference } from "@domain/understand/segment-batch
 import type { UnderstandAtAnswer } from "@domain/understand/understand-at.js";
 import { longMediaInputDigest } from "@domain/understand/long-media-checkpoint.js";
 
-/** A required long-media batch returned an answer that was not complete. */
-export class LongMediaBatchIncompleteError extends Error {
-  /** The finish reason returned with the incomplete answer. */
-  readonly finishReason: string;
-
+/** A model call a long-media reading needs, a batch or the merge, returned an answer that was not complete. */
+export class LongMediaBatchIncompleteError extends ModelStopped {
   /**
-   * Build the failure for one required but incomplete batch.
+   * Build the failure for one incomplete answer.
    * @param finishReason - The reason the model stopped before finishing.
+   * @param model - The model that stopped, for the log.
+   * @param upstream - The upstream that served it, for the log.
    */
-  public constructor(finishReason: string) {
-    super(`Long-media batch stopped before completion (${finishReason}).`);
+  public constructor(finishReason: string, public readonly model?: string, public readonly upstream?: string) {
+    super(finishReason, `Long-media call stopped before completion (${finishReason}).`);
     this.name = "LongMediaBatchIncompleteError";
-    this.finishReason = finishReason;
   }
 }
 
@@ -55,27 +55,26 @@ export interface LongMediaBatchCheckpoint {
   markUnknown(batchKey: string, inputDigest: string, attemptId: string): Promise<void>;
 }
 
-/** One required batch failed after earlier source intervals completed. */
+/** A call the reading needs failed after earlier source intervals completed: a batch, or the merge of their answers. */
 export class LongMediaBatchFailureError extends Error {
   readonly completedIntervals: LongMediaBatchInterval[];
-  readonly failedInterval: LongMediaBatchInterval;
+  readonly failedInterval: LongMediaBatchInterval | undefined;
 
   /**
    * Build a failure that identifies coverage without exposing partial answer text.
    * @param completedIntervals - Source intervals whose answers were checkpointed.
-   * @param failedInterval - The source interval whose batch failed.
+   * @param failedInterval - The source interval whose batch failed; undefined when the merge did.
    * @param cause - The underlying request or checkpoint error.
    */
   public constructor(
     completedIntervals: LongMediaBatchInterval[],
-    failedInterval: LongMediaBatchInterval,
+    failedInterval: LongMediaBatchInterval | undefined,
     cause: unknown,
   ) {
-    const completed = completedIntervals.map(({ startUs, endUs }) =>
-      `[${formatSourceTimeUs(startUs)}, ${formatSourceTimeUs(endUs)})`).join(", ");
+    const completed = completedIntervals.map(formatInterval).join(", ");
     super(
-      `Long-media batch failed. Completed intervals: ${completed || "none"}. ` +
-        `Failed interval: [${formatSourceTimeUs(failedInterval.startUs)}, ${formatSourceTimeUs(failedInterval.endUs)}).`,
+      `Long-media ${failedInterval ? "batch" : "merge"} failed. Completed intervals: ${completed || "none"}.` +
+        (failedInterval ? ` Failed interval: ${formatInterval(failedInterval)}.` : ""),
       { cause },
     );
     this.name = "LongMediaBatchFailureError";
@@ -89,15 +88,62 @@ export interface UnderstandMediaInBatchesRequest extends Omit<UnderstandAt, "ite
   /** The caller's maximum media items in one model request. */
   maxItems: number;
   checkpoint?: LongMediaBatchCheckpoint;
+  /**
+   * Answer once about the whole file: several batches' answers go back to the model with the question to be written as
+   * one, and a single batch's answer carries no time label. Without it, each batch's answer stands under its times.
+   */
+  oneAnswer?: boolean;
+}
+
+/** What a checkpoint keeps of one model call's answer. */
+type StepAnswer = Pick<UnderstandAtAnswer, "text" | "kind" | "kinds">;
+
+/** The checkpoint key of the call that writes the batches' answers as one; no batch key is a bare word. */
+const MERGE_KEY = "merge";
+
+/**
+ * Make one model call of a long-media reading at most once: a saved answer is returned without calling, and a call
+ * whose outcome was lost is never repeated.
+ * @param checkpoint - Where the reading keeps its calls' answers; none runs the call every time.
+ * @param key - The step this call is.
+ * @param inputDigest - What the call is made with.
+ * @param interval - The source interval it covers.
+ * @param call - Makes the call, telling the checkpoint first when it is given the way to.
+ * @returns The answer, saved or fresh.
+ * @throws {Error} When the call fails, or the checkpoint says it may not be made.
+ */
+async function answerOnce(
+  checkpoint: LongMediaBatchCheckpoint | undefined,
+  key: string,
+  inputDigest: string,
+  interval: LongMediaBatchInterval,
+  call: (sending: { onRequestSending?: () => Promise<void> }) => Promise<StepAnswer>,
+): Promise<StepAnswer> {
+  if (!checkpoint) return call({});
+  const start = await checkpoint.begin(key, inputDigest, interval);
+  if (start.kind === "ready") return start.answer;
+  if (start.kind === "unknown") throw new Error("The long-media call's outcome is unknown; the model request was not repeated.");
+  if (start.kind === "busy") throw new Error("The long-media call is already owned by another active attempt.");
+  try {
+    const { text, kind, kinds } = await call({
+      onRequestSending: () => checkpoint.markSending(key, inputDigest, start.attemptId),
+    });
+    await checkpoint.saveAttempt(key, inputDigest, start.attemptId, { text, kind, kinds });
+    return { text, kind, kinds };
+  } catch (cause) {
+    await checkpoint.markUnknown(key, inputDigest, start.attemptId);
+    throw cause;
+  }
 }
 
 /**
  * Understand source-ordered media segments in byte-limited multi-item requests.
  * @param request - The question, model and caller's request limits.
  * @param segments - Registered segments in source-time order with measured sizes.
- * @returns The ordered text and media kinds from the completed requests.
+ * @returns The ordered text and media kinds from the completed requests, or the one answer when it was asked for.
  * @throws {RangeError} When the segment list or its request limits are invalid.
- * @throws {Error} When the underlying request fails or the caller stops the operation.
+ * @throws {LongMediaBatchFailureError} When a request the reading needs fails or stops before completion.
+ * @throws {Error} When the caller stops the operation.
  */
 export async function understandMediaInBatches(
   request: UnderstandMediaInBatchesRequest,
@@ -109,17 +155,24 @@ export async function understandMediaInBatches(
     maxBytes: request.maxBytes,
     maxItems: request.maxItems,
   });
-  const { maxItems: _maxItems, checkpoint, ...understandRequest } = request;
+  const { maxItems: _maxItems, checkpoint, oneAnswer, ...callerRequest } = request;
+  let servedBy: string | undefined;
+  const understandRequest = {
+    ...callerRequest,
+    onBilled: (...billed: Parameters<typeof request.onBilled>): void => {
+      servedBy = billed[1];
+      request.onBilled(...billed);
+    },
+  };
   const texts: string[] = [];
   const kinds: UnderstandAtAnswer["kinds"] = [];
   let kind: UnderstandAtAnswer["kind"] | undefined;
-  let finishReason = "stop";
+  let answered = false;
 
   const completedIntervals: LongMediaBatchInterval[] = [];
   for (const [batchIndex, batch] of batches.entries()) {
     request.signal?.throwIfAborted();
-    const first = batch[0]!;
-    const last = batch[batch.length - 1]!;
+    const interval = { startUs: batch[0]!.startUs, endUs: batch[batch.length - 1]!.endUs };
     const inputDigest = longMediaInputDigest({
       question: request.question,
       model: request.model,
@@ -129,65 +182,80 @@ export async function understandMediaInBatches(
         url, ledgerType, sizeBytes, startUs, endUs,
       })),
     });
-    const timeline = batch.map(({ startUs, endUs }, index) =>
-      `item ${String(index + 1)}: [${formatSourceTimeUs(startUs)}, ${formatSourceTimeUs(endUs)})`).join("; ");
-    const batchKey = `${String(batchIndex)}:${first.startUs}:${last.endUs}`;
-    const interval = { startUs: first.startUs, endUs: last.endUs };
-    let answer: Pick<UnderstandAtAnswer, "text" | "kind" | "kinds" | "finishReason">;
+    const timeline = batch.map((segment, index) => `item ${String(index + 1)}: ${formatInterval(segment)}`).join("; ");
+    const batchKey = `${String(batchIndex)}:${interval.startUs}:${interval.endUs}`;
+    let answer: StepAnswer;
     try {
-      const start = checkpoint
-        ? await checkpoint.begin(batchKey, inputDigest, interval)
-        : { kind: "prepared" as const, attemptId: "" };
-      if (start.kind === "ready") {
-        answer = { ...start.answer, finishReason: "stop" };
-      } else if (start.kind === "unknown") {
-        throw new Error("The long-media batch outcome is unknown; the model request was not repeated.");
-      } else if (start.kind === "busy") {
-        throw new Error("The long-media batch is already owned by another active attempt.");
-      } else {
-        try {
-          const freshAnswer = await understandMediaAt({
-            ...understandRequest,
-            ...(checkpoint ? {
-              onRequestSending: () => checkpoint.markSending(batchKey, inputDigest, start.attemptId),
-            } : {}),
-            question: extractPromptText(
-              "These ordered media items are segments from one original media file. Their original source-time " +
-                `intervals, in item order, are: ${timeline}. Use the original timeline when referring to times; ` +
-                "each segment's local 00:00 is not the source's 00:00.\n\nQuestion: " + request.question,
-            ),
-            items: batch.map(({ url, ledgerType }) => ledgerType === undefined ? { url } : { url, ledgerType }),
-          });
-          if (freshAnswer.finishReason !== "stop") throw new LongMediaBatchIncompleteError(freshAnswer.finishReason);
-          if (checkpoint) {
-            await checkpoint.saveAttempt(batchKey, inputDigest, start.attemptId, {
-              text: freshAnswer.text,
-              kind: freshAnswer.kind,
-              kinds: freshAnswer.kinds,
-            });
-          }
-          answer = freshAnswer;
-        } catch (cause) {
-          if (checkpoint) await checkpoint.markUnknown(batchKey, inputDigest, start.attemptId);
-          throw cause;
-        }
-      }
+      answer = await answerOnce(checkpoint, batchKey, inputDigest, interval, async (sending) => {
+        const fresh = await understandMediaAt({
+          ...understandRequest,
+          ...sending,
+          question: extractPromptText(
+            "These ordered media items are segments from one original media file. Their original source-time " +
+              `intervals, in item order, are: ${timeline}. Use the original timeline when referring to times; ` +
+              "each segment's local 00:00 is not the source's 00:00.\n\nQuestion: " + request.question,
+          ),
+          items: batch.map(({ url, ledgerType }) => ledgerType === undefined ? { url } : { url, ledgerType }),
+        });
+        if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason, request.model, servedBy);
+        return fresh;
+      });
     } catch (cause) {
-      throw new LongMediaBatchFailureError(
-        completedIntervals,
-        { startUs: first.startUs, endUs: last.endUs },
-        cause,
-      );
+      throw new LongMediaBatchFailureError(completedIntervals, interval, cause);
     }
     kind ??= answer.kind;
     kinds.push(...answer.kinds);
-    texts.push(`[${formatClockTime(first.startUs)}–${formatClockTime(last.endUs)}]\n${answer.text}`);
-    finishReason = answer.finishReason;
-    completedIntervals.push({ startUs: first.startUs, endUs: last.endUs });
+    answered ||= answer.text !== "";
+    texts.push(oneAnswer && batches.length === 1
+      ? answer.text
+      : `[${formatClockTime(interval.startUs)}–${formatClockTime(interval.endUs)}]\n${answer.text}`);
+    completedIntervals.push(interval);
   }
 
   if (kind === undefined) throw new RangeError("Long media understanding did not produce a media batch.");
-  return { text: texts.join("\n\n"), finishReason, kind, kinds };
+  const joined = { text: texts.join("\n\n"), kind, kinds };
+  if (!oneAnswer || batches.length === 1) return { ...joined, finishReason: "stop" };
+  // Time labels over nothing are not an answer.
+  if (!answered) return { ...joined, text: "", finishReason: "stop" };
+
+  request.signal?.throwIfAborted();
+  const whole = { startUs: completedIntervals[0]!.startUs, endUs: completedIntervals.at(-1)!.endUs };
+  const question = mergeQuestion(request.question, joined.text);
+  const mergeDigest = longMediaInputDigest({ question, model: request.model, maxOutputTokens: request.maxOutputTokens });
+  try {
+    const merged = await answerOnce(checkpoint, MERGE_KEY, mergeDigest, whole, async (sending) => {
+      const fresh = await understandMedia({
+        ...understandRequest,
+        ...sending,
+        media: [],
+        question,
+      });
+      // An answer that did not fit is no whole answer, and is kept as none.
+      if (fresh.finishReason === "length") return { ...joined, text: "" };
+      if (fresh.finishReason !== "stop") throw new LongMediaBatchIncompleteError(fresh.finishReason, request.model, servedBy);
+      return { ...joined, text: fresh.text };
+    });
+    // Every batch was answered in full, so without one answer about the whole file its parts still stand.
+    return { ...joined, text: merged.text || joined.text, finishReason: "stop" };
+  } catch (cause) {
+    throw new LongMediaBatchFailureError(completedIntervals, undefined, cause);
+  }
+}
+
+/**
+ * Ask for the batches' answers to be written as one answer about the whole file. The answers are the model's own
+ * words, whose markup and indentation belong to them, so only the user's request is cleaned.
+ * @param question - What the user asked of the file.
+ * @param answers - Each batch's answer under its times, in order.
+ * @returns The question for the model.
+ * @throws {never} Never.
+ */
+function mergeQuestion(question: string, answers: string): string {
+  return "One media file was too long to read at once, so it was read in consecutive parts, and each part was asked the " +
+    "same request. Below are the answers for the parts, in order, each under the part's time range. Write the one " +
+    "answer to the request for the whole file, using only what these answers say and keeping their detail. When " +
+    "the request asks for a list or a timeline, keep every entry in time order. Do not mention the parts.\n\n" +
+    `Request: ${extractPromptText(question)}\n\nAnswers:\n\n${answers}`;
 }
 
 /**
@@ -206,6 +274,16 @@ function formatClockTime(value: string): string {
   const seconds = totalSeconds % 60n;
   const mmss = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
   return hours > 0n ? `${hours.toString()}:${mmss}` : mmss;
+}
+
+/**
+ * Format a source interval as its two timecodes, the end excluded.
+ * @param interval - The interval.
+ * @returns The text.
+ * @throws {RangeError} When a timestamp is not an integer string.
+ */
+function formatInterval(interval: LongMediaBatchInterval): string {
+  return `[${formatSourceTimeUs(interval.startUs)}, ${formatSourceTimeUs(interval.endUs)})`;
 }
 
 /**

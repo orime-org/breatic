@@ -330,7 +330,7 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 2. **Mini-Tool analysis**(job.name="execute-mini-tool-analysis")→ `runMiniToolAnalysisTask` 从 SQL 读取原分析身份,将 scene_cuts 交给 `runMiniToolContainerAnalysis`;载荷带 hostNodeId 却缺少原 job discriminator 时拒绝进入生成路径
 3. **Planned Mini-Tool**(job.name="execute-mini-tool",`executionKind: planned`)→ `runMiniToolExecutionTask`;带 `executionKind` 而名字或来源不对的载荷直接拒绝
 4. **Mini-Tool**(source="mini_tool")→ 按工具 id 查 `@breatic/shared/mini-tools` 的登记表:模型工具用钉死的模型走 provider;容器工具走 `handlers/container/run-container-job.ts`(浏览器工具不进 worker)
-5. **Understand**(task_type="understand")→ 理解把图片 / 视频 / 音频读成一段文字;转写以 `params.reading="transcribe"` 读取音频 / 视频的人声,两者写进文本节点
+5. **Understand**(task_type="understand")→ 理解按用户在面板里写的要求(没写就描述内容)把图片 / 视频 / 音频读成一段文字;转写以 `params.reading="transcribe"` 读取音频 / 视频的人声,两者写进文本节点
 6. **AIGC 直达**(image/audio/video/3d/tts)→ `runModelTask`,经 provider 的媒体单子跑
 
 以上都不匹配 → 直接抛错(`has no runner`)。
@@ -340,6 +340,8 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 **上游的输入上限在冻结积分前说清**:上游和厂商的上限写在 `config/provider/media/*.yaml` 的 `rejects` 里,数字数、字节数或行数的那条带 `limit`(我们的参数名、按字符 / 行 / 汉字 / UTF-8 字节、最多或至少、整段或每行每项);数列表项数的(如 `$count(images)`)不带。provider 的 `inputRefusal`(`@breatic/provider/pricing`,浏览器也能用)按路由试上游的顺序问,一家都接不住时交回第一家的拒收;部署配了 gateway 的 key 时,用部署 key 的运行只按模型厂商自己的 `rejects` 判,预估价是 gateway 在 `GET /v1/pricing` 公布的规则(用到时读,server 启动时先读一次,之后过了 `price_refresh_ms` 再用到时重读,读不到或算不出时这次运行没有预估价、照常放行),付款账号自己的 key 照旧按它那家上游判和估价;shared 的 `inputRefusalText` 把它说成用户语言的一句话:带 `limit` 的写明模型和超了哪条上限,不带的说这次设置该模型接不了。面板(`useRunCheck`,`evaluateExecute` 的 `input-refused`)按下时说这句、不发请求;`POST /canvas/tasks` 和提议卡片的运行步在冻结积分前经 domain 的生成准入(`generation-admission.service.ts`)、模型类 mini-tool 和 3D 生成经 server 的 `assertTakesInput`,都调 domain 的 `inputRefusalFor` 答 422(运行步把同一原因记在节点上),面板直接显示这句;Agent 的画布和 3D 提议检查同样拒收,用英文写给 Agent(画布上已有的节点只拒收提议带来的:domain 的 `inputRefusalsFor` 按路由试上游的顺序给出每家拒收的上游和它的全部拒收,检查取第一家,逐条跟节点原样在同一家上的拒收比,落在提议发来的字段上的、或节点原样没有的才拒收,节点原样就有的留给执行时报),按整段提示词的字符、汉字或字节计数的上限还写明被判的那段提示词有多长(拒收里的 `size`);Agent 读的模型列表写出模型厂商现行的上限,同一字段、同一度量和方向只写最严的一条,当前模式没有的参数不写;排进队列后才被所有上游拒收的,worker 把它存成 `input_refused`(带上限),所有上游都没配 key 的存成 `model_not_configured`(带缺的环境变量),节点按看的人的语言说出。各处问的都是 worker 真正发出的那一次:参数经 `wireParams` 和 `prepareRunParams`(含 `cleanTextParams`),提示词清洗过,歌词、多分镜写进的提示词、mini-tool 的前言都算在内。
 
 **对白一句一段**(Gemini 的 tts 模型,目录里 `speakers` 声明 `replaces: "voice_id"`):台词存在 `data.prompts.tts` 这个提示词 fragment 里,每句一个段落,段落属性 `speaker` 是说话人序号;发出时由 shared 的 `dialogueText` 跳过清洗后为空的段、取清洗后的说话人名字,拼成每行一句「名字: 台词」,面板、费用预估、交给 Agent 的快照和 Agent 提议的检查都用它的结果。绑定写了 `dialogue` 的上游,由 provider 的 `dialogueTurns` 把这份脚本按行拆回上游的 `turns`(只有「名字:」的一行不发),上限检查读的也是拆出来的 `turns`;估价公式两样都读得到,3.8 在 WaveSpeed 上按整段脚本 `text`(含每行的「名字: 」)计。节点在不在对白一侧由 `dialogueSideOf` 判定,只读参数里的 `_stand_in_on` 开关;开关未设而 `speakers` 已有填全的条目时打开对白,只由写入方 `withStandInOn` 做(模板落地和提议落地)。
+
+**画布理解**由 `POST /canvas/understand` 开启,`prompt` 是面板框里那段文字(`packages/web/src/spaces/canvas/understand/UnderstandPanelContainer.tsx`,常用项和默认文字在 `canvas.understand.preset.*`),每种素材各记一份,只在页面内存里(`stores/understand-preference.ts`)。`understandQuestion` 在它后面加一句:用户没点名语言时用界面语言回答。写到输出上限的回答按 `cut_short` 失败,被内容审核停下按 `declined`,其他异常停止按 `internal`,空回答按没有产出内容失败;长文件合并的那一步见下文长媒体一段。
 
 **画布转写**由 `POST /canvas/transcribe` 开启,使用独立的 `transcribe` 限流与幂等 scope。服务端复用 `startReading`,任务类型和来源为 `understand`,节点任务的 action 为 `transcribe`;worker 的 `runUnderstand` 根据 `reading` 选择转写问题和输出上限,模型与后端取同一份 `UNDERSTAND_PINS`。取媒体的大小、并发限制和两小时任务预算由理解与转写共用,两者的输出 token 上限分别读取 `config/understand.yaml`。模型正常以 `stop` 结束时,返回文字原样进入任务结果、节点历史和文本节点的 `data.body`,包括空字符串及模型表示没有人声的文字;本次调用的实际用量记为 `canvas_transcribe`,经既有任务结算路径扣费。识别准确度由用户判断。接口明确报告拒绝、截断或其他异常停止时按任务失败协议处理。
 
@@ -492,7 +494,7 @@ Agent 里没有选模板的控件:用户说出 `asks` 那类话时它提这个�
 
 **`understand_media` —— 一组有序图片、视频、音频地址加一个问题，一次理解多项**。入参为 `items: [{ url }]` 与 `question`，条数 schema 在每轮工具工厂中读取 `understand_media_max_items`，默认 10。图片以 URL 交给模型，音视频逐项下载并转 base64；每项仍检查公网地址、重定向、类型和大小，下载总额只累计音视频的实际字节，默认 20 MB。已无音视频余额时仍可检查后续图片；任何项失败都在发起模型调用前带上 Item 序号、地址和原因。普通请求按 Item 顺序组合，模型固定 `google/gemini-3.8-flash`、backend 固定 `google-vertex`，整批只记录一次服务调用。同轮一次只允许一个在飞理解调用，前一批完成后可再调用。工具说明按主模型图片能力区分直接看图和理解工具的适用情形。
 
-Agent 与画布的单文件超限音频或视频共用长媒体路径。Node domain 将相邻源时间片段按调用方现有单次字节和条数限制组成有序批次，每批把多段作为同一次理解请求的媒体项；批次结果按源时间排序并合成一次结果。切段由 Ingest 的 Cloudflare Container 执行，理解模型调用留在 Node。图片、未超限媒体和多项请求保持现有直接路径；必需批次失败时不返回部分结果。
+Agent 与画布的单文件超限音频或视频共用长媒体路径。Node domain 将相邻源时间片段按调用方现有单次字节和条数限制组成有序批次，每批把多段作为同一次理解请求的媒体项；批次结果按源时间排序。Agent 和转写按时间标签拼接各批回答。画布理解有两批以上、且至少一批有内容时，再调一次同一个模型，把各批回答写成一份回答，在 operation 里记为步骤 `merge`，发送和恢复规则与批次相同；这份回答写到输出上限或为空时，结果是按时间标签拼接的各批回答；各批都为空时，任务以没有产出内容失败。切段由 Ingest 的 Cloudflare Container 执行，理解模型调用留在 Node。图片、未超限媒体和多项请求保持现有直接路径；必需批次失败时不返回部分结果。
 
 长媒体模型批次在发送外部请求前，先持久化一次调用 attempt。一个 operation 内每个批次只允许一次模型请求：`pending` 批次启动为 `sending`；完整响应与批次答案持久化后成为 `responded` / `ready`，恢复时复用答案；请求可能已到达模型服务但没有完整答案持久化时成为 `unknown` / `failed`，operation 转为 `blocked`，错误保留源时间区间且不含部分答案。`sending` 的 operation 恢复后按 `unknown` 处理，迟到响应不得覆盖未知状态；未知状态不会自动重发模型请求。用户另行发起理解操作时会产生新的调用。
 

@@ -4540,12 +4540,21 @@ describe('what an Understand or Transcribe press leaves on screen', () => {
   });
 
   it('connects both reading actions to the builder that selects and frames the result', () => {
-    const understand = press.slice(press.indexOf('const understandFromMenu'), press.indexOf('const openTranscribePanel'));
+    const understand = press.slice(press.indexOf('const runUnderstand'), press.indexOf('const runTranscribe'));
     const transcribe = press.slice(press.indexOf('const runTranscribe'));
-    expect(understand).toContain('readingRunOf(');
-    expect(understand).toContain('startUnderstandRun(run)');
-    expect(transcribe).toContain('readingRunOf(');
+    expect(press.slice(press.indexOf('const readingRunFromPanel'))).toContain('readingRunOf(');
+    expect(understand).toContain('readingRunFromPanel(nodeId)');
+    expect(understand).toContain('startUnderstandRun({ ...run, prompt })');
+    expect(transcribe).toContain('readingRunFromPanel(nodeId)');
     expect(transcribe).toContain('startTranscribeRun({ ...run, keepFillers })');
+  });
+
+  // inner#2234 U1: the menu item only opens the panel.
+  it('starts neither reading from the menu', () => {
+    const menu = press.slice(press.indexOf('const understandFromMenu'), press.indexOf('const recordFromMenu'));
+    expect(menu).toContain('openUnderstandPanel(nodeMenu.nodeId)');
+    expect(menu).toContain('openTranscribePanel(nodeMenu.nodeId)');
+    expect(menu).not.toMatch(/start\w+Run\(/);
   });
 
   // The pan keeps the user's zoom, so it slides in a straight line; the
