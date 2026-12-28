@@ -36,6 +36,13 @@ const PRESETS = {
   audio: ['describe', 'summary', 'music'],
 } as const satisfies Readonly<Record<UnderstandableKind, readonly string[]>>;
 
+/** How each kind's presets fill their rows, so that none is left alone on one. */
+const PRESET_ROWS = {
+  image: { columns: 4 },
+  video: { threes: true },
+  audio: {},
+} as const satisfies Readonly<Record<UnderstandableKind, Partial<React.ComponentProps<typeof ParamOptionGroup>>>>;
+
 export interface UnderstandPanelContainerProps {
   nodes: readonly CanvasNodeView[];
   /** Read this node with this prompt. */
@@ -140,13 +147,14 @@ function OpenUnderstandPanel({ nodeId, kind, onRun }: OpenUnderstandPanelProps):
             value={presets.find((one) => one.prompt === text)?.value}
             onSelect={pickPreset}
             testIdPrefix='understand-preset'
+            {...PRESET_ROWS[kind]}
           />
           {/* The frame is the scroller's, so it stays still while the words scroll. */}
           <ScrollArea
             scrollbars='vertical'
             className='rounded-chrome border border-border transition-colors focus-within:border-active-border'
-            // Eight 16px lines and the box's own 7px above and below.
-            viewportClassName='max-h-[142px]'
+            // Eight 18px lines and the box's own 8px above and below.
+            viewportClassName='max-h-40'
           >
             <Textarea
               ref={field}
@@ -156,7 +164,7 @@ function OpenUnderstandPanel({ nodeId, kind, onRun }: OpenUnderstandPanelProps):
               value={text}
               placeholder={fallback}
               onChange={onType}
-              className='min-h-0 resize-none overflow-hidden rounded-none border-0 px-3 py-[7px] text-xs focus-visible:border-0 md:text-xs'
+              className='resize-none overflow-hidden rounded-none border-0 text-sm focus-visible:border-0'
             />
           </ScrollArea>
         </div>

@@ -235,6 +235,29 @@ describe('UnderstandPanelContainer', () => {
     expect(screen.queryByTestId('understand-panel')).toBeNull();
   });
 
+  it('sets the prompt in the size of the other prompt boxes, never lower than the shared floor', () => {
+    render(tree());
+    expect(box()).toHaveClass('text-sm', 'min-h-[60px]');
+    // Eight 18px lines and the box's own padding.
+    expect(box().closest('[data-radix-scroll-area-viewport]')).toHaveClass('max-h-40');
+  });
+
+  it.each([
+    { locale: 'zh-CN', grid: 'grid-cols-4' },
+    { locale: 'ja', grid: 'grid-cols-2' },
+    { locale: 'en', grid: 'grid-cols-2' },
+  ])('sets the image presets four to a row or two and two in $locale', ({ locale, grid }) => {
+    setLocale(locale);
+    render(tree());
+    expect(screen.getByTestId('understand-preset-describe').parentElement).toHaveClass('grid', grid);
+  });
+
+  it('puts at most three of the video presets on a row', () => {
+    open('video');
+    render(tree());
+    for (const one of screen.getAllByTestId(/^understand-preset-/)) expect(one).toHaveClass('basis-[26%]', 'min-w-fit');
+  });
+
   it('shows nothing while another panel holds the node', () => {
     canvasSessions.of('').getState().openTranscribePanel('video');
     render(tree());
