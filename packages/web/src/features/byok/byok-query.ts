@@ -73,13 +73,15 @@ export function keyPlanKey(projectId: string | undefined): readonly unknown[] {
 }
 
 /**
- * Whose key a project's runs use: the plan the panels hold, read again behind it once it is stale, else read now.
+ * Whose key a project's runs use now: the plan the panels hold while it is fresh, else read again, and the held one
+ * when that read fails, the browser being offline included.
  * @param queryClient - Holds the plan the panels read.
  * @param projectId - The project.
  * @returns The plan, or undefined when it cannot be read.
  */
 export function readKeyPlan(queryClient: QueryClient, projectId: string): Promise<KeyPlan | undefined> {
-  return queryClient.ensureQueryData({ queryKey: keyPlanKey(projectId), queryFn: () => byokApi.keyPlan(projectId), retry: false, revalidateIfStale: true }).catch(() => undefined);
+  const queryKey = keyPlanKey(projectId);
+  return queryClient.fetchQuery({ queryKey, queryFn: () => byokApi.keyPlan(projectId), retry: false, networkMode: 'always' }).catch(() => queryClient.getQueryData<KeyPlan>(queryKey));
 }
 
 /**

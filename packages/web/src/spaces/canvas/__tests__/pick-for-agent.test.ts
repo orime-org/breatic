@@ -9,7 +9,7 @@
 
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModelCatalog, ModelEntry } from '@breatic/shared';
+import { readRecordOf, type ModelCatalog, type ModelEntry, type ReadCanvas } from '@breatic/shared';
 
 import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { voicesApi } from '@web/data/api/voices';
@@ -156,9 +156,14 @@ describe('handing a pick over', () => {
     });
     setNodeMode(PID, SID, 'v1', 't2v', 'drafting', { drafting: { resolution: '1080p', draft: true } });
 
-    await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v1']);
+    await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v1'], { id: SID, name: 'Canvas' });
     const entry = speechEntry(attached.mock.calls[0][1][0]);
     expect(entry?.current).toMatchObject({ params: { resolution: '1080p', draft: true }, forced });
+    // The server checks a proposal on the node against the read, and the press compares what is stored alone.
+    const [read] = (attached.mock.calls[0][1][0].chip?.data_snapshot as { read: ReadCanvas }).read.nodes;
+    expect(read.draftOff).toBe(own ? true : undefined);
+    expect(read.generation?.params).toMatchObject({ resolution: '1080p', draft: true });
+    expect(readRecordOf(read)).not.toHaveProperty('draftOff');
   });
 
   it('attaches the pick once the catalog is read', async () => {

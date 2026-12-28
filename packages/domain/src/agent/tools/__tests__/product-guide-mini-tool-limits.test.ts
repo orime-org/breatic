@@ -64,6 +64,19 @@ describe("video tool limits in the guide", () => {
     const { video, upscale_factor: factor } = findCatalogEntry("flux-3-video-upscale")!.params;
     expect(renderProductGuide()).toContain(`clip of up to ${video!.max_total_duration} seconds, ${video!.max_bytes! / 1024 ** 2} MB and ${video!.max_frame!.join(" by ")}`);
     expect(renderProductGuide()).toContain(`up to ${factor!.max} times while adding detail and up to ${factor!.bounds![0]!.max} times while faithful`);
+    const most = (width: number, height: number): string => (Math.floor(Math.sqrt(factor!.max_result_pixels! / (width * height)) * 10) / 10).toString();
+    expect(renderProductGuide()).toContain(`(${most(1280, 720)} times for 720p, ${most(1920, 1080)} for 1080p)`);
+  });
+
+  it("states what 4K and HDR hold on HappyWan as the model's forced values set them (inner#2496)", () => {
+    const { forces } = findCatalogEntry("happywan-text-to-video")!;
+    expect(forces).toEqual([
+      expect.objectContaining({ id: "hdr_4k", when: { equals: { dynamic_range: "hdr" } }, set: { resolution: "4k" } }),
+      expect.objectContaining({ id: "prime_4k", when: { equals: { resolution: "4k" } }, set: { prime: true } }),
+    ]);
+    const guide = renderProductGuide();
+    expect(guide).toContain("picking 4K turns Prime on and holds it there");
+    expect(guide).toMatch(/picking HDR under [^,]+ holds the resolution at 4K \([^)]+\), so Prime is on as well/);
   });
 
   it("states the erase range from the eraser's provider rejects", () => {

@@ -165,3 +165,13 @@ describe("a setting sent to a node whose own settings force it", () => {
     expect(await sent({ prime: false }, { resolution: "4k" })).toBeUndefined();
   });
 });
+
+// inner#2496: a draft switch left on where the runs make no draft (the payer's own key, or no gateway) holds nothing.
+it.each(["seedance-2.5-text-to-video", "kling-v4.5-preview-text-to-video"])("takes a new resolution on %s holding a draft its runs do not make", async (model) => {
+  const one: Served = { type: "video", mode: "t2v", model };
+  const canvas = await canvasOf(one, { params: { ...(await paramsRead(model, one.mode)), draft: true } });
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toContain("draft_480p");
+  canvas.nodes[0]!.draftOff = true;
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toBeUndefined();
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p", draft: true } })).toContain("draft_480p");
+});

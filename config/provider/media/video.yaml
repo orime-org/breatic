@@ -1065,13 +1065,13 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
-      - when: relaxed_moderation = true and resolution = "4k"
-        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
-        relaxed: resolution
-        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and dynamic_range = "hdr"
         reason: "Kling 4.0 with relaxed moderation: SDR only"
         relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        relaxed: resolution
         source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
@@ -1588,6 +1588,10 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and resolution = "4k"
         reason: "Kling 4.0 with relaxed moderation: 1080p and below"
         relaxed: resolution
@@ -1595,10 +1599,6 @@ models:
       - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
         reason: "Kling 4.0 image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
         relaxed: aspect_ratio
-        source: https://token.orime.ai/v1/models
-      - when: relaxed_moderation = true and dynamic_range = "hdr"
-        reason: "Kling 4.0 with relaxed moderation: SDR only"
-        relaxed: dynamic_range
         source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and $exists(end_image)
         reason: "Kling 4.0 with relaxed moderation: no end frame"
@@ -1716,13 +1716,13 @@ models:
       - when: $count(images) + $count(videos) + $count(audios) > 15
         reason: "Kling V4.0 references: Combine up to 10 images, 5 videos and 3 audios (15 files at most) in one request."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
-      - when: relaxed_moderation = true and resolution = "4k"
-        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
-        relaxed: resolution
-        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and dynamic_range = "hdr"
         reason: "Kling 4.0 with relaxed moderation: SDR only"
         relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        relaxed: resolution
         source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and $exists(videos)
         reason: "Kling 4.0 with relaxed moderation: no reference video"
@@ -1924,7 +1924,7 @@ models:
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: relaxed_moderation = true and $exists(audios) and $not($exists(images) or $exists(videos))
         reason: "MiniMax H3 with relaxed moderation: reference audio needs a reference image or video"
-        relaxed: audios
+        relaxed: references
         source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
       - when: relaxed_moderation = true and $count(images) + $count(videos) + $count(audios) > 12
         reason: "MiniMax H3 with relaxed moderation: at most 12 reference files in all"

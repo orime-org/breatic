@@ -69,8 +69,8 @@ const LIMITED: [model: string, setting: string, refused: Setup, taken: Setup][] 
     ([setting, one, two]): [string, string, Setup, Setup][] => [2, 30, [15, 15]].map((taken) =>
       ["seedance-2.5-flash-text-to-video", setting, { params: one, durations: { [setting]: [1.9] } }, { params: Array.isArray(taken) ? two : one, durations: { [setting]: [taken].flat() } }]),
   ),
-  ["minimax-h3-reference-to-video", "audios", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], images: [PNG] }, durations: { audios: [5] } }],
-  ["minimax-h3-reference-to-video", "audios", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], videos: [MP4] }, durations: { audios: [5] } }],
+  ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], images: [PNG] }, durations: { audios: [5] } }],
+  ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], videos: [MP4] }, durations: { audios: [5] } }],
   ["minimax-h3-reference-to-video", "references", { params: { images: nine, videos: three, audios: [MP3] } }, { params: { images: nine, videos: three } }],
 ];
 
