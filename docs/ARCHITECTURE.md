@@ -330,7 +330,7 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 2. **Mini-Tool analysis**(job.name="execute-mini-tool-analysis")→ `runMiniToolAnalysisTask` 从 SQL 读取原分析身份,将 scene_cuts 交给 `runMiniToolContainerAnalysis`;载荷带 hostNodeId 却缺少原 job discriminator 时拒绝进入生成路径
 3. **Planned Mini-Tool**(job.name="execute-mini-tool",`executionKind: planned`)→ `runMiniToolExecutionTask`;带 `executionKind` 而名字或来源不对的载荷直接拒绝
 4. **Mini-Tool**(source="mini_tool")→ 按工具 id 查 `@breatic/shared/mini-tools` 的登记表:模型工具用钉死的模型走 provider;容器工具走 `handlers/container/run-container-job.ts`(浏览器工具不进 worker)
-5. **Understand**(task_type="understand")→ 理解把图片 / 视频 / 音频读成一段文字;转写以 `params.reading="transcribe"` 读取音频 / 视频的人声,两者写进文本节点
+5. **Understand**(task_type="understand")→ 理解按用户在面板里写的要求(没写就描述内容)把图片 / 视频 / 音频读成一段文字;转写以 `params.reading="transcribe"` 读取音频 / 视频的人声,两者写进文本节点
 6. **AIGC 直达**(image/audio/video/3d/tts)→ `runModelTask`,经 provider 的媒体单子跑
 
 以上都不匹配 → 直接抛错(`has no runner`)。
@@ -488,7 +488,7 @@ Agent 里没有选模板的控件:用户说出 `asks` 那类话时它提这个�
 
 **`understand_media` —— 一组有序图片、视频、音频地址加一个问题，一次理解多项**。入参为 `items: [{ url }]` 与 `question`，条数 schema 在每轮工具工厂中读取 `understand_media_max_items`，默认 10。图片以 URL 交给模型，音视频逐项下载并转 base64；每项仍检查公网地址、重定向、类型和大小，下载总额只累计音视频的实际字节，默认 20 MB。已无音视频余额时仍可检查后续图片；任何项失败都在发起模型调用前带上 Item 序号、地址和原因。普通请求按 Item 顺序组合，模型固定 `google/gemini-3.8-flash`、backend 固定 `google-vertex`，整批只记录一次服务调用。同轮一次只允许一个在飞理解调用，前一批完成后可再调用。工具说明按主模型图片能力区分直接看图和理解工具的适用情形。
 
-Agent 与画布的单文件超限音频或视频共用长媒体路径。Node domain 将相邻源时间片段按调用方现有单次字节和条数限制组成有序批次，每批把多段作为同一次理解请求的媒体项；批次结果按源时间排序并合成一次结果。切段由 Ingest 的 Cloudflare Container 执行，理解模型调用留在 Node。图片、未超限媒体和多项请求保持现有直接路径；必需批次失败时不返回部分结果。
+Agent 与画布的单文件超限音频或视频共用长媒体路径。Node domain 将相邻源时间片段按调用方现有单次字节和条数限制组成有序批次，每批把多段作为同一次理解请求的媒体项；批次结果按源时间排序。Agent 和转写按时间标签拼接各批回答。画布理解有两批以上时，再调一次同一个模型，把各批回答写成一份回答，在 operation 里记为步骤 `merge`，发送和恢复规则与批次相同；这份回答写到输出上限或为空时，结果是按时间标签拼接的各批回答。切段由 Ingest 的 Cloudflare Container 执行，理解模型调用留在 Node。图片、未超限媒体和多项请求保持现有直接路径；必需批次失败时不返回部分结果。
 
 长媒体模型批次在发送外部请求前，先持久化一次调用 attempt。一个 operation 内每个批次只允许一次模型请求：`pending` 批次启动为 `sending`；完整响应与批次答案持久化后成为 `responded` / `ready`，恢复时复用答案；请求可能已到达模型服务但没有完整答案持久化时成为 `unknown` / `failed`，operation 转为 `blocked`，错误保留源时间区间且不含部分答案。`sending` 的 operation 恢复后按 `unknown` 处理，迟到响应不得覆盖未知状态；未知状态不会自动重发模型请求。用户另行发起理解操作时会产生新的调用。
 
