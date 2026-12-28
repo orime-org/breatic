@@ -71,7 +71,7 @@ function detail(copying: boolean): Record<string, unknown> {
   return {
     id: PID, name: 'Storyboard copy', description: null, thumbnailUrl: null, createdAt: '', updatedAt: '',
     studioId: 's1', createdByUserId: 'u-me', myRole: 'owner', deletedAt: null, archivedAt: null,
-    canManageMeta: true, canRestore: false, canLeave: false, copying,
+    canManageMeta: true, canRestore: false, canLeave: false, canViewUsage: false, copying,
   };
 }
 

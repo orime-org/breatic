@@ -33,7 +33,7 @@ function read(resource: Resource): Promise<unknown> {
     case 'lots': return fetchCreditLots({ lifecycle: 'active', cursor: 'next' });
     case 'ledger': return fetchCreditLedger({ studioId: 'studio-1', cursor: 'next' });
     case 'project': return fetchProjectCredits('project/1');
-    case 'studio': return fetchStudioCredits('studio/1', 'next');
+    case 'studio': return fetchStudioCredits('studio/1', { cursor: 'next' });
     case 'history': return paymentApi.history('next');
   }
 }
@@ -57,7 +57,7 @@ const lot = {
 const ledger = {
   id: '00000000-0000-4000-8000-000000000002', kind: 'generation',
   actorUserId: null, actorName: null, studioId: null, studioName: null,
-  projectId: null, projectName: null, model: null, provider: null,
+  projectId: null, projectName: null, model: null, modelName: null, provider: null,
   amount: '-0.010000', createdAt: '2026-10-31T00:00:00.000Z',
 };
 const purchase = {
@@ -73,7 +73,7 @@ const cases: { resource: Resource; path: string; params: Record<string, string>;
   { resource: 'lots', path: '/credits/lots', params: { lifecycle: 'active', cursor: 'next' }, data: { ...page, items: [lot] } },
   { resource: 'ledger', path: '/credits/ledger', params: { studioId: 'studio-1', cursor: 'next' }, data: { ...page, items: [ledger] } },
   { resource: 'project', path: '/projects/project%2F1/credits', params: {}, data: position },
-  { resource: 'studio', path: '/studio/studio%2F1/credits', params: { cursor: 'next' }, data: studio },
+  { resource: 'studio', path: '/studio/studio%2F1/credits', params: { cursor: 'next', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, data: studio },
   { resource: 'history', path: '/payment/history', params: { cursor: 'next' }, data: { ...page, items: [purchase] } },
 ];
 

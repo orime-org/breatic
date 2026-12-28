@@ -20,7 +20,7 @@ import type { ContainerProject } from '@web/pages/studio/container/container-typ
 import { ProjectListBody } from '@web/pages/studio/container/ProjectListBody';
 import { toContainerProject, type StudioProjectList } from '@web/pages/studio/container/use-studio-projects-paging';
 
-const ALL_FLAGS = { canManageMeta: true, canDuplicate: true, canArchive: true, canRestore: false, canLeave: true };
+const ALL_FLAGS = { canManageMeta: true, canDuplicate: true, canArchive: true, canRestore: false, canLeave: true, canViewUsage: true };
 
 /**
  * A listed Project, with the parts a case varies.
@@ -83,7 +83,7 @@ describe('a Project being copied, as a grid card', () => {
   });
 
   it('opens no join dialog for a viewer who is not on it', () => {
-    show(<ProjectCard project={project({ myRole: null, canManageMeta: false, canDuplicate: false, canArchive: false, canLeave: false })} timeKind='created' />);
+    show(<ProjectCard project={project({ myRole: null, canManageMeta: false, canDuplicate: false, canArchive: false, canLeave: false, canViewUsage: false })} timeKind='created' />);
     const card = screen.getByTestId('project-card-copy-1');
     expect(within(card).queryAllByRole('button')).toEqual([]);
     fireEvent.click(within(card).getByText('Storyboard copy'));

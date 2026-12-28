@@ -59,13 +59,14 @@ const project: ContainerProject = {
   canArchive: false,
   canRestore: false,
   canLeave: false,
+  canViewUsage: false,
   copying: false,
 };
 
 // The flags the server sends for each caller on a live project
 // (projectGovernance: the studio admin and the owner manage, only the admin archives).
-const AS_STUDIO_ADMIN = { canManageMeta: true, canDuplicate: true, canArchive: true, canRestore: false, canLeave: false };
-const AS_NOBODY = { canManageMeta: false, canDuplicate: false, canArchive: false, canRestore: false, canLeave: false };
+const AS_STUDIO_ADMIN = { canManageMeta: true, canDuplicate: true, canArchive: true, canRestore: false, canLeave: false, canViewUsage: true };
+const AS_NOBODY = { canManageMeta: false, canDuplicate: false, canArchive: false, canRestore: false, canLeave: false, canViewUsage: false };
 const AS_EDITOR = { ...AS_NOBODY, canLeave: true };
 
 function setup(p: ContainerProject = project, timeKind: ProjectTimeKind = 'created') {
@@ -162,7 +163,15 @@ describe('ProjectCard', () => {
     setup({ ...project, myRole: null, ...AS_STUDIO_ADMIN });
     await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }));
     const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
-    expect(items).toEqual(['Rename', 'Upload cover', 'Duplicate', 'Archive']);
+    expect(items).toEqual(['Rename', 'Upload cover', 'Duplicate', 'Usage', 'Archive']);
+  });
+
+  it('opens the Project\'s usage from the menu, archived or not, for whoever the server lets see it (inner#1045)', async () => {
+    const user = userEvent.setup();
+    setup({ ...project, name: 'Spring', archivedAt: '2026-10-01T00:00:00.000Z', ...AS_NOBODY, canViewUsage: true });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Usage' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Usage · Spring');
   });
 
   it('shows no ⋯ menu when the viewer may do none of it', () => {
@@ -182,7 +191,7 @@ describe('ProjectCard', () => {
     setup({ ...project, myRole: 'editor', ...AS_STUDIO_ADMIN, canLeave: true });
     await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }));
     const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
-    expect(items).toEqual(['Rename', 'Upload cover', 'Duplicate', 'Archive', 'Leave project']);
+    expect(items).toEqual(['Rename', 'Upload cover', 'Duplicate', 'Usage', 'Archive', 'Leave project']);
     const leave = screen.getByRole('menuitem', { name: 'Leave project' });
     expect(leave.previousElementSibling?.getAttribute('role')).toBe('separator');
   });

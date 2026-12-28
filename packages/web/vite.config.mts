@@ -303,6 +303,10 @@ export default defineConfig(({ command, mode }) => {
             ) {
               return 'react-vendor';
             }
+            // The canvas engine and the usage chart (Recharts) both use these three; on their own, opening the chart leaves the engine alone.
+            if (/[\\/]node_modules[\\/](d3-color|d3-interpolate|use-sync-external-store)[\\/]/.test(id)) {
+              return 'chart-shared';
+            }
             if (/[\\/]node_modules[\\/]@xyflow[\\/]/.test(id)) {
               return 'xyflow';
             }

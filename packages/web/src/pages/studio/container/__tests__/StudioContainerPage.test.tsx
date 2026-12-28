@@ -28,6 +28,7 @@ vi.mock('@web/data/api/credits', () => ({
     lots: [],
     ledger: { items: [], nextCursor: null },
   }),
+  fetchLedgerFilters: vi.fn().mockResolvedValue({ projects: [], members: [] }),
 }));
 
 vi.mock('@web/data/api/projects', async (importOriginal) => ({
@@ -124,6 +125,7 @@ const PROJECTS: readonly ProjectSummary[] = [
     canArchive: true,
     canRestore: false,
     canLeave: false,
+    canViewUsage: false,
     copying: false,
   },
 ];
@@ -157,7 +159,7 @@ beforeEach(() => {
     myRole: 'owner',
     createdAt: '2026-06-07T00:00:00.000Z',
     updatedAt: '2026-06-07T00:00:00.000Z',
-    deletedAt: null, archivedAt: null, canManageMeta: true, canRestore: false, canLeave: false, copying: false,
+    deletedAt: null, archivedAt: null, canManageMeta: true, canRestore: false, canLeave: false, canViewUsage: false, copying: false,
   });
 });
 
@@ -211,18 +213,18 @@ describe('StudioContainerPage', () => {
     expect(screen.queryByText('404')).toBeNull();
   });
 
-  it('renders the studio header and all 6 section links an admin gets (shell from the real query)', async () => {
+  it('renders the studio header and all 7 section links an admin gets (shell from the real query)', async () => {
     setup('acme-studio');
     // The top bar moved to the layout route, so the container renders the
     // studio header (name + type badge) + the section strip, not a banner.
-    // The strip carries 6 sections (projects / archived / works / members /
+    // The strip carries 7 sections (projects / archived / works / members /
     // credits / settings).
     expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
     expect(screen.getByText('Team')).toBeInTheDocument();
     // Scoped to the section nav: the project cards below are links too, and
     // counting every link on the page would count them.
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
   });
 
   it('defaults to the Projects section', async () => {
@@ -239,14 +241,14 @@ describe('StudioContainerPage', () => {
     expect(screen.getByRole('link', { name: 'Credits' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('renders all 6 sections for a personal studio admin (Members read-only there)', async () => {
+  it('renders all 7 sections for a personal studio admin (Members read-only there)', async () => {
     setup('alex');
-    // Personal studios show the same 6 sections; their Members section is
+    // Personal studios show the same 7 sections; their Members section is
     // read-only rather than absent: projects / archived / works / members /
-    // credits / settings.
+    // credits / usage / settings.
     await screen.findByRole('navigation', { name: 'Studio sections' });
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
     expect(screen.getByRole('link', { name: /Members/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Works' })).toBeInTheDocument();
   });

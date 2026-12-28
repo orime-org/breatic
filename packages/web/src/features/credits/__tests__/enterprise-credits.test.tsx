@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { isolate, setLocale, t, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
 import { AssignSection } from '@web/features/credits/sections/AssignSection';
 import { RefundsSection } from '@web/features/credits/sections/RefundsSection';
@@ -33,6 +34,7 @@ vi.mock('@web/data/api/payment', () => ({ paymentApi: {
 vi.mock('@web/data/api/credits', () => ({
   fetchCreditLots: (...args: unknown[]) => fetchCreditLots(...args),
   fetchStudioCredits: (...args: unknown[]) => fetchStudioCredits(...args),
+  fetchLedgerFilters: () => Promise.resolve({ projects: [], members: [] }),
   designateCreditLot: (...args: unknown[]) => designateCreditLot(...args),
   requestCreditLotRefund: (...args: unknown[]) => requestCreditLotRefund(...args),
 }));
@@ -48,7 +50,7 @@ const clients: QueryClient[] = [];
 function mount(child: React.ReactElement): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter>{child}</MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><TooltipProvider><MemoryRouter>{child}</MemoryRouter></TooltipProvider></QueryClientProvider>);
 }
 
 /**
@@ -181,8 +183,8 @@ describe('enterprise and gift provenance in the actual product surfaces', () => 
   });
 
   it('shows the actual enterprise provenance on a Studio lot', async () => {
-    fetchStudioCredits.mockResolvedValue({ spendable: '100.000000', debt: '0.000000', lots: [{ id: 'studio-enterprise-174', sourceKind: 'enterprise', giftOrigin: null, contractNumber: 'CONTRACT-174', purchasedCredits: '100.000000', remainingCredits: '100.000000', buyerName: 'Enterprise buyer', createdAt: '2026-11-19T00:00:00.000Z' }], ledger: { items: [], nextCursor: null } });
-    mount(<CreditsTab slug='enterprise-studio-174' />);
+    fetchStudioCredits.mockResolvedValue({ spendable: '100.000000', debt: '0.000000', lots: [{ id: 'studio-enterprise-174', sourceKind: 'enterprise', giftOrigin: null, contractNumber: 'CONTRACT-174', purchasedCredits: '100.000000', remainingCredits: '100.000000', buyerName: 'Enterprise buyer', buyerAvatarUrl: null, createdAt: '2026-11-19T00:00:00.000Z' }], ledger: { items: [], nextCursor: null } });
+    mount(<CreditsTab slug='enterprise-studio-174' scroller={null} />);
     const lot = await screen.findByTestId('studio-lot-studio-enterprise-174');
     expect(lot).toHaveTextContent('Enterprise credits');
     expect(lot).toHaveTextContent('CONTRACT-174');

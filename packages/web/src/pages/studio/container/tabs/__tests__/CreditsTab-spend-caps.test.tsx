@@ -42,6 +42,7 @@ const fetchStudioCredits = vi.fn();
 vi.mock('@web/data/api/credits', async (importOriginal) => ({
   ...(await importOriginal<typeof CreditsApi>()),
   fetchStudioCredits: (...args: unknown[]) => fetchStudioCredits(...args),
+  fetchLedgerFilters: () => Promise.resolve({ projects: [], members: [] }),
 }));
 const spendLimits = vi.fn();
 const users = vi.fn((): Promise<unknown[]> => Promise.resolve([]));
@@ -110,18 +111,20 @@ afterEach(() => setLocale('en'));
 describe('H-34 the spend caps section', () => {
   it('shows the admin both caps, the month spent, the reset and each member with their relation, spent and cap in force', async () => {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    expect(await screen.findByText('花费上限')).toBeInTheDocument();
-    for (const text of ['工作室每月总额上限', '每人每月上限默认值', '本月工作室已消耗', '重置于', '本月已消耗', '生效上限']) {
-      expect(screen.getAllByText(text).length, text).toBeGreaterThan(0);
-    }
-    expect(screen.getAllByText('工作室成员')).toHaveLength(3);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    expect(await screen.findByText('每月花费上限')).toBeInTheDocument();
+    const section = screen.getByTestId('studio-spend-caps');
+    expect(section).toHaveTextContent('工作室总额840 / 2,000 积分');
+    expect(section).toHaveTextContent('每人默认300 积分');
+    expect(section).toHaveTextContent(/2026年1[12]月\d+日 \d\d:\d\d 重置/);
+    for (const text of ['成员', '本月已消耗', '上限']) expect(screen.getByRole('columnheader', { name: text })).toBeInTheDocument();
     expect(screen.getByText('项目协作者')).toBeInTheDocument();
-    expect(screen.getByText('已退出（只读）')).toBeInTheDocument();
+    expect(screen.getByText('已退出')).toBeInTheDocument();
+    expect(screen.getAllByText('单独设置')).toHaveLength(3);
     expect(screen.getByText('不限')).toBeInTheDocument();
     expect(screen.getByText('0（不能消耗积分）')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: '单独设置上限…' })).toHaveLength(4);
-    const former = screen.getByText('已退出（只读）').closest('tr')!;
+    expect(screen.getAllByRole('button', { name: '设置上限…' })).toHaveLength(4);
+    const former = screen.getByText('已退出').closest('tr')!;
     expect(within(former).queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -129,7 +132,7 @@ describe('H-34 the spend caps section', () => {
   it('writes each member\'s spend to two decimals and marks the viewer\'s own row', async () => {
     useCurrentUserStore.getState().setUser({ id: 'u2', name: 'u2', email: 'u2@x.test', personalStudio: null, membershipTier: 'team' });
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     const own = (await screen.findByText('186.50')).closest('tr')!;
     expect(screen.getByText('312.00')).toBeInTheDocument();
     expect(own).toHaveTextContent('（你）');
@@ -139,18 +142,38 @@ describe('H-34 the spend caps section', () => {
   // inner#1968 visual round 2: one action per row keeps every row one line high in every language.
   it('gives each current member one action, the own-limit dialog', async () => {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    await screen.findByText('花费上限');
-    for (const name of ['工作室成员', '项目协作者']) {
-      for (const cell of screen.getAllByText(name)) expect(within(cell.closest('tr')!).getAllByRole('button')).toHaveLength(1);
-    }
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    await screen.findByText('每月花费上限');
+    const rows = screen.getAllByRole('row').filter((row) => within(row).queryAllByRole('button').length > 0);
+    expect(rows.map((row) => within(row).getAllByRole('button').length)).toEqual([1, 1, 1, 1]);
   });
 
-  // inner#1968 visual round 2: Japanese breaks "メンバー" only between words.
-  it('breaks a relation only between words', async () => {
+  // inner#1680, C7: the figures stand in the section and are changed only from a dialog.
+  it('holds no box to type in until Edit opens the two limits', async () => {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    expect(await screen.findByText('项目协作者')).toHaveClass('break-keep');
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    await screen.findByText('每月花费上限');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '修改' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('textbox').map((box) => (box as HTMLInputElement).value)).toEqual(['2000', '300']);
+    await userEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it.each([['1999.990000', false], ['2000.000000', true]])('marks the total at its limit once %s of 2000 is used: %s', async (studioSpent, capped) => {
+    spendLimits.mockResolvedValue({ ...LIMITS, studioSpent });
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    const figure = await screen.findByText(/ \/ 2,000 积分/);
+    expect(figure.classList.contains('text-status-error')).toBe(capped);
+  });
+
+  it('writes a total without a limit as such, with no bar', async () => {
+    spendLimits.mockResolvedValue({ ...LIMITS, studioMonthly: null });
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    expect(await screen.findByText('840，不限')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   // inner#1968 visual round 2: a name cut short shows in full under the pointer.
@@ -158,7 +181,7 @@ describe('H-34 the spend caps section', () => {
     const long = 'alexandria-montgomery-fitzwilliam-the-third';
     users.mockResolvedValueOnce([{ id: 'u3', email: 'a@x.test', username: long, avatar_url: null }]);
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     await userEvent.hover(await screen.findByText(long));
     const tip = await screen.findByRole('tooltip');
     expect(tip).toHaveTextContent(long);
@@ -168,25 +191,25 @@ describe('H-34 the spend caps section', () => {
   it('cuts a member\'s name at the end of its own words (inner#2466)', async () => {
     users.mockResolvedValueOnce([{ id: 'u3', email: 'a@x.test', username: 'alexandria', avatar_url: null }]);
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     expect(ownDirection((await screen.findByText('alexandria')).closest('td')!, 'alexandria')).toEqual({ dir: 'auto', from: 'alexandria' });
   });
 
   it('shows nothing of it in a personal studio', async () => {
     spendLimits.mockRejectedValue(new ApiException({ status: 404, message: 'not found', fromServer: true }));
-    renderTab(<CreditsTab slug='me' />);
+    renderTab(<CreditsTab slug='me' scroller={null} />);
     await screen.findByTestId('studio-spendable');
     await waitFor(() => expect(spendLimits).toHaveBeenCalled());
-    expect(screen.queryByText('花费上限')).not.toBeInTheDocument();
+    expect(screen.queryByText('每月花费上限')).not.toBeInTheDocument();
   });
 
   it('shows a member who is not admin neither the section nor a way to edit', async () => {
     spendLimits.mockRejectedValue(new ApiException({ status: 403, message: 'forbidden', fromServer: true }));
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     await screen.findByTestId('studio-spendable');
     await waitFor(() => expect(spendLimits).toHaveBeenCalled());
-    expect(screen.queryByText('花费上限')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '单独设置上限…' })).not.toBeInTheDocument();
+    expect(screen.queryByText('每月花费上限')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '设置上限…' })).not.toBeInTheDocument();
   });
 });
 
@@ -194,10 +217,10 @@ describe('the spend caps section when it cannot be read', () => {
   it('says so and reads again on Try again, for an answer other than 403 or 404', async () => {
     spendLimits.mockRejectedValueOnce(new ApiException({ status: 502, message: 'bad gateway', fromServer: false }));
     spendLimits.mockResolvedValueOnce(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     expect(await screen.findByText('无法加载花费上限。')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '再试一次' }));
-    expect(await screen.findByText('工作室每月总额上限')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByText('工作室总额')).toBeInTheDocument();
   });
 });
 
@@ -209,8 +232,8 @@ describe('the own-limit dialog', () => {
    */
   async function openDialog(memberDefault: string | null): Promise<HTMLElement> {
     spendLimits.mockResolvedValue({ ...LIMITS, memberDefault });
-    renderTab(<CreditsTab slug='acme' />);
-    const [first] = await screen.findAllByRole('button', { name: '单独设置上限…' });
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    const [first] = await screen.findAllByRole('button', { name: '设置上限…' });
     await userEvent.click(first!);
     return screen.findByRole('dialog');
   }
@@ -218,8 +241,8 @@ describe('the own-limit dialog', () => {
   // inner#1968 visual round 2: the default is one of the dialog's choices.
   it('opens on the default for a person without a limit of their own, on their own limit otherwise', async () => {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    const [own, onDefault] = await screen.findAllByRole('button', { name: '单独设置上限…' });
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    const [own, onDefault] = await screen.findAllByRole('button', { name: '设置上限…' });
     await userEvent.click(onDefault!);
     let dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('radio', { name: '使用默认（300 积分）' })).toBeChecked();
@@ -246,8 +269,8 @@ describe('the own-limit dialog', () => {
 
   it('sends nothing for a person already on the default', async () => {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    const [, onDefault] = await screen.findAllByRole('button', { name: '单独设置上限…' });
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    const [, onDefault] = await screen.findAllByRole('button', { name: '设置上限…' });
     await userEvent.click(onDefault!);
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
@@ -281,8 +304,8 @@ describe('editing the two limits', () => {
    */
   async function typeStudioTotal(text: string): Promise<HTMLElement> {
     spendLimits.mockResolvedValue(LIMITS);
-    renderTab(<CreditsTab slug='acme' />);
-    await screen.findByText('花费上限');
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    await userEvent.click(await screen.findByRole('button', { name: '修改' }));
     const [total] = screen.getAllByRole('textbox');
     await userEvent.clear(total!);
     if (text !== '') await userEvent.type(total!, text);
@@ -326,18 +349,13 @@ describe('editing the two limits', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The server says no.'));
   });
 
-  it('keeps an unsaved Studio total when a person\'s own limit is restored meanwhile', async () => {
-    const total = await typeStudioTotal('500');
-    remove.mockResolvedValue({});
-    spendLimits.mockResolvedValue({ ...LIMITS, members: LIMITS.members.map((m) => (m.userId === 'u3' ? { ...m, override: null, effective: '300.000000' } : m)) });
-    const [, , u3] = screen.getAllByRole('button', { name: '单独设置上限…' });
-    await userEvent.click(u3!);
-    const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('radio', { name: '使用默认（300 积分）' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-    await waitFor(() => expect(spendLimits).toHaveBeenCalledTimes(2));
+  it('closes once the limits are saved and shows the new ones', async () => {
+    put.mockResolvedValue({});
+    await typeStudioTotal('500');
+    spendLimits.mockResolvedValue({ ...LIMITS, studioMonthly: '500.000000' });
+    await userEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(total).toHaveValue('500');
+    expect(await screen.findByText('840 / 500 积分')).toBeInTheDocument();
   });
 });
 
@@ -346,7 +364,7 @@ describe('a limit in the interface language', () => {
   const CAP = 'studio.container.credits.spendCap';
 
   /**
-   * Show the section in a language, with u3 holding a limit of their own.
+   * Show the section in a language, with u3 holding a limit of their own, and open the two limits.
    * @param locale - The interface language.
    * @param own - The Studio's total and u3's own limit.
    * @param memberDefault - The per-person default.
@@ -361,16 +379,19 @@ describe('a limit in the interface language', () => {
       studioMonthly: own,
       members: LIMITS.members.map((m) => (m.userId === 'u3' ? { ...m, override: { monthlyCredits: own }, effective: own } : m)),
     });
-    renderTab(<CreditsTab slug='acme' />);
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
     await screen.findByTestId('studio-spend-caps');
+    await userEvent.click(screen.getByRole('button', { name: t(`${CAP}.edit`) }));
     return screen.getByRole('textbox', { name: t(`${CAP}.studioMonthly`) });
   }
 
   /**
-   * Open u3's own-limit dialog.
+   * Close the two limits and open u3's own-limit dialog.
    * @returns The dialog.
    */
   async function openOwn(): Promise<HTMLElement> {
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('common.cancel') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(screen.getAllByRole('button', { name: t(`${CAP}.override`) })[2]!);
     return screen.findByRole('dialog');
   }
@@ -476,7 +497,6 @@ describe('a limit in the interface language', () => {
       expect(box('memberDefault')).toHaveValue(member);
       expect(saveButton()).toBeDisabled();
       expect(saveButton()).not.toHaveAttribute('aria-disabled');
-      expect(screen.getByRole('button', { name: t('common.cancel') })).toBeDisabled();
     });
 
     // 25.000 is twenty-five thousand in German and twenty-five in English.
@@ -507,11 +527,11 @@ describe('a limit in the interface language', () => {
 
     it('keeps an unsaved choice of no limit', async () => {
       await showIn('de');
-      await userEvent.click(screen.getAllByRole('radio', { name: t(`${CAP}.notSet`) })[0]!);
+      await userEvent.click(screen.getAllByRole('radio', { name: t(`${CAP}.unlimited`) })[0]!);
 
       changeTo('en');
 
-      expect(screen.getAllByRole('radio', { name: t(`${CAP}.notSet`) })[0]).toBeChecked();
+      expect(screen.getAllByRole('radio', { name: t(`${CAP}.unlimited`) })[0]).toBeChecked();
       expect(saveButton()).toBeEnabled();
     });
 

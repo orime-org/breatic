@@ -38,7 +38,7 @@ const STUDIO_VISIBLE: ContainerProject = {
   canDuplicate: false,
   canArchive: false,
   canRestore: false,
-  canLeave: false,
+  canLeave: false, canViewUsage: false,
   copying: false,
 };
 const NOT_JOINED: ContainerProject = {
@@ -55,7 +55,7 @@ const NOT_JOINED: ContainerProject = {
   canDuplicate: false,
   canArchive: false,
   canRestore: false,
-  canLeave: false,
+  canLeave: false, canViewUsage: false,
   copying: false,
 };
 

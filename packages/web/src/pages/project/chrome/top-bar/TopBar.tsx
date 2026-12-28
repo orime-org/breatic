@@ -25,7 +25,10 @@ import { RoleTag } from '@web/pages/project/chrome/top-bar/RoleTag';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { useTranslation } from '@web/i18n/use-translation';
 
+import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
+import { ProjectUsageDialog } from '@web/features/usage/ProjectUsageDialog';
+import { cn } from '@web/lib/utils';
 import type { ProjectCreditsView, ProjectRole } from '@breatic/shared';
 import type { Member } from '@web/data/api/members';
 import type { FollowOther } from '@web/stores/follow';
@@ -77,6 +80,8 @@ interface TopBarProps {
   canRename: boolean;
   /** The user may leave the project: a live project's editor, commenter or viewer. */
   canLeave: boolean;
+  /** The user may see what the project stored and consumed: the credits open it. */
+  canViewUsage: boolean;
   credits: CreditsReadout;
   onRename: (next: string) => void;
   /**
@@ -118,6 +123,7 @@ interface TopBarProps {
  * @param root0.archived - Whether the project is archived, which freezes the role tag.
  * @param root0.canRename - Whether the title can be edited.
  * @param root0.canLeave - Whether the members list ends with "Leave project".
+ * @param root0.canViewUsage - Whether the credits pill opens the project's usage.
  * @param root0.credits - What the credits pill reads out.
  * @param root0.onRename - Called with the new title when the user finishes editing the project name.
  * @param root0.members - The project's roster, forwarded to both member components and the share popover.
@@ -136,6 +142,7 @@ export function TopBar({
   archived,
   canRename,
   canLeave,
+  canViewUsage,
   credits,
   onRename,
   members,
@@ -147,6 +154,8 @@ export function TopBar({
 }: TopBarProps): React.JSX.Element {
   const [leaving, setLeaving] = React.useState(false);
   const openLeave = React.useCallback((): void => setLeaving(true), []);
+  const [showingUsage, setShowingUsage] = React.useState(false);
+  const openUsage = React.useCallback((): void => setShowingUsage(true), []);
   return (
     <header
       data-testid='top-bar'
@@ -185,7 +194,7 @@ export function TopBar({
           />
           <LangSwitcher />
           <ThemeToggle />
-          <CreditsPill credits={credits} />
+          <CreditsPill credits={credits} onOpen={canViewUsage ? openUsage : undefined} />
         </div>
         <div
           className='flex items-center'
@@ -206,6 +215,9 @@ export function TopBar({
         currentUserId={currentUserId}
         currentUserRole={role}
       />
+      {canViewUsage ? (
+        <ProjectUsageDialog projectId={projectId} name={projectName} open={showingUsage} onOpenChange={setShowingUsage} />
+      ) : null}
       {canLeave ? (
         <LeaveProjectFromPage
           projectId={projectId}
@@ -237,12 +249,15 @@ function BackLink(): React.JSX.Element {
   );
 }
 
+const PILL_CLASS = 'inline-flex h-7 shrink-0 items-center rounded-full border border-border bg-popover text-xs font-normal tabular-nums';
+
 /**
  * Credits pill — what the studio owning this project has left to spend.
  *
  * A readout, shown to everyone working in the project: they spend this pool
- * when they generate. It goes below zero when the studio owes. Topping up is
- * an account-level act and lives on the account credits page.
+ * when they generate. It goes below zero when the studio owes. For someone who
+ * may see the project's usage it opens it. Topping up is an account-level act
+ * and lives on the account credits page.
  *
  * Three states rather than one number, because zero is a real balance here —
  * it is what the pre-check turns a generation away on. Printing it while the
@@ -250,21 +265,19 @@ function BackLink(): React.JSX.Element {
  * the project that the pool is empty.
  * @param root0 - Credits pill props.
  * @param root0.credits - The balance, or why there is no number to show.
+ * @param root0.onOpen - Opens the project's usage; absent, the pill only reads.
  * @returns the top-bar credits chip.
  */
 function CreditsPill({
   credits,
+  onOpen,
 }: {
   credits: CreditsReadout;
+  onOpen: (() => void) | undefined;
 }): React.JSX.Element {
   const t = useTranslation();
-  return (
-    <span
-      data-testid='credits-chip'
-      aria-label={t('chrome.aria.creditsBalance')}
-      className='inline-flex h-7 shrink-0 items-center rounded-full border border-border bg-popover text-xs tabular-nums'
-      style={{ padding: '0 var(--space-4)', gap: 'var(--space-3)' }}
-    >
+  const readout = (
+    <>
       <Star className='h-3.5 w-3.5 text-muted-foreground' aria-hidden='true' />
       {credits.status === 'ready' ? (
         <span>{formatCreditAmount(credits.value)}</span>
@@ -276,6 +289,17 @@ function CreditsPill({
       ) : (
         <span className='text-muted-foreground'>—</span>
       )}
-    </span>
+    </>
+  );
+  const shared = {
+    'data-testid': 'credits-chip',
+    'aria-label': t('chrome.aria.creditsBalance'),
+    style: { padding: '0 var(--space-4)', gap: 'var(--space-3)' },
+  };
+  if (onOpen === undefined) return <span {...shared} className={PILL_CLASS}>{readout}</span>;
+  return (
+    <Button {...shared} variant={null} size={null} className={cn(PILL_CLASS, 'transition-colors hover-enabled:bg-accent')} onClick={onOpen}>
+      {readout}
+    </Button>
   );
 }

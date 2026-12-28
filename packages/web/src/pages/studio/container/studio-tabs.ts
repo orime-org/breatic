@@ -13,6 +13,7 @@ export type StudioTabKey =
   | 'works'
   | 'members'
   | 'credits'
+  | 'usage'
   | 'settings';
 
 /** A studio container tab: routing key + i18n label + who it is for. */
@@ -31,7 +32,7 @@ export interface StudioTabDef {
 
 /**
  * All tabs in fixed spec order (spec §6.1): projects → archived → works →
- * members → credits → settings. Archived lists the studio's archived
+ * members → credits → usage → settings. Archived lists the studio's archived
  * projects and is the admin's alone, since only the admin archives and
  * restores. Works is non-team-only, so personal studios keep it.
  */
@@ -41,6 +42,7 @@ export const STUDIO_TABS: readonly StudioTabDef[] = [
   { key: 'works', labelKey: 'studio.container.tabs.works', teamOnly: false, adminOnly: false },
   { key: 'members', labelKey: 'studio.container.tabs.members', teamOnly: false, adminOnly: false },
   { key: 'credits', labelKey: 'studio.container.tabs.credits', teamOnly: false, adminOnly: true },
+  { key: 'usage', labelKey: 'studio.container.tabs.usage', teamOnly: false, adminOnly: true },
   { key: 'settings', labelKey: 'studio.container.tabs.settings', teamOnly: false, adminOnly: false },
 ];
 

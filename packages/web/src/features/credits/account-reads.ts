@@ -70,15 +70,19 @@ export async function invalidateAccountReads(
   ]);
 }
 
+/** What every studio's credits page is cached under, whichever studio and filters. */
+export const STUDIO_CREDITS_ROOT = ['studio-credits'] as const;
+
 /**
- * The same three, plus the ledger, for a write that moved credits.
+ * The same three, plus the ledger and any studio's credits page underneath,
+ * for a write that moved credits.
  *
  * Pointing a purchase at a Studio that owed writes a repayment, so the
  * ledger is a fourth reader with a stale answer. Separating the two is what
  * keeps a refused write from re-reading a list nothing changed.
  * @param client - The query client holding the panel's reads.
  * @param userId - Whose money.
- * @returns When all four have been marked.
+ * @returns When all five have been marked.
  */
 export async function invalidateAfterLedgerWrite(
   client: QueryClient,
@@ -87,5 +91,6 @@ export async function invalidateAfterLedgerWrite(
   await Promise.all([
     invalidateAccountReads(client, userId),
     client.invalidateQueries({ queryKey: creditLedgerKey(userId) }),
+    client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }),
   ]);
 }

@@ -35,6 +35,7 @@ import { MembersTab } from '@web/pages/studio/container/tabs/MembersTab';
 import { ArchivedTab } from '@web/pages/studio/container/tabs/ArchivedTab';
 import { ProjectsTab } from '@web/pages/studio/container/tabs/ProjectsTab';
 import { SettingsTab } from '@web/pages/studio/container/tabs/SettingsTab';
+import { UsageTab } from '@web/pages/studio/container/tabs/UsageTab';
 import { WorksTab } from '@web/pages/studio/container/tabs/WorksTab';
 
 /**
@@ -82,6 +83,8 @@ export default function StudioContainerPage(): React.JSX.Element {
   // A new sort reads from the top of the list: the toolbar stays on screen
   // while the list scrolls, so it can be changed from anywhere down the list.
   const viewportRef = React.useRef<HTMLDivElement>(null);
+  // What the credits tab's ledger pages on: the page scrolls, not the ledger.
+  const [ledgerScroller, setLedgerScroller] = React.useState<HTMLElement | null>(null);
   const { setSort: setProjectSort } = projectPrefs;
   const { setSort: setArchivedSort } = archivedPrefs;
   const onProjectSortChange = React.useCallback(
@@ -209,14 +212,16 @@ export default function StudioContainerPage(): React.JSX.Element {
             }}
           />
           {/* The list being read pages as its end scrolls into view; only
-              one of the two is on screen, so only it watches the scroller. */}
+              one of the three is on screen, so only it watches the scroller. */}
           <div
             ref={
               tab === 'projects'
                 ? projects.scrollerRef
                 : tab === 'archived'
                   ? archivedProjects.scrollerRef
-                  : undefined
+                  : tab === 'credits'
+                    ? setLedgerScroller
+                    : undefined
             }
             className='min-h-0 flex-1'
           >
@@ -255,8 +260,9 @@ export default function StudioContainerPage(): React.JSX.Element {
                   />
                 ) : null}
                 {tab === 'credits' ? (
-                  <CreditsTab slug={slug} />
+                  <CreditsTab key={slug} slug={slug} scroller={ledgerScroller} />
                 ) : null}
+                {tab === 'usage' ? <UsageTab key={slug} slug={slug} /> : null}
                 {tab === 'settings' ? (
                   <SettingsTab studio={view.studio} members={members} />
                 ) : null}

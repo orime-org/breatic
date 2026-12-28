@@ -47,6 +47,8 @@ export interface ContainerProject {
   canRestore: boolean;
   /** The card menu may offer leaving the project. */
   canLeave: boolean;
+  /** The card menu may offer its usage. */
+  canViewUsage: boolean;
   /** A copy still being copied (inner#1706): it shows the spinner, opens nothing and has no menu. */
   copying: boolean;
 }

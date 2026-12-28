@@ -122,6 +122,7 @@ describe('StudioTabBar — a nav of links, not a tablist', () => {
       '/studio/acme-studio/works',
       '/studio/acme-studio/members',
       '/studio/acme-studio/credits',
+      '/studio/acme-studio/usage',
       '/studio/acme-studio/settings',
     ]);
   });
@@ -229,7 +230,7 @@ describe('StudioTabBar — a nav of links, not a tablist', () => {
     expect(location().pathname).toBe('/studio/acme-studio');
   });
 
-  it('renders all 6 sections for a team studio\'s admin, in spec order', () => {
+  it('renders all 7 sections for a team studio\'s admin, in spec order', () => {
     setup('team');
     // Test boot locale is English (vitest.setup seeds en + setLocale('en')).
     // Works sits at the 3rd position (spec §6.1), not the end.
@@ -239,13 +240,14 @@ describe('StudioTabBar — a nav of links, not a tablist', () => {
       'Works',
       'Members',
       'Credits',
+      'Usage',
       'Settings',
     ]);
   });
 
-  it('shows all 6 sections to a personal studio admin (Members read-only there)', () => {
+  it('shows all 7 sections to a personal studio admin (Members read-only there)', () => {
     setup('personal');
-    expect(screen.getAllByRole('link')).toHaveLength(6);
+    expect(screen.getAllByRole('link')).toHaveLength(7);
     expect(
       screen.getByRole('link', { name: 'Members' }),
     ).toBeInTheDocument();

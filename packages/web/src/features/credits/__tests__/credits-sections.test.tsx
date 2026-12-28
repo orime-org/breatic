@@ -228,6 +228,7 @@ function entry(over: Partial<CreditLedgerView> = {}): CreditLedgerView {
     projectId: 'p1',
     projectName: 'Autumn keyvisual',
     model: 'seedream-4.0',
+    modelName: 'Seedream 4.0',
     provider: 'volcengine',
     kind: 'generation' as const,
     amount: '-120.000000' as CreditDecimal,
@@ -510,8 +511,8 @@ describe('the credits overlay, section by section', () => {
       expect(row).toHaveTextContent('Lin');
       expect(row).toHaveTextContent('Orime Studio');
       expect(row).toHaveTextContent('Autumn keyvisual');
-      expect(row).toHaveTextContent('seedream-4.0');
-      expect(row).toHaveTextContent('-120');
+      expect(row).toHaveTextContent('Seedream 4.0');
+      expect(row).toHaveTextContent('−120');
     });
 
     it('starts who spent, the Studio and the Project on the side of their columns (inner#2466)', async () => {
@@ -531,6 +532,7 @@ describe('the credits overlay, section by section', () => {
             amount: '-70.000000' as CreditDecimal,
             projectName: null,
             model: null,
+            modelName: null,
           }),
         ],
         nextCursor: null,
@@ -539,7 +541,7 @@ describe('the credits overlay, section by section', () => {
       const body = await panel();
 
       expect(body).toHaveTextContent('paying off debt');
-      expect(body).toHaveTextContent('-70');
+      expect(body).toHaveTextContent('−70');
     });
 
     it('changes the column headings with the language', async () => {
@@ -601,7 +603,7 @@ describe('the credits overlay, section by section', () => {
       // Being charged and having used something are two different facts, and
       // the second is recorded either way.
       expect(fetchCreditLedger).toHaveBeenCalled();
-      expect(body).toHaveTextContent('seedream-4.0');
+      expect(body).toHaveTextContent('Seedream 4.0');
     });
 
     // inner#1968 E-08: where credits are not charged the ledger says it is self-hosted.
@@ -622,7 +624,7 @@ describe('the credits overlay, section by section', () => {
     it('keeps a repayment row six columns wide after merging two of them', async () => {
       fetchCreditLedger.mockResolvedValue({
         items: [
-          entry({ kind: 'debt_repayment', projectName: null, model: null }),
+          entry({ kind: 'debt_repayment', projectName: null, model: null, modelName: null }),
           entry({ id: 'e2' }),
         ],
         nextCursor: null,

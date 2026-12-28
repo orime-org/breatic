@@ -75,7 +75,7 @@ describe("I-13 the product guide on queueing and spend caps", () => {
   });
 
   it("describes the spend caps of the Studio credits tab, project collaborators included", () => {
-    const where = [...sections.values()].find((text) => text.includes('"花费上限"'));
+    const where = [...sections.values()].find((text) => text.includes('"每月花费上限"'));
     expect(where).toBeDefined();
     expect(where).toContain("项目协作者");
   });
