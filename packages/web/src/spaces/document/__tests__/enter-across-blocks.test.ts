@@ -65,11 +65,12 @@ function open(
 /**
  * Presses Enter through the keymap, the way a keyboard reaches it.
  * @param editor - The editor to press Enter in.
+ * @param shiftKey - Whether Shift is held.
  * @returns Whether a handler claimed the key.
  */
-function pressEnter(editor: ReturnType<typeof buildDocumentEditor>): boolean {
+function pressEnter(editor: ReturnType<typeof buildDocumentEditor>, shiftKey = false): boolean {
   const view = editor.prosemirrorView!;
-  const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+  const event = new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true });
   return (
     view.someProp('handleKeyDown', (handler) => handler(view, event)) ?? false
   );
@@ -373,6 +374,57 @@ describe('Enter on a selection that spans blocks', () => {
     pressEnter(editor);
 
     expect(textsOf(editor).slice(-2)).toEqual(['', 'Eeee']);
+  });
+
+  const p = (content: string): Record<string, unknown> => ({ type: 'paragraph', content });
+  const image = { type: 'image', props: { url: 'https://cdn.example/a.png' } };
+  const columns = columnsBlock(['left words'], ['right words']);
+
+  /** Every line: how it reads, with what it is where it is no paragraph. */
+  const linesOf = (editor: ReturnType<typeof buildDocumentEditor>): string[] => {
+    const lines: string[] = [];
+    editor.prosemirrorState.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') lines.push('|');
+      if (node.type.spec.group === 'blockContent' || node.isTextblock) lines.push(`${node.type.name === 'paragraph' ? '' : `${node.type.name}:`}${node.textContent}`);
+    });
+    return lines;
+  };
+
+  it.each<[string, Record<string, unknown>[], [line: number, at: number], [line: number, at: number], string[]]>([
+    ['whole columns under an image', [p('top'), image, columns, p('z')], [1, 0], [2, 11], ['top', 'image:', '', 'z']],
+    ['whole columns above an image', [p('top'), columns, image, p('z')], [1, 0], [2, 11], ['top', '', 'image:', 'z']],
+    ['whole columns above a divider', [p('top'), columns, { type: 'divider' }, p('z')], [1, 0], [2, 11], ['top', '', 'divider:', 'z']],
+    ['part of two columns', [p('top'), columns, p('z')], [1, 4], [2, 5], ['top', '|', 'left', '', '|', ' words', 'z']],
+    ['an empty line and part of the next', [p('top'), p(''), p('hello world')], [1, 0], [2, 5], ['top', '', ' world']],
+    ['an empty line and part of one further on', [p(''), p('mid'), p('hello world')], [0, 0], [2, 5], ['', ' world']],
+    ['part of a paragraph and of code', [p('hello'), { type: 'codeBlock', content: 'x = 1' }], [0, 2], [1, 1], ['he', ' = 1']],
+    ['part of two headings', [{ type: 'heading', content: 'abcd' }, { type: 'heading', content: 'efgh' }], [0, 0], [1, 2], ['heading:', 'heading:gh']],
+  ])('breaks the line in place of %s, whichever way they were selected', (_what, blocks, first, last, left) => {
+    for (const back of [false, true]) {
+      const editor = open(blocks);
+      const view = editor.prosemirrorView!;
+      const starts: number[] = [];
+      view.state.doc.descendants((node, pos) => { if (node.isTextblock) starts.push(pos + 1); });
+      const [from, to] = [first, last].map(([line, at]) => starts[line]! + at) as [number, number];
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
+
+      pressEnter(editor);
+
+      expect(linesOf(editor)).toEqual(left);
+      expect(() => { editor.prosemirrorState.doc.check(); }).not.toThrow();
+    }
+  });
+
+  it('does the same for Shift+Enter, whichever way a paragraph and code were selected', () => {
+    const left = [false, true].map((back) => {
+      const editor = open([p('hello'), { type: 'codeBlock', content: 'x = 1' }]);
+      const view = editor.prosemirrorView!;
+      const [from, to] = [5, view.state.doc.content.size - 6];
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
+      expect(pressEnter(editor, true)).toBe(true);
+      return editor.prosemirrorState.doc.toString();
+    });
+    expect(left[1]).toBe(left[0]);
   });
 
   it('opens a block at the end when the whole document is selected', () => {

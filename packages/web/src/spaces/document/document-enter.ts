@@ -41,6 +41,7 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { compositionEnd, type CompositionEnd } from '@web/lib/composition-end';
 import { holdsWholeCell } from '@web/spaces/document/document-cell-content-selection';
 import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
+import { ColumnSpanSelection } from '@web/spaces/document/document-column-span-selection';
 import { heldTables } from '@web/spaces/document/document-table-leave-selection';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
 import {
@@ -261,6 +262,17 @@ function handleWholeBlockEnter(editor: ListEditor): boolean {
   return true;
 }
 
+/**
+ * Turns words selected from their end to their start around. The handlers of
+ * the blocks and the library read the block a selection was begun in, where
+ * the break falls on the one it opens in.
+ * @param editor - The editor a key was pressed in.
+ */
+function selectForward(editor: ListEditor): void {
+  const { constructor: kind, anchor, head } = editor.prosemirrorState.selection;
+  if (kind === TextSelection && anchor > head) editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, head, anchor)));
+}
+
 /** The key of the plugin that watches for a composition ending. */
 const imeKey = new PluginKey('document-enter-ime');
 
@@ -331,6 +343,7 @@ export const documentEnterExtension = createExtension(() => {
         if (ended.justEnded()) {
           return true;
         }
+        selectForward(editor);
         // Over selected cells, and in a stored table's cell, Enter is
         // `document-table-keys`'s, which runs after this. In a cell of a
         // table whose cells hold blocks it is the body's own, below.
@@ -341,15 +354,16 @@ export const documentEnterExtension = createExtension(() => {
           return false;
         }
         // A range reaching past an end of the body, one taking a table whole
-        // (inner#1619 T14), or one covering a cell's every block (which would
-        // otherwise take the cell out of its row), goes through its own
-        // replace; what is left is a
-        // caret in text, which takes the ordinary Enter below, the quote of
-        // the line it is on included. Left to the library, the split is placed
+        // (inner#1619 T14), one running across columns, or one covering a
+        // cell's every block (which would otherwise take the cell out of its
+        // row), goes through its own replace; what is left is a caret in
+        // text, which takes the ordinary Enter below, the quote of the line
+        // it is on included. Left to the library, the split is placed
         // at the range's start, which can be the edge, outside any line
         // (#124, A6), or in the table it took away.
         const tookRange =
           editor.prosemirrorState.selection instanceof BodyEdgeSelection ||
+          editor.prosemirrorState.selection instanceof ColumnSpanSelection ||
           heldTables(editor.prosemirrorState.selection) !== null ||
           holdsWholeCell(editor.prosemirrorState.selection);
         if (tookRange) {
@@ -377,6 +391,7 @@ export const documentEnterExtension = createExtension(() => {
       // Left to the library, it nests an empty child holding a hard break
       // under the block and leaves the selection where it was.
       'Shift-Enter': ({ editor }: { editor: ListEditor }) => {
+        selectForward(editor);
         const { selection } = editor.prosemirrorState;
         return (
           (selection instanceof NodeSelection && !selection.node.isInline) ||

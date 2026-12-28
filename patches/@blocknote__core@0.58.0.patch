@@ -269,7 +269,7 @@ index 932ef9a3a13c489c4290c289ca3043c30cab0210..25203ee850096e929943dda8dc0dc5af
  						class: "bn-suggestion-decorator",
  						"data-decoration-id": t.decorationId
 diff --git a/dist/src-DSFx1Cz4.js b/dist/src-DSFx1Cz4.js
-index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..c8638ca471083404cc39717adabc3b517be68ebf 100644
+index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..1ad6573946a7d588ded2f600f3f060db551302da 100644
 --- a/dist/src-DSFx1Cz4.js
 +++ b/dist/src-DSFx1Cz4.js
 @@ -1,7 +1,7 @@
@@ -373,9 +373,12 @@ index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..c8638ca471083404cc39717adabc3b51
  				}
  				return !0;
  			}),
-@@ -2917,7 +2929,7 @@ var To = L.create({
+@@ -2915,9 +2927,9 @@ var To = L.create({
+ 				let r = c(e);
+ 				if (!r.hasContent) return !1;
  				let i = e.selection.$anchor.parentOffset === 0;
- 				if (!r.isContentEmpty) {
+-				if (!r.isContentEmpty) {
++				if (!r.isContentEmpty || !e.selection.empty) {
  					let a = n(r.block.node, e.doc), o = i || a.splitKeepsType;
 -					return t().deleteSelection().command(bo(e.selection.from, o, i, a.splitKeepsChildren)).scrollIntoView().run(), !0;
 +					return t().deleteSelection().command((e) => bo(e.tr.selection.from, o, i, a.splitKeepsChildren)(e)).scrollIntoView().run(), !0;
