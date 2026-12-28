@@ -228,7 +228,13 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   const { before, after, mapping, laid } = dispatch;
   const [start, end] = [before.content.findDiffStart(after.content), before.content.findDiffEnd(after.content)];
   if (start === null || end === null) return [];
-  const [first, last] = [Math.min(start, end.a), Math.max(start, end.a)];
+  let [first, last] = [Math.min(start, end.a), Math.max(start, end.a)];
+  // Each run of words in a line is a text of its own in Yjs: a formula or a line break put among them, or taken out, has the rest of the line written anew.
+  if ([...tr.changed].some(([type, keys]) => keys.has(null) && type instanceof Y.XmlElement && !holdsBoxes(type))) {
+    const [head, tail] = [before.resolve(first), before.resolve(last)];
+    if (head.parent.inlineContent) first = head.start();
+    if (tail.parent.inlineContent) last = tail.end();
+  }
   const same: [from: { block: string; ahead: number }, to: { block: string; ahead: number }, length: number][] = [];
   const parted = [...partedAt(mapping), ...(laid === null ? [] : [laid.from, laid.to])].sort((a, b) => a - b);
   let next = 0;

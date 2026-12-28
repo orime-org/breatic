@@ -856,6 +856,43 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }
   });
 
+  const putInLine = (name: string): Act => dispatch((tr) => { const at = placeOf(tr.doc, 'Bbbb'); tr.insert(at, tr.doc.type.schema.nodes[name]!.create()); });
+  const half = lineOf('Zz Aaaa Bbbb Cccc zz');
+
+  it.each<[string, string, Act | null, string]>([
+    ['a formula', 'math', null, 'Zz Aaaa BXbbb Cccc zz; mid; zz.'],
+    ['a line break', 'hardBreak', null, 'Zz Aaaa \nBXbbb Cccc zz; mid; zz.'],
+    ['a formula, and later broke the line,', 'math', press('Enter', 'Bbbb'), 'Zz Aaaa ; BXbbb Cccc zz; mid; zz.'],
+    ['a line break, and later broke the line,', 'hardBreak', press('Enter', 'Bbbb'), 'Zz Aaaa \n; BXbbb Cccc zz; mid; zz.'],
+    ['a line break, and later dragged words behind it,', 'hardBreak', drag('Bbbb', 'Cccc', 'zz.'), 'Zz Aaaa \n zz; mid; BXbbb Cccczz.'],
+  ])('leaves the line where the user put %s once somebody else typed in the words behind it', (_what, name, then, left) => {
+    const { me, peer, manager } = two();
+    half(me);
+    manager.clear();
+    putInLine(name)(me);
+    manager.stopCapturing();
+    then?.(me);
+    typeAt('bbb', 'X')(peer);
+    expect(outline(me)).toBe(left);
+    for (const go of ['undo', 'undo', 'redo', 'redo', 'undo'] as const) {
+      manager[go]();
+      expect(outline(me)).toBe(left);
+      expect(outline(peer)).toBe(left);
+    }
+  });
+
+  it.each(['math', 'hardBreak'])('takes back a %s put in a line where somebody else typed ahead of it', (name) => {
+    const { me, peer, manager } = two();
+    half(me);
+    manager.clear();
+    putInLine(name)(me);
+    typeAt('aaa', 'X')(peer);
+    manager.undo();
+    expect(allOf(me)).toBe('Zz AXaaa Bbbb Cccc zz; mid; zz.');
+    manager.redo();
+    expect(outline(peer)).toBe(`Zz AXaaa ${name === 'math' ? '' : '\n'}Bbbb Cccc zz; mid; zz.`);
+  });
+
   it('reads only the blocks a drag wrote words in, however long the document', () => {
     const { me, manager } = two();
     paragraphs(...Array.from({ length: 60 }, (_, index) => `line ${index}`), 'Read the thing', 'one 22')(me);
