@@ -17,10 +17,11 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { opSteps, outputFileName } from "@ingest/jobs/op-args.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
-import { probeArgs, readProbeOutput } from "@ingest/probe-command.js";
+import { coverArgs, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
 import type { ContainerOp } from "@shared/mini-tools/types.js";
 
 import { editPicture } from "../edit-command.js";
+import { decodedPicture, picture } from "../playback-command.js";
 import { runSteps } from "../run-steps.js";
 
 const dir = mkdtempSync(join(tmpdir(), "op-colours-"));
@@ -65,12 +66,13 @@ function shownColour(path: string): number[] {
  * @param op - The operation.
  * @param params - Its params.
  * @param input - The source.
+ * @param more - The files a join adds after it.
  * @returns The output's path.
  */
-async function apply(op: ContainerOp, params: Record<string, unknown>, input: string): Promise<string> {
+async function apply(op: ContainerOp, params: Record<string, unknown>, input: string, more: readonly string[] = []): Promise<string> {
   const work = mkdtempSync(join(dir, `${op}-`));
   const output = join(work, outputFileName(op, params));
-  await runSteps(opSteps(op, params, input, output, work, probe(input)));
+  await runSteps(opSteps(op, params, input, output, work, probe(input), more.map((path) => ({ path, probe: probe(path) }))));
   return output;
 }
 
@@ -95,6 +97,24 @@ function source(kind: string, colour: string): string {
   const { size, ext, args } = SOURCES[kind]!;
   const path = join(mkdtempSync(join(dir, "source-")), `source.${ext}`);
   run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${colour}:s=${size}:r=10:d=0.4,format=gbrp`, ...args, path]);
+  return path;
+}
+
+/** The matrices FFmpeg's scale converts no frame of, by the code H.264 names each with. */
+const REFUSED_CODES = { ycgco: 8, bt2020c: 10, ictcp: 14 } as const;
+const REFUSED = Object.keys(REFUSED_CODES) as (keyof typeof REFUSED_CODES)[];
+
+/**
+ * A one-colour BT.709 source tagged with a matrix FFmpeg's scale refuses; the node reads such a tag as BT.709.
+ * @param matrix - The tag.
+ * @param colour - Six hex digits.
+ * @param format - Its pixel format.
+ * @param pixel - Its sample aspect ratio.
+ * @returns Its path.
+ */
+function refused(matrix: keyof typeof REFUSED_CODES, colour: string, format = "yuv420p", pixel = "1/1"): string {
+  const path = join(mkdtempSync(join(dir, "source-")), "source.mp4");
+  run("ffmpeg", ["-v", "error", "-y", "-i", source("BT.709 tagged 720p", colour), "-vf", `setsar=${pixel}`, "-c:v", "libx264", "-crf", "1", "-pix_fmt", format, "-bsf:v", `h264_metadata=matrix_coefficients=${REFUSED_CODES[matrix]}`, path]);
   return path;
 }
 
@@ -164,15 +184,60 @@ describe("the colours a re-encoding container tool writes", () => {
     expect(fine!.reduce((sum, value, at) => sum + Math.abs(value - coarse![at]!), 0) / fine!.length).toBeLessThan(2);
   }, 60_000);
 
-  // FFmpeg's scale refuses frames of these matrices; a crop changes no colour, so it leaves them and their tag as they are.
-  it.each([["ycgco", 8], ["bt2020c", 10], ["ictcp", 14]].flatMap(([name, code]) => [["yuv420p", "1/1"], ["yuv420p10le", "1/1"], ["yuv444p", "1/1"], ["yuv420p", "4/3"]].map(([format, pixel]) => [name, format, pixel, code])))("crops a %s source in %s with %s pixels and keeps its tag", async (name, format, pixel, code) => {
-    const tagged = join(mkdtempSync(join(dir, "source-")), "source.mp4");
-    run("ffmpeg", ["-v", "error", "-y", "-i", source("BT.709 tagged 720p", "C82828"), "-vf", `setsar=${pixel}`, "-c:v", "libx264", "-pix_fmt", String(format), "-bsf:v", `h264_metadata=matrix_coefficients=${code}`, tagged]);
+  // A crop changes no colour, so it leaves these codes and their tag as they are.
+  it.each(REFUSED.flatMap((name) => [["yuv420p", "1/1"], ["yuv420p10le", "1/1"], ["yuv444p", "1/1"], ["yuv420p", "4/3"]].map(([format, pixel]) => [name, format!, pixel!] as const)))("crops a %s source in %s with %s pixels and keeps its tag", async (name, format, pixel) => {
+    const tagged = refused(name, "C82828", format, pixel);
     const output = await apply("crop", { rect: { x: 0, y: 0, w: 400, h: 300 } }, tagged);
     expect(run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,pix_fmt,color_space", "-of", "csv=p=0", output]).toString("utf8").trim()).toBe(`400,300,yuv420p,${name}`);
     const levels = (path: string): number[] => [...run("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-vf", "setparams=colorspace=bt709,format=yuv444p,crop=1:1:100:100", "-f", "rawvideo", "-"])];
     expect(gap(levels(output), levels(tagged))).toBeLessThanOrEqual(2);
   }, 60_000);
+
+  describe.each(REFUSED)("from a source tagged %s", (matrix) => {
+    const want = [200, 40, 40];
+
+    it.each([...TOOLS.filter(([op]) => op !== "crop"), ["join", { crossfade: 0 }] satisfies [ContainerOp, Record<string, unknown>]])("%s with %o shows the colour the node does", async (op, params) => {
+      for (const [format, pixel] of [["yuv420p", "1/1"], ["yuv420p10le", "4/3"]] as const) {
+        const input = withSound(refused(matrix, "C82828", format, pixel));
+        const output = await apply(op, params, input, op === "join" ? [input] : []);
+        expect(gap(shownColour(output), want), `${format}: ${shownColour(output).join(",")}`).toBeLessThanOrEqual(6);
+      }
+    }, 60_000);
+
+    it("turns into HDR", async () => {
+      const [got, plain] = await Promise.all([refused(matrix, "C82828"), source("BT.709 tagged 720p", "C82828")].map(async (input) =>
+        [...run("ffmpeg", ["-v", "error", "-i", await apply("hdr", { transfer: "pq" }, input), "-frames:v", "1", "-vf", "zscale=m=gbr:r=full,format=gbrp10le,format=rgb24,crop=2:2:100:100", "-f", "rawvideo", "-"]).subarray(0, 3)]));
+      expect(gap(got!, plain!)).toBeLessThanOrEqual(3);
+    }, 60_000);
+
+    it("shows it on its cover", () => {
+      const input = refused(matrix, "C82828");
+      const png = execFileSync("ffmpeg", coverArgs(input, "own-file", probe(input)), { maxBuffer: 1 << 26 });
+      expect(gap([...execFileSync("ffmpeg", ["-v", "error", "-i", "-", "-vf", "format=rgb24,crop=2:2:100:100", "-f", "rawvideo", "-"], { input: png }).subarray(0, 3)], want)).toBeLessThanOrEqual(6);
+    });
+
+    const target = { width: 320, height: 180, displayRect: null, colorMatrix: "bt709", toneMap: "none", crf: 18, preset: "medium" } as const;
+    const colours = { matrix: "bt709", transfer: "bt709", primaries: "bt709", range: "tv", chromaLocation: "left" } as const;
+    it.each([
+      ["an opaque playback file", picture({ ...target, alpha: "none" }, "tv", "p"), 100],
+      ["a padded playback file", picture({ ...target, height: 200, displayRect: { x: 0, y: 0, width: 320, height: 180 }, alpha: "none" }, "tv", "p"), 100],
+      ["a packed playback file", picture({ ...target, width: 720, alpha: "packed" }, "tv", "p"), 100],
+      ["a transparent split output", picture({ ...target, format: "webm-vp9", alpha: "straight" }, "tv", "p"), 100],
+      ["a still", decodedPicture("bt709", "tv", 320, 180, { format: "rgb24" }), 100],
+      ["an edit file", editPicture(colours, "none", "edit_h264_intra_8bit_420", false), 100],
+      ["a transparent edit file", editPicture(colours, "none", "edit_prores", false), 100],
+    ] as const)("shows it in %s", (_name, chain, at) => {
+      const bytes = run("ffmpeg", ["-v", "error", "-i", refused(matrix, "C82828"), "-frames:v", "1", "-filter_complex", `[0:v]${chain},scale=in_color_matrix=bt709:in_range=tv,format=rgb24,crop=2:2:${at}:${at}[v]`, "-map", "[v]", "-f", "rawvideo", "-"]);
+      expect(gap([...bytes.subarray(0, 3)], want), [...bytes.subarray(0, 3)].join(",")).toBeLessThanOrEqual(6);
+    });
+
+    it.each(["edit_h264_intra_8bit_420", "edit_prores"] as const)("tone maps it into an HDR source's %s file", (tier) => {
+      const chain = editPicture({ ...colours, transfer: "smpte2084", primaries: "bt2020" }, "sdr-bt709", tier, false);
+      const [got, plain] = [refused(matrix, "C82828", "yuv420p10le"), source("BT.709 tagged 720p", "C82828")].map((input) =>
+        [...run("ffmpeg", ["-v", "error", "-i", input, "-frames:v", "1", "-vf", `${chain},scale=in_color_matrix=bt709:in_range=tv,format=rgb24,crop=2:2:100:100`, "-f", "rawvideo", "-"]).subarray(0, 3)]);
+      expect(gap(got!, plain!)).toBeLessThanOrEqual(3);
+    });
+  });
 
   // An untagged 360p source is BT.601 on the node; HDR read it as BT.709.
   it("reads an untagged small source as the node does when it turns it into HDR", async () => {

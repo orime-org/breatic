@@ -15,7 +15,7 @@ import { AUDIO_PEAK_RATE } from "@shared/audio-peaks.js";
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
 import type { LongMediaJobRequest } from "@shared/media/long-media-job-types.js";
 
-import { RGB_8_BIT, shownFilters } from "@ingest/shown-picture.js";
+import { RGB_8_BIT, readableTag, shownFilters } from "@ingest/shown-picture.js";
 import { NOTHING_FOUND, realVideoStream } from "@ingest/media-metadata.js";
 import type { ProbeReport, ProbeStream } from "@ingest/media-metadata.js";
 
@@ -47,6 +47,7 @@ export type ReadFrom = "object" | "own-file";
  * between it and the start are decoded and dropped.
  * @param demuxer - The demuxer options its seek probe opened the source with (`landingDemuxer`), so the decode lands
  * where the probe judged.
+ * @param colorSpace - The matrix that probe read off the source (`landingMatrix`).
  * @returns FFmpeg arguments that write one MP3 audio file or one fragmented MP4 video file to stdout.
  * @throws {RangeError} When the source-time interval is invalid or the seek is after its start.
  */
@@ -58,6 +59,7 @@ export function longMediaSegmentArgs(
   videoStreamIndex: number | null,
   seekUs: bigint = BigInt(interval.startUs),
   demuxer: readonly string[] = [],
+  colorSpace?: string,
 ): string[] {
   const startUs = BigInt(interval.startUs);
   const durationUs = BigInt(interval.endUs) - startUs;
@@ -82,7 +84,7 @@ export function longMediaSegmentArgs(
       "-map", `0:${String(videoStreamIndex)}`,
       "-map", "0:a:0?",
       // Shrink, never enlarge, into a landscape box or, for a portrait frame, the same box turned.
-      "-vf", `scale='if(gte(iw,ih),min(${long},iw),min(${short},iw))':'if(gte(iw,ih),min(${short},ih),min(${long},ih))'` +
+      "-vf", `${readableTag(colorSpace)}scale='if(gte(iw,ih),min(${long},iw),min(${short},iw))':'if(gte(iw,ih),min(${short},ih),min(${long},ih))'` +
         ":force_original_aspect_ratio=decrease:force_divisible_by=2",
       "-c:v", profile.videoCodec,
       "-crf", String(profile.videoCrf),
@@ -133,19 +135,38 @@ export function demuxerOptions(formatName: string): readonly string[] {
  * @throws {never} An answer without a format line gives none.
  */
 export function landingDemuxer(answer: string): readonly string[] {
-  const format = answer.split("\n").map((line) => /^"?([a-z0-9_]+(?:,[a-z0-9_]+)*)"?$/u.exec(line.trim())).find((match) => match !== null);
-  return format === undefined ? [] : demuxerOptions(format[1]!);
+  const format = namesOf(answer).at(-1);
+  return format === undefined ? [] : demuxerOptions(format);
+}
+
+/**
+ * The matrix a seek probe (`seekLandingArgs`) read off the source's video.
+ * @param answer - What `seekLandingArgs` printed; the line before its format line names the matrix.
+ * @returns The matrix as ffprobe names it, or undefined when the answer has no such line.
+ * @throws {never} Never.
+ */
+export function landingMatrix(answer: string): string | undefined {
+  return namesOf(answer).at(-2);
+}
+
+/**
+ * The lines of a seek probe's answer that hold a name: the video's matrix, then the format.
+ * @param answer - What `seekLandingArgs` printed.
+ * @returns The names, unquoted.
+ */
+function namesOf(answer: string): string[] {
+  return answer.split("\n").flatMap((line) => /^"?([a-z0-9_-]+(?:,[a-z0-9_-]+)*)"?$/u.exec(line.trim())?.[1] ?? []);
 }
 
 /**
  * Build the ffprobe call that reads the first video packet an input seek to a source time lands on, searched as FFmpeg's
  * own input seek searches it (an absolute stream time, as `-seek_timestamp 1`): that keyframe's presentation and decode
- * times, and the input's format. A fragmented MP4 is searched through its trailing mfra index (`MFRA`); the decode the
+ * times, the video's matrix and the input's format. A fragmented MP4 is searched through its trailing mfra index (`MFRA`); the decode the
  * probe stands for opens the input with the same options (`landingDemuxer`), or the two land on different keyframes.
  * @param objectUrl - Where the container reads the object.
  * @param atUs - The seek time in microseconds.
  * @param from - Whether that is a served object or the container's own file.
- * @returns The argument list, without the program name; ffprobe prints `pts,dts` in seconds, then the format name.
+ * @returns The argument list, without the program name; ffprobe prints `pts,dts` in seconds, then the matrix, then the format name.
  * @throws {never} Building the list cannot fail.
  */
 export function seekLandingArgs(objectUrl: string, atUs: bigint, from: ReadFrom = "object"): string[] {
@@ -155,7 +176,7 @@ export function seekLandingArgs(objectUrl: string, atUs: bigint, from: ReadFrom 
     ...MFRA,
     "-select_streams", "v:0",
     "-read_intervals", `${ffmpegSeconds(atUs)}%+#1`,
-    "-show_entries", "packet=pts_time,dts_time:format=format_name",
+    "-show_entries", "packet=pts_time,dts_time:stream=color_space:format=format_name",
     "-of", "csv=p=0",
     objectUrl,
   ];
@@ -291,11 +312,12 @@ export const ONE_DECODING_THREAD = ["-threads", "1"] as const;
  * @returns The argument list, without the program name.
  */
 export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: ProbeReport = NOTHING_FOUND): string[] {
+  const video = realVideoStream(report);
   const filters = [
     shownFilters(report),
     COVER_SCALE,
     // An 8-bit picture takes the conversion that overflows in 4:4:4 and at an odd width; a deeper one gives a 16-bit PNG.
-    /^yuva?4\d\dp$/u.test(realVideoStream(report)?.pixelFormat ?? "") ? RGB_8_BIT : null,
+    /^yuva?4\d\dp$/u.test(video?.pixelFormat ?? "") ? RGB_8_BIT : null,
   ];
   return [
     "-v",
@@ -309,7 +331,7 @@ export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: 
     "-vframes",
     "1",
     "-vf",
-    filters.filter((filter) => filter !== null).join(","),
+    readableTag(video?.colorSpace, video?.height ?? undefined) + filters.filter((filter) => filter !== null).join(","),
     "-f",
     "image2",
     "-vcodec",

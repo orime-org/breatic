@@ -16,6 +16,10 @@ import { weighed } from '@ingest/transparent-picture.js';
 /** The frozen edit-file settings a tier's encoder reads (`presentation.edit`). */
 export interface EditSettings { crf: number; preset: string; proresProfile: string }
 
+// Said again here, as the matrices are: this file's own text versions the edit files. FFmpeg's scale converts no frame tagged
+// YCgCo, BT.2020 constant luminance or ICtCp, though the chain names the matrix the picture is read with.
+const READABLE_TAG = 'setparams=colorspace=bt709';
+
 // The plan's matrix names as zscale and setparams spell them.
 const ZSCALE_MATRICES: Readonly<Record<string, string>> = { bt709: '709', bt601: '170m', bt2020nc: '2020_ncl', smpte240m: 'smpte240m', fcc: 'fcc' };
 const SCALE_MATRICES: Readonly<Record<string, string>> = { bt709: 'bt709', bt601: 'bt601', bt2020nc: 'bt2020', smpte240m: 'smpte240m', fcc: 'fcc' };
@@ -78,9 +82,9 @@ export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 's
     // A transparent picture gets there as limited-range YUV, which an original stored as RGB is not yet.
     const full = alpha ? 'yuva444p16le' : 'yuv444p16le';
     const head = alpha ? `${repeated}${colours},format=${full},` : oddSubsampled ? `format=${full},` : '';
-    return `${head}${chain},format=${full},${square},format=${format},setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
+    return `${READABLE_TAG},${head}${chain},format=${full},${square},format=${format},setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
   }
-  return `${alpha ? `${repeated}${colours},${square}` : `${square}${colours}`},format=${format},setsar=1,` +
+  return `${READABLE_TAG},${alpha ? `${repeated}${colours},${square}` : `${square}${colours}`},format=${format},setsar=1,` +
     `setparams=colorspace=${named(TAG_MATRICES, color.matrix)}:range=tv`;
 }
 

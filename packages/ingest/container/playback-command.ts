@@ -23,6 +23,12 @@ const SCALE_MATRICES: Readonly<Record<string, string>> = { bt709: 'bt709', bt601
 // The audio of every user-facing video output, at the bitrate the audio mini-tools write (src/jobs/op-args.ts AUDIO_OUT).
 const AAC = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'];
 
+/**
+ * What a chain over a source's own frames starts with. FFmpeg converts no frame tagged YCgCo, BT.2020 constant luminance or
+ * ICtCp, though the chain names the matrix the picture is read with; the tag changes nothing else about such a chain.
+ */
+const READABLE_TAG = 'setparams=colorspace=bt709';
+
 /** The format a decoded picture is converted to, and whether to limited-range BT.709. */
 export interface PictureOutput { format: string; bt709?: boolean }
 
@@ -64,11 +70,11 @@ export function intoBt709(format: string): string {
 export function decodedPicture(matrix: string, range: 'tv' | 'pc', width: number, height: number, output: PictureOutput): string {
   const format = /^rgb(?:a|24)$/u.test(output.format) ? `${RGB_8_BIT},format=${output.format}` : `format=${output.format}`;
   if (/^(?:yuva|rgba)/u.test(output.format)) {
-    return `scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
+    return `${READABLE_TAG},scale=flags=neighbor:sws_dither=none:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}:out_color_matrix=bt709:out_range=tv,` +
       `${weighed(`scale=${width}:${height}:flags=bilinear`)},scale=in_color_matrix=bt709:sws_dither=none,${format},setsar=1`;
   }
   const converted = output.bt709 !== true ? `,${format}` : matrix === 'bt709' ? `:out_color_matrix=bt709:out_range=tv,${format}` : intoBt709(output.format);
-  return `scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${converted},setsar=1`;
+  return `${READABLE_TAG},scale=${width}:${height}:in_color_matrix=${scaleMatrix(matrix)}:in_range=${range}${converted},setsar=1`;
 }
 
 /**
@@ -112,7 +118,7 @@ export function picture(target: MiniToolPlanTarget, range: 'tv' | 'pc', label: s
   const colourPlane = `${pad},fillborders=left=${rect.x}:right=${planeWidth - rect.x - rect.width}:top=${rect.y}:bottom=${below}:mode=smear,` +
     `pad=${planeWidth + 2}:${target.height}:0:0,fillborders=right=2:mode=smear,pad=${planeWidth + PACKED_PLANE_GAP}:${target.height}:0:0:color=black`;
   // Scaled as premultiplied colour, so a transparent pixel's own stays out of the edge (inner#1615).
-  return `scale=flags=neighbor:in_color_matrix=${scaleMatrix(target.colorMatrix)}:in_range=${range},format=gbrap16le,premultiply=inplace=1,` +
+  return `${READABLE_TAG},scale=flags=neighbor:in_color_matrix=${scaleMatrix(target.colorMatrix)}:in_range=${range},format=gbrap16le,premultiply=inplace=1,` +
     `scale=${rect.width}:${rect.height}:flags=bilinear,format=gbrap,setsar=1,split=2[${label}r][${label}a];[${label}r]format=gbrp,${colourPlane},format=rgb24[${label}c];` +
     `[${label}a]alphaextract,format=rgb24,${pad}[${label}m];[${label}c][${label}m]hstack,${tail}`;
 }

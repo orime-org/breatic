@@ -19,7 +19,7 @@ import { DENOISE_NOISE_FLOOR_DB, denoiseReductionDb } from "@shared/audio-denois
 import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamics.js";
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { isHdrTransfer } from "@shared/mini-tools/video-encode-plan.js";
-import { TAGGED_MATRICES, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
+import { readableTag, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
 import { ROUNDED, halved, weighed } from "@ingest/transparent-picture.js";
 import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
@@ -141,6 +141,16 @@ function matrixOf(source: ProbeReport): string {
 }
 
 /**
+ * What a chain over the source's own frames starts with (`readableTag`).
+ * @param source - The source's probe.
+ * @returns The filter text, ending with a comma, or empty.
+ */
+function read(source: ProbeReport): string {
+  const video = realVideoStream(source);
+  return readableTag(video?.colorSpace, video?.height ?? undefined);
+}
+
+/**
  * The way into a transparent chain, one for every tool (inner#1615): the source's own matrix at limited range, its frames
  * at once in 16-bit 4:4:4, so nothing between here and `halved` rounds twice or mixes a chroma pair, and the size it is
  * shown at with square pixels. The size changes in one weighed scale; `bilinear` has no negative weights, so it draws no
@@ -155,7 +165,7 @@ function opened(source: ProbeReport, evenSides = true, tag = matrixOf(source)): 
   const side = (value: number): number => (evenSides ? even(value) : value);
   const size = width === null || height === null ? "trunc(iw/2)*2:trunc(ih/2)*2" : `${side(width)}:${side(height)}`;
   const asShown = shownFilters(source) === null && width !== null && height !== null && side(width) === width && side(height) === height;
-  return `scale=flags=neighbor:sws_dither=none:${coloursOf(source, tag)},format=yuva444p16le,setparams=colorspace=${tag}:range=tv` +
+  return `${read(source)}scale=flags=neighbor:sws_dither=none:${coloursOf(source, tag)},format=yuva444p16le,setparams=colorspace=${tag}:range=tv` +
     `${asShown ? "" : `,${weighed(`scale=${size}:flags=bilinear`)}`},setsar=1`;
 }
 
@@ -167,8 +177,8 @@ function opened(source: ProbeReport, evenSides = true, tag = matrixOf(source)): 
  */
 function coloursOf(source: ProbeReport, tag = matrixOf(source)): string {
   // The one matrix the scale filter names another way.
-  const [read, written] = [matrixOf(source), tag].map((name) => (name === "bt2020nc" ? "bt2020" : name));
-  return `in_color_matrix=${read}:out_color_matrix=${written}:out_range=tv`;
+  const [own, written] = [matrixOf(source), tag].map((name) => (name === "bt2020nc" ? "bt2020" : name));
+  return `in_color_matrix=${own}:out_color_matrix=${written}:out_range=tv`;
 }
 
 /**
@@ -237,17 +247,15 @@ const ZSCALE_TRANSFERS: ReadonlySet<string> = new Set([
   "bt709", "smpte170m", "bt470bg", "arib-std-b67", "smpte2084", "bt2020-10", "bt2020-12", "iec61966-2-1", "linear",
 ]);
 const ZSCALE_PRIMARIES: ReadonlySet<string> = new Set(["bt709", "smpte170m", "bt470bg", "bt470m", "bt2020", "smpte240m", "smpte431", "smpte432"]);
-const ZSCALE_MATRICES: ReadonlySet<string> = new Set(["bt709", "smpte170m", "bt470bg", "bt2020nc", "bt2020c", "smpte240m"]);
 
 /**
- * A colour tag zscale can read, or a fallback for a missing or unknown one.
+ * A colour tag zscale can read, or BT.709 for a missing or unknown one.
  * @param tag - What the probe found.
  * @param known - The names zscale accepts for this tag.
- * @param fallback - What stands in for the tag.
  * @returns The name to hand zscale.
  */
-function zscaleName(tag: string | undefined, known: ReadonlySet<string>, fallback = "bt709"): string {
-  return tag !== undefined && known.has(tag) ? tag : fallback;
+function zscaleName(tag: string | undefined, known: ReadonlySet<string>): string {
+  return tag !== undefined && known.has(tag) ? tag : "bt709";
 }
 
 /**
@@ -262,13 +270,11 @@ function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string
   const video = realVideoStream(source);
   const tin = zscaleName(video?.colorTransfer, ZSCALE_TRANSFERS);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
-  // `opened` leaves a transparent picture in the matrix it tags; an opaque one still holds the source's own codes.
-  const min = alpha ? matrixOf(source) : zscaleName(video?.colorSpace, ZSCALE_MATRICES, matrixOf(source));
   // SDR white lands at 203 nits, the reference white BT.2408 places it at;
   // zimg reads the peak on the step that writes the HDR transfer. The linear
   // step names its output primaries: with them unknown zimg finds no path.
   return (
-    `${alpha ? opened(source) : EVEN},zscale=tin=${tin}:pin=${pin}:min=${min}:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},` +
+    `${alpha ? opened(source) : EVEN},zscale=tin=${tin}:pin=${pin}:min=${matrixOf(source)}:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},` +
     `zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203,format=${alpha ? "yuva444p10le" : "yuv420p10le"}`
   );
 }
@@ -330,7 +336,7 @@ function alphaKept(chain: string): string {
 
 /**
  * The filters that take the source's frames, as FFmpeg's default decode gives them, to the
- * picture it shows (`shownFilters`: a non-square sample aspect ratio scaled to the shown size), followed by the given
+ * picture it shows (`read`, then `shownFilters`: a non-square sample aspect ratio scaled to the shown size), followed by the given
  * filters; a crop rectangle from the panel is in that shown picture. A transparent chain starts with `opened`, which does
  * this itself.
  * @param source - The source's probe.
@@ -339,8 +345,9 @@ function alphaKept(chain: string): string {
  * @returns The filter chain text.
  */
 function shown(source: ProbeReport, filters: string, out: TransparentOut): string {
-  const picture = out === null ? shownFilters(source) : null;
-  return picture === null ? filters : `${picture},${filters}`;
+  if (out !== null) return filters;
+  const picture = shownFilters(source);
+  return `${read(source)}${picture === null ? "" : `${picture},`}${filters}`;
 }
 
 /**
@@ -510,12 +517,9 @@ export function opRuns(
       const rect = params.rect as { x: number; y: number; w: number; h: number } | null;
       if (rect === null) return [[...head, ...videoOut(source, out), ...audioOut(source, out), ...tail]];
       const crop = `crop=${even(rect.w)}:${even(rect.h)}:${Math.floor(rect.x)}:${Math.floor(rect.y)}`;
-      // FFmpeg converts no frame of any other matrix, not even to 4:2:0, so such a tag is set aside until the picture is ready.
-      const tag = realVideoStream(source)?.colorSpace;
-      const readable = tag === undefined || tag === "gbr" || Object.hasOwn(TAGGED_MATRICES, tag);
-      const opaque = readable
-        ? shown(source, `${crop},${pinned(source, out)}`, out)
-        : `setparams=colorspace=bt709,${shown(source, `${crop},format=yuv420p,setparams=colorspace=${tag}`, out)}`;
+      // A crop changes no colour, so the tag `shown` replaces comes back with the codes as they were.
+      const kept = read(source) === "" ? pinned(source, out) : `format=yuv420p,setparams=colorspace=${realVideoStream(source)!.colorSpace!}`;
+      const opaque = shown(source, `${crop},${kept}`, out);
       // Cut in 4:4:4, a transparent picture may start on an odd column or row.
       const cropped = out === null ? opaque : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
       return [[...head, "-vf", cropped, ...videoEncode(out), ...audioOut(source, out), ...tail]];
@@ -976,7 +980,7 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     // the same length its sound is padded or cut to below, so the crossfade
     // offsets read off that length meet both streams where they end.
     graph.push(
-      `[${i}:v:0]${out === null ? `${fit},${placed}` : `${opened(clip.probe, false, matrixOf(clips[0]!.probe))},setparams=range=pc,premultiply=inplace=1,${fit}:flags=bilinear,${placed}:color=black@0`},` +
+      `[${i}:v:0]${out === null ? `${read(clip.probe)}${fit},${placed}` : `${opened(clip.probe, false, matrixOf(clips[0]!.probe))},setparams=range=pc,premultiply=inplace=1,${fit}:flags=bilinear,${placed}:color=black@0`},` +
         `setsar=1,fps=${fps},format=${out === null ? "yuv420p" : "yuva444p16le"},setpts=PTS-STARTPTS,` +
         `tpad=stop_mode=clone:stop_duration=${length},trim=duration=${length}[v${i}]`,
     );
