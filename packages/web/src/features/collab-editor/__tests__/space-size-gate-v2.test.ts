@@ -29,6 +29,7 @@ vi.mock('@web/lib/toast', () => ({
   toast: { warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 
+import { toast } from '@web/lib/toast';
 import { documentBodyFragment } from '@breatic/shared';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 import { ySyncPluginKey as yProsemirrorSyncKey } from 'y-prosemirror';
@@ -646,6 +647,39 @@ describe('10.3 step 1, refusal and toast choice', () => {
     press(view, 'Backspace');
     await flush();
     expect(view.state.doc.textContent).not.toContain('hello');
+  });
+
+  it.each(EDITORS.flatMap((editor) => (['key', 'mouse', 'cancel or commit'] as const).map((over) => ({ editor, over }))))('$editor.label, a refused composition whose end the browser never sends is over at the next $over', async ({ editor, over }) => {
+    const subject = editor.open(['hello world', 'second']);
+    begin(subject, editor.name, 'F');
+    const { view } = subject;
+    /** Types over the word and takes it back, as Chrome sends it: the redraw took the text it composed in, and no end follows. */
+    const compose = async (): Promise<void> => {
+      select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      view.dispatch(view.state.tr.insertText('n').setMeta('composition', 1));
+      view.dispatch(view.state.tr.deleteSelection().setMeta('composition', 1));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    await compose();
+    view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true }));
+    expect(view.composing).toBe(true);
+    if (over !== 'key') {
+      if (over === 'mouse') document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      else view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true }));
+      await flush();
+      await flush();
+      vi.mocked(toast.warning).mockClear();
+      await compose();
+      expectWarnings(COPY.T_ADD);
+      return;
+    }
+    press(view, 'Backspace');
+    press(view, 'Backspace');
+    await flush();
+    expect(view.composing).toBe(false);
+    expect(view.state.doc.textContent).toBe(' worldsecond');
   });
 
   it.each([

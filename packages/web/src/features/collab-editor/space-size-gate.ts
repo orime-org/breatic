@@ -328,8 +328,35 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
           composesOver = false;
         }, 0);
       };
+      /**
+       * Sends the end of a refused composition. The redraw that follows a
+       * refusal takes the text Chrome composes in, and Chrome then sends no
+       * end, so every later edit would be refused as part of it.
+       */
+      const endRefused = (): void => {
+        if (refusedComposition && !editorView.isDestroyed) editorView.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      };
+      /**
+       * A press that is not the input method's own (its keys read 229) comes after the composition.
+       * @param event - The press.
+       */
+      const onPress = (event: Event): void => {
+        if ((event as KeyboardEvent).keyCode !== 229) endRefused();
+      };
+      /**
+       * The commit or the cancel, which Chrome sends as an input outside the
+       * composition: over once it has been refused too.
+       * @param event - The input.
+       */
+      const onInput = (event: InputEvent): void => {
+        if (!event.isComposing) setTimeout(endRefused, 0);
+      };
+      const page = editorView.dom.ownerDocument;
       editorView.dom.addEventListener('compositionstart', onStart, true);
       editorView.dom.addEventListener('compositionend', onEnd);
+      editorView.dom.addEventListener('beforeinput', onInput);
+      page.addEventListener('keydown', onPress, true);
+      page.addEventListener('mousedown', onPress, true);
       // Whether the Yjs transaction whose observers run now (y-prosemirror
       // redraws from them) is this client's own.
       let local = false;
@@ -352,6 +379,9 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
         destroy: (): void => {
           editorView.dom.removeEventListener('compositionstart', onStart, true);
           editorView.dom.removeEventListener('compositionend', onEnd);
+          editorView.dom.removeEventListener('beforeinput', onInput);
+          page.removeEventListener('keydown', onPress, true);
+          page.removeEventListener('mousedown', onPress, true);
           yDoc.off('beforeObserverCalls', onBeforeObservers);
           view = null;
         },
