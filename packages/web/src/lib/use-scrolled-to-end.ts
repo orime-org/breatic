@@ -70,8 +70,9 @@ interface ScrolledToEndRefs {
  * failure row is usually shorter than the placeholder rows it replaces, and
  * the browser pulls the scroll back to fit, firing a scroll of its own.
  *
- * A list too short to scroll cannot be scrolled toward its end again: there
- * only a button beside the failure (`NextPageFailed`) asks for the page.
+ * A list too short to scroll cannot be scrolled toward its end again. A
+ * button beside the failure (`NextPageFailed`) asks for the page there; in a
+ * list without one, the page is read when the list is opened again.
  *
  * Guarding against asking twice is the caller's: this fires as often as the
  * end stays in view, and only the caller knows whether a request is out.
