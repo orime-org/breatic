@@ -62,6 +62,8 @@ const REFUSED_VALUES: Record<string, Record<string, unknown[]>> = {
 const LIMITED: [model: string, setting: string, refused: Setup, taken: Setup][] = [
   ["seedream-v5.5-edit", "aspect_ratio", { params: { resolution: "3k", aspect_ratio: "auto" } }, { params: { resolution: "3k", aspect_ratio: "16:9" } }],
   ["kling-v4.0-image-to-video", "end_image", { params: { image: PNG, end_image: PNG } }, { params: { image: PNG } }],
+  ...["kling-v4.0-reference-to-video", "kling-v4.0-flash-reference-to-video"].map((name): [string, string, Setup, Setup] =>
+    [name, "keep_original_sound", { params: { images: [PNG], videos: [MP4], keep_original_sound: true } }, { params: { images: [PNG] } }]),
   ["kling-v4.0-reference-to-video", "videos", { params: { images: [PNG], videos: [MP4] } }, { params: { images: [PNG] } }],
   ["kling-v4.0-reference-to-video", "audios", { params: { images: [PNG], audios: [MP3] } }, { params: { images: [PNG] } }],
   ["kling-v4.0-flash-reference-to-video", "videos", { params: { images: [PNG], videos: [MP4] } }, { params: { images: [PNG] } }],

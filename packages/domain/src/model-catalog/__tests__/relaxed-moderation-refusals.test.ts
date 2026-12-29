@@ -104,18 +104,23 @@ describe("relaxed moderation at the submit", () => {
   it("runs every model on its own defaults, in each mode, with only what the mode asks for", async () => {
     const models = relaxedModels();
     expect(models.length).toBeGreaterThan(20);
+    const stopped: unknown[] = [];
     for (const entry of models) {
-      const sources = Object.entries(entry.params).filter(([, spec]) => isSource(spec) && spec.optional !== true && spec.modes === undefined);
-      const params = { relaxed_moderation: true, ...Object.fromEntries(sources.map(([name, spec]) => [name, spec.type === "list" ? [FILE] : FILE])) };
-      expect(await refused(entry.name, params), entry.name).toBeNull();
+      for (const mode of [entry.mode].flat()) {
+        const sources = Object.entries(entry.params).filter(([, spec]) => isSource(spec) && spec.optional !== true && (spec.modes === undefined || spec.modes.includes(mode)));
+        const said = await refused(entry.name, { relaxed_moderation: true, ...Object.fromEntries(sources.map(([name, spec]) => [name, spec.type === "list" ? [FILE] : FILE])) });
+        if (said !== null) stopped.push([entry.name, mode, said.relaxed]);
+      }
     }
+    // Its end frame is what the mode is for, so relaxed moderation is what the user turns off there.
+    expect(stopped).toEqual([["kling-v4.0-image-to-video", "first_last", "end_image"]]);
   });
 
   it("names, for every refusal the switch adds, a setting whose change gets to a run", async () => {
     const found: string[] = [];
     let met = 0;
     for (const entry of relaxedModels()) {
-      const read = ["resolution", "aspect_ratio", "dynamic_range", ...Object.keys(entry.params).filter((name) => isSource(entry.params[name]!))].filter((name) => entry.params[name] !== undefined);
+      const read = Object.keys(entry.params).filter((name) => name !== "relaxed_moderation" && (isSource(entry.params[name]!) || entry.params[name]!.values !== undefined));
       let runs: Params[] = [{}];
       for (const name of read) runs = runs.flatMap((run) => choices(entry, name).map((value) => (value === undefined ? run : { ...run, [name]: value })));
       for (const run of runs) {

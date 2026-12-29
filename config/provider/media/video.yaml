@@ -1724,6 +1724,10 @@ models:
         reason: "Kling 4.0 with relaxed moderation: 1080p and below"
         relaxed: resolution
         source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and keep_original_sound = true
+        reason: "Kling 4.0 with relaxed moderation: no original sound"
+        relaxed: keep_original_sound
+        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and $exists(videos)
         reason: "Kling 4.0 with relaxed moderation: no reference video"
         relaxed: videos
@@ -1776,6 +1780,10 @@ models:
       - when: keep_original_sound = true and $count(videos) = 0
         reason: "Kling V4.0 Flash keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video
+      - when: relaxed_moderation = true and keep_original_sound = true
+        reason: "Kling 4.0 Flash with relaxed moderation: no original sound"
+        relaxed: keep_original_sound
+        source: https://token.orime.ai/v1/models
       - when: relaxed_moderation = true and $exists(videos)
         reason: "Kling 4.0 Flash with relaxed moderation: no reference video"
         relaxed: videos
