@@ -44,6 +44,7 @@ import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selec
 import { ColumnSpanSelection } from '@web/spaces/document/document-column-span-selection';
 import { heldTables, makeWay } from '@web/spaces/document/document-table-leave-selection';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import {
   QUOTED,
   splitCarryingQuote,
@@ -373,6 +374,8 @@ export const documentEnterExtension = createExtension(() => {
           heldTables(editor.prosemirrorState.selection) !== null ||
           holdsWholeCell(editor.prosemirrorState.selection);
         if (tookRange) {
+          // The range and the split are two transactions, as a drag's are (`dropAsPaste`).
+          if (!takesAdd(editor.prosemirrorState)) return true;
           editor.transact((tr) => makeWay(tr));
         }
         const { selection } = editor.prosemirrorState;

@@ -24,15 +24,12 @@ import type { BlockNoteEditor } from '@blocknote/core';
 import { Fragment, Node as PMNode, Slice, type ResolvedPos } from '@tiptap/pm/model';
 import { PluginKey } from '@tiptap/pm/state';
 import { ReplaceAroundStep } from '@tiptap/pm/transform';
-import type * as Y from 'yjs';
-import { ySyncPluginKey } from 'y-prosemirror';
 
-import { docNameOf } from '@web/data/yjs/manager';
-import { checkAdd } from '@web/data/yjs/space-write';
 import { DOC_COLUMN, DOC_COLUMN_LIST, meanWeight, weightsOf } from '@web/spaces/document/document-column-geometry';
 import { liftOnlyColumn } from '@web/spaces/document/document-column-repair';
 import { rangeToLift } from '@web/spaces/document/document-drag-move';
 import { positionOf, rowById, type RowInDocument } from '@web/spaces/document/document-row-by-id';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 
 /**
  * Meta on the put-down of a lone block's move within its group: the id of
@@ -108,9 +105,7 @@ export function dropRowBeside(
   // The move is two transactions; the gate is asked once before the first,
   // so a Space that cannot take the put-down writes neither (design 5.2, as
   // `refusedForSize` asks before a proposal lands).
-  const ydoc = (ySyncPluginKey.getState(view.state) as { doc?: Y.Doc } | undefined)?.doc ?? null;
-  const name = docNameOf(ydoc);
-  if (name !== null && !checkAdd(name).ok) return false;
+  if (!takesAdd(view.state)) return false;
   const fromGroup = columnAround(before.resolve(dragged.from));
   let around = columnAround(before.resolve(target.from));
   const sameGroup = fromGroup !== null && around !== null && fromGroup.groupPos === around.groupPos;

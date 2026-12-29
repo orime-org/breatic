@@ -35,6 +35,7 @@ import { isWordsLine, rowsOf, WORDS, type Rows } from '@web/spaces/document/docu
 import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelectedTable, unfoldTables } from '@web/spaces/document/document-table-nodes';
 import { heldTables, makeWay, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { textblockWords } from '@web/spaces/document/document-math';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
 import { tellLaidWords } from '@web/spaces/document/moved-words';
 
@@ -684,7 +685,14 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
       if ($drop !== null) view.dispatch(view.state.tr.setMeta(HOLD_PRE_EDIT_SELECTION, false));
     }
   };
+  /**
+   * Whether what is selected may be taken away for the content: that and the
+   * put-in are transactions of their own, as a drag's are (`dropAsPaste`).
+   * @returns False when the Space cannot take the content.
+   */
+  const mayReplace = (): boolean => $drop !== null || selection.empty || takesAdd(view.state);
   if (!opened && textOnlyAt($at)?.node.firstChild?.type.name === 'codeBlock' && plain !== null) {
+    if (!mayReplace()) return null;
     return atTarget(() => {
       // BlockNote's plain text paste is an input the body handles as its own,
       // which knows no columns, no tables taken whole and no edge of the body.
@@ -710,6 +718,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   const kept = new Slice(Fragment.from(judged(top, options.judge, schema)), source.openStart, source.openEnd);
   const lines = rowsOf(kept);
   if (kept.content.size === 0 || !holdsContent(lines.rows, content.source.kind === 'slice' && content.source.parsed)) return null;
+  if (!mayReplace()) return null;
   return atTarget(() => putAtSelection(editor, kept, lines, options, opened));
 }
 

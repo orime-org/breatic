@@ -128,6 +128,8 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
   let view: EditorView | null = null;
   /** A composition was refused and its characters are still on screen. */
   let refusedComposition = false;
+  /** A composition is starting: what is selected goes now, for the characters to come. */
+  let composesOver = false;
   /** The dispatch running now was triggered by Backspace, Delete or cut. */
   let deleteTriggered = false;
 
@@ -273,7 +275,7 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
       const name = options.docName();
       if (name === null) return true;
       const size = readDocSize(name);
-      const composing = view?.composing === true || tr.getMeta('composition') !== undefined;
+      const composing = composesOver || view?.composing === true || tr.getMeta('composition') !== undefined;
       if (size.phase === 'resyncing') {
         if (composing) refusedComposition = true;
         return false;
@@ -294,6 +296,9 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
         if (composing) refusedComposition = true;
         return false;
       };
+      // Taken as a delete, the characters that then come in would be refused
+      // and leave neither them nor what was selected.
+      if (composesOver) return refuse(spaceRefusalMessage('add', size.overCeiling ? 'over_ceiling' : 'full'));
       // Step 7 before any planning: part of one XmlText.
       if (size.overCeiling && deletesPartOfOneText(tr, binding)) return refuse(spaceRefusalMessage('add', 'over_ceiling'));
       const plan = planSpaceDelete(tr, binding, { syncKey: options.syncKey, overCeiling: size.overCeiling, deleteTriggered });
@@ -316,6 +321,14 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
           redrawFromState(editorView);
         }, 0);
       };
+      /** Notes a composition's start ahead of every handler of the event, ProseMirror's own included. */
+      const onStart = (): void => {
+        composesOver = true;
+        setTimeout(() => {
+          composesOver = false;
+        }, 0);
+      };
+      editorView.dom.addEventListener('compositionstart', onStart, true);
       editorView.dom.addEventListener('compositionend', onEnd);
       // Whether the Yjs transaction whose observers run now (y-prosemirror
       // redraws from them) is this client's own.
@@ -337,6 +350,7 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
           if (local) writeAppended(updated, redrawn);
         },
         destroy: (): void => {
+          editorView.dom.removeEventListener('compositionstart', onStart, true);
           editorView.dom.removeEventListener('compositionend', onEnd);
           yDoc.off('beforeObserverCalls', onBeforeObservers);
           view = null;

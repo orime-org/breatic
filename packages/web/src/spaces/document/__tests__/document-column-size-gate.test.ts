@@ -21,6 +21,7 @@ vi.mock('@web/lib/toast', () => ({
 import { toast } from '@web/lib/toast';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
 import { dropRowBeside } from '@web/spaces/document/document-column-drop';
 import {
   _resetDocumentEditorCacheForTests,
@@ -30,18 +31,22 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { snapshotOf } from '@web/spaces/document/document-version-restore';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
+import { pasteFormats } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { enterSize, outcomeOf, type SizeCode } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 
 const NAME = docName.documentSpace('p1', 'd1');
 
-afterEach(() => {
+/** Closes every body and forgets what was said. */
+const reset = (): void => {
   clearAllDocSizes();
   _resetDocumentEditorCacheForTests();
   _resetForTests();
   document.body.innerHTML = '';
   vi.clearAllMocks();
-});
+};
+
+afterEach(reset);
 
 /**
  * Opens the Space's body holding three lines, in a size state.
@@ -135,6 +140,66 @@ describe('a drag of words in a Space that cannot take an add (inner#2487)', () =
     drag(handle, 'hello', 'hello');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(shapeOf(handle.editor.document as never)).toEqual([' world', 'tailhello']);
+  });
+});
+
+describe('something put in place of what is selected, in a Space that cannot take an add', () => {
+  type View = DocumentEditorHandle['editor']['prosemirrorView'];
+  const key = (view: View, init: KeyboardEventInit): void => { view.dom.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })); };
+  const WAYS: [string, (view: View, handle: DocumentEditorHandle) => void][] = [
+    ['a typed letter', (view) => {
+      const { from, to } = view.state.selection;
+      const insert = (): ReturnType<typeof view.state.tr.insertText> => view.state.tr.insertText('N');
+      if (view.someProp('handleTextInput', (handler) => handler(view, from, to, 'N', insert)) !== true) view.dispatch(insert());
+    }],
+    ['an input method', (view) => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      view.dispatch(view.state.tr.insertText('N'));
+    }],
+    ['Enter', (view) => { key(view, { key: 'Enter' }); }],
+    ['Shift+Enter', (view) => { key(view, { key: 'Enter', shiftKey: true }); }],
+    ...[
+      ['one pasted line', '<p>N</p>', 'N'], ['two pasted lines', '<p>N</p><p>M</p>', 'N\nM'], ['a pasted table', '<table><tr><td>c</td><td>d</td></tr></table>', 'c'],
+      ['one line of plain text', '', 'N'], ['two lines of plain text', '', 'N\nM'],
+    ].map(([way, html, plain]): [string, (view: View, handle: DocumentEditorHandle) => void] => [way!, (_view, handle) => {
+      pasteFormats(handle.editor as never, { ...(html !== '' && { 'text/html': html! }), 'text/plain': plain! });
+    }]),
+  ];
+  const table = tableBlock({ rows: [{ cells: ['Aaa', 'Bbb'] }] });
+  const code = { type: 'codeBlock', content: 'Bbbmore' };
+  const BODIES: [string, unknown[], string][] = [
+    ['a table at the start of the body', [table, para('tail')], ''],
+    ['columns at the start of the body', [columnsBlock(['Aaa'], ['Bbb']), para('tail')], ''],
+    ['columns', [para('top'), columnsBlock(['Aaa'], ['Bbb']), para('tail')], 'Aaa'],
+    ['a line and a table', [para('top'), table, para('tail')], 'top'],
+    ['a column and the start of code', [para('top'), columnsBlock(['Aaa'], { blocks: [code] } as never), para('tail')], 'Aaa'],
+    ['a line and the start of code', [para('top'), code, para('tail')], 'top'],
+    ['two lines', [para('top'), para('Bbb'), para('tail')], 'top'],
+    ['the words of a line', [para('top'), para('Bbb')], 'Bbb'],
+    ['words in code', [para('top'), code], 'Bbb'],
+  ];
+
+  it.each((['F', 'O', 'Z'] as const).flatMap((size) => BODIES.map(([what, blocks, first]) => [size, what, blocks, first] as const)))('[%s] takes nothing away over %s', async (size, _what, blocks, first) => {
+    for (const [way, act] of WAYS) {
+      const handle = open(size, blocks);
+      const view = handle.editor.prosemirrorView;
+      let from = -1;
+      let to = -1;
+      view.state.doc.descendants((node, pos) => {
+        if (from < 0 && first !== '' && node.text?.includes(first) === true) from = pos + node.text.indexOf(first);
+        if (node.text?.includes('Bbb') === true) to = pos + node.text.indexOf('Bbb') + 3;
+      });
+      view.dispatch(view.state.tr.setSelection(first === '' ? BodyEdgeSelection.create(view.state.doc, to, 'start') : TextSelection.create(view.state.doc, from, to)));
+      view.focus();
+      const before = view.state.doc.toString();
+      act(view, handle);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect([way, view.state.doc.toString()]).toEqual([way, before]);
+      // Shift+Enter breaks no line at an edge of the body, full or not.
+      const said = vi.mocked(toast.warning).mock.calls.length;
+      expect([way, said]).toEqual([way, size === 'Z' || (first === '' && way === 'Shift+Enter') ? 0 : 1]);
+      reset();
+    }
   });
 });
 

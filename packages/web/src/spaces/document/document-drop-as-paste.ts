@@ -27,19 +27,16 @@ import type { Slice } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { cellAround } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
-import type * as Y from 'yjs';
-import { ySyncPluginKey } from 'y-prosemirror';
 
 import { t } from '@breatic/shared';
 
-import { docNameOf } from '@web/data/yjs/manager';
-import { checkAdd } from '@web/data/yjs/space-write';
 import { toast } from '@web/lib/toast';
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
 import { dragColumnSpan } from '@web/spaces/document/document-column-span-selection';
 import { landingAsDrop, landingSlice, withoutRowIdsIn } from '@web/spaces/document/document-comment-paste';
 import { readClipboardSlice, rowsOf } from '@web/spaces/document/document-paste-slice';
 import { replaceStoredHeld, storedTableRange } from '@web/spaces/document/document-table-copy';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { tellDrag } from '@web/spaces/document/moved-words';
 import { holdsContent, putContent, refusedInCell, selectPlaced, type Placed } from '@web/spaces/document/document-put';
 
@@ -103,8 +100,7 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   // Taking the content away and putting it down are two transactions; the gate
   // is asked before the first, so a Space that cannot take the put-down keeps
   // the content where it is (as `dropRowBeside` asks).
-  const name = docNameOf((ySyncPluginKey.getState(view.state) as { doc?: Y.Doc } | undefined)?.doc ?? null);
-  if (name !== null && !checkAdd(name).ok) return true;
+  if (!takesAdd(view.state)) return true;
   // What the plugins add to the move goes with it: the repair of the columns
   // it empties (`document-column-repair.ts`) moves the drop point too.
   const moves = removes ? view.state.applyTransaction(tr).transactions : [];
