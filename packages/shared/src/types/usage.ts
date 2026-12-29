@@ -18,10 +18,10 @@ export type UsageRange = (typeof USAGE_RANGES)[number];
 const bytes = z.number().int().nonnegative();
 
 /** One bar of the chart: the user's own calendar days it covers, both ends included, as `YYYY-MM-DD`. */
-export const usageBarSchema = z.object({ start: z.string(), end: z.string(), consumed: nonnegativeCreditDecimalSchema });
+const usageBarSchema = z.object({ start: z.string(), end: z.string(), consumed: nonnegativeCreditDecimalSchema });
 
 /** What one person used; `former` is someone who can no longer spend the Studio's credits. */
-export const usageMemberSchema = z.object({
+const usageMemberSchema = z.object({
   userId: z.string().nullable(), name: z.string().nullable(), avatarUrl: z.string().nullable(), former: z.boolean(), consumed: nonnegativeCreditDecimalSchema,
 });
 
