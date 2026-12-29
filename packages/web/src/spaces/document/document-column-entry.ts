@@ -14,8 +14,8 @@ import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-colum
 import { holdsNestedBlocks, rowById } from '@web/spaces/document/document-row-by-id';
 import { isTableCell } from '@web/spaces/document/document-table-nodes';
 
-/** The column group's type, as a set to search for. */
-export const LISTS: ReadonlySet<string> = new Set([DOC_COLUMN_LIST]);
+/** What a group is found by: itself, or its columns, which a range within one group can hold without it. */
+export const LISTS: ReadonlySet<string> = new Set([DOC_COLUMN_LIST, DOC_COLUMN]);
 
 /**
  * Whether a node, or any node inside it or inside content, is of one of these
@@ -35,7 +35,7 @@ export function holds(content: PMNode | Fragment, types: ReadonlySet<string>): b
 }
 
 /**
- * Whether any of these nodes is a column group or holds one.
+ * Whether any of these nodes is a column group or its column, or holds one.
  * @param nodes - The nodes.
  * @returns True when one does.
  */

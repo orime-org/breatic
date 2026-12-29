@@ -1501,6 +1501,18 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     expect(layout(editor)).toEqual(before);
   });
 
+  it.each([['another group', 'Xxx'], ['a line under a list item', 'Nnn']])('changes nothing when columns that hold a table are dropped into %s', async (_where, words) => {
+    const { editor } = await openReady([
+      columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt'] }] })] }, ['Bbb'], ['Ccc']),
+      columnsBlock(['Xxx'], ['Yyy']),
+      { type: 'bulletListItem', content: 'item', children: [para('Nnn')] },
+    ] as Parameters<typeof open>[0]);
+    const before = editor.prosemirrorView.state.doc.toJSON();
+    dragWithin(editor, positionOf(editor, 'Tttt', 0), positionOf(editor, 'Ccc', 3), positionOf(editor, words, 3));
+    await settled();
+    expect(editor.prosemirrorView.state.doc.toJSON()).toEqual(before);
+  });
+
   it('changes nothing when words across the cells of a table in a column are dropped into that table', async () => {
     const { editor } = await openReady([columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), para('Aaa')] }, ['Bbb'])]);
     const before = editor.prosemirrorView.state.doc.toJSON();
