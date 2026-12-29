@@ -21,7 +21,7 @@ import type * as Y from 'yjs';
 import { nodeDataMap, readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { itemForPick } from '@web/spaces/canvas/attach-nodes';
 import type { KeyPlan } from '@web/data/api/byok';
-import { readKeyPlan } from '@web/features/byok/byok-query';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import type { NodeReaders } from '@web/spaces/canvas/attach-nodes';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
@@ -74,7 +74,7 @@ export async function pickForAgent(
  * Hand the picked piece of the canvas to the chat. Attaching says its own
  * outcome above the chat box; only a catalog that cannot be read is left to
  * the caller to say.
- * @param queryClient - Holds the catalog and each model's first voice.
+ * @param queryClient - Holds the catalog, each model's first voice and the key plan the page reads.
  * @param projectId - The project whose chat receives it.
  * @param doc - The canvas document holding the picked nodes.
  * @param ids - The picked node ids; a group brings its members.
@@ -97,7 +97,7 @@ export async function handToAgent(
   } catch {
     return false;
   }
-  const item = await pickForAgent(queryClient, catalog, doc, ids, space, await readKeyPlan(queryClient, projectId));
+  const item = await pickForAgent(queryClient, catalog, doc, ids, space, queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)));
   await attachToChat(projectId, item ? [item] : []);
   return true;
 }

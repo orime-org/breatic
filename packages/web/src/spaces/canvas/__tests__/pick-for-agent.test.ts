@@ -11,10 +11,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRecordOf, type ModelCatalog, type ModelEntry, type ReadCanvas } from '@breatic/shared';
 
-import { byokApi, type KeyPlan } from '@web/data/api/byok';
+import { byokApi } from '@web/data/api/byok';
 import { voicesApi } from '@web/data/api/voices';
 import { addNode, setNodeMode } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import { firstVoiceKey } from '@web/spaces/canvas/generate/first-voice-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { handToAgent, pickForAgent } from '@web/spaces/canvas/pick-for-agent';
@@ -117,7 +118,6 @@ describe('handing an audio node to the agent', () => {
 
 describe('handing a pick over', () => {
   beforeEach(() => {
-    vi.spyOn(byokApi, 'keyPlan').mockRejectedValue(new Error('down'));
     _resetForTests();
     addNode(PID, SID, {
       id: 'a1',
@@ -144,10 +144,12 @@ describe('handing a pick over', () => {
       availability: { upstreams: [], exclusive: 'orime' },
       forces: [{ id: 'draft_480p', when: { flag_on: 'draft' }, set: { resolution: '480p' }, lock: true }],
     };
-    vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ relaxedModeration: false, models: own ? { drafting: { upstream: 'wavespeed' } } : {} } as unknown as KeyPlan);
+    // The plan the page holds is read as it stands, however old: handing over never waits for the server.
+    const read = vi.spyOn(byokApi, 'keyPlan').mockReturnValue(new Promise(() => undefined));
     const attached = vi.spyOn(attach, 'attachToChat').mockResolvedValue();
     const queryClient = client();
     queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [drafting] });
+    queryClient.setQueryData(keyPlanKey(PID), { relaxedModeration: false, models: own ? { drafting: { upstream: 'wavespeed' } } : {} }, { updatedAt: 1 });
     addNode(PID, SID, {
       id: 'v1',
       type: 'video',
@@ -157,13 +159,14 @@ describe('handing a pick over', () => {
     setNodeMode(PID, SID, 'v1', 't2v', 'drafting', { drafting: { resolution: '1080p', draft: true } });
 
     await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v1'], { id: SID, name: 'Canvas' });
+    expect(read).not.toHaveBeenCalled();
     const entry = speechEntry(attached.mock.calls[0][1][0]);
     expect(entry?.current).toMatchObject({ params: { resolution: '1080p', draft: true }, forced });
     // The server checks a proposal on the node against the read, and the press compares what is stored alone.
-    const [read] = (attached.mock.calls[0][1][0].chip?.data_snapshot as { read: ReadCanvas }).read.nodes;
-    expect(read.draftOff).toBe(own ? true : undefined);
-    expect(read.generation?.params).toMatchObject({ resolution: '1080p', draft: true });
-    expect(readRecordOf(read)).not.toHaveProperty('draftOff');
+    const [node] = (attached.mock.calls[0][1][0].chip?.data_snapshot as { read: ReadCanvas }).read.nodes;
+    expect(node.draftOff).toBe(own ? true : undefined);
+    expect(node.generation?.params).toMatchObject({ resolution: '1080p', draft: true });
+    expect(readRecordOf(node)).not.toHaveProperty('draftOff');
   });
 
   it('attaches the pick once the catalog is read', async () => {
