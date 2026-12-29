@@ -443,6 +443,7 @@ describe('Enter on a selection that spans blocks', () => {
     const lines: string[] = [];
     view.state.doc.descendants((node) => {
       if (node.type.name === 'docColumn') lines.push('|');
+      if (node.type.name === 'image') lines.push('image');
       if (node.isTextblock) lines.push(wordsOf(node));
     });
     return lines;
@@ -475,6 +476,14 @@ describe('Enter on a selection that spans blocks', () => {
     ['a whole column and the table below', [pair, cells('Tttt', 'Uuuu'), p('z')], ['Bbb', 0], ['Uuuu', 4], ['Aaa', 'N', 'z'], ['Aaa/N', 'z'], ['AaaN', 'z']],
     ['a whole column and the columns below', [pair, columnsBlock(['Ccc'], ['Ddd']), p('z')], ['Bbb', 0], ['Ddd', 3], ['Aaa', 'N', 'z'], ['Aaa/N', 'z'], ['AaaN', 'z']],
     ['all columns and the line below', [pair, p('zed'), p('z')], ['Aaa', 0], ['zed', 3], ['', 'N', 'z'], ['/N', 'z'], ['N', 'z']],
+    ['a table and a whole column, under code', [code, cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 3], ['let a = 1\nlet b = 2', '', 'N', 'Bbb', 'z'], ['let a = 1\nlet b = 2', '/N', 'Bbb', 'z'], ['let a = 1\nlet b = 2', 'N', 'Bbb', 'z']],
+    ['a table and part of a column, under code', [code, cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 1], ['let a = 1\nlet b = 2', '', 'N', '|', 'aa', '|', 'Bbb', 'z'], ['let a = 1\nlet b = 2', '/N', '|', 'aa', '|', 'Bbb', 'z'], ['let a = 1\nlet b = 2', 'N', '|', 'aa', '|', 'Bbb', 'z']],
+    ['a table and a whole column, ahead of an image', [cells('Tttt', 'Uuuu'), columnsBlock(['Aaa'], { blocks: [image] }, ['Ccc']), p('z')], ['Tttt', 0], ['Aaa', 3], ['', 'N', '|', 'image', '|', 'Ccc', 'z'], ['/N', '|', 'image', '|', 'Ccc', 'z'], ['N', '|', 'image', '|', 'Ccc', 'z']],
+    ['a table and a whole column, under a line', [p('top'), cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 3], ['top', 'N', 'Bbb', 'z'], ['top/N', 'Bbb', 'z'], ['topN', 'Bbb', 'z']],
+    ['all lines of a column, between images', [columnsBlock({ blocks: [image] }, ['Aaa', 'Bbb'], { blocks: [image] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'image', '|', '', 'N', '|', 'image', 'z'], ['|', 'image', '|', '/N', '|', 'image', 'z'], ['|', 'image', '|', 'N', '|', 'image', 'z']],
+    ['all lines of a column, between code', [columnsBlock({ blocks: [code] }, ['Aaa', 'Bbb'], { blocks: [code] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', '|', 'let a = 1\nlet b = 2', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', '|', 'let a = 1\nlet b = 2', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', '|', 'let a = 1\nlet b = 2', 'z']],
+    ['all lines of a column, between words', [columnsBlock(['Xxx'], ['Aaa', 'Bbb'], ['Yyy']), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'Xxx', 'N', '|', 'Yyy', 'z'], ['|', 'Xxx/N', '|', 'Yyy', 'z'], ['|', 'XxxN', '|', 'Yyy', 'z']],
+    ['all lines of a column in a cell, beside an image', [cells({ blocks: [columnsBlock({ blocks: [image] }, ['Aaa', 'Bbb'])] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'image', '|', '', 'N', 'z'], ['|', 'image', '|', '/N', 'z'], ['|', 'image', '|', 'N', 'z']],
   ])('puts the caret where typing over %s would, for Enter, Shift+Enter and Backspace', (_what, blocks, first, last, enter, shiftEnter, backspace) => {
     for (const back of [false, true]) {
       expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor); })).toEqual(enter);

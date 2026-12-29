@@ -177,6 +177,15 @@ function pictures(editor: Editor): number {
   return count;
 }
 
+describe('a selection over all lines of one column (inner#2487)', () => {
+  it('keeps what replaces it in the column', () => {
+    const editor = open([columnsBlock(['one', 'two'], ['three'])]);
+    select(editor, ['one', 0], ['two', 3]);
+    typeWords(editor, 'X');
+    expect(shapeOf(editor.document as never)).toEqual(['[X|three]']);
+  });
+});
+
 describe('a selection from a table in one column into another column (design §5.5)', () => {
   const blocks = (): unknown[] => [
     columnsBlock({ blocks: [para('before'), tableBlock({ rows: [{ cells: ['t1', 't2'] }] })] }, ['bee bop', 'more']),

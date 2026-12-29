@@ -10,7 +10,8 @@
  * first word to its last goes whole, and the repair rule
  * (`document-column-repair.ts`) dissolves a group left with one column. What
  * goes in lands where the selection started, or where it ended when the start
- * went with a whole column.
+ * went with a whole column. A selection over all lines of one column is of
+ * this kind too where nothing goes in; what replaces it stays in the column.
  *
  * The selection keeps its ends where they are, as `TableSpanSelection` does,
  * and only its replace differs; a plugin turns a text selection that runs
@@ -26,8 +27,9 @@ import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Tra
 import { Transform } from '@tiptap/pm/transform';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { bodyDepthBetween } from '@web/spaces/document/document-body-carrier';
 import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-column-geometry';
-import { heldRange, heldTables, TableSpanSelection, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
+import { heldRange, heldTables, swapHeld, TableSpanSelection, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
 
 /** A range taken out of the document. */
 interface Piece {
@@ -62,6 +64,22 @@ function spansColumns(selection: Selection): boolean {
   if (selection.empty || !(selection instanceof TextSelection)) return false;
   const doc = selection.$from.doc;
   return columnAt(doc, selection.from) !== columnAt(doc, selection.to);
+}
+
+/**
+ * Whether a selection covers every line of one column, more than one: taking
+ * it away takes the column out of its group, as `wholeCellContent` says of a
+ * cell and its row.
+ * @param selection - The selection.
+ * @returns True when it does.
+ */
+function wholeColumn(selection: Selection): boolean {
+  const { $from, $to } = selection;
+  if (!(selection instanceof TextSelection) || selection.empty || $from.sameParent($to)) return false;
+  const depth = bodyDepthBetween($from, $to);
+  if ($from.node(depth).type.name !== DOC_COLUMN) return false;
+  const { doc } = $from;
+  return Selection.findFrom(doc.resolve($from.start(depth)), 1)?.from === selection.from && Selection.findFrom(doc.resolve($from.end(depth)), -1)?.to === selection.to;
 }
 
 /**
@@ -126,12 +144,32 @@ function caretBeside($rest: ResolvedPos, $gone: ResolvedPos): number | null {
 }
 
 /**
- * Takes a selection across columns away and puts content in its place.
+ * A selection across columns with the table it starts in turned into an empty
+ * line, where taking that table away would leave the caret no plain words to
+ * go to (code takes none, as `caretBeside` says).
  * @param selection - The selection.
+ * @param tr - The transaction, still on the selection's document.
+ * @returns It on the changed document, or the same when it starts in no table or words are there.
+ */
+function withLineForCaret(selection: Selection, tr: Transaction): Selection {
+  const tables = heldTables(selection);
+  const range = heldRange(selection, tables);
+  if (tables === null || tables.from === null || range === null) return selection;
+  const left = new Transform(tr.doc);
+  for (const piece of piecesOf(tr.doc, range.from, range.to).reverse()) left.delete(piece.from, piece.to);
+  const caret = Selection.near(left.doc.resolve(left.mapping.map(range.from, -1)), -1);
+  if (caret instanceof TextSelection && !caret.$head.parent.type.spec.code) return selection;
+  return swapHeld(selection, tr, (doc, anchor, head) => new ColumnSpanSelection(doc.resolve(anchor), doc.resolve(head)), { from: tables.from, to: null }) ?? selection;
+}
+
+/**
+ * Takes a selection across columns away and puts content in its place.
+ * @param taken - The selection.
  * @param tr - The transaction.
  * @param put - Puts the content at a position, or nothing.
  */
-function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number) => void) | null): void {
+function replaceAcross(taken: Selection, tr: Transaction, put: ((at: number) => void) | null): void {
+  const selection = put === null ? withLineForCaret(taken, tr) : taken;
   // A table at an end goes whole, as a selection leaving a table takes it.
   const range = heldRange(selection) ?? selection;
   const pieces = piecesOf(tr.doc, range.from, range.to);
@@ -180,7 +218,7 @@ export function dragColumnSpan(selection: Selection, tr: Transaction): boolean {
   return true;
 }
 
-/** A text selection across columns. */
+/** A text selection across columns, or over all lines of one. */
 export class ColumnSpanSelection extends TextSelection {
   /**
    * Replaces the selection, column by column.
@@ -188,7 +226,9 @@ export class ColumnSpanSelection extends TextSelection {
    * @param content - What goes in its place.
    */
   override replace(tr: Transaction, content?: Slice): void {
-    replaceAcross(this, tr, content === undefined || content.size === 0 ? null : (at) => tr.replaceRange(at, at, content));
+    if (content === undefined || content.size === 0) replaceAcross(this, tr, null);
+    else if (spansColumns(this)) replaceAcross(this, tr, (at) => tr.replaceRange(at, at, content));
+    else super.replace(tr, content);
   }
 
   /**
@@ -197,7 +237,8 @@ export class ColumnSpanSelection extends TextSelection {
    * @param node - The node.
    */
   override replaceWith(tr: Transaction, node: PMNode): void {
-    replaceAcross(this, tr, (at) => tr.replaceRangeWith(at, at, node));
+    if (spansColumns(this)) replaceAcross(this, tr, (at) => tr.replaceRangeWith(at, at, node));
+    else super.replaceWith(tr, node);
   }
 
   /**
@@ -219,9 +260,9 @@ export class ColumnSpanSelection extends TextSelection {
 }
 
 /**
- * The selection a text selection across columns becomes.
+ * The selection a text selection across columns, or over all lines of one, becomes.
  * @param state - The editor state.
- * @returns It, or null when it is already one or runs across no columns.
+ * @returns It, or null when it is already one or is neither.
  */
 function columnSpanSelection(state: EditorState): Selection | null {
   const { selection } = state;
@@ -229,7 +270,7 @@ function columnSpanSelection(state: EditorState): Selection | null {
   // different columns; one already across columns and a body-edge selection
   // keep their own kind.
   const plain = Object.getPrototypeOf(selection) === TextSelection.prototype || selection instanceof TableSpanSelection;
-  if (!plain || !spansColumns(selection)) return null;
+  if (!plain || !(spansColumns(selection) || wholeColumn(selection))) return null;
   return new ColumnSpanSelection(selection.$anchor, selection.$head);
 }
 
