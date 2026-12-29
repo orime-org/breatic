@@ -31,7 +31,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { bodyDepthBetween } from '@web/spaces/document/document-body-carrier';
 import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-column-geometry';
-import { heldRange, heldTables, makeWay, swapHeld, TableSpanSelection, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
+import { heldRange, heldTables, swapHeld, TableSpanSelection, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
 
 /** A range taken out of the document. */
 interface Piece {
@@ -317,10 +317,6 @@ export const documentColumnSpanSelectionExtension = createExtension(() => ({
           return true;
         },
         handleDOMEvents: {
-          compositionstart: (view) => {
-            if (view.state.selection instanceof ColumnSpanSelection) view.dispatch(makeWay(view.state.tr).scrollIntoView());
-            return false;
-          },
           beforeinput: (view, event) => {
             if (!event.inputType.startsWith('delete') || !takeAwayColumnSpan(view)) return false;
             event.preventDefault();

@@ -726,7 +726,7 @@ describe('what is left where a held table stood, as the body leaves it', () => {
     expect(blocks(editor)).toEqual(['paragraph:lead', 'docTable', 'paragraph:below']);
   });
 
-  it('turns the table into an empty line and leaves the browser to insert text that comes without a key', () => {
+  it('puts text that comes without a key in place of the table and the words, as a typed letter goes', () => {
     const { editor } = open();
     const view = editor.prosemirrorView;
     select(editor, at(editor, 'b2', 1), at(editor, 'below', 2));
@@ -734,10 +734,8 @@ describe('what is left where a held table stood, as the body leaves it', () => {
 
     view.dom.dispatchEvent(input);
 
-    expect(input.defaultPrevented).toBe(false);
-    expect(blocks(editor)).toEqual(['paragraph:lead', 'paragraph:', 'paragraph:below']);
-    expect(view.state.selection.from).toBe(at(editor, 'lead', 4) + 4);
-    expect(view.state.selection.to).toBe(at(editor, 'below', 2));
+    expect(input.defaultPrevented).toBe(true);
+    expect(blocks(editor)).toEqual(['paragraph:lead', 'paragraph:Zlow']);
   });
 
   it('makes the line a key is typed on a paragraph, as the body does, over a selection from a cell into a heading', () => {

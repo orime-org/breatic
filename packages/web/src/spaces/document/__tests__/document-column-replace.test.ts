@@ -8,8 +8,9 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
+import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
 import { open, OURS, paste, positionOf, settled, unmountAll, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -27,6 +28,17 @@ const typed = (editor: Editor): void => {
   if (view.someProp('handleTextInput', (handler) => handler(view, from, to, 'N', insert)) !== true) view.dispatch(insert());
 };
 
+/**
+ * Text the browser inserts with no key, as an emoji picker does.
+ * @param editor - The editor.
+ * @returns Whether the editor took it, leaving the browser nothing to insert.
+ */
+const picked = (editor: Editor): boolean => {
+  const input = new InputEvent('beforeinput', { inputType: 'insertText', data: 'N', bubbles: true, cancelable: true });
+  editor.prosemirrorView!.dom.dispatchEvent(input);
+  return input.defaultPrevented;
+};
+
 /** Every way something comes in, and how what came in reads. */
 const WAYS: [string, (editor: Editor) => void, string][] = [
   ['a typed letter', typed, 'N'],
@@ -35,6 +47,7 @@ const WAYS: [string, (editor: Editor) => void, string][] = [
     view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
     view.dispatch(view.state.tr.insertText('N'));
   }, 'N'],
+  ['text with no key', picked, 'N'],
   ['one pasted line', (editor) => { paste(editor, '<p>N</p>', 'N'); }, 'N'],
   ['two pasted lines', (editor) => { paste(editor, '<p>N</p><p>M</p>', 'N\nM'); }, 'N,M'],
   ['a pasted table', (editor) => { paste(editor, '<table><tr><td>c1</td><td>c2</td></tr></table>', 'c'); }, 'docTable,¶'],
@@ -113,6 +126,115 @@ describe('something put in place of the words of a line and of what is in the ne
       expect([way, lines[at]]).toEqual([way, { Enter: `${type}:`, 'Shift+Enter': `${type}:\n` }[way] ?? `${type}:N`]);
       if (way === 'Enter') expect(lines[at + 1]).toBe(`${type}:`);
       unmountAll();
+    }
+  });
+});
+
+const picture = { type: 'image', props: { url: `${OURS}p.png` } };
+const code = (content: string): unknown => ({ type: 'codeBlock', content });
+
+/**
+ * Every line of the body with its type, quote and words, the caret as `|`.
+ * @param editor - The editor.
+ * @returns The lines.
+ */
+const linesOf = (editor: Editor): string[] => {
+  const { doc, selection } = editor.prosemirrorView!.state;
+  const lines: string[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true;
+    const words = node.textBetween(0, node.content.size, '', '\n');
+    const at = selection.empty && selection.$from.parent === node ? selection.from - pos - 1 : -1;
+    lines.push(`${node.type.name === 'paragraph' ? '' : `${node.type.name}:`}${node.attrs['quoted'] === true ? '>' : ''}${at < 0 ? words : `${words.slice(0, at)}|${words.slice(at)}`}`);
+    return false;
+  });
+  return lines;
+};
+
+/**
+ * Opens a body, selects in it, puts something in and takes it back with one undo.
+ * @param blocks - The body.
+ * @param select - The selection.
+ * @param act - What comes in.
+ * @returns The lines once it came in.
+ */
+const after = async (blocks: readonly unknown[], select: (editor: Editor) => Selection, act: (editor: Editor) => void): Promise<string[]> => {
+  const { editor, manager } = open([...blocks]);
+  await settled();
+  const view = editor.prosemirrorView!;
+  const before = view.state.doc;
+  manager.clear();
+  view.dispatch(view.state.tr.setSelection(select(editor)));
+  view.focus();
+  act(editor);
+  await settled();
+  const lines = linesOf(editor);
+  view.state.doc.check();
+  manager.undo();
+  expect(view.state.doc.toString()).toBe(before.toString());
+  unmountAll();
+  return lines;
+};
+
+/**
+ * A selection from words to words.
+ * @param first - The words it starts in.
+ * @param at - How far into them.
+ * @param last - The words it ends in.
+ * @param to - How far into them.
+ * @returns What builds it.
+ */
+const between = (first: string, at: number, last: string, to: number) => (editor: Editor): Selection =>
+  TextSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, first, at), positionOf(editor, last, to));
+
+describe('text the browser inserts with no key, over a selection across lines', () => {
+  it.each([
+    ['the words of two columns', [columnsBlock(['LLaaaa'], ['eeeeRR'])], between('LLaaaa', 2, 'eeeeRR', 4), ['LLN|', 'RR']],
+    ['a column and part of the code in the next', [columnsBlock(['bbbb'], ['aaaa'], { blocks: [code('eeeeRR')] })], between('aaaa', 0, 'eeeeRR', 4), ['bbbb', 'codeBlock:N|RR']],
+    ['a table and part of a column', [table('aaaa', 'gggg'), columnsBlock(['cccc'], ['eeeeRR'])], between('aaaa', 0, 'eeeeRR', 4), ['N|', 'RR']],
+    ['two lines of the body', [para('LLaaaa'), para('eeeeRR')], between('LLaaaa', 2, 'eeeeRR', 4), ['LLN|RR']],
+    ['a picture at the start and a line', [picture, para('eeee'), para('zzzz')], (editor: Editor): Selection => BodyEdgeSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, 'eeee', 4), 'start'), ['N|', 'zzzz']],
+    ['a line and a picture at the end', [para('tttt'), para('aaaa'), picture], (editor: Editor): Selection => BodyEdgeSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, 'aaaa', 0), 'end'), ['tttt', 'N|']],
+  ] as const)('goes over %s as a typed letter does', async (_what, blocks, select, left) => {
+    expect(await after(blocks, select, typed)).toEqual(left);
+    expect(await after(blocks, select, (editor) => { expect(picked(editor)).toBe(true); })).toEqual(left);
+  });
+
+  it('is left to the browser in one line', () => {
+    const { editor } = open([para('LLaaaa')]);
+    const view = editor.prosemirrorView!;
+    view.dispatch(view.state.tr.setSelection(between('LLaaaa', 2, 'LLaaaa', 6)(editor)));
+    view.focus();
+    expect(picked(editor)).toBe(false);
+  });
+
+  it('writes nothing over a selected picture, as a typed letter does not', async () => {
+    const { editor } = open([para('tttt'), picture, para('aaaa')]);
+    await settled();
+    const view = editor.prosemirrorView!;
+    const before = view.state.doc;
+    let at = -1;
+    before.descendants((node, pos) => { if (node.type.name === 'image') at = pos; });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(before, at)));
+    view.focus();
+    expect(picked(editor)).toBe(true);
+    expect(view.state.doc.eq(before)).toBe(true);
+  });
+});
+
+describe('something put in place of a selection from the start of the body', () => {
+  it.each([
+    ['a picture and a line', [picture, para('eeee'), para('zzzz')]],
+    ['a divider and a line', [{ type: 'divider' }, para('eeee'), para('zzzz')]],
+    ['an empty line and a line', [para(''), para('eeee'), para('zzzz')]],
+    ['a picture and columns', [picture, columnsBlock(['bbbb'], ['eeee']), para('zzzz')]],
+  ])('over %s stays ahead of the line behind', async (_what, blocks) => {
+    const reads: Record<string, string[]> = { 'two pasted lines': ['N', 'M|'], Enter: ['', '|'] };
+    for (const [way, act] of WAYS) {
+      // A pasted block leaves the caret by its own kind; Shift+Enter has no line to break here.
+      if (/table|picture|Shift/.test(way)) continue;
+      const lines = await after(blocks, (editor) => BodyEdgeSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, 'eeee', 4), 'start'), act);
+      expect([way, lines]).toEqual([way, [...(reads[way] ?? ['N|']), 'zzzz']]);
     }
   });
 });
