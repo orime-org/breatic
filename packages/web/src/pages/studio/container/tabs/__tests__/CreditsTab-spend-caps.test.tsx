@@ -42,6 +42,7 @@ const fetchStudioCredits = vi.fn();
 vi.mock('@web/data/api/credits', async (importOriginal) => ({
   ...(await importOriginal<typeof CreditsApi>()),
   fetchStudioCredits: (...args: unknown[]) => fetchStudioCredits(...args),
+  fetchStudioLedger: () => Promise.resolve({ items: [], nextCursor: null }),
   fetchLedgerFilters: () => Promise.resolve({ projects: [], members: [] }),
 }));
 const spendLimits = vi.fn();

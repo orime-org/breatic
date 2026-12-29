@@ -3,7 +3,7 @@
 
 /** A Studio's usage page (inner#1045, acceptance U1–U6, U9 and U10). */
 
-import type { CreditDecimal, StudioUsageView } from '@breatic/shared';
+import type { CreditDecimal, StudioCreditUsageView, StudioStorageView } from '@breatic/shared';
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,8 +16,12 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { UsageTab } from '@web/pages/studio/container/tabs/UsageTab';
 import { ownDirection } from '@web/test-utils/own-direction';
 
-const fetchStudioUsage = vi.fn();
-vi.mock('@web/data/api/usage', () => ({ fetchStudioUsage: (...args: unknown[]) => fetchStudioUsage(...args) }));
+const fetchStorage = vi.fn();
+const fetchCredits = vi.fn();
+vi.mock('@web/data/api/usage', () => ({
+  fetchStudioStorage: (...args: unknown[]) => fetchStorage(...args),
+  fetchStudioCreditUsage: (...args: unknown[]) => fetchCredits(...args),
+}));
 vi.mock('@web/features/usage/UsageChart', () => ({ default: ({ bars, range }: { bars: unknown[]; range: string }) => <div data-testid='usage-chart'>{`${range}:${bars.length}`}</div> }));
 
 const GIB = 1024 ** 3;
@@ -29,20 +33,32 @@ const GIB = 1024 ** 3;
 const amount = (value: number): CreditDecimal => value.toFixed(6) as CreditDecimal;
 
 /**
- * A Studio's usage.
+ * What a Studio stores.
  * @param over - Fields that differ.
  * @returns The view.
  */
-function usage(over: Partial<StudioUsageView> = {}): StudioUsageView {
+function storage(over: Partial<StudioStorageView> = {}): StudioStorageView {
   return {
-    storage: { studioBytes: 20 * GIB, accountBytes: 38 * GIB, limitBytes: 100 * GIB },
-    credits: { consumed: amount(1000), bars: [{ start: '2026-12-27', end: '2026-12-27', consumed: amount(1000) }] },
+    studioBytes: 20 * GIB, accountBytes: 38 * GIB, limitBytes: 100 * GIB,
+    projects: [{ id: 'p1', bytes: 2 * GIB }, { id: 'p2', bytes: 9 * GIB }, { id: 'p3', bytes: 5 * GIB }],
+    unassignedBytes: 3 * 1024 ** 2, ...over,
+  };
+}
+
+/**
+ * What a Studio consumed.
+ * @param over - Fields that differ.
+ * @returns The view.
+ */
+function used(over: Partial<StudioCreditUsageView> = {}): StudioCreditUsageView {
+  return {
+    consumed: amount(1000), bars: [{ start: '2026-12-27', end: '2026-12-27', consumed: amount(1000) }],
     projects: [
-      { id: 'p1', name: 'Spring', slug: 'spring', archived: false, storageBytes: 2 * GIB, consumed: amount(600) },
-      { id: 'p2', name: 'Teaser', slug: 'teaser', archived: true, storageBytes: 9 * GIB, consumed: amount(100) },
-      { id: 'p3', name: 'Brand', slug: 'brand', archived: false, storageBytes: 5 * GIB, consumed: amount(250) },
+      { id: 'p1', name: 'Spring', slug: 'spring', archived: false, consumed: amount(600) },
+      { id: 'p2', name: 'Teaser', slug: 'teaser', archived: true, consumed: amount(100) },
+      { id: 'p3', name: 'Brand', slug: 'brand', archived: false, consumed: amount(250) },
     ],
-    unassigned: { storageBytes: 3 * 1024 ** 2, consumed: amount(50) },
+    unassigned: amount(50),
     members: [
       { userId: 'u1', name: '林夏', avatarUrl: null, former: false, consumed: amount(750) },
       { userId: 'u2', name: '周也', avatarUrl: null, former: true, consumed: amount(250) },
@@ -50,6 +66,9 @@ function usage(over: Partial<StudioUsageView> = {}): StudioUsageView {
     ...over,
   };
 }
+
+/** Nothing consumed, by anyone, anywhere. */
+const NOTHING: Partial<StudioCreditUsageView> = { consumed: amount(0), bars: [], projects: [], members: [], unassigned: amount(0) };
 
 /**
  * Show the page.
@@ -70,35 +89,36 @@ function projectOrder(): (string | null)[] {
 
 beforeEach(() => {
   setLocale('zh-CN');
-  fetchStudioUsage.mockReset().mockResolvedValue(usage());
+  fetchStorage.mockReset().mockResolvedValue(storage());
+  fetchCredits.mockReset().mockResolvedValue(used());
 });
 afterEach(() => setLocale('en'));
 
 describe('storage (U1)', () => {
   it('shows this Studio, the whole account and its limit', async () => {
     show();
-    const card = await screen.findByTestId('usage-storage');
-    expect(card).toHaveTextContent('20 GiB');
+    expect(await screen.findByText('20 GiB')).toBeInTheDocument();
+    const card = screen.getByTestId('usage-storage');
     expect(card).toHaveTextContent('38 GiB / 100 GiB');
     expect(within(card).getByTestId('usage-storage-bar')).toBeInTheDocument();
   });
 
   it('says there is no limit and draws no share of one', async () => {
-    fetchStudioUsage.mockResolvedValue(usage({ storage: { studioBytes: 20 * GIB, accountBytes: 38 * GIB, limitBytes: null } }));
+    fetchStorage.mockResolvedValue(storage({ limitBytes: null }));
     show();
-    const card = await screen.findByTestId('usage-storage');
-    expect(card).toHaveTextContent('38 GiB / 不限');
+    expect(await screen.findByText('38 GiB / 不限')).toBeInTheDocument();
+    const card = screen.getByTestId('usage-storage');
     expect(within(card).queryByTestId('usage-storage-bar')).toBeNull();
   });
 
   it('turns the account total and its bar red once the limit is reached', async () => {
     const { unmount } = show();
-    expect(within(await screen.findByTestId('usage-storage')).getByText('38 GiB / 100 GiB')).not.toHaveClass('text-status-error');
+    expect(await screen.findByText('38 GiB / 100 GiB')).not.toHaveClass('text-status-error');
     unmount();
-    fetchStudioUsage.mockResolvedValue(usage({ storage: { studioBytes: 20 * GIB, accountBytes: 100 * GIB, limitBytes: 100 * GIB } }));
+    fetchStorage.mockResolvedValue(storage({ accountBytes: 100 * GIB }));
     show();
-    const card = await screen.findByTestId('usage-storage');
-    expect(within(card).getByText('100 GiB / 100 GiB')).toHaveClass('text-status-error');
+    expect(await screen.findByText('100 GiB / 100 GiB')).toHaveClass('text-status-error');
+    const card = screen.getByTestId('usage-storage');
     for (const part of within(card).getByTestId('usage-storage-bar').children) expect(part).toHaveClass('bg-status-error');
   });
 });
@@ -107,16 +127,16 @@ describe('credits (U2, U6, U9)', () => {
   it('opens on the last 30 days and draws the bars of the range picked, keeping the old figures until then', async () => {
     show();
     expect(await screen.findByTestId('usage-total')).toHaveTextContent('1,000');
-    expect(fetchStudioUsage).toHaveBeenCalledWith('acme', '30d');
+    expect(fetchCredits).toHaveBeenCalledWith('acme', '30d');
     expect(await screen.findByTestId('usage-chart')).toHaveTextContent('30d:1');
-    let answer: (value: StudioUsageView) => void = () => {};
-    fetchStudioUsage.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    let answer: (value: StudioCreditUsageView) => void = () => {};
+    fetchCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     await userEvent.click(screen.getByRole('tab', { name: '全部' }));
-    expect(fetchStudioUsage).toHaveBeenLastCalledWith('acme', 'all');
+    expect(fetchCredits).toHaveBeenLastCalledWith('acme', 'all');
     expect(screen.getByTestId('usage-total')).toHaveTextContent('1,000');
     // Until the new figures arrive, the old bars keep the labels they were drawn with.
     expect(screen.getByTestId('usage-chart')).toHaveTextContent('30d:1');
-    act(() => answer(usage({ credits: { consumed: amount(4000), bars: [] }, members: [], projects: [] })));
+    act(() => answer(used({ consumed: amount(4000), bars: [], members: [], projects: [] })));
     await waitFor(() => expect(screen.getByTestId('usage-total')).toHaveTextContent('4,000'));
     expect(screen.getByTestId('usage-chart')).toHaveTextContent('all:0');
   });
@@ -181,7 +201,7 @@ describe('by member (U5)', () => {
 });
 
 it('orders Projects that used the same by name, in the interface language', async () => {
-  fetchStudioUsage.mockResolvedValue(usage({ projects: ['张伟', '李娜', '阿明'].map((name) => ({ id: name, name, slug: 'x', archived: false, storageBytes: 0, consumed: amount(0) })) }));
+  fetchCredits.mockResolvedValue(used({ projects: ['张伟', '李娜', '阿明'].map((name) => ({ id: name, name, slug: 'x', archived: false, consumed: amount(0) })) }));
   show();
   const table = await screen.findByTestId('usage-projects');
   expect(within(table).getAllByRole('link').map((link) => link.textContent)).toEqual(['阿明', '李娜', '张伟']);
@@ -189,7 +209,8 @@ it('orders Projects that used the same by name, in the interface language', asyn
 
 describe('nothing used, nothing read (U10)', () => {
   it('says nothing was used in the period, and nothing at all by a Studio without Projects', async () => {
-    fetchStudioUsage.mockResolvedValue(usage({ credits: { consumed: amount(0), bars: [] }, projects: [], members: [], unassigned: { storageBytes: 0, consumed: amount(0) } }));
+    fetchStorage.mockResolvedValue(storage({ projects: [], unassignedBytes: 0 }));
+    fetchCredits.mockResolvedValue(used(NOTHING));
     show();
     expect(await screen.findByText('这段时间没有消耗积分。')).toBeInTheDocument();
     expect(screen.getByText('这个工作室还没有用量。')).toBeInTheDocument();
@@ -199,7 +220,7 @@ describe('nothing used, nothing read (U10)', () => {
   });
 
   it('says a failed read failed, and reads again on the button', async () => {
-    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    fetchCredits.mockRejectedValueOnce(new Error('down'));
     show();
     const failed = await screen.findByRole('alert');
     expect(failed).toHaveTextContent('用量没能加载。');
@@ -207,22 +228,61 @@ describe('nothing used, nothing read (U10)', () => {
     expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
   });
 
-  it('keeps the newest storage when an earlier range is picked again, read or not', async () => {
+  it('says the storage could not be read beside the credits, and reads it alone on the button', async () => {
+    fetchStorage.mockRejectedValueOnce(new Error('down'));
+    show();
+    const failed = await screen.findByRole('alert');
+    expect(within(screen.getByTestId('usage-storage')).getByRole('alert')).toBe(failed);
+    expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByText('20 GiB')).toBeInTheDocument();
+    expect(screen.getByTestId('usage-projects')).toBeInTheDocument();
+    expect(fetchCredits).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the credits alone for another range: the storage stays as it was read', async () => {
     show();
     await screen.findByText('20 GiB');
-    fetchStudioUsage.mockResolvedValueOnce(usage({ storage: { studioBytes: 30 * GIB, accountBytes: 48 * GIB, limitBytes: 100 * GIB } }));
-    await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
-    await screen.findByText('30 GiB');
-    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    for (const name of ['最近 90 天', '全部', '最近 30 天']) await userEvent.click(screen.getByRole('tab', { name }));
+    await waitFor(() => expect(fetchCredits).toHaveBeenCalledTimes(4));
+    expect(fetchStorage).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('20 GiB')).toBeInTheDocument();
+  });
+
+  it('shows what a range last read while it is read again, and says so when it could not be', async () => {
+    show();
+    await screen.findByTestId('usage-total');
+    fetchCredits.mockResolvedValueOnce(used({ consumed: amount(4000) }));
+    await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+    await waitFor(() => expect(screen.getByTestId('usage-total')).toHaveTextContent('4,000'));
+    let fail: (error: Error) => void = () => {};
+    fetchCredits.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
     await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));
+    expect(screen.getByTestId('usage-total')).toHaveTextContent('1,000');
+    act(() => fail(new Error('down')));
     expect(await screen.findByRole('alert')).toHaveTextContent('用量没能加载。');
-    expect(screen.getByText('30 GiB')).toBeInTheDocument();
+    expect(screen.queryByTestId('usage-total')).toBeNull();
+  });
+
+  it('claims nothing about a range that is still on its way after an empty one', async () => {
+    fetchStorage.mockResolvedValue(storage({ projects: [], unassignedBytes: 0 }));
+    fetchCredits.mockResolvedValueOnce(used(NOTHING));
+    show();
+    await screen.findByText('这段时间没有消耗积分。');
+    await screen.findByText('这个工作室还没有用量。');
+    let answer: (value: StudioCreditUsageView) => void = () => {};
+    fetchCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+    expect(screen.queryByText('这段时间没有消耗积分。')).toBeNull();
+    expect(screen.queryByText('这个工作室还没有用量。')).toBeNull();
+    act(() => answer(used()));
+    expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
   });
 
   it('keeps what it read and the switch when another range cannot be read', async () => {
     show();
     await screen.findByTestId('usage-total');
-    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    fetchCredits.mockRejectedValueOnce(new Error('down'));
     await userEvent.click(screen.getByRole('tab', { name: '全部' }));
     const failed = await screen.findByRole('alert');
     expect(screen.queryByTestId('usage-total')).toBeNull();
@@ -231,7 +291,7 @@ describe('nothing used, nothing read (U10)', () => {
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByText('积分为全部，存储为当前占用')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    fetchStudioUsage.mockRejectedValueOnce(new Error('down'));
+    fetchCredits.mockRejectedValueOnce(new Error('down'));
     await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('tab', { name: '最近 30 天' }));

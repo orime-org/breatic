@@ -482,10 +482,11 @@ export const studioLedgerViewSchema = z.object({
   charged: creditDecimalSchema, consumed: creditDecimalSchema, owed: creditDecimalSchema, createdAt: z.string(),
 });
 export const projectCreditsViewSchema = z.object({ spendable: creditDecimalSchema, held: amount, available: creditDecimalSchema });
+export const studioLedgerPageSchema = z.object({ items: z.array(studioLedgerViewSchema), nextCursor: nullableText });
 export const studioCreditsViewSchema = z.object({
   charging: z.boolean().optional(), consumedLast30Days: amount.optional(),
   spendable: creditDecimalSchema.optional(), debt: amount.optional(), held: amount.optional(), available: creditDecimalSchema.optional(),
-  lots: z.array(studioLotViewSchema).optional(), ledger: z.object({ items: z.array(studioLedgerViewSchema), nextCursor: nullableText }),
+  lots: z.array(studioLotViewSchema).optional(), ledger: studioLedgerPageSchema,
 });
 export const studioCreditSummarySchema = z.object({
   studioId: id, studioName: z.string(), studioSlug: z.string(), deleted: z.boolean(), spendable: amount, debt: amount.nullable(), spent: amount, lotCount: z.number().int().nonnegative(),

@@ -25,7 +25,7 @@ import { frontendOriginFor, validate, logger, NotFoundError, ValidationError } f
 import { z } from "zod";
 import { getActiveLocale, SPEND_LIMIT_MAX_CREDITS, t } from "@breatic/shared";
 import { createTeamStudioSchema, emailSchema, updateStudioSchema } from "@breatic/shared";
-import { projectListQuerySchema, studioCreditsQuerySchema, usageQuerySchema } from "@server/routes/schemas.js";
+import { projectListQuerySchema, studioCreditsQuerySchema, studioLedgerQuerySchema, usageQuerySchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import { requireStudioRole } from "@server/middleware/studio-role.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
@@ -542,17 +542,22 @@ studio.get(
     const slug = c.req.param("slug");
     const target = await studioService.getStudioBySlug(slug);
     if (!target) throw new NotFoundError(t("server.error.not_found"));
-    const { limit, cursor, project_id: projectId, actor_id: actorUserId, time_zone: timeZone } = c.req.valid("query");
-    const data = await creditViewService.getStudioCredits(
-      target.id,
-      limit,
-      cursor,
-      { projectId, actorUserId },
-      timeZone,
-    );
-    return c.json({ data });
+    const { limit, cursor, time_zone: timeZone } = c.req.valid("query");
+    return c.json({ data: await creditViewService.getStudioCredits(target.id, limit, cursor, timeZone) });
   },
 );
+
+/**
+ * `GET /api/v1/studio/:slug/credits/ledger` — one page of its ledger, for one
+ * Project, one person or both when asked.
+ * @returns `200` with `{ data: { items: StudioLedgerView[], nextCursor } }`; `403` and `401` as the credits themselves
+ */
+studio.get("/:slug/credits/ledger", requireStudioRole("admin"), validate("query", studioLedgerQuerySchema), async (c) => {
+  const target = await studioService.getStudioBySlug(c.req.param("slug"));
+  if (!target) throw new NotFoundError(t("server.error.not_found"));
+  const { limit, cursor, project_id: projectId, actor_id: actorUserId } = c.req.valid("query");
+  return c.json({ data: await creditViewService.getStudioLedger(target.id, limit, cursor, { projectId, actorUserId }) });
+});
 
 /**
  * `GET /api/v1/studio/:slug/credits/filters` — the Projects and people its ledger can be narrowed to.
@@ -565,16 +570,28 @@ studio.get("/:slug/credits/filters", requireStudioRole("admin"), async (c) => {
 });
 
 /**
- * `GET /api/v1/studio/:slug/usage` — what this studio stored and consumed, in
- * all, per Project and per person. The admin's alone, like its credits.
- * @returns `200` with `{ data: StudioUsageView }`; `403` for anyone who is not
- *   this studio's admin, `401` when signed out, `422` for a range not offered
+ * `GET /api/v1/studio/:slug/usage/storage` — what this studio stores, in all
+ * and per Project. The admin's alone, like its credits.
+ * @returns `200` with `{ data: StudioStorageView }`; `403` for anyone who is
+ *   not this studio's admin, `401` when signed out
  */
-studio.get("/:slug/usage", requireStudioRole("admin"), validate("query", usageQuerySchema), async (c) => {
+studio.get("/:slug/usage/storage", requireStudioRole("admin"), async (c) => {
+  const target = await studioService.getStudioBySlug(c.req.param("slug"));
+  if (!target) throw new NotFoundError(t("server.error.not_found"));
+  return c.json({ data: await usageService.getStudioStorage(target.id) });
+});
+
+/**
+ * `GET /api/v1/studio/:slug/usage/credits` — what this studio consumed over a
+ * range, in all, per Project and per person.
+ * @returns `200` with `{ data: StudioCreditUsageView }`; `403` and `401` as its
+ *   storage, `422` for a range not offered
+ */
+studio.get("/:slug/usage/credits", requireStudioRole("admin"), validate("query", usageQuerySchema), async (c) => {
   const target = await studioService.getStudioBySlug(c.req.param("slug"));
   if (!target) throw new NotFoundError(t("server.error.not_found"));
   const { range, time_zone: timeZone } = c.req.valid("query");
-  return c.json({ data: await usageService.getStudioUsage(target.id, range, timeZone) });
+  return c.json({ data: await usageService.getStudioCreditUsage(target.id, range, timeZone) });
 });
 
 export { studios as studiosRoute, studio as studioRoute };

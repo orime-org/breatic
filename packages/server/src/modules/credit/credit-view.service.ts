@@ -278,6 +278,24 @@ function toStudioLedgerView(
 }
 
 /**
+ * One page of a studio's ledger, for its admin.
+ * @param studioId - The studio being viewed.
+ * @param rawLimit - The client's `?limit`, if any.
+ * @param rawCursor - The client's `?cursor`, if any; one that decodes to nothing reads the first page.
+ * @param filter - Only one project's lines, one person's, or both.
+ * @returns The page.
+ */
+export async function getStudioLedger(
+  studioId: string,
+  rawLimit?: string,
+  rawCursor?: string,
+  filter: creditLotRepo.StudioLedgerFilter = {},
+): Promise<CreditPage<StudioLedgerView>> {
+  const size = pageSize(rawLimit);
+  return toStudioLedgerPage(await creditLotRepo.listLedgerByStudio(studioId, size + 1, readLedgerCursor(rawCursor), { filter }), size);
+}
+
+/**
  * One studio's credits, as its admin sees them.
  *
  * The pool is the studio's and so is the ledger: the admin manages this
@@ -300,7 +318,6 @@ function toStudioLedgerView(
  * @param studioId - The studio being viewed.
  * @param rawLimit - The client's `?limit`, if any.
  * @param rawCursor - The client's `?cursor`, if any.
- * @param filter - Only one project's ledger lines, one person's, or both.
  * @param timeZone - The user's zone, which decides the last 30 days.
  * @returns The studio's credit view.
  */
@@ -308,25 +325,15 @@ export async function getStudioCredits(
   studioId: string,
   rawLimit?: string,
   rawCursor?: string,
-  filter: creditLotRepo.StudioLedgerFilter = {},
   timeZone?: string,
 ): Promise<StudioCreditsView> {
   const size = pageSize(rawLimit);
-  const cursor = readLedgerCursor(rawCursor);
 
-  if (cursor) {
-    const rows = await creditLotRepo.listLedgerByStudio(
-      studioId,
-      size + 1,
-      cursor,
-      { filter },
-    );
-    return { ledger: await toStudioLedgerPage(rows, size) };
-  }
+  if (readLedgerCursor(rawCursor)) return { ledger: await getStudioLedger(studioId, rawLimit, rawCursor) };
 
   // One after the other: inside this transaction the balance's own is a savepoint on the same connection.
   const { snapshot, consumed } = await db.transaction(async () => ({
-    snapshot: await creditLotService.readStudioCredits(studioId, size + 1, filter),
+    snapshot: await creditLotService.readStudioCredits(studioId, size + 1),
     consumed: await consumedLast30Days(studioId, timeZone),
   }), { isolationLevel: "repeatable read" });
   const details = await creditSourceRepo.readReceiptDetails(snapshot.lots);

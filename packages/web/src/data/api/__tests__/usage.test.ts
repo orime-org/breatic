@@ -4,29 +4,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiGet } from '@web/data/api/request';
-import { fetchProjectUsage, fetchStudioUsage } from '@web/data/api/usage';
+import { fetchProjectCreditUsage, fetchProjectStorage, fetchStudioCreditUsage, fetchStudioStorage } from '@web/data/api/usage';
 
 vi.mock('@web/data/api/request', () => ({ apiGet: vi.fn() }));
 
-const credits = { consumed: '1.000000', bars: [] };
 /** The zone this browser is set to, which the server cuts the days by. */
 const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const CONSUMED = { consumed: '1.000000', bars: [], members: [] };
 
 beforeEach(() => { vi.mocked(apiGet).mockReset(); });
 
 // inner#1045: the server turns away a read that does not name the format of its amounts.
 describe('the usage reads', () => {
-  it('asks for a studio by its slug, with the range, the zone and the amount format', async () => {
-    const view = { storage: { studioBytes: 0, accountBytes: 0, limitBytes: null }, credits, projects: [], unassigned: { storageBytes: 0, consumed: '0.000000' }, members: [] };
+  it.each([
+    ['a studio', () => fetchStudioCreditUsage('a/b', '90d'), '/studio/a%2Fb/usage/credits', '90d', { ...CONSUMED, projects: [], unassigned: '0.000000' }],
+    ['a project', () => fetchProjectCreditUsage('p/1', 'all'), '/projects/p%2F1/usage/credits', 'all', CONSUMED],
+  ] as const)('asks what %s consumed with the range, the zone and the amount format', async (_name, read, path, range, view) => {
     vi.mocked(apiGet).mockResolvedValue(view);
-    await expect(fetchStudioUsage('a/b', '90d')).resolves.toEqual(view);
-    expect(apiGet).toHaveBeenCalledWith('/studio/a%2Fb/usage', { params: { amountFormat: 'decimal-v1', range: '90d', time_zone } });
+    await expect(read()).resolves.toEqual(view);
+    expect(apiGet).toHaveBeenCalledWith(path, { params: { amountFormat: 'decimal-v1', range, time_zone } });
   });
 
-  it('asks for a project the same way', async () => {
-    const view = { storageBytes: 0, credits, members: [] };
+  it.each([
+    ['a studio', () => fetchStudioStorage('a/b'), '/studio/a%2Fb/usage/storage', { studioBytes: 0, accountBytes: 0, limitBytes: null, projects: [], unassignedBytes: 0 }],
+    ['a project', () => fetchProjectStorage('p/1'), '/projects/p%2F1/usage/storage', { bytes: 7 }],
+  ] as const)('asks what %s stores', async (_name, read, path, view) => {
     vi.mocked(apiGet).mockResolvedValue(view);
-    await expect(fetchProjectUsage('p/1', 'all')).resolves.toEqual(view);
-    expect(apiGet).toHaveBeenCalledWith('/projects/p%2F1/usage', { params: { amountFormat: 'decimal-v1', range: 'all', time_zone } });
+    await expect(read()).resolves.toEqual(view);
+    expect(apiGet).toHaveBeenCalledWith(path);
   });
 });

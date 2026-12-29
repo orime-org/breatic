@@ -4,15 +4,17 @@
 /**
  * What a Studio and a Project used (inner#1045): files stored and credits
  * consumed. Consumption is read off the ledger, so a deployment that charges
- * nothing reports it too. Each answer is read in one snapshot, so its parts
- * add up to its totals.
+ * nothing reports it too. The two are read apart: storage is as of now, and
+ * what was consumed is over a range. Each answer is read in one snapshot, so
+ * its parts add up to its totals.
  */
 
 import { assetRepo, db, getStudioStorageQuota } from "@breatic/core";
 import { accountStorageUsage, creditLotRepo, projectRepo, spendLimitRepo, studioRepo } from "@breatic/domain";
 import {
   parseCreditDecimal, serializeCreditMicro,
-  type CreditDecimal, type LedgerFiltersView, type ProjectUsageView, type StudioUsageView, type UsageMember, type UsageRange,
+  type CreditDecimal, type LedgerFiltersView, type ProjectCreditUsageView, type ProjectStorageView, type StudioCreditUsageView,
+  type StudioStorageView, type UsageMember, type UsageRange,
 } from "@breatic/shared";
 import { barsOf, windowOf } from "@server/modules/usage/usage-window.js";
 
@@ -35,7 +37,7 @@ function totalOf(parts: Parts): CreditDecimal {
  * @param window - The span it covers.
  * @returns The total and the bars.
  */
-async function creditsOf(scope: Parameters<typeof creditLotRepo.sumConsumed>[0], range: UsageRange, window: ReturnType<typeof windowOf>): Promise<StudioUsageView["credits"]> {
+async function creditsOf(scope: Parameters<typeof creditLotRepo.sumConsumed>[0], range: UsageRange, window: ReturnType<typeof windowOf>): Promise<Pick<ProjectCreditUsageView, "consumed" | "bars">> {
   const parts = await creditLotRepo.sumConsumed(scope, window, range === "all" ? "month" : "day");
   return { consumed: totalOf(parts), bars: barsOf(range, window, parts) };
 }
@@ -70,21 +72,40 @@ async function membersOf(studioId: string, byActor: Parts): Promise<UsageMember[
 }
 
 /**
- * What a Studio used.
+ * What a Studio stores, beside the whole account's storage and its limit.
  * @param studioId - The Studio.
- * @param range - The span its credits are read over; storage is as of now.
+ * @returns The view.
+ */
+export async function getStudioStorage(studioId: string): Promise<StudioStorageView> {
+  return db.transaction(async () => {
+    const [quota, studioBytes, byProject, unassignedBytes] = await Promise.all([
+      getStudioStorageQuota(studioId),
+      assetRepo.usageByStudio(studioId),
+      assetRepo.usageByProject({ studioId }),
+      assetRepo.usageOutsideProjects(studioId),
+    ]);
+    return {
+      studioBytes,
+      accountBytes: await accountStorageUsage(quota.adminUserId),
+      limitBytes: quota.storageBytes,
+      projects: [...byProject].map(([id, bytes]) => ({ id, bytes })),
+      unassignedBytes,
+    };
+  }, { isolationLevel: "repeatable read" });
+}
+
+/**
+ * What a Studio consumed.
+ * @param studioId - The Studio.
+ * @param range - The span it is read over.
  * @param timeZone - The user's zone, if the browser said.
  * @returns The view.
  */
-export async function getStudioUsage(studioId: string, range: UsageRange, timeZone?: string): Promise<StudioUsageView> {
+export async function getStudioCreditUsage(studioId: string, range: UsageRange, timeZone?: string): Promise<StudioCreditUsageView> {
   const window = windowOf(range, timeZone);
   const scope = { studioId };
   return db.transaction(async () => {
-    const [quota, studioBytes, byProjectBytes, unassignedBytes, projects, credits, byProject, byActor] = await Promise.all([
-      getStudioStorageQuota(studioId),
-      assetRepo.usageByStudio(studioId),
-      assetRepo.usageByProject(scope),
-      assetRepo.usageOutsideProjects(studioId),
+    const [projects, credits, byProject, byActor] = await Promise.all([
       projectRepo.listNamesInStudio(studioId),
       creditsOf(scope, range, window),
       creditLotRepo.sumConsumed(scope, window, "project"),
@@ -92,40 +113,38 @@ export async function getStudioUsage(studioId: string, range: UsageRange, timeZo
     ]);
     const consumed = new Map(byProject.map((part) => [part.key, totalOf([part])]));
     return {
-      storage: { studioBytes, accountBytes: await accountStorageUsage(quota.adminUserId), limitBytes: quota.storageBytes },
-      credits,
-      projects: projects.map((project) => ({
-        ...project, storageBytes: byProjectBytes.get(project.id) ?? 0, consumed: consumed.get(project.id) ?? totalOf([]),
-      })),
-      unassigned: { storageBytes: unassignedBytes, consumed: consumed.get(null) ?? totalOf([]) },
+      ...credits,
+      projects: projects.map((project) => ({ ...project, consumed: consumed.get(project.id) ?? totalOf([]) })),
+      unassigned: consumed.get(null) ?? totalOf([]),
       members: await membersOf(studioId, byActor),
     };
   }, { isolationLevel: "repeatable read" });
 }
 
 /**
- * What a Project used.
+ * What a Project stores.
+ * @param projectId - The Project.
+ * @returns The view.
+ */
+export async function getProjectStorage(projectId: string): Promise<ProjectStorageView> {
+  return { bytes: (await assetRepo.usageByProject({ projectId })).get(projectId) ?? 0 };
+}
+
+/**
+ * What a Project consumed.
  * @param project - The Project.
  * @param project.id - Its id.
  * @param project.studioId - Its Studio's id.
- * @param range - The span its credits are read over; storage is as of now.
+ * @param range - The span it is read over.
  * @param timeZone - The user's zone, if the browser said.
  * @returns The view.
  */
-export async function getProjectUsage(project: { id: string; studioId: string }, range: UsageRange, timeZone?: string): Promise<ProjectUsageView> {
+export async function getProjectCreditUsage(project: { id: string; studioId: string }, range: UsageRange, timeZone?: string): Promise<ProjectCreditUsageView> {
   const window = windowOf(range, timeZone);
   const scope = { projectId: project.id };
   return db.transaction(async () => {
-    const [bytes, credits, byActor] = await Promise.all([
-      assetRepo.usageByProject(scope),
-      creditsOf(scope, range, window),
-      creditLotRepo.sumConsumed(scope, window, "actor"),
-    ]);
-    return {
-      storageBytes: bytes.get(project.id) ?? 0,
-      credits,
-      members: await membersOf(project.studioId, byActor),
-    };
+    const [credits, byActor] = await Promise.all([creditsOf(scope, range, window), creditLotRepo.sumConsumed(scope, window, "actor")]);
+    return { ...credits, members: await membersOf(project.studioId, byActor) };
   }, { isolationLevel: "repeatable read" });
 }
 

@@ -3,7 +3,7 @@
 
 /** A Studio's credits page (inner#1680, acceptance C1–C6 and C8; the spend limits have a file of their own). */
 
-import type { CreditDecimal, LedgerFiltersView, StudioCreditsView, StudioLedgerView, StudioLotView } from '@breatic/shared';
+import type { CreditDecimal, CreditPage, LedgerFiltersView, StudioCreditsView, StudioLedgerView, StudioLotView } from '@breatic/shared';
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,13 +13,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { ownDirection } from '@web/test-utils/own-direction';
 
 const fetchStudioCredits = vi.fn();
+const fetchStudioLedger = vi.fn();
 const fetchLedgerFilters = vi.fn();
 vi.mock('@web/data/api/credits', () => ({
   fetchStudioCredits: (...args: unknown[]) => fetchStudioCredits(...args),
+  fetchStudioLedger: (...args: unknown[]) => fetchStudioLedger(...args),
   fetchLedgerFilters: (...args: unknown[]) => fetchLedgerFilters(...args),
 }));
 vi.mock('@web/pages/studio/container/tabs/SpendCapsSection', () => ({ SpendCapsSection: () => <div data-testid='spend-caps' /> }));
@@ -63,15 +66,18 @@ function line(over: Partial<StudioLedgerView> = {}): StudioLedgerView {
   };
 }
 
+/** A page of the ledger. */
+type LedgerPage = CreditPage<StudioLedgerView>;
+
 /**
- * The page's first answer.
+ * What the studio has.
  * @param over - Fields that differ.
  * @returns The answer.
  */
 function credits(over: Partial<StudioCreditsView> = {}): StudioCreditsView {
   return {
     charging: true, consumedLast30Days: amount(5013.4), spendable: amount(3120), debt: amount(0), held: amount(0), available: amount(3120),
-    lots: [lot()], ledger: { items: [line()], nextCursor: null }, ...over,
+    lots: [lot()], ledger: { items: [], nextCursor: null }, ...over,
   };
 }
 
@@ -91,21 +97,22 @@ function Address(): React.JSX.Element {
 
 /**
  * Show the page.
- * @returns The render result.
+ * @returns The render result and the query client it reads through.
  */
-function show(): ReturnType<typeof render> {
+function show(): ReturnType<typeof render> & { client: QueryClient } {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return Object.assign(render(
     <QueryClientProvider client={client}><TooltipProvider><MemoryRouter initialEntries={['/studio/acme/credits']}>
       <CreditsTab slug='acme' scroller={null} /><Address />
     </MemoryRouter></TooltipProvider></QueryClientProvider>,
-  );
+  ), { client });
 }
 
 beforeEach(() => {
   setLocale('zh-CN');
   watched = null;
   fetchStudioCredits.mockReset().mockResolvedValue(credits());
+  fetchStudioLedger.mockReset().mockResolvedValue({ items: [line()], nextCursor: null });
   fetchLedgerFilters.mockReset().mockResolvedValue(FILTERS);
 });
 afterEach(() => setLocale('en'));
@@ -225,16 +232,16 @@ describe('the ledger (C3)', () => {
 
   it('splits one UTC day into the two days it was for the user', async () => {
     process.env['TZ'] = 'Asia/Shanghai';
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ id: 'a', createdAt: '2025-08-20T16:30:00.000Z' }), line({ id: 'b', createdAt: '2025-08-20T15:30:00.000Z' })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ id: 'a', createdAt: '2025-08-20T16:30:00.000Z' }), line({ id: 'b', createdAt: '2025-08-20T15:30:00.000Z' })], nextCursor: null });
     show();
     await screen.findByTestId('studio-ledger-a');
     expect(screen.getAllByTestId('studio-ledger-day').map((day) => day.textContent)).toEqual(['2025年8月21日周四', '2025年8月20日周三']);
   });
 
   it('groups lines under the user\'s own days, each with who, where, what and how much', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [
+    fetchStudioLedger.mockResolvedValue({ items: [
       line({ id: 'a', createdAt: '2026-08-21T12:30:00.000Z' }), line({ id: 'b', createdAt: '2026-08-21T12:00:00.000Z', activity: 'agent_chat', modelName: 'DeepSeek V4.1 Flash' }), line({ id: 'c', createdAt: '2026-08-19T12:00:00.000Z' }),
-    ], nextCursor: null } }));
+    ], nextCursor: null });
     show();
     const row = await screen.findByTestId('studio-ledger-a');
     expect(screen.getAllByTestId('studio-ledger-day')).toHaveLength(2);
@@ -249,7 +256,7 @@ describe('the ledger (C3)', () => {
   });
 
   it('never shows a model id', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ model: 'nano-banana', modelName: null }), line({ id: 'e2', activity: null, modelName: null, model: 'kling-v2.1' })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ model: 'nano-banana', modelName: null }), line({ id: 'e2', activity: null, modelName: null, model: 'kling-v2.1' })], nextCursor: null });
     show();
     await screen.findByTestId('studio-ledger-e1');
     expect(document.body.textContent).not.toMatch(/nano-banana|kling/);
@@ -257,7 +264,7 @@ describe('the ledger (C3)', () => {
   });
 
   it('names the model alone when what was done is not known', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ activity: null })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ activity: null })], nextCursor: null });
     show();
     const row = await screen.findByTestId('studio-ledger-e1');
     expect(row).toHaveTextContent('Seedance 3.0');
@@ -265,7 +272,7 @@ describe('the ledger (C3)', () => {
   });
 
   it('shows what was used and, below it, what of it became debt', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ debt: amount(70.05), ledger: { items: [line({ charged: amount(-4), consumed: amount(-42.5), owed: amount(-38.5) })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ charged: amount(-4), consumed: amount(-42.5), owed: amount(-38.5) })], nextCursor: null });
     show();
     const row = await screen.findByTestId('studio-ledger-e1');
     expect([...row.querySelectorAll('td')].at(-1)).toHaveTextContent('42.50');
@@ -273,13 +280,13 @@ describe('the ledger (C3)', () => {
   });
 
   it('says a run nobody was charged for was not charged', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ charged: amount(0) })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ charged: amount(0) })], nextCursor: null });
     show();
     expect(within(await screen.findByTestId('studio-ledger-e1')).getByTestId('studio-ledger-note')).toHaveTextContent('未扣费');
   });
 
   it('writes a repayment as what it was, not as consumption', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [line({ kind: 'debt_repayment', activity: null, modelName: null, model: null, projectId: null, projectName: null, charged: amount(-70.05), consumed: amount(-70.05) })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ kind: 'debt_repayment', activity: null, modelName: null, model: null, projectId: null, projectName: null, charged: amount(-70.05), consumed: amount(-70.05) })], nextCursor: null });
     show();
     const row = await screen.findByTestId('studio-ledger-e1');
     expect(row).toHaveTextContent('指定积分，抵扣欠账');
@@ -297,29 +304,29 @@ describe('the ledger\'s pages (C4)', () => {
   });
 
   it('reads the next page from the cursor once, and says when there is no more', async () => {
-    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line()], nextCursor: 'next' } }));
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line()], nextCursor: 'next' });
     show();
     await screen.findByTestId('studio-ledger-e1');
     expect(screen.queryByTestId('studio-ledger-end')).toBeNull();
-    fetchStudioCredits.mockResolvedValueOnce({ ledger: { items: [line({ id: 'e2' })], nextCursor: null } });
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line({ id: 'e2' })], nextCursor: null });
     act(() => watched!.onReachEnd());
     expect(await screen.findByTestId('studio-ledger-e2')).toBeInTheDocument();
     expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
-    expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { cursor: 'next' });
+    expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme', { cursor: 'next' });
     expect(screen.getByTestId('studio-ledger-end')).toBeInTheDocument();
     expect(watched!.enabled).toBe(false);
   });
 
   it('keeps what it read when a page fails, and reads that page again on the button', async () => {
-    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line()], nextCursor: 'next' } }));
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line()], nextCursor: 'next' });
     show();
     await screen.findByTestId('studio-ledger-e1');
-    fetchStudioCredits.mockRejectedValueOnce(new Error('down'));
+    fetchStudioLedger.mockRejectedValueOnce(new Error('down'));
     act(() => watched!.onReachEnd());
     const failed = await screen.findByTestId('studio-ledger-page-error');
     expect(watched!.failed).toBe(true);
     expect(screen.getByTestId('studio-spendable')).toBeInTheDocument();
-    fetchStudioCredits.mockResolvedValueOnce({ ledger: { items: [line({ id: 'e2' })], nextCursor: null } });
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line({ id: 'e2' })], nextCursor: null });
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('studio-ledger-e2')).toBeInTheDocument();
   });
@@ -339,17 +346,17 @@ describe('narrowing the ledger (C5)', () => {
   it('narrows by a project and by a member at once, keeping the old lines until the new ones arrive', async () => {
     show();
     await screen.findByTestId('studio-ledger-e1');
-    let answer: (value: StudioCreditsView) => void = () => {};
-    fetchStudioCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    let answer: (value: LedgerPage) => void = () => {};
+    fetchStudioLedger.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     await pick('项目', '旧片');
-    expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { projectId: 'p2' });
+    expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme', { projectId: 'p2' });
     expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
-    act(() => answer(credits({ ledger: { items: [line({ id: 'e9' })], nextCursor: null } })));
+    act(() => answer({ items: [line({ id: 'e9' })], nextCursor: null }));
     expect(await screen.findByTestId('studio-ledger-e9')).toBeInTheDocument();
     await pick('成员', '周也');
-    await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { projectId: 'p2', actorId: 'u-old' }));
+    await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme', { projectId: 'p2', actorId: 'u-old' }));
     await pick('项目', '全部项目');
-    await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme', { actorId: 'u-old' }));
+    await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme', { actorId: 'u-old' }));
   });
 
   it('lists projects and members by name as the interface language orders them', async () => {
@@ -378,51 +385,83 @@ describe('narrowing the ledger (C5)', () => {
   it('keeps the page and the filters when a selection cannot be read, and reads it again on the button', async () => {
     show();
     await screen.findByTestId('studio-ledger-e1');
-    fetchStudioCredits.mockRejectedValueOnce(new Error('down'));
+    fetchStudioLedger.mockRejectedValueOnce(new Error('down'));
     await pick('项目', '旧片');
     const failed = await screen.findByRole('alert');
     expect(failed).toHaveTextContent('消耗记录没能加载。');
     for (const id of ['studio-spendable', 'studio-packs', 'spend-caps']) expect(screen.getByTestId(id), id).toBeInTheDocument();
     expect(screen.queryByTestId('studio-ledger-e1')).toBeNull();
     expect(screen.getByRole('combobox', { name: '项目' })).toHaveTextContent('旧片');
-    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line({ id: 'e9' })], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line({ id: 'e9' })], nextCursor: null });
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('studio-ledger-e9')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('does not say there is no more while the old lines wait for a selection\'s own', async () => {
-    fetchStudioCredits.mockResolvedValueOnce(credits({ ledger: { items: [line()], nextCursor: 'next' } }));
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line()], nextCursor: 'next' });
     show();
     await screen.findByTestId('studio-ledger-e1');
-    let answer: (value: StudioCreditsView) => void = () => {};
-    fetchStudioCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    let answer: (value: LedgerPage) => void = () => {};
+    fetchStudioLedger.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     await pick('项目', '旧片');
     expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
     expect(screen.queryByTestId('studio-ledger-end')).toBeNull();
-    act(() => answer(credits({ ledger: { items: [line({ id: 'e9' })], nextCursor: null } })));
+    act(() => answer({ items: [line({ id: 'e9' })], nextCursor: null }));
     expect(await screen.findByTestId('studio-ledger-end')).toBeInTheDocument();
   });
 
-  it('keeps the newest balance when an earlier selection is picked again, read or not', async () => {
-    fetchStudioCredits.mockResolvedValueOnce(credits({ spendable: amount(0), available: amount(0), lots: [] }));
+  it('reads the ledger alone for a selection: the balance and the packs stay as they were read', async () => {
+    fetchStudioLedger.mockImplementation((_slug: string, { cursor }: { cursor?: string }) =>
+      Promise.resolve(cursor === undefined ? { items: [line()], nextCursor: 'next' } : { items: [line({ id: 'e2' })], nextCursor: null }));
     show();
-    expect(await screen.findByTestId('studio-credits-notice')).toBeInTheDocument();
-    fetchStudioCredits.mockResolvedValueOnce(credits({ spendable: amount(100), available: amount(100) }));
+    await screen.findByTestId('studio-ledger-e1');
+    let nextPage: (value: LedgerPage) => void = () => {};
+    fetchStudioLedger.mockImplementationOnce(() => new Promise((resolve) => { nextPage = resolve; }));
+    act(() => watched!.onReachEnd());
     await pick('项目', '旧片');
-    await waitFor(() => expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100'));
-    let fail: (error: Error) => void = () => {};
-    fetchStudioCredits.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    act(() => nextPage({ items: [line({ id: 'e2' })], nextCursor: null }));
     await pick('项目', '全部项目');
-    expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100');
-    expect(screen.queryByTestId('studio-credits-notice')).toBeNull();
+    expect(await screen.findByTestId('studio-ledger-e1')).toBeInTheDocument();
+    expect(fetchStudioCredits).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('studio-spendable')).toHaveTextContent('3,120');
+  });
+
+  it('shows what a selection last read while it is read again, and says so when it could not be', async () => {
+    show();
+    await screen.findByTestId('studio-ledger-e1');
+    fetchStudioLedger.mockResolvedValueOnce({ items: [line({ id: 'e9' })], nextCursor: null });
+    await pick('项目', '旧片');
+    await screen.findByTestId('studio-ledger-e9');
+    let fail: (error: Error) => void = () => {};
+    fetchStudioLedger.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await pick('项目', '全部项目');
+    expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
     act(() => fail(new Error('down')));
-    expect(await screen.findByRole('alert')).toHaveTextContent('消耗记录没能加载。');
-    expect(screen.getByTestId('studio-spendable')).toHaveTextContent('100');
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent('消耗记录没能加载。');
+    expect(screen.queryByTestId('studio-ledger-end')).toBeNull();
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByTestId('studio-ledger-e1')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('claims nothing about a selection that is still on its way after an empty one', async () => {
+    fetchStudioLedger.mockResolvedValueOnce({ items: [], nextCursor: null });
+    show();
+    expect(await screen.findByText('还没有消耗记录。')).toBeInTheDocument();
+    let answer: (value: LedgerPage) => void = () => {};
+    fetchStudioLedger.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await pick('项目', '旧片');
+    expect(screen.queryByText(/消耗记录。/)).toBeNull();
+    expect(screen.getByTestId('studio-ledger-loading')).toBeInTheDocument();
+    act(() => answer({ items: [line({ id: 'e9' })], nextCursor: null }));
+    expect(await screen.findByTestId('studio-ledger-e9')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-ledger-loading')).toBeNull();
   });
 
   it('tells an empty selection from an empty ledger', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ ledger: { items: [], nextCursor: null } }));
+    fetchStudioLedger.mockResolvedValue({ items: [], nextCursor: null });
     show();
     expect(await screen.findByText('还没有消耗记录。')).toBeInTheDocument();
     await pick('项目', '旧片');
@@ -432,7 +471,8 @@ describe('narrowing the ledger (C5)', () => {
 
 describe('a deployment that charges no credits (C8)', () => {
   it('shows one sentence and the ledger, no balance, packs, limits or prompt', async () => {
-    fetchStudioCredits.mockResolvedValue(credits({ charging: false, spendable: amount(0), available: amount(0), lots: [], ledger: { items: [line({ charged: amount(0) })], nextCursor: null } }));
+    fetchStudioCredits.mockResolvedValue(credits({ charging: false, spendable: amount(0), available: amount(0), lots: [] }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ charged: amount(0) })], nextCursor: null });
     show();
     const row = await screen.findByTestId('studio-ledger-e1');
     expect(screen.getByText('这个部署不计积分，生成不受余额限制。下面是消耗记录。')).toBeInTheDocument();
@@ -448,5 +488,19 @@ describe('loading', () => {
     const failed = await screen.findByRole('alert');
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
+  });
+
+  it('says a balance read again could not be, beside the ledger, and reads it again on the button', async () => {
+    const client = show().client;
+    await screen.findByTestId('studio-ledger-e1');
+    fetchStudioCredits.mockRejectedValueOnce(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }));
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent('没能加载');
+    expect(screen.queryByTestId('studio-spendable')).toBeNull();
+    for (const id of ['spend-caps', 'studio-ledger-e1']) expect(screen.getByTestId(id), id).toBeInTheDocument();
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -44,19 +44,22 @@ export const RangeSwitch = React.memo(function RangeSwitch({ value, onChange }: 
 });
 
 /**
- * The chart, or that nothing was used.
+ * The chart, or that nothing was used. While another range is on its way,
+ * what the last one used says nothing about it, so neither does this.
  * @param props - What to draw.
  * @param props.bars - The bars, oldest first.
  * @param props.range - The range they cover.
  * @param props.consumed - The total, which decides between the two.
+ * @param props.waiting - Whether these are the last range's figures and the picked one's are on their way.
  * @param props.small - The dialog's shorter chart.
  * @returns The chart or the sentence.
  */
-export const UsageOverTime = React.memo(function UsageOverTime({ bars, range, consumed, small = false }: { bars: readonly UsageBar[]; range: UsageRange; consumed: string; small?: boolean }): React.JSX.Element {
+export const UsageOverTime = React.memo(function UsageOverTime({ bars, range, consumed, waiting, small = false }: { bars: readonly UsageBar[]; range: UsageRange; consumed: string; waiting: boolean; small?: boolean }): React.JSX.Element {
   const t = useTranslation();
-  if (Number(consumed) === 0) return <p className='text-sm text-muted-foreground'>{t('usage.nothingInRange')}</p>;
+  const skeleton = <Skeleton className={small ? 'h-24 w-full' : 'h-32 w-full'} />;
+  if (Number(consumed) === 0) return waiting ? skeleton : <p className='text-sm text-muted-foreground'>{t('usage.nothingInRange')}</p>;
   return (
-    <React.Suspense fallback={<Skeleton className={small ? 'h-24 w-full' : 'h-32 w-full'} />}>
+    <React.Suspense fallback={skeleton}>
       <LazyChart bars={bars} range={range} small={small} />
     </React.Suspense>
   );

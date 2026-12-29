@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { db, initCore, loadLocales } from "@breatic/core";
 import { creditLotRepo } from "@breatic/domain";
 import type { LedgerFiltersView } from "@breatic/shared";
-import { archive, read, seedLedger, seedPerson, seedProject, seedTeam, type LedgerSeed, type Person, type Team } from "./usage-fixtures.js";
+import { archive, joinStudio, read, seedLedger, seedPerson, seedProject, seedTeam, type LedgerSeed, type Person, type Team } from "./usage-fixtures.js";
 
 vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<object>()) }));
 
@@ -59,7 +59,7 @@ async function readAll(path: string, who: Person, query: Record<string, string>,
   throw new Error("the ledger never ended");
 }
 
-const studioLedger = (team: Team, query: Record<string, string> = {}, limit = 100): Promise<Row[]> => readAll(`/studio/${team.slug}/credits`, team.admin, query, limit);
+const studioLedger = (team: Team, query: Record<string, string> = {}, limit = 100): Promise<Row[]> => readAll(`/studio/${team.slug}/credits/ledger`, team.admin, query, limit);
 
 describe("paging (C4, inner#1047)", () => {
   it("reads every line once and in order whatever the references, the instants and the page size", async () => {
@@ -79,7 +79,7 @@ describe("paging (C4, inner#1047)", () => {
         return Array.from({ length: l.parts }, () => ({ type: "spend" as const, amount: "-1.000000", at: `2026-12-01 10:00:0${l.instant}.123456+00`, reference: ref }));
       });
       await seedLedger(sql, team, rows);
-      for (const path of [`/studio/${team.slug}/credits`, "/credits/ledger"]) {
+      for (const path of [`/studio/${team.slug}/credits/ledger`, `/studio/${team.slug}/credits`, "/credits/ledger"]) {
         const paged = await readAll(path, team.admin, {}, limit);
         expect(paged).toHaveLength(expected);
         expect(new Set(paged.map((row) => row.id)).size).toBe(expected);
@@ -153,7 +153,16 @@ describe("filters (C5)", () => {
         }
       }
     }
-    expect((await read(app, team.admin, `/studio/${team.slug}/credits`, { project_id: "nope" })).status).toBe(422);
+    expect((await read(app, team.admin, `/studio/${team.slug}/credits/ledger`, { project_id: "nope" })).status).toBe(422);
+  });
+
+  it("answers the Studio's admin alone", async () => {
+    const team = await seedTeam(sql);
+    const member = await seedPerson(sql, "Member");
+    await joinStudio(sql, team.id, member.id);
+    expect((await read(app, team.admin, `/studio/${team.slug}/credits/ledger`)).status).toBe(200);
+    expect((await read(app, member, `/studio/${team.slug}/credits/ledger`)).status).toBe(403);
+    expect((await app.request(`/api/v1/studio/${team.slug}/credits/ledger`)).status).toBe(401);
   });
 
   it("offers every Project, archived ones too, and everyone in the ledger, those who left too", async () => {

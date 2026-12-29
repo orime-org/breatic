@@ -13,12 +13,11 @@ import type { CreditDecimal, StudioCreditsView, StudioLedgerView, StudioLotView 
 import { Button } from '@web/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { fetchLedgerFilters, fetchStudioCredits } from '@web/data/api/credits';
+import { fetchLedgerFilters, fetchStudioCredits, fetchStudioLedger } from '@web/data/api/credits';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { useLastDefined } from '@web/lib/use-last-defined';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
@@ -47,7 +46,8 @@ function negated(value: CreditDecimal): CreditDecimal {
 /**
  * The Credits tab, the admin's alone (inner#1680): what this studio can spend,
  * the packs it comes from, its spend limits, and what the credits went on. The
- * container renders it with the studio as its key.
+ * balance and the ledger are read apart, so narrowing the ledger leaves the
+ * balance as it is.
  * @param props - The studio being viewed.
  * @param props.slug - The studio being viewed.
  * @param props.scroller - The element around the page's `ScrollArea`, whose end loads the ledger's next page.
@@ -57,31 +57,31 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   const t = useTranslation();
   const [projectId, setProjectId] = React.useState(ALL);
   const [actorId, setActorId] = React.useState(ALL);
-  const query = useInfiniteQuery({
-    queryKey: [...STUDIO_CREDITS_ROOT, slug, { projectId, actorId }],
-    queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchStudioCredits(slug, {
+  const balance = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'balance'], queryFn: () => fetchStudioCredits(slug), staleTime: 0 });
+  const ledger = useInfiniteQuery({
+    queryKey: [...STUDIO_CREDITS_ROOT, slug, 'ledger', { projectId, actorId }],
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchStudioLedger(slug, {
       cursor: pageParam,
       projectId: projectId === ALL ? undefined : projectId,
       actorId: actorId === ALL ? undefined : actorId,
     }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.ledger.nextCursor ?? undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
     staleTime: 0,
-    // Every answer carries the balance too. Kept, a selection picked again
-    // would put back the balance of when it was last read.
-    gcTime: 0,
   });
-  const { fetchNextPage, refetch, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = query;
+  const { refetch: refetchBalance } = balance;
+  const { fetchNextPage, refetch: refetchLedger, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = ledger;
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
-  const retry = React.useCallback((): void => void refetch(), [refetch]);
+  const readBalance = React.useCallback((): void => void refetchBalance(), [refetchBalance]);
+  const readLedger = React.useCallback((): void => void refetchLedger(), [refetchLedger]);
 
-  const head = useLastDefined(query.data?.pages[0]);
-  // A selection that could not be read leaves the rest of the page as it was read.
-  const failed = query.isError && query.data === undefined;
-  const entries = React.useMemo(() => query.data?.pages.flatMap((page) => page.ledger.items) ?? [], [query.data]);
+  const balanceFailed = balance.isError && !balance.isFetching;
+  // A further page that failed says so under the lines instead.
+  const ledgerFailed = ledger.isError && !isFetchNextPageError && !isFetching;
+  const entries = React.useMemo(() => ledger.data?.pages.flatMap((page) => page.items) ?? [], [ledger.data]);
   const { scrollerRef, sentinelRef } = useScrolledToEnd({
-    enabled: hasNextPage && !isFetching,
+    enabled: hasNextPage && !isFetching && !ledgerFailed,
     onReachEnd: loadMore,
     itemCount: entries.length,
     // A page that did not arrive waits for the button or a scroll toward the end.
@@ -89,12 +89,12 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   });
   React.useEffect(() => scrollerRef(scroller), [scrollerRef, scroller]);
 
+  const balanceError = <LoadFailed message={t('studio.container.credits.loadError')} onRetry={readBalance} />;
+  const head = balance.data;
   if (head === undefined) {
     return (
       <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        {failed
-          ? <LoadFailed message={t('studio.container.credits.loadError')} onRetry={retry} />
-          : <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /><Skeleton className='h-72 w-full' /></>}
+        {balanceFailed ? balanceError : <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /><Skeleton className='h-72 w-full' /></>}
       </div>
     );
   }
@@ -104,8 +104,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       {charging ? (
         <>
-          <Balance slug={slug} head={head} />
-          <Packs lots={head.lots} />
+          {balanceFailed ? balanceError : <><Balance slug={slug} head={head} /><Packs lots={head.lots} /></>}
           <SpendCapsSection slug={slug} />
         </>
       ) : <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p>}
@@ -113,13 +112,17 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
         title={t('studio.container.credits.activityTitle')}
         action={<LedgerFilters slug={slug} projectId={projectId} actorId={actorId} onProject={setProjectId} onActor={setActorId} />}
       >
-        {failed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={retry} /> : entries.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>
-            {t(projectId === ALL && actorId === ALL ? 'studio.container.credits.activityEmpty' : 'studio.container.credits.activityNoMatch')}
-          </p>
-        ) : <Ledger entries={entries} charging={charging} />}
+        {ledgerFailed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={readLedger} />
+          : entries.length > 0 ? <Ledger entries={entries} charging={charging} />
+            // Nothing in hand yet for what is picked, which is not the same as nothing there.
+            : ledger.isPending || isPlaceholderData ? <Skeleton className='h-40 w-full' data-testid='studio-ledger-loading' />
+              : (
+                <p className='text-sm text-muted-foreground'>
+                  {t(projectId === ALL && actorId === ALL ? 'studio.container.credits.activityEmpty' : 'studio.container.credits.activityNoMatch')}
+                </p>
+              )}
         <div ref={sentinelRef} aria-hidden='true' />
-        {entries.length === 0 ? null : (
+        {ledgerFailed || entries.length === 0 ? null : (
           <div className='flex items-center justify-center gap-3 pt-3 text-xs text-muted-foreground'>
             {isFetchNextPageError && !isFetchingNextPage ? (
               <span role='status' data-testid='studio-ledger-page-error' className='flex items-center gap-3'>
@@ -140,7 +143,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
  * What the studio can spend, what the last 30 days used, and what stands in the way.
  * @param props - The figures.
  * @param props.slug - The studio.
- * @param props.head - The page's first answer.
+ * @param props.head - What the studio has.
  * @returns The head of the page.
  */
 const Balance = React.memo(function Balance({ slug, head }: { slug: string; head: StudioCreditsView }): React.JSX.Element {

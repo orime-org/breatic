@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@web/data/api/request', () => ({ apiGet: vi.fn() }));
 
 import { apiGet } from '@web/data/api/request';
-import { fetchStudioCredits } from '@web/data/api/credits';
+import { fetchStudioCredits, fetchStudioLedger } from '@web/data/api/credits';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -34,25 +34,26 @@ describe('fetchStudioCredits', () => {
     });
   });
 
-  it('给了游标就带上，没给就不带', async () => {
-    // 带一个空的 params 会让第一页的请求地址跟后续页不同，缓存和日志都对不上。
-    await fetchStudioCredits('acme', { cursor: 'cursor-1' });
-    expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/studio/acme/credits', {
-      params: { amountFormat: 'decimal-v1', time_zone: ZONE, cursor: 'cursor-1' },
-    });
-  });
-
   it('slug 里的特殊字符按 URL 转义，不直接拼进地址', async () => {
     await fetchStudioCredits('a/b');
     expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/studio/a%2Fb/credits', {
       params: { amountFormat: 'decimal-v1', time_zone: ZONE },
     });
   });
+});
 
-  it('sends the Project and the person the ledger is narrowed to, together', async () => {
-    await fetchStudioCredits('acme', { projectId: 'p1', actorId: 'u1' });
-    expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/studio/acme/credits', {
-      params: { amountFormat: 'decimal-v1', time_zone: ZONE, project_id: 'p1', actor_id: 'u1' },
+describe('fetchStudioLedger', () => {
+  it('asks for the first page with nothing but the amount format', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ items: [], nextCursor: null });
+    await fetchStudioLedger('a/b');
+    expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/studio/a%2Fb/credits/ledger', { params: { amountFormat: 'decimal-v1' } });
+  });
+
+  it('sends the cursor, the Project and the person, together', async () => {
+    vi.mocked(apiGet).mockResolvedValue({ items: [], nextCursor: null });
+    await fetchStudioLedger('acme', { cursor: 'c1', projectId: 'p1', actorId: 'u1' });
+    expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/studio/acme/credits/ledger', {
+      params: { amountFormat: 'decimal-v1', cursor: 'c1', project_id: 'p1', actor_id: 'u1' },
     });
   });
 });

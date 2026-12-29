@@ -280,18 +280,39 @@ projects.get("/:id/credits", validate("query", creditAmountFormatQuerySchema), a
 });
 
 /**
- * `GET /projects/:id/usage` — what this project stored and consumed, in all
- * and per person. For the studio's admin and the project's owner, archived or
- * not.
- * @returns `200` with `{ data: ProjectUsageView }`; `403` for anyone else who
+ * The project whose usage is asked for.
+ * @param id - The id in the path, which may be anything.
+ * @param userId - Who asks.
+ * @returns The project.
+ * @throws {NotFoundError} When there is no such project, or they cannot see it.
+ * @throws {ForbiddenError} When they can see it but not what it used.
+ */
+async function projectWithUsage(id: string, userId: string): ReturnType<typeof projectService.assertMayViewUsage> {
+  if (!z.string().uuid().safeParse(id).success) throw new NotFoundError(t("server.error.not_found"));
+  return projectService.assertMayViewUsage(id, userId);
+}
+
+/**
+ * `GET /projects/:id/usage/storage` — what this project stores. For the
+ * studio's admin and the project's owner, archived or not.
+ * @returns `200` with `{ data: ProjectStorageView }`; `403` for anyone else who
  *   can see it exists, `404` for everyone who cannot
  */
-projects.get("/:id/usage", validate("query", usageQuerySchema), async (c) => {
-  const id = c.req.param("id");
-  if (!z.string().uuid().safeParse(id).success) throw new NotFoundError(t("server.error.not_found"));
-  const project = await projectService.assertMayViewUsage(id, c.get("user").id);
+projects.get("/:id/usage/storage", async (c) => {
+  const project = await projectWithUsage(c.req.param("id"), c.get("user").id);
+  return c.json({ data: await usageService.getProjectStorage(project.id) });
+});
+
+/**
+ * `GET /projects/:id/usage/credits` — what this project consumed over a range,
+ * in all and per person, for the same people.
+ * @returns `200` with `{ data: ProjectCreditUsageView }`; `403` and `404` as
+ *   its storage, `422` for a range not offered
+ */
+projects.get("/:id/usage/credits", validate("query", usageQuerySchema), async (c) => {
+  const project = await projectWithUsage(c.req.param("id"), c.get("user").id);
   const { range, time_zone: timeZone } = c.req.valid("query");
-  return c.json({ data: await usageService.getProjectUsage(project, range, timeZone) });
+  return c.json({ data: await usageService.getProjectCreditUsage(project, range, timeZone) });
 });
 
 /**

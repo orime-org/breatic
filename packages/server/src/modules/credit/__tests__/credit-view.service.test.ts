@@ -107,7 +107,7 @@ describe("GET a studio's credits", () => {
     await getStudioCredits("s-1", undefined, undefined);
 
     // One row over the page size is what tells a full page from a last one.
-    expect(readStudioCredits).toHaveBeenCalledWith("s-1", 21, {});
+    expect(readStudioCredits).toHaveBeenCalledWith("s-1", 21);
     expect(listLedgerByStudio).not.toHaveBeenCalled();
   });
 

@@ -35,14 +35,9 @@ afterAll(async () => {
 
 interface Bar { start: string; end: string; consumed: string }
 interface MemberUse { userId: string | null; name: string | null; avatarUrl: string | null; former: boolean; consumed: string }
-interface StudioUsage {
-  storage: { studioBytes: number; accountBytes: number; limitBytes: number | null };
-  credits: { consumed: string; bars: Bar[] };
-  projects: { id: string; name: string; slug: string; archived: boolean; storageBytes: number; consumed: string }[];
-  unassigned: { storageBytes: number; consumed: string };
-  members: MemberUse[];
-}
-interface ProjectUsage { storageBytes: number; credits: { consumed: string; bars: Bar[] }; members: MemberUse[] }
+interface StudioStorage { studioBytes: number; accountBytes: number; limitBytes: number | null; projects: { id: string; bytes: number }[]; unassignedBytes: number }
+interface ProjectCredits { consumed: string; bars: Bar[]; members: MemberUse[] }
+interface StudioCreditUse extends ProjectCredits { projects: { id: string; name: string; slug: string; archived: boolean; consumed: string }[]; unassigned: string }
 
 const DAY = 86_400_000;
 const daysAgo = (n: number): Date => new Date(Date.now() - n * DAY);
@@ -53,8 +48,13 @@ const micro = (amount: string): bigint => {
 };
 const total = (amounts: string[]): bigint => amounts.reduce((sum, amount) => sum + micro(amount), 0n);
 const localDay = (at: Date, timeZone: string): string => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(at);
-const studioUsage = (team: Team, query: Record<string, string> = {}): Promise<{ status: number; data: StudioUsage }> =>
-  read<StudioUsage>(app, team.admin, `/studio/${team.slug}/usage`, query);
+const studioStorage = async (team: Team): Promise<StudioStorage> => {
+  const { status, data } = await read<StudioStorage>(app, team.admin, `/studio/${team.slug}/usage/storage`);
+  expect(status).toBe(200);
+  return data;
+};
+const studioCredits = (team: Team, query: Record<string, string> = {}): Promise<{ status: number; data: StudioCreditUse }> =>
+  read<StudioCreditUse>(app, team.admin, `/studio/${team.slug}/usage/credits`, query);
 
 describe("storage (U1, U3, U4)", () => {
   it("counts a file once for the Studio and once in every Project that uses it, covers with their video", async () => {
@@ -73,14 +73,16 @@ describe("storage (U1, U3, U4)", () => {
     await sql`UPDATE project_asset_refs SET deleted_at = now() WHERE asset_id = ${removed}`;
     await archive(sql, team, b);
 
-    const { status, data } = await studioUsage(team);
-    expect(status).toBe(200);
-    expect(data.storage.studioBytes).toBe(100 + 7 + 1_000 + 30 + 5 + 40);
-    const project = (id: string): unknown => { const p = data.projects.find((row) => row.id === id)!; return [p.name, p.archived, p.storageBytes, p.consumed]; };
-    expect(project(a)).toEqual(["A", false, 1_107, "0.000000"]);
-    expect(project(b)).toEqual(["B", true, 130, "0.000000"]);
-    expect(project(idle)).toEqual(["Idle", false, 0, "0.000000"]);
-    expect(data.unassigned).toEqual({ storageBytes: 45, consumed: "0.000000" });
+    const storage = await studioStorage(team);
+    expect(storage.studioBytes).toBe(100 + 7 + 1_000 + 30 + 5 + 40);
+    expect(Object.fromEntries(storage.projects.map((p) => [p.id, p.bytes]))).toEqual({ [a]: 1_107, [b]: 130 });
+    expect(storage.unassignedBytes).toBe(45);
+    const { data } = await studioCredits(team);
+    const project = (id: string): unknown => { const p = data.projects.find((row) => row.id === id)!; return [p.name, p.archived, p.consumed]; };
+    expect(project(a)).toEqual(["A", false, "0.000000"]);
+    expect(project(b)).toEqual(["B", true, "0.000000"]);
+    expect(project(idle)).toEqual(["Idle", false, "0.000000"]);
+    expect(data.unassigned).toBe("0.000000");
   });
 
   it("counts one file standing as two videos' cover once in a Project", async () => {
@@ -89,9 +91,9 @@ describe("storage (U1, U3, U4)", () => {
     const cover = await seedFile(sql, team, 9, [a], { source: "cover" });
     await seedFile(sql, team, 100, [a], { cover });
     await seedFile(sql, team, 200, [a], { cover });
-    const { data } = await studioUsage(team);
-    expect(data.projects[0]!.storageBytes).toBe(309);
-    expect(data.unassigned.storageBytes).toBe(0);
+    const storage = await studioStorage(team);
+    expect(storage.projects).toEqual([{ id: a, bytes: 309 }]);
+    expect(storage.unassignedBytes).toBe(0);
   });
 
   it("adds the account's other Studios and says when there is no limit", async () => {
@@ -99,10 +101,9 @@ describe("storage (U1, U3, U4)", () => {
     await seedFile(sql, team, 100);
     const [personal] = await sql<{ id: string }[]>`SELECT id FROM studios WHERE created_by_user_id = ${team.admin.id} AND type = 'personal'`;
     await seedFile(sql, { ...team, id: personal!.id }, 25);
-    const limited = await studioUsage(team);
-    expect(limited.data.storage).toEqual({ studioBytes: 100, accountBytes: 125, limitBytes: expect.any(Number) });
+    expect(await studioStorage(team)).toEqual({ studioBytes: 100, accountBytes: 125, limitBytes: expect.any(Number), projects: [], unassignedBytes: 100 });
     await sql`UPDATE users SET membership_tier = 'enterprise' WHERE id = ${team.admin.id}`;
-    expect((await studioUsage(team)).data.storage.limitBytes).toBeNull();
+    expect((await studioStorage(team)).limitBytes).toBeNull();
   });
 });
 
@@ -119,10 +120,10 @@ describe("credits (U2 to U6)", () => {
       { type: "debt_repayment", amount: "-1.750000", at, reference: null },
       { type: "rounding_adjustment", amount: "-0.010000", at, reference: null, actor: null },
     ]);
-    const { data } = await studioUsage(team);
-    expect(data.credits.consumed).toBe("5.500000");
+    const { data } = await studioCredits(team);
+    expect(data.consumed).toBe("5.500000");
     expect(data.projects.map((p) => p.consumed)).toEqual(["5.000000"]);
-    expect(data.unassigned.consumed).toBe("0.500000");
+    expect(data.unassigned).toBe("0.500000");
     expect(data.members).toEqual([
       { userId: team.admin.id, name: "Admin", avatarUrl: null, former: false, consumed: "5.000000" },
       { userId: left.id, name: "Left", avatarUrl: "https://cdn.example/left.png", former: true, consumed: "0.500000" },
@@ -133,34 +134,32 @@ describe("credits (U2 to U6)", () => {
     const team = await seedTeam(sql);
     await seedLedger(sql, team, [{ type: "spend", amount: "-1.000000", at: daysAgo(200) }, { type: "spend", amount: "-2.000000", at: daysAgo(0) }]);
     const today = localDay(new Date(), "UTC");
-    const month = (await studioUsage(team, { range: "30d", time_zone: "UTC" })).data;
-    expect(month.credits.bars).toHaveLength(30);
-    expect(month.credits.bars.at(-1)).toEqual({ start: today, end: today, consumed: "2.000000" });
-    expect(month.credits.bars[0]).toEqual({ start: localDay(daysAgo(29), "UTC"), end: localDay(daysAgo(29), "UTC"), consumed: "0.000000" });
-    const quarter = (await studioUsage(team, { range: "90d", time_zone: "UTC" })).data;
-    expect(quarter.credits.bars).toHaveLength(13);
-    expect(quarter.credits.bars[0]).toEqual({ start: localDay(daysAgo(89), "UTC"), end: localDay(daysAgo(84), "UTC"), consumed: "0.000000" });
-    expect(quarter.credits.bars.at(-1)).toEqual({ start: localDay(daysAgo(6), "UTC"), end: today, consumed: "2.000000" });
-    const all = (await studioUsage(team, { range: "all", time_zone: "UTC" })).data;
-    expect(all.credits.consumed).toBe("3.000000");
-    expect(all.credits.bars[0]).toMatchObject({ start: `${localDay(daysAgo(200), "UTC").slice(0, 7)}-01`, consumed: "1.000000" });
-    expect(all.credits.bars.at(-1)).toMatchObject({ start: `${today.slice(0, 7)}-01`, end: today, consumed: "2.000000" });
+    const month = (await studioCredits(team, { range: "30d", time_zone: "UTC" })).data;
+    expect(month.bars).toHaveLength(30);
+    expect(month.bars.at(-1)).toEqual({ start: today, end: today, consumed: "2.000000" });
+    expect(month.bars[0]).toEqual({ start: localDay(daysAgo(29), "UTC"), end: localDay(daysAgo(29), "UTC"), consumed: "0.000000" });
+    const quarter = (await studioCredits(team, { range: "90d", time_zone: "UTC" })).data;
+    expect(quarter.bars).toHaveLength(13);
+    expect(quarter.bars[0]).toEqual({ start: localDay(daysAgo(89), "UTC"), end: localDay(daysAgo(84), "UTC"), consumed: "0.000000" });
+    expect(quarter.bars.at(-1)).toEqual({ start: localDay(daysAgo(6), "UTC"), end: today, consumed: "2.000000" });
+    const all = (await studioCredits(team, { range: "all", time_zone: "UTC" })).data;
+    expect(all.consumed).toBe("3.000000");
+    expect(all.bars[0]).toMatchObject({ start: `${localDay(daysAgo(200), "UTC").slice(0, 7)}-01`, consumed: "1.000000" });
+    expect(all.bars.at(-1)).toMatchObject({ start: `${today.slice(0, 7)}-01`, end: today, consumed: "2.000000" });
   });
 
   it("answers with nothing used for a Studio that ran nothing", async () => {
     const team = await seedTeam(sql);
-    const { data } = await studioUsage(team, { range: "all" });
-    expect(data.credits).toEqual({ consumed: "0.000000", bars: [] });
-    expect(data.projects).toEqual([]);
-    expect(data.members).toEqual([]);
+    const { data } = await studioCredits(team, { range: "all" });
+    expect(data).toEqual({ consumed: "0.000000", bars: [], projects: [], unassigned: "0.000000", members: [] });
   });
 
   it("reads a zone it does not know, or an offset, as UTC, and takes every zone the runtime knows", async () => {
     const team = await seedTeam(sql);
     await seedLedger(sql, team, [{ type: "spend", amount: "-1.000000", at: daysAgo(3) }]);
-    const utc = (await studioUsage(team, { time_zone: "UTC" })).data.credits;
+    const utc = (await studioCredits(team, { time_zone: "UTC" })).data;
     for (const zone of ["Nowhere/Land", "+08:00", "-05:00", "'; --", ""]) {
-      expect((await studioUsage(team, { time_zone: zone })).data.credits, zone).toEqual(utc);
+      expect((await studioCredits(team, { time_zone: zone })).data, zone).toEqual(utc);
     }
     const known = await sql<{ name: string }[]>`SELECT name FROM pg_timezone_names`;
     const names = new Set(known.map((row) => row.name));
@@ -169,7 +168,7 @@ describe("credits (U2 to U6)", () => {
 
   it("refuses a range it does not offer", async () => {
     const team = await seedTeam(sql);
-    expect((await studioUsage(team, { range: "7d" })).status).toBe(422);
+    expect((await studioCredits(team, { range: "7d" })).status).toBe(422);
   });
 
   it("adds up the same in the total, the bars, the Projects, the people and the ledger, whatever was charged", async () => {
@@ -195,16 +194,16 @@ describe("credits (U2 to U6)", () => {
       });
       await seedLedger(sql, team, rows);
 
-      const { data } = await studioUsage(team, { range, time_zone: zone });
-      const first = data.credits.bars[0]?.start;
+      const { data } = await studioCredits(team, { range, time_zone: zone });
+      const first = data.bars[0]?.start;
       const used = rows.filter((row) => row.type !== "debt_repayment" && first !== undefined && localDay(row.at, zone) >= first);
       const expected = -total(used.map((row) => row.amount));
-      if (range !== "all") expect(data.credits.bars).toHaveLength(range === "30d" ? 30 : 13);
-      expect(micro(data.credits.consumed)).toBe(expected);
-      expect(total(data.credits.bars.map((bar) => bar.consumed))).toBe(expected);
-      expect(total([...data.projects.map((p) => p.consumed), data.unassigned.consumed])).toBe(expected);
+      if (range !== "all") expect(data.bars).toHaveLength(range === "30d" ? 30 : 13);
+      expect(micro(data.consumed)).toBe(expected);
+      expect(total(data.bars.map((bar) => bar.consumed))).toBe(expected);
+      expect(total([...data.projects.map((p) => p.consumed), data.unassigned])).toBe(expected);
       expect(total(data.members.map((m) => m.consumed))).toBe(expected);
-      for (const bar of data.credits.bars) {
+      for (const bar of data.bars) {
         expect(micro(bar.consumed), bar.start).toBe(-total(used.filter((row) => localDay(row.at, zone) >= bar.start && localDay(row.at, zone) <= bar.end).map((row) => row.amount)));
       }
 
@@ -216,9 +215,9 @@ describe("credits (U2 to U6)", () => {
       }
       expect(ledger).toBe(expected);
 
-      const own = (await read<ProjectUsage>(app, team.admin, `/projects/${projects[0]!}/usage`, { range, time_zone: zone })).data;
-      expect(own.credits.consumed).toBe(data.projects.find((p) => p.id === projects[0])!.consumed);
-      expect(total(own.members.map((m) => m.consumed))).toBe(micro(own.credits.consumed));
+      const own = (await read<ProjectCredits>(app, team.admin, `/projects/${projects[0]!}/usage/credits`, { range, time_zone: zone })).data;
+      expect(own.consumed).toBe(data.projects.find((p) => p.id === projects[0])!.consumed);
+      expect(total(own.members.map((m) => m.consumed))).toBe(micro(own.consumed));
     }), { numRuns: 25 });
   }, 120_000);
 });
@@ -228,11 +227,13 @@ describe("who may read it (U7, U8)", () => {
     const team = await seedTeam(sql);
     const member = await seedPerson(sql, "Member");
     await joinStudio(sql, team.id, member.id);
-    expect((await studioUsage(team)).status).toBe(200);
-    expect((await read(app, member, `/studio/${team.slug}/usage`)).status).toBe(403);
-    expect((await read(app, await seedPerson(sql, "Out"), `/studio/${team.slug}/usage`)).status).toBe(403);
-    expect((await app.request(`/api/v1/studio/${team.slug}/usage`)).status).toBe(401);
-    expect((await app.request(`/api/v1/projects/${randomUUID()}/usage`)).status).toBe(401);
+    const outsider = await seedPerson(sql, "Out");
+    for (const part of ["storage", "credits"]) {
+      const statuses = await Promise.all([team.admin, member, outsider].map(async (who) => (await read(app, who, `/studio/${team.slug}/usage/${part}`)).status));
+      expect(statuses, part).toEqual([200, 403, 403]);
+      expect((await app.request(`/api/v1/studio/${team.slug}/usage/${part}`)).status, part).toBe(401);
+      expect((await app.request(`/api/v1/projects/${randomUUID()}/usage/${part}`)).status, part).toBe(401);
+    }
   });
 
   it("answers a Project's owner and the Studio's admin, live or archived, and nobody else", async () => {
@@ -243,24 +244,26 @@ describe("who may read it (U7, U8)", () => {
     const projectId = await seedProject(sql, team, "P", { [owner.id]: "owner", [editor.id]: "editor" });
     await seedFile(sql, team, 64, [projectId]);
     await seedLedger(sql, team, [{ type: "spend", amount: "-2.500000", at: daysAgo(2), project: projectId, actor: editor.id }]);
-    const statuses = async (): Promise<number[]> => {
-      const out: number[] = [];
-      for (const who of [team.admin, owner, editor, studioOnly, outsider]) out.push((await read(app, who, `/projects/${projectId}/usage`)).status);
-      return out;
+    const expectStatuses = async (): Promise<void> => {
+      for (const part of ["storage", "credits"]) {
+        const out: number[] = [];
+        for (const who of [team.admin, owner, editor, studioOnly, outsider]) out.push((await read(app, who, `/projects/${projectId}/usage/${part}`)).status);
+        expect(out, part).toEqual([200, 200, 403, 403, 404]);
+      }
     };
-    expect(await statuses()).toEqual([200, 200, 403, 403, 404]);
+    await expectStatuses();
     const flag = async (who: typeof owner): Promise<boolean> => (await read<{ canViewUsage: boolean }>(app, who, `/projects/${projectId}`)).data.canViewUsage;
     expect([await flag(owner), await flag(editor)]).toEqual([true, false]);
     await archive(sql, team, projectId);
-    expect(await statuses()).toEqual([200, 200, 403, 403, 404]);
+    await expectStatuses();
     expect([await flag(owner), await flag(editor)]).toEqual([true, false]);
     const archived = await read<{ items: { canViewUsage: boolean }[] }>(app, team.admin, `/studio/${team.slug}/projects`, { archived: "true" });
     expect(archived.data.items.map((p) => p.canViewUsage)).toEqual([true]);
-    const { data } = await read<ProjectUsage>(app, owner, `/projects/${projectId}/usage`);
-    expect(data.storageBytes).toBe(64);
-    expect(data.credits.consumed).toBe("2.500000");
+    expect((await read(app, owner, `/projects/${projectId}/usage/storage`)).data).toEqual({ bytes: 64 });
+    const { data } = await read<ProjectCredits>(app, owner, `/projects/${projectId}/usage/credits`);
+    expect(data.consumed).toBe("2.500000");
     expect(data.members).toEqual([{ userId: editor.id, name: "Editor", avatarUrl: null, former: false, consumed: "2.500000" }]);
-    expect((await read(app, owner, "/projects/not-a-uuid/usage")).status).toBe(404);
+    for (const part of ["storage", "credits"]) expect((await read(app, owner, `/projects/not-a-uuid/usage/${part}`)).status, part).toBe(404);
   });
 });
 
@@ -270,7 +273,7 @@ describe("a deployment that charges nothing (U9, C8)", () => {
     try {
       const team = await seedTeam(sql);
       await seedLedger(sql, team, [{ type: "spend", amount: "-4.000000", at: daysAgo(1) }]);
-      expect((await studioUsage(team)).data.credits.consumed).toBe("4.000000");
+      expect((await studioCredits(team)).data.consumed).toBe("4.000000");
       const credits = await read<{ charging: boolean; consumedLast30Days: string }>(app, team.admin, `/studio/${team.slug}/credits`);
       expect(credits.data).toMatchObject({ charging: false, consumedLast30Days: "4.000000" });
     } finally {

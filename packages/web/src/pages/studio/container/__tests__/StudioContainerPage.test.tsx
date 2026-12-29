@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StudioContainerPage from '@web/pages/studio/container/StudioContainerPage';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
-import type { ProjectSummary, StudioCreditsView, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
+import type { ProjectSummary, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
 
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
@@ -28,6 +28,7 @@ vi.mock('@web/data/api/credits', () => ({
     lots: [],
     ledger: { items: [], nextCursor: null },
   }),
+  fetchStudioLedger: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
   fetchLedgerFilters: vi.fn().mockResolvedValue({ projects: [], members: [] }),
 }));
 
@@ -35,7 +36,7 @@ vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof ProjectsApiModule>()),
   projectsApi: { create: vi.fn() },
 }));
-import { fetchStudioCredits } from '@web/data/api/credits';
+import { fetchStudioLedger } from '@web/data/api/credits';
 import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { projectsApi } from '@web/data/api/projects';
@@ -237,11 +238,11 @@ describe('StudioContainerPage', () => {
       observe(): void {}
       disconnect(): void {}
     });
-    vi.mocked(fetchStudioCredits).mockResolvedValueOnce({ spendable: '1.000000', lots: [], ledger: { items: [], nextCursor: 'next' } } as unknown as StudioCreditsView);
+    vi.mocked(fetchStudioLedger).mockResolvedValueOnce({ items: [], nextCursor: 'next' });
     setup('acme-studio', false, 'credits');
     await waitFor(() => expect(watchers.at(-1)?.root).toBeInstanceOf(Element));
     act(() => watchers.at(-1)!.fire());
-    await waitFor(() => expect(fetchStudioCredits).toHaveBeenLastCalledWith('acme-studio', expect.objectContaining({ cursor: 'next' })));
+    await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme-studio', expect.objectContaining({ cursor: 'next' })));
   });
 
   it('defaults to the Projects section', async () => {

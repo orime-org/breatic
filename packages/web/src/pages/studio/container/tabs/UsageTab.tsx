@@ -5,11 +5,11 @@ import * as React from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getLocale, type StudioUsageView, type UsageRange } from '@breatic/shared';
+import { getLocale, type StudioCreditUsageView, type StudioStorageView, type UsageRange } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { fetchStudioUsage } from '@web/data/api/usage';
+import { fetchStudioCreditUsage, fetchStudioStorage } from '@web/data/api/usage';
 import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/features/usage/usage-parts';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
@@ -22,9 +22,9 @@ import { LoadFailed } from '@web/ui/LoadFailed';
 import { CutName } from '@web/ui/PersonName';
 
 /**
- * The Usage tab, the admin's alone (inner#1045): what this Studio stored and
- * which credits it consumed, by Project and by person. Rendered with the
- * studio as its key, so nothing of another studio's stays on screen.
+ * The Usage tab, the admin's alone (inner#1045): what this Studio stores, and
+ * which credits it consumed over a range, by Project and by person. The two
+ * are read apart, so picking a range leaves the storage as it is.
  * @param props - The studio being viewed.
  * @param props.slug - The studio being viewed.
  * @returns The Usage tab content.
@@ -32,49 +32,51 @@ import { CutName } from '@web/ui/PersonName';
 export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
   const t = useTranslation();
   const [range, setRange] = React.useState<UsageRange>('30d');
-  const query = useQuery({
-    queryKey: ['studio-usage', slug, range],
+  const storage = useQuery({ queryKey: ['studio-usage', slug, 'storage'], queryFn: () => fetchStudioStorage(slug), staleTime: 0 });
+  const credits = useQuery({
+    queryKey: ['studio-usage', slug, 'credits', range],
     // The answer carries the range it was read for: the last one stays on screen until the next arrives.
-    queryFn: async () => ({ range, view: await fetchStudioUsage(slug, range) }),
+    queryFn: async () => ({ range, view: await fetchStudioCreditUsage(slug, range) }),
     placeholderData: keepPreviousData,
     staleTime: 0,
-    // Every answer carries the storage too. Kept, a range picked again would put back an older one.
-    gcTime: 0,
   });
-  const { refetch } = query;
-  const retry = React.useCallback((): void => void refetch(), [refetch]);
-  const held = useLastDefined(query.data);
-  // Another range that could not be read: what was read stays, under the range it is of.
-  const failed = query.isError && query.data === undefined ? <LoadFailed message={t('usage.loadFailed')} onRetry={retry} /> : null;
-  if (held === undefined) {
-    return (
-      <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        {failed ?? <><Skeleton className='h-28 w-full' /><Skeleton className='h-64 w-full' /><Skeleton className='h-72 w-full' /></>}
-      </div>
-    );
-  }
-  const { view, range: shown } = held;
-  const { consumed, bars } = view.credits;
+  const { refetch: refetchStorage } = storage;
+  const { refetch: refetchCredits } = credits;
+  const readStorage = React.useCallback((): void => void refetchStorage(), [refetchStorage]);
+  const readCredits = React.useCallback((): void => void refetchCredits(), [refetchCredits]);
+  // Another range that could not be read: the tables keep what was read, under the range it is of.
+  const held = useLastDefined(credits.data);
+  const storageFailed = storage.isError && !storage.isFetching;
+  const creditsFailed = credits.isError && !credits.isFetching;
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-      <StorageCard storage={view.storage} />
-      <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
-        {failed ?? (
-          <>
-            {Number(consumed) === 0 ? null : (
-              <div className='mb-4 flex items-baseline gap-2'>
-                <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(consumed)}</span>
-                <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
-              </div>
-            )}
-            <UsageOverTime bars={bars} range={shown} consumed={consumed} />
-          </>
-        )}
+      <TabCard title={t('usage.storageTitle')} testId='usage-storage'>
+        {storageFailed
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={readStorage} />
+          : storage.data === undefined ? <Skeleton className='h-20 w-full' /> : <Storage storage={storage.data} />}
       </TabCard>
-      <ProjectsCard projects={view.projects} unassigned={view.unassigned} range={shown} />
-      {view.members.length === 0 ? null : (
-        <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[shown])}>
-          <UsageMembers members={view.members} consumed={consumed} />
+      <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
+        {creditsFailed
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={readCredits} />
+          : held === undefined ? <Skeleton className='h-44 w-full' /> : (
+            <>
+              {Number(held.view.consumed) === 0 ? null : (
+                <div className='mb-4 flex items-baseline gap-2'>
+                  <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(held.view.consumed)}</span>
+                  <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
+                </div>
+              )}
+              <UsageOverTime bars={held.view.bars} range={held.range} consumed={held.view.consumed} waiting={credits.isPlaceholderData} />
+            </>
+          )}
+      </TabCard>
+      {/* The table takes a column from each read; one that failed says so above. */}
+      {held !== undefined && storage.data !== undefined
+        ? <ProjectsCard storage={storage.data} projects={held.view.projects} unassigned={held.view.unassigned} range={held.range} waiting={credits.isPlaceholderData} />
+        : storageFailed || creditsFailed ? null : <Skeleton className='h-72 w-full' />}
+      {held === undefined || held.view.members.length === 0 ? null : (
+        <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[held.range])}>
+          <UsageMembers members={held.view.members} consumed={held.view.consumed} />
         </TabCard>
       )}
     </div>
@@ -85,9 +87,9 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
  * What this Studio stores, and where the whole account stands against its limit.
  * @param props - The figures.
  * @param props.storage - This Studio's bytes, the account's, and the account's limit.
- * @returns The card.
+ * @returns The figures.
  */
-const StorageCard = React.memo(function StorageCard({ storage }: { storage: StudioUsageView['storage'] }): React.JSX.Element {
+const Storage = React.memo(function Storage({ storage }: { storage: StudioStorageView }): React.JSX.Element {
   const t = useTranslation();
   const { studioBytes, accountBytes, limitBytes } = storage;
   /**
@@ -98,7 +100,7 @@ const StorageCard = React.memo(function StorageCard({ storage }: { storage: Stud
   const share = (bytes: number): React.CSSProperties => ({ width: `${limitBytes === null || limitBytes === 0 ? 0 : Math.min(100, (bytes / limitBytes) * 100)}%` });
   const over = limitBytes !== null && accountBytes >= limitBytes;
   return (
-    <TabCard title={t('usage.storageTitle')} testId='usage-storage'>
+    <>
       <div className='flex items-baseline gap-2'>
         <span className='text-3xl font-extrabold tracking-tight tabular-nums'>{formatBytes(studioBytes)}</span>
         <span className='text-sm text-muted-foreground'>{t('usage.studioStorage')}</span>
@@ -123,37 +125,40 @@ const StorageCard = React.memo(function StorageCard({ storage }: { storage: Stud
           </div>
         </>
       )}
-    </TabCard>
+    </>
   );
 });
 
 /** What the project table is sorted by, and which way. */
 interface Sort {
-  by: 'storageBytes' | 'consumed';
+  by: 'bytes' | 'consumed';
   descending: boolean;
 }
 
 /** The two columns the table sorts by, with their names. */
-const COLUMNS = [['storageBytes', 'usage.colStorage'], ['consumed', 'usage.colCredits']] as const;
+const COLUMNS = [['bytes', 'usage.colStorage'], ['consumed', 'usage.colCredits']] as const;
 
 /**
  * Each Project's storage and credits, and what belongs to none.
  * @param props - The rows.
- * @param props.projects - Every Project, archived ones included.
- * @param props.unassigned - What belongs to no Project.
+ * @param props.storage - What is stored; a Project it leaves out stores nothing.
+ * @param props.projects - What every Project consumed, archived ones included.
+ * @param props.unassigned - What was consumed outside any Project.
  * @param props.range - The range the credits are of.
+ * @param props.waiting - Whether the picked range's credits are still on their way.
  * @returns The card.
  */
-const ProjectsCard = React.memo(function ProjectsCard({ projects, unassigned, range }: Pick<StudioUsageView, 'projects' | 'unassigned'> & { range: UsageRange }): React.JSX.Element {
+const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unassigned, range, waiting }: Pick<StudioCreditUsageView, 'projects' | 'unassigned'> & { storage: StudioStorageView; range: UsageRange; waiting: boolean }): React.JSX.Element {
   const t = useTranslation();
   const [sort, setSort] = React.useState<Sort>({ by: 'consumed', descending: true });
   const locale = getLocale();
+  const stored = React.useMemo(() => new Map(storage.projects.map(({ id, bytes }) => [id, bytes])), [storage]);
   const rows = React.useMemo(
-    () => [...projects].sort((a, b) => (Number(a[sort.by]) - Number(b[sort.by])) * (sort.descending ? -1 : 1) || a.name.localeCompare(b.name, locale)),
-    [projects, sort, locale],
+    () => projects.map((project) => ({ ...project, bytes: stored.get(project.id) ?? 0 })).sort((a, b) => (Number(a[sort.by]) - Number(b[sort.by])) * (sort.descending ? -1 : 1) || a.name.localeCompare(b.name, locale)),
+    [projects, stored, sort, locale],
   );
-  if (projects.length === 0 && unassigned.storageBytes === 0 && Number(unassigned.consumed) === 0) {
-    return <TabCard title={t('usage.byProject')}><p className='text-sm text-muted-foreground'>{t('usage.empty')}</p></TabCard>;
+  if (projects.length === 0 && storage.unassignedBytes === 0 && Number(unassigned) === 0) {
+    return <TabCard title={t('usage.byProject')}>{waiting ? <Skeleton className='h-5 w-60' /> : <p className='text-sm text-muted-foreground'>{t('usage.empty')}</p>}</TabCard>;
   }
   const Arrow = sort.descending ? ArrowDown : ArrowUp;
   return (
@@ -186,14 +191,14 @@ const ProjectsCard = React.memo(function ProjectsCard({ projects, unassigned, ra
                   {project.archived ? <span className='shrink-0'><ArchivedBadge /></span> : null}
                 </span>
               </td>
-              <td className='text-end tabular-nums'>{formatBytes(project.storageBytes)}</td>
+              <td className='text-end tabular-nums'>{formatBytes(project.bytes)}</td>
               <td className='text-end tabular-nums'>{formatCreditColumnAmount(project.consumed)}</td>
             </tr>
           ))}
           <tr className='border-t border-border text-muted-foreground'>
             <td className='py-2.5 pe-3'>{t('usage.noProject')}</td>
-            <td className='text-end tabular-nums'>{formatBytes(unassigned.storageBytes)}</td>
-            <td className='text-end tabular-nums'>{formatCreditColumnAmount(unassigned.consumed)}</td>
+            <td className='text-end tabular-nums'>{formatBytes(storage.unassignedBytes)}</td>
+            <td className='text-end tabular-nums'>{formatCreditColumnAmount(unassigned)}</td>
           </tr>
         </tbody>
       </table>

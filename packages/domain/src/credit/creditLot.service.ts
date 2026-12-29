@@ -1136,13 +1136,11 @@ export interface StudioCreditsSnapshot {
  * own, which is one statement and needs no snapshot.
  * @param studioId - The studio being read.
  * @param limit - How many ledger lines to take.
- * @param filter - Only one project's ledger lines, one person's, or both.
  * @returns The four figures, all as of the same instant.
  */
 export async function readStudioCredits(
   studioId: string,
   limit: number,
-  filter: creditLotRepo.StudioLedgerFilter = {},
 ): Promise<StudioCreditsSnapshot> {
   return db.transaction(
     async (tx) => {
@@ -1151,7 +1149,7 @@ export async function readStudioCredits(
         creditLotRepo.readDebt(studioId, tx),
         creditHoldRepo.sumHeldForStudio(studioId, tx),
         creditLotRepo.listLotsByStudio(studioId, tx),
-        creditLotRepo.listLedgerByStudio(studioId, limit, null, { filter, tx }),
+        creditLotRepo.listLedgerByStudio(studioId, limit, null, { tx }),
       ]);
       return {
         ...serializeCreditPosition(positionFrom(lots, debt, held)),

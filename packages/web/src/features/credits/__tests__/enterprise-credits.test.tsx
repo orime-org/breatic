@@ -34,6 +34,7 @@ vi.mock('@web/data/api/payment', () => ({ paymentApi: {
 vi.mock('@web/data/api/credits', () => ({
   fetchCreditLots: (...args: unknown[]) => fetchCreditLots(...args),
   fetchStudioCredits: (...args: unknown[]) => fetchStudioCredits(...args),
+  fetchStudioLedger: () => Promise.resolve({ items: [], nextCursor: null }),
   fetchLedgerFilters: () => Promise.resolve({ projects: [], members: [] }),
   designateCreditLot: (...args: unknown[]) => designateCreditLot(...args),
   requestCreditLotRefund: (...args: unknown[]) => requestCreditLotRefund(...args),
