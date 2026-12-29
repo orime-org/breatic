@@ -38,6 +38,8 @@ export interface NodeHistoryPanelProps {
   onRetry: () => void;
   /** An older page is available. */
   hasNextPage: boolean;
+  /** Any fetch is in flight; the next page waits for it. */
+  isFetching: boolean;
   /** A next-page fetch is in flight. */
   isFetchingNextPage: boolean;
   /** Load the next (older) page — the scroll sentinel calls this. */
@@ -67,6 +69,7 @@ export interface NodeHistoryPanelProps {
  * @param root0.isError - First page load errored → in-panel error + retry.
  * @param root0.onRetry - Retry the first-page load.
  * @param root0.hasNextPage - An older page is available.
+ * @param root0.isFetching - Any fetch is in flight.
  * @param root0.isFetchingNextPage - A page fetch is in flight.
  * @param root0.onLoadMore - Load the next page.
  * @param root0.onRestore - Restore an entry onto the node.
@@ -84,6 +87,7 @@ export const NodeHistoryPanel = React.memo(function NodeHistoryPanel({
   isError,
   onRetry,
   hasNextPage,
+  isFetching,
   isFetchingNextPage,
   onLoadMore,
   onRestore,
@@ -91,7 +95,7 @@ export const NodeHistoryPanel = React.memo(function NodeHistoryPanel({
 }: NodeHistoryPanelProps): React.JSX.Element {
   const t = useTranslation();
   const { scrollerRef, sentinelRef } = useScrolledToEnd({
-    enabled: hasNextPage && !isFetchingNextPage,
+    enabled: hasNextPage && !isFetching,
     onReachEnd: onLoadMore,
   });
   // Scrolled to once, when the focused row first renders; the user's own

@@ -46,12 +46,13 @@ const NODES = [
  * Mount the container in a REAL ReactFlow (NodeToolbar renders its children only
  * when the host node exists in the flow) + a QueryClientProvider.
  * @param nodes - The canvas's nodes as the container reads them.
+ * @param client - The page's query cache.
  * @returns The render result.
  */
-function mount(nodes = NODES): ReturnType<typeof render> {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function mount(
+  nodes = NODES,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+): ReturnType<typeof render> {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -622,5 +623,39 @@ describe('NodeHistoryPanelContainer focus from a task row’s View', () => {
         .some((row) => row.dataset.focused === 'true'),
     ).toBe(false);
     expect(vi.mocked(canvasApi.listNodeHistory)).toHaveBeenCalledTimes(2);
+  });
+
+  // inner#1045: the page asked for here used to cancel the re-read a finished run had started.
+  it.each([
+    { asks: 'the end of the list in view', focus: undefined },
+    { asks: 'a focused entry on a later page', focus: 'late' },
+  ])('lets a re-read end before $asks loads the next page, so a new entry is not lost', async ({ focus }) => {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: true }])); }
+      disconnect(): void {}
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const reads: { offset: number | undefined; answer: (ids: string[], total: number) => void }[] = [];
+    // The case above leaves a page it never asked for.
+    vi.mocked(canvasApi.listNodeHistory).mockReset().mockImplementation((_node, _project, options) => new Promise((resolve) => {
+      reads.push({ offset: options?.offset, answer: (ids, total) => resolve({ entries: ids.map(entry), total } as never) });
+    }));
+    mount(NODES, client);
+    act(() => {
+      canvasSessions.of('').getState().openHistoryPanel('target', focus);
+    });
+    await waitFor(() => expect(reads).toHaveLength(1));
+    act(() => reads[0]!.answer(['b', 'c'], 3));
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    act(() => { void client.invalidateQueries({ queryKey: ['node-history'] }); });
+    await waitFor(() => expect(reads.length).toBeGreaterThan(2));
+    act(() => reads[2]!.answer(['new', 'b'], 4));
+    await waitFor(() => expect(reads.length).toBeGreaterThan(3));
+    act(() => reads.at(-1)!.answer(['c', 'late'], 4));
+    await waitFor(() =>
+      expect(screen.getAllByTestId('node-history-row').map((row) => row.dataset.entryId)).toEqual(['new', 'b', 'c', 'late']),
+    );
   });
 });

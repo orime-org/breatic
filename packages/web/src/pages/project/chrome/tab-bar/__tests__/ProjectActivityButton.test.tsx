@@ -9,6 +9,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  act,
   render as rtlRender,
   screen,
   waitFor,
@@ -890,4 +891,29 @@ describe('a role change names the role the way the member list does (inner#2384)
       setLocale('en');
     }
   });
+});
+
+// The next page asked for here used to cancel the re-read a new row had started.
+it('lets a re-read end before the end of the list loads the next page, so a new row is not lost (inner#1045)', async () => {
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+    observe(): void { queueMicrotask(() => this.report([{ isIntersecting: true }])); }
+    disconnect(): void {}
+  });
+  const reads: { cursor: string | undefined; answer: (page: unknown) => void }[] = [];
+  listMock.mockImplementation((_project: string, cursor: string | undefined) => new Promise((resolve) => { reads.push({ cursor, answer: resolve }); }));
+  const client = new AppQueryClient({ defaultOptions: { queries: { retry: false } } });
+  rtlRender(<QueryClientProvider client={client}><TooltipProvider><ProjectActivityButton projectId={PID} /></TooltipProvider></QueryClientProvider>);
+  await userEvent.click(screen.getByTestId('project-activity-trigger'));
+  await waitFor(() => expect(reads).toHaveLength(1));
+  act(() => reads[0]!.answer({ items: [entry({ id: 'old' })], nextCursor: 'c' }));
+  await waitFor(() => expect(reads).toHaveLength(2));
+
+  act(() => { void client.invalidateQueries({ queryKey: ['project-activities', PID] }); });
+  await waitFor(() => expect(reads.length).toBeGreaterThan(2));
+  act(() => reads[2]!.answer({ items: [entry({ id: 'new' }), entry({ id: 'old' })], nextCursor: 'c' }));
+  await waitFor(() => expect(reads.at(-1)!.cursor).toBe('c'));
+  act(() => reads.at(-1)!.answer({ items: [entry({ id: 'older' })], nextCursor: null }));
+  await screen.findByTestId('project-activity-entry-older');
+  expect(screen.getByTestId('project-activity-entry-new')).toBeInTheDocument();
 });

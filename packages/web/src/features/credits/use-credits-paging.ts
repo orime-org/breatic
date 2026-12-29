@@ -64,7 +64,7 @@ export function useCreditsPaging<T>({
     enabled,
   });
 
-  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
+  const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError } =
     query;
   // Stable, so the watcher's effect does not re-subscribe every render.
   const loadMore = React.useCallback((): void => {
@@ -77,7 +77,8 @@ export function useCreditsPaging<T>({
   );
 
   const { scrollerRef, sentinelRef } = useScrolledToEnd({
-    enabled: hasNextPage && !isFetchingNextPage,
+    // Not during any read: asking for a page during a re-read cancels it, and what it was for is lost.
+    enabled: hasNextPage && !isFetching,
     onReachEnd: loadMore,
     itemCount: rows.length,
     // A page that did not arrive stops the watcher until the user scrolls

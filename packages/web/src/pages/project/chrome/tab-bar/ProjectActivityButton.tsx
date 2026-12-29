@@ -314,21 +314,22 @@ export function ProjectActivityButton({
   });
 
   // Infinite scroll: fetch the next page when the tail sentinel enters
-  // the list viewport. Depends only on the primitives that matter (not
+  // the list viewport, once no read is out: asking for a page during a
+  // re-read cancels it, and the row it was for is lost. Depends only on the primitives that matter (not
   // the whole query object, whose identity changes every render and
   // would tear down + rebuild the observer on each render).
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+  const { hasNextPage, isFetching, fetchNextPage } = feed;
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || !open) return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && hasNextPage && !isFetchingNextPage) {
+      if (entries.some((e) => e.isIntersecting) && hasNextPage && !isFetching) {
         void fetchNextPage();
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [open, hasNextPage, isFetching, fetchNextPage]);
 
   /**
    * Restores a deleted space via `onRestore`, then refreshes the feed (the
