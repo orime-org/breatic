@@ -26,6 +26,7 @@ import { readTopBlocks } from '@web/spaces/document/document-blocks-read';
 import { tableClippedBlocks } from '@web/spaces/document/document-table-copy';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { columnsBlock, para } from '@web/spaces/document/__tests__/column-fixtures';
+import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -97,6 +98,18 @@ describe('what leaves the document from a column group', () => {
     const clipped = tableClippedBlocks(view);
     expect(clipped?.blocks.map((block: { type: string }) => block.type)).toEqual(['paragraph', 'paragraph']);
     expect(clipped?.slice?.content.firstChild?.type.name).toBe('blockGroup');
+  });
+
+  it.each([['words', 'gamma', 5], ['a table', 'cell', 4]] as const)('copies from an item nested in the first column to %s in the next, that item leading', (_what, last, length) => {
+    const nested = { type: 'bulletListItem', content: 'one', children: [{ type: 'bulletListItem', content: 'two', children: [{ type: 'bulletListItem', content: 'three' }] }, { type: 'bulletListItem', content: 'four' }] };
+    const editor = editorWith([columnsBlock({ blocks: [nested, para('five')] }, { blocks: [last === 'cell' ? tableBlock({ rows: [{ cells: ['cell'] }] }) : para('gamma')] })]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, posOf(view.state.doc, 'three'), posOf(view.state.doc, last) + length)));
+    const clipped = tableClippedBlocks(view);
+    const group = clipped?.blocks[0] as unknown as { type: string; children: { children: { type: string; children: unknown[] }[] }[] };
+    expect(group.type).toBe('docColumnList');
+    expect(group.children[0]!.children.map((block) => [block.type, block.children.length])).toEqual([['bulletListItem', 0], ['bulletListItem', 0], ['paragraph', 0]]);
+    expect(() => view.serializeForClipboard(view.state.selection.content())).not.toThrow();
   });
 
   it('reads a group as one lossy block for the Agent', () => {

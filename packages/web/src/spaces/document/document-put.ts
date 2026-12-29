@@ -25,7 +25,7 @@ import { newId, t } from '@breatic/shared';
 import { toast } from '@web/lib/toast';
 
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
-import { DOC_COLUMN } from '@web/spaces/document/document-column-geometry';
+import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-column-geometry';
 import { landingSlice, withoutRowIds } from '@web/spaces/document/document-comment-paste';
 import { gapAtDrop, insertAtGapTr, quotedBeside } from '@web/spaces/document/document-file-input';
 import { QUOTED } from '@web/spaces/document/document-list-block';
@@ -373,7 +373,7 @@ function takeMedia(rows: readonly PMNode[]): { beside: PMNode[]; inside: PMNode[
 
 /**
  * The words of blocks, one line each, nested lines too, a table's cells
- * split by tabs and its rows by line breaks.
+ * split by tabs and its rows by line breaks, columns one after the other.
  * @param rows - The blocks.
  * @returns The text.
  */
@@ -382,6 +382,7 @@ function wordsOf(rows: readonly PMNode[]): string {
     if (node.type.name === DOC_TABLE) {
       return node.children.map((row) => row.children.map((cell) => wordsOf(cell.children)).join('\t')).join('\n');
     }
+    if (node.type.name === DOC_COLUMN_LIST) return node.children.map((column) => wordsOf(column.children)).join('\n');
     const nested = node.lastChild?.type.name === 'blockGroup' ? node.lastChild.children : [];
     // A leaf reads as its `leafText`: a formula block as its `$$` lines.
     return [node.firstChild!.isTextblock ? wordsIn(node.firstChild!) : node.firstChild!.textContent, ...nested.map((child) => wordsOf([child]))].join('\n');

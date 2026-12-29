@@ -1480,6 +1480,10 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     ['all columns into a line above', [landing, two, para('end')], ['Aaa', 'Bbb'], ['landing words', 8], ['landing ', '|', 'Aaa', '|', 'Bbb', 'words', 'end']],
     ['the last two of three columns to the end of the last line', [para('top'), three, landing], ['Bbb', 'Ccc'], ['landing words', 13], ['top', 'Aaa', 'landing words', '|', 'Bbb', '|', 'Ccc', '']],
     ['the columns beside code', [columnsBlock({ blocks: [{ type: 'codeBlock', content: 'let a' }] }, ['Bbb'], ['Ccc']), landing], ['Bbb', 'Ccc'], ['landing words', 8], ['let a', 'landing ', '|', 'Bbb', '|', 'Ccc', 'words']],
+    ['all columns into code', [{ type: 'codeBlock', content: 'let a' }, three, para('end')], ['Aaa', 'Ccc'], ['let a', 5], ['let aAaa\nBbb\nCcc', 'end']],
+    ['two columns in a cell into another cell', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), para('end')], ['Aaa', 'Bbb'], ['Ggg', 3], ['table', 'Ggg', '|', 'Aaa', '|', 'Bbb', '', 'Ccc', 'end']],
+    ['two columns in a cell into a line', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), landing], ['Aaa', 'Bbb'], ['landing words', 8], ['table', 'Ggg', 'Ccc', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
+    ['columns from an item nested in the first', [columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj'], ['Mmm']), landing], ['Ggg', 'Mmm'], ['landing words', 8], ['Ddd', '', 'landing ', '|', 'Ggg', '|', 'Jjj', '|', 'Mmm', 'words']],
     ['a table into a line below', [para('top'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), landing], ['Tttt', 'Uuuu'], ['landing words', 8], ['top', 'landing ', 'table', 'Tttt', 'Uuuu', 'words']],
   ])('moves %s to where it is dropped, leaving nothing behind, and one undo takes it back', async (_what, blocks, [first, last], at, left) => {
     const { editor, manager } = await openReady(blocks as Parameters<typeof open>[0]);
