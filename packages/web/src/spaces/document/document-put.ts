@@ -305,13 +305,15 @@ function pasteSlice(view: EditorView, slice: Slice, handlers: boolean): void {
  * @returns Where the words landed.
  */
 function putWords(view: EditorView, line: PMNode, byPaste: boolean): Placed {
-  const { from, $from, $to } = view.state.selection;
+  const { from } = view.state.selection;
+  // Where the words go once what is selected made way, as `putContent` looks.
+  const { $from } = makeWay(view.state.tr).selection;
   const target = lineAt($from);
   let put = line;
   // A line left with no words of its own (empty, or its words all selected)
   // keeps its type and quote and gives them to the words (§5.4.3):
   // ProseMirror would put the pasted line's in their place.
-  const emptied = $from.parent.isTextblock && $from.sameParent($to) && $from.parentOffset === 0 && $to.parentOffset === $from.parent.content.size;
+  const emptied = $from.parent.isTextblock && $from.parent.content.size === 0;
   if (target !== null && emptied && $from.parent.type.name !== 'paragraph') put = retyped(put, target.node);
   if (target?.node.firstChild?.attrs[QUOTED] === true) put = quoted([put])[0]!;
   pasteSlice(view, openLines(view.state.schema, [put]), byPaste);

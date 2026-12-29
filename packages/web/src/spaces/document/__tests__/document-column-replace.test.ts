@@ -83,3 +83,36 @@ describe('something put in place of whole columns', () => {
     }
   });
 });
+
+describe('something put in place of the words of a line and of what is in the next column', () => {
+  const item = { type: 'bulletListItem', content: 'aaaa' };
+  const heading = { type: 'heading', props: { level: 2 }, content: 'aaaa' };
+  const rest = [columnsBlock(['eeee', 'ffff'], ['gggg'])];
+
+  it.each([
+    ['a list item in a column', [columnsBlock({ blocks: [para('bbbb'), item] }, ['eeee', 'ffff'])], 'bulletListItem'],
+    ['a list item above columns', [item, ...rest], 'bulletListItem'],
+    ['a list item nested in a column', [columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'bbbb', children: [item] }] }, ['eeee', 'ffff'])], 'bulletListItem'],
+    ['a heading in a column', [columnsBlock({ blocks: [para('bbbb'), heading] }, ['eeee', 'ffff'])], 'heading'],
+    ['a list item in the body above a line', [para('top'), item, para('eeee'), para('z')], 'bulletListItem'],
+    ['a heading in the body above a line', [para('top'), heading, para('eeee'), para('z')], 'heading'],
+  ] as const)('leaves %s what it is, as in the body', async (what, blocks, type) => {
+    for (const [way, act] of WAYS) {
+      // Over lines of the body the browser takes the selection away for an input method.
+      if (/table|picture/.test(way) || (way === 'an input method' && what.includes('in the body'))) continue;
+      const { editor } = open([...blocks]);
+      await settled();
+      const view = editor.prosemirrorView!;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, positionOf(editor, 'aaaa', 0), positionOf(editor, 'eeee', 4))));
+      view.focus();
+      act(editor);
+      await settled();
+      const lines: string[] = [];
+      view.state.doc.descendants((node) => { if (node.isTextblock) lines.push(`${node.type.name}:${node.textBetween(0, node.content.size, '', '\n')}`); });
+      const at = lines.findIndex((line) => line.startsWith(`${type}:`) && !line.includes('bbbb'));
+      expect([way, lines[at]]).toEqual([way, { Enter: `${type}:`, 'Shift+Enter': `${type}:\n` }[way] ?? `${type}:N`]);
+      if (way === 'Enter') expect(lines[at + 1]).toBe(`${type}:`);
+      unmountAll();
+    }
+  });
+});

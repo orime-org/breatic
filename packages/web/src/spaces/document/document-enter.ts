@@ -137,20 +137,25 @@ function handleQuotedEnter(editor: ListEditor): boolean {
  * before it that read as a shorthand, `##` or `-`, would turn the line into a
  * heading or a list item and open no line.
  *
- * At the start of a line, on an empty one and on the blocks answering Enter
- * themselves the input rules have nothing to read, so those stay the
- * library's.
+ * A line whose words all went splits into another of its kind here too, as the
+ * library's Enter over a range does: at an empty line that Enter opens a
+ * paragraph, and an empty list item leaves the list. At the start of a line and
+ * on the blocks answering Enter themselves the input rules have nothing to
+ * read, so those stay the library's.
  * @param editor - The editor Enter was pressed in.
  * @returns Whether the line was split here.
  */
 function splitAfterRange(editor: ListEditor): boolean {
   return editor.transact((tr) => {
     const { $from, from } = tr.selection;
-    if (!tr.selection.empty || $from.parentOffset === 0) return false;
+    if (!tr.selection.empty) return false;
     const info = getBlockInfoNearPos(tr, from);
-    if (!info.hasContent || OWN_ENTER_TYPES.some((type) => type === info.content.node.type.name)) return false;
+    if (!info.hasContent) return false;
+    const { type, childCount } = info.content.node;
+    const emptied = childCount === 0 && type.spec.code !== true;
+    if (!emptied && ($from.parentOffset === 0 || OWN_ENTER_TYPES.some((name) => name === type.name))) return false;
     tr.scrollIntoView();
-    return splitCarryingQuote(tr, from, false, false);
+    return splitCarryingQuote(tr, from, emptied, emptied);
   });
 }
 
