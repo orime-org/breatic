@@ -192,6 +192,24 @@ test('the notifications list keeps its title, buttons and count inside it in eve
   }
 });
 
+test('a feed that could not be read says so with its button inside the box, in every language (inner#1045)', async ({ page }) => {
+  await page.route('**/api/v1/projects/*/activities*', (route) => route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'gone' } } }));
+  await inLanguage(page, 'en');
+  await openSmokeProject(page);
+  await page.getByTestId('project-activity-trigger').click();
+  const box = page.getByTestId('project-activity-list').getByRole('alert');
+  await expect(box).toBeVisible({ timeout: FIRST_LOAD_MS });
+  for (const language of INTERFACE_LOCALE_CODES) {
+    await changeLanguage(page, language);
+    await expect(box).toContainText(words(language, 'activity.loadFailed'));
+    const room = await box.evaluate((el) => {
+      const [outer, button] = [el.getBoundingClientRect(), el.querySelector('button')!.getBoundingClientRect()];
+      return Math.min(button.left - outer.left, outer.right - button.right);
+    });
+    expect.soft(room, `from the button to the box's edge in ${language}`).toBeGreaterThanOrEqual(16);
+  }
+});
+
 test('every column head of a Studio table starts where its column does, in English and Arabic (inner#2466)', async ({ page }) => {
   await inLanguage(page, 'en');
   const slug = await studioSlug(page);

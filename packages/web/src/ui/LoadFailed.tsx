@@ -17,7 +17,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 export function LoadFailed({ message, onRetry, testId }: { message: string; onRetry: () => void; testId?: string }): React.JSX.Element {
   const t = useTranslation();
   return (
-    <div role='alert' data-testid={testId} className='flex items-center justify-between gap-4 rounded-content-md border border-border p-4 text-sm text-muted-foreground'>
+    <div role='alert' data-testid={testId} className='flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-content-md border border-border p-4 text-sm text-muted-foreground'>
       {message}
       <Button variant='outline' onClick={onRetry}>{t('pageLoadError.retry')}</Button>
     </div>
