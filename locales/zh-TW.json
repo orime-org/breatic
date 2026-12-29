@@ -252,9 +252,10 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-      "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-      "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+      "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+      "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+      "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+      "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
       "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
@@ -326,7 +327,8 @@
         "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。"
+        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
+        "relaxed_moderation": "開啟寬鬆審核時，{model} 不支援目前的{field}設定。請修改它，或關閉寬鬆審核。"
       },
       "input_field": {
         "prompt": "文字",
@@ -1185,6 +1187,7 @@
         "keep_original_sound": "保留原始聲音",
         "relaxed_moderation": "寬鬆審核",
         "prime": "Prime",
+        "delivery_mode": "語氣",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
@@ -1323,7 +1326,9 @@
         "expired": "樣片已過期，重新出樣片"
       },
       "force": {
-        "draft_480p": "樣片固定 480p"
+        "draft_480p": "樣片固定 480p",
+        "hdr_4k": "HDR 固定 4K",
+        "prime_4k": "4K 需要 Prime"
       }
     },
     "nodeMenu": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
-            "creative": "創意（依提示詞補細節，20 秒以內）"
+            "creative": "創意（依提示詞補細節，60 秒、2560 × 1440 以內）"
           },
           "prompt": "想補出什麼樣的細節，可以不寫"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-        "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-        "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+        "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+        "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+        "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+        "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
         "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",

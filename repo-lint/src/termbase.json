@@ -5197,6 +5197,7 @@
       "server.model.input_limit.item_characters_max",
       "server.model.input_limit.line_characters_max",
       "server.model.input_limit.lines_max",
+      "server.model.input_limit.relaxed_moderation",
       "server.model.input_limit.seconds_max",
       "server.model.input_limit.seconds_min",
       "server.model.not_configured",
@@ -23223,7 +23224,7 @@
   {
     "id": "setting",
     "sense": "settings: configuration options (account, Cookie, BYOK, model and clip settings)",
-    "en": "(?<!style )\\bsettings\\b|\\b(a|no|language) setting\\b",
+    "en": "(?<!style )\\bsettings\\b|(\\b(a|no|language)|\\{field\\}) setting\\b",
     "approved": {
       "zh-CN": "设置",
       "zh-TW": "設定",

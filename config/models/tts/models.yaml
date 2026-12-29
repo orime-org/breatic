@@ -69,7 +69,7 @@ models:
     guide: "Delivery is steered by free-form English instructions in square brackets that persist until changed or reset, plus recognised non-verbal sound tags."
     usage:
       strengths: "Inworld's flagship model, with the best quality and steerability and natural-language steering for speech that fits its context. Tier 1 languages, including English, Chinese, Spanish and Japanese, are the most extensively evaluated, with the most consistent quality and most natural pronunciation."
-      limits: "Text is at most 2,000 UTF-16 code units per non-streaming request. Speaking rate runs 0.5 to 1.5, and Inworld recommends values above 0.8 for high quality. Tier 2 results vary more by language and voice; Tier 3 languages are not evaluated and may not sound native. Speaker similarity is highest in a voice's native language."
+      limits: "Text is at most 2,000 UTF-16 code units per non-streaming request. Delivery is stable, balanced or creative, the last with the widest emotional range. Speaking rate runs 0.5 to 1.5, and Inworld recommends values above 0.8 for high quality. Tier 2 results vary more by language and voice; Tier 3 languages are not evaluated and may not sound native. Speaker similarity is highest in a voice's native language."
       inputs: {}
       prompt: "The text to speak; with no language set, the language is auto-detected. English instructions in square brackets before the text steer delivery until another instruction or [reset]. Recognised sound tags such as [laugh] or [sigh] insert that sound where written. At most 2,000 UTF-16 code units."
       sources:
@@ -277,6 +277,13 @@ models:
         name: "Omar"
         sample_key: "voice-samples/realtime-tts-2/ar/Omar.mp3"
     params:
+      delivery_mode:
+        description: "How steady or expressive the delivery is"
+        label: "Delivery"
+        default: "BALANCED"
+        values: ["STABLE", "BALANCED", "CREATIVE"]
+        value_labels: {"STABLE": "Stable", "BALANCED": "Balanced", "CREATIVE": "Expressive"}
+        fill: "panel"
       speed:
         description: "Speaking speed"
         default: 1

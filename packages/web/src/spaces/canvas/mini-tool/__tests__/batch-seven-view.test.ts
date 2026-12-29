@@ -48,11 +48,11 @@ const LOSSLESS = entry({
   preserve_alpha: { description: '', values: [true, false], default: true, fill: 'tool' },
 });
 
-// inner#2441 design §5.3: the creative way takes MP4 only, up to 20 seconds and 50 MB.
+// The creative way takes MP4 only, up to 60 seconds and 50 MB; it enlarges five times, three when faithful (inner#2496).
 const CREATIVE = entry(
   {
-    video: { description: '', default: null, fill: 'tool', max_total_duration: 20, max_bytes: 52_428_800, containers: ['mp4'] },
-    upscale_factor: { description: '', default: 2, min: 1.5, max: 3, fill: 'tool' },
+    video: { description: '', default: null, fill: 'tool', max_total_duration: 60, max_bytes: 52_428_800, containers: ['mp4'], max_frame: [2560, 1440] },
+    upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.1, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     creativity: { description: '', values: [0, 1], default: 1, fill: 'tool' },
   },
   true,
@@ -95,12 +95,32 @@ describe('upscale ways in the panel', () => {
     expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params: draft, source: mid })).toBeNull();
   });
 
-  it('says the creative way takes MP4 only, and holds it to 20 seconds', () => {
+  it('says the creative way takes MP4 only, and holds it to 60 seconds', () => {
     const spec = tool('video.upscale');
     const params = { method: 'creative' };
     expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 12, mimeType: 'video/quicktime' } })).toBe('sourceFormat');
-    expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 21, mimeType: 'video/mp4' } })).toBe('sourceTooLong');
+    expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 61, mimeType: 'video/mp4' } })).toBe('sourceTooLong');
     expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 12, mimeType: 'video/mp4' } })).toBeNull();
+  });
+
+  it('enlarges up to five times while adding detail, and up to three while faithful, whatever was picked before', () => {
+    const spec = tool('video.upscale');
+    const sent = (creativity: number, upscale_factor: number): unknown => resolvedParams(spec, CREATIVE, { method: 'creative', creativity, upscale_factor }).upscale_factor;
+    expect([sent(1, 5), sent(0, 5), sent(0, 2.5)]).toEqual([5, 3, 2.5]);
+  });
+
+  it('enlarges no further than the largest frame the model makes, so the number picked is the size that comes back', () => {
+    const spec = tool('video.upscale');
+    const sent = (width: number, height: number, creativity: number): unknown =>
+      resolvedParams(spec, CREATIVE, { method: 'creative', creativity, upscale_factor: 5 }, { width, height }).upscale_factor;
+    expect([sent(640, 360, 1), sent(1280, 720, 1), sent(1920, 1080, 1), sent(1080, 1920, 0), sent(2560, 1440, 1), sent(3840, 2160, 1)]).toEqual([5, 3.8, 2.5, 2.5, 1.9, 1.5]);
+  });
+
+  it('refuses a clip whose frame is past the largest the model takes', () => {
+    const spec = tool('video.upscale');
+    const refusal = (width: number, height: number): unknown =>
+      miniToolRefusal({ ...base, spec, entry: CREATIVE, params: { method: 'creative' }, source: { duration: 12, mimeType: 'video/mp4', width, height } });
+    expect([refusal(2560, 1440), refusal(3024, 1964), refusal(3840, 2160)]).toEqual([null, 'sourceFrameTooLarge', 'sourceFrameTooLarge']);
   });
 });
 

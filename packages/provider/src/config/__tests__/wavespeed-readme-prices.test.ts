@@ -95,27 +95,39 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
     { input: { resolution: "1080p", duration: 10, prime: true }, usd: 2.8 },
     { input: { resolution: "480p", duration: 5, prime: false }, usd: 0.25 },
+    // inner#2496: Prime's 4K, $0.51 a second of output and $0.59 in HDR.
+    { input: { resolution: "4k", duration: 5, prime: true }, usd: 2.55 },
+    { input: { resolution: "4k", duration: 5, prime: true, dynamic_range: "hdr" }, usd: 2.95 },
   ],
   "alibaba/happywan/image-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
     { input: { resolution: "720p", duration: 5, prime: true }, usd: 0.7 },
+    { input: { resolution: "4k", duration: 5, prime: true }, usd: 2.55 },
+    { input: { resolution: "4k", duration: 5, prime: true, dynamic_range: "hdr" }, usd: 2.95 },
   ],
   // Prime reference is $0.14 a second of output and 60% of that a second of reference clip.
   "alibaba/happywan/reference-to-video": [
     { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 0.5 },
     { input: { resolution: "720p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.0 },
     { input: { resolution: "720p", duration: 5, reference_videos: urls(1), prime: true }, durations: { reference_videos: [5] }, usd: 1.12 },
+    // At 4K a second of reference clip is $0.31, in HDR too; a 5.76 s clip bills 6.
+    { input: { resolution: "4k", duration: 3, reference_videos: urls(1), prime: true }, durations: { reference_videos: [5.76] }, usd: 3.39 },
+    { input: { resolution: "4k", duration: 3, reference_videos: urls(1), prime: true, dynamic_range: "hdr" }, durations: { reference_videos: [5.76] }, usd: 3.63 },
   ],
-  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own.
+  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own, and $0.82 a second at 4K.
   "alibaba/happywan/motion-control": [
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
     { input: { resolution: "720p", video: "v", prime: true }, durations: { video: [5] }, usd: 1.12 },
     { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.2 },
+    { input: { resolution: "4k", video: "v", prime: true }, durations: { video: [5.76] }, usd: 4.92 },
   ],
   "alibaba/happywan/talking-avatar": [
     { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 1.0 },
     { input: { resolution: "720p", audio: "a", prime: true }, durations: { audio: [10] }, usd: 1.4 },
     { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 0.5 },
+    { input: { resolution: "1080p", audio: "a" }, durations: { audio: [10] }, usd: 2.0 },
+    { input: { resolution: "1080p", audio: "a", prime: true }, durations: { audio: [10] }, usd: 2.8 },
+    { input: { resolution: "4k", audio: "a", prime: true }, durations: { audio: [10] }, usd: 5.1 },
   ],
   "alibaba/wan-3.0/video-edit": [
     { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.15 },
@@ -329,6 +341,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1k" }, usd: 0.02 },
     { input: { resolution: "1.5k" }, usd: 0.02 },
     { input: { resolution: "2k" }, usd: 0.035 },
+    { input: { resolution: "3k" }, usd: 0.079 },
   ],
   "bytedance/seedream-v5.5/edit": [
     { input: { resolution: "1k", images: urls(1) }, usd: 0.028 },
@@ -336,6 +349,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1k", images: urls(10) }, usd: 0.1 },
     { input: { resolution: "2k", images: urls(1) }, usd: 0.043 },
     { input: { resolution: "2k", images: urls(10) }, usd: 0.115 },
+    { input: { resolution: "3k", images: urls(1) }, usd: 0.087 },
   ],
   "bytedance/seedream-v5.5/layer-decomposition": [
     { input: { resolution: "1k", max_images: 2 }, usd: 0.048 },
@@ -362,7 +376,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "black-forest-labs/flux-3/video-upscale": [
     { input: { creativity: 1, video: "v" }, durations: { video: [10] }, usd: 8.3 },
     { input: { creativity: 0, video: "v" }, durations: { video: [10] }, usd: 5.9 },
-    { input: { creativity: 1, video: "v" }, durations: { video: [25] }, usd: 16.6 },
+    { input: { creativity: 1, video: "v" }, durations: { video: [25] }, usd: 20.75 },
+    { input: { creativity: 1, video: "v" }, durations: { video: [60] }, usd: 49.8 },
   ],
   "clarity-ai/flux-upscaler": [
     { input: { target_megapixels: 4 }, usd: 0.2 },
@@ -633,14 +648,14 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
 };
 
 /**
- * Every WaveSpeed binding of the shipped configuration, keyed by its endpoint.
+ * Every WaveSpeed binding of the shipped configuration, keyed by its endpoint, which two models can share.
  * @returns The bindings' pricing by `model_id`.
  */
-function wavespeedEndpoints(): Map<string, { base_price: number; formula: string; discount_rate: number }> {
-  const byEndpoint = new Map<string, { base_price: number; formula: string; discount_rate: number }>();
+function wavespeedEndpoints(): Map<string, { base_price: number; formula: string; discount_rate: number }[]> {
+  const byEndpoint = new Map<string, { base_price: number; formula: string; discount_rate: number }[]>();
   for (const bindings of Object.values(parseProviderConfig(shipped()).models)) {
     for (const binding of bindings) {
-      if (binding.upstream === "wavespeed") byEndpoint.set(binding.model_id, binding.pricing as { base_price: number; formula: string; discount_rate: number });
+      if (binding.upstream === "wavespeed") byEndpoint.set(binding.model_id, [...(byEndpoint.get(binding.model_id) ?? []), binding.pricing as { base_price: number; formula: string; discount_rate: number }]);
     }
   }
   return byEndpoint;
@@ -659,10 +674,11 @@ describe("WaveSpeed pricing contracts in the shipped configuration", () => {
     it(`prices ${endpoint} as its readme does`, async () => {
       const pricing = endpoints.get(endpoint);
       expect(pricing, `${endpoint} declares no pricing`).toBeDefined();
-      const { base_price, formula, discount_rate } = pricing!;
-      for (const c of cases) {
-        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
-        expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
+      for (const { base_price, formula, discount_rate } of pricing!) {
+        for (const c of cases) {
+          const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
+          expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
+        }
       }
     });
   }
@@ -706,8 +722,7 @@ describe("WaveSpeed bindings charge what WaveSpeed charges", () => {
     it(`charges ${endpoint} at WaveSpeed's quoted price`, async () => {
       const pricing = endpoints.get(endpoint);
       expect(pricing, `no WaveSpeed binding for ${endpoint}`).toBeDefined();
-      const { base_price, formula, discount_rate } = pricing!;
-      for (const c of cases) expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {})).toBeCloseTo(c.usd, 6);
+      for (const { base_price, formula, discount_rate } of pricing!) for (const c of cases) expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {})).toBeCloseTo(c.usd, 6);
     });
   }
 });

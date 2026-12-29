@@ -5,6 +5,7 @@
     "Align image": "Am Bild ausrichten",
     "Angry": "Wütend",
     "Auto": "Automatisch",
+    "Balanced": "Ausgewogen",
     "BGM": "Hintergrundmusik",
     "Back": "Hinten",
     "Back left": "Hinten links",
@@ -25,6 +26,7 @@
     "Edit": "Bearbeiten",
     "Edit Sequential": "Serienbearbeitung",
     "Elevated": "Erhöht",
+    "Expressive": "Ausdrucksstark",
     "Extend": "Verlängern",
     "Eye level": "Augenhöhe",
     "Face": "Gesicht",
@@ -95,6 +97,7 @@
     "Shake": "Wackeln",
     "Soft": "Weich",
     "Song": "Song",
+    "Stable": "Stabil",
     "Standard": "Standard",
     "Static shot": "Statischer Shot",
     "Stem Separation": "Spuren trennen",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "Bessert die Naht eines VR-Bildes aus"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig",
-    "happywan-reference-to-video.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig",
-    "happywan-image-to-video.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig",
-    "happywan-motion-control.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig",
-    "happywan-talking-avatar.prime": "Auf HappyWan Prime ausführen: gleicher Funktionsumfang, schneller fertig"
+    "happywan-text-to-video.prime": "Auf HappyWan Prime ausführen: schneller fertig, auch in 4K",
+    "happywan-reference-to-video.prime": "Auf HappyWan Prime ausführen: schneller fertig, auch in 4K",
+    "happywan-image-to-video.prime": "Auf HappyWan Prime ausführen: schneller fertig, auch in 4K",
+    "happywan-motion-control.prime": "Auf HappyWan Prime ausführen: schneller fertig, auch in 4K",
+    "happywan-talking-avatar.prime": "Auf HappyWan Prime ausführen: schneller fertig, auch in 4K"
   },
   "voices": {
     "Adam": "Tiefe, volltönende Erzählstimme",

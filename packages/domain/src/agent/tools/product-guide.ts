@@ -1599,7 +1599,10 @@ export function renderProductGuide(): string {
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
-      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
+      `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
+      `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
+      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
@@ -1931,7 +1934,8 @@ export function renderProductGuide(): string {
       `take ${quoted(t("canvas.generatePanel.param.target_resolution"))} and a clip no longer than ten minutes; ` +
       `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
       `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
-      "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
+      "clip of up to 60 seconds, 50 MB and 2560 by 1440; it enlarges up to 5 times while adding detail and up to 3 times while faithful to " +
+      "the source, and its slider ends sooner on a large clip (3.8 times for 720p, 2.5 for 1080p), at the largest size the model makes; on another clip pressing the upward-arrow button says why. " +
       `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
       `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
       "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +

@@ -252,9 +252,10 @@
       "unavailable": "This tool is unavailable right now.",
       "invalidParam": "\"{name}\" has a value this tool does not take.",
       "foreignSource": "This file cannot be processed.",
-      "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-      "sourceTooLarge": "This tool takes files up to {size}.",
-      "sourceFormat": "This tool takes only {formats} files.",
+      "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
+      "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
+      "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
+      "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
       "resultTooLarge": "This picture is too large to enlarge that many times.",
       "clipsTooLarge": "These clips are too large to join together.",
       "joinClipCount": "A join takes 2 to {max} clips.",
@@ -326,7 +327,8 @@
         "bytes_max": "{model} takes at most {max, number} bytes in {field} (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).",
         "seconds_max": "{model} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.",
         "seconds_min": "{model} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.",
-        "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model."
+        "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model.",
+        "relaxed_moderation": "With Relaxed Moderation on, {model} doesn’t support the current {field} setting. Change it, or turn off Relaxed Moderation."
       },
       "input_field": {
         "prompt": "the text",
@@ -1208,6 +1210,7 @@
         "keep_original_sound": "Keep original sound",
         "relaxed_moderation": "Relaxed Moderation",
         "prime": "Prime",
+        "delivery_mode": "Delivery",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
@@ -1346,7 +1349,9 @@
         "expired": "Draft expired. Make a new draft."
       },
       "force": {
-        "draft_480p": "Draft fixes it at 480p"
+        "draft_480p": "Draft fixes it at 480p",
+        "hdr_4k": "HDR is made at 4K",
+        "prime_4k": "4K needs Prime"
       }
     },
     "edge": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "Standard",
             "degraded": "Degraded footage (blurry or heavily compressed)",
-            "creative": "Creative (adds detail from a prompt, up to 20 s)"
+            "creative": "Creative (adds detail from a prompt, up to 60 s and 2560 × 1440)"
           },
           "prompt": "What detail to bring out; optional"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "This picture is too large to adjust on this device.",
         "sourceTooLargeToExpand": "This picture is already as large as Expand can make it.",
         "ratioTooLarge": "Larger than Expand can make this picture",
-        "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-        "sourceTooLarge": "This tool takes files up to {size}.",
-        "sourceFormat": "This tool takes only {formats} files.",
+        "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
+        "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
+        "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
+        "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
         "noUsableFactor": "This picture is already too large for this way to enlarge.",
         "joinClips": "Clips · joined in order, drag to reorder",
         "joinCrossfadeCap": "Up to {cap} s: half the shortest clip ({shortest} s)",

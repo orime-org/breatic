@@ -5,6 +5,7 @@
     "Align image": "Görsele hizala",
     "Angry": "Öfkeli",
     "Auto": "Otomatik",
+    "Balanced": "Dengeli",
     "BGM": "Fon müziği",
     "Back": "Arka",
     "Back left": "Arka sol",
@@ -25,6 +26,7 @@
     "Edit": "Düzenle",
     "Edit Sequential": "Seri düzenleme",
     "Elevated": "Hafif üst açı",
+    "Expressive": "Etkileyici",
     "Extend": "Uzat",
     "Eye level": "Göz hizası",
     "Face": "Yüz",
@@ -95,6 +97,7 @@
     "Shake": "Sarsıntı",
     "Soft": "Yumuşak",
     "Song": "Şarkı",
+    "Stable": "Kararlı",
     "Standard": "Standart",
     "Static shot": "Sabit çekim",
     "Stem Separation": "Ses parçalarını ayırma",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "VR görselinin birleşim yerini onarır"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır",
-    "happywan-reference-to-video.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır",
-    "happywan-image-to-video.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır",
-    "happywan-motion-control.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır",
-    "happywan-talking-avatar.prime": "HappyWan Prime ile çalıştır; aynı yeteneklerle daha hızlı tamamlanır"
+    "happywan-text-to-video.prime": "HappyWan Prime ile çalıştır; daha hızlı tamamlanır ve 4K üretebilir",
+    "happywan-reference-to-video.prime": "HappyWan Prime ile çalıştır; daha hızlı tamamlanır ve 4K üretebilir",
+    "happywan-image-to-video.prime": "HappyWan Prime ile çalıştır; daha hızlı tamamlanır ve 4K üretebilir",
+    "happywan-motion-control.prime": "HappyWan Prime ile çalıştır; daha hızlı tamamlanır ve 4K üretebilir",
+    "happywan-talking-avatar.prime": "HappyWan Prime ile çalıştır; daha hızlı tamamlanır ve 4K üretebilir"
   },
   "voices": {
     "Adam": "Derin ve tok anlatım",

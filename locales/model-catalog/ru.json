@@ -5,6 +5,7 @@
     "Align image": "По изображению",
     "Angry": "Гнев",
     "Auto": "Авто",
+    "Balanced": "Сбалансированная",
     "BGM": "Фоновая музыка",
     "Back": "Сзади",
     "Back left": "Сзади слева",
@@ -25,6 +26,7 @@
     "Edit": "Редактировать",
     "Edit Sequential": "Серийное редактирование",
     "Elevated": "Немного сверху",
+    "Expressive": "Выразительная",
     "Extend": "Продлить",
     "Eye level": "На уровне глаз",
     "Face": "Лицо",
@@ -95,6 +97,7 @@
     "Shake": "Тряска камеры",
     "Soft": "Мягкий",
     "Song": "Песня",
+    "Stable": "Стабильная",
     "Standard": "Стандартный",
     "Static shot": "Статичный план",
     "Stem Separation": "Разделение на дорожки",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "Исправляет шов VR-изображения"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, возможности те же",
-    "happywan-reference-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, возможности те же",
-    "happywan-image-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, возможности те же",
-    "happywan-motion-control.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, возможности те же",
-    "happywan-talking-avatar.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, возможности те же"
+    "happywan-text-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, доступно 4K",
+    "happywan-reference-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, доступно 4K",
+    "happywan-image-to-video.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, доступно 4K",
+    "happywan-motion-control.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, доступно 4K",
+    "happywan-talking-avatar.prime": "Запустить на HappyWan Prime: видео будет готово быстрее, доступно 4K"
   },
   "voices": {
     "Adam": "Глубокий, звучный голос рассказчика",

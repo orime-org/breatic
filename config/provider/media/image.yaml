@@ -4,7 +4,11 @@
 # upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
-# `from`; no upstream takes a run past them. A reject whose condition counts
+# `from`; no upstream takes a run past them. What a run with relaxed moderation
+# on cannot take is listed there too, its `when` starting
+# `relaxed_moderation = true and `, in our words, with the page of the gateway or
+# the upstream that serves such runs as `source` and the param it is on as
+# `relaxed` (`references` for all its references together). A reject whose condition counts
 # characters or lines states that count as `limit` (our param, `measure`,
 # `max` or `min`, `per` line or item). Each binding names the upstream's
 # model id, the field the prompt goes in, and how each of our params is written there: `field` (dots
@@ -1317,6 +1321,11 @@ models:
           formula: ""
           discount_rate: 100
   seedream-v5.5-text-to-image:
+    rejects:
+      - when: relaxed_moderation = true and aspect_ratio in ["1:2", "2:1", "1:3", "3:1", "4:5", "5:4", "9:21"]
+        reason: "Seedream 5.5 with relaxed moderation: aspect ratios 1:2, 2:1, 1:3, 3:1, 4:5, 5:4 and 9:21 are not offered"
+        relaxed: aspect_ratio
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1338,7 +1347,7 @@ models:
         pricing:
           kind: formula
           base_price: 20000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1368,6 +1377,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:
@@ -1387,6 +1401,15 @@ models:
           formula: '{"total_price": resolution = "2k" ? 35000 : base_price}'
           discount_rate: 100
   seedream-v5.5-edit:
+    rejects:
+      - when: relaxed_moderation = true and aspect_ratio in ["1:2", "2:1", "1:3", "3:1", "4:5", "5:4", "9:21"]
+        reason: "Seedream 5.5 with relaxed moderation: aspect ratios 1:2, 2:1, 1:3, 3:1, 4:5, 5:4 and 9:21 are not offered"
+        relaxed: aspect_ratio
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
+      - when: relaxed_moderation = true and resolution = "3k" and aspect_ratio = "auto"
+        reason: "Seedream 5.5 with relaxed moderation at 3K: name an aspect ratio, as the picture's own is not kept"
+        relaxed: aspect_ratio
+        source: https://docs.toapis.com/docs/en/api-reference/images/seedream-5.5/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1414,7 +1437,7 @@ models:
         pricing:
           kind: formula
           base_price: 28000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1451,6 +1474,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:
@@ -1485,7 +1513,7 @@ models:
       model: gpt-image-2.6-sunburst-seam-repair
       params: { aspect_ratio: "2:1", quality: low, complexity: low, background_mode: opaque }
       values:
-        resolution: { 1k: 1k, 1.5k: 2k, 2k: 2k }
+        resolution: { 1k: 1k, 1.5k: 2k, 2k: 2k, 3k: 4k }
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1508,7 +1536,7 @@ models:
         pricing:
           kind: formula
           base_price: 20000
-          formula: '{"total_price": (resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
+          formula: '{"total_price": (resolution = "3k" ? 79000 : resolution = "2k" ? 35000 : 20000) + 8000 * $count(images)}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -1530,6 +1558,11 @@ models:
               1k: 1K
               1.5k: 1.5K
               2k: 2K
+            # OpenRouter's supported_resolutions stop at 2K.
+            supported:
+              - 1k
+              - 1.5k
+              - 2k
           transparency:
             field: background
             values:

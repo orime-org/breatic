@@ -4,7 +4,11 @@
 # upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
-# `from`; no upstream takes a run past them. A reject whose condition counts
+# `from`; no upstream takes a run past them. What a run with relaxed moderation
+# on cannot take is listed there too, its `when` starting
+# `relaxed_moderation = true and `, in our words, with the page of the gateway or
+# the upstream that serves such runs as `source` and the param it is on as
+# `relaxed` (`references` for all its references together). A reject whose condition counts
 # characters or lines states that count as `limit` (our param, `measure`,
 # `max` or `min`, `per` line or item). Each binding names the upstream's
 # model id, the field the prompt goes in, and how each of our params is written there: `field` (dots
@@ -415,6 +419,18 @@ models:
       - when: get_duration(audios, min=1.8, max=1000000, total=1000000) > get_duration(audios)
         reason: "Seedance 2.5 Flash reference audios: Each file must be 1.8 to 30.2 seconds"
         source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video
+      - when: relaxed_moderation = true and get_duration(videos, min=2, max=30, total=30) != get_duration(videos)
+        reason: "Seedance 2.5 Flash with relaxed moderation: reference videos of 2 to 30 seconds each, 30 seconds in all"
+        relaxed: videos
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
+      - when: relaxed_moderation = true and get_duration(audios, min=2, max=30, total=30) != get_duration(audios)
+        reason: "Seedance 2.5 Flash with relaxed moderation: reference audios of 2 to 30 seconds each, 30 seconds in all"
+        relaxed: audios
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        relaxed: resolution
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -562,6 +578,10 @@ models:
         limit: { field: audios, measure: seconds, max: 15 }
         reason: "Seedance 2.0 Fast reference audios: total length must not exceed 15 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        relaxed: resolution
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1049,6 +1069,14 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1361,6 +1389,10 @@ models:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "Seedance 2.5 Flash duration: The duration of the generated video in seconds (4-30s)."
         source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/image-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.5 Flash with relaxed moderation: 720p and below"
+        relaxed: resolution
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2-5-flash/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1469,6 +1501,10 @@ models:
       - when: duration < 4 or duration > 15 or duration != $floor(duration)
         reason: "Seedance 2.0 Fast duration: The duration of the generated video in seconds (4-15s)."
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/image-to-video
+      - when: relaxed_moderation = true and resolution in ["1080p", "4k"]
+        reason: "Seedance 2.0 Fast with relaxed moderation: 720p and below"
+        relaxed: resolution
+        source: https://docs.toapis.com/docs/en/api-reference/videos/seedance-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1556,6 +1592,22 @@ models:
       - when: dynamic_range = "hdr" and resolution = "720p"
         reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
+        reason: "Kling 4.0 image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
+        relaxed: aspect_ratio
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(end_image)
+        reason: "Kling 4.0 with relaxed moderation: no end frame"
+        relaxed: end_image
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1589,6 +1641,10 @@ models:
       - when: duration < 3 or duration > 20 or duration != $floor(duration)
         reason: "Kling V4.0 Flash duration: The duration of the generated video in seconds (3-20)."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/image-to-video
+      - when: relaxed_moderation = true and aspect_ratio in ["16:9", "9:16", "1:1", "21:9"]
+        reason: "Kling 4.0 Flash image-to-video with relaxed moderation: aspect ratio auto only, the video follows the image"
+        relaxed: aspect_ratio
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1664,6 +1720,26 @@ models:
       - when: $count(images) + $count(videos) + $count(audios) > 15
         reason: "Kling V4.0 references: Combine up to 10 images, 5 videos and 3 audios (15 files at most) in one request."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: relaxed_moderation = true and dynamic_range = "hdr"
+        reason: "Kling 4.0 with relaxed moderation: SDR only"
+        relaxed: dynamic_range
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and resolution = "4k"
+        reason: "Kling 4.0 with relaxed moderation: 1080p and below"
+        relaxed: resolution
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and keep_original_sound = true
+        reason: "Kling 4.0 with relaxed moderation: no original sound"
+        relaxed: keep_original_sound
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(videos)
+        reason: "Kling 4.0 with relaxed moderation: no reference video"
+        relaxed: videos
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(audios)
+        reason: "Kling 4.0 with relaxed moderation: no reference audio"
+        relaxed: audios
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1708,6 +1784,14 @@ models:
       - when: keep_original_sound = true and $count(videos) = 0
         reason: "Kling V4.0 Flash keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video
+      - when: relaxed_moderation = true and keep_original_sound = true
+        reason: "Kling 4.0 Flash with relaxed moderation: no original sound"
+        relaxed: keep_original_sound
+        source: https://token.orime.ai/v1/models
+      - when: relaxed_moderation = true and $exists(videos)
+        reason: "Kling 4.0 Flash with relaxed moderation: no reference video"
+        relaxed: videos
+        source: https://token.orime.ai/v1/models
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1850,6 +1934,14 @@ models:
       - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
         reason: "MiniMax H3 audio_url (reference): per-clip duration [2, 15] s"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
+      - when: relaxed_moderation = true and $exists(audios) and $not($exists(images) or $exists(videos))
+        reason: "MiniMax H3 with relaxed moderation: reference audio needs a reference image or video"
+        relaxed: references
+        source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
+      - when: relaxed_moderation = true and $count(images) + $count(videos) + $count(audios) > 12
+        reason: "MiniMax H3 with relaxed moderation: at most 12 reference files in all"
+        relaxed: references
+        source: https://docs.toapis.com/docs/en/api-reference/videos/minimax-h3/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -2407,13 +2499,13 @@ models:
           discount_rate: 100
   flux-3-video-upscale:
     rejects:
-      - when: get_duration(video) > 20
-        limit: { field: video, measure: seconds, max: 20 }
-        reason: 'FLUX.3 video upscale video: "MP4 video to upscale. Maximum duration: 20 seconds. Maximum file size: 50 MB."'
-        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
-      - when: upscale_factor < 1.5 or upscale_factor > 3
-        reason: 'FLUX.3 video upscale upscale_factor: "Range: 1.5 to 3"'
-        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+      - when: get_duration(video) > 60
+        limit: { field: video, measure: seconds, max: 60 }
+        reason: 'FLUX.3 video upscale input_video: "Clips up to 60 seconds are upscaled whole"'
+        source: https://api.bfl.ai/openapi.json
+      - when: upscale_factor > 5 or (creativity = 0 and upscale_factor > 3)
+        reason: 'FLUX.3 video upscale upscale_factor: "1 to 5 in creative mode, 1 to 3 in precise mode"'
+        source: https://api.bfl.ai/openapi.json
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -2430,10 +2522,12 @@ models:
           - when: $length(prompt) > 12000
             limit: { field: prompt, measure: characters, max: 12000 }
             reason: WaveSpeed prompt maxLength 12000
+          - when: upscale_factor < 1.5
+            reason: 'WaveSpeed upscale_factor: "1.5x to 5x"'
         pricing:
           kind: formula
           base_price: 830000
-          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 20]) * (creativity = 0 ? 590000 : 830000)}'
+          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 60]) * (creativity = 0 ? 590000 : 830000)}'
           discount_rate: 100
   p-video-replace:
     upstreams:
@@ -2510,6 +2604,13 @@ models:
           formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
           discount_rate: 100
   happywan-text-to-video:
+    rejects:
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2530,12 +2631,16 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2553,6 +2658,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2561,9 +2671,16 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 100
   happywan-image-to-video:
+    rejects:
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2589,12 +2706,16 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2629,6 +2750,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2637,7 +2763,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
           discount_rate: 100
   happywan-reference-to-video:
     rejects:
@@ -2649,6 +2775,12 @@ models:
         limit: { field: audios, measure: seconds, max: 45 }
         reason: "HappyWan audios: 45 seconds in total"
         source: https://wavespeed.ai/models/alibaba/happywan/reference-to-video
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
+      - when: dynamic_range = "hdr" and resolution != "4k"
+        reason: "HappyWan Prime dynamic range: hdr is 10-bit HDR10 and needs resolution 4k"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2675,6 +2807,10 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+          # The standard model's endpoint has no dynamic range, so SDR is never written.
+          dynamic_range:
+            field: dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         mentions:
@@ -2684,7 +2820,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? (dynamic_range = "hdr" ? 590000 : 510000) * duration + 310000 * $ceil(get_duration(reference_videos, min=2, max=45, total=45)) : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45)))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
           discount_rate: 95
       - upstream: openrouter
         weight: 2
@@ -2720,6 +2856,11 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+            values:
+              4k: 4K
+          dynamic_range:
+            field: provider.options.alibaba.dynamic_range
+            absent_value: sdr
         drops:
           shots: "*"
         fixed:
@@ -2733,7 +2874,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "4k" ? (`provider.options.alibaba.dynamic_range` = "hdr" ? 590000 : 510000) : resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "4k" ? 310000 : resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
           discount_rate: 100
   happywan-motion-control:
     rejects:
@@ -2741,6 +2882,9 @@ models:
         limit: { field: prompt, measure: characters, max: 5000 }
         reason: "HappyWan prompt: maximum 5,000 characters"
         source: https://wavespeed.ai/models/alibaba/happywan/motion-control
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2766,7 +2910,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6 * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? 820000 : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6) * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
           discount_rate: 95
   happywan-talking-avatar:
     rejects:
@@ -2774,6 +2918,9 @@ models:
         limit: { field: prompt, measure: characters, max: 5000 }
         reason: "HappyWan prompt: maximum 5,000 characters"
         source: https://wavespeed.ai/models/alibaba/happywan/talking-avatar
+      - when: resolution = "4k" and prime != true
+        reason: "HappyWan resolution: only HappyWan Prime outputs 4K"
+        source: https://www.alibabacloud.com/help/en/model-studio/happywan-prime
     model_by:
       param: prime
       values:
@@ -2795,5 +2942,5 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? 140000 * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
+          formula: '{"total_price": prime = true ? (resolution = "4k" ? 510000 : 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1))) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
           discount_rate: 95

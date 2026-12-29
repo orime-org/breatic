@@ -15,10 +15,35 @@ export interface InputLimitShape {
 /** Why no upstream takes a run, as `@breatic/provider` answers it: a value it does not take, or a limit's words. */
 export type InputRefusalShape =
   | { readonly param: string; readonly value: unknown }
-  | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape };
+  | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape; readonly relaxed?: string };
+
+/** What a refusal states for the user, kept with a failed run: the limit it broke, or the setting relaxed moderation does not take. */
+export interface RefusalFacts {
+  readonly limit?: InputLimitShape;
+  readonly relaxed?: string;
+}
+
+/**
+ * What a refusal states for the user.
+ * @param refusal - The refusal.
+ * @returns Its limit and its setting, each only when stated.
+ * @throws {never} Never.
+ */
+export function refusalFacts(refusal: InputRefusalShape): RefusalFacts {
+  if ("param" in refusal) return {};
+  return { ...(refusal.limit && { limit: refusal.limit }), ...(refusal.relaxed && { relaxed: refusal.relaxed }) };
+}
 
 /** The params a limit can be on that have a name of their own; any other is named by its kind: the video or the audio for a length in seconds, else the text. */
 const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "style", "source_audio"]);
+
+/** The names of what relaxed moderation can refuse that has no label of its own under `canvas.generatePanel.param`. */
+const RELAXED_FIELDS: Readonly<Record<string, string>> = {
+  end_image: "canvas.generatePanel.endFrame",
+  videos: "canvas.handle.nodeVideo",
+  audios: "canvas.handle.nodeAudio",
+  references: "canvas.generatePanel.reference",
+};
 
 /**
  * The sentence for a limit, when there is one for its kind.
@@ -48,7 +73,7 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
 
 /**
  * Tell the user, in their language, why a model takes no run as set up (#1521): the limit the run broke when the
- * refusal states a count, else that the settings do not suit the model. One sentence, the same on the panel, in the
+ * refusal states a count, the setting relaxed moderation does not take when that is what stopped it, else that the settings do not suit the model. One sentence, the same on the panel, in the
  * server's refusal and on a failed node.
  * @param refusal - The refusal of the first upstream the run's route would try.
  * @param model - What the user knows the model as.
@@ -56,7 +81,10 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
  * @throws {never} Never.
  */
 export function inputRefusalText(refusal: InputRefusalShape, model: string): string {
-  const limit = "limit" in refusal ? refusal.limit : undefined;
+  const { limit, relaxed } = refusalFacts(refusal);
+  if (relaxed !== undefined) {
+    return t("server.model.input_limit.relaxed_moderation", { model, field: t(RELAXED_FIELDS[relaxed] ?? `canvas.generatePanel.param.${relaxed}`) });
+  }
   const sentence = limit === undefined ? undefined : sentenceOf(limit);
   if (limit === undefined || sentence === undefined) return t("server.model.input_limit.unsupported", { model });
   // A param with a name of its own goes by it; else a length in seconds is of a video or an audio param (`videos`,

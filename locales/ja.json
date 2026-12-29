@@ -252,9 +252,10 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-      "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-      "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+      "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+      "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+      "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+      "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
       "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -326,7 +327,8 @@
         "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは 1 文字 3 バイト、英字は 1 文字 1 バイト）。",
         "seconds_max": "{model} の{field}は 1 回の呼び出しあたり最大 {max, number} 秒です。",
         "seconds_min": "{model} の{field}は 1 回の呼び出しあたり {min, number} 秒以上必要です。",
-        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
+        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
+        "relaxed_moderation": "審査の緩和がオンのとき、{model} は現在の{field}の設定に対応していません。設定を変えるか、審査の緩和をオフにしてください。"
       },
       "input_field": {
         "prompt": "テキスト",
@@ -1185,6 +1187,7 @@
         "keep_original_sound": "元の音を保持",
         "relaxed_moderation": "審査の緩和",
         "prime": "Prime",
+        "delivery_mode": "話し方",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
@@ -1323,7 +1326,9 @@
         "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
       },
       "force": {
-        "draft_480p": "ドラフトは 480p に固定"
+        "draft_480p": "ドラフトは 480p に固定",
+        "hdr_4k": "HDR は 4K に固定",
+        "prime_4k": "4K には Prime が必要"
       }
     },
     "nodeMenu": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
-            "creative": "クリエイティブ（プロンプトで細部を補う、20 秒以内）"
+            "creative": "クリエイティブ（プロンプトで細部を補う、60 秒・2560 × 1440 以内）"
           },
           "prompt": "補いたい細部（任意）"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-        "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-        "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+        "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+        "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+        "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+        "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
         "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",

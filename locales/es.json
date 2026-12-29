@@ -252,9 +252,10 @@
       "unavailable": "Esta herramienta no está disponible en este momento.",
       "invalidParam": "“{name}” tiene un valor que esta herramienta no admite.",
       "foreignSource": "Este archivo no se puede procesar.",
-      "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-      "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-      "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+      "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+      "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+      "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+      "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
       "resultTooLarge": "Esta imagen es demasiado grande para ampliarla tantas veces.",
       "clipsTooLarge": "Estos clips son demasiado grandes para unirlos.",
       "joinClipCount": "Se pueden unir de 2 a {max} clips.",
@@ -326,7 +327,8 @@
         "bytes_max": "{model} admite como máximo {max, number} bytes en {field} (un carácter chino, japonés o coreano cuenta como 3; una letra inglesa, como 1).",
         "seconds_max": "En {field}, {model} admite como máximo {max, plural, one {# segundo} many {# de segundos} other {# segundos}} por llamada.",
         "seconds_min": "En {field}, {model} necesita al menos {min, plural, one {# segundo} many {# de segundos} other {# segundos}} por llamada.",
-        "unsupported": "{model} no admite esta ejecución con la configuración actual. Cambia la configuración o elige otro modelo."
+        "unsupported": "{model} no admite esta ejecución con la configuración actual. Cambia la configuración o elige otro modelo.",
+        "relaxed_moderation": "Con la moderación flexible activada, {model} no admite la configuración actual de «{field}». Cámbiala o desactiva la moderación flexible."
       },
       "input_field": {
         "prompt": "el texto",
@@ -1208,6 +1210,7 @@
         "keep_original_sound": "Conservar sonido original",
         "relaxed_moderation": "Moderación flexible",
         "prime": "Prime",
+        "delivery_mode": "Expresividad",
         "dynamic_range": "Rango dinámico",
         "motion_prompt": "Movimiento",
         "ambience": "Ambiente",
@@ -1346,7 +1349,9 @@
         "expired": "El borrador expiró. Crea uno nuevo."
       },
       "force": {
-        "draft_480p": "El borrador la fija en 480p"
+        "draft_480p": "El borrador la fija en 480p",
+        "hdr_4k": "El HDR la fija en 4K",
+        "prime_4k": "4K requiere Prime"
       }
     },
     "edge": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "Estándar",
             "degraded": "Material degradado (borroso o muy comprimido)",
-            "creative": "Creativo (añade detalle a partir de un prompt, hasta 20 s)"
+            "creative": "Creativo (añade detalle a partir de un prompt, hasta 60 s y 2560 × 1440)"
           },
           "prompt": "Qué detalle quieres resaltar; opcional"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "Esta imagen es demasiado grande para ajustarla en este dispositivo.",
         "sourceTooLargeToExpand": "Esta imagen ya tiene el tamaño máximo que admite “Expandir”.",
         "ratioTooLarge": "Supera el tamaño que “Expandir” puede dar a esta imagen",
-        "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-        "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-        "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+        "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+        "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+        "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+        "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
         "noUsableFactor": "Esta imagen ya es demasiado grande para ampliarla de esta forma.",
         "joinClips": "Clips · se unen en orden; arrastra para reordenar",
         "joinCrossfadeCap": "Hasta {cap} s: la mitad del clip más corto ({shortest} s)",

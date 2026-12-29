@@ -85,6 +85,20 @@ describe("a model whose filled source brings a second call (inner#1696)", () => 
   });
 });
 
+describe("settings a forced value overrides (inner#2496)", () => {
+  it.each([
+    ["happywan-text-to-video", { prime: false, resolution: "4k" }],
+    ["happywan-text-to-video", { resolution: "720p", prime: false, dynamic_range: "hdr" }],
+    ["seedance-2.5-text-to-video", { resolution: "1080p", draft: true }],
+  ])("prices %s at %j as the run goes, turning none of them away", async (name, params) => {
+    const answer = await run({ nodeType: "video", mode: "t2v", params });
+    if (!answer.available) throw new Error("expected models");
+    const model = answer.models.find((one) => one.name === name)!;
+    expect(model.price).toEqual(await estimateModelCredits(name, { params }));
+    expect(model.rejected ?? []).toEqual([]);
+  });
+});
+
 describe("list_generation_models with target 3d", () => {
   it("lists the one text-to-3D entry for t23d", async () => {
     const answer = await run({ target: "3d", mode: "t23d" });

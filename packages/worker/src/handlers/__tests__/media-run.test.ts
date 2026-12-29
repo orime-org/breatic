@@ -482,6 +482,13 @@ describe("how a run ends", () => {
     });
   });
 
+  it("stores the setting relaxed moderation does not take (inner#2496)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [{ upstream: "orime", kind: "unsupported_input", reason: "1080p and below", relaxed: "resolution" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("input_refused", { model: "Voice Model", relaxed: "resolution" }) });
+  });
+
   it("stores the refusal without a limit when it names no count", async () => {
     setLocaleMessages("en", JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../locales/en.json"), "utf8")) as Record<string, unknown>);
     setLocale("en");

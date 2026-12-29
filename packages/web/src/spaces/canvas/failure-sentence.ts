@@ -74,8 +74,8 @@ export function failureSentence(
   const held = readTaskFailure(stored ?? null);
   const reason = held.reason;
   if (reason === null) return stored ?? '';
-  // #1521: the limit a refused run broke, said the way the panel and the server say it.
-  if (reason === 'input_refused' && held.limit !== undefined) return inputRefusalText({ reason: '', limit: held.limit }, held.model ?? '');
+  // #1521: the limit or setting a refused run broke, said the way the panel and the server say it.
+  if (reason === 'input_refused' && (held.limit ?? held.relaxed) !== undefined) return inputRefusalText({ ...held, reason: '' }, held.model ?? '');
   const ceiling = getCachedUnderstandMaxBytes();
   // The formats are named for the sentences that carry them; the rest hold no
   // such placeholder and ICU leaves an unused parameter alone. A node holding

@@ -26,6 +26,7 @@ import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { arrangeTimelineClips } from '@web/data/yjs/timeline-arrangement';
 import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
+import type { KeyPlan } from '@web/data/api/byok';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
@@ -112,6 +113,7 @@ export interface CanvasRead extends FitInput {
  * @param catalog - The model catalog.
  * @param firstVoiceOf - Reads each model's first voice.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
+ * @param keyPlan - Whose key the Project's runs use.
  * @returns The canvas and every link on it, empty when none of the nodes can be handed over.
  */
 export function readCanvas(
@@ -120,13 +122,14 @@ export function readCanvas(
   catalog: ModelCatalog,
   firstVoiceOf: FirstVoiceOf,
   picked?: readonly string[],
+  keyPlan?: KeyPlan,
 ): CanvasRead {
   const nodes = readNodes(doc);
   const links = readEdges(doc);
   const snapshot = snapshotOfPick(
     { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
-    pickReaders(catalog, doc, firstVoiceOf),
+    pickReaders(catalog, doc, firstVoiceOf, keyPlan),
   );
   if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);

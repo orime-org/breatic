@@ -252,9 +252,10 @@
       "unavailable": "이 도구는 지금 사용할 수 없습니다.",
       "invalidParam": "\"{name}\" 값은 이 도구에서 지원하지 않습니다.",
       "foreignSource": "이 파일은 처리할 수 없습니다.",
-      "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
-      "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
-      "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
+      "sourceTooLong": "{by, select, way {이 방식은} other {이 도구는}} {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
+      "sourceTooLarge": "{by, select, way {이 방식은} other {이 도구는}} {size} 이내의 파일만 처리합니다.",
+      "sourceFrameTooLarge": "{by, select, way {이 방식은} other {이 도구는}} {width} × {height} 이내의 동영상만 처리합니다.",
+      "sourceFormat": "{by, select, way {이 방식은} other {이 도구는}} {formats} 형식의 파일만 처리합니다.",
       "resultTooLarge": "이 이미지는 너무 커서 이 배율로 확대할 수 없습니다.",
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
@@ -326,7 +327,8 @@
         "bytes_max": "{model}의 {field}은(는) 최대 {max, number}바이트입니다(한중일 문자는 한 글자에 3바이트, 영문자는 1바이트).",
         "seconds_max": "{model}의 {field}은(는) 호출당 최대 {max, number}초입니다.",
         "seconds_min": "{model}의 {field}은(는) 호출당 {min, number}초 이상이어야 합니다.",
-        "unsupported": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요."
+        "unsupported": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요.",
+        "relaxed_moderation": "완화된 심사를 켜면 {model}은(는) 현재 {field} 설정을 지원하지 않습니다. 설정을 바꾸거나 완화된 심사를 끄세요."
       },
       "input_field": {
         "prompt": "텍스트",
@@ -1185,6 +1187,7 @@
         "keep_original_sound": "원본 소리 유지",
         "relaxed_moderation": "완화된 심사",
         "prime": "Prime",
+        "delivery_mode": "말투",
         "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",
@@ -1323,7 +1326,9 @@
         "expired": "초안이 만료되었습니다. 새 초안을 만드세요."
       },
       "force": {
-        "draft_480p": "초안은 480p로 고정"
+        "draft_480p": "초안은 480p로 고정",
+        "hdr_4k": "HDR은 4K로 고정",
+        "prime_4k": "4K에는 Prime이 필요함"
       }
     },
     "nodeMenu": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "표준",
             "degraded": "열화 영상(흐릿하거나 압축이 심한 영상)",
-            "creative": "크리에이티브(프롬프트로 디테일 추가, 20초 이내)"
+            "creative": "크리에이티브(프롬프트로 디테일 추가, 60초·2560 × 1440 이내)"
           },
           "prompt": "더할 디테일(선택)"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "이 이미지는 너무 커서 이 기기에서 색 보정할 수 없습니다.",
         "sourceTooLargeToExpand": "이 이미지는 이미 확장할 수 있는 최대 크기입니다.",
         "ratioTooLarge": "확장으로 만들 수 있는 최대 이미지 크기를 넘습니다",
-        "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
-        "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
-        "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
+        "sourceTooLong": "{by, select, way {이 방식은} other {이 도구는}} {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
+        "sourceTooLarge": "{by, select, way {이 방식은} other {이 도구는}} {size} 이내의 파일만 처리합니다.",
+        "sourceFrameTooLarge": "{by, select, way {이 방식은} other {이 도구는}} {width} × {height} 이내의 동영상만 처리합니다.",
+        "sourceFormat": "{by, select, way {이 방식은} other {이 도구는}} {formats} 형식의 파일만 처리합니다.",
         "noUsableFactor": "이 이미지는 너무 커서 이 방식으로는 확대할 수 없습니다.",
         "joinClips": "클립 · 순서대로 이어 붙임, 드래그해 순서 변경",
         "joinCrossfadeCap": "최대 {cap}초: 가장 짧은 클립({shortest}초)의 절반",

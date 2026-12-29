@@ -29,4 +29,14 @@ describe('ParamToggleRow (inner#1691)', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'PBR' }));
     expect(onLocked).toHaveBeenCalledTimes(1);
   });
+
+  it('says which rule holds the switch where its state word stands (inner#2496)', () => {
+    const { rerender } = render(<ParamToggleRow id='row' label='Prime' checked onCheckedChange={() => {}} onLocked={() => {}} note='4K needs Prime' />);
+    expect(screen.getByTestId('row-note')).toHaveTextContent('4K needs Prime');
+    expect(screen.queryByText('On')).toBeNull();
+
+    rerender(<ParamToggleRow id='row' label='Prime' checked onCheckedChange={() => {}} />);
+    expect(screen.queryByTestId('row-note')).toBeNull();
+    expect(screen.getByText('On')).toBeInTheDocument();
+  });
 });

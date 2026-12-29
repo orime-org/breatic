@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MediaBinding } from "@provider/config/schema.js";
+import { modelIdOf, type MediaBinding } from "@provider/config/schema.js";
 import { fieldFits, missingRequired, type Leaf, type SchemaSnapshot } from "@provider/config/upstream-schema.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
@@ -632,14 +632,18 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
   const params = models.get(model) ?? {};
   /**
    * The schema of the endpoint a filled param goes to: one that sends the run to another model by being filled (`"*"`)
-   * is a field of that model's alone.
+   * is a field of that model's alone, and so is one the model's own endpoint lacks (a dynamic range on HappyWan Prime),
+   * which the values test below then lets no unswitched run send.
    * @param name - The param.
    * @returns The schema.
    */
   const schemaOf = (name: string): SchemaSnapshot => {
     const by = config.media.models[model]?.model_by;
     const filled = binding.model_id_by?.["*"];
-    return filled !== undefined && by?.param === name ? snapshotFor(binding.upstream, filled)! : snapshot!;
+    if (filled !== undefined && by?.param === name) return snapshotFor(binding.upstream, filled)!;
+    const field = binding.params?.[name]?.field;
+    const switched = Object.values(binding.model_id_by ?? {}).map((id) => snapshotFor(binding.upstream, id)!);
+    return field === undefined || snapshot!.fields[field] !== undefined ? snapshot! : (switched.find((s) => s.fields[field] !== undefined) ?? snapshot!);
   };
 
   it("has a committed schema snapshot", () => {
@@ -699,10 +703,13 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
       // A param an extra step serves is sent as what that step made, not as the run's value.
       if (field === undefined || binding.extra_steps?.some((step) => step.for_param === name)) continue;
       for (const value of samplesOf(name, param, binding, snapshot)) {
-        if ((await rejectedInput(rules, binding.upstream, sampleRun({ ...base, [name]: value }, SAMPLE_TEXT))) !== undefined) continue;
+        // What the value forces on the others goes with it (4K runs on Prime), and with it the endpoint the run is sent to.
+        const run = { ...resolvedParams(catalogModels.get(model)!, { ...base, [name]: value }), [name]: value };
+        if ((await rejectedInput(rules, binding.upstream, sampleRun(run, SAMPLE_TEXT))) !== undefined) continue;
         const written = at(buildBody(binding, { prompt: "", params: { [name]: value } }), field);
         if (written === undefined) continue;
-        if (!fieldFits(schemaOf(name), field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)}`);
+        const endpoint = modelIdOf({ ...binding, switch_param: config.media.models[model]?.model_by?.param }, run);
+        if (!fieldFits(snapshotFor(binding.upstream, endpoint)!, field, written)) bad.push(`${name}=${JSON.stringify(value)} -> ${field}=${JSON.stringify(written)} on ${endpoint}`);
       }
     }
     expect(bad, bad.join("\n")).toEqual([]);

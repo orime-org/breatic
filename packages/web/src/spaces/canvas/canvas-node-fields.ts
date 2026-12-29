@@ -13,10 +13,11 @@ import { GENERATION_NODE_MODES, extractPromptText, isGenerationNodeType, isStand
 
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
+import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
 import { slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
 
-/** A node's fields, without how the read handed them to the model. */
-export type NodeFields = Omit<ReadCanvasNode, 'partial' | 'cut'>;
+/** A node's fields, without whose key its runs use and how the read handed them to the model. */
+export type NodeFields = Omit<ReadCanvasNode, 'draftOff' | 'partial' | 'cut'>;
 
 /**
  * A value as a record, or an empty one.
@@ -175,7 +176,11 @@ export function readCanvasOf(
   return {
     spaceId: space.id,
     spaceName: space.name,
-    nodes: nodes.map((entry) => ({ ...nodeFieldsOf(entry), ...fitOf(entry.id) })),
+    nodes: nodes.map((entry) => ({
+      ...nodeFieldsOf(entry),
+      ...(recordOf(recordOf(entry.current).forced)[DRAFT] === false && { draftOff: true as const }),
+      ...fitOf(entry.id),
+    })),
     edges: links.flatMap(({ source, target }) => (read.has(target) ? [{ source, target }] : [])),
   };
 }

@@ -252,9 +252,10 @@
       "unavailable": "ใช้เครื่องมือนี้ไม่ได้ในขณะนี้",
       "invalidParam": "“{name}” มีค่าที่เครื่องมือนี้ไม่รองรับ",
       "foreignSource": "ประมวลผลไฟล์นี้ไม่ได้",
-      "sourceTooLong": "เครื่องมือนี้รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
-      "sourceTooLarge": "เครื่องมือนี้รับไฟล์ขนาดสูงสุด {size}",
-      "sourceFormat": "เครื่องมือนี้รับเฉพาะไฟล์รูปแบบ {formats}",
+      "sourceTooLong": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
+      "sourceTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับไฟล์ขนาดสูงสุด {size}",
+      "sourceFrameTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับวิดีโอขนาดสูงสุด {width} × {height}",
+      "sourceFormat": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับเฉพาะไฟล์รูปแบบ {formats}",
       "resultTooLarge": "รูปภาพนี้ใหญ่เกินกว่าจะขยายตามจำนวนเท่าที่เลือก",
       "clipsTooLarge": "คลิปเหล่านี้ใหญ่เกินกว่าจะรวมกันได้",
       "joinClipCount": "รวมคลิปได้ครั้งละ 2 ถึง {max} คลิป",
@@ -326,7 +327,8 @@
         "bytes_max": "{model} รับ{field}ได้สูงสุด {max, number} ไบต์ (อักขระจีน ญี่ปุ่น หรือเกาหลีนับเป็น 3 ไบต์ ส่วนอักษรอังกฤษนับเป็น 1 ไบต์)",
         "seconds_max": "{model} รับ{field}ได้สูงสุด {max} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
         "seconds_min": "{model} ต้องมี{field}อย่างน้อย {min} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
-        "unsupported": "{model} รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่าหรือเลือกโมเดลอื่น"
+        "unsupported": "{model} รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่าหรือเลือกโมเดลอื่น",
+        "relaxed_moderation": "เมื่อเปิดการกลั่นกรองแบบผ่อนปรน {model} ไม่รองรับการตั้งค่า{field}ปัจจุบัน เปลี่ยนการตั้งค่านี้หรือปิดการกลั่นกรองแบบผ่อนปรน"
       },
       "input_field": {
         "prompt": "ข้อความ",
@@ -1208,6 +1210,7 @@
         "keep_original_sound": "คงเสียงต้นฉบับ",
         "relaxed_moderation": "การกลั่นกรองแบบผ่อนปรน",
         "prime": "Prime",
+        "delivery_mode": "น้ำเสียง",
         "dynamic_range": "ช่วงไดนามิก",
         "motion_prompt": "คำอธิบายการเคลื่อนไหว",
         "ambience": "เสียงบรรยากาศ",
@@ -1346,7 +1349,9 @@
         "expired": "วิดีโอร่างหมดอายุแล้ว ทำวิดีโอร่างใหม่"
       },
       "force": {
-        "draft_480p": "วิดีโอร่างใช้ได้เฉพาะ 480p"
+        "draft_480p": "วิดีโอร่างใช้ได้เฉพาะ 480p",
+        "hdr_4k": "HDR ใช้ได้เฉพาะ 4K",
+        "prime_4k": "4K ต้องใช้ Prime"
       }
     },
     "edge": {
@@ -1639,7 +1644,7 @@
           "variant": {
             "standard": "มาตรฐาน",
             "degraded": "ฟุตเทจคุณภาพต่ำ (เบลอหรือถูกบีบอัดมาก)",
-            "creative": "สร้างสรรค์ (เพิ่มรายละเอียดตามพรอมต์ ยาวสูงสุด 20 วินาที)"
+            "creative": "สร้างสรรค์ (เพิ่มรายละเอียดตามพรอมต์ ยาวสูงสุด 60 วินาที และขนาดสูงสุด 2560 × 1440)"
           },
           "prompt": "รายละเอียดที่อยากให้ชัดขึ้น (ไม่บังคับ)"
         },
@@ -1936,9 +1941,10 @@
         "imageTooLarge": "รูปภาพนี้ใหญ่เกินกว่าจะปรับสีบนอุปกรณ์นี้",
         "sourceTooLargeToExpand": "รูปภาพนี้ใหญ่เท่าที่ขยายได้แล้ว",
         "ratioTooLarge": "ใหญ่เกินกว่าที่จะขยายรูปภาพนี้ได้",
-        "sourceTooLong": "เครื่องมือนี้รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
-        "sourceTooLarge": "เครื่องมือนี้รับไฟล์ขนาดสูงสุด {size}",
-        "sourceFormat": "เครื่องมือนี้รับเฉพาะไฟล์รูปแบบ {formats}",
+        "sourceTooLong": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
+        "sourceTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับไฟล์ขนาดสูงสุด {size}",
+        "sourceFrameTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับวิดีโอขนาดสูงสุด {width} × {height}",
+        "sourceFormat": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับเฉพาะไฟล์รูปแบบ {formats}",
         "noUsableFactor": "รูปภาพนี้ใหญ่เกินกว่าจะขยายด้วยวิธีนี้แล้ว",
         "joinClips": "คลิป · รวมตามลำดับ ลากเพื่อจัดลำดับใหม่",
         "joinCrossfadeCap": "สูงสุด {cap} วินาที ซึ่งเป็นครึ่งหนึ่งของคลิปที่สั้นที่สุด ({shortest} วินาที)",

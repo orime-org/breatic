@@ -5,6 +5,7 @@
     "Align image": "Aligner sur l’image",
     "Angry": "Colère",
     "Auto": "Auto",
+    "Balanced": "Équilibrée",
     "BGM": "Musique de fond",
     "Back": "Arrière",
     "Back left": "Arrière gauche",
@@ -25,6 +26,7 @@
     "Edit": "Modification",
     "Edit Sequential": "Modification en série",
     "Elevated": "Légère plongée",
+    "Expressive": "Expressive",
     "Extend": "Prolongation",
     "Eye level": "À hauteur des yeux",
     "Face": "Visage",
@@ -95,6 +97,7 @@
     "Shake": "Tremblement",
     "Soft": "Douce",
     "Song": "Chanson",
+    "Stable": "Constante",
     "Standard": "Standard",
     "Static shot": "Plan fixe",
     "Stem Separation": "Séparation des pistes",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "Répare la jonction d’une image VR"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite avec les mêmes capacités",
-    "happywan-reference-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite avec les mêmes capacités",
-    "happywan-image-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite avec les mêmes capacités",
-    "happywan-motion-control.prime": "Exécuter sur HappyWan Prime, qui termine plus vite avec les mêmes capacités",
-    "happywan-talking-avatar.prime": "Exécuter sur HappyWan Prime, qui termine plus vite avec les mêmes capacités"
+    "happywan-text-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite et peut produire de la 4K",
+    "happywan-reference-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite et peut produire de la 4K",
+    "happywan-image-to-video.prime": "Exécuter sur HappyWan Prime, qui termine plus vite et peut produire de la 4K",
+    "happywan-motion-control.prime": "Exécuter sur HappyWan Prime, qui termine plus vite et peut produire de la 4K",
+    "happywan-talking-avatar.prime": "Exécuter sur HappyWan Prime, qui termine plus vite et peut produire de la 4K"
   },
   "voices": {
     "Adam": "Narration grave et résonnante",

@@ -4,6 +4,8 @@
 /** The panorama models on WaveSpeed and the repair of a panorama's seam (inner#1696). */
 
 import { describe, expect, it } from "vitest";
+import { directKeys, shipped } from "../../../config/__tests__/shipped.js";
+import { createProvider } from "../../../provider.js";
 import { bodyOf } from "./wavespeed-run.js";
 
 const IMAGE = "https://cdn.example/image/room.png";
@@ -19,6 +21,13 @@ describe("Seedream 5.5 panorama", () => {
     const body = bodyOf("seedream-v5.5-panorama", { aspect_ratio: "2:1", resolution: "1k", images: [IMAGE], transparency: false }, "the cafe in {{ref:images:1}}");
     expect(body).toMatchObject({ images: [IMAGE], prompt: "the cafe in image 1", background: "opaque" });
     expect(body).not.toHaveProperty("transparency");
+  });
+});
+
+describe("the repair after a Seedream 5.5 panorama drawn from a picture", () => {
+  it.each([["1k", "1k"], ["1.5k", "2k"], ["2k", "2k"], ["3k", "4k"]])("runs a %s picture at %s, the repair's size that holds it", (resolution, repaired) => {
+    const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
+    expect(provider.followedRun("seedream-v5.5-panorama", { resolution, images: [IMAGE] })?.params).toMatchObject({ resolution: repaired });
   });
 });
 

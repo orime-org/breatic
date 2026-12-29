@@ -81,7 +81,7 @@ describe("parseProviderConfig", () => {
 
   it("refuses a binding reject that reads a dotted body field", () => {
     const problems = problemsOf(input([bind("wavespeed", 1, { params: { duration: { field: "settings.duration" } }, rejects: [{ when: "settings.duration > 10", reason: "r" }] })]));
-    expect(problems).toEqual(['seedance: the binding to "wavespeed" rejects when "settings.duration > 10", which reads "settings.duration", a dotted field conditions do not read']);
+    expect(problems).toEqual(['seedance: the binding to "wavespeed" rejects when "settings.duration > 10", which reads "settings.duration", a dotted field conditions read only in backquotes']);
   });
 
   it("refuses a binding to an upstream that upstreams.yaml does not declare", () => {

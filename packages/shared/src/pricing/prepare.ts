@@ -10,6 +10,7 @@ import { cleanTextParams, type TextParamSpec } from "@shared/agent/extract-promp
 import { isPresent } from "@shared/item-cap";
 import { joinSlotFiles } from "@shared/join-slot-files";
 import { ceilToCreditCent } from "@shared/credit-cent";
+import { appliesInMode } from "@shared/param-modes";
 
 /** What preparing a run reads off one declared param. */
 export interface PreparableParam {
@@ -17,6 +18,8 @@ export interface PreparableParam {
   readonly fill?: string;
   readonly type?: string;
   readonly optional?: boolean;
+  /** The model's modes that read it, every one when absent. */
+  readonly modes?: readonly string[];
   /** The pool a style slot's files travel in, for a model with no field for them. */
   readonly joins?: string;
   /** The sentence naming a joining slot's files in the prompt. */
@@ -30,6 +33,8 @@ export interface PreparableParam {
 /** What preparing a run reads off one catalog model. */
 export interface PreparableModel {
   readonly takes_prompt: boolean;
+  /** The mode or modes it runs in. */
+  readonly mode?: string | readonly string[];
   readonly params: Readonly<Record<string, PreparableParam>>;
 }
 
@@ -91,9 +96,10 @@ const UNPICKED = "unpicked";
 const CENTS_PER_USD = 100;
 
 /**
- * Prepare one run for an estimate. A required source not picked yet stands in as one placeholder, judged on the
- * user's own params (style files joining a pool do not fill the picture a run cannot go without); a joining slot's
- * files travel inside their pool and its note in the prompt; a prompt not written yet stays empty.
+ * Prepare one run for an estimate. A source every mode of the model requires and nobody picked yet stands in as one
+ * placeholder, judged on the user's own params (style files joining a pool do not fill the picture a run cannot go
+ * without), while one only some modes read (a last frame) is left out; a joining slot's files travel inside their pool
+ * and its note in the prompt; a prompt not written yet stays empty.
  * @param model - The model's catalog entry.
  * @param input - The run as set up so far, its params resolved.
  * @returns The run as provider prices it.
@@ -121,8 +127,10 @@ export function prepareRunParams(model: PreparableModel, input: EstimateInput): 
   // Text as the worker sends it, so a limit on its length reads what the upstream is sent.
   const own: Record<string, unknown> = cleanTextParams(model, input.params);
   const placeholders: string[] = [];
+  const modes = [model.mode ?? []].flat();
   for (const [name, spec] of priced) {
-    if (isSource(name, spec) && !isPresent(valueOf(own, name, spec)) && spec.optional !== true) {
+    const required = spec.optional !== true && modes.every((mode) => appliesInMode(spec, mode));
+    if (required && isSource(name, spec) && !isPresent(valueOf(own, name, spec))) {
       own[name] = spec.type === "list" ? [UNPICKED] : UNPICKED;
       placeholders.push(name);
     }

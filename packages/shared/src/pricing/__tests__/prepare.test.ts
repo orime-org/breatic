@@ -74,6 +74,23 @@ describe("prepareRunParams", () => {
     expect(prepared.params).toEqual({ video: "unpicked", refs: [], tool_slot: null });
   });
 
+  // Only what every run of the model carries is priced: a last frame would price a first-frame run as another one (inner#2496).
+  it("leaves out a source not picked that only some of the model's modes read, and stands in one they all read", () => {
+    const FRAMES: PreparableModel = {
+      takes_prompt: true,
+      mode: ["i2v", "first_last"],
+      params: {
+        image: { fill: "canvas", default: null, modes: ["i2v", "first_last"] },
+        end_image: { fill: "canvas", default: null, modes: ["first_last"] },
+      },
+    };
+    const prepared = prepareRunParams(FRAMES, { params: {} });
+    expect(prepared.placeholders).toEqual(["image"]);
+    expect(prepared.params).toEqual({ image: "unpicked", end_image: null });
+    expect(prepareRunParams({ ...FRAMES, mode: "first_last" }, { params: {} }).placeholders).toEqual(["image", "end_image"]);
+    expect(prepareRunParams(FRAMES, { params: { end_image: "z" } }).params).toEqual({ image: "unpicked", end_image: "z" });
+  });
+
   it("counts a param the caller fills from media it holds as a source", () => {
     expect(prepareRunParams(CLIPS, { params: { video: "v" }, sources: ["tool_slot"] }).placeholders).toEqual(["tool_slot"]);
   });

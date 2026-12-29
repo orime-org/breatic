@@ -75,6 +75,12 @@ const happyWan = (clips: boolean): PriceCase[] => (["480p", "720p", "1080p"] as 
   ...(clips ? { durations: { videos: [7] } } : {}),
   ...(prime ? { fact: "alibaba/happywan-prime" } : {}),
   usd: (f) => 5 * sku(`duration_seconds_${resolution}`)(f) + (clips ? 7 * sku(`input_video_seconds_${resolution}`)(f) : 0),
+}))).concat(["", "_hdr"].map((hdr): PriceCase => ({
+  // 4K, and HDR with it, run on Prime alone (inner#2496); a clip's seconds cost the same in both.
+  input: { resolution: "4k", duration: 5, prime: true, ...(hdr === "" ? {} : { "provider.options.alibaba.dynamic_range": "hdr" }), ...(clips ? { input_references: ["https://cdn.example/clip.mp4"] } : {}) },
+  ...(clips ? { durations: { videos: [7] } } : {}),
+  fact: "alibaba/happywan-prime",
+  usd: (f) => 5 * sku(`duration_seconds_4k${hdr}`)(f) + (clips ? 7 * sku("input_video_seconds_4k")(f) : 0),
 })));
 
 /**
