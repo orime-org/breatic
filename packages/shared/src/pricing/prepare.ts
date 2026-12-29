@@ -10,6 +10,7 @@ import { cleanTextParams, type TextParamSpec } from "@shared/agent/extract-promp
 import { isPresent } from "@shared/item-cap";
 import { joinSlotFiles } from "@shared/join-slot-files";
 import { ceilToCreditCent } from "@shared/credit-cent";
+import { appliesInMode } from "@shared/param-modes";
 
 /** What preparing a run reads off one declared param. */
 export interface PreparableParam {
@@ -128,7 +129,7 @@ export function prepareRunParams(model: PreparableModel, input: EstimateInput): 
   const placeholders: string[] = [];
   const modes = [model.mode ?? []].flat();
   for (const [name, spec] of priced) {
-    const required = spec.optional !== true && modes.every((mode) => spec.modes?.includes(mode) ?? true);
+    const required = spec.optional !== true && modes.every((mode) => appliesInMode(spec, mode));
     if (required && isSource(name, spec) && !isPresent(valueOf(own, name, spec))) {
       own[name] = spec.type === "list" ? [UNPICKED] : UNPICKED;
       placeholders.push(name);
