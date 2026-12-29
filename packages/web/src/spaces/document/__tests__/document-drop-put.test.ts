@@ -1481,6 +1481,8 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     ['the last two of three columns to the end of the last line', [para('top'), three, landing], ['Bbb', 'Ccc'], ['landing words', 13], ['top', 'Aaa', 'landing words', '|', 'Bbb', '|', 'Ccc', '']],
     ['the columns beside code', [columnsBlock({ blocks: [{ type: 'codeBlock', content: 'let a' }] }, ['Bbb'], ['Ccc']), landing], ['Bbb', 'Ccc'], ['landing words', 8], ['let a', 'landing ', '|', 'Bbb', '|', 'Ccc', 'words']],
     ['all columns into code', [{ type: 'codeBlock', content: 'let a' }, three, para('end')], ['Aaa', 'Ccc'], ['let a', 5], ['let aAaa\nBbb\nCcc', 'end']],
+    ['columns starting with a table into code', [{ type: 'codeBlock', content: 'let a' }, columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), para('Aaa')] }, ['Bbb', 'Ccc']), para('end')], ['Tttt', 'Ccc'], ['let a', 5], ['let aTttt\tUuuu\nAaa\nBbb\nCcc', 'end']],
+    ['columns ending with a table into code', [{ type: 'codeBlock', content: 'let a' }, columnsBlock(['Aaa', 'Bbb'], { blocks: [para('Ccc'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] })] }), para('end')], ['Aaa', 'Uuuu'], ['let a', 5], ['let aAaa\nBbb\nCcc\nTttt\tUuuu', 'end']],
     ['two columns in a cell into another cell', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), para('end')], ['Aaa', 'Bbb'], ['Ggg', 3], ['table', 'Ggg', '|', 'Aaa', '|', 'Bbb', '', 'Ccc', 'end']],
     ['two columns in a cell into a line', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), landing], ['Aaa', 'Bbb'], ['landing words', 8], ['table', 'Ggg', 'Ccc', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
     ['columns from an item nested in the first', [columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj'], ['Mmm']), landing], ['Ggg', 'Mmm'], ['landing words', 8], ['Ddd', '', 'landing ', '|', 'Ggg', '|', 'Jjj', '|', 'Mmm', 'words']],
@@ -1494,6 +1496,14 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     expect(layout(editor)).toEqual(left);
     manager.undo();
     expect(layout(editor)).toEqual(before);
+  });
+
+  it('changes nothing when words across the cells of a table in a column are dropped into that table', async () => {
+    const { editor } = await openReady([columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), para('Aaa')] }, ['Bbb'])]);
+    const before = editor.prosemirrorView.state.doc.toJSON();
+    dragWithin(editor, positionOf(editor, 'Tttt', 2), positionOf(editor, 'Uuuu', 2), positionOf(editor, 'Tttt', 0));
+    await settled();
+    expect(editor.prosemirrorView.state.doc.toJSON()).toEqual(before);
   });
 
   it('changes nothing when dropped onto the dragged content itself', async () => {

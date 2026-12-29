@@ -382,7 +382,8 @@ function wordsOf(rows: readonly PMNode[]): string {
     if (node.type.name === DOC_TABLE) {
       return node.children.map((row) => row.children.map((cell) => wordsOf(cell.children)).join('\t')).join('\n');
     }
-    if (node.type.name === DOC_COLUMN_LIST) return node.children.map((column) => wordsOf(column.children)).join('\n');
+    // A range within one group holds its columns without the group.
+    if (node.type.name === DOC_COLUMN_LIST || node.type.name === DOC_COLUMN) return wordsOf(node.children);
     const nested = node.lastChild?.type.name === 'blockGroup' ? node.lastChild.children : [];
     // A leaf reads as its `leafText`: a formula block as its `$$` lines.
     return [node.firstChild!.isTextblock ? wordsIn(node.firstChild!) : node.firstChild!.textContent, ...nested.map((child) => wordsOf([child]))].join('\n');

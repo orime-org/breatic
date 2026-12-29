@@ -71,8 +71,10 @@ function oneCellDepth(selection: Selection): number {
   const { $from, $to } = selection;
   // The innermost cell or column (inner#1314): a column in a cell is a body
   // of its own inside the cell's, and columns selected there lie in the cell.
+  // Words from one cell of a table to another are in none.
   const depth = bodyDepthBetween($from, $to);
-  return depth > 0 ? depth : -1;
+  const role = $from.node($from.sharedDepth($to.pos)).type.spec['tableRole'];
+  return depth > 0 && role !== 'table' && role !== 'row' ? depth : -1;
 }
 
 /**
