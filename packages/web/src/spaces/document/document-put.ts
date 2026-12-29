@@ -33,7 +33,7 @@ import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import type { Read, ReadBlock } from '@web/spaces/document/document-paste-read';
 import { isWordsLine, rowsOf, WORDS, type Rows } from '@web/spaces/document/document-paste-slice';
 import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelectedTable, unfoldTables } from '@web/spaces/document/document-table-nodes';
-import { heldTables, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
+import { heldTables, makeWay, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { textblockWords } from '@web/spaces/document/document-math';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
 import { tellLaidWords } from '@web/spaces/document/moved-words';
@@ -629,7 +629,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   const { doc, selection, schema } = view.state;
   const $drop = options.dropAt === undefined ? null : doc.resolve(options.dropAt);
   const opened = $drop !== null && !$drop.parent.isTextblock;
-  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : view.state.tr.deleteSelection().selection.$from);
+  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : makeWay(view.state.tr).selection.$from);
   const cell = selection instanceof CellSelection && $drop === null ? selection.$anchorCell : cellAround($at);
   const inCell = cell !== null && ($drop !== null || heldTables(selection) === null);
   // HTML with no media takes a code block's plain-text paste where the paste
@@ -736,7 +736,7 @@ function putAtSelection(editor: Editor, kept: Slice, lines: Rows, options: PutOp
   // placed by the gap like any other content.
   if (words && selection.$from.parent.isTextblock && textOnlyAt(selection.$from) === null) return putWords(view, pasted[0], options.byPaste);
   const replaced = !selection.empty || opened;
-  if (!selection.empty) view.dispatch(view.state.tr.deleteSelection());
+  if (!selection.empty) view.dispatch(makeWay(view.state.tr));
   const $caret = view.state.selection.$from;
   const target = textOnlyAt($caret);
   const content = transformedRows();

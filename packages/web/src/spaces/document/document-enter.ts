@@ -42,7 +42,7 @@ import { compositionEnd, type CompositionEnd } from '@web/lib/composition-end';
 import { holdsWholeCell } from '@web/spaces/document/document-cell-content-selection';
 import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
 import { ColumnSpanSelection } from '@web/spaces/document/document-column-span-selection';
-import { heldTables } from '@web/spaces/document/document-table-leave-selection';
+import { heldTables, makeWay } from '@web/spaces/document/document-table-leave-selection';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
 import {
   QUOTED,
@@ -368,7 +368,7 @@ export const documentEnterExtension = createExtension(() => {
           heldTables(editor.prosemirrorState.selection) !== null ||
           holdsWholeCell(editor.prosemirrorState.selection);
         if (tookRange) {
-          editor.transact((tr) => tr.deleteSelection());
+          editor.transact((tr) => makeWay(tr));
         }
         const { selection } = editor.prosemirrorState;
         if (selection instanceof AllSelection) {
@@ -400,7 +400,7 @@ export const documentEnterExtension = createExtension(() => {
         // opens a line under it, but for code in a table that goes whole.
         if (selection instanceof TextSelection && !selection.empty && (!selection.$from.parent.type.spec.code || (heldTables(selection)?.from ?? null) !== null)) {
           editor.transact((tr) => {
-            tr.deleteSelection();
+            makeWay(tr);
             // A selection that ended in code leaves the caret in what is left of it.
             if (tr.selection.$from.parent.type.spec.code) tr.insertText('\n').scrollIntoView();
             else if (tr.selection instanceof TextSelection) tr.replaceSelectionWith(tr.doc.type.schema.nodes['hardBreak']!.create()).scrollIntoView();

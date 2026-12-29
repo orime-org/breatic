@@ -289,6 +289,24 @@ export function tableAtLeavingHead(state: EditorState): TableAt | null {
   return heldTables(state.selection) === null ? null : tableAround(state.selection.$head);
 }
 
+/** The selection across columns, which keeps a column for what comes in; this module cannot import that. */
+interface MakesWay {
+  makeWay(tr: Transaction): void;
+}
+
+/**
+ * Takes a transaction's selection away for what comes in its place, the caret
+ * left where that goes: over whole columns the one the selection starts in
+ * stays, which a delete would take.
+ * @param tr - The transaction.
+ * @returns The transaction.
+ */
+export function makeWay(tr: Transaction): Transaction {
+  if (!('makeWay' in tr.selection)) return tr.deleteSelection();
+  (tr.selection as unknown as MakesWay).makeWay(tr);
+  return tr;
+}
+
 /**
  * Takes away a selection that takes tables whole, through the selection's own
  * replace, the caret left where the body's own deletes leave it. For one
@@ -296,12 +314,13 @@ export function tableAtLeavingHead(state: EditorState): TableAt | null {
  * `deleteSelection` puts the caret there while an end stays on the edge); the
  * replace alone puts it on the next line.
  * @param view - The editor view.
+ * @param comes - Whether an input method puts words in its place.
  * @returns Whether there was one to take away.
  */
-export function takeAwayHeldTables(view: EditorView): boolean {
+export function takeAwayHeldTables(view: EditorView, comes = false): boolean {
   const { selection } = view.state;
   if (heldTables(selection) === null) return false;
-  const tr = view.state.tr.deleteSelection();
+  const tr = comes ? makeWay(view.state.tr) : view.state.tr.deleteSelection();
   if (bodyEdgeAt(selection.$from.doc, selection.from) === 'start') {
     tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from, -1))));
   }
@@ -370,7 +389,7 @@ export const documentTableLeaveSelectionExtension = createExtension(() => ({
         },
         handleDOMEvents: {
           compositionstart: (view) => {
-            takeAwayHeldTables(view);
+            takeAwayHeldTables(view, true);
             return false;
           },
           beforeinput: (view, event) => {
