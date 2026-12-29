@@ -241,9 +241,10 @@ test('Tidy up leaves text nobody has scrolled to yet the room its words draw, in
     [...texts.map(({ id }) => id), last].map((id) => [source, id] as const),
   );
   const button = page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Tidy up', exact: true });
+  // The canvas asked for the fonts of these words as they arrived.
+  await page.evaluate(() => document.fonts.ready);
   await button.click();
   await expect.poll(() => allInView([source, ...texts.map(({ id }) => id), last])).toBe(true);
-  await page.evaluate(() => document.fonts.ready);
   const now = await places();
 
   const canvas = visibleSpace(page);
