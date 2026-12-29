@@ -83,6 +83,8 @@ describe('something put in place of whole columns', () => {
       const view = editor.prosemirrorView!;
       const before = shapeOf(editor.document as never);
       manager.clear();
+      // However long the change takes between making way and putting in.
+      manager.captureTimeout = 0;
       const ends = [positionOf(editor, first, 0), positionOf(editor, last, last.length)] as const;
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, ends[back ? 1 : 0], ends[back ? 0 : 1])));
       view.focus();

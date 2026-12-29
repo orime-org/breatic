@@ -1497,6 +1497,8 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     const { editor, manager } = await openReady(blocks as Parameters<typeof open>[0]);
     const before = layout(editor);
     manager.clear();
+    // However long the move takes between taking away and putting down.
+    manager.captureTimeout = 0;
     dragWithin(editor, positionOf(editor, first, 0), positionOf(editor, last, last.length), positionOf(editor, ...at));
     await settled();
     expect(layout(editor)).toEqual(left);

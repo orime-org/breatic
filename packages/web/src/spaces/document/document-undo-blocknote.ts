@@ -239,8 +239,24 @@ class BodyUndoManager extends KeepingUndoManager {
     };
     this.on('stack-item-added', note);
     this.on('stack-item-updated', note);
+    this.on('stack-item-added', this.holdOpen);
+    this.on('stack-item-updated', this.holdOpen);
     this.doc.on('afterTransaction', this.closeStep);
   }
+
+  /**
+   * Keeps the step open for the rest of what one event handler writes,
+   * however long that takes: a drag takes away and then puts down, a paste or
+   * Enter over a selection makes way and then writes, and on a long document
+   * the time yjs merges by can run out in between, which would leave one undo
+   * halfway. Lifted as the canvas lifts it (`runCanvasUndoBatch`).
+   */
+  private readonly holdOpen = (): void => {
+    const timeout = this.captureTimeout;
+    if (timeout === Number.POSITIVE_INFINITY) return;
+    this.captureTimeout = Number.POSITIVE_INFINITY;
+    queueMicrotask(() => { this.captureTimeout = timeout; });
+  };
 
   /**
    * Ends the step being written once somebody else changes what it made, so
