@@ -128,6 +128,7 @@ import {
   readTextBodies,
   readEdges,
   readNodePlacements,
+  watchTextBodies,
   nodesLandedBy,
   readCanvasGraph,
   nodeDataMap,
@@ -191,7 +192,7 @@ import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
-import { loadTextFonts, withTextFonts } from '@web/spaces/canvas/text-body-box';
+import { loadTextFonts } from '@web/spaces/canvas/text-body-box';
 import { extractText } from '@web/spaces/canvas/text-extract';
 import {
   canConnect,
@@ -455,9 +456,6 @@ const SNAP_GRID: [number, number] = [DOT_GAP_PX, DOT_GAP_PX];
 
 const GROUP_DRAG_FALLBACK_W = EMPTY_NODE_SIZE.width;
 const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
-
-/** The wait for a text's fonts before the `textFontWaitMs` limit is read, the server's own default. */
-const TEXT_FONT_WAIT_FALLBACK_MS = 3000;
 
 /** What an arrange is about to write (inner#2226, inner#1858). */
 interface ArrangePlan {
@@ -3361,8 +3359,7 @@ function CanvasSpaceInner({
   );
   // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
   const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
-  const canvasLimits = useQuery(canvasLimitsQuery()).data;
-  const offersLipSync = canvasLimits?.lipSync !== null;
+  const offersLipSync = useQuery(canvasLimitsQuery()).data?.lipSync !== null;
   const toolsBarTools = React.useMemo(
     () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog, offersLipSync)),
     [toolsBarType, modelCatalog, offersLipSync],
@@ -3648,26 +3645,8 @@ function CanvasSpaceInner({
     return { nodes, under: new Map(nodes.map((node) => [node.id, resultStripFlowDepth(placements.get(node.id)?.results)])) };
   }, [projectId, spaceId, measuredSizeOf]);
 
-  // Words off screen are measured too, by a placement as by an arrange, so
-  // their fonts start loading as soon as the canvas has its nodes.
-  const hasNodes = flowNodes.length > 0;
-  React.useEffect(() => {
-    if (hasNodes) void loadTextFonts(readNodePlacements(projectId, spaceId).map((placement) => placement.bodyText ?? ''));
-  }, [hasNodes, projectId, spaceId]);
-
-  // Runs an arrange of these nodes, or of all, once their words can be measured
-  // in their own fonts, for a user who may still edit by then.
-  const textFontWaitMs = canvasLimits?.textFontWaitMs ?? TEXT_FONT_WAIT_FALLBACK_MS;
-  const whenMeasurable = React.useCallback((run: () => void, ids?: readonly string[]): void => {
-    const picked = new Set(ids);
-    const sized = new Set(
-      buffer.settled()
-        .filter((node) => ids === undefined || picked.has(node.id) || (node.parentId !== undefined && picked.has(node.parentId)))
-        .map((node) => node.id),
-    );
-    const texts = readNodePlacements(projectId, spaceId).flatMap((placement) => (sized.has(placement.id) ? [placement.bodyText ?? ''] : []));
-    withTextFonts(texts, textFontWaitMs, () => { if (mountedRef.current && !readOnlyRef.current) run(); });
-  }, [buffer, projectId, spaceId, textFontWaitMs]);
+  // Words off screen are measured too, by a placement as by an arrange.
+  React.useEffect(() => watchTextBodies(projectId, spaceId, loadTextFonts), [projectId, spaceId]);
 
   // What an arrange of these nodes moves and where to: a toast for what a lock
   // or a collaborator keeps in place, then each unit in its new place with the
@@ -3729,11 +3708,6 @@ function CanvasSpaceInner({
     writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote(), true));
   }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
 
-  const onArrange = React.useCallback(
-    (layout: ArrangeLayout): void => whenMeasurable(() => arrangeSelection(layout), selectedIds),
-    [whenMeasurable, arrangeSelection, selectedIds],
-  );
-
   // Tidy up (inner#1858): the whole canvas along its links, then all of it in
   // view. The camera goes to the bounds worked out here, because what was just
   // written has not been drawn yet; a refused write leaves it where it is.
@@ -3776,8 +3750,8 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     if (!pendingTidyUp) return;
     consumeTidyUp();
-    if (!readOnly) whenMeasurable(tidyUp);
-  }, [pendingTidyUp, consumeTidyUp, readOnly, whenMeasurable, tidyUp]);
+    if (!readOnly) tidyUp();
+  }, [pendingTidyUp, consumeTidyUp, readOnly, tidyUp]);
 
   // The selection's media and words as files: one as itself, several in a zip
   // named after the lone Group or this Space.
@@ -5614,7 +5588,7 @@ function CanvasSpaceInner({
                   bgValue={selectedGroupBg}
                   onPickBg={pickGroupBackground}
                   actions={selectionToolbar.actions}
-                  onArrange={onArrange}
+                  onArrange={arrangeSelection}
                   onDownload={downloadSelection}
                   downloading={downloading}
                   documents={insertTargets}

@@ -45,7 +45,6 @@ import { modelSecondsRange, retakeLimits, userUrlSchema, voiceSampleUrl, nodeHis
 import {
   getCanvasReferencePoolCap,
   getAudioRecordingMaxSeconds,
-  getCanvasTextFontWaitMs,
   getNodeHistoryPageSize,
 } from "@server/config/limits.js";
 import {
@@ -92,9 +91,6 @@ canvas.use("*", requireAuth);
  * `audioRecordingMaxSeconds`: the longest recording into an audio node, where
  * the record panel stops by itself (inner#1697).
  *
- * `textFontWaitMs`: the longest an arrange waits for the fonts of its text
- * nodes (inner#1858).
- *
  * `understandMaxBytes`: largest file an Understand run reads in one call, and
  * so the largest image; audio and video over it are segmented, up to
  * `understandLongMediaMaxBytes`. The browser refuses an image over it before
@@ -128,7 +124,6 @@ canvas.get("/limits", (c) => {
       referencePoolCap: getCanvasReferencePoolCap(),
       nodeHistoryPageSize: getNodeHistoryPageSize(),
       audioRecordingMaxSeconds: getAudioRecordingMaxSeconds(),
-      textFontWaitMs: getCanvasTextFontWaitMs(),
       understandMaxBytes: getUnderstandConfig().max_media_bytes,
       understandLongMediaMaxBytes: getUnderstandConfig().long_media.max_source_bytes,
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,

@@ -61,9 +61,8 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 });
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
-import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api/models';
-import { addEdge, addNode, getCanvasUndoManager, readNodes } from '@web/data/yjs/canvas-space';
+import { addEdge, addNode, getCanvasUndoManager, getTextBody, readNodes } from '@web/data/yjs/canvas-space';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -73,6 +72,7 @@ import { useCanvasStore, useUIStore } from '@web/stores';
 import { canvasGraphs } from '@web/stores/canvas-graph';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { sanitizeModelCatalog } from '@breatic/shared';
+import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 
 const NAME = docName.canvasSpace('p', 's');
 
@@ -124,45 +124,33 @@ function steps(): number {
 /**
  * Mounts the canvas.
  * @param readOnly - Mount it for a viewer.
- * @returns What draws it again with other rights.
  */
-function mount(readOnly = false): (readOnly: boolean) => void {
+function mount(readOnly = false): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  /**
-   * The canvas with these rights.
-   * @param viewer - Whether it is for a viewer.
-   * @returns The tree.
-   */
-  const tree = (viewer: boolean): React.ReactElement => (
+  render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <div data-region='space'>
-          <CanvasSpace projectId='p' spaceId='s' readOnly={viewer} />
+          <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly} />
         </div>
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryClientProvider> as React.ReactElement,
   );
-  const view = render(tree(readOnly));
-  return (viewer) => view.rerender(tree(viewer));
 }
 
 /**
- * Gives the page web fonts that load when the test says so. There is no
- * `check`: WebKit answers it true for a file still on its way.
- * @returns The load calls, and what ends the loading and all of it.
+ * Gives the page web fonts whose files answer when the test says so.
+ * @returns The words fonts were asked for, call by call, and what fails the files.
  */
-function webFonts(): { load: ReturnType<typeof vi.fn>; arrive: () => Promise<void>; fail: () => Promise<void>; settle: () => Promise<void> } {
-  const loading = Promise.withResolvers<void>();
-  const all = Promise.withResolvers<void>();
-  const load = vi.fn((_font: string, _words: string) => loading.promise);
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { load, ready: all.promise } });
+function webFonts(): { asked: string[]; fail: () => Promise<void> } {
+  const asked: string[] = [];
+  const file = Promise.withResolvers<void>();
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { load: (_font: string, words: string) => { asked.push(words); return file.promise; } },
+  });
   onTestFinished(() => { Reflect.deleteProperty(document, 'fonts'); });
-  return {
-    load,
-    arrive: () => act(async () => { loading.resolve(); all.resolve(); }),
-    fail: () => act(async () => loading.reject(new Error('no such file'))),
-    settle: () => act(async () => all.resolve()),
-  };
+  return { asked, fail: () => act(async () => file.reject(new Error('no such file'))) };
 }
 
 /** Presses the toolbar's Tidy up, which posts to the canvas through the store. */
@@ -358,108 +346,41 @@ describe('Tidy up on the whole canvas', () => {
     expect(group()).toEqual(before);
   });
 
-  describe('while the fonts of its words are on their way', () => {
-    beforeEach(() => {
-      seed('src', 0, 0);
-      seed('text', 400, 700, { type: 'text', data: { content: 'Quiet harbour' } });
-      link('src', 'text');
+  it('loads the fonts of words that reach the canvas after it opened, and of words changed later', async () => {
+    const fonts = webFonts();
+    mount();
+    expect(fonts.asked).toEqual([]);
+
+    act(() => {
+      seed('near', 0, 0, { type: 'text', data: { content: 'Quiet harbour' } });
+      seed('far', 9000, 9000, { type: 'text', data: { content: 'Harbour at dawn' } });
     });
+    expect(fonts.asked.join()).toContain('Quiet harbour');
+    expect(fonts.asked.join()).toContain('Harbour at dawn');
 
-    it.each([
-      ['Tidy up', async () => tidy()],
-      ['By connections', async () => { select('src', 'text'); await byConnections(); }],
-    ])('%s waits for them', async (_name, press) => {
-      const fonts = webFonts();
-      mount();
-      const before = places();
+    fonts.asked.length = 0;
+    act(() => writePlainTextIntoBody(getTextBody('p', 's', 'far')!, 'Last tram'));
+    expect(fonts.asked.join()).toContain('Last tram');
+    expect(fonts.asked.join()).not.toContain('Quiet harbour');
 
-      await press();
+    // A file that cannot be had is no error: vitest fails the run on one nobody caught.
+    await fonts.fail();
+  });
 
-      expect(places()).toEqual(before);
-      await fonts.arrive();
-      expect(places()).not.toEqual(before);
-    });
+  it.each([
+    ['Tidy up', async () => tidy()],
+    ['By connections', async () => { select('src', 'text'); await byConnections(); }],
+  ])('%s goes ahead while the fonts are on their way', async (_name, press) => {
+    seed('src', 0, 0);
+    seed('text', 400, 700, { type: 'text', data: { content: 'Quiet harbour' } });
+    link('src', 'text');
+    webFonts();
+    mount();
+    const before = places();
 
-    it.each([
-      ['Tidy up', async () => tidy()],
-      ['By connections', async () => { select('src', 'text'); await byConnections(); }],
-    ])('%s waits for the other files when one cannot be had', async (_name, press) => {
-      const fonts = webFonts();
-      mount();
-      const before = places();
+    await press();
 
-      await press();
-
-      await fonts.fail();
-      expect(places()).toEqual(before);
-      await fonts.settle();
-      expect(places()).not.toEqual(before);
-    });
-
-    it('goes ahead once the wait the server sets is over', async () => {
-      vi.spyOn(canvasApi, 'fetchLimits').mockResolvedValue({ textFontWaitMs: 40 } as Awaited<ReturnType<typeof canvasApi.fetchLimits>>);
-      webFonts();
-      mount();
-      await act(async () => {});
-      const before = places();
-
-      tidy();
-
-      expect(places()).toEqual(before);
-      await waitFor(() => expect(places()).not.toEqual(before), { timeout: 900 });
-    });
-
-    it('starts loading them when the canvas opens', () => {
-      const fonts = webFonts();
-
-      mount();
-
-      expect(fonts.load.mock.calls[0]?.[1]).toContain('Quiet harbour');
-    });
-
-    it('arranges pictures at once', async () => {
-      seed('one', 3000, 0);
-      seed('two', 3500, 900);
-      webFonts();
-      mount();
-      const before = places();
-      select('one', 'two');
-
-      await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
-      await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
-
-      expect(places()['two']).not.toEqual(before['two']);
-    });
-
-    it('waits for the words of a selected Group\'s members', async () => {
-      seed('group', 3000, 0, { type: 'group', data: { width: 800, height: 900 } });
-      seed('in', 24, 24, { type: 'text', parentId: 'group', data: { content: 'Harbour at dawn' } });
-      seed('two', 4500, 900);
-      const fonts = webFonts();
-      mount();
-      const before = places();
-      select('group', 'two');
-
-      await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
-      await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
-
-      expect(places()).toEqual(before);
-      expect(fonts.load.mock.lastCall?.[1]).toBe('Harbour at dawn');
-      await fonts.arrive();
-      expect(places()['two']).not.toEqual(before['two']);
-    });
-
-    it('moves nothing for a user who may no longer edit by then', async () => {
-      const fonts = webFonts();
-      const draw = mount();
-      const before = places();
-
-      tidy();
-      draw(true);
-      await fonts.arrive();
-
-      expect(places()).toEqual(before);
-    });
+    expect(places()).not.toEqual(before);
   });
 
   it('brings the row of results under the lowest node into view', () => {

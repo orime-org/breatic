@@ -72,29 +72,15 @@ export function textNodeHeight(text: string): number {
 }
 
 /**
- * Loads the fonts that draw these texts. A font file covers some scripts and
- * loads when the page first draws one, so a text nobody has scrolled to would
- * be measured in the fallback font. When one file cannot be had the others are
- * still waited for: the one draws in the fallback font, they do not.
+ * Starts loading the fonts that draw these texts. A font file covers some
+ * scripts and loads when the page first draws one, so a text nobody has
+ * scrolled to would be measured in the fallback font.
  * @param texts - The texts.
- * @returns Settles once no file is on its way, or null when there is nothing to load.
  */
-export function loadTextFonts(texts: readonly string[]): Promise<unknown> | null {
+export function loadTextFonts(texts: readonly string[]): void {
   const words = texts.map((text) => text.slice(0, MEASURED_CHARS)).join('');
   // jsdom has no `document.fonts`.
-  if (words === '' || !('fonts' in document)) return null;
-  return document.fonts.load(`14px ${getComputedStyle(document.body).fontFamily}`, words).catch(() => document.fonts.ready);
-}
-
-/**
- * Runs something that measures these texts once their fonts are in, or once
- * the wait is over: the fallback font is then what they are drawn in as well.
- * @param texts - The texts about to be measured.
- * @param waitMs - The longest wait.
- * @param run - What measures them.
- */
-export function withTextFonts(texts: readonly string[], waitMs: number, run: () => void): void {
-  const loading = loadTextFonts(texts);
-  if (loading === null) run();
-  else void Promise.race([loading, new Promise((resolve) => { setTimeout(resolve, waitMs); })]).then(run);
+  if (words === '' || !('fonts' in document)) return;
+  // A file that cannot be had leaves its words drawn, and measured, in the fallback font.
+  document.fonts.load(`14px ${getComputedStyle(document.body).fontFamily}`, words).catch(() => {});
 }

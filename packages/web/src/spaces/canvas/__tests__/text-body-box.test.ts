@@ -13,11 +13,11 @@ describe('textNodeHeight', () => {
       return 576;
     });
 
-    expect(textNodeHeight(`start${'word '.repeat(200_000)}`)).toBe(578);
+    const text = `start${'word '.repeat(200_000)}`;
 
-    expect(laid).toHaveLength(1);
-    expect(laid[0].startsWith('start')).toBe(true);
-    expect(laid[0].length).toBeLessThanOrEqual(10_000);
+    expect(textNodeHeight(text)).toBe(578);
+
+    expect(laid).toEqual([text.slice(0, 10_000)]);
     height.mockRestore();
   });
 });

@@ -1383,6 +1383,38 @@ export function readTextBodies(
 }
 
 /**
+ * Tells the words of a canvas's text nodes: all of them now, then a node's
+ * again on each change to it.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space to watch.
+ * @param tell - Takes the texts.
+ * @returns Stops watching.
+ */
+export function watchTextBodies(
+  projectId: string,
+  spaceId: string,
+  tell: (texts: readonly string[]) => void,
+): () => void {
+  const nodesMap = getDoc(docName.canvasSpace(projectId, spaceId)).getMap<Y.Map<unknown>>(NODES_KEY);
+  /**
+   * Tells the words of these nodes.
+   * @param ids - The nodes.
+   * @returns Nothing.
+   */
+  const tellOf = (ids: Iterable<string>): void => tell([...readTextBodies(projectId, spaceId, [...ids]).values()]);
+  /**
+   * Tells the words of the nodes a write touched.
+   * @param events - What it changed.
+   * @returns Nothing.
+   */
+  const onChange = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void =>
+    tellOf(new Set(events.flatMap((event) => (event.target === nodesMap ? [...event.changes.keys.keys()] : [String(event.path[0])]))));
+  tellOf(nodesMap.keys());
+  nodesMap.observeDeep(onChange);
+  return () => nodesMap.unobserveDeep(onChange);
+}
+
+/**
  * Hand back a text node's body, repairing an empty seat on the way.
  *
  * This is the question an EDITOR asks — "give me the body I can bind to" —

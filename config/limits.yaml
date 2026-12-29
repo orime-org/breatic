@@ -18,13 +18,6 @@ node_history_page_size: 20
 #   via GET /canvas/limits.
 audio_recording_max_seconds: 600
 
-# ── Arranging text nodes ───────────────────────────────
-# canvas_text_font_wait_ms: the longest an arrange of the canvas waits for the
-#   font files its text nodes are drawn with; after it they are sized as they
-#   are drawn at that moment (inner#1858). 3 s is what CSS Fonts recommends for
-#   a font's block period. Served to the frontend via GET /canvas/limits.
-canvas_text_font_wait_ms: 3000
-
 # ── Document snapshots ─────────────────────────────────
 # document_versions_max_per_space: how many live snapshots one document may
 #   hold (inner#1129). A save past it is refused; nothing is deleted for room.
