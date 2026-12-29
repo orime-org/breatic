@@ -142,7 +142,7 @@ function inCellBlocks(view: EditorView, depth: number): ClippedBlocks {
   // ends; the levels down to the cell are the table around the words, and
   // what is left is what the cell holds (Outline `TableCell.ts`
   // `transformCopied` cuts the same levels).
-  const whole = selection.content();
+  const whole = columnLed(selection.content());
   let content: Fragment = whole.content;
   for (let level = 0; level < depth; level += 1) {
     content = content.firstChild?.content ?? Fragment.empty;

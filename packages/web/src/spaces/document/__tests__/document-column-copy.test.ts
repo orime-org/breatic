@@ -112,6 +112,16 @@ describe('what leaves the document from a column group', () => {
     expect(() => view.serializeForClipboard(view.state.selection.content())).not.toThrow();
   });
 
+  it.each([['the next column', 'gamma'], ['the line under the columns', 'under']])('copies in a cell from an item nested in the first column to %s, that item leading', (_what, last) => {
+    const nested = { type: 'bulletListItem', content: 'one', children: [{ type: 'bulletListItem', content: 'two', children: [{ type: 'bulletListItem', content: 'three' }] }] };
+    const editor = editorWith([tableBlock({ rows: [{ cells: [{ blocks: [columnsBlock({ blocks: [nested] }, ['gamma']), para('under')] }, 'other'] }] } as never)]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, posOf(view.state.doc, 'three'), posOf(view.state.doc, last) + last.length)));
+    const blocks = tableClippedBlocks(view)?.blocks as unknown as { type: string; children: { children: { type: string; children: unknown[] }[] }[] }[];
+    expect(blocks.map((block) => block.type)).toEqual(last === 'under' ? ['docColumnList', 'paragraph'] : ['docColumnList']);
+    expect(blocks[0]!.children.map((column) => column.children.map((block) => [block.type, block.children.length]))).toEqual([[['bulletListItem', 0]], [['paragraph', 0]]]);
+  });
+
   it('reads a group as one lossy block for the Agent', () => {
     const editor = editorWith([para('lead'), columnsBlock(['a'], ['b'])]);
     const read = readTopBlocks(editor as never, new Set());

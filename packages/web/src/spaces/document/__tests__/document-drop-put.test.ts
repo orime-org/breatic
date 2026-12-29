@@ -1473,6 +1473,7 @@ describe('a drag within the body, put as its paste at the drop point (design §5
 
   const [two, three] = [columnsBlock(['Aaa'], ['Bbb']), columnsBlock(['Aaa'], ['Bbb'], ['Ccc'])];
   const landing = para('landing words');
+  const nestedFirst = columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj']);
 
   it.each<[string, unknown[], [string, string], [string, number], string[]]>([
     ['all columns to the end of the last line', [para('top'), two, landing], ['Aaa', 'Bbb'], ['landing words', 13], ['top', 'landing words', '|', 'Aaa', '|', 'Bbb', '']],
@@ -1486,6 +1487,8 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     ['two columns in a cell into another cell', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), para('end')], ['Aaa', 'Bbb'], ['Ggg', 3], ['table', 'Ggg', '|', 'Aaa', '|', 'Bbb', '', 'Ccc', 'end']],
     ['two columns in a cell into a line', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), landing], ['Aaa', 'Bbb'], ['landing words', 8], ['table', 'Ggg', 'Ccc', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
     ['columns from an item nested in the first', [columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj'], ['Mmm']), landing], ['Ggg', 'Mmm'], ['landing words', 8], ['Ddd', '', 'landing ', '|', 'Ggg', '|', 'Jjj', '|', 'Mmm', 'words']],
+    ['columns in a cell, from an item nested in the first', [tableBlock({ rows: [{ cells: [{ blocks: [nestedFirst, para('Word')] }, 'Ooo'] }] }), landing], ['Ggg', 'Jjj'], ['landing words', 8], ['table', 'Ddd', '', 'Word', 'Ooo', 'landing ', '|', 'Ggg', '|', 'Jjj', 'words']],
+    ['columns in a cell and the line under them, from an item nested in the first', [tableBlock({ rows: [{ cells: [{ blocks: [nestedFirst, para('Word')] }, 'Ooo'] }] }), landing], ['Ggg', 'Word'], ['landing words', 8], ['table', 'Ddd', '', 'Ooo', 'landing ', '|', 'Ggg', '|', 'Jjj', 'Wordwords']],
     ['a table into a line below', [para('top'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), landing], ['Tttt', 'Uuuu'], ['landing words', 8], ['top', 'landing ', 'table', 'Tttt', 'Uuuu', 'words']],
   ])('moves %s to where it is dropped, leaving nothing behind, and one undo takes it back', async (_what, blocks, [first, last], at, left) => {
     const { editor, manager } = await openReady(blocks as Parameters<typeof open>[0]);
