@@ -296,9 +296,9 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
         if (composing) refusedComposition = true;
         return false;
       };
-      // Taken as a delete, the characters that then come in would be refused
-      // and leave neither them nor what was selected.
-      if (composesOver) return refuse(spaceRefusalMessage('add', size.overCeiling ? 'over_ceiling' : 'full'));
+      // One composition is refused whole: taken as a delete, what it takes away
+      // as it starts, or as it is cancelled, is what was selected.
+      if (composesOver || (composing && refusedComposition)) return refuse(spaceRefusalMessage('add', size.overCeiling ? 'over_ceiling' : 'full'));
       // Step 7 before any planning: part of one XmlText.
       if (size.overCeiling && deletesPartOfOneText(tr, binding)) return refuse(spaceRefusalMessage('add', 'over_ceiling'));
       const plan = planSpaceDelete(tr, binding, { syncKey: options.syncKey, overCeiling: size.overCeiling, deleteTriggered });

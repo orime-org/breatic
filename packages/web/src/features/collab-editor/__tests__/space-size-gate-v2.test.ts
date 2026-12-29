@@ -624,6 +624,30 @@ describe('10.3 step 1, refusal and toast choice', () => {
     expectWarnings(COPY.T_ADD);
   });
 
+  it.each(EDITORS.flatMap((editor) => (['F', 'O'] as const).flatMap((code) => ([['a word', 'hello', 'hello'], ['two lines', 'hello', 'second']] as const)
+    .map(([what, first, last]) => ({ editor, code, what, first, last })))))('$editor.label in $code, a composition over $what that is cancelled leaves it there, and a delete after it goes on', async ({ editor, code, first, last }) => {
+    const subject = editor.open(['hello world', 'second']);
+    const started = begin(subject, editor.name, code);
+    const { view } = subject;
+    select(view, posOf(view.state.doc, first), posOf(view.state.doc, last, last.length));
+    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    for (const typed of ['n', 'ni', '']) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const { tr, selection } = view.state;
+      view.dispatch((typed === '' ? tr.delete(selection.from, selection.to) : tr.insertText(typed)).setMeta('composition', 1));
+    }
+    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expectRefused(subject, started);
+    expectWarnings(code === 'F' ? COPY.T_ADD : COPY.T_OVER);
+    if (code === 'O') return;
+    // jsdom reads as Safari, where ProseMirror drops the first key right after a composition.
+    press(view, 'Backspace');
+    press(view, 'Backspace');
+    await flush();
+    expect(view.state.doc.textContent).not.toContain('hello');
+  });
+
   it.each([
     ...EDITORS.map((editor) => ({ editor, op: 'G-20 typing z', texts: ['hello world'], run: (view: EditorView) => { caretAfter(view, 'hello'); typeText(view, 'z'); } })),
     ...EDITORS.map((editor) => ({ editor, op: 'G-27 Backspace joining two blocks', texts: ['Hello', 'World'], run: (view: EditorView) => { select(view, posOf(view.state.doc, 'World')); press(view, 'Backspace'); } })),
