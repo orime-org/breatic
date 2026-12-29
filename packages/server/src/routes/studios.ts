@@ -525,11 +525,6 @@ studio.delete(
  * The pool is the studio's money and the admin is who manages it, so this
  * page is theirs alone. The web app leaves the section out of everyone else's
  * strip, but a URL is typed as easily as it is clicked, so the door is here.
- *
- * The ledger beside it is the studio's own, one line per generation: taking
- * it by payer would hide what everyone else's top-ups paid for, and would
- * drop the shortfall of a generation that ran short, since a debt names no
- * payer — the studio owes it.
  * @returns `200` with `{ data: StudioCreditsView }`; `403` for anyone who is
  *   not this studio's admin (which also hides whether the studio exists),
  *   `401` when signed out
@@ -549,7 +544,10 @@ studio.get(
 
 /**
  * `GET /api/v1/studio/:slug/credits/ledger` — one page of its ledger, for one
- * Project, one person or both when asked.
+ * Project, one person or both when asked. It is the studio's own, one line per
+ * generation: taking it by payer would hide what everyone else's top-ups paid
+ * for, and would drop the shortfall of a generation that ran short, since a
+ * debt names no payer — the studio owes it.
  * @returns `200` with `{ data: { items: StudioLedgerView[], nextCursor } }`; `403` and `401` as the credits themselves
  */
 studio.get("/:slug/credits/ledger", requireStudioRole("admin"), validate("query", studioLedgerQuerySchema), async (c) => {

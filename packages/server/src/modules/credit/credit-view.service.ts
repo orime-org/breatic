@@ -278,7 +278,8 @@ function toStudioLedgerView(
 }
 
 /**
- * One page of a studio's ledger, for its admin.
+ * One page of a studio's ledger, for its admin: one line per generation, with
+ * whoever ran it. The ledger is the studio's, whoever paid.
  * @param studioId - The studio being viewed.
  * @param rawLimit - The client's `?limit`, if any.
  * @param rawCursor - The client's `?cursor`, if any; one that decodes to nothing reads the first page.
@@ -296,25 +297,14 @@ export async function getStudioLedger(
 }
 
 /**
- * One studio's credits, as its admin sees them.
+ * What one studio can spend and the packs it comes from, for its admin, in
+ * figures that add up: they are read from one snapshot.
  *
- * The pool is the studio's and so is the ledger: the admin manages this
- * studio's money, and taking the ledger by payer would hide what everyone
- * else's top-ups paid for. The person on each line is whoever ran the
- * generation.
- *
- * The tab opens with figures that state they add up, so the first page
- * takes them from one snapshot. A continuation asks for ledger lines and
- * nothing else, and reads only those: the rest is on the client's screen
- * already, and part of it is the studio's whole list of lots, which
- * has no limit and grows with every lot the studio is given.
- *
- * Which page it is comes off the decoded cursor, the same value the ledger
- * read below uses. Asking whether the client sent a string instead splits the
- * request in half on the one input where the two disagree: a cursor that
- * arrives but decodes to nothing would take the ledger to its first page
- * while this half treated the request as a continuation and omitted the
- * fields the tab opens with.
+ * The tab reads its ledger through {@link getStudioLedger}. The first page of
+ * it in this answer, and the answer to a cursor (ledger lines alone), serve
+ * pages opened before that endpoint existed. Whether a cursor was sent is
+ * read off its decoded value: one that decodes to nothing gets the figures
+ * and the first page.
  * @param studioId - The studio being viewed.
  * @param rawLimit - The client's `?limit`, if any.
  * @param rawCursor - The client's `?cursor`, if any.

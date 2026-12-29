@@ -1131,9 +1131,6 @@ export interface StudioCreditsSnapshot {
  * figure at the top — and four statements outside a transaction each see
  * their own instant. One generation committing between them leaves a screen
  * whose rows never summed to its total at any point in time.
- *
- * This is what the tab opens with. Scrolling asks for ledger lines on their
- * own, which is one statement and needs no snapshot.
  * @param studioId - The studio being read.
  * @param limit - How many ledger lines to take.
  * @returns The four figures, all as of the same instant.
