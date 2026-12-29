@@ -198,7 +198,7 @@ describe('arrangeUnits — what stays and how much room a Group takes (inner#185
     expect(result.stays).toEqual([unit('l', 200, 10), unit('r', 400, 0)]);
   });
 
-  it('takes a Group as its frame and every member, one reaching past the frame included', () => {
+  it('takes a Group as the frame a move leaves it with, grown around a member reaching past it', () => {
     const nodes = [
       node('g', 'group', 100, 100, { size: { width: 300, height: 300 } }),
       node('m', 'text', 80, 350, { parentId: 'g', size: { width: 100, height: 400 } }),
@@ -207,7 +207,7 @@ describe('arrangeUnits — what stays and how much room a Group takes (inner#185
 
     const result = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
 
-    expect(result.units).toContainEqual(unit('g', 80, 100, 320, 650));
+    expect(result.units).toContainEqual(unit('g', 56, 100, 344, 674));
   });
 });
 
@@ -224,7 +224,7 @@ describe('arrangeUnits — the row of results under a node (inner#1858)', () => 
 
     expect(units).toEqual([
       { ...unit('a', 0, 0, 100, 208), rowHeight: 100 },
-      { ...unit('g', 300, 0, 200, 258), rowHeight: 160 },
+      { ...unit('g', 296, 0, 204, 258), rowHeight: 174 },
       unit('plain', 600, 0),
     ]);
   });
@@ -241,7 +241,7 @@ describe('movedNodes — what an arrange writes (inner#1858)', () => {
 
     const moved = movedNodes(nodes, units, new Map([['g', { x: 1080, y: 100 }], ['a', { x: 900, y: 0 }]]), new Set());
 
-    expect([...moved]).toEqual([['g', { x: 1100, y: 100 }]]);
+    expect([...moved]).toEqual([['g', { x: 1124, y: 100 }]]);
   });
 
   it('carries a note whose pin points into a moving node, and leaves the others', () => {

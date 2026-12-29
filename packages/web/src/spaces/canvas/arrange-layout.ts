@@ -12,7 +12,7 @@
 
 import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
 import { rectOf, type DragNode, type GroupDragOps } from '@web/spaces/canvas/group-drag';
-import { GROUP_PADDING, groupRectForMembers, rectContainsPoint, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
+import { expandGroupToWrap, GROUP_PADDING, groupRectForMembers, rectContainsPoint, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
 import { canJoinGroup } from '@web/spaces/canvas/group-membership';
 import { loneGroupOf } from '@web/spaces/canvas/group-toolbar';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
@@ -59,16 +59,18 @@ export function samePlace(a: number, b: number): boolean {
 }
 
 /**
- * A node as an arrange unit. A Group takes its frame and every member, because
- * a member can reach past the frame.
+ * A node as an arrange unit. A Group takes the frame a move leaves it with,
+ * grown around every member (`planGroupDrag`): measured at the frame it has
+ * now, what stands beside it would have to move again once it grew.
  * @param node - The node in absolute form.
  * @param nodes - Every node, for a Group's members.
  * @param under - How deep the row of results under a node is, by node id.
  * @returns The unit.
  */
 function unitOf(node: DragNode, nodes: readonly DragNode[], under: ReadonlyMap<string, number>): ArrangeUnit {
-  const parts = [node, ...(node.type === 'group' ? nodes.filter((other) => other.parentId === node.id) : [])];
-  const own = groupRectForMembers(parts.map(rectOf), 0) ?? rectOf(node);
+  const members = node.type === 'group' ? nodes.filter((other) => other.parentId === node.id && canJoinGroup(other.type)) : [];
+  const parts = [node, ...members];
+  const own = node.type === 'group' ? expandGroupToWrap(rectOf(node), members.map(rectOf)) : rectOf(node);
   const bottom = Math.max(...parts.map((part) => part.absPos.y + part.size.height + (under.get(part.id) ?? 0)));
   const deeper = bottom - (own.y + own.height);
   return { id: node.id, ...own, ...(deeper > 0 && { height: own.height + deeper, rowHeight: own.height }) };

@@ -96,18 +96,41 @@ function byPlace(a: ArrangeUnit, b: ArrangeUnit): number {
   return a.y - b.y || a.x - b.x || ordinalCompare(a.id, b.id);
 }
 
+/** The edges of a box. */
+interface Bounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /**
  * The smallest box around these units.
  * @param units - The units, at least one.
  * @returns The box.
  */
-function boundsOf(units: readonly ArrangeUnit[]): { left: number; top: number; right: number; bottom: number } {
+function boundsOf(units: readonly ArrangeUnit[]): Bounds {
   return {
     left: Math.min(...units.map((unit) => unit.x)),
     top: Math.min(...units.map((unit) => unit.y)),
     right: Math.max(...units.map((unit) => unit.x + unit.width)),
     bottom: Math.max(...units.map((unit) => unit.y + unit.height)),
   };
+}
+
+/**
+ * Whether two flows stand closer than flows are laid apart.
+ * @param a - One flow's box.
+ * @param b - The other's.
+ * @returns True when they do.
+ */
+function crowds(a: Bounds, b: Bounds): boolean {
+  return (
+    a.left < b.right + FLOW_GAP_PX &&
+    b.left < a.right + FLOW_GAP_PX &&
+    a.top < b.bottom + FLOW_GAP_PX &&
+    b.top < a.bottom + FLOW_GAP_PX
+  );
 }
 
 /**
@@ -334,7 +357,8 @@ function arrangeOnce(
   // One locked whole counts too: the others keep their order around it.
   const flows = parts.filter((flow) => flow.units.length > 1);
 
-  const heldBoxes = new Map<Flow, ReturnType<typeof boundsOf>>();
+  const boxes: Bounds[] = [];
+  const heldBoxes = new Map<Flow, Bounds>();
   for (const flow of flows) {
     if (!flow.held) continue;
     const laid = layHeldFlow(flow, stayById, taken());
@@ -351,6 +375,7 @@ function arrangeOnce(
     const top = edge - boundsOf(laid).bottom;
     const clear = moveClear(laid.map((unit) => ({ ...unit, y: unit.y + top })), taken(), 'x');
     placed.push(...clear);
+    boxes.push(boundsOf(clear));
     edge = boundsOf(clear).top - FLOW_GAP_PX;
   }
 
@@ -363,22 +388,23 @@ function arrangeOnce(
       continue;
     }
     const laid = layFlow(flow, { x: start.x, y: 0 });
-    const { right, bottom } = boundsOf(laid);
-    for (const box of [...heldBoxes.values()].sort((a, b) => a.top - b.top)) {
-      const beside = box.left >= right + FLOW_GAP_PX || box.right + FLOW_GAP_PX <= start.x;
-      if (!beside && box.top < y + bottom + FLOW_GAP_PX && y < box.bottom + FLOW_GAP_PX) y = box.bottom + FLOW_GAP_PX;
+    let clear: ArrangeUnit[];
+    for (;;) {
+      const down = laid.map((unit) => ({ ...unit, y: unit.y + y }));
+      clear = moveClear(down, taken(), 'x');
+      // Moving right off a lone unit can bring it up against a held flow it stood clear of.
+      const spots = [boundsOf(down), boundsOf(clear)];
+      const hit = [...heldBoxes.values()].find((box) => spots.some((spot) => crowds(spot, box)));
+      if (hit === undefined) break;
+      y = hit.bottom + FLOW_GAP_PX;
     }
-    const clear = moveClear(laid.map((unit) => ({ ...unit, y: unit.y + y })), taken(), 'x');
     placed.push(...clear);
+    boxes.push(boundsOf(clear));
     y = boundsOf(clear).bottom + FLOW_GAP_PX;
   }
 
   // Unconnected units in rows, as wide as the widest flow.
-  const linked = new Set(links.flatMap((link) => [link.source, link.target]));
-  const flowRight = Math.max(
-    start.x + ROW_WIDTH_PX,
-    ...(placed.length === 0 ? [] : [...placed, ...stays.filter((unit) => linked.has(unit.id))]).map((unit) => unit.x + unit.width),
-  );
+  const rowRight = start.x + Math.max(ROW_WIDTH_PX, ...[...boxes, ...heldBoxes.values()].map((box) => box.right - box.left));
   const loose = readingOrder(
     parts
       .filter((flow) => flow.units.length === 1 && !flow.held)
@@ -390,7 +416,7 @@ function arrangeOnce(
   y = Math.round(y);
   for (const unit of loose) {
     for (;;) {
-      if (x > start.x && x + unit.width > flowRight) {
+      if (x > start.x && x + unit.width > rowRight) {
         // A staying unit level with the row is one of the row.
         y = Math.round(y + Math.max(tallest, ...stays.filter((stay) => samePlace(stay.y, y)).map((stay) => stay.height)) + ROW_GAP_PX);
         x = start.x;

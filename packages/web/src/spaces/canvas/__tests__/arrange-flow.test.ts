@@ -168,8 +168,9 @@ const canvas = fc
       }),
       { minLength: 3, maxLength: 14 },
     ),
-    parts: fc.integer({ min: 1, max: 5 }),
-    pairs: fc.array(fc.tuple(fc.nat(13), fc.nat(13)), { maxLength: 30 }),
+    parts: fc.integer({ min: 2, max: 5 }),
+    // Two different nodes of one part, so every link is drawn and most boards hold several flows.
+    pairs: fc.array(fc.record({ part: fc.nat(3), from: fc.nat(13), on: fc.nat(12) }), { minLength: 3, maxLength: 30 }),
     wholeFlowLocked: fc.boolean(),
   })
   .map(({ zoom, nodes, parts, pairs, wholeFlowLocked }) => ({
@@ -180,10 +181,13 @@ const canvas = fc
       size: { width: 288, height: one.height },
     })),
     // The last part is left unconnected.
-    drawn: pairs
-      .map(([a, b]) => [Math.min(a, b), Math.max(a, b)])
-      .filter(([a, b]) => b < nodes.length && a !== b && a % parts === b % parts && a % parts !== parts - 1)
-      .map(([a, b], index) => ({ id: `e${index}`, source: `n${a}`, target: `n${b}`, createdAt: index })),
+    drawn: pairs.flatMap(({ part, from, on }, index) => {
+      const members = nodes.flatMap((_, at) => (at % parts === part % (parts - 1) ? [at] : []));
+      if (members.length < 2) return [];
+      const a = members[from % members.length];
+      const b = members[(from + 1 + (on % (members.length - 1))) % members.length];
+      return [{ id: `e${index}`, source: `n${Math.min(a, b)}`, target: `n${Math.max(a, b)}`, createdAt: index }];
+    }),
     locked: new Set(
       nodes.flatMap((one, index) => ((wholeFlowLocked ? index % parts === 0 : one.locked) ? [`n${index}`] : [])).slice(0, wholeFlowLocked ? undefined : 3),
     ),
@@ -465,6 +469,57 @@ describe('planFlowArrange — units that stay put', () => {
 });
 
 describe('planFlowArrange — flows that are locked, wholly or in several places', () => {
+  it('keeps the order and the gap of two flows above a held one, whatever their ids', () => {
+    const units = [unit('z1', 0, 0), unit('z2', 400, 0), unit('p1', 0, 400), unit('p2', 400, 400), unit('b', 400, 2000)];
+
+    const at = planFlowArrange(units, links('z1>z2', 'p1>p2', 'a>b'), [unit('a', 0, 2000)]);
+
+    expect(at.get('p1')!.y).toBe(2000 - FLOW_GAP - 192);
+    expect(at.get('z1')!.y).toBe(at.get('p1')!.y - FLOW_GAP - 192);
+  });
+
+  it('leaves the same gap under a held flow, one standing far to its side included', () => {
+    for (const x of [0, 3000]) {
+      const units = [unit('b', x + 400, 0), unit('p', 0, 100), unit('q', 400, 100)];
+
+      const at = planFlowArrange(units, links('a>b', 'p>q'), [unit('a', x, 0)]);
+
+      expect(at.get('p')!.y).toBe(192 + FLOW_GAP);
+    }
+  });
+
+  it('puts one fed by two that stay right of the one farther right, whichever stands higher', () => {
+    const at = planFlowArrange([unit('b', 0, 900)], links('near>b', 'far>b'), [unit('near', 0, 0), unit('far', 1500, 600)]);
+
+    expect(at.get('b')!.x).toBe(1500 + 288 + COLUMN_GAP);
+  });
+
+  it('goes under a held flow that moving off a lone unit would bring it up against', () => {
+    // Under the first held flow, p>q stands clear left of the second one until `lone` sends it right.
+    const units = [unit('h', 400, 0), unit('p', 0, 250), unit('q', 400, 250), unit('b', 1500, 400)];
+    const stays = [unit('first', 0, 0), unit('a', 1050, 400), unit('lone', 0, 400)];
+
+    const at = planFlowArrange(units, links('first>h', 'p>q', 'a>b'), stays);
+
+    expect(at.get('p')).toEqual({ x: 0, y: 400 + 192 + FLOW_GAP });
+    expect(at.get('q')).toEqual({ x: 288 + COLUMN_GAP, y: 400 + 192 + FLOW_GAP });
+  });
+
+  it('makes the rows of unconnected units as wide as the widest flow, however far right one that stays is', () => {
+    const loose = Array.from({ length: 6 }, (_, index) => unit(`u${index}`, index * 400, 2000));
+    const rows = (at: ReadonlyMap<string, Point>): number[] => {
+      const counts = new Map<number, number>();
+      for (const one of loose) counts.set(at.get(one.id)!.y, (counts.get(at.get(one.id)!.y) ?? 0) + 1);
+      return [...counts.values()];
+    };
+
+    // A held flow of two columns, far to the right: a row still takes four.
+    expect(rows(planFlowArrange([unit('b', 0, 0), ...loose], links('a>b'), [unit('a', 6000, 0)]))).toEqual([4, 2]);
+    // A flow of six locked whole is a flow too: a row takes six.
+    const six = Array.from({ length: 6 }, (_, index) => unit(`s${index}`, index * 360, 0));
+    expect(rows(planFlowArrange(loose, links('s0>s1', 's1>s2', 's2>s3', 's3>s4', 's4>s5'), six))).toEqual([6]);
+  });
+
   it('counts a flow locked whole as a flow: others go under it, and unconnected units under them all', () => {
     const locked = [unit('a', 0, 0), unit('b', 360, 0), unit('c', 720, 600)];
     const units = [unit('p', 0, 100), unit('q', 400, 100), unit('loose', 900, 0)];
