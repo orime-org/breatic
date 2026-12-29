@@ -296,6 +296,17 @@ function pasteSlice(view: EditorView, slice: Slice, handlers: boolean): void {
 }
 
 /**
+ * Where what goes in at the selection lands: a selected block's own place,
+ * else the caret left once what is selected made way.
+ * @param view - The view.
+ * @returns The place.
+ */
+function landingOf(view: EditorView): ResolvedPos {
+  const { selection, tr } = view.state;
+  return selection instanceof NodeSelection && !selection.node.isInline ? selection.$from : makeWay(tr).selection.$from;
+}
+
+/**
  * Puts one line of words in at the selection, as words joining the line
  * there; its paste handlers see it for a paste or a drop, not for content
  * built here (canvas, files).
@@ -306,8 +317,7 @@ function pasteSlice(view: EditorView, slice: Slice, handlers: boolean): void {
  */
 function putWords(view: EditorView, line: PMNode, byPaste: boolean): Placed {
   const { from } = view.state.selection;
-  // Where the words go once what is selected made way, as `putContent` looks.
-  const { $from } = makeWay(view.state.tr).selection;
+  const $from = landingOf(view);
   const target = lineAt($from);
   let put = line;
   // A line left with no words of its own (empty, or its words all selected)
@@ -632,7 +642,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   const { doc, selection, schema } = view.state;
   const $drop = options.dropAt === undefined ? null : doc.resolve(options.dropAt);
   const opened = $drop !== null && !$drop.parent.isTextblock;
-  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : makeWay(view.state.tr).selection.$from);
+  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : landingOf(view));
   const cell = selection instanceof CellSelection && $drop === null ? selection.$anchorCell : cellAround($at);
   const inCell = cell !== null && ($drop !== null || heldTables(selection) === null);
   // HTML with no media takes a code block's plain-text paste where the paste
@@ -649,9 +659,9 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
    * Places content at its target, all of it or none: a placement that fails
    * part way leaves the body and the selection as they were. A drop's point is aimed first and its
    * hold on the selection from before the drop let go once the placement
-   * ends. A paste over a selection whose ends are both in code blocks can go
-   * to BlockNote's plain text paste, an input the body handles as its own, so
-   * the tables it takes whole are turned into empty lines first (inner#1619).
+   * ends. Over a selection whose ends are both in code blocks the tables it
+   * takes whole are turned into empty lines first, so that a line put in
+   * reads the line in the table's place and not code in its cell (inner#1619).
    * @param place - Puts the content at the selection.
    * @returns Where it landed.
    * @throws {Error} What the placement threw, the body and the selection put back first.
@@ -676,6 +686,9 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   };
   if (!opened && textOnlyAt($at)?.node.firstChild?.type.name === 'codeBlock' && plain !== null) {
     return atTarget(() => {
+      // BlockNote's plain text paste is an input the body handles as its own,
+      // which knows no columns, no tables taken whole and no edge of the body.
+      if ($drop === null && !view.state.selection.empty) view.dispatch(makeWay(view.state.tr));
       const from = view.state.selection.from;
       editor.pasteText(plain);
       return { kind: 'range', from, to: view.state.selection.head };

@@ -12,7 +12,7 @@ import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
 import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
-import { open, OURS, paste, positionOf, settled, unmountAll, type Editor } from '@web/spaces/document/__tests__/paste-harness';
+import { open, OURS, paste, pasteFormats, positionOf, settled, unmountAll, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 afterEach(unmountAll);
@@ -239,6 +239,16 @@ describe('something put in place of a selection from the start of the body', () 
   });
 });
 
+describe('plain lines pasted over a selection that ends in code', () => {
+  it.each([
+    ['a whole column', [columnsBlock(['bbbb'], ['aaaa'], { blocks: [code('eeeeRR')] })], ['bbbb', 'codeBlock:N\nM|RR']],
+    ['the first of two columns', [columnsBlock(['aaaa'], { blocks: [code('eeeeRR')] })], ['codeBlock:N\nM|RR']],
+    ['a line of the body', [para('top'), para('aaaa'), code('eeeeRR')], ['top', 'codeBlock:N\nM|RR']],
+  ])('from %s go into the code left', async (_what, blocks, left) => {
+    expect(await after(blocks, between('aaaa', 0, 'eeeeRR', 4), (editor) => { pasteFormats(editor, { 'text/plain': 'N\nM' }); })).toEqual(left);
+  });
+});
+
 describe('Enter over the words of a quoted line and of what is in the next column', () => {
   it.each([
     ['a heading', { type: 'heading', props: { level: 2, quoted: true }, content: 'aaaa' }],
@@ -257,5 +267,38 @@ describe('Enter over the words of a quoted line and of what is in the next colum
       expect(empty[1]).toEqual(empty[0]);
       expect(empty[0]).toMatchObject({ type: line.type, ...line.props });
     }
+  });
+});
+
+describe('something pasted over a selected picture', () => {
+  const shapeAfter = async (behind: unknown, act: (editor: Editor) => void): Promise<string[]> => {
+    const { editor } = open([para('top'), picture, behind]);
+    await settled();
+    const view = editor.prosemirrorView!;
+    let at = -1;
+    view.state.doc.descendants((node, pos) => { if (at < 0 && node.type.name === 'image') at = pos; });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+    view.focus();
+    act(editor);
+    await settled();
+    return shapeOf(editor.document as never);
+  };
+
+  it('takes the picture\'s place as plain lines, above code', async () => {
+    expect(await shapeAfter(code('eeee'), (editor) => { pasteFormats(editor, { 'text/plain': 'N\n\nM' }); })).toEqual(['top', 'N', 'M', 'codeBlock']);
+  });
+
+  it.each([
+    ['a table, above a table', table('aaaa', 'gggg'), '<table><tr><td>c1</td><td>c2</td></tr></table>', ['top', 'docTable', '¶', 'docTable']],
+    ['lines and a table, above a table', table('aaaa', 'gggg'), '<p>N</p><table><tr><td>c1</td></tr></table>', ['top', 'N', 'docTable', '¶', 'docTable']],
+  ])('takes the picture\'s place as %s', async (_what, behind, html, left) => {
+    expect(await shapeAfter(behind, (editor) => { paste(editor, html, 'c'); })).toEqual(left);
+  });
+
+  it('takes the picture\'s place as columns, above columns', async () => {
+    const source = open([columnsBlock(['cccc'], ['dddd'])]).editor;
+    const html = source.blocksToFullHTML(source.document as never);
+    unmountAll();
+    expect(await shapeAfter(columnsBlock(['aaaa'], ['eeee']), (editor) => { pasteFormats(editor, { 'blocknote/html': html, 'text/html': html, 'text/plain': 'c' }); })).toEqual(['top', '[cccc|dddd]', '¶', '[aaaa|eeee]']);
   });
 });
