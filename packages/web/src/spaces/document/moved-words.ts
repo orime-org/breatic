@@ -20,7 +20,7 @@
  * of its words only what they are where it put them counts (`wordsPut`).
  */
 
-import type { Node as PMNode } from '@tiptap/pm/model';
+import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
@@ -254,6 +254,7 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   let next = 0;
   const [here, there] = [letterAt(before), letterAt(after)];
   let lines: [Map<string, PMNode>, Map<string, PMNode>] | null = null;
+  const kept = new Map<string, boolean>();
   /**
    * Whether a block has the words it had. One moved whole is deleted and put in anew under its id, which the mapping does not tell.
    * @param block - The block's id.
@@ -261,8 +262,8 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
    */
   const asItWas = (block: string): boolean => {
     lines ??= [linesOf(before), linesOf(after)];
-    const [was, is] = [lines[0].get(block), lines[1].get(block)];
-    return was !== undefined && is !== undefined && was.content.eq(is.content);
+    if (!kept.has(block)) kept.set(block, lines[0].get(block)?.content.eq(lines[1].get(block)?.content ?? Fragment.empty) ?? false);
+    return kept.get(block)!;
   };
   before.nodesBetween(first, last, (node, pos) => {
     if (!node.isInline) return;
