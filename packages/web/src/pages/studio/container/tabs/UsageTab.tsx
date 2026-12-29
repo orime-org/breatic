@@ -40,10 +40,6 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
-  const { refetch: refetchStorage } = storage;
-  const { refetch: refetchCredits } = credits;
-  const readStorage = React.useCallback((): void => void refetchStorage(), [refetchStorage]);
-  const readCredits = React.useCallback((): void => void refetchCredits(), [refetchCredits]);
   // Another range that could not be read: the tables keep what was read, under the range it is of.
   const held = useLastDefined(credits.data);
   const storageFailed = storage.isError && !storage.isFetching;
@@ -52,12 +48,12 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       <TabCard title={t('usage.storageTitle')} testId='usage-storage'>
         {storageFailed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={readStorage} />
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storage.refetch()} />
           : storage.data === undefined ? <Skeleton className='h-20 w-full' /> : <Storage storage={storage.data} />}
       </TabCard>
       <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
         {creditsFailed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={readCredits} />
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void credits.refetch()} />
           : held === undefined ? <Skeleton className='h-44 w-full' /> : (
             <>
               {Number(held.view.consumed) === 0 ? null : (
@@ -70,10 +66,10 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
             </>
           )}
       </TabCard>
-      {/* The table takes a column from each read; one that failed says so above. */}
-      {held !== undefined && storage.data !== undefined
-        ? <ProjectsCard storage={storage.data} projects={held.view.projects} unassigned={held.view.unassigned} range={held.range} waiting={credits.isPlaceholderData} />
-        : storageFailed || creditsFailed ? null : <Skeleton className='h-72 w-full' />}
+      {/* The credits name the Projects; credits that could not be read say so above. */}
+      {held !== undefined
+        ? <ProjectsCard storage={storage.data} projects={held.view.projects} unassigned={held.view.unassigned} range={held.range} waiting={credits.isPlaceholderData || storage.isPending} />
+        : creditsFailed ? null : <Skeleton className='h-72 w-full' />}
       {held === undefined || held.view.members.length === 0 ? null : (
         <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[held.range])}>
           <UsageMembers members={held.view.members} consumed={held.view.consumed} />
@@ -141,23 +137,23 @@ const COLUMNS = [['bytes', 'usage.colStorage'], ['consumed', 'usage.colCredits']
 /**
  * Each Project's storage and credits, and what belongs to none.
  * @param props - The rows.
- * @param props.storage - What is stored; a Project it leaves out stores nothing.
+ * @param props.storage - What is stored, undefined while it is not read; a Project it leaves out stores nothing.
  * @param props.projects - What every Project consumed, archived ones included.
  * @param props.unassigned - What was consumed outside any Project.
  * @param props.range - The range the credits are of.
- * @param props.waiting - Whether the picked range's credits are still on their way.
+ * @param props.waiting - Whether the picked range's credits or the storage are still on their way.
  * @returns The card.
  */
-const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unassigned, range, waiting }: Pick<StudioCreditUsageView, 'projects' | 'unassigned'> & { storage: StudioStorageView; range: UsageRange; waiting: boolean }): React.JSX.Element {
+const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unassigned, range, waiting }: Pick<StudioCreditUsageView, 'projects' | 'unassigned'> & { storage: StudioStorageView | undefined; range: UsageRange; waiting: boolean }): React.JSX.Element {
   const t = useTranslation();
   const [sort, setSort] = React.useState<Sort>({ by: 'consumed', descending: true });
   const locale = getLocale();
-  const stored = React.useMemo(() => new Map(storage.projects.map(({ id, bytes }) => [id, bytes])), [storage]);
+  const stored = React.useMemo(() => new Map(storage?.projects.map(({ id, bytes }) => [id, bytes])), [storage]);
   const rows = React.useMemo(
     () => projects.map((project) => ({ ...project, bytes: stored.get(project.id) ?? 0 })).sort((a, b) => (Number(a[sort.by]) - Number(b[sort.by])) * (sort.descending ? -1 : 1) || a.name.localeCompare(b.name, locale)),
     [projects, stored, sort, locale],
   );
-  if (projects.length === 0 && storage.unassignedBytes === 0 && Number(unassigned) === 0) {
+  if (projects.length === 0 && Number(unassigned) === 0 && (storage === undefined ? waiting : storage.unassignedBytes === 0)) {
     return <TabCard title={t('usage.byProject')}>{waiting ? <Skeleton className='h-5 w-60' /> : <p className='text-sm text-muted-foreground'>{t('usage.empty')}</p>}</TabCard>;
   }
   const Arrow = sort.descending ? ArrowDown : ArrowUp;
@@ -191,13 +187,13 @@ const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unass
                   {project.archived ? <span className='shrink-0'><ArchivedBadge /></span> : null}
                 </span>
               </td>
-              <td className='text-end tabular-nums'>{formatBytes(project.bytes)}</td>
+              <td className='text-end tabular-nums'>{storage === undefined ? '—' : formatBytes(project.bytes)}</td>
               <td className='text-end tabular-nums'>{formatCreditColumnAmount(project.consumed)}</td>
             </tr>
           ))}
           <tr className='border-t border-border text-muted-foreground'>
             <td className='py-2.5 pe-3'>{t('usage.noProject')}</td>
-            <td className='text-end tabular-nums'>{formatBytes(storage.unassignedBytes)}</td>
+            <td className='text-end tabular-nums'>{storage === undefined ? '—' : formatBytes(storage.unassignedBytes)}</td>
             <td className='text-end tabular-nums'>{formatCreditColumnAmount(unassigned)}</td>
           </tr>
         </tbody>

@@ -63,10 +63,6 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
-  const { refetch: refetchStorage } = storage;
-  const { refetch: refetchCredits } = credits;
-  const readStorage = React.useCallback((): void => void refetchStorage(), [refetchStorage]);
-  const readCredits = React.useCallback((): void => void refetchCredits(), [refetchCredits]);
   const held = useLastDefined(credits.data);
   const failed = credits.isError && !credits.isFetching;
   return (
@@ -75,7 +71,7 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
         <div>
           <p className='text-xs text-muted-foreground'>{t('usage.projectStorage')}</p>
           {storage.isError && !storage.isFetching
-            ? <LoadFailed message={t('usage.loadFailed')} onRetry={readStorage} />
+            ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storage.refetch()} />
             : storage.data === undefined
               ? <Skeleton className='h-7 w-24' />
               : <p className='text-xl font-bold tabular-nums'>{formatBytes(storage.data.bytes)}</p>}
@@ -90,7 +86,7 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
       <div>
         <div className='mb-3 flex justify-end'><RangeSwitch value={range} onChange={setRange} /></div>
         {failed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={readCredits} />
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void credits.refetch()} />
           : held === undefined
             ? <Skeleton className='h-24 w-full' />
             : <UsageOverTime bars={held.view.bars} range={held.range} consumed={held.view.consumed} waiting={credits.isPlaceholderData} small />}

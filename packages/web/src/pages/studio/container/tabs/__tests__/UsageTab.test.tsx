@@ -233,11 +233,22 @@ describe('nothing used, nothing read (U10)', () => {
     show();
     const failed = await screen.findByRole('alert');
     expect(within(screen.getByTestId('usage-storage')).getByRole('alert')).toBe(failed);
-    expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+    const table = await screen.findByTestId('usage-projects');
+    for (const row of within(table).getAllByRole('row').slice(1)) expect(row.children[1]).toHaveTextContent(/^—$/);
+    expect(within(table).getByRole('row', { name: /Spring/ })).toHaveTextContent('600.00');
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByText('20 GiB')).toBeInTheDocument();
-    expect(screen.getByTestId('usage-projects')).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /Spring/ })).toHaveTextContent('2 GiB');
     expect(fetchCredits).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say a Studio used nothing while its storage could not be read', async () => {
+    fetchStorage.mockRejectedValue(new Error('down'));
+    fetchCredits.mockResolvedValue(used(NOTHING));
+    show();
+    await screen.findByText('这段时间没有消耗积分。');
+    await screen.findByRole('alert');
+    expect(screen.queryByText('这个工作室还没有用量。')).toBeNull();
   });
 
   it('reads the credits alone for another range: the storage stays as it was read', async () => {

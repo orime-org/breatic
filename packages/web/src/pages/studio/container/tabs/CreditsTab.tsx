@@ -70,11 +70,8 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
-  const { refetch: refetchBalance } = balance;
-  const { fetchNextPage, refetch: refetchLedger, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = ledger;
+  const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = ledger;
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
-  const readBalance = React.useCallback((): void => void refetchBalance(), [refetchBalance]);
-  const readLedger = React.useCallback((): void => void refetchLedger(), [refetchLedger]);
 
   const balanceFailed = balance.isError && !balance.isFetching;
   // A further page that failed says so under the lines instead.
@@ -89,31 +86,23 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   });
   React.useEffect(() => scrollerRef(scroller), [scrollerRef, scroller]);
 
-  const balanceError = <LoadFailed message={t('studio.container.credits.loadError')} onRetry={readBalance} />;
   const head = balance.data;
-  if (head === undefined) {
-    return (
-      <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        {balanceFailed ? balanceError : <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /><Skeleton className='h-72 w-full' /></>}
-      </div>
-    );
-  }
-
-  const charging = head.charging !== false;
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-      {charging ? (
+      {head?.charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
         <>
-          {balanceFailed ? balanceError : <><Balance slug={slug} head={head} /><Packs lots={head.lots} /></>}
+          {balanceFailed ? <LoadFailed message={t('studio.container.credits.loadError')} onRetry={() => void balance.refetch()} />
+            : head === undefined ? <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /></>
+              : <><Balance slug={slug} head={head} /><Packs lots={head.lots} /></>}
           <SpendCapsSection slug={slug} />
         </>
-      ) : <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p>}
+      )}
       <TabCard
         title={t('studio.container.credits.activityTitle')}
         action={<LedgerFilters slug={slug} projectId={projectId} actorId={actorId} onProject={setProjectId} onActor={setActorId} />}
       >
-        {ledgerFailed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={readLedger} />
-          : entries.length > 0 ? <Ledger entries={entries} charging={charging} />
+        {ledgerFailed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={() => void ledger.refetch()} />
+          : entries.length > 0 ? <Ledger entries={entries} charging={head !== undefined && head.charging !== false} />
             // Nothing in hand yet for what is picked, which is not the same as nothing there.
             : ledger.isPending || isPlaceholderData ? <Skeleton className='h-40 w-full' data-testid='studio-ledger-loading' />
               : (
@@ -290,7 +279,7 @@ const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actor
  * The ledger's lines under the user's own days, newest first.
  * @param props - The lines.
  * @param props.entries - What has been read so far.
- * @param props.charging - Whether this deployment charges credits.
+ * @param props.charging - Whether this deployment is known to charge credits.
  * @returns The table.
  */
 const Ledger = React.memo(function Ledger({ entries, charging }: { entries: readonly StudioLedgerView[]; charging: boolean }): React.JSX.Element {
@@ -349,17 +338,17 @@ function dayTitle(at: string): string {
  * A repayment used nothing and happened in no Project: it says what it was.
  * @param props - The line.
  * @param props.entry - What happened.
- * @param props.charging - Whether this deployment charges credits; where it does not, no line was charged and none says so.
+ * @param props.charging - Whether this deployment is known to charge credits; where it does not, no line was charged and none says so.
  * @returns The table row.
  */
 const LedgerRow = React.memo(function LedgerRow({ entry, charging }: { entry: StudioLedgerView; charging: boolean }): React.JSX.Element {
   const t = useTranslation();
   const repayment = entry.kind === 'debt_repayment';
-  const note = !charging || repayment || entry.charged === entry.consumed
+  const note = repayment || entry.charged === entry.consumed
     ? null
     : parseCreditDecimal(entry.owed) !== 0n
       ? t('studio.container.credits.noteOwed', { amount: formatCreditAmount(negated(entry.owed)) })
-      : t('studio.container.credits.noteUncharged');
+      : charging ? t('studio.container.credits.noteUncharged') : null;
   return (
     <tr data-testid={`studio-ledger-${entry.id}`} className='border-t border-border'>
       <td className='py-2 tabular-nums text-muted-foreground'>{new Date(entry.createdAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</td>

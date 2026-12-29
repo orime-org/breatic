@@ -482,12 +482,26 @@ describe('a deployment that charges no credits (C8)', () => {
 });
 
 describe('loading', () => {
-  it('says the first read failed and reads again on the button', async () => {
+  it('says the first read of the balance failed beside the limits and the ledger, and reads it again on the button', async () => {
     fetchStudioCredits.mockRejectedValueOnce(new Error('down'));
     show();
     const failed = await screen.findByRole('alert');
+    for (const id of ['spend-caps', 'studio-ledger-e1']) expect(await screen.findByTestId(id), id).toBeInTheDocument();
+    for (const id of ['studio-spendable', 'studio-packs']) expect(screen.queryByTestId(id), id).toBeNull();
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
+  });
+
+  it('shows the ledger before the balance is in, and says nothing about charging until it knows', async () => {
+    let answer: (value: StudioCreditsView) => void = () => {};
+    fetchStudioCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    fetchStudioLedger.mockResolvedValue({ items: [line({ charged: amount(0) })], nextCursor: null });
+    show();
+    expect(await screen.findByTestId('studio-ledger-e1')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-ledger-note')).toBeNull();
+    act(() => answer(credits()));
+    expect(await screen.findByTestId('studio-ledger-note')).toBeInTheDocument();
+    expect(screen.getByTestId('studio-spendable')).toBeInTheDocument();
   });
 
   it('says a balance read again could not be, beside the ledger, and reads it again on the button', async () => {
