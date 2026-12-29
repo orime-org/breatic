@@ -12,7 +12,7 @@ import type { Viewport } from '@xyflow/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
@@ -311,6 +311,25 @@ describe('Tidy up on the whole canvas', () => {
 
     expect(places()['last'].y - places()['text'].y).toBe(412 + 2 + 48);
     laid.mockRestore();
+  });
+
+  it('waits for the fonts its words are drawn with before it sizes them', async () => {
+    let arrive = (): void => {};
+    const load = vi.fn((_font: string, _words: string) => new Promise<void>((resolve) => { arrive = resolve; }));
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { check: () => false, load } });
+    onTestFinished(() => { Reflect.deleteProperty(document, 'fonts'); });
+    seed('src', 0, 0);
+    seed('text', 400, 700, { type: 'text', data: { content: 'Quiet harbour' } });
+    link('src', 'text');
+    mount();
+    const before = places();
+
+    tidy();
+
+    expect(load.mock.calls[0]?.[1]).toContain('Quiet harbour');
+    expect(places()).toEqual(before);
+    await act(async () => arrive());
+    expect(places()).not.toEqual(before);
   });
 
   it('brings the row of results under the lowest node into view', () => {

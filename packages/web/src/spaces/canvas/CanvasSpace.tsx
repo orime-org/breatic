@@ -191,6 +191,7 @@ import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
+import { withTextFonts } from '@web/spaces/canvas/text-body-box';
 import { extractText } from '@web/spaces/canvas/text-extract';
 import {
   canConnect,
@@ -3643,6 +3644,12 @@ function CanvasSpaceInner({
     return { nodes, under: new Map(nodes.map((node) => [node.id, resultStripFlowDepth(placements.get(node.id)?.results)])) };
   }, [projectId, spaceId, measuredSizeOf]);
 
+  // Runs an arrange once the canvas's words can be measured in their own fonts.
+  const whenMeasurable = React.useCallback((run: () => void): void => {
+    const words = readNodePlacements(projectId, spaceId).map((placement) => placement.bodyText ?? '').join('');
+    withTextFonts(words, () => { if (mountedRef.current) run(); });
+  }, [projectId, spaceId]);
+
   // What an arrange of these nodes moves and where to: a toast for what a lock
   // or a collaborator keeps in place, then each unit in its new place with the
   // notes standing on it. Null when fewer than two units can move.
@@ -3703,6 +3710,8 @@ function CanvasSpaceInner({
     writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote()));
   }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
 
+  const onArrange = React.useCallback((layout: ArrangeLayout): void => whenMeasurable(() => arrangeSelection(layout)), [whenMeasurable, arrangeSelection]);
+
   // Tidy up (inner#1858): the whole canvas along its links, then all of it in
   // view. The camera goes to the bounds worked out here, because what was just
   // written has not been drawn yet; a refused write leaves it where it is.
@@ -3745,8 +3754,8 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     if (!pendingTidyUp) return;
     consumeTidyUp();
-    if (!readOnly) tidyUp();
-  }, [pendingTidyUp, consumeTidyUp, readOnly, tidyUp]);
+    if (!readOnly) whenMeasurable(tidyUp);
+  }, [pendingTidyUp, consumeTidyUp, readOnly, whenMeasurable, tidyUp]);
 
   // The selection's media and words as files: one as itself, several in a zip
   // named after the lone Group or this Space.
@@ -5583,7 +5592,7 @@ function CanvasSpaceInner({
                   bgValue={selectedGroupBg}
                   onPickBg={pickGroupBackground}
                   actions={selectionToolbar.actions}
-                  onArrange={arrangeSelection}
+                  onArrange={onArrange}
                   onDownload={downloadSelection}
                   downloading={downloading}
                   documents={insertTargets}

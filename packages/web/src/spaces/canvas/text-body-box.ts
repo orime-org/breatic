@@ -63,3 +63,19 @@ export function textNodeHeight(text: string): number {
   // Where nothing is laid out (jsdom) the least a node can be stands in.
   return Math.max(height, EMPTY_NODE_SIZE.height);
 }
+
+/**
+ * Runs something that measures these words once the fonts that draw them are
+ * in, at once when they are. A font file covers some scripts and loads when
+ * the page first draws one, so words nobody has scrolled to would be measured
+ * in the fallback font. A file that cannot be had runs it too: the node then
+ * draws in the fallback font as well.
+ * @param words - The words about to be measured.
+ * @param run - What measures them.
+ */
+export function withTextFonts(words: string, run: () => void): void {
+  const font = `14px ${getComputedStyle(document.body).fontFamily}`;
+  // jsdom has no `document.fonts`.
+  if (!('fonts' in document) || document.fonts.check(font, words)) run();
+  else void document.fonts.load(font, words).then(run, run);
+}
