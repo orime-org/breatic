@@ -31,9 +31,10 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 import crypto from "node:crypto";
+import { once } from "node:events";
 import net from "node:net";
 import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
-import { closeChatSubscriberRedis, createRunStreams, getChatSubscriberRedis } from "@server/agent/run-stream.js";
+import { createRunStreams } from "@server/agent/run-stream.js";
 
 let publisherClient: Redis;
 let subscriberClient: Redis;
@@ -222,22 +223,20 @@ describe("a run's stream", () => {
 });
 
 describe("a connection that takes subscriptions", () => {
-  it("takes every one asked for while it is still connecting (inner#1858)", async () => {
-    const outcomes: PromiseSettledResult<unknown>[] = [];
-    // The failure needs a subscribe to land between connecting and the ready
-    // check, which about one connection in nine does.
-    for (let round = 0; round < 60; round += 1) {
-      const client = getChatSubscriberRedis();
-      const asked = [client.subscribe(`connecting-${round}`)];
-      for (let turn = 0; turn < 12; turn += 1) {
-        await new Promise((resolve) => setImmediate(resolve));
-        asked.push(client.subscribe(`connecting-${round}-${turn}`));
-      }
-      outcomes.push(...(await Promise.allSettled(asked)));
-      await closeChatSubscriberRedis();
+  it("hears a channel asked for as it connects, before it is ready (inner#1858)", async () => {
+    const client = createRedisClient(env.REDIS_URL, { name: "connecting-test" });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      client.connect().catch(() => {});
+      await once(client, "connect");
+      await client.subscribe("connecting");
+      await vi.waitFor(() => expect(client.status).toBe("ready"));
+      await publisherClient.publish("connecting", "x");
+      await vi.waitFor(() => expect(heard).toEqual(["connecting"]));
+    } finally {
+      client.disconnect();
     }
-
-    expect(outcomes.filter((outcome) => outcome.status === "rejected")).toEqual([]);
   });
 
   it("keeps one asked for on a connection that opened and died before it was ready (inner#1858)", async () => {
