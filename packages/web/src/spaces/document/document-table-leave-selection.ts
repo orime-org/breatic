@@ -294,49 +294,40 @@ export function tableAtLeavingHead(state: EditorState): TableAt | null {
   return heldTables(state.selection) === null ? null : tableAround(state.selection.$head);
 }
 
-/** The selection across columns, which keeps a column for what comes in; this module cannot import that. */
+/** The selection across columns and the one reaching an edge of the body, which leave a place for what comes in; this module cannot import those. */
 interface MakesWay {
   makeWay(tr: Transaction): void;
 }
 
 /**
- * Deletes a transaction's selection, the caret left where the body's own
- * deletes leave it. For one reaching the start of the body that is where it
- * started (Tiptap's `deleteSelection` puts the caret there while an end stays
- * on the edge); the replace alone puts it on the next line.
- * @param tr - The transaction.
- * @returns The transaction.
- */
-function deleteToStart(tr: Transaction): Transaction {
-  const { selection, doc } = tr;
-  const steps = tr.steps.length;
-  tr.deleteSelection();
-  if (selection instanceof NodeSelection || bodyEdgeAt(doc, selection.from) !== 'start') return tr;
-  return tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.slice(steps).map(selection.from, -1))));
-}
-
-/**
  * Takes a transaction's selection away for what comes in its place, the caret
  * left where that goes: over whole columns the one the selection starts in
- * stays, which a delete would take.
+ * stays, and at an edge of the body a line where a letter would land, both of
+ * which a delete would take.
  * @param tr - The transaction.
  * @returns The transaction.
  */
 export function makeWay(tr: Transaction): Transaction {
-  if (!('makeWay' in tr.selection)) return deleteToStart(tr);
+  if (!('makeWay' in tr.selection)) return tr.deleteSelection();
   (tr.selection as unknown as MakesWay).makeWay(tr);
   return tr;
 }
 
 /**
  * Takes away a selection that takes tables whole, through the selection's own
- * replace, the caret left where the body's own deletes leave it.
+ * replace, the caret left where the body's own deletes leave it. For one
+ * reaching the start of the body that is where it started (Tiptap's
+ * `deleteSelection` puts the caret there while an end stays on the edge); the
+ * replace alone puts it on the next line.
  * @param view - The editor view.
  * @returns Whether there was one to take away.
  */
 export function takeAwayHeldTables(view: EditorView): boolean {
-  if (heldTables(view.state.selection) === null) return false;
-  view.dispatch(deleteToStart(view.state.tr).scrollIntoView());
+  const { selection, doc, tr } = view.state;
+  if (heldTables(selection) === null) return false;
+  tr.deleteSelection();
+  if (bodyEdgeAt(doc, selection.from) === 'start') tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from, -1))));
+  view.dispatch(tr.scrollIntoView());
   return true;
 }
 
@@ -426,7 +417,7 @@ export const documentTableLeaveSelectionExtension = createExtension(() => ({
         handleDOMEvents: {
           compositionstart: (view) => {
             const { selection, tr } = view.state;
-            if (heldTables(selection) !== null || 'makeWay' in selection || 'swapTables' in selection) view.dispatch(makeWay(tr).scrollIntoView());
+            if (heldTables(selection) !== null || 'makeWay' in selection) view.dispatch(makeWay(tr).scrollIntoView());
             return false;
           },
           beforeinput: (view, event) => {

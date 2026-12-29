@@ -7,10 +7,11 @@
  * takes it, as a whole cell does; only a delete or a cut takes it away.
  */
 
+import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
-import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
+import { BodyEdgeSelection, bodyEdgeNeedsTakeover, type BodyEdge } from '@web/spaces/document/document-body-edge-selection';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
 import { open, OURS, paste, pasteFormats, positionOf, settled, unmountAll, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -238,6 +239,90 @@ describe('something put in place of a selection from the start of the body', () 
       const lines = await after(blocks, (editor) => BodyEdgeSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, 'eeee', 4), 'start'), act);
       expect([way, lines]).toEqual([way, [...(reads[way] ?? ['N|']), 'zzzz']]);
     }
+  });
+});
+
+/** Every way something comes in that a line of words can take, and how what came in reads. */
+const LINE_WAYS: [string, (editor: Editor) => void, string[]][] = [
+  ...WAYS.filter(([way]) => !/table|picture|Shift|two|Enter/.test(way)).map(([way, act]): [string, (editor: Editor) => void, string[]] => [way, act, ['N']]),
+  ['one line of plain text', (editor) => { pasteFormats(editor, { 'text/plain': 'N' }); }, ['N']],
+  ['two pasted lines', (editor) => { paste(editor, '<p>N</p><p>M</p>', 'N\nM'); }, ['N', 'M']],
+  ['Enter', (editor) => { press(editor, { key: 'Enter' }); }, ['', '']],
+];
+
+/**
+ * A body as nested text, its columns, tables and nesting shown.
+ * @param editor - The editor.
+ * @returns The text.
+ */
+const structureOf = (editor: Editor): string => editor.prosemirrorView!.state.doc.toString();
+
+describe('something put in place of a selection reaching an edge of the body', () => {
+  const heading = { type: 'heading', props: { level: 2 }, content: 'next' };
+  it.each<[string, unknown[], BodyEdge, string, number, string[], string[]]>([
+    ['a table above a heading', [table('aaaa', 'gggg'), heading], 'start', 'gggg', 4, [], ['heading:next']],
+    ['a table above code', [table('aaaa', 'gggg'), code('next')], 'start', 'gggg', 4, [], ['codeBlock:next']],
+    ['columns above a line', [columnsBlock(['aaaa'], ['bbbb']), para('next')], 'start', 'bbbb', 4, [], ['next']],
+    ['the first of two columns', [columnsBlock(['aaaa'], ['bbbb']), para('next')], 'start', 'aaaa', 4, [], ['bbbb', 'next']],
+    ['a table under a line', [para('top'), table('aaaa', 'gggg')], 'end', 'aaaa', 0, ['top'], []],
+    ['a table under code', [code('top'), table('aaaa', 'gggg')], 'end', 'aaaa', 0, ['codeBlock:top'], []],
+    ['columns under code', [code('top'), columnsBlock(['aaaa'], ['bbbb'])], 'end', 'aaaa', 0, ['codeBlock:top'], []],
+    ['a table and an empty line, all a column holds', [para('top'), columnsBlock(['bbbb'], { blocks: [table('aaaa', 'gggg'), para('')] } as never)], 'end', 'aaaa', 0, ['top', 'bbbb'], []],
+    ['the last column and a picture', [para('top'), columnsBlock(['bbbb'], ['aaaa']), picture], 'end', 'aaaa', 0, ['top', 'bbbb'], []],
+  ])('over %s stands in a line of its own', async (_what, blocks, edge, word, at, ahead, behind) => {
+    for (const [way, act, reads] of LINE_WAYS) {
+      const lines = await after(blocks, (editor) => BodyEdgeSelection.create(editor.prosemirrorView!.state.doc, positionOf(editor, word, at), edge), act);
+      expect([way, lines.map((line) => line.replace('|', ''))]).toEqual([way, [...ahead, ...reads, ...behind]]);
+    }
+  });
+
+  const word = fc.constantFrom('a', 'bb', 'ccc');
+  const plainBlock = fc.oneof(word.map(para), fc.constant(para('')), fc.constant(picture), fc.constant({ type: 'divider' }), word.map(code),
+    word.map((content) => ({ type: 'heading', props: { level: 2 }, content })), fc.tuple(word, word).map(([a, b]) => table(a, b)));
+  const anyBlock = fc.oneof(plainBlock, fc.tuple(plainBlock, plainBlock, plainBlock).map(([a, b, c]) => columnsBlock({ blocks: [a] } as never, { blocks: [b, c] } as never)),
+    fc.tuple(word, plainBlock).map(([content, child]) => ({ type: 'bulletListItem', content, children: [child] })), word.map((content) => ({ ...picture, children: [para(content)] })));
+
+  it('lands where a typed letter does, however it comes in', { timeout: 120_000 }, async () => {
+    await fc.assert(fc.asyncProperty(fc.array(anyBlock, { minLength: 1, maxLength: 4 }), fc.constantFrom<BodyEdge>('start', 'end'), fc.nat(), fc.constantFrom(0, 0.5, 1), async (blocks, edge, line, share) => {
+      /**
+       * Puts something in over the selection of a freshly opened body.
+       * @param act - What comes in.
+       * @returns The body then, or null where no selection reaches this edge.
+       */
+      const read = async (act: (editor: Editor) => void): Promise<string | null> => {
+        const { editor, manager } = open([...blocks]);
+        await settled();
+        const view = editor.prosemirrorView!;
+        const lines: [number, number][] = [];
+        view.state.doc.descendants((node, pos) => { if (node.isTextblock) lines.push([pos + 1, node.content.size]); });
+        if (lines.length === 0 || !bodyEdgeNeedsTakeover(view.state.doc, edge)) return null;
+        const [from, size] = lines[line % lines.length]!;
+        view.dispatch(view.state.tr.setSelection(BodyEdgeSelection.create(view.state.doc, from + Math.floor(size * share), edge)));
+        view.focus();
+        const before = structureOf(editor);
+        manager.clear();
+        act(editor);
+        await settled();
+        const now = structureOf(editor);
+        view.state.doc.check();
+        manager.undo();
+        expect(structureOf(editor)).toBe(before);
+        unmountAll();
+        return now;
+      };
+      const letter = await read(typed);
+      if (letter === null) return;
+      // The line the letter went into, up to it.
+      const ahead = letter.slice(0, letter.indexOf('N'));
+      for (const [way, act, reads] of LINE_WAYS) {
+        const now = await read(act);
+        if (reads.length === 1) expect([way, now]).toEqual([way, letter]);
+        else if (reads[0] === 'N') expect([way, now!.startsWith(`${ahead}N`)]).toEqual([way, true]);
+      }
+      const split = await read((editor) => { press(editor, { key: 'Enter' }); typed(editor); });
+      expect(split!.startsWith(ahead.replace(/\("$/, ''))).toBe(true);
+      expect(split!.length).toBeGreaterThan(letter.length);
+    }), { numRuns: 60 });
   });
 });
 
