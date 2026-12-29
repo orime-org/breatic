@@ -18,6 +18,7 @@
 import type { ChatCanvasDetail, ParamDescriptor } from '@breatic/shared';
 
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
+import { ordinalCompare } from '@web/lib/ordinal-compare';
 import { fitPartsOf } from '@web/pages/project/chat/canvas-fields';
 import type { FitParts } from '@web/pages/project/chat/canvas-fields';
 import type { NodeFit } from '@web/spaces/canvas/canvas-node-fields';
@@ -157,7 +158,7 @@ const TIERS: readonly Tier[] = ['unselected', 'selected'];
  * @returns Negative when `a` comes first.
  */
 function before(a: FitNode, b: FitNode): number {
-  return a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return a.createdAt - b.createdAt || ordinalCompare(a.id, b.id);
 }
 
 /**
