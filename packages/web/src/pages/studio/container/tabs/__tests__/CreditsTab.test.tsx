@@ -519,6 +519,18 @@ describe('a deployment that charges no credits (C8)', () => {
     for (const id of ['studio-spendable', 'studio-credits-notice', 'studio-packs', 'spend-caps']) expect(screen.queryByTestId(id), id).toBeNull();
     expect([...row.querySelectorAll('td')].at(-1)).toHaveTextContent(/^42.50$/);
   });
+
+  it('still says so when the balance cannot be read again', async () => {
+    fetchStudioCredits.mockResolvedValueOnce(credits({ charging: false, spendable: amount(0), available: amount(0), lots: [] })).mockRejectedValue(new Error('down'));
+    const { client } = show();
+    const sentence = '这个部署不计积分，生成不受余额限制。下面是消耗记录。';
+    await screen.findByText(sentence);
+    await act(() => client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }));
+    await waitFor(() => expect(client.getQueryState([...STUDIO_CREDITS_ROOT, 'acme', 'balance'])?.status).toBe('error'));
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('spend-caps')).toBeNull();
+  });
 });
 
 describe('loading', () => {
@@ -560,6 +572,29 @@ describe('loading', () => {
     for (const id of ['studio-spendable', 'studio-packs']) expect(screen.queryByTestId(id), id).toBeNull();
     act(() => answer(credits()));
     expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
+  });
+
+  it('goes on saying a run was not charged for when the balance cannot be read again', async () => {
+    fetchStudioLedger.mockResolvedValue({ items: [line({ charged: amount(0) })], nextCursor: null });
+    fetchStudioCredits.mockResolvedValueOnce(credits()).mockRejectedValue(new Error('down'));
+    const { client } = show();
+    await screen.findByTestId('studio-ledger-note');
+    await act(() => client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }));
+    await screen.findByRole('alert');
+    expect(screen.getByTestId('studio-ledger-note')).toBeInTheDocument();
+  });
+
+  it('lists the lines it had while a ledger that could not be read again is retried', async () => {
+    const { client } = show();
+    await screen.findByTestId('studio-ledger-e1');
+    fetchStudioLedger.mockRejectedValueOnce(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: [...STUDIO_CREDITS_ROOT, 'acme', 'ledger'] }));
+    const failed = await screen.findByRole('alert');
+    expect(screen.queryByTestId('studio-ledger-e1')).toBeNull();
+    fetchStudioLedger.mockReturnValueOnce(new Promise(() => {}));
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('studio-ledger-e1')).toBeInTheDocument();
   });
 
   it('is read again each time the page opens, however short a while ago it was', async () => {

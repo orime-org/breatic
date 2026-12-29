@@ -76,6 +76,8 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
 
   const { data: head, failed: balanceFailed } = latestRead(balance);
+  // Whether credits are charged does not change: known once, it outlasts a balance that could not be read again.
+  const charging = balance.data === undefined ? undefined : balance.data.charging !== false;
   // A further page that failed says so under the lines instead.
   const ledgerFailed = ledger.isError && !isFetchNextPageError && !isFetching;
   const entries = React.useMemo(() => ledger.data?.pages.flatMap((page) => page.items) ?? [], [ledger.data]);
@@ -90,7 +92,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
 
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-      {head?.charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
+      {charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
         <>
           {balanceFailed ? <LoadFailed message={t('studio.container.credits.loadError')} onRetry={() => void balance.refetch()} />
             : head === undefined ? <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /></>
@@ -103,7 +105,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
         action={<LedgerFilters slug={slug} projectId={projectId} actorId={actorId} onProject={setProjectId} onActor={setActorId} />}
       >
         {ledgerFailed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={() => void ledger.refetch()} />
-          : entries.length > 0 ? <Ledger entries={entries} charging={head !== undefined && head.charging !== false} />
+          : entries.length > 0 ? <Ledger entries={entries} charging={charging === true} />
             // Nothing in hand yet for what is picked, which is not the same as nothing there.
             : ledger.isPending || isPlaceholderData ? <Skeleton className='h-40 w-full' data-testid='studio-ledger-loading' />
               : (
