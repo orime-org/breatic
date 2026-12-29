@@ -548,7 +548,21 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     editor.updateBlock(editor.getTextCursorPosition().block, { type } as never);
   };
 
-  /** Each a step that moves "Two." into another block. */
+  /** Moves the block some words are in up or down with the keys for it. */
+  const moveByKey = (words: string, direction: 'up' | 'down'): Act => (editor) => {
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, words))))(editor);
+    moveRowsFromKeyboard(editor as never, direction);
+  };
+
+  /** Each a step that moves a block whole and joins or splits it. */
+  const blocksMoved: [string, Act, Act][] = [
+    ['joined two paragraphs and moved them up at once', paragraphs('Zero.', 'Two. and', 'Mid.', 'Three.'), (editor) => { press('Backspace', 'Mid.')(editor); moveByKey('Two.', 'up')(editor); }],
+    ['moved the paragraph up and split it ahead of them at once', paragraphs('Zero.', 'One Two.', 'Three.'), (editor) => { moveByKey('Two.', 'up')(editor); press('Enter', 'Two.')(editor); }],
+    ['moved the paragraph up and split it behind them at once', paragraphs('Zero.', 'Two. One', 'Three.'), (editor) => { moveByKey('Two.', 'up')(editor); press('Enter', 'One')(editor); }],
+    ['moved the paragraph down and split it behind them at once', paragraphs('Zero.', 'Two. One', 'Three.', 'Four.'), (editor) => { moveByKey('Two.', 'down')(editor); press('Enter', 'One')(editor); }],
+    ['split the paragraph and moved them up at once', paragraphs('Zero.', 'One Two.', 'Three.'), (editor) => { press('Enter', 'Two.')(editor); moveByKey('Two.', 'up')(editor); }],
+  ];
+  /** Each a step that moves "Two." into another block, or its block. */
   const wordsMoved: [string, Act, Act][] = [
     ['pasted two paragraphs ahead of them', paragraphs('One Two.', 'src Alpha', 'Beta src'), pasteCopy('Alpha', 'Beta ', 'Two.')],
     ['pressed Enter over the end of a paragraph and the start of theirs', paragraphs('One and', 'some Two.', 'Three.'), upTo('and', 'Two.', press('Enter'))],
@@ -559,6 +573,7 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     ['made a heading of the paragraph and split it at once', paragraphs('One Two.', 'Three.'), (editor) => { retypeAt('Two.')(editor); press('Enter', 'Two.')(editor); }],
     ['split the paragraph twice at once', paragraphs('One and Two.', 'Three.'), (editor) => { press('Enter', 'and')(editor); press('Enter', 'Two.')(editor); }],
     ['split the paragraph and put them together again at once', paragraphs('One Two.', 'Three.'), (editor) => { press('Enter', 'Two.')(editor); press('Backspace', 'Two.')(editor); }],
+    ...blocksMoved,
   ];
   const others: [string, Act, RegExp][] = [
     ['types in them', typeAt('wo.'), /TPEER wo\./],
@@ -577,6 +592,23 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
       manager[go]();
       expect(outline(me)).toMatch(left);
       expect(outline(me).match(/wo\./g)).toHaveLength(1);
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
+  it.each(blocksMoved)('loses no word and doubles none, both ways, where the user %s and somebody else types in them', (_what, start, mine) => {
+    const { me, peer, manager } = two();
+    /** Every letter there is but the collaborator's, whatever block it is in. */
+    const letters = (editor: Editor): string => [...outline(editor).replace('PEER', '').replace(/[^a-z]/gi, '')].sort().join('');
+    start(me);
+    manager.clear();
+    const before = letters(me);
+    mine(me);
+    typeAt('wo.')(peer);
+    for (const go of ['undo', 'redo', 'undo', 'redo'] as const) {
+      manager[go]();
+      expect(letters(me)).toBe(before);
+      expect(outline(me)).toContain('TPEER wo.');
       expect(outline(peer)).toBe(outline(me));
     }
   });

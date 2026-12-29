@@ -217,6 +217,20 @@ function partedAt(mapping: Mapping): number[] {
 }
 
 /**
+ * The line of each block in the editor.
+ * @param doc - The editor's document.
+ * @returns Them, by the block's id.
+ */
+function linesOf(doc: PMNode): Map<string, PMNode> {
+  const lines = new Map<string, PMNode>();
+  doc.descendants((node) => {
+    const id: unknown = node.attrs['id'];
+    if (typeof id === 'string' && node.firstChild?.inlineContent) lines.set(id, node.firstChild);
+  });
+  return lines;
+}
+
+/**
  * The letters a dispatch wrote anew in Yjs.
  * @param doc - The document, with the dispatch written to it.
  * @param dispatch - The dispatch.
@@ -239,6 +253,17 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
   const parted = [...partedAt(mapping), ...(laid === null ? [] : [laid.from, laid.to])].sort((a, b) => a - b);
   let next = 0;
   const [here, there] = [letterAt(before), letterAt(after)];
+  let lines: [Map<string, PMNode>, Map<string, PMNode>] | null = null;
+  /**
+   * Whether a block has the words it had. One moved whole is deleted and put in anew under its id, which the mapping does not tell.
+   * @param block - The block's id.
+   * @returns True when it has.
+   */
+  const asItWas = (block: string): boolean => {
+    lines ??= [linesOf(before), linesOf(after)];
+    const [was, is] = [lines[0].get(block), lines[1].get(block)];
+    return was !== undefined && is !== undefined && was.content.eq(is.content);
+  };
   before.nodesBetween(first, last, (node, pos) => {
     if (!node.isInline) return;
     const behindIt = Math.min(pos + node.nodeSize, last);
@@ -247,8 +272,12 @@ export function rewrittenBy(doc: Y.Doc, dispatch: Dispatch, tr: Y.Transaction): 
       end = Math.min(parted[next] ?? behindIt, behindIt);
       const [head, tail] = [mapping.mapResult(at, 1), mapping.mapResult(end, -1)];
       const stands = !head.deletedAfter && !tail.deletedBefore && tail.pos === head.pos + end - at;
-      if (!stands && (laid === null || at < laid.from || at >= laid.to)) continue;
-      const [from, to] = [here(at), there(stands ? head.pos : laid!.at + at - laid!.from)];
+      const from = here(at);
+      if (!stands && (laid === null || at < laid.from || at >= laid.to)) {
+        if (from !== null && asItWas(from.block)) same.push([from, from, end - at]);
+        continue;
+      }
+      const to = there(stands ? head.pos : laid!.at + at - laid!.from);
       if (from !== null && to !== null) same.push([from, to, end - at]);
     }
   });
