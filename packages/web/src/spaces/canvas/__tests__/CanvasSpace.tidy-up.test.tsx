@@ -329,6 +329,24 @@ describe('Tidy up on the whole canvas', () => {
     laid.mockRestore();
   });
 
+  it('keeps a member someone else is dragging in its place in a Group that moves and grows', async () => {
+    seed('src', 0, 0);
+    seed('g', 2000, 1000, { type: 'group', data: { width: 700, height: 300 } });
+    seed('out', -10, 24, { parentId: 'g' });
+    seed('theirs', 360, 24, { parentId: 'g' });
+    remote.holding = new Set(['theirs']);
+    mount();
+    select('src', 'g');
+
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
+
+    const now = places();
+    expect(now['g']).not.toEqual({ x: 2000, y: 1000 });
+    expect(now['theirs'].x - now['out'].x).toBe(370);
+    expect(now['theirs'].y).toBe(now['out'].y);
+  });
+
   it('leaves the frame of a Group that is not selected as it is, even with a member reaching past it', async () => {
     seed('group', 0, 0, { type: 'group', data: { width: 300, height: 100 } });
     seed('in', 24, 24, { parentId: 'group' });

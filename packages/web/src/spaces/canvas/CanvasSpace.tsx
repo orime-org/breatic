@@ -3705,7 +3705,7 @@ function CanvasSpaceInner({
     }
     if (moved.size === 0) return;
     const frame = arrangeFrame(nodes, moved);
-    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote(), true));
+    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, frame, buffer.resizedByRemote(), true));
   }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
 
   // Tidy up (inner#1858): the whole canvas along its links, then all of it in
