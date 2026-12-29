@@ -850,14 +850,13 @@ export async function vendorRefusal(rejects: readonly Reject[], input: EstimateI
 }
 
 /**
- * Every limit of the model's vendor a run breaks, read as {@link vendorRefusal} reads them. A source nobody picked yet
- * is left out: its placeholder stands for no file a limit could be on.
+ * Every limit of the model's vendor a run breaks, read as {@link vendorRefusal} reads them.
  * @param rejects - The vendor's limits (the model's `rejects`).
  * @param input - The prepared run, its prompt as the upstream is sent it.
  * @returns The limits it breaks, in order; empty when it breaks none.
  */
 async function vendorRefusals(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput[]> {
-  const ours = runIn({ ...input, params: Object.fromEntries(Object.entries(input.params).filter(([param]) => !input.placeholders.includes(param))) });
+  const ours = runIn(input);
   if (input.prompt !== "") ours.fields.prompt = input.prompt;
   return (await allHeld(rejects, ours)).map((hit) => sized(hit, input.prompt));
 }
