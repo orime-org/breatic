@@ -87,8 +87,10 @@ const {
 
 vi.mock("@hocuspocus/extension-redis", () => ({
   Redis: class {
+    pub = { options: { enableReadyCheck: true } };
+    sub = { options: { enableReadyCheck: true } };
     constructor(config: unknown) {
-      redisExtensionSpy(config);
+      redisExtensionSpy(config, this);
     }
   },
 }));
@@ -389,6 +391,22 @@ describe("createCollabServer — Redis channel prefix", () => {
     });
 
     expect(capturedPrefix()).toBe("dev-agent:hocuspocus");
+  });
+
+  // A ready check sends INFO, which Redis refuses once a document opened in
+  // the same moment has subscribed; the documents then fail to load.
+  it("checks readiness on the publishing connection only", async () => {
+    await createCollabServer({
+      collabRedisUrl: "redis://localhost:6379/3",
+      port: 1234,
+      redisKeyPrefix: "dev",
+      shutdownDeadline: () => undefined,
+    });
+
+    expect(redisExtensionSpy.mock.calls[0]?.[1]).toMatchObject({
+      pub: { options: { enableReadyCheck: true } },
+      sub: { options: { enableReadyCheck: false } },
+    });
   });
 
   // The two infra fields are both plain strings, so this guards against the

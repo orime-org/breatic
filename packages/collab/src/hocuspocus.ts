@@ -314,6 +314,27 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     },
   });
 
+  const pubSub = new RedisExtension({
+    // Hocuspocus extension-redis supports an explicit `createClient`
+    // factory; when present it bypasses the bare `new RedisClient(
+    // port, host, options)` path and uses our factory for both the
+    // pub and sub connections (extension calls `createClient()`
+    // twice — once per role). This is the only way to get the
+    // keepAlive / READONLY-aware reconnect / error tagging into the
+    // pub-sub pair the extension opens.
+    createClient: () =>
+      createRedisClient(infra.collabRedisUrl, {
+        name: "collab-hocuspocus-pubsub",
+      }),
+    prefix: `${infra.redisKeyPrefix}:hocuspocus`,
+  });
+  // The ready check sends INFO, which Redis refuses once a document opened
+  // while this connection opens (at start, or after Redis was lost) has
+  // subscribed. ioredis then fails every subscription waiting on it, and each
+  // of those documents answers its user "permission-denied". The publishing
+  // connection keeps the check: it also takes the store locks.
+  pubSub.sub.options.enableReadyCheck = false;
+
   // Build extensions list
   const extensions: Extension[] = [
     // First of every chain (#40). It watches the Yjs document directly rather
@@ -322,20 +343,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     // bookkeeping once the document has actually left memory.
     createChangeTrackingExtension(),
     createPersistenceExtension(),
-    new RedisExtension({
-      // Hocuspocus extension-redis supports an explicit `createClient`
-      // factory; when present it bypasses the bare `new RedisClient(
-      // port, host, options)` path and uses our factory for both the
-      // pub and sub connections (extension calls `createClient()`
-      // twice — once per role). This is the only way to get the
-      // keepAlive / READONLY-aware reconnect / error tagging into the
-      // pub-sub pair the extension opens.
-      createClient: () =>
-        createRedisClient(infra.collabRedisUrl, {
-          name: "collab-hocuspocus-pubsub",
-        }),
-      prefix: `${infra.redisKeyPrefix}:hocuspocus`,
-    }),
+    pubSub,
   ];
 
   // Connection gate (optional) — identifies every incoming connection by its

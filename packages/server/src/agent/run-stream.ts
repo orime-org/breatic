@@ -136,7 +136,10 @@ let shared: ResumableStreamContext | null = null;
  * @returns The connection.
  */
 export function getChatSubscriberRedis(): Redis {
-  subscriberClient ??= createRedisClient(env.REDIS_URL, { name: "chat-subscriber" });
+  // No ready check: it sends INFO, which Redis refuses once another run has
+  // subscribed on the connection while it opens, and ioredis then fails every
+  // subscription waiting on it.
+  subscriberClient ??= createRedisClient(env.REDIS_URL, { name: "chat-subscriber", enableReadyCheck: false });
   return subscriberClient;
 }
 

@@ -32,7 +32,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 
 import crypto from "node:crypto";
 import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
-import { createRunStreams } from "@server/agent/run-stream.js";
+import { closeChatSubscriberRedis, createRunStreams, getChatSubscriberRedis } from "@server/agent/run-stream.js";
 
 let publisherClient: Redis;
 let subscriberClient: Redis;
@@ -217,5 +217,25 @@ describe("a run's stream", () => {
     expect(pub.fired()).toBe(true);
     expect(seen).toBe("abc");
     expect(unhandled).toEqual([]);
+  });
+});
+
+describe("the chat's subscribing connection", () => {
+  it("takes every subscription asked for while it is still connecting", async () => {
+    const outcomes: PromiseSettledResult<unknown>[] = [];
+    // The failure needs a subscribe to land between connecting and the ready
+    // check, which about one connection in nine does.
+    for (let round = 0; round < 60; round += 1) {
+      const client = getChatSubscriberRedis();
+      const asked = [client.subscribe(`connecting-${round}`)];
+      for (let turn = 0; turn < 12; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+        asked.push(client.subscribe(`connecting-${round}-${turn}`));
+      }
+      outcomes.push(...(await Promise.allSettled(asked)));
+      await closeChatSubscriberRedis();
+    }
+
+    expect(outcomes.filter((outcome) => outcome.status === "rejected")).toEqual([]);
   });
 });

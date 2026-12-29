@@ -29,11 +29,7 @@ const { serverSpy, loggerSpy } = vi.hoisted(() => ({
 }));
 
 vi.mock("@hocuspocus/extension-redis", () => ({
-  Redis: class {
-    constructor() {
-      /* 这条测试不碰跨实例的那一半。 */
-    }
-  },
+  Redis: class { sub = { options: {} }; },
 }));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
