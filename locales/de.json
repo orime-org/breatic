@@ -4327,6 +4327,7 @@
     "cancel": "Abbrechen",
     "loading": "Wird geladen…",
     "clipboardError": "Kopieren nicht möglich",
+    "nextPageError": "Die nächste Seite konnte nicht geladen werden.",
     "pageUnavailable": {
       "message": "Diese Seite wurde nicht geladen.",
       "action": "Neu laden"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Verbrauch",
         "activityEmpty": "Noch nichts verbraucht.",
         "activityEnd": "Keine weiteren Einträge",
-        "activityPageError": "Die nächste Seite konnte nicht geladen werden.",
         "colTime": "Uhrzeit",
         "colWho": "Wer",
         "colProject": "Projekt",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Uploads, Generierungen und Änderungen an Bereichen und Mitgliedern",
     "loading": "Wird geladen…",
+    "loadFailed": "Die Projektaktivität konnte nicht geladen werden.",
     "type": {
       "assetUploaded": "{actor} hat ein Asset hochgeladen",
       "assetUploadedImage": "{actor} hat ein Bild hochgeladen",

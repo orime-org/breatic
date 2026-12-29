@@ -27,6 +27,7 @@ import { studioTabPath } from '@web/pages/studio/container/studio-tabs';
 import { SpendCapsSection } from '@web/pages/studio/container/tabs/SpendCapsSection';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
 import { LoadFailed } from '@web/ui/LoadFailed';
+import { NextPageFailed } from '@web/ui/NextPageFailed';
 import { CutName, PersonName } from '@web/ui/PersonName';
 
 /** What an answer that leaves a figure out stands for. */
@@ -114,10 +115,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
         {ledgerFailed || entries.length === 0 ? null : (
           <div className='flex items-center justify-center gap-3 pt-3 text-xs text-muted-foreground'>
             {isFetchNextPageError && !isFetchingNextPage ? (
-              <span role='status' data-testid='studio-ledger-page-error' className='flex items-center gap-3'>
-                {t('studio.container.credits.activityPageError')}
-                <Button size='compact' variant='outline' onClick={loadMore}>{t('pageLoadError.retry')}</Button>
-              </span>
+              <NextPageFailed testId='studio-ledger-page-error' onRetry={loadMore} />
             ) : hasNextPage || isPlaceholderData
               ? (isFetchingNextPage ? <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' /> : null)
               : <span data-testid='studio-ledger-end'>{t('studio.container.credits.activityEnd')}</span>}

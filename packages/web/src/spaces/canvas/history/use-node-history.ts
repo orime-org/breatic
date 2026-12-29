@@ -53,6 +53,8 @@ export interface UseNodeHistory {
   isFetching: boolean;
   /** A next-page fetch is in flight. */
   isFetchingNextPage: boolean;
+  /** The next page did not arrive: nothing asks for it again but the user. */
+  pageFailed: boolean;
   /** Load the next (older) page — the infinite-scroll sentinel calls this. */
   fetchNextPage: () => void;
   /** Re-run the query — the in-panel error's retry button calls this (#1812). */
@@ -174,6 +176,7 @@ export function useNodeHistory(
     hasNextPage: query.hasNextPage,
     isFetching: query.isFetching,
     isFetchingNextPage: query.isFetchingNextPage,
+    pageFailed: query.isFetchNextPageError,
     fetchNextPage,
     retry,
   };

@@ -6,7 +6,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ReactFlow } from '@xyflow/react';
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -657,5 +657,31 @@ describe('NodeHistoryPanelContainer focus from a task row’s View', () => {
     await waitFor(() =>
       expect(screen.getAllByTestId('node-history-row').map((row) => row.dataset.entryId)).toEqual(['new', 'b', 'c', 'late']),
     );
+  });
+
+  it.each([
+    { asks: 'the end of the list in view', focus: undefined, inView: true },
+    { asks: 'a focused entry on a later page', focus: 'late', inView: false },
+  ])('asks once for a page that does not arrive with $asks, says so, and asks again on the button', async ({ focus, inView }) => {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: inView }])); }
+      disconnect(): void {}
+    });
+    vi.mocked(canvasApi.listNodeHistory).mockReset()
+      .mockResolvedValueOnce({ entries: [entry('a')], total: 2 } as never)
+      // Fails after a while, as a request does: only then does the list see the read begin and end.
+      .mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(new Error('down')), 5); }));
+    mount();
+    act(() => {
+      canvasSessions.of('').getState().openHistoryPanel('target', focus);
+    });
+    const failed = await screen.findByTestId('node-history-page-error');
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 100); }));
+    expect(vi.mocked(canvasApi.listNodeHistory)).toHaveBeenCalledTimes(2);
+    vi.mocked(canvasApi.listNodeHistory).mockResolvedValue({ entries: [entry('late')], total: 2 } as never);
+    fireEvent.click(within(failed).getByRole('button'));
+    await waitFor(() => expect(screen.getAllByTestId('node-history-row')).toHaveLength(2));
+    expect(screen.queryByTestId('node-history-page-error')).toBeNull();
   });
 });

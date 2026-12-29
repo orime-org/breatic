@@ -4327,6 +4327,7 @@
     "cancel": "Cancel",
     "loading": "Loading...",
     "clipboardError": "Could not copy",
+    "nextPageError": "The next page did not load.",
     "pageUnavailable": {
       "message": "This page didn't load.",
       "action": "Refresh"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Spending",
         "activityEmpty": "Nothing spent yet.",
         "activityEnd": "No more",
-        "activityPageError": "The next page did not load.",
         "colTime": "Time",
         "colWho": "Who",
         "colProject": "Project",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Uploads, generations, and Space / member changes",
     "loading": "Loading…",
+    "loadFailed": "Could not load the project activity.",
     "type": {
       "assetUploaded": "{actor} uploaded an asset",
       "assetUploadedImage": "{actor} uploaded an image",

@@ -4327,6 +4327,7 @@
     "cancel": "ยกเลิก",
     "loading": "กำลังโหลด…",
     "clipboardError": "คัดลอกไม่สำเร็จ",
+    "nextPageError": "โหลดหน้าถัดไปไม่สำเร็จ",
     "pageUnavailable": {
       "message": "โหลดหน้านี้ไม่สำเร็จ",
       "action": "รีเฟรช"
@@ -5516,7 +5517,6 @@
         "activityTitle": "การใช้เครดิต",
         "activityEmpty": "ยังไม่มีการใช้เครดิต",
         "activityEnd": "ไม่มีรายการเพิ่มเติม",
-        "activityPageError": "โหลดหน้าถัดไปไม่สำเร็จ",
         "colTime": "เวลา",
         "colWho": "ผู้ใช้เครดิต",
         "colProject": "โปรเจกต์",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "การอัปโหลด การสร้าง และการเปลี่ยนแปลงของสเปซ / สมาชิก",
     "loading": "กำลังโหลด…",
+    "loadFailed": "โหลดกิจกรรมของโปรเจกต์ไม่สำเร็จ",
     "type": {
       "assetUploaded": "{actor} อัปโหลดไฟล์สื่อ",
       "assetUploadedImage": "{actor} อัปโหลดรูปภาพ",

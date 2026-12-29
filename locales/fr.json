@@ -4327,6 +4327,7 @@
     "cancel": "Annuler",
     "loading": "Chargement…",
     "clipboardError": "Impossible de copier",
+    "nextPageError": "Impossible de charger la page suivante.",
     "pageUnavailable": {
       "message": "Cette page n’a pas pu être chargée.",
       "action": "Actualiser"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Consommation",
         "activityEmpty": "Aucune dépense pour l’instant.",
         "activityEnd": "Fin de la liste",
-        "activityPageError": "Impossible de charger la page suivante.",
         "colTime": "Heure",
         "colWho": "Personne",
         "colProject": "Projet",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Importations, générations et modifications des espaces ou des membres",
     "loading": "Chargement…",
+    "loadFailed": "Impossible de charger l’activité du projet.",
     "type": {
       "assetUploaded": "{actor} a importé une ressource",
       "assetUploadedImage": "{actor} a importé une image",

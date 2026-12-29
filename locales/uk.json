@@ -4327,6 +4327,7 @@
     "cancel": "Скасувати",
     "loading": "Завантаження…",
     "clipboardError": "Не вдалося скопіювати",
+    "nextPageError": "Не вдалося завантажити наступну сторінку.",
     "pageUnavailable": {
       "message": "Ця сторінка не завантажилася.",
       "action": "Перезавантажити"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Витрати",
         "activityEmpty": "Витрат ще немає.",
         "activityEnd": "Більше записів немає",
-        "activityPageError": "Не вдалося завантажити наступну сторінку.",
         "colTime": "Час",
         "colWho": "Хто",
         "colProject": "Проєкт",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Завантаження, генерації та зміни просторів і учасників",
     "loading": "Завантаження…",
+    "loadFailed": "Не вдалося завантажити активність проєкту.",
     "type": {
       "assetUploaded": "{actor}: завантажено ресурс",
       "assetUploadedImage": "{actor}: завантажено зображення",

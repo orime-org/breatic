@@ -4327,6 +4327,7 @@
     "cancel": "İptal",
     "loading": "Yükleniyor…",
     "clipboardError": "Kopyalanamadı",
+    "nextPageError": "Sonraki sayfa yüklenemedi.",
     "pageUnavailable": {
       "message": "Bu sayfa açılamadı.",
       "action": "Yenile"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Harcamalar",
         "activityEmpty": "Henüz harcama yok.",
         "activityEnd": "Başka kayıt yok",
-        "activityPageError": "Sonraki sayfa yüklenemedi.",
         "colTime": "Saat",
         "colWho": "Kim",
         "colProject": "Proje",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Yüklemeler, üretimler, alan ve üye değişiklikleri",
     "loading": "Yükleniyor…",
+    "loadFailed": "Proje etkinliği yüklenemedi.",
     "type": {
       "assetUploaded": "{actor} bir varlık yükledi",
       "assetUploadedImage": "{actor} bir görsel yükledi",

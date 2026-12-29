@@ -4327,6 +4327,7 @@
     "cancel": "Cancelar",
     "loading": "Carregando…",
     "clipboardError": "Não foi possível copiar",
+    "nextPageError": "Não foi possível carregar a próxima página.",
     "pageUnavailable": {
       "message": "Esta página não carregou.",
       "action": "Atualizar"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Gastos",
         "activityEmpty": "Nada foi gasto ainda.",
         "activityEnd": "Não há mais nada",
-        "activityPageError": "Não foi possível carregar a próxima página.",
         "colTime": "Hora",
         "colWho": "Quem",
         "colProject": "Projeto",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Uploads, gerações e alterações em espaços e membros",
     "loading": "Carregando…",
+    "loadFailed": "Não foi possível carregar a atividade do projeto.",
     "type": {
       "assetUploaded": "{actor} fez upload de um material",
       "assetUploadedImage": "{actor} fez upload de uma imagem",

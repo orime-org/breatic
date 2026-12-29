@@ -4327,6 +4327,7 @@
     "cancel": "取消",
     "loading": "加载中…",
     "clipboardError": "复制失败",
+    "nextPageError": "下一页没能加载。",
     "pageUnavailable": {
       "message": "这个页面没能加载。",
       "action": "刷新"
@@ -5516,7 +5517,6 @@
         "activityTitle": "消耗记录",
         "activityEmpty": "还没有消耗记录。",
         "activityEnd": "没有更多了",
-        "activityPageError": "下一页没能加载。",
         "colTime": "时间",
         "colWho": "谁",
         "colProject": "项目",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "上传、生成、空间与成员变动",
     "loading": "加载中…",
+    "loadFailed": "项目活动没能加载。",
     "type": {
       "assetUploaded": "{actor} 上传了素材",
       "assetUploadedImage": "{actor} 上传了图片",

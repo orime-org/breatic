@@ -13,6 +13,7 @@ import {
   render as rtlRender,
   screen,
   waitFor,
+  within,
   fireEvent,
   type RenderOptions,
 } from '@testing-library/react';
@@ -916,4 +917,68 @@ it('lets a re-read end before the end of the list loads the next page, so a new 
   act(() => reads.at(-1)!.answer({ items: [entry({ id: 'older' })], nextCursor: null }));
   await screen.findByTestId('project-activity-entry-older');
   expect(screen.getByTestId('project-activity-entry-new')).toBeInTheDocument();
+});
+
+describe('the end of the activity list (inner#1045)', () => {
+  /** Whether the end of the list is in view as it starts being watched. */
+  let inView = true;
+  beforeEach(() => {
+    inView = true;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: inView }])); }
+      disconnect(): void {}
+    });
+  });
+
+  /**
+   * Show the button and open its panel.
+   * @returns The user.
+   */
+  async function openPanel(): Promise<ReturnType<typeof userEvent.setup>> {
+    const client = new AppQueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    rtlRender(<QueryClientProvider client={client}><TooltipProvider><ProjectActivityButton projectId={PID} /></TooltipProvider></QueryClientProvider>);
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    return user;
+  }
+
+  it('loads older rows in a panel opened again right after it was closed', async () => {
+    inView = false;
+    listMock.mockImplementation((_project: string, cursor: string | undefined) => Promise.resolve(cursor === undefined
+      ? { items: [entry({ id: 'first' })], nextCursor: 'c' }
+      : { items: [entry({ id: 'older' })], nextCursor: null }));
+    const user = await openPanel();
+    await screen.findByTestId('project-activity-entry-first');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('project-activity-sheet')).toBeNull());
+    inView = true;
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    expect(await screen.findByTestId('project-activity-entry-older')).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once for a page that does not arrive, says so, and asks again on the button', async () => {
+    // Fails after a while, as a request does: only then does the list see the read begin and end.
+    listMock.mockResolvedValueOnce({ items: [entry({ id: 'first' })], nextCursor: 'c' }).mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(new Error('down')), 5); }));
+    const user = await openPanel();
+    const failed = await screen.findByTestId('project-activity-page-error');
+    expect(failed).toHaveTextContent(t('common.nextPageError'));
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 100); }));
+    expect(listMock).toHaveBeenCalledTimes(2);
+    listMock.mockResolvedValue({ items: [entry({ id: 'older' })], nextCursor: null });
+    await user.click(within(failed).getByRole('button', { name: t('pageLoadError.retry') }));
+    expect(await screen.findByTestId('project-activity-entry-older')).toBeInTheDocument();
+    expect(screen.queryByTestId('project-activity-page-error')).toBeNull();
+  });
+
+  it('says a feed that could not be read could not be, not that nothing happened', async () => {
+    listMock.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ items: [entry({ id: 'first' })], nextCursor: null });
+    const user = await openPanel();
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent(t('activity.loadFailed'));
+    expect(screen.queryByText(t('activity.empty'))).toBeNull();
+    await user.click(within(failed).getByRole('button', { name: t('pageLoadError.retry') }));
+    expect(await screen.findByTestId('project-activity-entry-first')).toBeInTheDocument();
+  });
 });

@@ -4327,6 +4327,7 @@
     "cancel": "취소",
     "loading": "불러오는 중…",
     "clipboardError": "복사하지 못했습니다",
+    "nextPageError": "다음 페이지를 불러오지 못했습니다.",
     "pageUnavailable": {
       "message": "이 페이지를 불러오지 못했습니다.",
       "action": "새로 고침"
@@ -5516,7 +5517,6 @@
         "activityTitle": "사용 내역",
         "activityEmpty": "아직 사용 내역이 없습니다.",
         "activityEnd": "더 이상 없습니다",
-        "activityPageError": "다음 페이지를 불러오지 못했습니다.",
         "colTime": "시간",
         "colWho": "누가",
         "colProject": "프로젝트",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "업로드, 생성, 스페이스 및 멤버 변경",
     "loading": "불러오는 중…",
+    "loadFailed": "프로젝트 활동을 불러오지 못했습니다.",
     "type": {
       "assetUploaded": "{actor} 님이 소재를 업로드했습니다",
       "assetUploadedImage": "{actor} 님이 이미지를 업로드했습니다",

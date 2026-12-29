@@ -4327,6 +4327,7 @@
     "cancel": "Отмена",
     "loading": "Загрузка…",
     "clipboardError": "Не удалось скопировать",
+    "nextPageError": "Не удалось загрузить следующую страницу.",
     "pageUnavailable": {
       "message": "Эта страница не загрузилась.",
       "action": "Обновить"
@@ -5516,7 +5517,6 @@
         "activityTitle": "Расходы",
         "activityEmpty": "Расходов пока нет.",
         "activityEnd": "Больше записей нет",
-        "activityPageError": "Не удалось загрузить следующую страницу.",
         "colTime": "Время",
         "colWho": "Кто",
         "colProject": "Проект",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "Загрузки, генерации, изменения пространств и состава участников",
     "loading": "Загрузка…",
+    "loadFailed": "Не удалось загрузить активность проекта.",
     "type": {
       "assetUploaded": "{actor}: загружен материал",
       "assetUploadedImage": "{actor}: загружено изображение",

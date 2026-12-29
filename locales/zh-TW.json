@@ -4327,6 +4327,7 @@
     "cancel": "取消",
     "loading": "載入中…",
     "clipboardError": "複製失敗",
+    "nextPageError": "下一頁沒能載入。",
     "pageUnavailable": {
       "message": "這個頁面未能載入。",
       "action": "重新整理"
@@ -5516,7 +5517,6 @@
         "activityTitle": "消耗紀錄",
         "activityEmpty": "還沒有消耗紀錄。",
         "activityEnd": "沒有更多了",
-        "activityPageError": "下一頁沒能載入。",
         "colTime": "時間",
         "colWho": "誰",
         "colProject": "專案",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "上傳、生成、空間與成員變更",
     "loading": "載入中…",
+    "loadFailed": "專案活動沒能載入。",
     "type": {
       "assetUploaded": "{actor} 上傳了素材",
       "assetUploadedImage": "{actor} 上傳了圖片",

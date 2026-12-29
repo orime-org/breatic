@@ -4327,6 +4327,7 @@
     "cancel": "إلغاء",
     "loading": "جارٍ التحميل…",
     "clipboardError": "تعذر النسخ",
+    "nextPageError": "تعذر تحميل الصفحة التالية.",
     "pageUnavailable": {
       "message": "لم يتم تحميل هذه الصفحة.",
       "action": "إعادة التحميل"
@@ -5516,7 +5517,6 @@
         "activityTitle": "الاستهلاك",
         "activityEmpty": "لم يتم استهلاك أي شيء بعد.",
         "activityEnd": "لا يوجد المزيد",
-        "activityPageError": "تعذر تحميل الصفحة التالية.",
         "colTime": "الوقت",
         "colWho": "المستخدم",
         "colProject": "المشروع",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "عمليات الرفع والتوليد وتغييرات المساحات والأعضاء",
     "loading": "جارٍ التحميل…",
+    "loadFailed": "تعذر تحميل نشاط المشروع.",
     "type": {
       "assetUploaded": "رفع {actor} مادة",
       "assetUploadedImage": "رفع {actor} صورة",

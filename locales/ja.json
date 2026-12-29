@@ -4327,6 +4327,7 @@
     "cancel": "キャンセル",
     "loading": "読み込み中…",
     "clipboardError": "コピーできませんでした",
+    "nextPageError": "次のページを読み込めませんでした。",
     "pageUnavailable": {
       "message": "このページを読み込めませんでした。",
       "action": "再読み込み"
@@ -5516,7 +5517,6 @@
         "activityTitle": "消費履歴",
         "activityEmpty": "まだ消費履歴はありません。",
         "activityEnd": "これ以上ありません",
-        "activityPageError": "次のページを読み込めませんでした。",
         "colTime": "時刻",
         "colWho": "だれ",
         "colProject": "プロジェクト",
@@ -5828,6 +5828,7 @@
   "activity": {
     "description": "アップロード、生成、スペースとメンバーの変更",
     "loading": "読み込み中…",
+    "loadFailed": "プロジェクトアクティビティを読み込めませんでした。",
     "type": {
       "assetUploaded": "{actor} が素材をアップロードしました",
       "assetUploadedImage": "{actor} が画像をアップロードしました",

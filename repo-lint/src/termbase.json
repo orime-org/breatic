@@ -22378,8 +22378,8 @@
     "family": "page",
     "en": "(?:\\bcomic page\\b)|(?:\\bpages?\\b)",
     "except": [
+      "common.nextPageError",
       "credits.listPageFailed",
-      "studio.container.credits.activityPageError",
       "template-styles:canvas.template.styleSet.film-styles.style.illuminated-manuscript.name"
     ],
     "accepted": {
