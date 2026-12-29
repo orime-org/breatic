@@ -428,7 +428,8 @@ describe('a Timeline (inner#1451)', () => {
 
 describe('a Space this tab already holds synced', () => {
   // Whose key pays decides whether a draft is one, so a read takes the plan the page holds, without waiting (inner#2496).
-  it('is read with the settings a run on the payer\'s own key goes with', async () => {
+  // The plan here runs on our gateway: with no plan the draft would be turned off.
+  it('is read with the run settings the key plan the page holds gives', async () => {
     const seed = 'seed-draft';
     addNode(seed, 'src', { id: 'v1', type: 'video', position: { x: 0, y: 0 }, data: { name: 'Shot', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } });
     setNodeMode(seed, 'src', 'v1', 't2v', 'drafting', { drafting: { draft: true } });
@@ -440,12 +441,14 @@ describe('a Space this tab already holds synced', () => {
     };
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [drafting] });
-    queryClient.setQueryData(keyPlanKey(PID), { relaxedModeration: false, models: { drafting: { upstream: 'wavespeed' } } }, { updatedAt: 1 });
+    queryClient.setQueryData(keyPlanKey(PID), { relaxedModeration: false, models: {} }, { updatedAt: 1 });
     const keyPlan = vi.spyOn(byokApi, 'keyPlan').mockReturnValue(new Promise(() => undefined));
 
     const got = await read([{ id: 'c1' }], { queryClient });
     expect(keyPlan).not.toHaveBeenCalled();
-    expect((JSON.parse((got[0] as { content: string }).content) as { nodes: unknown[] }).nodes[0]).toMatchObject({ current: { forced: { draft: false } } });
+    const node = (JSON.parse((got[0] as { content: string }).content) as { nodes: unknown[] }).nodes[0];
+    expect(node).toMatchObject({ current: { model: 'drafting' } });
+    expect(node).not.toHaveProperty('current.forced');
   });
 
   it('is read as it stands, without opening a connection', async () => {
