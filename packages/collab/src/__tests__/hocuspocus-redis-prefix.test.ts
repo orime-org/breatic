@@ -87,8 +87,8 @@ const {
 
 vi.mock("@hocuspocus/extension-redis", () => ({
   Redis: class {
-    pub = { options: { enableReadyCheck: true } };
-    sub = { options: { enableReadyCheck: true } };
+    pub = { options: { enableReadyCheck: true, maxRetriesPerRequest: 3, commandTimeout: 5000 } };
+    sub = { options: { enableReadyCheck: true, maxRetriesPerRequest: 3, commandTimeout: 5000 } };
     constructor(config: unknown) {
       redisExtensionSpy(config, this);
     }
@@ -395,7 +395,7 @@ describe("createCollabServer — Redis channel prefix", () => {
 
   // A ready check sends INFO, which Redis refuses once a document opened in
   // the same moment has subscribed; the documents then fail to load.
-  it("checks readiness on the publishing connection only", async () => {
+  it("lets subscriptions wait for Redis, and only them (inner#1858)", async () => {
     await createCollabServer({
       collabRedisUrl: "redis://localhost:6379/3",
       port: 1234,
@@ -404,8 +404,8 @@ describe("createCollabServer — Redis channel prefix", () => {
     });
 
     expect(redisExtensionSpy.mock.calls[0]?.[1]).toMatchObject({
-      pub: { options: { enableReadyCheck: true } },
-      sub: { options: { enableReadyCheck: false } },
+      pub: { options: { enableReadyCheck: true, maxRetriesPerRequest: 3, commandTimeout: 5000 } },
+      sub: { options: { enableReadyCheck: false, maxRetriesPerRequest: null, commandTimeout: undefined } },
     });
   });
 

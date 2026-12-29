@@ -26,6 +26,26 @@ import Redis, { type RedisOptions } from "ioredis";
 import { env } from "@core/config/env.js";
 
 /**
+ * What a connection whose commands wait for Redis sets, all three together:
+ * the BullMQ connections, and every connection that takes subscriptions while
+ * it may still be opening.
+ *
+ * - No ready check: it sends `INFO`, which Redis refuses once something has
+ *   subscribed on the connection while it opens, and ioredis then fails every
+ *   subscription waiting on it.
+ * - No retry limit and no command timeout: without the ready check, either one
+ *   failing the commands that wait out an outage can leave the connection
+ *   "ready" on a socket nothing answers on, and it never recovers.
+ *
+ * A command sent while Redis is away waits until it is back.
+ */
+export const WAITING_REDIS_OPTIONS = {
+  maxRetriesPerRequest: null,
+  enableReadyCheck: false,
+  commandTimeout: undefined,
+} as const satisfies Partial<RedisOptions>;
+
+/**
  * Production-grade ioredis client factory. **Every long-lived
  * ioredis instance in the codebase must go through this factory**,
  * not `new Redis(url)` directly - that bypasses the connection-
@@ -62,8 +82,8 @@ import { env } from "@core/config/env.js";
  * `error` listeners are fine - EventEmitter fan-outs to all of them.
  *
  * Callers needing different semantics (BullMQ workers with
- * blocking BRPOP, Hocuspocus extension-redis pub-sub) pass
- * `opts` to override individual fields. `name` is required so the
+ * blocking BRPOP, subscribing connections) spread
+ * {@link WAITING_REDIS_OPTIONS} into `opts`. `name` is required so the
  * application's own error logger can tag the source.
  * @param url - Redis connection URL (e.g. `redis://localhost:6379/0`)
  * @param opts - Per-instance config; `name` is required, the rest
@@ -74,9 +94,7 @@ import { env } from "@core/config/env.js";
  *
  *   const worker = createRedisClient(env.REDIS_QUEUE_URL, {
  *     name: 'bullmq-worker',
- *     maxRetriesPerRequest: null, // BullMQ requirement
- *     enableReadyCheck: false,    // BullMQ requirement
- *     commandTimeout: undefined,  // BRPOP exceeds command timeout
+ *     ...WAITING_REDIS_OPTIONS, // BullMQ requirement
  *   });
  */
 export function createRedisClient(
@@ -149,12 +167,7 @@ let _queueRedis: Redis | null = null;
  */
 export function getQueueRedis(): Redis {
   if (!_queueRedis) {
-    _queueRedis = createRedisClient(env.REDIS_QUEUE_URL, {
-      name: "queue",
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-      commandTimeout: undefined,
-    });
+    _queueRedis = createRedisClient(env.REDIS_QUEUE_URL, { name: "queue", ...WAITING_REDIS_OPTIONS });
   }
   return _queueRedis;
 }

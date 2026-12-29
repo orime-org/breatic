@@ -31,6 +31,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 import crypto from "node:crypto";
+import net from "node:net";
 import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
 import { closeChatSubscriberRedis, createRunStreams, getChatSubscriberRedis } from "@server/agent/run-stream.js";
 
@@ -238,4 +239,51 @@ describe("the chat's subscribing connection", () => {
 
     expect(outcomes.filter((outcome) => outcome.status === "rejected")).toEqual([]);
   });
+
+  it("hears again and takes new subscriptions after Redis was away for a while (inner#1858)", async () => {
+    const target = new URL(env.REDIS_URL);
+    const open = new Set<net.Socket>();
+    let away = false;
+    const proxy = net.createServer((incoming) => {
+      incoming.on("error", () => {});
+      if (away) { incoming.destroy(); return; }
+      const upstream = net.connect(Number(target.port), target.hostname);
+      upstream.on("error", () => {});
+      open.add(incoming);
+      incoming.on("close", () => { open.delete(incoming); upstream.destroy(); });
+      upstream.on("close", () => incoming.destroy());
+      incoming.pipe(upstream).pipe(incoming);
+    });
+    await new Promise<void>((resolve) => { proxy.listen(0, "127.0.0.1", resolve); });
+    const through = new URL(env.REDIS_URL);
+    through.hostname = "127.0.0.1";
+    through.port = String((proxy.address() as net.AddressInfo).port);
+    const { name: _name, ...options } = getChatSubscriberRedis().options as unknown as Record<string, unknown>;
+    const client = createRedisClient(through.toString(), {
+      name: "outage-test",
+      enableReadyCheck: options.enableReadyCheck as boolean,
+      maxRetriesPerRequest: options.maxRetriesPerRequest as number | null,
+      commandTimeout: options.commandTimeout as number | undefined,
+    });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      await client.subscribe("before-outage");
+      away = true;
+      for (const socket of open) socket.destroy();
+      const during = client.subscribe("during-outage");
+      // Longer than one command may take on a connection that does not wait.
+      await new Promise((resolve) => setTimeout(resolve, 6_500));
+      away = false;
+      await during;
+      await client.subscribe("after-outage");
+      for (const channel of ["before-outage", "during-outage", "after-outage"]) await publisherClient.publish(channel, "x");
+      await vi.waitFor(() => expect(heard).toEqual(["before-outage", "during-outage", "after-outage"]));
+    } finally {
+      client.disconnect();
+      await closeChatSubscriberRedis();
+      for (const socket of open) socket.destroy();
+      await new Promise((resolve) => proxy.close(resolve));
+    }
+  }, 30_000);
 });

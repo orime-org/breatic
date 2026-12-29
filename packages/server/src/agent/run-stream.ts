@@ -21,7 +21,7 @@
  */
 import { createResumableStreamContext } from "resumable-stream/generic";
 import type { Publisher, ResumableStreamContext, Subscriber } from "resumable-stream/generic";
-import { createRedisClient, env, getRedis, logger, type Redis } from "@breatic/core";
+import { createRedisClient, env, getRedis, logger, WAITING_REDIS_OPTIONS, type Redis } from "@breatic/core";
 
 /** What the library writes into a stream's sentinel once the stream is finished. */
 const DONE = "DONE";
@@ -136,10 +136,7 @@ let shared: ResumableStreamContext | null = null;
  * @returns The connection.
  */
 export function getChatSubscriberRedis(): Redis {
-  // No ready check: it sends INFO, which Redis refuses once another run has
-  // subscribed on the connection while it opens, and ioredis then fails every
-  // subscription waiting on it.
-  subscriberClient ??= createRedisClient(env.REDIS_URL, { name: "chat-subscriber", enableReadyCheck: false });
+  subscriberClient ??= createRedisClient(env.REDIS_URL, { name: "chat-subscriber", ...WAITING_REDIS_OPTIONS });
   return subscriberClient;
 }
 

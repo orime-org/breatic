@@ -45,6 +45,7 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 vi.mock("@breatic/core", async () => ({
   createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
   createLogger: () => loggerSpy,
+  WAITING_REDIS_OPTIONS: {},
   // The seat-handover channel takes a dedicated client and subscribes on it.
   createRedisClient: vi.fn(() => ({
     on: vi.fn(),

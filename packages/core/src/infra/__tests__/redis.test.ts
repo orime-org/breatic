@@ -49,7 +49,7 @@ const { ctorCalls, onErrorListeners, MockRedis } = vi.hoisted(() => {
 
 vi.mock("ioredis", () => ({ default: MockRedis }));
 
-import { createRedisClient } from "../redis.js";
+import { createRedisClient, WAITING_REDIS_OPTIONS } from "../redis.js";
 
 function lastCtorCall() {
   return ctorCalls[ctorCalls.length - 1]!;
@@ -105,6 +105,16 @@ describe("createRedisClient — production-safety invariants", () => {
     // `redis.ts` no longer imports `../../logger.js` is the
     // structural guarantee. See the `import` audit in the factory
     // module itself.)
+  });
+
+  it("has one set of options for a connection whose commands wait for Redis, all three together (inner#1858)", () => {
+    // Any one of them left at its default and a subscribing connection can
+    // come back from an outage "ready" on a socket nothing answers on.
+    createRedisClient("redis://localhost:6379/1", { name: "subscriber", ...WAITING_REDIS_OPTIONS });
+    const opts = lastCtorCall().options;
+    expect(opts.maxRetriesPerRequest).toBeNull();
+    expect(opts.enableReadyCheck).toBe(false);
+    expect(opts.commandTimeout).toBeUndefined();
   });
 
   it("lets caller override individual defaults (BullMQ worker pattern)", () => {

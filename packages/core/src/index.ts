@@ -117,6 +117,7 @@ export {
   getCollabRedis,
   closeCollabRedis,
   createRedisClient,
+  WAITING_REDIS_OPTIONS,
   pingRedis,
 } from "@core/infra/redis.js";
 // Re-export the ioredis client type so consumers (collab subscriber

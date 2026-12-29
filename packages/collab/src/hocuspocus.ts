@@ -28,6 +28,7 @@ import {
   withActorAdmission,
   type AccountIdentity,
   createRedisClient,
+  WAITING_REDIS_OPTIONS,
   getRedis,
   getRunningLeaseMs,
   createRunRecords,
@@ -328,12 +329,11 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       }),
     prefix: `${infra.redisKeyPrefix}:hocuspocus`,
   });
-  // The ready check sends INFO, which Redis refuses once a document opened
-  // while this connection opens (at start, or after Redis was lost) has
-  // subscribed. ioredis then fails every subscription waiting on it, and each
-  // of those documents answers its user "permission-denied". The publishing
-  // connection keeps the check: it also takes the store locks.
-  pubSub.sub.options.enableReadyCheck = false;
+  // Documents subscribe while this connection may still be opening, at start or
+  // after Redis was lost; one whose subscription fails answers its user
+  // "permission-denied". The publishing connection keeps its limits: it also
+  // takes the store locks.
+  Object.assign(pubSub.sub.options, WAITING_REDIS_OPTIONS);
 
   // Build extensions list
   const extensions: Extension[] = [
