@@ -257,7 +257,7 @@ const PILL_CLASS = 'inline-flex h-7 shrink-0 items-center rounded-full border bo
  * A readout, shown to everyone working in the project: they spend this pool
  * when they generate. It goes below zero when the studio owes. For someone who
  * may see the project's usage it opens it. Topping up is an account-level act
- * and lives on the account credits page.
+ * and lives in the account's credits panel.
  *
  * Three states rather than one number, because zero is a real balance here —
  * it is what the pre-check turns a generation away on. Printing it while the

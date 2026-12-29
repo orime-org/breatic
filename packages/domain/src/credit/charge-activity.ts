@@ -3,8 +3,8 @@
 
 /**
  * What a charge says was done (inner#1680). Every charge's ledger rows store
- * one of the texts written here, and the ledger pages read it back as a
- * {@link CreditActivity} they have words for.
+ * one of the texts written here, and a Studio's ledger reads it back as a
+ * {@link CreditActivity} its page has words for.
  */
 
 import type { CreditActivity } from "@breatic/shared";

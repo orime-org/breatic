@@ -109,8 +109,8 @@ export function encodeActivityCursor(createdAt: string, id: string): string {
  *
  * Both halves are checked here because both reach the database: the
  * timestamp is cast to `timestamptz` and the id is compared against a uuid
- * column, and a value either one cannot read ends the request as a 500.
- * Every page these cursors walk gets the same check by decoding here.
+ * column on most lists, and a value either one cannot read ends the request
+ * as a 500. A list keyed by something else passes its own `idPattern`.
  * @param cursor - Opaque cursor string from the client.
  * @param idPattern - What the second half may be; a list whose lines are not keyed by a uuid says so.
  * @returns The decoded (createdAt, id) pair, or `null` when malformed.

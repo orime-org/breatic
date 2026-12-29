@@ -4,9 +4,10 @@
 /**
  * What the studio credits endpoint reads, per request.
  *
- * The tab opens with four figures that have to agree with each other, and
- * scrolls with one. Which reads happen is the difference between a page that
- * loads once and a page that re-reads an unbounded list on every scroll.
+ * The tab reads its balance and packs here, which have to agree with each
+ * other, and its ledger from an endpoint of its own. A cursor comes only from
+ * a page opened before that endpoint existed, and must not re-read the
+ * unbounded list of packs.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -116,7 +117,7 @@ describe("GET a studio's credits", () => {
     expect(readIn).toEqual({ balance: "repeatable read", last30Days: "repeatable read" });
   });
 
-  it("reads only the ledger once the client is scrolling", async () => {
+  it("reads only the ledger for a cursor", async () => {
     // A continuation asks for one more page of ledger lines. The other three
     // figures are already on the client's screen and the request throws them
     // away — one of them is the studio's whole list of lots, which has no

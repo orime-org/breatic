@@ -1732,7 +1732,7 @@ export async function sumConsumed(
 }
 
 /**
- * Everyone whose runs a studio's ledger holds.
+ * Everyone a studio's ledger names: who ran something, and who assigned credits that paid off its debt.
  * @param studioId - The studio.
  * @returns Their ids.
  */

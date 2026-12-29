@@ -78,8 +78,8 @@ const STRANGER: StudioDetail = {
   bio: null,
   myStudioRole: null,
 };
-// A team studio the viewer is in, but not as its admin. The money sections
-// are the admin's, so this viewer's strip is one shorter than the admin's.
+// A team studio the viewer is in, but not as its admin. Archived, Credits and
+// Usage are the admin's, so this viewer's strip is three shorter.
 const MAINTAINED: StudioDetail = {
   id: 's-maintained',
   slug: 'maintained-studio',

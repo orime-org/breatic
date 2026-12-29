@@ -269,15 +269,16 @@ describe('ProjectCard', () => {
       canManageMeta: false,
       canDuplicate: false,
       canRestore: true,
+      canViewUsage: true,
     };
 
-    it('carries the archived badge and offers only restore', async () => {
+    it('carries the archived badge and offers its usage and restore', async () => {
       const user = userEvent.setup();
       setup(archived);
       expect(screen.getByText('Archived')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'More actions' }));
       const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
-      expect(items).toEqual(['Restore']);
+      expect(items).toEqual(['Usage', 'Restore']);
       await user.click(screen.getByRole('menuitem', { name: 'Restore' }));
       expect(projectsApi.restore).toHaveBeenCalledWith('id-1');
     });

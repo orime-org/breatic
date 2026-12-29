@@ -187,9 +187,9 @@ export function StudioAccountMenu(): React.JSX.Element {
   // render, so a callback depending on the whole thing is rebuilt every time.
   const { close: closeReturn } = back;
 
-  // Two things open this overlay — the menu entry and coming back from a
-  // payment — and closing it has to put both down, or it reopens on the next
-  // render from whichever is still set.
+  // Two states hold this overlay open — `creditsOpen`, set by the menu entry
+  // and `?panel=credits`, and the return from a payment — and closing it has to
+  // put both down, or it reopens on the next render from whichever is still set.
   const closeCredits = React.useCallback(
     (next: boolean) => {
       if (next) return;

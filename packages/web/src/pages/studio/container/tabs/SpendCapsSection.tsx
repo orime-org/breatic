@@ -124,10 +124,11 @@ function limitText(value: string | null, t: ReturnType<typeof useTranslation>): 
 /**
  * A team Studio's monthly spend limits on its credits tab (inner#1968, design
  * 3.10): the Studio's total against what was spent this month, the per-person
- * default, when they reset, and everyone who can spend here with what they
- * spent and the limit in force; each is changed in a dialog of its own. Only the admin reads it; the server's 403 for
- * anyone else, and its 404 for a personal Studio or a deployment that charges
- * no credits, leave the section out.
+ * default, when they reset, and everyone who can spend here or did this month,
+ * with what they spent and the limit in force. The total and the default are
+ * changed in one dialog, a person's own limit in another. Only the admin reads
+ * it; the server's 403 for anyone else, and its 404 for a personal Studio or a
+ * deployment that charges no credits, leave the section out.
  * @param props - The Studio.
  * @param props.slug - The Studio's slug.
  * @returns The section, or nothing for anyone but a team Studio's admin.

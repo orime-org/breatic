@@ -5,8 +5,9 @@
  * What a Studio and a Project used (inner#1045): files stored and credits
  * consumed. Consumption is read off the ledger, so a deployment that charges
  * nothing reports it too. The two are read apart: storage is as of now, and
- * what was consumed is over a range. Each answer is read in one snapshot, so
- * its parts add up to its totals.
+ * what was consumed is over a range. An answer with parts is read in one
+ * snapshot: its credits add up to their total, while its storage may come to
+ * more, since a file several Projects use counts in each.
  */
 
 import { assetRepo, db, getStudioStorageQuota } from "@breatic/core";

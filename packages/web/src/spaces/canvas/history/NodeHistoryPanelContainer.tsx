@@ -197,7 +197,8 @@ function OpenNodeHistoryPanel({
     [history.entries, currentContent, holdsSet],
   );
   // A task row's View names an entry that may sit on a page not loaded yet
-  // (inner#888 §7.7): pages are fetched until it shows up or none are left.
+  // (inner#888 §7.7): pages are fetched until it shows up, none are left,
+  // or one does not arrive.
   const focusLoaded =
     focus !== null && history.entries.some((entry) => entry.id === focus);
   const { hasNextPage, isFetching, pageFailed, fetchNextPage } = history;

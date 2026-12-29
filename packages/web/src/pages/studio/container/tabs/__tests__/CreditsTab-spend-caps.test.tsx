@@ -8,7 +8,8 @@
  * A team studio's admin sees the spend limits section
  * (`studio.container.credits.spendCap.title`): the studio's monthly total, the
  * per-person default, what the studio spent this month, when it resets, and a
- * row per member with their relation, what they spent and the cap in force,
+ * row per person, marked when they are a Project collaborator or have left,
+ * with what they spent and the cap in force,
  * with Set limit… (`spendCap.override`), whose dialog also puts the person
  * back on the default; a former member's row is read-only. A personal studio
  * has no such section; a member who is not admin sees neither the section nor
