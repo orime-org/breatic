@@ -200,16 +200,16 @@ test('every column head of a Studio table starts where its column does, in Engli
     memberDefault: null, studioMonthly: '1000.000000', monthStart: '2026-12-01T00:00:00.000Z', nextResetAt: '2027-01-01T00:00:00.000Z', studioSpent: '12.000000',
     members: [{ userId: me, relation: 'studio_member', override: null, effective: null, spent: '12.000000' }],
   } } }));
-  await page.route(/\/api\/v1\/studio\/[^/]+\/credits(\?|$)/, async (route) => {
-    const real = await route.fetch();
-    const body = (await real.json()) as { data: Record<string, unknown> };
-    const run = {
-      id: randomUUID(), kind: 'generation', actorUserId: me, actorName: 'Mara', projectId: randomUUID(), projectName: 'Lantern street',
-      model: 'Seedream', provider: null, charged: '-3.000000', consumed: '-3.000000', owed: '0.000000', createdAt: new Date().toISOString(),
-    };
-    await route.fulfill({ response: real, json: { ...body, data: { ...body.data, ledger: { items: [run], nextCursor: null } } } });
-  });
-  for (const [tab, tables] of [['members', 1], ['credits', 2], ['projects', 1]] as const) {
+  const run = {
+    id: randomUUID(), kind: 'generation', actorUserId: me, actorName: 'Mara', actorAvatarUrl: null, activity: 'image_generation', projectId: randomUUID(), projectName: 'Lantern street',
+    model: 'seedream', modelName: 'Seedream', provider: null, charged: '-3.000000', consumed: '-3.000000', owed: '0.000000', createdAt: new Date().toISOString(),
+  };
+  const lot = { id: randomUUID(), sourceKind: 'payment', purchasedCredits: '10.000000', remainingCredits: '7.000000', buyerName: 'Mara', buyerAvatarUrl: null, createdAt: new Date().toISOString() };
+  await page.route(/\/api\/v1\/studio\/[^/]+\/credits\/ledger(\?|$)/, (route) => route.fulfill({ json: { data: { items: [run], nextCursor: null } } }));
+  await page.route(/\/api\/v1\/studio\/[^/]+\/credits(\?|$)/, (route) => route.fulfill({ json: { data: {
+    charging: true, consumedLast30Days: '3.000000', spendable: '7.000000', debt: '0.000000', held: '0.000000', available: '7.000000', lots: [lot], ledger: { items: [run], nextCursor: null },
+  } } }));
+  for (const [tab, tables] of [['members', 1], ['credits', 3], ['projects', 1]] as const) {
     await page.goto(`/studio/${slug}/${tab}`);
     if (tab === 'projects') await page.locator('button:has(svg.lucide-list)').first().click();
     await expect(page.locator('table')).toHaveCount(tables, { timeout: FIRST_LOAD_MS });
