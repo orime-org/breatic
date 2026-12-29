@@ -308,7 +308,10 @@ describe('the ledger (C3)', () => {
     const row = await screen.findByTestId('studio-ledger-e1');
     expect(row).toHaveTextContent('指定积分，抵扣欠账');
     expect(row).toHaveTextContent('70.05 积分');
-    expect([...row.querySelectorAll('td')].at(-1)).toHaveTextContent(/^—$/);
+    const [, , project, what, credits] = row.querySelectorAll('td');
+    expect(project).toHaveTextContent(/^—$/);
+    expect(what).toHaveTextContent('指定积分，抵扣欠账');
+    expect(credits).toHaveTextContent(/^—$/);
   });
 });
 

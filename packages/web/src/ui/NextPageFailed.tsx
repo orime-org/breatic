@@ -18,7 +18,7 @@ export function NextPageFailed({ onRetry, testId }: { onRetry: () => void; testI
   return (
     <span role='status' data-testid={testId} className='flex flex-wrap items-center justify-center gap-x-3 gap-y-1'>
       {t('common.nextPageError')}
-      <Button size='compact' variant='outline' onClick={onRetry}>{t('pageLoadError.retry')}</Button>
+      <Button size='compact' variant='outline' className='text-foreground' onClick={onRetry}>{t('pageLoadError.retry')}</Button>
     </span>
   );
 }

@@ -35,6 +35,7 @@ import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
 import { LoadFailed } from '@web/ui/LoadFailed';
+import { NoteBadge } from '@web/ui/NoteBadge';
 import { PersonName } from '@web/ui/PersonName';
 
 /** A limit as the admin edits it: none, or an amount still being typed. */
@@ -160,7 +161,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
     if (absent) return null;
     // Whether there is a section at all is not known before the first answer; after a failure there is one to wait for.
     if (!failed) return retried ? <Skeleton data-testid='studio-spend-caps-loading' className='h-40 w-full' /> : null;
-    return <LoadFailed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} onRetry={retry} />;
+    return <LoadFailed framed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} onRetry={retry} />;
   }
   const resetsAt = new Date(view.nextResetAt).toLocaleString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const total = view.studioMonthly;
@@ -214,9 +215,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
                   <PersonName name={person?.name ?? null} avatarUrl={person?.avatarUrl ?? null}>
                     {member.userId === selfId ? <span className='shrink-0 text-xs text-muted-foreground'>{t('members.modal.isMe')}</span> : null}
                     {member.relation === 'studio_member' ? null : (
-                      <Badge variant='secondary' className='shrink-0 px-1.5 py-0 text-2xs leading-5 font-normal text-muted-foreground'>
-                        {t(former ? 'usage.former' : 'studio.container.credits.spendCap.relationProjectCollaborator')}
-                      </Badge>
+                      <NoteBadge>{t(former ? 'usage.former' : 'studio.container.credits.spendCap.relationProjectCollaborator')}</NoteBadge>
                     )}
                   </PersonName>
                 </td>

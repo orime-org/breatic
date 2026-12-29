@@ -192,21 +192,21 @@ test('the notifications list keeps its title, buttons and count inside it in eve
   }
 });
 
-test('a feed that could not be read says so with its button inside the box, in every language (inner#1045)', async ({ page }) => {
+test('a feed that could not be read says so with its button inside its row, in every language (inner#1045)', async ({ page }) => {
   await page.route('**/api/v1/projects/*/activities*', (route) => route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'gone' } } }));
   await inLanguage(page, 'en');
   await openSmokeProject(page);
   await page.getByTestId('project-activity-trigger').click();
-  const box = page.getByTestId('project-activity-list').getByRole('alert');
-  await expect(box).toBeVisible({ timeout: FIRST_LOAD_MS });
+  const failed = page.getByTestId('project-activity-list').getByRole('alert');
+  await expect(failed).toBeVisible({ timeout: FIRST_LOAD_MS });
   for (const language of INTERFACE_LOCALE_CODES) {
     await changeLanguage(page, language);
-    await expect(box).toContainText(words(language, 'activity.loadFailed'));
-    const room = await box.evaluate((el) => {
-      const [outer, button] = [el.getBoundingClientRect(), el.querySelector('button')!.getBoundingClientRect()];
+    await expect(failed).toContainText(words(language, 'activity.loadFailed'));
+    const room = await failed.evaluate((el) => {
+      const [outer, button] = [el.closest('li')!.getBoundingClientRect(), el.querySelector('button')!.getBoundingClientRect()];
       return Math.min(button.left - outer.left, outer.right - button.right);
     });
-    expect.soft(room, `from the button to the box's edge in ${language}`).toBeGreaterThanOrEqual(16);
+    expect.soft(room, `from the button to the row's edge in ${language}`).toBeGreaterThanOrEqual(16);
   }
 });
 

@@ -63,7 +63,7 @@ function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Eleme
         <div>
           <p className='text-xs text-muted-foreground'>{t('usage.projectStorage')}</p>
           {storage.failed
-            ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storageQuery.refetch()} />
+            ? <div className='mt-1'><LoadFailed message={t('usage.loadFailed')} onRetry={() => void storageQuery.refetch()} /></div>
             : storage.data === undefined
               ? <Skeleton className='h-7 w-24' />
               : <p className='text-xl font-bold tabular-nums'>{formatBytes(storage.data.bytes)}</p>}

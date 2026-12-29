@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { getLocale, parseCreditDecimal, serializeCreditMicro } from '@breatic/shared';
@@ -94,7 +94,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       {charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
         <>
-          {balanceFailed ? <LoadFailed message={t('studio.container.credits.loadError')} onRetry={() => void balance.refetch()} />
+          {balanceFailed ? <LoadFailed framed message={t('studio.container.credits.loadError')} onRetry={() => void balance.refetch()} />
             : head === undefined ? <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /></>
               : <><Balance slug={slug} head={head} /><Packs lots={head.lots} /></>}
           <SpendCapsSection slug={slug} />
@@ -148,7 +148,7 @@ const Balance = React.memo(function Balance({ slug, head }: { slug: string; head
   const notice = owed ? 'debtPrompt' : parseCreditDecimal(available) > 0n || held > 0n ? null : (head.lots ?? []).length > 0 ? 'depletedPrompt' : 'nonePrompt';
   return (
     <>
-      <div className='flex items-end justify-between gap-8'>
+      <div className='flex items-start justify-between gap-8'>
         <div>
           <p className='text-xs text-muted-foreground'>{t('studio.container.credits.spendableLabel')}</p>
           <p data-testid='studio-spendable' className='text-3xl font-extrabold tracking-tight tabular-nums'>
@@ -222,8 +222,9 @@ const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly Stu
       </table>
       {live.length === 0 && !unfolded ? <p className='border-t border-border pt-2.5 text-sm text-muted-foreground'>{t('studio.container.credits.lotsNoneLeft')}</p> : null}
       {used.length === 0 ? null : (
-        <Button variant={null} size={null} className='mt-2 text-xs font-normal text-muted-foreground hover-enabled:text-foreground' onClick={() => setUnfolded(!unfolded)}>
+        <Button variant={null} size={null} className='mt-2 gap-1 text-xs font-normal text-muted-foreground hover-enabled:text-foreground' onClick={() => setUnfolded(!unfolded)}>
           {unfolded ? t('studio.container.credits.lotsHideUsed') : t('studio.container.credits.lotsShowUsed', { count: used.length })}
+          {unfolded ? <ChevronUp className='size-3.5' /> : <ChevronDown className='size-3.5' />}
         </Button>
       )}
     </TabCard>
@@ -259,7 +260,7 @@ const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actor
   return (
     <>
       <Select value={projectId} onValueChange={onProject} onOpenChange={readAgain}>
-        <SelectTrigger aria-label={t('studio.container.credits.colProject')} className='w-40'><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label={t('studio.container.credits.colProject')} className='h-[var(--btn-default)] w-40'><SelectValue /></SelectTrigger>
         <SelectContent className='max-w-72'>
           <SelectItem value={ALL}>{t('studio.container.credits.allProjects')}</SelectItem>
           {missing}
@@ -267,7 +268,7 @@ const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actor
         </SelectContent>
       </Select>
       <Select value={actorId} onValueChange={onActor} onOpenChange={readAgain}>
-        <SelectTrigger aria-label={t('studio.container.credits.spendCap.colMember')} className='w-40'><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label={t('studio.container.credits.spendCap.colMember')} className='h-[var(--btn-default)] w-40'><SelectValue /></SelectTrigger>
         <SelectContent className='max-w-72'>
           <SelectItem value={ALL}>{t('studio.container.credits.allMembers')}</SelectItem>
           {missing}
@@ -311,7 +312,7 @@ const Ledger = React.memo(function Ledger({ entries, charging }: { entries: read
       {days.map(({ day, at, lines }) => (
         <tbody key={day}>
           <tr data-testid='studio-ledger-day' className='border-t border-border'>
-            <th colSpan={5} className='bg-muted/40 px-2 py-1.5 text-xs font-medium text-muted-foreground'>{dayTitle(at)}</th>
+            <th colSpan={5} className='bg-secondary px-2 py-1.5 text-xs font-medium text-muted-foreground'>{dayTitle(at)}</th>
           </tr>
           {lines.map((entry) => <LedgerRow key={entry.id} entry={entry} charging={charging} />)}
         </tbody>
@@ -352,25 +353,21 @@ const LedgerRow = React.memo(function LedgerRow({ entry, charging }: { entry: St
     : parseCreditDecimal(entry.owed) !== 0n
       ? t('studio.container.credits.noteOwed', { amount: formatCreditAmount(negated(entry.owed)) })
       : charging ? t('studio.container.credits.noteUncharged') : null;
+  // Work we have no word for is named by its model, and by "other" only without one.
+  const [what, detail] = repayment
+    ? [t('studio.container.credits.eventRepayment'), t('studio.container.credits.spendCap.amount', { amount: formatCreditAmount(negated(entry.charged)) })]
+    : entry.activity === null && entry.modelName !== null
+      ? [entry.modelName, null]
+      : [t(`studio.container.credits.activity.${entry.activity ?? 'other'}`), entry.modelName];
   return (
     <tr data-testid={`studio-ledger-${entry.id}`} className='border-t border-border'>
       <td className='py-2 tabular-nums text-muted-foreground'>{new Date(entry.createdAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</td>
       <td className='pe-3'><PersonName name={entry.actorName} avatarUrl={entry.actorAvatarUrl} /></td>
-      {repayment ? (
-        <td colSpan={2} className='py-2 pe-3'>
-          <span className='block'>{t('studio.container.credits.eventRepayment')}</span>
-          <span className='block text-xs text-muted-foreground'>{t('studio.container.credits.spendCap.amount', { amount: formatCreditAmount(negated(entry.charged)) })}</span>
-        </td>
-      ) : (
-        <>
-          <td className='pe-3 text-muted-foreground'><span className='flex min-w-0'><CutName name={entry.projectName ?? '—'} /></span></td>
-          <td className='py-2 pe-3'>
-            {/* Work we have no word for is named by its model, and by "other" only without one. */}
-            <span className='block break-words'>{entry.activity === null && entry.modelName !== null ? entry.modelName : t(`studio.container.credits.activity.${entry.activity ?? 'other'}`)}</span>
-            {entry.activity === null || entry.modelName === null ? null : <span className='block break-words text-xs text-muted-foreground'>{entry.modelName}</span>}
-          </td>
-        </>
-      )}
+      <td className='pe-3 text-muted-foreground'><span className='flex min-w-0'><CutName name={entry.projectName ?? '—'} /></span></td>
+      <td className='py-2 pe-3'>
+        <span className='block break-words'>{what}</span>
+        {detail === null ? null : <span className='block break-words text-xs text-muted-foreground'>{detail}</span>}
+      </td>
       <td className='py-2 text-end tabular-nums'>
         {repayment ? '—' : formatCreditColumnAmount(negated(entry.consumed))}
         {note === null ? null : <span data-testid='studio-ledger-note' className='block text-2xs text-muted-foreground'>{note}</span>}
