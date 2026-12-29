@@ -19,16 +19,21 @@
  *
  * A drop onto the dragged content itself changes nothing, as in CKEditor 5
  * and Lexical, and so does a drag its paste would put nothing of (line breaks
- * alone, empty lines): nothing is taken away for it.
+ * alone, empty lines): nothing is taken away for it. Nor is anything taken
+ * away in a Space that cannot take what is put down.
  */
 
 import type { Slice } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { cellAround } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
+import type * as Y from 'yjs';
+import { ySyncPluginKey } from 'y-prosemirror';
 
 import { t } from '@breatic/shared';
 
+import { docNameOf } from '@web/data/yjs/manager';
+import { checkAdd } from '@web/data/yjs/space-write';
 import { toast } from '@web/lib/toast';
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
 import { dragColumnSpan } from '@web/spaces/document/document-column-span-selection';
@@ -95,6 +100,11 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
     toast.warning(t('spaces.document.columns.unavailable'));
     return true;
   }
+  // Taking the content away and putting it down are two transactions; the gate
+  // is asked before the first, so a Space that cannot take the put-down keeps
+  // the content where it is (as `dropRowBeside` asks).
+  const name = docNameOf((ySyncPluginKey.getState(view.state) as { doc?: Y.Doc } | undefined)?.doc ?? null);
+  if (name !== null && !checkAdd(name).ok) return true;
   // What the plugins add to the move goes with it: the repair of the columns
   // it empties (`document-column-repair.ts`) moves the drop point too.
   const moves = removes ? view.state.applyTransaction(tr).transactions : [];

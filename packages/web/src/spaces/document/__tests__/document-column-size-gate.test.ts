@@ -92,6 +92,52 @@ describe('a move into columns in a Space that cannot take an add', () => {
   });
 });
 
+describe('a drag of words in a Space that cannot take an add (inner#2487)', () => {
+  /**
+   * Drags what is selected between two words to the end of the last line.
+   * @param handle - The editor handle.
+   * @param first - The words the selection starts at.
+   * @param last - The words it ends behind.
+   */
+  function drag(handle: DocumentEditorHandle, first: string, last: string): void {
+    const view = handle.editor.prosemirrorView;
+    const { doc } = view.state;
+    const place = (words: string): number => {
+      let found = -1;
+      doc.descendants((node, pos) => { if (found < 0 && node.text?.includes(words) === true) found = pos + node.text.indexOf(words); });
+      return found;
+    };
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, place(first), place(last) + last.length)));
+    view.focus();
+    const { slice } = view.serializeForClipboard(view.state.selection.content());
+    view.dom.parentElement!.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    (view as unknown as { dragging: unknown }).dragging = { slice, move: true };
+    const box = { x: 0, y: 0, left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) } as DOMRect;
+    for (const element of [view.dom, view.dom.firstElementChild as HTMLElement]) element.getBoundingClientRect = (): DOMRect => box;
+    const at = place('tail') + 4;
+    view.posAtCoords = (): { pos: number; inside: number } => ({ pos: at, inside: -1 });
+    const event = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { clientX: 1, clientY: 1, altKey: false, ctrlKey: false });
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/html'], files: [], items: [], getData: (): string => '<p>x</p>' } });
+    view.dom.dispatchEvent(event);
+  }
+
+  it.each((['F', 'O', 'Z'] as const).flatMap((code) => ([['words', 'hello', 'hello'], ['columns', 'Aaa', 'Bbb']] as const).map((what) => [code, ...what] as const)))('[%s] leaves the %s where they are and says so once', async (code, _what, first, last) => {
+    const handle = open(code, [para('hello world'), columnsBlock(['Aaa'], ['Bbb']), para('tail')]);
+    drag(handle, first, last);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(shapeOf(handle.editor.document as never)).toEqual(['hello world', '[Aaa|Bbb]', 'tail']);
+    const want = outcomeOf('add', code);
+    expect(vi.mocked(toast.warning).mock.calls.map((call) => call[0])).toEqual(want.written || want.toast === null ? [] : [want.toast]);
+  });
+
+  it('[W] moves them with room left (control)', async () => {
+    const handle = open('W', [para('hello world'), para('tail')]);
+    drag(handle, 'hello', 'hello');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(shapeOf(handle.editor.document as never)).toEqual([' world', 'tailhello']);
+  });
+});
+
 describe('a delete in a full Space that takes a column\'s last block', () => {
   it.each(['F', 'O'] as const)('[%s] takes the whole column, leaving a valid document', async (code) => {
     const handle = open(code, [para('lead'), columnsBlock(['a'], ['b'])]);
