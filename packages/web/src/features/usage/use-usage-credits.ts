@@ -41,7 +41,7 @@ export function useUsageCredits<View>(queryKey: QueryKey, read: (range: UsageRan
   const held = latestRead(useQuery({ queryKey: [...queryKey, last], queryFn: () => read(last), enabled: false })).data;
   const { data, failed } = latestRead(query);
   if (data !== undefined && last !== range) setLast(range);
-  const shown = data !== undefined ? { range, view: data } : held !== undefined ? { range: last, view: held } : undefined;
+  const shown = held === undefined ? undefined : { range: last, view: held };
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);
   return { range, setRange, shown, failed, waiting: !failed && shown !== undefined && shown.range !== range, retry };
