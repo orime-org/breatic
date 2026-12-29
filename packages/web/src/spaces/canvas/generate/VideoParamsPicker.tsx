@@ -207,9 +207,11 @@ const isLastControl = (control: ModelControl): boolean => !isDraftControl(contro
  * The video panel's parameter picker: a pill that states, in the popover's
  * order, the current ratio, resolution, dynamic range and duration, the Shots
  * choice unless it is Single shot, the sound switch while it is on, and the
- * model's own controls; it opens a popover with the first four as option rows, then the Shots row, with Multi-shot's hint while it is held, where the model
- * takes shots in the mode, followed by the sound switch and the controls only
- * this model has.
+ * model's own controls; it opens a popover with the first four as option
+ * rows (the duration as a slider past DURATION_BUTTONS_MAX lengths), then the
+ * Shots row, with Multi-shot's hint while it is held, where the model takes
+ * shots in the mode, followed by the sound switch and the controls only this
+ * model has.
  *
  * A group appears only when the active model declares its param, so a model
  * that does not simply has no group for it — several video models declare no

@@ -280,7 +280,11 @@ const inputSchema = z.strictObject({
   upstreams: z.record(z.string(), upstreamSchema),
   media: z.strictObject({
     models: z.record(z.string(), z.strictObject({
-      /** The model vendor's own input limits, in our param names, each with the vendor page that states it; no upstream takes a run past them. */
+      /**
+       * The model's input limits, in our param names: its vendor's own, each with the vendor page that states it, and
+       * those of a run with relaxed moderation on, each with the page of whoever serves such runs; no upstream takes a
+       * run past them.
+       */
       rejects: z.array(vendorRejectSchema).optional(),
       /** The param that chooses the model, and the model id the exclusive gateway knows for each value it lists. */
       model_by: modelSwitchSchema.optional(),

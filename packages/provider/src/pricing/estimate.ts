@@ -271,8 +271,8 @@ export const rejectSchema = z.strictObject({
 export type Reject = z.infer<typeof rejectSchema>;
 
 /**
- * One input limit of the model's vendor, as configured: a condition over our param names (the prompt as `prompt`) and
- * the vendor's words, with the page that states it.
+ * One input limit of a model, as configured: a condition over our param names (the prompt as `prompt`), the words for it
+ * (its vendor's, or ours for a run with relaxed moderation on) and the page that states it.
  */
 export const vendorRejectSchema = rejectSchema.extend({ source: z.url() });
 

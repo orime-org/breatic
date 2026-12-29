@@ -17,7 +17,9 @@
  * through `aria-labelledby`. The state word is what says which way the switch
  * is thrown: the track alone carries no word, so an off switch and a disabled
  * control look alike (contrast measured 2026-09-06: track against the popover
- * ground is 1.36:1, under SC 1.4.11's 3:1).
+ * ground is 1.36:1, under SC 1.4.11's 3:1). While a rule holds the switch, the
+ * rule's words and a lock stand in the state word's place (inner#2496), and the
+ * switch's position shows the state.
  */
 
 import * as React from 'react';

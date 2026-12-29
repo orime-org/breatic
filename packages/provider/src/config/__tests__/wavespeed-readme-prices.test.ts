@@ -114,7 +114,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", duration: 3, reference_videos: urls(1), prime: true }, durations: { reference_videos: [5.76] }, usd: 3.39 },
     { input: { resolution: "4k", duration: 3, reference_videos: urls(1), prime: true, dynamic_range: "hdr" }, durations: { reference_videos: [5.76] }, usd: 3.63 },
   ],
-  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own.
+  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own, and $0.82 a second at 4K.
   "alibaba/happywan/motion-control": [
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
     { input: { resolution: "720p", video: "v", prime: true }, durations: { video: [5] }, usd: 1.12 },

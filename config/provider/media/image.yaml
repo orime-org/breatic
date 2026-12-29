@@ -4,7 +4,11 @@
 # upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
-# `from`; no upstream takes a run past them. A reject whose condition counts
+# `from`; no upstream takes a run past them. What a run with relaxed moderation
+# on cannot take is listed there too, its `when` starting
+# `relaxed_moderation = true and `, in our words, with the page of the gateway or
+# the upstream that serves such runs as `source` and the param it is on as
+# `relaxed` (`references` for all its references together). A reject whose condition counts
 # characters or lines states that count as `limit` (our param, `measure`,
 # `max` or `min`, `per` line or item). Each binding names the upstream's
 # model id, the field the prompt goes in, and how each of our params is written there: `field` (dots

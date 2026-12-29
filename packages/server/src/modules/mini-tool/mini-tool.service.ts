@@ -124,9 +124,10 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
 
 /**
  * Refuse a source the pinned model takes no longer, larger, of a larger frame
- * or in another container than (inner#1305, inner#2441, inner#2496), or that a factor would enlarge past
- * the model's pixel cap, measured by what the ledger recorded of the stored
- * file rather than what the request claims. A file the ledger has not measured
+ * or in another container than (inner#1305, inner#2441, inner#2496), or that one
+ * of the model's listed factors would enlarge past its pixel cap (past a range's
+ * cap the model enlarges by less), measured by what the ledger recorded of the
+ * stored file rather than what the request claims. A file the ledger has not measured
  * goes through, and the model answers for it.
  * @param spec - The tool.
  * @param body - The validated request.
