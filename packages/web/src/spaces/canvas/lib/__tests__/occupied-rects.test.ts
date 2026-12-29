@@ -8,12 +8,12 @@
  * content changed; the document decides wherever it can.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { EMPTY_NODE_SIZE, mediaNodeHeight } from '@web/spaces/canvas/group-geometry';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
-import { footprintOf, occupiedRects, textFootprintHeight } from '@web/spaces/canvas/lib/place-flow';
+import { footprintOf, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 
 /**
  * One node as the document reports it.
@@ -63,24 +63,15 @@ describe('occupiedRects', () => {
     expect(rects[0]?.height).toBe(mediaNodeHeight(1080, 1920));
   });
 
-  it('sizes text by what was measured while it still holds the words it was measured with', () => {
-    const words = 'word '.repeat(200);
-    expect(textFootprintHeight(words)).toBeGreaterThan(333);
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], () => ({ width: 288, height: 333, words }));
-    expect(rects[0]?.height).toBe(333);
-  });
-
-  it('sizes text by its words when they changed since it was measured, longer or shorter', () => {
-    for (const words of ['word '.repeat(200), 'short']) {
-      const size = footprintOf(at({ id: 't', type: 'text', bodyText: words }), () => ({ width: 288, height: 333, words: 'before' }));
-      expect(size.height).toBe(textFootprintHeight(words));
+  it('sizes text by its words, whatever the node was last measured at', () => {
+    const laid = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(412);
+    try {
+      for (const measuredOf of [noMeasure, () => ({ width: 288, height: 333 })]) {
+        expect(footprintOf(at({ id: 't', type: 'text', bodyText: 'words' }), measuredOf)).toEqual({ width: 288, height: 412 + 2 });
+      }
+    } finally {
+      laid.mockRestore();
     }
-  });
-
-  it('estimates text that has never been measured from its words', () => {
-    const words = 'word '.repeat(200);
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], noMeasure);
-    expect(rects[0]?.height).toBe(textFootprintHeight(words));
   });
 
   it('gives any other node that has never been measured the standard footprint, as deep as its counts reach', () => {

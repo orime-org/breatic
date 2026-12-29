@@ -38,8 +38,12 @@ export const GROUP_PADDING = 24;
 /** Smallest a Group may be manually resized to when it holds no members. */
 export const GROUP_MIN_SIZE = 40;
 
+/** The shell's 1px border above and below what a node holds (`NodeShell`), measured with it but no part of the body's own height. */
+export const NODE_BORDER_PX = 2;
+
 /**
- * The footprint of an empty / handling content node (`NodeContent`: 288 × 192).
+ * The footprint of an empty / handling content node: `NodeContent`'s 288 × 192
+ * box and the border above and below it.
  *
  * Every path that has to size a node ReactFlow has not measured yet reads this
  * one, because the size decides where the node's centre is and the centre
@@ -47,10 +51,7 @@ export const GROUP_MIN_SIZE = 40;
  * question two ways for the same node. It lives here rather than with node
  * creation so the geometry that depends on it needs nothing but arithmetic.
  */
-export const EMPTY_NODE_SIZE = { width: 288, height: 192 } as const;
-
-/** The shell's 1px border above and below what a node holds (`NodeShell`), measured with it but no part of the body's own height. */
-export const NODE_BORDER_PX = 2;
+export const EMPTY_NODE_SIZE = { width: 288, height: 192 + NODE_BORDER_PX } as const;
 
 /**
  * What a media node draws around its picture: the shell's border and
@@ -86,7 +87,7 @@ export function mediaNodeHeight(width: number, height: number): number {
  * @returns The node's height in flow coordinates.
  */
 export function nodeHeight(size: { width: number; height: number } | undefined): number {
-  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height + NODE_BORDER_PX;
+  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
   return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
 }
 
@@ -96,7 +97,7 @@ export function nodeHeight(size: { width: number; height: number } | undefined):
  * (`ThreeDNode`), as the browser measures them, and a web page's frame, its
  * body as tall as an empty node's (`WebNode`).
  */
-export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height + NODE_BORDER_PX };
+export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height };
 
 /**
  * The center point of a rect.

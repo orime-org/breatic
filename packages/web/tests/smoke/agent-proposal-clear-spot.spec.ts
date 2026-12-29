@@ -24,18 +24,16 @@ import { projectIdOf } from '../helpers/tab-restore';
 import { placeProposal } from '../helpers/proposal';
 
 /**
- * The layout module and the node geometry, read for the numbers the blocker
- * is placed against. Both are pure, so a copy of their own is as good as the
- * one the canvas loaded.
+ * The node geometry, read for the numbers the blocker is placed against. It is
+ * pure, so a copy of its own is as good as the one the canvas loaded.
  */
-const PLACE_FLOW = '/spaces/canvas/lib/place-flow.ts';
 const GROUP_GEOMETRY = '/spaces/canvas/group-geometry.ts';
 
-/** Wide letters: each draws about twice the width the estimate gives it. */
+/** Words that draw the text node far taller than an empty one. */
 const WIDE_WORDS = 'WWWW '.repeat(60);
 
-/** How far above the proposal's top edge the blocker's estimated bottom ends. */
-const ESTIMATE_CLEARANCE = 58;
+/** How far past the proposal's top edge the blocker's words reach. */
+const OVERLAP = 40;
 
 /**
  * How far off the pane's middle a framed centre may land, in flow units: the
@@ -221,23 +219,16 @@ test('lands to the right of a node drawn over its spot, and the camera follows a
     x: (paneBox.width / 2 - before.x) / before.zoom,
     y: (paneBox.height / 2 - before.y) / before.zoom,
   };
-  const { estimate, node } = await page.evaluate(
-    async ([flowUrl, geometryUrl, words]: [string, string, string]) => {
-      const layout = (await import(/* @vite-ignore */ flowUrl)) as {
-        textFootprintHeight: (text: string) => number;
-      };
-      const geometry = (await import(/* @vite-ignore */ geometryUrl)) as {
-        EMPTY_NODE_SIZE: { width: number; height: number };
-      };
-      return { estimate: layout.textFootprintHeight(words), node: geometry.EMPTY_NODE_SIZE };
-    },
-    [PLACE_FLOW, GROUP_GEOMETRY, WIDE_WORDS] as [string, string, string],
+  const node = await page.evaluate(
+    async (geometryUrl) => ((await import(/* @vite-ignore */ geometryUrl)) as { EMPTY_NODE_SIZE: { width: number; height: number } }).EMPTY_NODE_SIZE,
+    GROUP_GEOMETRY,
   );
-  // Its estimated height ends a gap and a little above the proposal's top
-  // edge; the words it holds draw it far taller than that.
+  const drawn = (await blocker.boundingBox())!.height / before.zoom;
+  expect(drawn).toBeGreaterThan(node.height + OVERLAP);
+  // Its last lines reach into the proposal's spot, which an empty node there would stand clear of.
   const blockerAt = {
     x: centre.x - node.width / 2,
-    y: centre.y - node.height / 2 - ESTIMATE_CLEARANCE - estimate,
+    y: centre.y - node.height / 2 + OVERLAP - drawn,
   };
   const canvasAt = await liveModuleUrl(page, CANVAS_SPACE);
   await page.evaluate(
@@ -252,11 +243,6 @@ test('lands to the right of a node drawn over its spot, and the camera follows a
   const blockerTop = paneBox.y + paneBox.height / 2 + (blockerAt.y - centre.y) * before.zoom;
   await expect.poll(async () => Math.round((await blocker.boundingBox())!.y)).toBe(Math.round(blockerTop));
   expect(await viewTransform(page), 'moving the text node leaves the view where it is').toBe(viewBefore);
-  expect(
-    (await blocker.boundingBox())!.height / before.zoom,
-    'the text node draws down into the proposal, past where its estimate ends',
-  ).toBeGreaterThan(estimate + ESTIMATE_CLEARANCE);
-
   await answerWithProposal(page, ONE);
   await useTheProposal(page);
   // The camera has to travel past the text node, so 400ms in it is still moving.

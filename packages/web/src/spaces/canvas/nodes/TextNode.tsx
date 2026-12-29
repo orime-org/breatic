@@ -12,7 +12,6 @@ import {
   useCanvasSession,
   useCanvasSessionStore,
 } from '@web/spaces/canvas/canvas-context';
-import { noteDrawnWords } from '@web/spaces/canvas/drawn-words';
 import { flowNodeWrapper } from '@web/spaces/canvas/flow-node-wrapper';
 import { endKeptEditor } from '@web/spaces/canvas/kept-editors';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -23,11 +22,8 @@ import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
-import {
-  TEXT_BODY_BOX,
-  TEXT_BODY_MAX_HEIGHT,
-  TextNodeEditor,
-} from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { TextNodeEditor } from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { TEXT_BODY_MAX_HEIGHT, TEXT_DISPLAY_CLASS } from '@web/spaces/canvas/text-body-box';
 
 interface TextNodeProps {
   data: TextNodeView;
@@ -95,10 +91,6 @@ export const TextNode = React.memo(function TextNode({
     const el = displayRef.current;
     if (el) setClipped(el.scrollHeight > el.clientHeight + 1);
   }, [text, editing]);
-
-  React.useLayoutEffect(() => {
-    if (nodeId) noteDrawnWords(projectId, spaceId, nodeId, text);
-  }, [projectId, spaceId, nodeId, text]);
 
   /**
    * Leave edit mode, saying where focus should end up.
@@ -317,7 +309,7 @@ export const TextNode = React.memo(function TextNode({
                 // `break-spaces` — ProseMirror sets that on its editable element
                 // and the two differ on whether a run of spaces at a line end
                 // takes up room, so this declares the value the editor computes.
-                className={`${TEXT_BODY_MAX_HEIGHT} ${TEXT_BODY_BOX} [unicode-bidi:plaintext] overflow-hidden whitespace-break-spaces`}
+                className={TEXT_DISPLAY_CLASS}
               >
                 {text}
               </div>

@@ -14,7 +14,8 @@ import { _resetForTests, destroyDoc, docName, getDoc } from '@web/data/yjs/manag
 import { bodyToPlainText } from '@breatic/shared/canvas/text-body';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
-import { GUIDE_STEP_PX, LAYER_STEP_PX, ROW_GAP_PX, occupiedRects, planFlowLayout, textFootprintHeight } from '@web/spaces/canvas/lib/place-flow';
+import { GUIDE_STEP_PX, LAYER_STEP_PX, ROW_GAP_PX, occupiedRects, planFlowLayout } from '@web/spaces/canvas/lib/place-flow';
+import { textNodeHeight } from '@web/spaces/canvas/text-body-box';
 import { EMPTY_NODE_SIZE, GROUP_PADDING, groupRectForMembers, mediaNodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
 import { createEmptyNode, createGroupNode, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
 import { writeProposalPrompt, type ProposalMention } from '@web/spaces/canvas/generate/proposal-prompt';
@@ -85,8 +86,8 @@ describe('useNodeCreation', () => {
     expect(spaceId).toBe('s1');
     expect(node.id).toBe(id);
     expect(node.type).toBe('image');
-    // The node is CENTRED on the given point (top-left = point − 288/2, 192/2).
-    expect(node.position).toEqual({ x: 100 - 144, y: 200 - 96 });
+    // The node is CENTRED on the given point (top-left = point − 288/2, 194/2).
+    expect(node.position).toEqual({ x: 100 - 144, y: 200 - 97 });
     expect(node.data.name).toBe('Image');
     expect(node.data.createdBy).toBe('u-9');
     addNode.mockRestore();
@@ -108,7 +109,7 @@ describe('useNodeCreation', () => {
     expect(node.id).toBe(id);
     expect(node.type).toBe('text');
     // Centred on the point (top-left = point − empty-node half-size).
-    expect(node.position).toEqual({ x: 5 - 144, y: 6 - 96 });
+    expect(node.position).toEqual({ x: 5 - 144, y: 6 - 97 });
     expect(node.data.createdBy).toBe('u-9');
     // What the user pasted is what the DOCUMENT says — read back through the
     // body, the only place the words live.
@@ -131,7 +132,7 @@ describe('useNodeCreation', () => {
     expect(node.id).toBe(created.id);
     expect(node.type).toBe('image');
     // Centred on the point (top-left = point − empty-node half-size).
-    expect(node.position).toEqual({ x: 7 - 144, y: 8 - 96 });
+    expect(node.position).toEqual({ x: 7 - 144, y: 8 - 97 });
     // The top-left it reports is the one it wrote. A batch that becomes a
     // Group reads its members' positions from here, so there is one answer to
     // "where is node i" and the Group cannot be framed around a second one.
@@ -367,8 +368,8 @@ describe('useNodeCreation', () => {
       const first = result.current.pasteTextAt('a', { x: 500, y: 500 });
       const second = result.current.pasteTextAt('a', { x: 500, y: 500 });
       expect(placed([first, second])).toEqual([
-        { x: 356, y: 404 },
-        { x: 380, y: 428 },
+        { x: 356, y: 403 },
+        { x: 380, y: 427 },
       ]);
     });
 
@@ -1835,7 +1836,7 @@ describe('useNodeCreation', () => {
         const rects = fresh.map((n) => ({
           ...abs.get(n.id)!,
           width: EMPTY_NODE_SIZE.width,
-          height: n.type === 'text' ? textFootprintHeight(GUIDE_TEXT) : EMPTY_NODE_SIZE.height,
+          height: n.type === 'text' ? textNodeHeight(GUIDE_TEXT) : EMPTY_NODE_SIZE.height,
         }));
         const [frame] = canvasSpace.readNodePlacements('p-ex4', 's-ex4').filter((pl) => pl.type === 'group');
         expect({ x: frame!.x, y: frame!.y, width: frame!.width, height: frame!.height }).toEqual(groupRectForMembers(rects));
@@ -2332,7 +2333,7 @@ describe('useNodeCreation', () => {
         const at = absolute('p-ex7', 's-ex7').get(added[0]!.id)!;
         expect(at.x).toBe(1000 - GUIDE_STEP_PX);
         const anchorRect = { x: 1000, y: 500, width: EMPTY_NODE_SIZE.width, height: mediaNodeHeight(1080, 1920) };
-        expect(overlaps({ ...at, width: EMPTY_NODE_SIZE.width, height: textFootprintHeight(GUIDE_TEXT) }, anchorRect)).toBe(false);
+        expect(overlaps({ ...at, width: EMPTY_NODE_SIZE.width, height: textNodeHeight(GUIDE_TEXT) }, anchorRect)).toBe(false);
       });
 
       it('tags each template node it places and points the guide at the anchor node', () => {
@@ -2631,7 +2632,7 @@ describe('useNodeCreation', () => {
         const rects = added.map((n) => ({
           ...abs.get(n.id)!,
           width: EMPTY_NODE_SIZE.width,
-          height: n.type === 'text' ? textFootprintHeight(GUIDE_TEXT) : EMPTY_NODE_SIZE.height,
+          height: n.type === 'text' ? textNodeHeight(GUIDE_TEXT) : EMPTY_NODE_SIZE.height,
         }));
         expect(frame.x).toBe(Math.min(...rects.map((r) => r.x)) - PAD);
         for (const r of rects) {

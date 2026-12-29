@@ -99,8 +99,9 @@ export const GroupNode = React.memo(function GroupNode({
           : undefined
       }
       className={cn(
-        // Fill the ReactFlow wrapper (sized to the derived rect) so the tint
-        // + border cover the whole group, not just the min box. The border
+        // Fill the ReactFlow wrapper, which has the Group's stored size, and
+        // declare no minimum: drawn larger than stored, a small Group would
+        // cover what stands beside it. The border
         // reuses the node shell's treatment (NodeShell): node radius + the
         // same 3-state colours, kept dashed to read as a container — the group
         // does not invent its own border line / radius. ReactFlow's built-in

@@ -34,41 +34,9 @@ import { useEditRight } from '@web/lib/edit-right';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import { cn } from '@web/lib/utils';
 import { keptEditor } from '@web/spaces/canvas/kept-editors';
+import { TEXT_BODY_BOX } from '@web/spaces/canvas/text-body-box';
 import type { CollaboratorNames } from '@web/features/collab-editor/use-collaborator-names';
 import { type FocusReturn, useFocusReturn } from '@web/lib/use-focus-return';
-
-/**
- * The box metrics the two states of a text node's body MUST share.
- *
- * Exported and consumed by the display body as well, because "the same words
- * wrap the same way whether or not you are editing" is a promise nothing else
- * enforces: it used to be two hand-kept class strings in two files, and
- * changing the padding on one of them typechecked, passed the suite, and
- * silently broke the promise (round-6). One string, one place to change.
- *
- * All of them belong on the element the caret lives in, not on a wrapper. The
- * minimum height on a wrapper becomes dead space that does not take a click;
- * `outline-none` on a wrapper leaves the browser drawing its own ring on the
- * focused element, against the node frame's one-hairline rule; and the global
- * `box-sizing: border-box` makes the minimum include the padding, so one
- * element is 192px tall exactly like the display body — splitting them across
- * two elements would add a padding's worth of height on entering edit mode.
- *
- * Deliberately NO whitespace class. TipTap's own injected `.ProseMirror` rule
- * sets `white-space: break-spaces` on the editable element, and being unlayered
- * it beats anything Tailwind's layered utilities say — a whitespace class here
- * would be inert on the editor while real on the display, which is the one way
- * these two could still disagree. The display body declares
- * `whitespace-break-spaces` itself, to MATCH what the editor computes.
- */
-export const TEXT_BODY_BOX =
-  'min-h-48 break-words p-3 text-sm outline-none';
-
-/**
- * The height the body is allowed to reach before it scrolls (edit) or clips
- * (display). Shared for the same reason as {@link TEXT_BODY_BOX}.
- */
-export const TEXT_BODY_MAX_HEIGHT = 'max-h-144';
 
 /**
  * The shared box plus what only the editable state wants: a contenteditable has

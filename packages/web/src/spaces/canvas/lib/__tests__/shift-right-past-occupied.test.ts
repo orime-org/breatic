@@ -11,7 +11,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { EMPTY_NODE_SIZE, mediaNodeHeight } from '@web/spaces/canvas/group-geometry';
-import { ROW_GAP_PX, shiftRightPastOccupied, textFootprintHeight } from '@web/spaces/canvas/lib/place-flow';
+import { ROW_GAP_PX, shiftRightPastOccupied } from '@web/spaces/canvas/lib/place-flow';
 
 const GAP = ROW_GAP_PX;
 const batch = { x: 1000, y: 500, width: 288, height: 192 };
@@ -71,20 +71,12 @@ describe('shiftRightPastOccupied', () => {
   });
 });
 
-describe('footprint heights shared by the layout and the canvas', () => {
+describe('mediaNodeHeight', () => {
   it('draws a portrait picture as tall as the node width allows', () => {
     // The shell's 1px border and NodeMediaInset's p-1, on each side.
     const frame = 2 * 1 + 2 * 4;
     expect(mediaNodeHeight(1080, 1920)).toBe(
       ((EMPTY_NODE_SIZE.width - frame) * 1920) / 1080 + frame,
     );
-  });
-
-  it('gives an empty text body the minimum height', () => {
-    expect(textFootprintHeight('')).toBe(194);
-  });
-
-  it('caps a long text body at the height where it starts to clip', () => {
-    expect(textFootprintHeight('word '.repeat(2000))).toBe(578);
   });
 });

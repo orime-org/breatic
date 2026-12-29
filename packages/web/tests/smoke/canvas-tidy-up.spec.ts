@@ -162,7 +162,6 @@ test('Tidy up leaves each node the room it draws, its row of results included, a
   const result = { content: `${new URL(page.url()).origin}/icon-512.png`, coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 };
   const [source, sound, model, web, strip, wide, text, tiny, several, last] = Array.from({ length: 10 }, () => randomUUID()) as [string, string, string, string, string, string, string, string, string, string];
   const column = [sound, model, web, strip, wide, text, tiny, several, last];
-  // Words the estimate takes for more lines than the browser wraps them to.
   const words = 'A quiet harbour at dawn, seen from the window of the last tram. '.repeat(5);
   await build(
     [
@@ -214,6 +213,50 @@ test('Tidy up leaves each node the room it draws, its row of results included, a
   }
 
   await page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Tidy up', exact: true }).click();
+  await page.waitForTimeout(500);
+  expect(await places()).toEqual(now);
+});
+
+test('Tidy up leaves text nobody has scrolled to yet the room its words draw, in any script', async () => {
+  // Each line count is decided by the browser's own wrapping, so many lengths in several scripts.
+  const passages = [
+    'A quiet harbour at dawn, seen from the window of the last tram. ',
+    'QUIET HARBOUR AT DAWN SEEN FROM THE WINDOW ',
+    'Тихая гавань на рассвете, увиденная из окна последнего трамвая. ',
+    'Donaudampfschifffahrtsgesellschaft und ein stiller Hafen im Morgengrauen. ',
+    '清晨安静的港口，从最后一班电车的窗口望出去。',
+    'ميناء هادئ عند الفجر كما يُرى من نافذة آخر ترام. ',
+    'ท่าเรืออันเงียบสงบยามรุ่งสางมองจากหน้าต่างรถรางคันสุดท้าย ',
+  ];
+  const texts = passages.flatMap((passage) => [5, 8, 11].map((times) => ({ id: randomUUID(), words: passage.repeat(times) })));
+  const source = randomUUID();
+  const last = randomUUID();
+  await build(
+    [
+      { id: source, x: 0, y: 0 },
+      // Far apart, so the canvas has drawn none of them when Tidy up is pressed.
+      ...texts.map(({ id, words }, index) => ({ id, type: 'text', x: 500, y: 6000 * (index + 1), data: { content: words } })),
+      { id: last, x: 500, y: 6000 * (texts.length + 1) },
+    ],
+    [...texts.map(({ id }) => id), last].map((id) => [source, id] as const),
+  );
+  const button = page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Tidy up', exact: true });
+  await button.click();
+  await expect.poll(() => allInView([source, ...texts.map(({ id }) => id), last])).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  const now = await places();
+
+  const canvas = visibleSpace(page);
+  const heights: number[] = [];
+  for (const [index, { id }] of texts.entries()) {
+    const drawn = await canvas.locator(`.react-flow__node[data-id="${id}"]`).evaluate((element) => (element as HTMLElement).offsetHeight);
+    heights.push(drawn);
+    expect(now[texts[index + 1]?.id ?? last]!.y - now[id]!.y - drawn, `under ${passages[Math.floor(index / 3)]} (${String(drawn)})`).toBe(48);
+  }
+  // The passages do draw at many heights, or this proves nothing.
+  expect(new Set(heights).size).toBeGreaterThan(5);
+
+  await button.click();
   await page.waitForTimeout(500);
   expect(await places()).toEqual(now);
 });

@@ -19,9 +19,10 @@ import { getViewportForBounds, type Viewport } from '@xyflow/react';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
-import { EMPTY_NODE_SIZE, FILLED_NODE_HEIGHT, groupRectForMembers, mediaNodeHeight, NODE_BORDER_PX, nodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, FILLED_NODE_HEIGHT, groupRectForMembers, mediaNodeHeight, nodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
 import { GENERATE_PANEL_WIDTH_PX } from '@web/spaces/canvas/generate/panel-width';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
+import { textNodeHeight } from '@web/spaces/canvas/text-body-box';
 
 /** A point in flow coordinates. */
 export interface Spot {
@@ -52,48 +53,6 @@ export const GUIDE_STEP_PX =
 /** How far apart two nodes of one layer sit, top to bottom. */
 export const ROW_GAP_PX = 48;
 
-// What a text node's body measures, read off the classes it is drawn with
-// (`TextNodeEditor`): `min-h-48` is 192, `max-h-144` is 576, `p-3` is 12 on
-// each side, and `text-sm` is 14px type on a 20px line. One estimate here
-// rather than a constant step, because a written node is as tall as its words
-// and a constant step lets an eleven-line one sit on top of its neighbour.
-const BODY_LINE_PX = 20;
-const BODY_PADDING_PX = 24;
-const BODY_MIN_PX = 192;
-const BODY_MAX_PX = 576;
-
-// How wide one character is on that line. A full-width character is the type
-// size; everything else is taken as half of it, which is the usual reading of
-// East Asian width and close enough for deciding where a node's neighbour
-// starts. Measured against a real node in the smoke pass, not here.
-const FULL_WIDTH_PX = 14;
-const HALF_WIDTH_PX = 7;
-
-/** Codepoint ranges drawn at full width: CJK, kana, hangul and their marks. */
-const FULL_WIDTH = /[\u{1100}-\u{115F}\u{2E80}-\u{303E}\u{3041}-\u{33FF}\u{3400}-\u{4DBF}\u{4E00}-\u{9FFF}\u{A000}-\u{A4CF}\u{AC00}-\u{D7A3}\u{F900}-\u{FAFF}\u{FE30}-\u{FE4F}\u{FF00}-\u{FF60}\u{FFE0}-\u{FFE6}]/u;
-
-
-/**
- * How tall a node carrying these words draws: as tall as they wrap to, between
- * the minimum its body declares and the height at which it starts to clip,
- * and the border around it.
- * @param text - The words, one line per paragraph.
- * @returns The node's height in flow coordinates.
- * @throws {never} Never.
- */
-export function textFootprintHeight(text: string): number {
-  const room = EMPTY_NODE_SIZE.width - BODY_PADDING_PX;
-  const lines = text.split('\n').reduce((total, line) => {
-    const width = [...line].reduce(
-      (sum, ch) => sum + (FULL_WIDTH.test(ch) ? FULL_WIDTH_PX : HALF_WIDTH_PX),
-      0,
-    );
-    return total + Math.max(1, Math.ceil(width / room));
-  }, 0);
-  const wanted = lines * BODY_LINE_PX + BODY_PADDING_PX;
-  return Math.min(BODY_MAX_PX, Math.max(BODY_MIN_PX, wanted)) + NODE_BORDER_PX;
-}
-
 /**
  * How tall a node will be once it is on the canvas.
  *
@@ -110,7 +69,7 @@ export function estimateHeight(node: ProposalNode): number {
     return mediaNodeHeight(media.width, media.height);
   }
   if (node.role !== 'written') return nodeHeight(undefined);
-  return textFootprintHeight(promptPlainText(node.prompt ?? []));
+  return textNodeHeight(promptPlainText(node.prompt ?? []));
 }
 
 /**
@@ -239,8 +198,6 @@ export function shiftToClearSpot(nodes: readonly Rect[], group: Rect | null, occ
 export interface MeasuredSize {
   width: number;
   height: number;
-  /** A text node's words as last drawn; words changed since make the size a stale one. */
-  words?: string;
 }
 
 /**
@@ -250,9 +207,8 @@ export interface MeasuredSize {
  * The canvas mounts only the nodes in view, so one off screen keeps the size
  * it had before its content changed. Where the document decides the size it is
  * used: a group's own rect, an empty node's box, a picture or video drawn at
- * the node's width, a sound's or 3D model's fixed box. Text takes what was
- * measured while it holds the words it was measured with, and what its words
- * come to otherwise. Every node but a group also has its task counts hung off
+ * the node's width, a sound's or 3D model's fixed box, a text as tall as its
+ * words are. Every node but a group also has its task counts hung off
  * its top right corner, so it takes the room {@link withTaskCounts} gives it.
  * Notes are left out: a pin draws above every node, so nothing placed over it
  * hides it.
@@ -313,10 +269,8 @@ export function footprintOf(
     return { width: EMPTY_NODE_SIZE.width, height: mediaNodeHeight(picture.width, picture.height) };
   }
   if (p.type in FILLED_NODE_HEIGHT) return { width: EMPTY_NODE_SIZE.width, height: FILLED_NODE_HEIGHT[p.type] };
+  if (p.type === 'text') return { width: EMPTY_NODE_SIZE.width, height: textNodeHeight(p.bodyText ?? '') };
   const measured = measuredOf(p.id);
-  if (p.type === 'text' && measured?.words !== (p.bodyText ?? '')) {
-    return { width: EMPTY_NODE_SIZE.width, height: textFootprintHeight(p.bodyText ?? '') };
-  }
   if (measured) return { width: measured.width, height: measured.height };
   return { width: EMPTY_NODE_SIZE.width, height: nodeHeight(undefined) };
 }

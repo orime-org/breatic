@@ -293,8 +293,12 @@ describe('Tidy up on the whole canvas', () => {
     expect(now['last'].y - now['several'].y).toBe(288 + 108 + 48);
   });
 
-  it('spaces a text node by the height the browser drew its words at', () => {
+  it('spaces a text node by the height its words are laid out at now, not the one it was last drawn at', () => {
     const words = 'word '.repeat(200);
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!.get!;
+    const laid = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.textContent === words ? 412 : (height.call(this) as number);
+    });
     seed('src', 0, 0);
     seed('text', 400, 0, { type: 'text', data: { content: words } });
     seed('last', 400, 900);
@@ -305,7 +309,8 @@ describe('Tidy up on the whole canvas', () => {
 
     tidy();
 
-    expect(places()['last'].y - places()['text'].y).toBe(333 + 48);
+    expect(places()['last'].y - places()['text'].y).toBe(412 + 2 + 48);
+    laid.mockRestore();
   });
 
   it('brings the row of results under the lowest node into view', () => {
@@ -526,6 +531,29 @@ describe('Arrange, by connections', () => {
       expect(places(), g).toEqual(before);
       expect(steps(), g).toBe(undoable);
     }
+  });
+
+  it.each(['flow', 'grid', 'row', 'column'])('writes nothing the second time for a Group whose member reaches past its frame: %s', async (kind) => {
+    seed('g', 0, 0, { type: 'group', data: { width: 340, height: 240 } });
+    seed('m', 60, 24, { parentId: 'g', data: { content: 'https://assets.example.test/a.png', mediaWidth: 278, mediaHeight: 496 } });
+    seed('a', 900, 500);
+    seed('b', 100, 900);
+    link('g', 'a');
+    link('g', 'b');
+    mount();
+    const press = async (): Promise<void> => {
+      select('g', 'a', 'b');
+      await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+      await userEvent.click(await screen.findByTestId(`group-toolbar-arrange-${kind}`));
+    };
+    await press();
+    const before = readNodes(getDoc(NAME));
+    const undoable = steps();
+
+    await press();
+
+    expect(readNodes(getDoc(NAME))).toEqual(before);
+    expect(steps()).toBe(undoable);
   });
 
   it('starts from the Group\'s own corner, not from where its members stand', async () => {

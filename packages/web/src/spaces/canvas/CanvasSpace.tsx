@@ -97,7 +97,6 @@ import {
   viewportToInspect,
   viewportToShowPlaced,
 } from '@web/spaces/canvas/frame-built-node';
-import { drawnWordsOf } from '@web/spaces/canvas/drawn-words';
 import { cropSourceSelector, ownWidthOf, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
@@ -448,7 +447,7 @@ const DOT_SIZE_PX = 2;
 const SNAP_GRID: [number, number] = [DOT_GAP_PX, DOT_GAP_PX];
 
 // Footprint assumed for a node ReactFlow has not measured yet (drag hit-test +
-// group geometry). Uses the real empty-node size (288×192) so an unmeasured
+// group geometry). Uses the real empty-node size so an unmeasured
 // node's center isn't mis-estimated for the one frame before it measures (the
 // old 160×96 guess shifted the center ~64px and could flip a borderline
 // center-in-group decision).
@@ -2250,10 +2249,10 @@ function CanvasSpaceInner({
     (id: string): MeasuredSize | undefined => {
       const measured = getInternalNode(id)?.measured;
       return measured?.width && measured.height
-        ? { width: measured.width, height: measured.height, words: drawnWordsOf(projectId, spaceId, id) }
+        ? { width: measured.width, height: measured.height }
         : undefined;
     },
-    [getInternalNode, projectId, spaceId],
+    [getInternalNode],
   );
   // How far right nodes the user gave no point for move to a clear spot, read
   // from the document, so one made a moment ago counts before it has rendered.
