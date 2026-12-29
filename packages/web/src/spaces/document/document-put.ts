@@ -685,14 +685,8 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
       if ($drop !== null) view.dispatch(view.state.tr.setMeta(HOLD_PRE_EDIT_SELECTION, false));
     }
   };
-  /**
-   * Whether what is selected may be taken away for the content: that and the
-   * put-in are transactions of their own, as a drag's are (`dropAsPaste`).
-   * @returns False when the Space cannot take the content.
-   */
-  const mayReplace = (): boolean => $drop !== null || selection.empty || takesAdd(view.state);
   if (!opened && textOnlyAt($at)?.node.firstChild?.type.name === 'codeBlock' && plain !== null) {
-    if (!mayReplace()) return null;
+    if (!takesAdd(view.state)) return null;
     return atTarget(() => {
       // BlockNote's plain text paste is an input the body handles as its own,
       // which knows no columns, no tables taken whole and no edge of the body.
@@ -710,6 +704,10 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
     toast.warning(t('spaces.document.columns.unavailable'));
     return null;
   }
+  // Asked before any medium is judged or anything moves, as a drag asks
+  // (`dropAsPaste`): refused, the content is not told as left out too.
+  const parsed = content.source.kind === 'slice' && content.source.parsed;
+  if (holdsContent(rowsOf(source).rows, parsed) && !takesAdd(view.state)) return null;
   options.leaveOut?.(content.lost);
   // Every medium is judged once, before anything moves: a medium left out at
   // an end of the slice leaves that end at the line after it.
@@ -717,8 +715,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   source.content.forEach((node) => top.push(node));
   const kept = new Slice(Fragment.from(judged(top, options.judge, schema)), source.openStart, source.openEnd);
   const lines = rowsOf(kept);
-  if (kept.content.size === 0 || !holdsContent(lines.rows, content.source.kind === 'slice' && content.source.parsed)) return null;
-  if (!mayReplace()) return null;
+  if (kept.content.size === 0 || !holdsContent(lines.rows, parsed)) return null;
   return atTarget(() => putAtSelection(editor, kept, lines, options, opened));
 }
 

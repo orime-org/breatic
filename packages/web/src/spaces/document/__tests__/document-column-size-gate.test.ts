@@ -59,6 +59,7 @@ function open(code: SizeCode, blocks: unknown[] = [para('alpha'), para('beta'), 
     caretProvider: { awareness: new Awareness(doc) },
     readWho: () => ({ role: 'editor', viewerId: 'u1' }),
     editable: true,
+    uploadTarget: { projectId: 'p1', spaceId: 'd1' },
   });
   const root = document.createElement('div');
   document.body.appendChild(root);
@@ -146,7 +147,7 @@ describe('a drag of words in a Space that cannot take an add (inner#2487)', () =
 describe('something put in place of what is selected, in a Space that cannot take an add', () => {
   type View = DocumentEditorHandle['editor']['prosemirrorView'];
   const key = (view: View, init: KeyboardEventInit): void => { view.dom.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })); };
-  const WAYS: [string, (view: View, handle: DocumentEditorHandle) => void][] = [
+  const WAYS: [string, (view: View, handle: DocumentEditorHandle) => void | Promise<void>][] = [
     ['a typed letter', (view) => {
       const { from, to } = view.state.selection;
       const insert = (): ReturnType<typeof view.state.tr.insertText> => view.state.tr.insertText('N');
@@ -156,10 +157,18 @@ describe('something put in place of what is selected, in a Space that cannot tak
       view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
       view.dispatch(view.state.tr.insertText('N'));
     }],
+    ['an input method that is cancelled', async (view) => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      view.dispatch(view.state.tr.insertText('n').setMeta('composition', 1));
+      view.dispatch(view.state.tr.deleteSelection().setMeta('composition', 1));
+      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    }],
     ['Enter', (view) => { key(view, { key: 'Enter' }); }],
     ['Shift+Enter', (view) => { key(view, { key: 'Enter', shiftKey: true }); }],
     ...[
-      ['one pasted line', '<p>N</p>', 'N'], ['two pasted lines', '<p>N</p><p>M</p>', 'N\nM'], ['a pasted table', '<table><tr><td>c</td><td>d</td></tr></table>', 'c'],
+      ['one pasted line', '<p>N</p>', 'N'], ['two pasted lines', '<p>N</p><p>M</p>', 'N\nM'], ['a pasted picture', '<img src="https://x.example/a.png">', ''], ['words and a picture pasted', '<p>N</p><img src="https://x.example/a.png">', 'N'],
+      ['a pasted table', '<table><tr><td>c</td><td>d</td></tr></table>', 'c'],
       ['one line of plain text', '', 'N'], ['two lines of plain text', '', 'N\nM'],
     ].map(([way, html, plain]): [string, (view: View, handle: DocumentEditorHandle) => void] => [way!, (_view, handle) => {
       pasteFormats(handle.editor as never, { ...(html !== '' && { 'text/html': html! }), 'text/plain': plain! });
@@ -192,7 +201,7 @@ describe('something put in place of what is selected, in a Space that cannot tak
       view.dispatch(view.state.tr.setSelection(first === '' ? BodyEdgeSelection.create(view.state.doc, to, 'start') : TextSelection.create(view.state.doc, from, to)));
       view.focus();
       const before = view.state.doc.toString();
-      act(view, handle);
+      await act(view, handle);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect([way, view.state.doc.toString()]).toEqual([way, before]);
       // Shift+Enter breaks no line at an edge of the body, full or not.
@@ -200,6 +209,46 @@ describe('something put in place of what is selected, in a Space that cannot tak
       expect([way, said]).toEqual([way, size === 'Z' || (first === '' && way === 'Shift+Enter') ? 0 : 1]);
       reset();
     }
+  });
+});
+
+describe('content dropped from another page, in a Space that cannot take an add (inner#2487)', () => {
+  /**
+   * Drops two lines from another page, a word of the first line selected.
+   * @param code - The size state.
+   * @param where - Where they are dropped.
+   * @returns The editor handle, and the body from before.
+   */
+  const drop = async (code: SizeCode, where: 'words' | 'a gap'): Promise<{ handle: DocumentEditorHandle; before: string }> => {
+    const handle = open(code, [para('alpha beta'), { type: 'divider' }, para('gamma')]);
+    const view = handle.editor.prosemirrorView;
+    let point = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (where === 'words' ? node.text === 'gamma' : node.type.name === 'divider') point = where === 'words' ? pos + 2 : pos;
+    });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3, 8)));
+    view.focus();
+    const before = view.state.doc.toString();
+    view.posAtCoords = (): { pos: number; inside: number } => ({ pos: point, inside: -1 });
+    const event = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { clientX: 1, clientY: 1 });
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/html'], files: [], items: [], getData: (type: string): string => (type === 'text/html' ? '<p>one</p><p>two</p>' : '') } });
+    view.dom.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return { handle, before };
+  };
+
+  it.each((['F', 'O', 'Z'] as const).flatMap((code) => (['words', 'a gap'] as const).map((where) => [code, where] as const)))('[%s] puts nothing in %s, says so once and selects none of the body', async (code, where) => {
+    const { handle, before } = await drop(code, where);
+    const { state } = handle.editor.prosemirrorView;
+    expect(state.doc.toString()).toBe(before);
+    expect(vi.mocked(toast.warning).mock.calls.length).toBe(code === 'Z' ? 0 : 1);
+    expect(state.selection.empty).toBe(true);
+  });
+
+  it.each(['words', 'a gap'] as const)('[W] puts them in %s with room left, selected (control)', async (where) => {
+    const { handle } = await drop('W', where);
+    const { doc, selection } = handle.editor.prosemirrorView.state;
+    expect(doc.textBetween(selection.from, selection.to, '|', '|')).toMatch(/one\|+two/);
   });
 });
 
