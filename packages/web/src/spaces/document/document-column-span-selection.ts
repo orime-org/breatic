@@ -166,6 +166,20 @@ function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number)
   tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
 }
 
+/**
+ * Takes a selection across columns away for a drag's move, which puts no caret
+ * where it was and so leaves no empty line for one.
+ * @param selection - The selection.
+ * @param tr - The transaction.
+ * @returns Whether it was one.
+ */
+export function dragColumnSpan(selection: Selection, tr: Transaction): boolean {
+  if (!(selection instanceof ColumnSpanSelection)) return false;
+  const range = heldRange(selection) ?? selection;
+  for (const piece of piecesOf(tr.doc, range.from, range.to).reverse()) tr.delete(piece.from, piece.to);
+  return true;
+}
+
 /** A text selection across columns. */
 export class ColumnSpanSelection extends TextSelection {
   /**

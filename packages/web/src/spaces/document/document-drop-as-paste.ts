@@ -31,6 +31,7 @@ import { t } from '@breatic/shared';
 
 import { toast } from '@web/lib/toast';
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
+import { dragColumnSpan } from '@web/spaces/document/document-column-span-selection';
 import { landingAsDrop, landingSlice, withoutRowIdsIn } from '@web/spaces/document/document-comment-paste';
 import { readClipboardSlice, rowsOf } from '@web/spaces/document/document-paste-slice';
 import { replaceStoredHeld, storedTableRange } from '@web/spaces/document/document-table-copy';
@@ -71,7 +72,7 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   const removes = moved && (node !== undefined || !selection.empty);
   const tr = view.state.tr;
   if (removes && node !== undefined) node.replace(tr);
-  else if (removes && !replaceStoredHeld(selection, tr)) tr.deleteSelection();
+  else if (removes && !replaceStoredHeld(selection, tr) && !dragColumnSpan(selection, tr)) tr.deleteSelection();
   if (removes) tellDrag(tr);
   // The drag's own content as ProseMirror took it at dragstart, through the
   // copy transforms (`document-table-copy.ts`); the slice it hands over has
@@ -94,9 +95,12 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
     toast.warning(t('spaces.document.columns.unavailable'));
     return true;
   }
+  // What the plugins add to the move goes with it: the repair of the columns
+  // it empties (`document-column-repair.ts`) moves the drop point too.
+  const moves = removes ? view.state.applyTransaction(tr).transactions : [];
   if (removes) view.dispatch(tr);
   const taken = view.state.doc;
-  const point = tr.mapping.map(at);
+  const point = moves.reduce((pos, { mapping }) => mapping.map(pos), at);
   // BlockNote's own paste fixes read their target from the selection and stand
   // aside while a drag is in flight (`transformPasted.ts`); the placement puts
   // the selection at the drop point first, so the drag is taken off the view
@@ -106,7 +110,9 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   /** Gives the dragged content back where the move took it from. */
   const giveBack = (): void => {
     const back = view.state.tr;
-    for (let i = tr.steps.length - 1; i >= 0; i -= 1) back.step(tr.steps[i]!.invert(tr.docs[i]!));
+    for (const { steps, docs } of [...moves].reverse()) {
+      for (let i = steps.length - 1; i >= 0; i -= 1) back.step(steps[i]!.invert(docs[i]!));
+    }
     view.dispatch(back.setSelection(selection.getBookmark().resolve(back.doc)));
   };
   let placed: Placed | null;

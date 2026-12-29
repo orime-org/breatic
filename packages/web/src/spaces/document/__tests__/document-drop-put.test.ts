@@ -16,6 +16,7 @@ import { cellAround, CellSelection } from '@tiptap/pm/tables';
 import { toast } from '@web/lib/toast';
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 import { tableClipped } from '@web/spaces/document/document-table-copy';
+import { columnsBlock } from './column-fixtures';
 import { tableBlock } from './table-fixtures';
 
 import { OURS, TABLE, TWO_CELLS, caretIn, firstCell, open, paste, pasteFormats, positionOf, select, settled, unmountAll, type Editor } from './paste-harness';
@@ -1452,6 +1453,43 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     await settled();
     const landed = blocks().find((block) => block.id === tailId);
     expect(landed?.type).toBe('heading');
+  });
+
+  /**
+   * The body's lines, each table and each column ahead of what it holds.
+   * @param editor - The editor.
+   * @returns The lines.
+   */
+  function layout(editor: Editor): string[] {
+    const found: string[] = [];
+    editor.prosemirrorView.state.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') found.push('|');
+      if (node.type.name === 'docTable') found.push('table');
+      if (node.isTextblock) found.push(node.textContent);
+      return true;
+    });
+    return found;
+  }
+
+  const [two, three] = [columnsBlock(['Aaa'], ['Bbb']), columnsBlock(['Aaa'], ['Bbb'], ['Ccc'])];
+  const landing = para('landing words');
+
+  it.each<[string, unknown[], [string, string], [string, number], string[]]>([
+    ['all columns to the end of the last line', [para('top'), two, landing], ['Aaa', 'Bbb'], ['landing words', 13], ['top', 'landing words', '|', 'Aaa', '|', 'Bbb', '']],
+    ['all columns into a line below', [para('top'), two, landing], ['Aaa', 'Bbb'], ['landing words', 8], ['top', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
+    ['all columns into a line above', [landing, two, para('end')], ['Aaa', 'Bbb'], ['landing words', 8], ['landing ', '|', 'Aaa', '|', 'Bbb', 'words', 'end']],
+    ['the last two of three columns to the end of the last line', [para('top'), three, landing], ['Bbb', 'Ccc'], ['landing words', 13], ['top', 'Aaa', 'landing words', '|', 'Bbb', '|', 'Ccc', '']],
+    ['the columns beside code', [columnsBlock({ blocks: [{ type: 'codeBlock', content: 'let a' }] }, ['Bbb'], ['Ccc']), landing], ['Bbb', 'Ccc'], ['landing words', 8], ['let a', 'landing ', '|', 'Bbb', '|', 'Ccc', 'words']],
+    ['a table into a line below', [para('top'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), landing], ['Tttt', 'Uuuu'], ['landing words', 8], ['top', 'landing ', 'table', 'Tttt', 'Uuuu', 'words']],
+  ])('moves %s to where it is dropped, leaving nothing behind, and one undo takes it back', async (_what, blocks, [first, last], at, left) => {
+    const { editor, manager } = await openReady(blocks as Parameters<typeof open>[0]);
+    const before = layout(editor);
+    manager.clear();
+    dragWithin(editor, positionOf(editor, first, 0), positionOf(editor, last, last.length), positionOf(editor, ...at));
+    await settled();
+    expect(layout(editor)).toEqual(left);
+    manager.undo();
+    expect(layout(editor)).toEqual(before);
   });
 
   it('changes nothing when dropped onto the dragged content itself', async () => {
