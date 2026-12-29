@@ -29,7 +29,11 @@ const { serverSpy, loggerSpy } = vi.hoisted(() => ({
 }));
 
 vi.mock("@hocuspocus/extension-redis", () => ({
-  Redis: class { sub = { options: {} }; },
+  Redis: class {
+    constructor() {
+      /* 这条测试不碰跨实例的那一半。 */
+    }
+  },
 }));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
@@ -45,7 +49,6 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 vi.mock("@breatic/core", async () => ({
   createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
   createLogger: () => loggerSpy,
-  WAITING_REDIS_OPTIONS: {},
   // The seat-handover channel takes a dedicated client and subscribes on it.
   createRedisClient: vi.fn(() => ({
     on: vi.fn(),

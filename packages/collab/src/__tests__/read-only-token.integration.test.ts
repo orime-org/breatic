@@ -42,7 +42,7 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
   },
 }));
 
-vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class { sub = { options: {} }; } }));
+vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
 
 vi.mock("@collab/services/persistence.js", () => ({
   createPersistenceExtension: vi.fn(() => ({ name: "persistence-stub" })),

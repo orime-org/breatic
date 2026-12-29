@@ -12,16 +12,13 @@ const mocks = vi.hoisted(() => {
 });
 const values = new Map<string, string>();
 const subscribers = new Set<Subscriber>();
-const made: object[] = [];
-/** Holds a subscription back, as one asked for while Redis is away waits for it. */
-let held: Promise<void> | null = null;
 const runtimes: AccountConsumerRuntime[] = [];
 const releases: Array<() => void> = [];
 
 /** A dedicated pub/sub socket, with a real asynchronous delivery boundary. */
 class Subscriber extends EventEmitter {
   channel = "";
-  async subscribe(channel: string): Promise<number> { this.channel = channel; subscribers.add(this); if (held) await held; return 1; }
+  async subscribe(channel: string): Promise<number> { this.channel = channel; subscribers.add(this); return 1; }
   async unsubscribe(): Promise<number> { subscribers.delete(this); return 0; }
   async quit(): Promise<string> { subscribers.delete(this); return "OK"; }
 }
@@ -39,7 +36,7 @@ const redis = {
 };
 vi.mock("@core/config/runtime.js", async (original) => ({ ...(await original<Record<string, unknown>>()), env: { REDIS_KEY_PREFIX: "consumer-test", REDIS_STREAM_URL: "redis://unused/2" } }));
 vi.mock("@core/config/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), getAccountAccessConfig: () => ({ lease_ms: 15000, renew_ms: 5000, scan_batch: 100 }) }));
-vi.mock("@core/infra/redis.js", () => ({ getStreamRedis: () => redis, createRedisClient: (_url: string, options: object) => { made.push(options); return new Subscriber(); }, WAITING_REDIS_OPTIONS: { waits: true } }));
+vi.mock("@core/infra/redis.js", () => ({ getStreamRedis: () => redis, createRedisClient: () => new Subscriber() }));
 vi.mock("@core/auth/account-access.repo.js", () => ({ readAccountAccess: mocks.access }));
 vi.mock("@core/auth/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), withActorAdmission: mocks.admit }));
 import { closeAccountConsumers, registerAccountConsumer, startAccountConsumers, createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
@@ -201,23 +198,6 @@ describe("account consumer leases", () => {
     for (const sub of subscribers) sub.emit(event, new Error("Connection lost"));
     expect(handle.isActive()).toBe(false);
     await flush(); expect(stop.mock.calls).toEqual([["interrupted"]]);
-  });
-
-  it("subscribes on a connection whose commands wait for Redis (inner#1858)", async () => {
-    made.length = 0;
-    await runtime().start();
-    expect(made).toEqual([expect.objectContaining({ waits: true, autoResubscribe: false })]);
-  });
-
-  it("admits work that waited for Redis to come back, however many attempts to reconnect failed meanwhile (inner#1858)", async () => {
-    const back = gate(); held = back.promise;
-    try {
-      const waiting = runtime().register({ userId, accessVersion: 0, kind: "ws", stop: vi.fn(), onError: vi.fn() });
-      await flush();
-      for (const sub of subscribers) { sub.emit("close"); sub.emit("close"); }
-      back.resolve();
-      expect((await waiting).isActive()).toBe(true);
-    } finally { held = null; }
   });
 
   it("stops for an interruption when the service shuts down", async () => {

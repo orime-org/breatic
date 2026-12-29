@@ -25,7 +25,7 @@ const { serverSpy, logs } = vi.hoisted(() => ({
   logs: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class { sub = { options: {} }; } }));
+vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
 
 vi.mock("@collab/infra/upgrade-session-gate.js", async () => ({
   createUpgradeSessionGate: (await import("./helpers/account-consumer-fixture.js")).createPostUpgradeSessionGateFixture,

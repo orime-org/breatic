@@ -99,7 +99,8 @@
       "use-smooth-text@0.1.1": "patches/use-smooth-text@0.1.1.patch",
       "resumable-stream@2.2.13": "patches/resumable-stream@2.2.13.patch",
       "yjs@13.6.33": "patches/yjs@13.6.33.patch",
-      "@blocknote/core@0.58.0": "patches/@blocknote__core@0.58.0.patch"
+      "@blocknote/core@0.58.0": "patches/@blocknote__core@0.58.0.patch",
+      "ioredis@5.11.1": "patches/ioredis@5.11.1.patch"
     }
   }
 }

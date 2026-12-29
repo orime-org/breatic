@@ -48,7 +48,7 @@ const h = vi.hoisted(() => ({
   cfg: { current: {} },
 }));
 
-vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class { sub = { options: {} }; } }));
+vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
   ...(await importOriginal<typeof HocuspocusServerModule>()),

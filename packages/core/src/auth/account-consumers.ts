@@ -8,7 +8,7 @@ import { readAccountAccess } from "@core/auth/account-access.repo.js";
 import { CANONICAL_UUID } from "@core/db/canonical-uuid.js";
 import { getAccountAccessConfig } from "@core/config/account-access.js";
 import { env } from "@core/config/runtime.js";
-import { createRedisClient, getStreamRedis, WAITING_REDIS_OPTIONS } from "@core/infra/redis.js";
+import { createRedisClient, getStreamRedis } from "@core/infra/redis.js";
 
 /**
  * Why a consumer was stopped. `access_ended`: the account authority says this
@@ -112,6 +112,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   let subscriber: ReturnType<typeof createRedisClient> | null = null;
   let starting: Promise<void> | null = null;
   let listening = false;
+  let listeningEpoch = 0;
   let closed = false;
 
   /**
@@ -186,6 +187,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
    */
   function lost(error?: unknown): void {
     listening = false;
+    listeningEpoch += 1;
     if (error !== undefined) report(error);
     for (const entry of entries.values()) invalidate(entry, "interrupted");
   }
@@ -200,7 +202,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     if (listening) return;
     if (starting) return starting;
     if (subscriber === null) {
-      subscriber = createRedisClient(env.REDIS_STREAM_URL, { name: `account-control:${instanceId}:${bootId}`, autoResubscribe: false, ...WAITING_REDIS_OPTIONS });
+      subscriber = createRedisClient(env.REDIS_STREAM_URL, { name: `account-control:${instanceId}:${bootId}`, autoResubscribe: false });
       subscriber.on("message", (incoming: string, payload: string) => {
         if (closed || incoming !== channel) return;
         try {
@@ -213,9 +215,9 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
       subscriber.on("error", (error: unknown) => lost(error));
       subscriber.on("ready", () => { if (!closed) void start().catch((error: unknown) => report(error)); });
     }
+    const epoch = listeningEpoch;
     starting = subscriber.subscribe(channel).then(() => {
-      // The answer came over the connection that is up now, whatever was lost while it waited.
-      if (closed) throw new Error("Account consumer runtime is closed");
+      if (closed || epoch !== listeningEpoch) throw new Error("Account control subscription changed");
       listening = true;
     }).finally(() => { starting = null; });
     return starting;
