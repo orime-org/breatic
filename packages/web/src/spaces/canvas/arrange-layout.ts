@@ -60,9 +60,10 @@ export function samePlace(a: number, b: number): boolean {
 
 /**
  * A node as an arrange unit. A Group takes its frame grown around every
- * member, as the next drag or Arrange leaves it (`planGroupDrag`; Tidy up moves
- * it without growing it): measured at the frame it has now, what stands beside
- * it would have to move again once it grew.
+ * member, as the next drag leaves it, or the next Arrange that moves it or a
+ * member (`planGroupDrag`; Tidy up moves it without growing it): measured at
+ * the frame it has now, what stands beside it would have to move again once it
+ * grew.
  * @param node - The node in absolute form.
  * @param nodes - Every node, for a Group's members.
  * @param under - How deep the row of results under a node is, by node id.

@@ -346,4 +346,17 @@ describe('planDragStop', () => {
       { groupId: 'g', position: { x: 0, y: 0 }, width: 274, height: 274 },
     ]);
   });
+
+  it('sizes a Group the drag never touched, where an arrange leaves it', () => {
+    const group: Node = { id: 'g', type: 'group', position: { x: 0, y: 0 }, width: 200, height: 200, data: {} };
+    const member: Node = { id: 'm', type: 'image', parentId: 'g', position: { x: 150, y: 24 }, measured: { width: 100, height: 100 }, data: {} };
+    const loose: Node = { id: 'loose', type: 'image', position: { x: 5000, y: 0 }, measured: { width: 100, height: 100 }, data: {} };
+    const all = [group, member, loose];
+
+    const ops = planDragStop({
+      dragged: [loose], onScreen: all, settled: all, heldByRemote: new Set(), resizedByRemote: new Set(), paintedAt: () => undefined,
+    });
+
+    expect(ops.expansions).toEqual([{ groupId: 'g', position: { x: 0, y: 0 }, width: 274, height: 200 }]);
+  });
 });

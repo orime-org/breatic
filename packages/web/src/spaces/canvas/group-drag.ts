@@ -107,7 +107,7 @@ export function rectOf(node: DragNode): Rect {
  *   Group's document origin. A drag carries its members along instead, so those
  *   stay measured against the origin on screen.
  * @param onlyMoved - Size only the Groups in this move and those with a member
- *   in it: an arrange changes nothing outside what is selected (inner#1858).
+ *   in it, as an arrange does (inner#1858); a drag sizes every Group.
  * @returns The reparents, positions, and Group expansions to apply.
  */
 export function planGroupDrag(

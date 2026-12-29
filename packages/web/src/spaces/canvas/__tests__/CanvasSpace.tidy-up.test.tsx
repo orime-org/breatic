@@ -7,7 +7,6 @@
  * where it is, and when nothing is written at all.
  */
 
-import type * as React from 'react';
 import type { Viewport } from '@xyflow/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -134,7 +133,7 @@ function mount(readOnly = false): void {
           <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly} />
         </div>
       </TooltipProvider>
-    </QueryClientProvider> as React.ReactElement,
+    </QueryClientProvider>,
   );
 }
 
@@ -362,6 +361,15 @@ describe('Tidy up on the whole canvas', () => {
 
     expect(places()['two'].y).toBe(places()['one'].y);
     expect(group()).toEqual(before);
+  });
+
+  it('loads the fonts of words already on the canvas when it opens', () => {
+    seed('text', 9000, 9000, { type: 'text', data: { content: 'Quiet harbour' } });
+    const fonts = webFonts();
+
+    mount();
+
+    expect(fonts.asked).toEqual(['Quiet harbour']);
   });
 
   it('loads the fonts of words that reach the canvas after it opened, and of words changed later', async () => {
@@ -622,11 +630,11 @@ describe('Arrange, by connections', () => {
   });
 
   it.each(['flow', 'grid', 'row', 'column'])('writes nothing the second time for a Group whose member reaches past its frame: %s', async (kind) => {
-    seed('g', 0, 0, { type: 'group', data: { width: 340, height: 240 } });
+    seed('g', 900, 500, { type: 'group', data: { width: 340, height: 240 } });
     seed('m', 60, 24, { parentId: 'g', data: { content: 'https://assets.example.test/a.png', mediaWidth: 278, mediaHeight: 496 } });
-    seed('a', 900, 500);
-    seed('b', 100, 900);
-    link('g', 'a');
+    seed('a', 0, 0);
+    seed('b', 2000, 1200);
+    link('a', 'g');
     link('g', 'b');
     mount();
     const press = async (): Promise<void> => {
@@ -637,6 +645,8 @@ describe('Arrange, by connections', () => {
     await press();
     const before = readNodes(getDoc(NAME));
     const undoable = steps();
+    // The Group travelled, so the first press sized it around its member.
+    expect(before.find((node) => node.id === 'g')?.data).toMatchObject({ width: 60 + 288 + 24 });
 
     await press();
 

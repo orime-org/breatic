@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 
 import { devices, expect, type Page } from 'playwright/test';
 
-import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
+import { CANVAS_SPACE, TEXT_BODY, liveModuleUrl } from '../helpers/live-module';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { test } from '../helpers/slot';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
@@ -217,7 +217,7 @@ test('Tidy up leaves each node the room it draws, its row of results included, a
   expect(await places()).toEqual(now);
 });
 
-test('Tidy up leaves text nobody has scrolled to yet the room its words draw, in any script', async () => {
+test('Tidy up leaves text changed out of sight the room its words draw, in any script', async () => {
   // Each line count is decided by the browser's own wrapping, so many lengths in several scripts.
   const passages = [
     'A quiet harbour at dawn, seen from the window of the last tram. ',
@@ -234,20 +234,30 @@ test('Tidy up leaves text nobody has scrolled to yet the room its words draw, in
   await build(
     [
       { id: source, x: 0, y: 0 },
-      // Far apart, so the canvas has drawn none of them when Tidy up is pressed.
-      ...texts.map(({ id, words }, index) => ({ id, type: 'text', x: 500, y: 6000 * (index + 1), data: { content: words } })),
+      // Far apart, so all are off screen; each is drawn once as it arrives, in the script of these words.
+      ...texts.map(({ id }, index) => ({ id, type: 'text', x: 500, y: 6000 * (index + 1), data: { content: 'Quiet harbour' } })),
       { id: last, x: 500, y: 6000 * (texts.length + 1) },
     ],
     [...texts.map(({ id }) => id), last].map((id) => [source, id] as const),
   );
   const button = page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Tidy up', exact: true });
-  // The canvas asked for the fonts of these words as they arrived.
+  const canvas = visibleSpace(page);
+  await expect(canvas.locator('.react-flow__node').filter({ hasText: 'Quiet harbour' })).toHaveCount(0);
+  await page.evaluate(
+    async ({ canvasAt, bodyAt, project, space, given }) => {
+      const { getTextBody } = (await import(/* @vite-ignore */ canvasAt)) as { getTextBody: (p: string, s: string, id: string) => unknown };
+      const { writePlainTextIntoBody } = (await import(/* @vite-ignore */ bodyAt)) as { writePlainTextIntoBody: (body: unknown, words: string) => void };
+      for (const { id, words } of given) writePlainTextIntoBody(getTextBody(project, space, id), words);
+    },
+    { canvasAt: await liveModuleUrl(page, CANVAS_SPACE), bodyAt: await liveModuleUrl(page, TEXT_BODY), project: smokeProjectId(), space: spaceId, given: texts },
+  );
+  // Nothing draws the new words, so only the canvas can have asked for their fonts.
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some((face) => face.family.includes('Noto Sans Thai') && face.status === 'loaded'))).toBe(true);
   await page.evaluate(() => document.fonts.ready);
   await button.click();
   await expect.poll(() => allInView([source, ...texts.map(({ id }) => id), last])).toBe(true);
   const now = await places();
 
-  const canvas = visibleSpace(page);
   const heights: number[] = [];
   for (const [index, { id }] of texts.entries()) {
     const drawn = await canvas.locator(`.react-flow__node[data-id="${id}"]`).evaluate((element) => (element as HTMLElement).offsetHeight);
