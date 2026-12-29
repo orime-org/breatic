@@ -32,6 +32,7 @@ export const limitsConfigSchema = z.object({
   canvas_reference_pool_cap: z.number().int().positive().default(50),
   node_history_page_size: z.number().int().positive().default(20),
   audio_recording_max_seconds: z.number().int().positive().default(600),
+  canvas_text_font_wait_ms: z.number().int().positive().default(3000),
   document_versions_max_per_space: z.number().int().positive().default(100),
   document_versions_page_size: z.number().int().positive().default(30),
   studio_project_page_default: z.number().int().positive().default(50),
@@ -174,6 +175,15 @@ export function getNodeHistoryPageSize(): number {
  */
 export function getAudioRecordingMaxSeconds(): number {
   return loadConfig().audio_recording_max_seconds;
+}
+
+/**
+ * The longest an arrange of the canvas waits for the fonts of its text nodes,
+ * in milliseconds (inner#1858). Served to the frontend via `GET /canvas/limits`.
+ * @returns The milliseconds.
+ */
+export function getCanvasTextFontWaitMs(): number {
+  return loadConfig().canvas_text_font_wait_ms;
 }
 
 /**

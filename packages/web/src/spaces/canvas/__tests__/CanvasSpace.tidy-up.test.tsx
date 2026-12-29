@@ -61,6 +61,7 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 });
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api/models';
 import { addEdge, addNode, getCanvasUndoManager, readNodes } from '@web/data/yjs/canvas-space';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
@@ -123,18 +124,45 @@ function steps(): number {
 /**
  * Mounts the canvas.
  * @param readOnly - Mount it for a viewer.
+ * @returns What draws it again with other rights.
  */
-function mount(readOnly = false): void {
+function mount(readOnly = false): (readOnly: boolean) => void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  /**
+   * The canvas with these rights.
+   * @param viewer - Whether it is for a viewer.
+   * @returns The tree.
+   */
+  const tree = (viewer: boolean): React.ReactElement => (
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <div data-region='space'>
-          <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly} />
+          <CanvasSpace projectId='p' spaceId='s' readOnly={viewer} />
         </div>
       </TooltipProvider>
-    </QueryClientProvider> as React.ReactElement,
+    </QueryClientProvider>
   );
+  const view = render(tree(readOnly));
+  return (viewer) => view.rerender(tree(viewer));
+}
+
+/**
+ * Gives the page web fonts that load when the test says so. There is no
+ * `check`: WebKit answers it true for a file still on its way.
+ * @returns The load calls, and what ends the loading and all of it.
+ */
+function webFonts(): { load: ReturnType<typeof vi.fn>; arrive: () => Promise<void>; fail: () => Promise<void>; settle: () => Promise<void> } {
+  const loading = Promise.withResolvers<void>();
+  const all = Promise.withResolvers<void>();
+  const load = vi.fn((_font: string, _words: string) => loading.promise);
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load, ready: all.promise } });
+  onTestFinished(() => { Reflect.deleteProperty(document, 'fonts'); });
+  return {
+    load,
+    arrive: () => act(async () => { loading.resolve(); all.resolve(); }),
+    fail: () => act(async () => loading.reject(new Error('no such file'))),
+    settle: () => act(async () => all.resolve()),
+  };
 }
 
 /** Presses the toolbar's Tidy up, which posts to the canvas through the store. */
@@ -313,23 +341,108 @@ describe('Tidy up on the whole canvas', () => {
     laid.mockRestore();
   });
 
-  it('waits for the fonts its words are drawn with before it sizes them', async () => {
-    let arrive = (): void => {};
-    const load = vi.fn((_font: string, _words: string) => new Promise<void>((resolve) => { arrive = resolve; }));
-    Object.defineProperty(document, 'fonts', { configurable: true, value: { check: () => false, load } });
-    onTestFinished(() => { Reflect.deleteProperty(document, 'fonts'); });
-    seed('src', 0, 0);
-    seed('text', 400, 700, { type: 'text', data: { content: 'Quiet harbour' } });
-    link('src', 'text');
-    mount();
-    const before = places();
+  describe('while the fonts of its words are on their way', () => {
+    beforeEach(() => {
+      seed('src', 0, 0);
+      seed('text', 400, 700, { type: 'text', data: { content: 'Quiet harbour' } });
+      link('src', 'text');
+    });
 
-    tidy();
+    it.each([
+      ['Tidy up', async () => tidy()],
+      ['By connections', async () => { select('src', 'text'); await byConnections(); }],
+    ])('%s waits for them', async (_name, press) => {
+      const fonts = webFonts();
+      mount();
+      const before = places();
 
-    expect(load.mock.calls[0]?.[1]).toContain('Quiet harbour');
-    expect(places()).toEqual(before);
-    await act(async () => arrive());
-    expect(places()).not.toEqual(before);
+      await press();
+
+      expect(places()).toEqual(before);
+      await fonts.arrive();
+      expect(places()).not.toEqual(before);
+    });
+
+    it.each([
+      ['Tidy up', async () => tidy()],
+      ['By connections', async () => { select('src', 'text'); await byConnections(); }],
+    ])('%s waits for the other files when one cannot be had', async (_name, press) => {
+      const fonts = webFonts();
+      mount();
+      const before = places();
+
+      await press();
+
+      await fonts.fail();
+      expect(places()).toEqual(before);
+      await fonts.settle();
+      expect(places()).not.toEqual(before);
+    });
+
+    it('goes ahead once the wait the server sets is over', async () => {
+      vi.spyOn(canvasApi, 'fetchLimits').mockResolvedValue({ textFontWaitMs: 40 } as Awaited<ReturnType<typeof canvasApi.fetchLimits>>);
+      webFonts();
+      mount();
+      await act(async () => {});
+      const before = places();
+
+      tidy();
+
+      expect(places()).toEqual(before);
+      await waitFor(() => expect(places()).not.toEqual(before), { timeout: 900 });
+    });
+
+    it('starts loading them when the canvas opens', () => {
+      const fonts = webFonts();
+
+      mount();
+
+      expect(fonts.load.mock.calls[0]?.[1]).toContain('Quiet harbour');
+    });
+
+    it('arranges pictures at once', async () => {
+      seed('one', 3000, 0);
+      seed('two', 3500, 900);
+      webFonts();
+      mount();
+      const before = places();
+      select('one', 'two');
+
+      await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+      await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
+
+      expect(places()['two']).not.toEqual(before['two']);
+    });
+
+    it('waits for the words of a selected Group\'s members', async () => {
+      seed('group', 3000, 0, { type: 'group', data: { width: 800, height: 900 } });
+      seed('in', 24, 24, { type: 'text', parentId: 'group', data: { content: 'Harbour at dawn' } });
+      seed('two', 4500, 900);
+      const fonts = webFonts();
+      mount();
+      const before = places();
+      select('group', 'two');
+
+      await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+      await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
+
+      expect(places()).toEqual(before);
+      expect(fonts.load.mock.lastCall?.[1]).toBe('Harbour at dawn');
+      await fonts.arrive();
+      expect(places()['two']).not.toEqual(before['two']);
+    });
+
+    it('moves nothing for a user who may no longer edit by then', async () => {
+      const fonts = webFonts();
+      const draw = mount();
+      const before = places();
+
+      tidy();
+      draw(true);
+      await fonts.arrive();
+
+      expect(places()).toEqual(before);
+    });
   });
 
   it('brings the row of results under the lowest node into view', () => {

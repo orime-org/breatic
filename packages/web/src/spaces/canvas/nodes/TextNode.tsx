@@ -303,12 +303,6 @@ export const TextNode = React.memo(function TextNode({
                 data-testid='text-node-body'
                 dir='auto'
                 onDoubleClick={startEdit}
-                // Box metrics come from the editor's own constant, so the two
-                // states cannot drift apart. What is added here is display-only:
-                // the height cap with clipping (the editor scrolls instead), and
-                // `break-spaces` — ProseMirror sets that on its editable element
-                // and the two differ on whether a run of spaces at a line end
-                // takes up room, so this declares the value the editor computes.
                 className={TEXT_DISPLAY_CLASS}
               >
                 {text}

@@ -191,7 +191,7 @@ import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
-import { withTextFonts } from '@web/spaces/canvas/text-body-box';
+import { loadTextFonts, withTextFonts } from '@web/spaces/canvas/text-body-box';
 import { extractText } from '@web/spaces/canvas/text-extract';
 import {
   canConnect,
@@ -455,6 +455,9 @@ const SNAP_GRID: [number, number] = [DOT_GAP_PX, DOT_GAP_PX];
 
 const GROUP_DRAG_FALLBACK_W = EMPTY_NODE_SIZE.width;
 const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
+
+/** The wait for a text's fonts before the `textFontWaitMs` limit is read, the server's own default. */
+const TEXT_FONT_WAIT_FALLBACK_MS = 3000;
 
 /** What an arrange is about to write (inner#2226, inner#1858). */
 interface ArrangePlan {
@@ -3358,7 +3361,8 @@ function CanvasSpaceInner({
   );
   // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
   const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
-  const offersLipSync = useQuery(canvasLimitsQuery()).data?.lipSync !== null;
+  const canvasLimits = useQuery(canvasLimitsQuery()).data;
+  const offersLipSync = canvasLimits?.lipSync !== null;
   const toolsBarTools = React.useMemo(
     () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog, offersLipSync)),
     [toolsBarType, modelCatalog, offersLipSync],
@@ -3644,11 +3648,26 @@ function CanvasSpaceInner({
     return { nodes, under: new Map(nodes.map((node) => [node.id, resultStripFlowDepth(placements.get(node.id)?.results)])) };
   }, [projectId, spaceId, measuredSizeOf]);
 
-  // Runs an arrange once the canvas's words can be measured in their own fonts.
-  const whenMeasurable = React.useCallback((run: () => void): void => {
-    const words = readNodePlacements(projectId, spaceId).map((placement) => placement.bodyText ?? '').join('');
-    withTextFonts(words, () => { if (mountedRef.current) run(); });
-  }, [projectId, spaceId]);
+  // Words off screen are measured too, by a placement as by an arrange, so
+  // their fonts start loading as soon as the canvas has its nodes.
+  const hasNodes = flowNodes.length > 0;
+  React.useEffect(() => {
+    if (hasNodes) void loadTextFonts(readNodePlacements(projectId, spaceId).map((placement) => placement.bodyText ?? ''));
+  }, [hasNodes, projectId, spaceId]);
+
+  // Runs an arrange of these nodes, or of all, once their words can be measured
+  // in their own fonts, for a user who may still edit by then.
+  const textFontWaitMs = canvasLimits?.textFontWaitMs ?? TEXT_FONT_WAIT_FALLBACK_MS;
+  const whenMeasurable = React.useCallback((run: () => void, ids?: readonly string[]): void => {
+    const picked = new Set(ids);
+    const sized = new Set(
+      buffer.settled()
+        .filter((node) => ids === undefined || picked.has(node.id) || (node.parentId !== undefined && picked.has(node.parentId)))
+        .map((node) => node.id),
+    );
+    const texts = readNodePlacements(projectId, spaceId).flatMap((placement) => (sized.has(placement.id) ? [placement.bodyText ?? ''] : []));
+    withTextFonts(texts, textFontWaitMs, () => { if (mountedRef.current && !readOnlyRef.current) run(); });
+  }, [buffer, projectId, spaceId, textFontWaitMs]);
 
   // What an arrange of these nodes moves and where to: a toast for what a lock
   // or a collaborator keeps in place, then each unit in its new place with the
@@ -3710,7 +3729,10 @@ function CanvasSpaceInner({
     writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote()));
   }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
 
-  const onArrange = React.useCallback((layout: ArrangeLayout): void => whenMeasurable(() => arrangeSelection(layout)), [whenMeasurable, arrangeSelection]);
+  const onArrange = React.useCallback(
+    (layout: ArrangeLayout): void => whenMeasurable(() => arrangeSelection(layout), selectedIds),
+    [whenMeasurable, arrangeSelection, selectedIds],
+  );
 
   // Tidy up (inner#1858): the whole canvas along its links, then all of it in
   // view. The camera goes to the bounds worked out here, because what was just
