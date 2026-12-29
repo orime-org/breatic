@@ -22,7 +22,7 @@ const COLUMN_GAP = 72;
 const FLOW_GAP = 96;
 
 /**
- * A unit at a place, an empty node's size unless told otherwise.
+ * A unit at a place, 288 by 192 unless told otherwise.
  * @param id - Its id.
  * @param x - Left.
  * @param y - Top.
@@ -99,10 +99,11 @@ const board = fc
   });
 
 describe('planFlowArrange — any board', () => {
-  it('covers nothing, neither another unit nor one that stays put', () => {
+  it('covers nothing, neither another unit nor one that stays put, at whole coordinates', () => {
     fc.assert(
       fc.property(board, ({ units, stays, drawn }) => {
         const now = placed(units, planFlowArrange(units, drawn, stays));
+        for (const one of now) expect([one.x, one.y].every(Number.isInteger), one.id).toBe(true);
         now.forEach((a, i) => {
           for (const b of [...now.slice(i + 1), ...stays]) expect(overlap(a, b), `${a.id} over ${b.id}`).toBe(false);
         });
@@ -147,12 +148,17 @@ describe('planFlowArrange — any board', () => {
 });
 
 /**
- * Where the bounds of these units start and end, up and down.
+ * The box around these units.
  * @param units - The units.
- * @returns The top and the bottom.
+ * @returns Its edges.
  */
-function span(units: readonly ArrangeUnit[]): { top: number; bottom: number } {
-  return { top: Math.min(...units.map((u) => u.y)), bottom: Math.max(...units.map((u) => u.y + u.height)) };
+function span(units: readonly ArrangeUnit[]): { left: number; top: number; right: number; bottom: number } {
+  return {
+    left: Math.min(...units.map((u) => u.x)),
+    top: Math.min(...units.map((u) => u.y)),
+    right: Math.max(...units.map((u) => u.x + u.width)),
+    bottom: Math.max(...units.map((u) => u.y + u.height)),
+  };
 }
 
 /** A canvas as a drag at some zoom leaves it: fractional places, pictures of any ratio, a few locked nodes, several flows. */
@@ -258,6 +264,12 @@ describe('Tidy up — any canvas', () => {
           }
           for (const h of held.filter((one) => order.indexOf(one) < order.indexOf(name))) {
             expect(spans.get(name)!.top, `${name} under ${h}`).toBeGreaterThan(spans.get(h)!.bottom);
+          }
+          const box = spans.get(name)!;
+          for (const other of held.map((h) => spans.get(h)!)) {
+            const apart = Math.max(box.left - other.right, other.left - box.right, box.top - other.bottom, other.top - box.bottom);
+            // Places are rounded to whole pixels.
+            expect(apart, `room between ${name} and a held flow`).toBeGreaterThan(FLOW_GAP - 1);
           }
         }
         const floor = Math.max(...[...spans.values()].map((one) => one.bottom));
@@ -431,6 +443,37 @@ describe('planFlowArrange — units that stay put', () => {
     expect(at.get('p')).toEqual({ x: 0, y: 300 + 192 + FLOW_GAP });
   });
 
+  it('goes on under it even when a lone unit there would send it off to the side', () => {
+    const units = [unit('b', 400, 0), unit('p', 0, 250), unit('q', 400, 250), unit('d', 400, 300)];
+
+    const at = planFlowArrange(units, links('a>b', 'p>q', 'c>d'), [unit('a', 0, 0), unit('c', 0, 300), unit('lone', 720, 300)]);
+
+    expect(at.get('p')).toEqual({ x: 0, y: 300 + 192 + FLOW_GAP });
+  });
+
+  it('goes on under a held flow it clears by less than the gap between flows', () => {
+    const units = [unit('b', 400, 0), unit('p', 0, 250), unit('q', 400, 250), unit('d', 400, 600)];
+
+    const at = planFlowArrange(units, links('a>b', 'p>q', 'c>d'), [unit('a', 0, 0), unit('c', 0, 520)]);
+
+    expect(at.get('p')).toEqual({ x: 0, y: 520 + 192 + FLOW_GAP });
+  });
+
+  it('goes on under as many held flows as stand in the way', () => {
+    const units = [unit('b', 400, 0), unit('p', 0, 250), unit('q', 400, 250), unit('d', 400, 300), unit('f', 400, 600), unit('h', 400, 900)];
+
+    const at = planFlowArrange(units, links('a>b', 'p>q', 'c>d', 'e>f', 'g>h'), [unit('a', 0, 0), unit('c', 0, 300), unit('e', 0, 600), unit('g', 0, 900)]);
+
+    expect(at.get('p')).toEqual({ x: 0, y: 900 + 192 + FLOW_GAP });
+  });
+
+  it('lays a held flow around the topmost of the ones that stay in it', () => {
+    const at = planFlowArrange([unit('b', 400, 0)], links('a>b', 'c>b'), [unit('a', 0, 0), unit('c', 0, 1000)]);
+
+    // Level with the middle of the column a and c would make.
+    expect(at.get('b')).toEqual({ x: 288 + COLUMN_GAP, y: (192 + 48) / 2 });
+  });
+
   it('starts the next row of unconnected units under one that stays level with the row', () => {
     const units = [unit('u1', 0, 0), unit('u2', 720, 0), unit('u3', 1080, 0), unit('u4', 0, 900)];
 
@@ -517,7 +560,10 @@ describe('planFlowArrange — flows that are locked, wholly or in several places
     expect(rows(planFlowArrange([unit('b', 0, 0), ...loose], links('a>b'), [unit('a', 6000, 0)]))).toEqual([4, 2]);
     // A flow of six locked whole is a flow too: a row takes six.
     const six = Array.from({ length: 6 }, (_, index) => unit(`s${index}`, index * 360, 0));
-    expect(rows(planFlowArrange(loose, links('s0>s1', 's1>s2', 's2>s3', 's3>s4', 's4>s5'), six))).toEqual([6]);
+    const chain = links('s0>s1', 's1>s2', 's2>s3', 's3>s4', 's4>s5');
+    expect(rows(planFlowArrange(loose, chain, six))).toEqual([6]);
+    // So is one of six that moves, above a held one.
+    expect(rows(planFlowArrange([...six, unit('b', 400, 1000), ...loose], [...chain, ...links('a>b').map((one) => ({ ...one, id: 'held' }))], [unit('a', 0, 1000)]))).toEqual([6]);
   });
 
   it('counts a flow locked whole as a flow: others go under it, and unconnected units under them all', () => {
@@ -648,6 +694,16 @@ describe('planFlowArrange — room around a unit that stays', () => {
 });
 
 describe('planFlowArrange — rows of unconnected units', () => {
+  it('starts them on a whole pixel, so locking the tallest of a row moves no other', () => {
+    const loose = Array.from({ length: 6 }, (_, index) => unit(`u${index}`, index * 400, 2000, 288, index === 1 ? 504 : 192));
+    const units = [unit('a', 0, 0, 288, 166.375), unit('b', 400, 0, 288, 166.375), ...loose];
+    const first = placed(units, planFlowArrange(units, links('a>b'), []));
+
+    const again = planFlowArrange(first.filter((one) => one.id !== 'u1'), links('a>b'), first.filter((one) => one.id === 'u1'));
+
+    for (const [id, at] of again) expect(at, id).toMatchObject({ x: first.find((one) => one.id === id)!.x, y: first.find((one) => one.id === id)!.y });
+  });
+
   it('keeps the rows as they are when a node in the second one is locked, whatever the heights', () => {
     const units = Array.from({ length: 9 }, (_, index) => unit(`u${index}`, (index % 4) * 360, Math.floor(index / 4) * 400, 288, index === 5 ? 300 : 162.875));
     const now = placed(units, planFlowArrange(units, [], []));

@@ -119,18 +119,15 @@ function boundsOf(units: readonly ArrangeUnit[]): Bounds {
 }
 
 /**
- * Whether two flows stand closer than flows are laid apart.
- * @param a - One flow's box.
- * @param b - The other's.
+ * Whether two boxes cover each other, or leave less than this between them.
+ * @param a - One box.
+ * @param b - The other.
+ * @param across - The room to leave beside each other.
+ * @param down - The room to leave above each other.
  * @returns True when they do.
  */
-function crowds(a: Bounds, b: Bounds): boolean {
-  return (
-    a.left < b.right + FLOW_GAP_PX &&
-    b.left < a.right + FLOW_GAP_PX &&
-    a.top < b.bottom + FLOW_GAP_PX &&
-    b.top < a.bottom + FLOW_GAP_PX
-  );
+function within(a: Bounds, b: Bounds, across: number, down: number): boolean {
+  return a.left < b.right + across && b.left < a.right + across && a.top < b.bottom + down && b.top < a.bottom + down;
 }
 
 /**
@@ -141,12 +138,7 @@ function crowds(a: Bounds, b: Bounds): boolean {
  * @returns True when they do.
  */
 function tooClose(a: ArrangeUnit, b: ArrangeUnit): boolean {
-  return (
-    a.x < b.x + b.width + COUNTS_COLUMN_FLOW_REACH &&
-    b.x < a.x + a.width + COUNTS_COLUMN_FLOW_REACH &&
-    a.y < b.y + b.height + CLEAR_PX &&
-    b.y < a.y + a.height + CLEAR_PX
-  );
+  return within(boundsOf([a]), boundsOf([b]), COUNTS_COLUMN_FLOW_REACH, CLEAR_PX);
 }
 
 /**
@@ -394,7 +386,7 @@ function arrangeOnce(
       clear = moveClear(down, taken(), 'x');
       // Moving right off a lone unit can bring it up against a held flow it stood clear of.
       const spots = [boundsOf(down), boundsOf(clear)];
-      const hit = [...heldBoxes.values()].find((box) => spots.some((spot) => crowds(spot, box)));
+      const hit = [...heldBoxes.values()].find((box) => spots.some((spot) => within(spot, box, FLOW_GAP_PX, FLOW_GAP_PX)));
       if (hit === undefined) break;
       y = hit.bottom + FLOW_GAP_PX;
     }
