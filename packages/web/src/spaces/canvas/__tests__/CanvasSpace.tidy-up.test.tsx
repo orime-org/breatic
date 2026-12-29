@@ -341,6 +341,23 @@ describe('Tidy up on the whole canvas', () => {
     laid.mockRestore();
   });
 
+  it('leaves the frame of a Group that is not selected as it is, even with a member reaching past it', async () => {
+    seed('group', 0, 0, { type: 'group', data: { width: 300, height: 100 } });
+    seed('in', 24, 24, { parentId: 'group' });
+    seed('one', 2000, 0);
+    seed('two', 2600, 500);
+    mount();
+    select('one', 'two');
+    const group = (): unknown => readNodes(getDoc(NAME)).find((node) => node.id === 'group');
+    const before = group();
+
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
+
+    expect(places()['two'].y).toBe(places()['one'].y);
+    expect(group()).toEqual(before);
+  });
+
   describe('while the fonts of its words are on their way', () => {
     beforeEach(() => {
       seed('src', 0, 0);

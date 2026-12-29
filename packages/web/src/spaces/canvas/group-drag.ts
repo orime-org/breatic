@@ -106,6 +106,8 @@ export function rectOf(node: DragNode): Rect {
  *   position — which only lands right if that position was measured against the
  *   Group's document origin. A drag carries its members along instead, so those
  *   stay measured against the origin on screen.
+ * @param onlyMoved - Size only the Groups in this move and those with a member
+ *   in it: an arrange changes nothing outside what is selected (inner#1858).
  * @returns The reparents, positions, and Group expansions to apply.
  */
 export function planGroupDrag(
@@ -114,6 +116,7 @@ export function planGroupDrag(
   heldByRemote: ReadonlySet<string> = new Set(),
   settled: ReadonlyArray<DragNode> = allNodes,
   resizedByRemote: ReadonlySet<string> = new Set(),
+  onlyMoved = false,
 ): GroupDragOps {
   const groups = allNodes.filter((node) => node.type === 'group');
   const groupById = new Map(groups.map((group) => [group.id, group]));
@@ -229,6 +232,7 @@ export function planGroupDrag(
       (node) => canJoinGroup(node.type) && newParentOf(node) === group.id,
     );
     if (members.length === 0) continue;
+    if (onlyMoved && !draggedIds.has(group.id) && !members.some((node) => draggedIds.has(node.id))) continue;
     const groupRect = rectOf(group);
     // A member somebody else is dragging is about to land somewhere this end
     // cannot know, and `expandGroupToWrap` only ever grows — a Group sized to

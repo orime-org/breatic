@@ -3726,7 +3726,7 @@ function CanvasSpaceInner({
     }
     if (moved.size === 0) return;
     const frame = arrangeFrame(nodes, moved);
-    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote()));
+    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, nodes, buffer.resizedByRemote(), true));
   }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
 
   const onArrange = React.useCallback(
