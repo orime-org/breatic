@@ -24,6 +24,7 @@ import * as React from 'react';
 
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
+import { LockNote } from '@web/spaces/canvas/generate/ParamOptionGroup';
 
 interface ParamToggleRowProps {
   /** The switch's element id, and its test id. */
@@ -46,6 +47,8 @@ interface ParamToggleRowProps {
    * throwing it.
    */
   onLocked?: () => void;
+  /** Which rule holds the switch, said where its state word stands; the switch itself shows the state (inner#2496). */
+  note?: string;
 }
 
 /**
@@ -58,6 +61,7 @@ interface ParamToggleRowProps {
  * @param root0.disabled - Whether the switch takes no press now.
  * @param root0.className - Row spacing from the parent.
  * @param root0.onLocked - Says why the switch is held, while a rule holds it.
+ * @param root0.note - Which rule holds the switch, said where its state word stands.
  * @param root0.hint - A line under the row: what turning the switch on does, or what its present setting suits.
  * @returns The switch row.
  */
@@ -69,6 +73,7 @@ export function ParamToggleRow({
   disabled,
   className,
   onLocked,
+  note,
   hint,
 }: ParamToggleRowProps): React.JSX.Element {
   const t = useTranslation();
@@ -77,12 +82,16 @@ export function ParamToggleRow({
     <div className={className}>
       <div className='flex items-center justify-between gap-3'>
         <span id={nameId} className='text-xs font-medium text-muted-foreground'>{label}</span>
-        <span className='flex items-center gap-2'>
-          <span aria-hidden='true' className='text-xs text-muted-foreground'>
-            {checked
-              ? t('canvas.generatePanel.switchOn')
-              : t('canvas.generatePanel.switchOff')}
-          </span>
+        <span className='flex min-w-0 items-center gap-2'>
+          {note === undefined ? (
+            <span aria-hidden='true' className='text-xs text-muted-foreground'>
+              {checked
+                ? t('canvas.generatePanel.switchOn')
+                : t('canvas.generatePanel.switchOff')}
+            </span>
+          ) : (
+            <LockNote testId={`${id}-note`} note={note} />
+          )}
           <Switch
             id={id}
             aria-labelledby={nameId}

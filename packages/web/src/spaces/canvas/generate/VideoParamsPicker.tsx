@@ -190,18 +190,24 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
 const isDraftControl = (control: ModelControl): boolean => control.name === DRAFT;
 
 /**
- * Whether a control is any but the draft switch.
+ * Whether a control is the dynamic range, drawn under the resolution it decides (inner#2496).
  * @param control - The control.
- * @returns True for every other control.
+ * @returns True for the dynamic range.
  */
-const isNotDraftControl = (control: ModelControl): boolean => control.name !== DRAFT;
+const isRangeControl = (control: ModelControl): boolean => control.name === 'dynamic_range';
+
+/**
+ * Whether a control is drawn after the ones every video model shares.
+ * @param control - The control.
+ * @returns True for every control but the draft switch and the dynamic range.
+ */
+const isLastControl = (control: ModelControl): boolean => !isDraftControl(control) && !isRangeControl(control);
 
 /**
  * The video panel's parameter picker: a pill that states, in the popover's
- * order, the current ratio, resolution and duration, the Shots choice unless
- * it is Single shot, the sound switch while it is on, and the model's own
- * controls; it opens a popover with the first three as identically-shaped
- * option rows, then the Shots row, with Multi-shot's hint while it is held, where the model
+ * order, the current ratio, resolution, dynamic range and duration, the Shots
+ * choice unless it is Single shot, the sound switch while it is on, and the
+ * model's own controls; it opens a popover with the first four as option rows, then the Shots row, with Multi-shot's hint while it is held, where the model
  * takes shots in the mode, followed by the sound switch and the controls only
  * this model has.
  *
@@ -287,18 +293,27 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       ? t('canvas.generatePanel.durationSeconds', { n: value.duration })
       : undefined;
   const resolutionLabel = resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined;
+  /**
+   * What the pill says of some of the model's own controls.
+   * @param include - Which controls.
+   * @returns One part per control with something to show.
+   */
+  const ownSummary = (include: (control: ModelControl) => boolean): string[] =>
+    ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`), include);
   // A draft leads the pill, since the popover draws it first; the rest still shows what its final keeps (inner#2410).
   const label = valuesLine([
     params[DRAFT] === true ? t(`canvas.generatePanel.param.${DRAFT}`) : undefined,
     ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
     resolutionLabel,
+    ...ownSummary(isRangeControl),
     durations.length > 0 ? durationLabel : undefined,
     shots === 'multi' ? shotsMulti : undefined,
     audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
-    ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`), isNotDraftControl),
+    ...ownSummary(isLastControl),
   ]) || t('canvas.generatePanel.videoParams');
+  const rangeShown = modelControls(model, mode).some(isRangeControl);
   const sharedShown =
-    ratios.length + resolutions.length + durations.length > 0 || shotsShown || audioSupported;
+    ratios.length + resolutions.length + durations.length > 0 || rangeShown || shotsShown || audioSupported;
 
   const onSelectRatio = React.useCallback(
     (v: string | number) => onChange({ aspect_ratio: String(v) }),
@@ -376,7 +391,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           note={locked?.aspect_ratio}
           testIdPrefix='generate-video-ratio-option'
           className={
-            resolutions.length > 0 || durations.length > 0 || shotsShown || audioSupported
+            resolutions.length > 0 || rangeShown || durations.length > 0 || shotsShown || audioSupported
               ? 'mb-3'
               : undefined
           }
@@ -389,6 +404,16 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           onLocked={lockNotice(locked?.resolution)}
           note={locked?.resolution}
           testIdPrefix='generate-video-resolution-option'
+          className={rangeShown || durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
+        />
+        <ModelParamControls
+          model={model}
+          mode={mode}
+          value={params}
+          onChange={onChange}
+          locked={locked}
+          lockNotes
+          include={isRangeControl}
           className={durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
         />
         {slider === null ? (
@@ -445,7 +470,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           onChange={onChange}
           locked={locked}
           lockNotes
-          include={isNotDraftControl}
+          include={isLastControl}
           className={sharedShown ? 'mt-3 border-t border-border pt-3' : undefined}
         />
       </PopoverContent>

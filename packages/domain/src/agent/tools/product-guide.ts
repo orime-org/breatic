@@ -1579,8 +1579,8 @@ export function renderProductGuide(): string {
       "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
       "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
       `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
-      `${quoted(t("canvas.generatePanel.param.dynamic_range"))} holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
-      "so Prime is on as well; clicking a held setting says which one holds it. Some " +
+      `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
+      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +

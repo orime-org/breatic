@@ -90,6 +90,22 @@ export const PARAM_OPTION_CLASS =
   'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent';
 
 /**
+ * Which rule holds a setting, beside its name: a lock and the rule's words, in every params popover.
+ * @param root0 - Component props.
+ * @param root0.testId - The note's test id.
+ * @param root0.note - The rule's words.
+ * @returns The note.
+ */
+export function LockNote({ testId, note }: { testId: string; note: string }): React.JSX.Element {
+  return (
+    <span data-testid={testId} className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+      <Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
+      <span className='truncate'>{note}</span>{/* direction:allow -- the interface's own words */}
+    </span>
+  );
+}
+
+/**
  * One parameter rendered as a labelled row of options — the single shape all
  * option-style params use (user 2026-08-08: ratio, resolution and duration are
  * one form, not three).
@@ -139,10 +155,7 @@ export function ParamOptionGroup({
       ) : (
         <div className='mb-1.5 flex items-center justify-between gap-2'>
           <p className='text-xs font-medium text-muted-foreground'>{label}</p>
-          <span data-testid={`${testIdPrefix}-note`} className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
-            <Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
-            <span className='truncate'>{note}</span>{/* direction:allow -- the interface's own words */}
-          </span>
+          <LockNote testId={`${testIdPrefix}-note`} note={note} />
         </div>
       )}
       {/*

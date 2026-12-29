@@ -76,7 +76,7 @@ describe("video tool limits in the guide", () => {
     ]);
     const guide = renderProductGuide();
     expect(guide).toContain("picking 4K turns Prime on and holds it there");
-    expect(guide).toMatch(/picking HDR under [^,]+ holds the resolution at 4K \([^)]+\), so Prime is on as well/);
+    expect(guide).toMatch(/picking HDR under [^,]+, right under the resolution, holds the resolution at 4K \([^)]+\), so Prime is on as well/);
   });
 
   it("states the erase range from the eraser's provider rejects", () => {

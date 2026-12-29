@@ -77,7 +77,7 @@ interface ModelParamControlsProps {
    * control spans every column.
    */
   inline?: boolean;
-  /** Whether a held choice says which rule holds it beside its name, as the video panel does (inner#2410). */
+  /** Whether a held choice or switch says which rule holds it beside its name, as the video panel does (inner#2410). */
   lockNotes?: boolean;
 }
 
@@ -107,7 +107,7 @@ function asTimes(value: number): string {
  * @param root0.autoNote - Said after an Auto value's name.
  * @param root0.evenOptions - Whether option groups share their width evenly.
  * @param root0.inline - Whether choices and whole numbers sit on one row with their names.
- * @param root0.lockNotes - Whether a held choice says which rule holds it beside its name.
+ * @param root0.lockNotes - Whether a held choice or switch says which rule holds it beside its name.
  * @param root0.locked - Params a rule holds, with what a press says.
  * @param root0.errors - The rule each param's value breaks.
  * @returns The controls, or null when the model has none of its own.
@@ -213,7 +213,7 @@ interface ModelControlRowProps {
   error: string | undefined;
   /** Whether a choice or whole number sits on one row with its name. */
   inline: boolean;
-  /** Said beside a held choice's name; undefined to say nothing there. */
+  /** Said beside a held choice's or switch's name; undefined to say nothing there. */
   lockedNote?: string;
 }
 
@@ -242,7 +242,7 @@ export function lockNotice(reason: string | undefined): (() => void) | undefined
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
- * @param root0.lockedNote - Said beside a held choice's name.
+ * @param root0.lockedNote - Said beside a held choice's or switch's name.
  * @returns The row.
  */
 function ModelControlRow({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
@@ -317,7 +317,7 @@ function DraftToggleRow({ label, shown, onChange }: Pick<ModelControlRowProps, '
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
- * @param root0.lockedNote - Said beside a held choice's name.
+ * @param root0.lockedNote - Said beside a held choice's or switch's name.
  * @returns The control.
  */
 function ModelControlBody({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
@@ -334,6 +334,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           checked={shown === true}
           onCheckedChange={(next) => onChange({ [control.name]: next })}
           onLocked={lockNotice(lockedReason)}
+          note={lockedNote}
           hint={control.hint}
         />
       );
