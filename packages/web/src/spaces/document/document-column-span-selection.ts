@@ -111,17 +111,18 @@ function piecesOf(doc: PMNode, from: number, to: number): Piece[] {
 /**
  * Where the caret goes once whole columns were taken away and nothing put in:
  * ahead of what is left of the line the selection ended in, else to the end of
- * the column before, else to the start of the one behind, as where an empty
- * column goes (`document-column-keys.ts`). Code takes no such caret: what is
- * typed next would become part of it.
+ * the column before the one it started in, else to the start of the one behind,
+ * as where an empty column goes (`document-column-keys.ts`). Code takes no such
+ * caret: what is typed next would become part of it.
  * @param $rest - Where the selection ended, once it is gone.
+ * @param $gone - Where the column it started in stood, once it is gone.
  * @returns The caret, or null where no words are beside it.
  */
-function caretBeside($rest: ResolvedPos): number | null {
+function caretBeside($rest: ResolvedPos, $gone: ResolvedPos): number | null {
   if ($rest.parent.isTextblock) return $rest.pos;
-  if ($rest.parent.type.name !== DOC_COLUMN_LIST) return null;
-  return [-1, 1].map((step) => Selection.findFrom($rest, step)).find((found) =>
-    found instanceof TextSelection && !found.$head.parent.type.spec.code && found.$head.sharedDepth($rest.pos) >= $rest.depth)?.head ?? null;
+  if ($gone.parent.type.name !== DOC_COLUMN_LIST) return null;
+  return [-1, 1].map((step) => Selection.findFrom($gone, step)).find((found) =>
+    found instanceof TextSelection && !found.$head.parent.type.spec.code && found.$head.sharedDepth($gone.pos) >= $gone.depth)?.head ?? null;
 }
 
 /**
@@ -141,7 +142,7 @@ function replaceAcross(selection: Selection, tr: Transaction, put: ((at: number)
   if (start !== undefined && startGoes && put === null) {
     const rest = tr.mapping.slice(first).map(selection.to, 1);
     const gone = new Transform(tr.doc).delete(start.from, start.to);
-    const caret = caretBeside(gone.doc.resolve(gone.mapping.map(rest, 1)));
+    const caret = caretBeside(gone.doc.resolve(gone.mapping.map(rest, 1)), gone.doc.resolve(start.from));
     if (caret === null) {
       // With no words beside it a column with an empty line takes its place,
       // as a line does a table's; in one step, which a full Space takes as a

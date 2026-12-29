@@ -397,11 +397,13 @@ export const documentEnterExtension = createExtension(() => {
         // The library puts the break at the selection's head and leaves what
         // is selected. Were that taken away first, it would find an empty list
         // item or indented line, which it turns into a plain one. Over code it
-        // opens a line under it.
-        if (selection instanceof TextSelection && !selection.empty && !selection.$from.parent.type.spec.code) {
+        // opens a line under it, but for code in a table that goes whole.
+        if (selection instanceof TextSelection && !selection.empty && (!selection.$from.parent.type.spec.code || (heldTables(selection)?.from ?? null) !== null)) {
           editor.transact((tr) => {
             tr.deleteSelection();
-            if (tr.selection instanceof TextSelection) tr.replaceSelectionWith(tr.doc.type.schema.nodes['hardBreak']!.create()).scrollIntoView();
+            // A selection that ended in code leaves the caret in what is left of it.
+            if (tr.selection.$from.parent.type.spec.code) tr.insertText('\n').scrollIntoView();
+            else if (tr.selection instanceof TextSelection) tr.replaceSelectionWith(tr.doc.type.schema.nodes['hardBreak']!.create()).scrollIntoView();
           });
           return true;
         }

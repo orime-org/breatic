@@ -423,6 +423,8 @@ describe('Enter on a selection that spans blocks', () => {
   const three = columnsBlock(['Aaa'], ['Bbb'], ['Ccc']);
   const code = { type: 'codeBlock', content: 'let a = 1\nlet b = 2' };
   const divider = { type: 'divider' };
+  const pair = columnsBlock(['Aaa'], ['Bbb']);
+  const cells = (...row: unknown[]): Record<string, unknown> => tableBlock({ rows: [{ cells: row }] } as never);
 
   /** Every line as it reads, a line break in it as `/`, once a key was pressed over a selection and N typed. */
   const typedAfter = (blocks: Record<string, unknown>[], first: [string, number], last: [string, number], back: boolean, press: (editor: ReturnType<typeof buildDocumentEditor>) => void): string[] => {
@@ -463,6 +465,16 @@ describe('Enter on a selection that spans blocks', () => {
     ['part of a paragraph and of code', [p('hello'), code, p('z')], ['hello', 2], ['let a', 9], ['he', 'N\nlet b = 2', 'z'], ['he/N\nlet b = 2', 'z'], ['heN\nlet b = 2', 'z']],
     ['part of two paragraphs', [p('hello'), p('world')], ['hello', 2], ['world', 2], ['he', 'Nrld'], ['he/Nrld'], ['heNrld']],
     ['words of one paragraph', [p('hello world')], ['hello', 2], ['hello', 7], ['he', 'Norld'], ['he/Norld'], ['heNorld']],
+    ['a whole paragraph and part of code', [p('hello'), code, p('z')], ['hello', 0], ['let a', 5], ['', 'N = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a whole column and part of code', [pair, code, p('z')], ['Bbb', 0], ['let a', 5], ['Aaa', '\nN = 1\nlet b = 2', 'z'], ['Aaa', '\nN = 1\nlet b = 2', 'z'], ['Aaa', 'N = 1\nlet b = 2', 'z']],
+    ['all columns and part of code', [pair, code, p('z')], ['Aaa', 0], ['let a', 5], ['\nN = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a table and part of code', [cells('Tttt', 'Uuuu'), code, p('z')], ['Tttt', 0], ['let a', 5], ['\nN = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a table that begins with code and part of a line', [cells({ blocks: [code] }, 'Uuuu'), p('hello'), p('z')], ['let a', 1], ['hello', 2], ['', 'Nllo', 'z'], ['/Nllo', 'z'], ['Nllo', 'z']],
+    ['a whole column and the line below', [pair, p('zed'), p('z')], ['Bbb', 0], ['zed', 3], ['Aaa', 'N', 'z'], ['Aaa/N', 'z'], ['AaaN', 'z']],
+    ['a whole column and a line of the next', [columnsBlock(['Aaa'], ['Bbb', 'qq']), p('z')], ['Aaa', 0], ['Bbb', 3], ['', 'Nqq', 'z'], ['/Nqq', 'z'], ['Nqq', 'z']],
+    ['a whole column and the table below', [pair, cells('Tttt', 'Uuuu'), p('z')], ['Bbb', 0], ['Uuuu', 4], ['Aaa', 'N', 'z'], ['Aaa/N', 'z'], ['AaaN', 'z']],
+    ['a whole column and the columns below', [pair, columnsBlock(['Ccc'], ['Ddd']), p('z')], ['Bbb', 0], ['Ddd', 3], ['Aaa', 'N', 'z'], ['Aaa/N', 'z'], ['AaaN', 'z']],
+    ['all columns and the line below', [pair, p('zed'), p('z')], ['Aaa', 0], ['zed', 3], ['', 'N', 'z'], ['/N', 'z'], ['N', 'z']],
   ])('puts the caret where typing over %s would, for Enter, Shift+Enter and Backspace', (_what, blocks, first, last, enter, shiftEnter, backspace) => {
     for (const back of [false, true]) {
       expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor); })).toEqual(enter);
