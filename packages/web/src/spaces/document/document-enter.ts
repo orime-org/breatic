@@ -387,7 +387,9 @@ export const documentEnterExtension = createExtension(() => {
         if (selection instanceof NodeSelection && !selection.node.isInline) {
           return handleWholeBlockEnter(editor);
         }
-        return handleQuotedEnter(editor) || (tookRange && splitAfterRange(editor));
+        // The range's own split first: it carries the whole line, its quote
+        // included, where the quote's Enter opens a plain quoted line.
+        return (tookRange && splitAfterRange(editor)) || handleQuotedEnter(editor);
       },
       // A line break belongs inside a line. A whole selected block has none to
       // break, and neither has the end of a selection reaching past the first or

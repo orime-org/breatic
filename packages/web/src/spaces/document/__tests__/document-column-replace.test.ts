@@ -238,3 +238,24 @@ describe('something put in place of a selection from the start of the body', () 
     }
   });
 });
+
+describe('Enter over the words of a quoted line and of what is in the next column', () => {
+  it.each([
+    ['a heading', { type: 'heading', props: { level: 2, quoted: true }, content: 'aaaa' }],
+    ['a coloured, centred line', { type: 'paragraph', props: { quoted: true, backgroundColor: 'red', textAlignment: 'center' }, content: 'aaaa' }],
+  ])('opens another of %s, as in the body', async (_what, line) => {
+    for (const blocks of [[columnsBlock({ blocks: [para('bbbb'), line] }, ['eeee', 'ffff'])], [para('bbbb'), line, para('eeee'), para('ffff')]]) {
+      const { editor } = open(blocks);
+      await settled();
+      const view = editor.prosemirrorView!;
+      view.dispatch(view.state.tr.setSelection(between('aaaa', 0, 'eeee', 4)(editor)));
+      view.focus();
+      press(editor, { key: 'Enter' });
+      const empty: unknown[] = [];
+      view.state.doc.descendants((node) => { if (node.isTextblock && node.content.size === 0) empty.push({ type: node.type.name, ...node.attrs }); });
+      expect(empty).toHaveLength(2);
+      expect(empty[1]).toEqual(empty[0]);
+      expect(empty[0]).toMatchObject({ type: line.type, ...line.props });
+    }
+  });
+});
