@@ -6,12 +6,12 @@
 import * as React from 'react';
 import { USAGE_RANGES, type UsageBar, type UsageMember, type UsageRange } from '@breatic/shared';
 
-import { Badge } from '@web/components/ui/badge';
 import { Progress } from '@web/components/ui/progress';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { NoteBadge } from '@web/ui/NoteBadge';
 import { PersonName } from '@web/ui/PersonName';
 
 // Recharts is only downloaded once a usage view opens.
@@ -89,7 +89,7 @@ export const UsageMembers = React.memo(function UsageMembers({ members, consumed
           <tr key={member.userId} className='border-t border-border'>
             <td className='py-2.5 pe-3'>
               <PersonName name={member.name} avatarUrl={member.avatarUrl}>
-                {member.former ? <Badge variant='secondary' className='shrink-0 px-1.5 py-0 text-2xs leading-5 font-normal text-muted-foreground'>{t('usage.former')}</Badge> : null}
+                {member.former ? <NoteBadge>{t('usage.former')}</NoteBadge> : null}
               </PersonName>
             </td>
             <td><Progress value={total === 0 ? 0 : (Number(member.consumed) / total) * 100} indicatorClassName='bg-muted-foreground' /></td>

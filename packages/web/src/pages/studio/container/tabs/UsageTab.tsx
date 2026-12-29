@@ -17,9 +17,9 @@ import { formatBytes } from '@web/lib/format-bytes';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
 import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
-import { ArchivedBadge } from '@web/pages/studio/shared/badges';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
 import { LoadFailed } from '@web/ui/LoadFailed';
+import { NoteBadge } from '@web/ui/NoteBadge';
 import { CutName } from '@web/ui/PersonName';
 
 /**
@@ -87,13 +87,16 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
 const Storage = React.memo(function Storage({ storage }: { storage: StudioStorageView }): React.JSX.Element {
   const t = useTranslation();
   const { studioBytes, accountBytes, limitBytes } = storage;
+  const over = limitBytes !== null && accountBytes >= limitBytes;
+  // The bar is the limit; past it, all the account stores, so who fills it still shows.
+  const whole = Math.max(limitBytes ?? 0, accountBytes);
   /**
-   * A part of the limit as a bar's width.
+   * A part of the bar as a width.
    * @param bytes - The part.
    * @returns The style.
    */
-  const share = (bytes: number): React.CSSProperties => ({ width: `${limitBytes === null || limitBytes === 0 ? 0 : Math.min(100, (bytes / limitBytes) * 100)}%` });
-  const over = limitBytes !== null && accountBytes >= limitBytes;
+  const share = (bytes: number): React.CSSProperties => ({ width: `${whole === 0 ? 0 : (bytes / whole) * 100}%` });
+  const [mine, others] = over ? ['bg-status-error', 'bg-status-error/40'] : ['bg-muted-foreground', 'bg-muted-foreground/40'];
   return (
     <>
       <div className='flex items-baseline gap-2'>
@@ -111,12 +114,12 @@ const Storage = React.memo(function Storage({ storage }: { storage: StudioStorag
       {limitBytes === null ? null : (
         <>
           <div className='mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-muted' data-testid='usage-storage-bar'>
-            <div className={over ? 'bg-status-error' : 'bg-muted-foreground'} style={share(studioBytes)} />
-            <div className={over ? 'bg-status-error' : 'bg-muted-foreground/40'} style={share(accountBytes - studioBytes)} />
+            <div className={mine} style={share(studioBytes)} />
+            <div className={others} style={share(accountBytes - studioBytes)} />
           </div>
           <div className='mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
-            <span className='flex items-center gap-1.5'><i className='size-2 rounded-full bg-muted-foreground' />{t('usage.thisStudio')}</span>
-            <span className='flex items-center gap-1.5'><i className='size-2 rounded-full bg-muted-foreground/40' />{t('usage.otherStudios')}</span>
+            <span className='flex items-center gap-1.5'><i className={cn('size-2 rounded-full', mine)} />{t('usage.thisStudio')}</span>
+            <span className='flex items-center gap-1.5'><i className={cn('size-2 rounded-full', others)} />{t('usage.otherStudios')}</span>
           </div>
         </>
       )}
@@ -167,7 +170,7 @@ const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unass
                 <Button
                   variant={null}
                   size={null}
-                  className={cn('inline-flex items-center gap-1 font-medium hover-enabled:text-foreground', sort.by === by && 'text-foreground')}
+                  className={cn('gap-1 align-top text-xs hover-enabled:text-foreground', sort.by === by && 'text-foreground')}
                   onClick={() => setSort({ by, descending: sort.by === by ? !sort.descending : true })}
                 >
                   {sort.by === by ? <Arrow className='h-3 w-3' /> : null}
@@ -183,7 +186,7 @@ const ProjectsCard = React.memo(function ProjectsCard({ storage, projects, unass
               <td className='py-2.5 pe-3'>
                 <span className='flex min-w-0 items-center gap-2'>
                   <Link to={`/project/${project.slug}-${project.id}`} className='flex min-w-0 hover:underline'><CutName name={project.name} /></Link>
-                  {project.archived ? <span className='shrink-0'><ArchivedBadge /></span> : null}
+                  {project.archived ? <NoteBadge>{t('studio.container.card.archivedBadge')}</NoteBadge> : null}
                 </span>
               </td>
               <td className='text-end tabular-nums'>{storage === undefined ? '—' : formatBytes(project.bytes)}</td>

@@ -120,7 +120,23 @@ describe('storage (U1)', () => {
     show();
     expect(await screen.findByText('100 GiB / 100 GiB')).toHaveClass('text-status-error');
     const card = screen.getByTestId('usage-storage');
-    for (const part of within(card).getByTestId('usage-storage-bar').children) expect(part).toHaveClass('bg-status-error');
+    const [mine, others] = within(card).getByTestId('usage-storage-bar').children;
+    expect(mine).toHaveClass('bg-status-error');
+    expect(others).toHaveClass('bg-status-error/40');
+  });
+
+  it.each([
+    { of: 'mostly by this Studio', studioBytes: 150 * GIB, widths: ['width: 75%;', 'width: 25%;'] },
+    { of: 'only by the others', studioBytes: 0, widths: ['width: 0%;', 'width: 100%;'] },
+  ])('shows who fills an account past its limit: $of', async ({ studioBytes, widths }) => {
+    fetchStorage.mockResolvedValue(storage({ studioBytes, accountBytes: 200 * GIB }));
+    show();
+    const card = await screen.findByTestId('usage-storage');
+    const parts = [...(await within(card).findByTestId('usage-storage-bar')).children];
+    expect(parts.map((part) => part.getAttribute('style'))).toEqual(widths);
+    for (const [at, name] of ['这个工作室', '你管理的其他工作室'].entries()) {
+      expect(within(card).getByText(name).querySelector('i')).toHaveClass(...(parts[at]?.classList ?? []));
+    }
   });
 });
 
@@ -159,6 +175,11 @@ describe('by Project (U3, U4)', () => {
     expect(teaser.closest('tr')).toHaveTextContent('9 GiB');
     expect(teaser.closest('tr')).toHaveTextContent('100.00');
     expect(within(table).getByRole('link', { name: 'Spring' }).closest('tr')).not.toHaveTextContent('已归档');
+  });
+
+  it('marks an archived Project and someone who left the same way', async () => {
+    show();
+    expect((await screen.findByText('已归档')).className).toBe(screen.getByText('已退出').className);
   });
 
   it('sorts by either column, both ways', async () => {
