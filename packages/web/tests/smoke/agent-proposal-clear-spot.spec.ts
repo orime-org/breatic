@@ -8,9 +8,8 @@
  * The chat answer is served here, so no model is involved: what is under test
  * is the canvas side -- where the nodes land, and where the view ends up.
  * The node in the way is a text of wide letters placed just above the centre:
- * the height its words are estimated at stops short of the spot the proposal
- * is aimed at, and only the height it is drawn at, which the canvas measures,
- * reaches it.
+ * its words draw it far taller than an empty node, and only that height reaches
+ * the spot the proposal is aimed at.
  */
 
 import { expect, type Locator, type Page } from 'playwright/test';
@@ -36,9 +35,8 @@ const WIDE_WORDS = 'WWWW '.repeat(60);
 const OVERLAP = 40;
 
 /**
- * How far off the pane's middle a framed centre may land, in flow units: the
- * camera frames the rect the layout planned, and a node draws a pixel of
- * border past it on each side.
+ * How far off the pane's middle a framed centre may land, in flow units: room
+ * for rounding.
  */
 const CENTRE_TOLERANCE = 1.5;
 

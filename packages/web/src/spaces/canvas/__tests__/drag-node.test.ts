@@ -112,7 +112,7 @@ describe('toPlacedDragNode', () => {
     // The size decides where the centre is and the centre decides which Group
     // a node belongs to, so a number of this module's own would answer that
     // question differently from the paths running in the same frame. It did:
-    // extracting this module wrote 200 where the canvas reads 192.
+    // extracting this module wrote a number of its own.
     const unmeasured: Node = { id: 'u', type: 'image', position: { x: 0, y: 0 }, data: {} };
     expect(toPlacedDragNode(unmeasured, new Map()).size).toEqual({
       width: EMPTY_NODE_SIZE.width,

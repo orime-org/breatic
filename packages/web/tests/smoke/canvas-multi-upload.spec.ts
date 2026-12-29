@@ -294,7 +294,7 @@ test('the members keep the grid, and the Group takes them along', async ({
       .map((n) => n.position)
       .sort((a, b) => a.y - b.y || a.x - b.x);
 
-  // 288x192 nodes stepped by 346 and 216, four across, inside 24 of padding.
+  // 288x194 nodes stepped by 346 and 218, four across, inside 24 of padding.
   // The 346 is the node plus the task-count column beside it plus a gap.
   // Creating the Group rewrites every member's position, so this is where a
   // second answer to "where is node i" would show up as a jump.
@@ -303,7 +303,7 @@ test('the members keep the grid, and the Group takes them along', async ({
     { x: 370, y: 24 },
     { x: 716, y: 24 },
     { x: 1062, y: 24 },
-    { x: 24, y: 240 },
+    { x: 24, y: 242 },
   ]);
 
   const frame = await page
@@ -335,7 +335,7 @@ test('the members keep the grid, and the Group takes them along', async ({
     { x: 370, y: 24 },
     { x: 716, y: 24 },
     { x: 1062, y: 24 },
-    { x: 24, y: 240 },
+    { x: 24, y: 242 },
   ]);
 });
 
