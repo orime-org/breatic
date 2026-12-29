@@ -72,10 +72,10 @@ const NOTHING: Partial<StudioCreditUsageView> = { consumed: amount(0), bars: [],
 
 /**
  * Show the page.
+ * @param client - The app's query cache; a fresh one when omitted.
  * @returns The render result.
  */
-function show(): ReturnType<typeof render> {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): ReturnType<typeof render> {
   return render(<QueryClientProvider client={client}><TooltipProvider><MemoryRouter><UsageTab slug='acme' /></MemoryRouter></TooltipProvider></QueryClientProvider>);
 }
 
@@ -249,6 +249,35 @@ describe('nothing used, nothing read (U10)', () => {
     await screen.findByText('这段时间没有消耗积分。');
     await screen.findByRole('alert');
     expect(screen.queryByText('这个工作室还没有用量。')).toBeNull();
+  });
+
+  it.each([
+    { studio: 'with Projects', bytes: {}, consumed: {} },
+    { studio: 'without any', bytes: { projects: [], unassignedBytes: 0 }, consumed: NOTHING },
+  ])('claims no old storage when a Studio $studio is opened again and its storage cannot be read', async ({ bytes, consumed }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    fetchStorage.mockResolvedValueOnce(storage(bytes)).mockRejectedValue(new Error('down'));
+    fetchCredits.mockResolvedValue(used(consumed));
+    const { unmount } = show(client);
+    await screen.findByText('20 GiB');
+    unmount();
+    show(client);
+    await screen.findByRole('alert');
+    const rows = [...screen.getByTestId('usage-projects').querySelectorAll('tbody tr')];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.querySelectorAll('td')[1]).toHaveTextContent(/^—$/);
+    expect(screen.queryByText('这个工作室还没有用量。')).toBeNull();
+  });
+
+  it('keeps the project table while another range is read and the storage could not be', async () => {
+    fetchStorage.mockRejectedValue(new Error('down'));
+    fetchCredits.mockResolvedValueOnce(used(NOTHING)).mockReturnValueOnce(new Promise(() => {}));
+    show();
+    await screen.findByRole('alert');
+    expect(await screen.findByTestId('usage-projects')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+    expect(fetchCredits).toHaveBeenLastCalledWith('acme', 'all');
+    expect(screen.getByTestId('usage-projects')).toBeInTheDocument();
   });
 
   it('reads the credits alone for another range: the storage stays as it was read', async () => {

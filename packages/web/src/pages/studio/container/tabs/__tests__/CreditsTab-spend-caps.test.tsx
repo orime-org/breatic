@@ -90,10 +90,10 @@ const LIMITS = {
 /**
  * Render the tab with its providers.
  * @param ui - The tab.
+ * @param client - The app's query cache; a fresh one when omitted.
  * @returns The render result.
  */
-function renderTab(ui: ReactElement): ReturnType<typeof render> {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderTab(ui: ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): ReturnType<typeof render> {
   return render(<QueryClientProvider client={client}><TooltipProvider><MemoryRouter>{ui}</MemoryRouter></TooltipProvider></QueryClientProvider>);
 }
 
@@ -225,6 +225,41 @@ describe('the spend caps section when it cannot be read', () => {
     expect(await screen.findByTestId('studio-spend-caps-loading')).toBeInTheDocument();
     act(() => answer(LIMITS));
     expect(await screen.findByText('工作室总额')).toBeInTheDocument();
+  });
+
+  it('says so when the limits just saved cannot be read back, and shows them on Try again', async () => {
+    spendLimits.mockResolvedValueOnce(LIMITS).mockRejectedValueOnce(new ApiException({ status: 502, message: 'down' }));
+    put.mockResolvedValue({});
+    renderTab(<CreditsTab slug='acme' scroller={null} />);
+    await userEvent.click(within(await screen.findByTestId('studio-spend-caps')).getByRole('button', { name: '修改' }));
+    const box = within(screen.getByRole('dialog')).getAllByRole('textbox')[0]!;
+    await userEvent.clear(box);
+    await userEvent.type(box, '5000');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '保存' }));
+    const failed = await screen.findByTestId('studio-spend-caps-error');
+    expect(screen.queryByTestId('studio-spend-caps')).toBeNull();
+    const again = Promise.withResolvers<typeof LIMITS>();
+    spendLimits.mockReturnValueOnce(again.promise);
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    // While it is read again the failure is gone, as with the balance above it.
+    expect(screen.queryByTestId('studio-spend-caps-error')).toBeNull();
+    again.resolve({ ...LIMITS, studioMonthly: '5000.000000' });
+    expect(await screen.findByText('840 / 5,000 积分')).toBeInTheDocument();
+  });
+
+  it('keeps the dialog the admin is typing in when a re-read fails under it', async () => {
+    spendLimits.mockResolvedValueOnce(LIMITS).mockRejectedValue(new ApiException({ status: 502, message: 'down' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderTab(<CreditsTab slug='acme' scroller={null} />, client);
+    await userEvent.click(within(await screen.findByTestId('studio-spend-caps')).getByRole('button', { name: '修改' }));
+    await act(async () => {
+      await client.invalidateQueries();
+      // The page hears of the answer one task later.
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    });
+    expect(spendLimits).toHaveBeenCalledTimes(2);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }));
+    expect(await screen.findByTestId('studio-spend-caps-error')).toBeInTheDocument();
   });
 
   it('is read again each time the tab opens, however short a while ago it was', async () => {

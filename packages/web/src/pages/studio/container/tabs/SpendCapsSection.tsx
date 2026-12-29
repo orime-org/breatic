@@ -152,7 +152,9 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
     void refetch();
   }, [refetch]);
 
-  if (view === undefined) {
+  // A re-read that failed is one too, once no dialog is open: what an admin is typing is not taken away.
+  const failed = query.isError && !query.isFetching && editing === null;
+  if (view === undefined || failed) {
     // A personal Studio or a deployment that charges no credits (404), or a user who is not its admin (403), has no such section; any other failure says so.
     const absent = query.error instanceof ApiException && (query.error.status === 403 || query.error.status === 404);
     if (absent) return null;

@@ -66,9 +66,17 @@ export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
             </>
           )}
       </TabCard>
-      {/* The credits name the Projects; credits that could not be read say so above. */}
+      {/* The credits name the Projects; credits that could not be read say so above. Storage that could not be read is not shown from an earlier read either. */}
       {held !== undefined
-        ? <ProjectsCard storage={storage.data} projects={held.view.projects} unassigned={held.view.unassigned} range={held.range} waiting={credits.isPlaceholderData || storage.isPending} />
+        ? (
+          <ProjectsCard
+            storage={storageFailed ? undefined : storage.data}
+            projects={held.view.projects}
+            unassigned={held.view.unassigned}
+            range={held.range}
+            waiting={storage.isPending || (credits.isPlaceholderData && !storageFailed)}
+          />
+        )
         : creditsFailed ? null : <Skeleton className='h-72 w-full' />}
       {held === undefined || held.view.members.length === 0 ? null : (
         <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[held.range])}>
