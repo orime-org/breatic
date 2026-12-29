@@ -1112,7 +1112,7 @@ export async function getSpendableCredits(studioId: string): Promise<CreditDecim
 
 
 
-/** Everything one studio's credits page reads, as of one instant. */
+/** One studio's balance, its lots and the newest lines of its ledger, as of one instant. */
 export interface StudioCreditsSnapshot {
   spendable: CreditDecimal;
   debt: CreditDecimal;
@@ -1125,9 +1125,9 @@ export interface StudioCreditsSnapshot {
 }
 
 /**
- * Read a studio's credits page from a single snapshot.
+ * Read a studio's balance, lots and newest ledger lines from a single snapshot.
  *
- * The page is an arithmetic claim — the lots plus what is owed add up to the
+ * They are an arithmetic claim — the lots plus what is owed add up to the
  * figure at the top — and four statements outside a transaction each see
  * their own instant. One generation committing between them leaves a screen
  * whose rows never summed to its total at any point in time.

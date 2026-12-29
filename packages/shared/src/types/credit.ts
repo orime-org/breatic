@@ -366,7 +366,11 @@ export interface ProjectCreditsView {
   available: CreditDecimal;
 }
 
-/** What one studio holds and has spent, for its credits tab. */
+/**
+ * One studio's balance and packs, for its credits tab, with the first page of
+ * its ledger; after a cursor, one page of the ledger alone. The tab reads the
+ * ledger from an endpoint of its own.
+ */
 export interface StudioCreditsView {
   /** Whether this deployment charges credits. First page only. */
   charging?: boolean;
