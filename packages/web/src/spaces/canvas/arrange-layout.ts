@@ -28,7 +28,10 @@ export interface ArrangeUnit {
   /** Absolute top. */
   y: number;
   width: number;
+  /** How deep it reaches, the row of results hung under it included. */
   height: number;
+  /** How tall it is without that row, which tells what stands in one row with it; left out when nothing hangs under it. */
+  rowHeight?: number;
 }
 
 /** What an arrange moves, and what it had to leave where it was. */
@@ -60,12 +63,15 @@ export function samePlace(a: number, b: number): boolean {
  * a member can reach past the frame.
  * @param node - The node in absolute form.
  * @param nodes - Every node, for a Group's members.
+ * @param under - How deep the row of results under a node is, by node id.
  * @returns The unit.
  */
-function unitOf(node: DragNode, nodes: readonly DragNode[]): ArrangeUnit {
-  const members = node.type === 'group' ? nodes.filter((other) => other.parentId === node.id) : [];
-  const rect = rectOf(node);
-  return { id: node.id, ...(groupRectForMembers([rect, ...members.map(rectOf)], 0) ?? rect) };
+function unitOf(node: DragNode, nodes: readonly DragNode[], under: ReadonlyMap<string, number>): ArrangeUnit {
+  const parts = [node, ...(node.type === 'group' ? nodes.filter((other) => other.parentId === node.id) : [])];
+  const own = groupRectForMembers(parts.map(rectOf), 0) ?? rectOf(node);
+  const bottom = Math.max(...parts.map((part) => part.absPos.y + part.size.height + (under.get(part.id) ?? 0)));
+  const deeper = bottom - (own.y + own.height);
+  return { id: node.id, ...own, ...(deeper > 0 && { height: own.height + deeper, rowHeight: own.height }) };
 }
 
 /**
@@ -77,6 +83,7 @@ function unitOf(node: DragNode, nodes: readonly DragNode[]): ArrangeUnit {
  * @param nodes - Every node, in absolute form.
  * @param locked - Ids a lock freezes (`lockedNodeIds`).
  * @param held - Ids a remote gesture is moving.
+ * @param under - How deep the row of results under a node is, by node id.
  * @returns The units and what was left in place.
  */
 export function arrangeUnits(
@@ -84,6 +91,7 @@ export function arrangeUnits(
   nodes: readonly DragNode[],
   locked: ReadonlySet<string>,
   held: ReadonlySet<string>,
+  under: ReadonlyMap<string, number> = new Map(),
 ): ArrangeSelection {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const picked = selectedIds
@@ -98,8 +106,8 @@ export function arrangeUnits(
   const frozen = candidates.filter((node) => locked.has(node.id));
   const moving = candidates.filter((node) => !locked.has(node.id) && held.has(node.id));
   return {
-    units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map((node) => unitOf(node, nodes)),
-    stays: [...frozen, ...moving].map((node) => unitOf(node, nodes)),
+    units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map((node) => unitOf(node, nodes, under)),
+    stays: [...frozen, ...moving].map((node) => unitOf(node, nodes, under)),
     ...(lone && { groupId: lone.id }),
     skippedLocked: frozen.length > 0,
     skippedRemote: moving.length > 0,
@@ -119,7 +127,7 @@ export function arrangeUnits(
 export function planArrange(units: readonly ArrangeUnit[], layout: Exclude<ArrangeLayout, 'flow'>, origin?: Point): Map<string, Point> {
   const at = new Map<string, Point>();
   if (units.length === 0) return at;
-  const ordered = readingOrder(units.map((unit) => ({ unit, position: { x: unit.x, y: unit.y }, height: unit.height }))).map(
+  const ordered = readingOrder(units.map((unit) => ({ unit, position: { x: unit.x, y: unit.y }, height: unit.rowHeight ?? unit.height }))).map(
     (entry) => entry.unit,
   );
   const start = origin ?? { x: Math.min(...units.map((u) => u.x)), y: Math.min(...units.map((u) => u.y)) };

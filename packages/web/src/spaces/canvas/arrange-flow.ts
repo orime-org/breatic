@@ -12,7 +12,7 @@
 import dagre from '@dagrejs/dagre';
 
 import { ordinalCompare } from '@web/lib/ordinal-compare';
-import type { ArrangeUnit } from '@web/spaces/canvas/arrange-layout';
+import { samePlace, type ArrangeUnit } from '@web/spaces/canvas/arrange-layout';
 import type { DragNode } from '@web/spaces/canvas/group-drag';
 import { EMPTY_NODE_SIZE, type Point } from '@web/spaces/canvas/group-geometry';
 import { LAYER_STEP_PX, ROW_GAP_PX } from '@web/spaces/canvas/lib/place-flow';
@@ -75,6 +75,18 @@ export function unitLinks(links: readonly FlowLink[], nodes: readonly DragNode[]
 }
 
 /**
+ * Everything these lead to, themselves included.
+ * @param from - Where to start.
+ * @param next - What each one leads to.
+ * @returns The ids.
+ */
+function reach(from: Iterable<string>, next: ReadonlyMap<string, Iterable<string>>): Set<string> {
+  const seen = new Set(from);
+  for (const at of seen) for (const id of next.get(at) ?? []) seen.add(id);
+  return seen;
+}
+
+/**
  * Reading order by place: top first, then left, then id.
  * @param a - One unit.
  * @param b - The other.
@@ -123,25 +135,11 @@ function tooClose(a: ArrangeUnit, b: ArrangeUnit): boolean {
  */
 function withoutLoops(links: readonly FlowLink[]): FlowLink[] {
   const next = new Map<string, Set<string>>();
-  /**
-   * Whether the links kept so far lead from one unit to another.
-   * @param from - Where to start.
-   * @param to - What to look for.
-   * @returns True when they do.
-   */
-  const leads = (from: string, to: string): boolean => {
-    const seen = new Set([from]);
-    for (const at of seen) {
-      if (at === to) return true;
-      next.get(at)?.forEach((id) => seen.add(id));
-    }
-    return false;
-  };
   return [...links]
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || ordinalCompare(a.id, b.id))
     .filter((link) => {
       const after = next.get(link.source) ?? new Set();
-      if (after.has(link.target) || leads(link.target, link.source)) return false;
+      if (after.has(link.target) || reach([link.target], next).has(link.source)) return false;
       next.set(link.source, after.add(link.target));
       return true;
     });
@@ -159,17 +157,13 @@ function withoutShortcuts(links: readonly FlowLink[]): FlowLink[] {
   const next = new Map<string, string[]>();
   for (const link of links) next.set(link.source, [...(next.get(link.source) ?? []), link.target]);
   return links.filter((link) => {
-    const seen = new Set(next.get(link.source)?.filter((id) => id !== link.target));
-    for (const at of seen) {
-      if (at === link.target) return false;
-      next.get(at)?.forEach((id) => seen.add(id));
-    }
-    return true;
+    const others = next.get(link.source)?.filter((id) => id !== link.target) ?? [];
+    return !reach(others, next).has(link.target);
   });
 }
 
 /**
- * Splits the units into flows and unconnected ones.
+ * Splits the units into flows and unconnected ones, both in the order given.
  * @param units - Every unit taking part.
  * @param links - The links between them, without loops.
  * @param stays - The ids that stay where they are.
@@ -184,8 +178,7 @@ function splitFlows(units: readonly ArrangeUnit[], links: readonly FlowLink[], s
   const taken = new Set<string>();
   return units.flatMap((unit) => {
     if (taken.has(unit.id)) return [];
-    const ids = new Set([unit.id]);
-    for (const id of ids) near.get(id)?.forEach((other) => ids.add(other));
+    const ids = reach([unit.id], near);
     ids.forEach((id) => taken.add(id));
     const members = units.filter((one) => ids.has(one.id));
     return [{ units: members, links: links.filter((link) => ids.has(link.source)), held: members.some((one) => stays.has(one.id)) }];
@@ -197,7 +190,7 @@ function splitFlows(units: readonly ArrangeUnit[], links: readonly FlowLink[], s
  * links are handed over in the order they stand and dagre's own reordering is
  * off, so a column lists what its upstream units lead to, from the top one
  * down, and what one unit leads to in the order it stands.
- * @param flow - The flow.
+ * @param flow - The flow, its units in the order they stand.
  * @param at - Where its top-left goes.
  * @returns Its units, moved.
  */
@@ -207,15 +200,14 @@ function layFlow(flow: Flow, at: Point): ArrangeUnit[] {
   // cross 2% more columns on random boards.
   graph.setGraph({ rankdir: 'LR', ranksep: LAYER_GAP_PX, nodesep: ROW_GAP_PX, ranker: 'tight-tree' });
   graph.setDefaultEdgeLabel(() => ({}));
-  const standing = [...flow.units].sort(byPlace);
-  const rank = new Map(standing.map((unit, index) => [unit.id, index]));
+  const rank = new Map(flow.units.map((unit, index) => [unit.id, index]));
   /**
    * A unit's place in the order they stand.
    * @param id - The unit.
    * @returns Its rank.
    */
   const rankOf = (id: string): number => rank.get(id) ?? 0;
-  for (const unit of standing) graph.setNode(unit.id, { width: unit.width, height: unit.height });
+  for (const unit of flow.units) graph.setNode(unit.id, { width: unit.width, height: unit.height });
   for (const link of withoutShortcuts(flow.links).sort(
     (a, b) => rankOf(a.target) - rankOf(b.target) || rankOf(a.source) - rankOf(b.source),
   )) {
@@ -223,7 +215,7 @@ function layFlow(flow: Flow, at: Point): ArrangeUnit[] {
   }
   dagre.layout(graph, { disableOptimalOrderHeuristic: true });
   // dagre answers with centres.
-  const laid = standing.map((unit) => {
+  const laid = flow.units.map((unit) => {
     const centre = graph.node(unit.id) as Point;
     return { ...unit, x: centre.x - unit.width / 2, y: centre.y - unit.height / 2 };
   });
@@ -268,23 +260,16 @@ function moveClear(units: readonly ArrangeUnit[], taken: readonly ArrangeUnit[],
  * @returns The units that move, placed.
  */
 function layHeldFlow(flow: Flow, stays: ReadonlyMap<string, ArrangeUnit>, taken: readonly ArrangeUnit[]): ArrangeUnit[] {
-  const at = new Map(layFlow(flow, { x: 0, y: 0 }).map((unit) => [unit.id, unit]));
-  const pin = flow.units.filter((unit) => stays.has(unit.id)).sort(byPlace)[0];
+  const laid = layFlow(flow, { x: 0, y: 0 });
+  // Every link runs from left to right here, so this visits upstream first.
+  const order = [...laid].sort((a, b) => a.x - b.x).map((unit) => unit.id);
+  const at = new Map(laid.map((unit) => [unit.id, unit]));
+  const pin = flow.units.find((unit) => stays.has(unit.id)) ?? flow.units[0];
   const laidPin = at.get(pin.id) ?? pin;
   const dx = pin.x - laidPin.x;
   const dy = pin.y - laidPin.y;
   at.forEach((unit, id) => at.set(id, stays.get(id) ?? { ...unit, x: unit.x + dx, y: unit.y + dy }));
 
-  const waiting = new Map(flow.units.map((unit) => [unit.id, flow.links.filter((link) => link.target === unit.id).length]));
-  const order = [...waiting].filter(([, count]) => count === 0).map(([id]) => id);
-  for (const id of order) {
-    for (const link of flow.links) {
-      if (link.source !== id) continue;
-      const left = (waiting.get(link.target) ?? 0) - 1;
-      waiting.set(link.target, left);
-      if (left === 0) order.push(link.target);
-    }
-  }
   /**
    * Gives every unit that moves a new left edge, in turn.
    * @param ids - The units, in the order to visit them.
@@ -346,15 +331,8 @@ function arrangeOnce(
    */
   const taken = (): ArrangeUnit[] => [...stays, ...placed];
 
-  // Flows in the order they stand: by their box, then by their first id.
-  const flows = parts
-    .filter((flow) => flow.units.length > 1 && flow.units.some((unit) => !stayById.has(unit.id)))
-    .map((flow) => {
-      const box = boundsOf(flow.units);
-      return { flow, stood: { id: flow.units.map((unit) => unit.id).sort(ordinalCompare)[0], x: box.left, y: box.top, width: 0, height: 0 } };
-    })
-    .sort((a, b) => byPlace(a.stood, b.stood))
-    .map((entry) => entry.flow);
+  // One locked whole counts too: the others keep their order around it.
+  const flows = parts.filter((flow) => flow.units.length > 1);
 
   const heldBoxes = new Map<Flow, ReturnType<typeof boundsOf>>();
   for (const flow of flows) {
@@ -364,10 +342,10 @@ function arrangeOnce(
     heldBoxes.set(flow, boundsOf([...laid, ...flow.units.filter((unit) => stayById.has(unit.id))]));
   }
 
-  // Above the first held flow, stacked upwards from it.
+  // What stood above the first held flow, stacked upwards from the highest of them.
   const firstHeld = flows.findIndex((flow) => flow.held);
   const firstBox = heldBoxes.get(flows[firstHeld]);
-  let edge = firstBox === undefined ? start.y : firstBox.top - FLOW_GAP_PX;
+  let edge = firstBox === undefined ? start.y : Math.min(...[...heldBoxes.values()].map((box) => box.top)) - FLOW_GAP_PX;
   for (const flow of flows.slice(0, Math.max(0, firstHeld)).reverse()) {
     const laid = layFlow(flow, { x: start.x, y: 0 });
     const top = edge - boundsOf(laid).bottom;
@@ -405,16 +383,16 @@ function arrangeOnce(
     parts
       .filter((flow) => flow.units.length === 1 && !flow.held)
       .flatMap((flow) => flow.units)
-      .map((unit) => ({ unit, position: unit, height: unit.height })),
+      .map((unit) => ({ unit, position: unit, height: unit.rowHeight ?? unit.height })),
   ).map((entry) => entry.unit);
-  y = Math.round(y);
   let x = start.x;
   let tallest = 0;
+  y = Math.round(y);
   for (const unit of loose) {
     for (;;) {
       if (x > start.x && x + unit.width > flowRight) {
         // A staying unit level with the row is one of the row.
-        y += Math.max(tallest, ...stays.filter((stay) => stay.y === y).map((stay) => stay.height)) + ROW_GAP_PX;
+        y = Math.round(y + Math.max(tallest, ...stays.filter((stay) => samePlace(stay.y, y)).map((stay) => stay.height)) + ROW_GAP_PX);
         x = start.x;
         tallest = 0;
       }
@@ -427,6 +405,31 @@ function arrangeOnce(
     tallest = Math.max(tallest, unit.height);
   }
   return placed.map((unit) => ({ ...unit, x: Math.round(unit.x), y: Math.round(unit.y) }));
+}
+
+/**
+ * A unit's place and size without the rounding hair adding and taking away
+ * fractions leaves on them: over the edge of a row by one, it would start the
+ * next, and not again once the place is whole.
+ * @param unit - The unit.
+ * @returns It, to a hundredth of a pixel.
+ */
+function withoutHair(unit: ArrangeUnit): ArrangeUnit {
+  /**
+   * A number to two decimals. A 16:9 picture's node is 166.375 tall, where a
+   * hair either way would round it both ways; nothing sits on the nudged edge.
+   * @param value - The number.
+   * @returns It, rounded.
+   */
+  const clean = (value: number): number => Math.round((value + 1e-6) * 100) / 100;
+  return {
+    id: unit.id,
+    x: clean(unit.x),
+    y: clean(unit.y),
+    width: clean(unit.width),
+    height: clean(unit.height),
+    ...(unit.rowHeight !== undefined && { rowHeight: clean(unit.rowHeight) }),
+  };
 }
 
 /**
@@ -451,10 +454,11 @@ export function planFlowArrange(
 ): Map<string, Point> {
   if (units.length === 0) return new Map();
   const layers = withoutLoops(links);
+  const still = stays.map(withoutHair);
   const seen = new Map<string, ArrangeUnit[]>();
-  let now = [...units].sort((a, b) => ordinalCompare(a.id, b.id));
+  let now = units.map(withoutHair).sort((a, b) => ordinalCompare(a.id, b.id));
   for (let pass = 0; pass < MAX_PASSES; pass += 1) {
-    now = arrangeOnce(now, layers, stays, origin).sort((a, b) => ordinalCompare(a.id, b.id));
+    now = arrangeOnce(now, layers, still, origin).sort((a, b) => ordinalCompare(a.id, b.id));
     const key = now.map((unit) => `${unit.x},${unit.y}`).join(' ');
     if (seen.has(key)) {
       const keys = [...seen.keys()];
@@ -464,5 +468,6 @@ export function planFlowArrange(
     }
     seen.set(key, now);
   }
-  return new Map(now.map((unit) => [unit.id, { x: unit.x, y: unit.y }]));
+  // Rounding a hair left of zero gives -0.
+  return new Map(now.map((unit) => [unit.id, { x: unit.x || 0, y: unit.y || 0 }]));
 }

@@ -39,13 +39,23 @@ vi.mock('@web/spaces/canvas/use-buffer-access', async (importOriginal) => {
   };
 });
 const moved = vi.hoisted(() => ({ viewports: [] as Viewport[] }));
+/** What the browser measured each node at, which jsdom cannot. */
+const drawn = vi.hoisted(() => ({ sizes: new Map<string, { width: number; height: number }>() }));
 vi.mock('@xyflow/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xyflow/react')>();
   return {
     ...actual,
     useReactFlow: () => {
       const flow = actual.useReactFlow();
-      return { ...flow, setViewport: (next: Viewport) => { moved.viewports.push(next); return Promise.resolve(true); } };
+      return {
+        ...flow,
+        setViewport: (next: Viewport) => { moved.viewports.push(next); return Promise.resolve(true); },
+        getInternalNode: (id: string) => {
+          const node = flow.getInternalNode(id);
+          const measured = drawn.sizes.get(id);
+          return node && measured ? { ...node, measured } : node;
+        },
+      };
     },
   };
 });
@@ -162,6 +172,7 @@ function centre(): { x: number; y: number } {
 
 beforeEach(() => {
   moved.viewports.length = 0;
+  drawn.sizes.clear();
   remote.holding = new Set();
   useCanvasStore.getState().reset();
   useUIStore.setState({ activeRegion: 'space' });
@@ -282,6 +293,46 @@ describe('Tidy up on the whole canvas', () => {
     expect(now['last'].y - now['several'].y).toBe(288 + 108 + 48);
   });
 
+  it('spaces a text node by the height the browser drew its words at', () => {
+    const words = 'word '.repeat(200);
+    seed('src', 0, 0);
+    seed('text', 400, 0, { type: 'text', data: { content: words } });
+    seed('last', 400, 900);
+    link('src', 'text');
+    link('src', 'last');
+    drawn.sizes.set('text', { width: 288, height: 333 });
+    mount();
+
+    tidy();
+
+    expect(places()['last'].y - places()['text'].y).toBe(333 + 48);
+  });
+
+  it('brings the row of results under the lowest node into view', () => {
+    const result = { content: 'https://assets.example.test/a.png', coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 };
+    seed('a', 0, 0);
+    seed('several', 400, 0, {
+      data: { content: result.content, mediaWidth: 280, mediaHeight: 280, results: [{ status: 'done', result }, { status: 'done', result }], selectedResult: 0 },
+    });
+    link('a', 'several');
+    mount();
+
+    tidy();
+
+    expect(centre().y).toBeCloseTo((288 + 108) / 2 + Math.min(...Object.values(places()).map((at) => at.y)));
+  });
+
+  it('comes no closer than opening the canvas does', () => {
+    // Small enough together for the camera to have room to come closer.
+    seed('a', 0, 0, { type: 'group', data: { width: 40, height: 40 } });
+    seed('b', 0, 100, { type: 'group', data: { width: 40, height: 40 } });
+    mount();
+
+    tidy();
+
+    expect(moved.viewports.at(-1)!.zoom).toBeLessThanOrEqual(1);
+  });
+
   it('writes nothing the second time from the fractional places a drag leaves', () => {
     // 166 / 0.73 moved by its whole travel lands a rounding hair off -873.
     seed('a', -900 / 0.73, 0);
@@ -399,6 +450,39 @@ describe('Arrange, by connections', () => {
     expect(moved.viewports).toHaveLength(0);
   });
 
+  it('writes nothing for a selection already in place, even beside a Group whose member reaches past its frame', async () => {
+    seed('g', 2000, 0, { type: 'group', data: { width: 300, height: 100 } });
+    seed('m', 24, 24, { parentId: 'g' });
+    seed('a', 0, 0);
+    seed('b', 360, 0);
+    link('a', 'b');
+    mount();
+    const before = readNodes(getDoc(NAME));
+    const undoable = steps();
+    select('a', 'b');
+
+    await byConnections();
+
+    expect(readNodes(getDoc(NAME))).toEqual(before);
+    expect(steps()).toBe(undoable);
+  });
+
+  it('keeps the order of a grid whose first node has results under it', async () => {
+    const result = { content: 'https://assets.example.test/a.png', coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 };
+    seed('a', 0, 0, { data: { content: result.content, mediaWidth: 280, mediaHeight: 280, results: [{ status: 'done', result }, { status: 'done', result }], selectedResult: 0 } });
+    seed('b', 400, 0);
+    seed('c', 0, 336);
+    seed('d', 400, 336);
+    mount();
+    select('a', 'b', 'c', 'd');
+
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+    await userEvent.click(await screen.findByTestId('group-toolbar-arrange-row'));
+
+    const now = places();
+    expect(Object.keys(now).sort((p, q) => now[p].x - now[q].x)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
   it('arranges inside a Group picked on its own, fits its frame, and carries a member\'s note', async () => {
     seed('g', 1000, 1000, { type: 'group', data: { width: 900, height: 900 } });
     seed('b', 24, 24, { parentId: 'g' });
@@ -416,7 +500,7 @@ describe('Arrange, by connections', () => {
     expect(now['b']).toEqual({ x: 24 + 360, y: 24 });
     expect(now['note']).toEqual({ x: 1034, y: 1034 });
     const group = readNodes(getDoc(NAME)).find((node) => node.id === 'g');
-    expect(group?.data).toMatchObject({ width: 24 + 288 + 72 + 288 + 24, height: 24 + 192 + 24 });
+    expect(group?.data).toMatchObject({ width: 24 + 288 + 72 + 288 + 24, height: 24 + 194 + 24 });
   });
 
   it('writes nothing the second time inside a Group, one that holds a locked member included', async () => {

@@ -81,10 +81,10 @@ describe('footprint heights shared by the layout and the canvas', () => {
   });
 
   it('gives an empty text body the minimum height', () => {
-    expect(textFootprintHeight('')).toBe(EMPTY_NODE_SIZE.height);
+    expect(textFootprintHeight('')).toBe(194);
   });
 
   it('caps a long text body at the height where it starts to clip', () => {
-    expect(textFootprintHeight('word '.repeat(2000))).toBe(576);
+    expect(textFootprintHeight('word '.repeat(2000))).toBe(578);
   });
 });

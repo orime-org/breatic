@@ -97,6 +97,7 @@ import {
   viewportToInspect,
   viewportToShowPlaced,
 } from '@web/spaces/canvas/frame-built-node';
+import { drawnWordsOf } from '@web/spaces/canvas/drawn-words';
 import { cropSourceSelector, ownWidthOf, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
@@ -132,7 +133,7 @@ import {
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
-import { footprintOf, frameProposal, occupiedRects, shiftToClearSpot } from '@web/spaces/canvas/lib/place-flow';
+import { footprintOf, frameProposal, occupiedRects, shiftToClearSpot, type MeasuredSize } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -459,13 +460,13 @@ const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
 interface ArrangePlan {
   /** Every node in absolute form, as the document has them. */
   nodes: DragNode[];
-  /** The same nodes, each as tall as it is with the row of results under it. */
-  roomy: DragNode[];
+  /** How deep the row of results under a node is, by node id. */
+  under: ReadonlyMap<string, number>;
   /** Ids a remote gesture is moving. */
   held: ReadonlySet<string>;
   /** The lone selected Group whose members are arranged inside it. */
   group: DragNode | undefined;
-  /** The new absolute position of every node that moves, notes included. */
+  /** The new absolute position of every node to write, notes included; members of a moved Group go with it. */
   moved: Map<string, Point>;
 }
 
@@ -2246,13 +2247,13 @@ function CanvasSpaceInner({
   // The size xyflow measured for a node, when it has one; what the placement
   // helpers in `lib/place-flow.ts` read beside the document's own sizes.
   const measuredSizeOf = React.useCallback(
-    (id: string): { width: number; height: number } | undefined => {
+    (id: string): MeasuredSize | undefined => {
       const measured = getInternalNode(id)?.measured;
       return measured?.width && measured.height
-        ? { width: measured.width, height: measured.height }
+        ? { width: measured.width, height: measured.height, words: drawnWordsOf(projectId, spaceId, id) }
         : undefined;
     },
-    [getInternalNode],
+    [getInternalNode, projectId, spaceId],
   );
   // How far right nodes the user gave no point for move to a clear spot, read
   // from the document, so one made a moment ago counts before it has rendered.
@@ -3628,10 +3629,11 @@ function CanvasSpaceInner({
   const spaceName = projectSpaces.find((space) => space.id === spaceId)?.name ?? '';
 
   // The nodes an arrange lays out, each at the size it takes on the canvas: a
-  // node off screen may never have been measured, so the document's own facts
-  // come first (`footprintOf`). `roomy` adds the row of results hung under a
-  // node, which the next one has to clear; a Group's frame is not fitted to it.
-  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): Pick<ArrangePlan, 'nodes' | 'roomy'> => {
+  // node off screen keeps the size it had before its content changed, so the
+  // document's own facts come first (`footprintOf`). `under` is the row of
+  // results hung under a node, which the next one has to clear; a Group's
+  // frame is not fitted to it.
+  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): Pick<ArrangePlan, 'nodes' | 'under'> => {
     const byId = new Map(settled.map((node) => [node.id, node]));
     const placements = new Map(readNodePlacements(projectId, spaceId).map((placement) => [placement.id, placement]));
     const nodes = settled.map((node) => {
@@ -3639,11 +3641,7 @@ function CanvasSpaceInner({
       const placement = placements.get(node.id);
       return placement === undefined ? placed : { ...placed, size: footprintOf(placement, measuredSizeOf) };
     });
-    const roomy = nodes.map((node) => ({
-      ...node,
-      size: { ...node.size, height: node.size.height + resultStripFlowDepth(placements.get(node.id)?.results) },
-    }));
-    return { nodes, roomy };
+    return { nodes, under: new Map(nodes.map((node) => [node.id, resultStripFlowDepth(placements.get(node.id)?.results)])) };
   }, [projectId, spaceId, measuredSizeOf]);
 
   // What an arrange of these nodes moves and where to: a toast for what a lock
@@ -3651,10 +3649,10 @@ function CanvasSpaceInner({
   // notes standing on it. Null when fewer than two units can move.
   const planArrangement = React.useCallback((ids: readonly string[], layout: ArrangeLayout): ArrangePlan | null => {
     const settled = buffer.settled();
-    const { nodes, roomy } = arrangeableNodes(settled);
+    const { nodes, under } = arrangeableNodes(settled);
     const held = buffer.heldByRemote();
     const locked = lockedNodeIds(settled);
-    const picked = arrangeUnits(ids, roomy, locked, held);
+    const picked = arrangeUnits(ids, nodes, locked, held, under);
     if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
     else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
     if (picked.units.length < 2) return null;
@@ -3672,7 +3670,7 @@ function CanvasSpaceInner({
         origin,
       )
       : planArrange(picked.units, layout, origin);
-    return { nodes, roomy, held, group, moved: movedNodes(nodes, picked.units, at, held) };
+    return { nodes, under, held, group, moved: movedNodes(nodes, picked.units, at, held) };
   }, [arrangeableNodes, buffer, projectId, spaceId, t]);
 
   // Arrange the selection: a lone Group's members inside it, the Group then
@@ -3715,17 +3713,18 @@ function CanvasSpaceInner({
       'flow',
     );
     if (plan === null) return;
-    const { roomy, moved } = plan;
+    const { nodes, under, moved } = plan;
     if (moved.size > 0) {
       const positions = [...moved].map(([id, position]) => ({ id, position, parentId: null }));
       if (writeMoveOps({ reparents: [], positions, expansions: [] }) === undefined) return;
     }
     const bounds = groupRectForMembers(
-      arrangeFrame(roomy, moved).map((node) => ({
+      arrangeFrame(nodes, moved).map((node) => ({
         x: node.absPos.x,
         // A pin's position is its tip, the bottom of what is drawn.
         y: node.type === 'annotation' ? node.absPos.y - node.size.height : node.absPos.y,
-        ...node.size,
+        width: node.size.width,
+        height: node.size.height + (under.get(node.id) ?? 0),
       })),
       0,
     );

@@ -160,8 +160,10 @@ test('Tidy up lays the canvas out along its connections, shows all of it, and on
 
 test('Tidy up leaves each node the room it draws, its row of results included, and a second press moves nothing', async () => {
   const result = { content: `${new URL(page.url()).origin}/icon-512.png`, coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 };
-  const [source, sound, model, web, strip, wide, several, last] = Array.from({ length: 8 }, () => randomUUID()) as [string, string, string, string, string, string, string, string];
-  const column = [sound, model, web, strip, wide, several, last];
+  const [source, sound, model, web, strip, wide, text, tiny, several, last] = Array.from({ length: 10 }, () => randomUUID()) as [string, string, string, string, string, string, string, string, string, string];
+  const column = [sound, model, web, strip, wide, text, tiny, several, last];
+  // Words the estimate takes for more lines than the browser wraps them to.
+  const words = 'A quiet harbour at dawn, seen from the window of the last tram. '.repeat(5);
   await build(
     [
       { id: source, x: 0, y: 0 },
@@ -170,6 +172,8 @@ test('Tidy up leaves each node the room it draws, its row of results included, a
       { id: web, type: 'web', x: 500, y: 600, data: { content: 'about:blank' } },
       { id: strip, x: 500, y: 900, data: { mediaWidth: 3000, mediaHeight: 300 } },
       { id: wide, type: 'video', x: 500, y: 1200, data: { mediaWidth: 2560, mediaHeight: 1080 } },
+      { id: text, type: 'text', x: 500, y: 1420, data: { content: words } },
+      { id: tiny, type: 'group', x: 500, y: 1470, data: { width: 40, height: 40 } },
       { id: several, x: 500, y: 1500, data: { content: result.content, mediaWidth: 512, mediaHeight: 512, selectedResult: 0, results: Array.from({ length: 4 }, () => ({ status: 'done', result })) } },
       { id: last, x: 500, y: 2000 },
     ],
@@ -181,12 +185,12 @@ test('Tidy up leaves each node the room it draws, its row of results included, a
   const now = await places();
   const zoom = await canvas.locator('.react-flow__viewport').evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a);
 
-  // Each node is as tall as the layout took it for, but for the shell's own 2px on an empty box: 48 is left under it.
+  // Each node is as tall as the layout took it for: 48 is left under it.
   for (const [index, id] of column.slice(0, -1).entries()) {
     if (id === several) continue;
     const box = (await canvas.locator(`.react-flow__node[data-id="${id}"]`).boundingBox())!;
     const gap = now[column[index + 1]!]!.y - now[id]!.y - box.height / zoom;
-    expect(gap, `under node ${String(index)}`).toBeGreaterThan(45);
+    expect(gap, `under node ${String(index)}`).toBeGreaterThan(47);
     expect(gap, `under node ${String(index)}`).toBeLessThan(49);
   }
 

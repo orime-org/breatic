@@ -49,12 +49,15 @@ export const GROUP_MIN_SIZE = 40;
  */
 export const EMPTY_NODE_SIZE = { width: 288, height: 192 } as const;
 
+/** The shell's 1px border above and below what a node holds (`NodeShell`), measured with it but no part of the body's own height. */
+export const NODE_BORDER_PX = 2;
+
 /**
- * What a media node draws around its picture: the shell's 1px border
- * (`NodeShell`) and `NodeMediaInset`'s `p-1`, on each side. A 400×300 picture's
- * node measures 218.5 in the browser.
+ * What a media node draws around its picture: the shell's border and
+ * `NodeMediaInset`'s `p-1`, on each side. A 400×300 picture's node measures
+ * 218.5 in the browser.
  */
-export const MEDIA_FRAME_PX = 2 * 1 + 2 * 4;
+export const MEDIA_FRAME_PX = NODE_BORDER_PX + 2 * 4;
 
 /**
  * The least height of an empty node's body when the node already knows its
@@ -83,17 +86,17 @@ export function mediaNodeHeight(width: number, height: number): number {
  * @returns The node's height in flow coordinates.
  */
 export function nodeHeight(size: { width: number; height: number } | undefined): number {
-  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
+  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height + NODE_BORDER_PX;
   return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
 }
 
 /**
  * How tall a filled node is where that does not depend on what it holds: the
  * shell's border around a sound's two rows (`AudioNode`) or the 3D box
- * (`ThreeDNode`), as the browser measures them, and a web page's frame, as
- * tall as an empty node (`WebNode`).
+ * (`ThreeDNode`), as the browser measures them, and a web page's frame, its
+ * body as tall as an empty node's (`WebNode`).
  */
-export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height };
+export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height + NODE_BORDER_PX };
 
 /**
  * The center point of a rect.

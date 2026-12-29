@@ -2048,7 +2048,7 @@ describe('useNodeCreation', () => {
 
       it('puts a node back in its own cell of a column, above the reused nodes the template lists after it', () => {
         const PAD = GROUP_PADDING;
-        const STEP = EMPTY_NODE_SIZE.height + ROW_GAP_PX;
+        const STEP = 194 + ROW_GAP_PX;
         const anchor = seedAnchor('p-col', 's-col', { x: 3000, y: 500 });
         const side = seed('p-col', 's-col', 'image', { x: PAD, y: PAD + STEP }, { name: 'Side', templateNode: { template: 'fx', key: 'side' } });
         const back = seed('p-col', 's-col', 'image', { x: PAD, y: PAD + 2 * STEP }, { name: 'Back', templateNode: { template: 'fx', key: 'back' } });
@@ -2209,7 +2209,7 @@ describe('useNodeCreation', () => {
         // The anchor was dragged far below the group its first apply made.
         const anchor = seedAnchor('p-moved', 's-moved', { x: 1000, y: 3000 });
         const up = seed('p-moved', 's-moved', 'image', { x: PAD, y: PAD }, { name: 'Sketch', templateNode: { template: 'fx', key: 'up' } });
-        const frame = { x: 1000 - LAYER_STEP_PX - PAD, y: 500 - PAD, width: EMPTY_NODE_SIZE.width + 2 * PAD, height: EMPTY_NODE_SIZE.height + 2 * PAD };
+        const frame = { x: 1000 - LAYER_STEP_PX - PAD, y: 500 - PAD, width: EMPTY_NODE_SIZE.width + 2 * PAD, height: 194 + 2 * PAD };
         const groupId = seedGroup('p-moved', 's-moved', frame, [{ id: up, position: { x: PAD, y: PAD } }]);
         canvasSpace.addEdge('p-moved', 's-moved', { id: `${up}->${anchor}`, source: up, target: anchor });
         const before = idsNow('p-moved', 's-moved');

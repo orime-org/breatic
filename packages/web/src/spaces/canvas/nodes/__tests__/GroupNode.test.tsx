@@ -13,6 +13,11 @@ describe('GroupNode', () => {
     expect(screen.getByTestId('group-node')).toBeInTheDocument();
   });
 
+  it('draws no larger than its stored size, so what stands beside a small one is not covered (inner#1858)', () => {
+    render(<GroupNode data={{ }} />);
+    expect(screen.getByTestId('group-node').className).not.toMatch(/\bmin-[wh]-/);
+  });
+
   it('reads its name in the direction of its own words (inner#2466)', () => {
     render(<GroupNode data={{ name: 'لقطات اليوم' }} />);
     expect(ownDirection(screen.getByTestId('group-node'), 'لقطات اليوم')).toEqual({ dir: 'auto', from: 'لقطات اليوم' });

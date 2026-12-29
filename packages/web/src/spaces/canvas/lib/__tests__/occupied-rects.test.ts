@@ -63,18 +63,18 @@ describe('occupiedRects', () => {
     expect(rects[0]?.height).toBe(mediaNodeHeight(1080, 1920));
   });
 
-  it('sizes text by what was measured when it draws taller than its words', () => {
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: 'x' })], () => ({ width: 288, height: 333 }));
+  it('sizes text by what was measured while it still holds the words it was measured with', () => {
+    const words = 'word '.repeat(200);
+    expect(textFootprintHeight(words)).toBeGreaterThan(333);
+    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], () => ({ width: 288, height: 333, words }));
     expect(rects[0]?.height).toBe(333);
   });
 
-  it('sizes text by its words when they grew past what was last measured', () => {
-    const words = 'word '.repeat(200);
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], () => ({
-      width: EMPTY_NODE_SIZE.width,
-      height: EMPTY_NODE_SIZE.height,
-    }));
-    expect(rects[0]?.height).toBe(textFootprintHeight(words));
+  it('sizes text by its words when they changed since it was measured, longer or shorter', () => {
+    for (const words of ['word '.repeat(200), 'short']) {
+      const size = footprintOf(at({ id: 't', type: 'text', bodyText: words }), () => ({ width: 288, height: 333, words: 'before' }));
+      expect(size.height).toBe(textFootprintHeight(words));
+    }
   });
 
   it('estimates text that has never been measured from its words', () => {
@@ -124,18 +124,18 @@ describe('footprintOf — what the document says a node draws (inner#1858)', () 
   it('sizes a filled sound, 3D or web node by the box each draws', () => {
     expect(footprintOf(at({ id: 'a', type: 'audio' }), stale)).toEqual({ width: 288, height: 110 });
     expect(footprintOf(at({ id: 'm', type: '3d' }), stale)).toEqual({ width: 288, height: 130 });
-    expect(footprintOf(at({ id: 'w', type: 'web' }), stale)).toEqual(EMPTY_NODE_SIZE);
+    expect(footprintOf(at({ id: 'w', type: 'web' }), stale)).toEqual({ width: 288, height: 194 });
   });
 
-  it('sizes an empty node by the empty box, whatever it was measured at', () => {
+  it('sizes an empty node by the empty box and the border around it, whatever it was measured at', () => {
     for (const type of ['image', 'video', 'audio', '3d']) {
-      expect(footprintOf(at({ id: 'e', type, empty: true }), stale), type).toEqual(EMPTY_NODE_SIZE);
+      expect(footprintOf(at({ id: 'e', type, empty: true }), stale), type).toEqual({ width: 288, height: 194 });
     }
   });
 
   it('never sizes an empty node below the box it draws, even when it knows its picture is a thin strip', () => {
     const strip = { mediaWidth: 3000, mediaHeight: 300, empty: true };
     expect(footprintOf(at({ id: 'i', type: 'image', ...strip }), noMeasure).height).toBe(104);
-    expect(footprintOf(at({ id: 'v', type: 'video', ...strip }), noMeasure).height).toBe(EMPTY_NODE_SIZE.height);
+    expect(footprintOf(at({ id: 'v', type: 'video', ...strip }), noMeasure).height).toBe(194);
   });
 });

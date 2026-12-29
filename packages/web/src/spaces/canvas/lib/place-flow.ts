@@ -19,7 +19,7 @@ import { getViewportForBounds, type Viewport } from '@xyflow/react';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
-import { EMPTY_NODE_SIZE, FILLED_NODE_HEIGHT, groupRectForMembers, mediaNodeHeight, nodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, FILLED_NODE_HEIGHT, groupRectForMembers, mediaNodeHeight, NODE_BORDER_PX, nodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
 import { GENERATE_PANEL_WIDTH_PX } from '@web/spaces/canvas/generate/panel-width';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
 
@@ -75,7 +75,8 @@ const FULL_WIDTH = /[\u{1100}-\u{115F}\u{2E80}-\u{303E}\u{3041}-\u{33FF}\u{3400}
 
 /**
  * How tall a node carrying these words draws: as tall as they wrap to, between
- * the minimum its body declares and the height at which it starts to clip.
+ * the minimum its body declares and the height at which it starts to clip,
+ * and the border around it.
  * @param text - The words, one line per paragraph.
  * @returns The node's height in flow coordinates.
  * @throws {never} Never.
@@ -90,7 +91,7 @@ export function textFootprintHeight(text: string): number {
     return total + Math.max(1, Math.ceil(width / room));
   }, 0);
   const wanted = lines * BODY_LINE_PX + BODY_PADDING_PX;
-  return Math.min(BODY_MAX_PX, Math.max(BODY_MIN_PX, wanted));
+  return Math.min(BODY_MAX_PX, Math.max(BODY_MIN_PX, wanted)) + NODE_BORDER_PX;
 }
 
 /**
@@ -108,7 +109,7 @@ export function estimateHeight(node: ProposalNode): number {
   if (media?.width && media.height && (node.type === 'image' || node.type === 'video')) {
     return mediaNodeHeight(media.width, media.height);
   }
-  if (node.role !== 'written') return EMPTY_NODE_SIZE.height;
+  if (node.role !== 'written') return nodeHeight(undefined);
   return textFootprintHeight(promptPlainText(node.prompt ?? []));
 }
 
@@ -234,18 +235,25 @@ export function shiftToClearSpot(nodes: readonly Rect[], group: Rect | null, occ
   return taken ? shiftRightPastOccupied(taken, occupied, ROW_GAP_PX) : 0;
 }
 
+/** What the canvas measured a node at. */
+export interface MeasuredSize {
+  width: number;
+  height: number;
+  /** A text node's words as last drawn; words changed since make the size a stale one. */
+  words?: string;
+}
+
 /**
  * The rect each node already on the canvas takes, for a batch looking for a
  * clear spot.
  *
- * The canvas mounts only the nodes in view, so one off screen may never have
- * been measured, or kept the size it had before its content changed. Where
- * the document decides the size it is used: a group's own rect, an empty
- * node's box, a picture or video drawn at the node's width, a sound's or 3D
- * model's fixed box. Text takes the taller of what was
- * measured and what its words come to. Every node but a group also has its
- * task counts hung off its top right corner, so it takes the room
- * {@link withTaskCounts} gives it.
+ * The canvas mounts only the nodes in view, so one off screen keeps the size
+ * it had before its content changed. Where the document decides the size it is
+ * used: a group's own rect, an empty node's box, a picture or video drawn at
+ * the node's width, a sound's or 3D model's fixed box. Text takes what was
+ * measured while it holds the words it was measured with, and what its words
+ * come to otherwise. Every node but a group also has its task counts hung off
+ * its top right corner, so it takes the room {@link withTaskCounts} gives it.
  * Notes are left out: a pin draws above every node, so nothing placed over it
  * hides it.
  * @param placements - Every node, as the document places it.
@@ -255,7 +263,7 @@ export function shiftToClearSpot(nodes: readonly Rect[], group: Rect | null, occ
  */
 export function occupiedRects(
   placements: readonly NodePlacement[],
-  measuredOf: (id: string) => { width: number; height: number } | undefined,
+  measuredOf: (id: string) => MeasuredSize | undefined,
 ): Rect[] {
   const rects: Rect[] = [];
   for (const p of placements) {
@@ -291,7 +299,7 @@ export function withTaskCounts(rect: Rect): Rect {
  */
 export function footprintOf(
   p: NodePlacement,
-  measuredOf: (id: string) => { width: number; height: number } | undefined,
+  measuredOf: (id: string) => MeasuredSize | undefined,
 ): { width: number; height: number } {
   if (p.type === 'group') {
     return { width: p.width ?? 0, height: p.height ?? 0 };
@@ -306,16 +314,11 @@ export function footprintOf(
   }
   if (p.type in FILLED_NODE_HEIGHT) return { width: EMPTY_NODE_SIZE.width, height: FILLED_NODE_HEIGHT[p.type] };
   const measured = measuredOf(p.id);
-  if (p.type === 'text') {
-    // An unmounted node keeps the size it was last measured at, so words
-    // written into it off screen are counted by the estimate.
-    return {
-      width: measured?.width ?? EMPTY_NODE_SIZE.width,
-      height: Math.max(measured?.height ?? 0, textFootprintHeight(p.bodyText ?? '')),
-    };
+  if (p.type === 'text' && measured?.words !== (p.bodyText ?? '')) {
+    return { width: EMPTY_NODE_SIZE.width, height: textFootprintHeight(p.bodyText ?? '') };
   }
-  if (measured) return measured;
-  return { width: EMPTY_NODE_SIZE.width, height: EMPTY_NODE_SIZE.height };
+  if (measured) return { width: measured.width, height: measured.height };
+  return { width: EMPTY_NODE_SIZE.width, height: nodeHeight(undefined) };
 }
 
 /** Room left around a framed proposal, as `fitView` leaves around the canvas. */

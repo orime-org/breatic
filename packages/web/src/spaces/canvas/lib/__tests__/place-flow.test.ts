@@ -166,8 +166,8 @@ describe('where a flow lays itself out', () => {
 
 describe('how tall a node is taken to be', () => {
   it('gives an empty node and a generation the standard footprint', () => {
-    expect(estimateHeight(empty('Yours'))).toBe(EMPTY_NODE_SIZE.height);
-    expect(estimateHeight(generates('Result'))).toBe(EMPTY_NODE_SIZE.height);
+    expect(estimateHeight(empty('Yours'))).toBe(194);
+    expect(estimateHeight(generates('Result'))).toBe(194);
   });
 
   it('gives a node holding a picture the height the picture draws at (inner#1315)', () => {
@@ -194,23 +194,23 @@ describe('how tall a node is taken to be', () => {
       materialMedia: { coverUrl: null, width: null, height: null, duration: 3, mimeType: 'audio/mpeg', size: 1 },
     };
 
-    expect(estimateHeight(sound)).toBe(EMPTY_NODE_SIZE.height);
+    expect(estimateHeight(sound)).toBe(194);
   });
 
   it('cuts a block on each break, not the two an editor writes', () => {
     // Thirteen short lines: thirteen 20px lines of `text-sm` plus the 12px of
-    // padding `p-3` puts above and below. Counted the way a prompt box counts
+    // padding `p-3` puts above and below and the 1px border around it. Counted the way a prompt box counts
     // them -- two breaks between blocks -- the same words would be twenty-five
     // lines and the node half again as tall.
     const thirteen = written('Copy', Array.from({ length: 13 }, () => 'x').join('\n'));
 
-    expect(estimateHeight(thirteen)).toBe(13 * 20 + 24);
+    expect(estimateHeight(thirteen)).toBe(13 * 20 + 24 + 2);
   });
 
   it('stops growing where the body starts to clip', () => {
     const endless = written('Copy', 'a line of words\n'.repeat(200));
 
-    expect(estimateHeight(endless)).toBe(576);
+    expect(estimateHeight(endless)).toBe(578);
   });
 
   it('counts a full-width character as twice a half-width one', () => {

@@ -97,6 +97,19 @@ describe('planArrange — where each unit lands', () => {
     expect(at.get('e')).toEqual({ x: col1, y: row1 });
   });
 
+  it('reads the rows off the height each node draws, and leaves room for the results under it', () => {
+    // The results under a reach past the top of b and d.
+    const units = [{ ...unit('a', 0, 0, 100, 208), rowHeight: 100 }, unit('b', 0, 150), unit('c', 200, 0), unit('d', 200, 150)];
+
+    const at = planArrange(units, 'grid');
+
+    const next = 100 + COUNTS_PX + GAP_PX;
+    expect(at.get('a')).toEqual({ x: 0, y: 0 });
+    expect(at.get('c')).toEqual({ x: next, y: 0 });
+    expect(at.get('b')).toEqual({ x: 0, y: 208 + GAP_PX });
+    expect(at.get('d')).toEqual({ x: next, y: 208 + GAP_PX });
+  });
+
   it('starts from the origin it is given instead of the selection top-left', () => {
     const at = planArrange([unit('a', 300, 300), unit('b', 600, 300)], 'row', { x: 24, y: 72 });
 
@@ -195,6 +208,25 @@ describe('arrangeUnits — what stays and how much room a Group takes (inner#185
     const result = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
 
     expect(result.units).toContainEqual(unit('g', 80, 100, 320, 650));
+  });
+});
+
+describe('arrangeUnits — the row of results under a node (inner#1858)', () => {
+  it('makes the unit deeper and keeps the height the node draws, a Group by whatever reaches lowest', () => {
+    const nodes = [
+      node('a', 'image', 0, 0),
+      node('g', 'group', 300, 0, { size: { width: 200, height: 160 } }),
+      node('m', 'image', 320, 50, { parentId: 'g' }),
+      node('plain', 'image', 600, 0),
+    ];
+
+    const { units } = arrangeUnits(['a', 'g', 'plain'], nodes, new Set(), new Set(), new Map([['a', 108], ['m', 108]]));
+
+    expect(units).toEqual([
+      { ...unit('a', 0, 0, 100, 208), rowHeight: 100 },
+      { ...unit('g', 300, 0, 200, 258), rowHeight: 160 },
+      unit('plain', 600, 0),
+    ]);
   });
 });
 

@@ -12,6 +12,7 @@ import {
   useCanvasSession,
   useCanvasSessionStore,
 } from '@web/spaces/canvas/canvas-context';
+import { noteDrawnWords } from '@web/spaces/canvas/drawn-words';
 import { flowNodeWrapper } from '@web/spaces/canvas/flow-node-wrapper';
 import { endKeptEditor } from '@web/spaces/canvas/kept-editors';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -94,6 +95,10 @@ export const TextNode = React.memo(function TextNode({
     const el = displayRef.current;
     if (el) setClipped(el.scrollHeight > el.clientHeight + 1);
   }, [text, editing]);
+
+  React.useLayoutEffect(() => {
+    if (nodeId) noteDrawnWords(projectId, spaceId, nodeId, text);
+  }, [projectId, spaceId, nodeId, text]);
 
   /**
    * Leave edit mode, saying where focus should end up.
