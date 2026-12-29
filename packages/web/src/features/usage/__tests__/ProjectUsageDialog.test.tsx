@@ -77,8 +77,37 @@ it('says nothing was used in the period', async () => {
 it('says a failed read failed, and reads again on the button', async () => {
   fetchCredits.mockRejectedValueOnce(new Error('down'));
   show();
-  await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: '重试' }));
+  const failed = await screen.findByRole('alert');
+  expect(screen.getByText('—')).toBeInTheDocument();
+  await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
   expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+  expect(screen.queryByText('—')).toBeNull();
+});
+
+it('names the range the total is of until the picked one is in, and shows no people beside a failure', async () => {
+  show();
+  await screen.findByTestId('usage-total');
+  let fail: (error: Error) => void = () => {};
+  fetchCredits.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+  expect(screen.getByTestId('usage-total').parentElement).toHaveTextContent('最近 30 天');
+  expect(screen.getByTestId('usage-members')).toBeInTheDocument();
+  act(() => fail(new Error('down')));
+  await screen.findByRole('alert');
+  expect(screen.getByTestId('usage-total').parentElement).toHaveTextContent('最近 30 天');
+  expect(screen.queryByTestId('usage-members')).toBeNull();
+});
+
+it('shows no earlier storage while storage that could not be read is read again', async () => {
+  const client = show();
+  await screen.findByText('7 GiB');
+  fetchStorage.mockRejectedValueOnce(new Error('down'));
+  await act(() => client.invalidateQueries({ queryKey: ['project', 'p1', 'credits', 'usage', 'storage'] }));
+  const failed = await screen.findByRole('alert');
+  fetchStorage.mockReturnValueOnce(new Promise(() => {}));
+  await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('7 GiB')).toBeNull();
 });
 
 it('shows no earlier credits of a range that could not be read again, until it is', async () => {

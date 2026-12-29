@@ -100,7 +100,8 @@ describe('storage (U1)', () => {
     expect(await screen.findByText('20 GiB')).toBeInTheDocument();
     const card = screen.getByTestId('usage-storage');
     expect(card).toHaveTextContent('38 GiB / 100 GiB');
-    expect(within(card).getByTestId('usage-storage-bar')).toBeInTheDocument();
+    // This Studio's 20 of 100, then the 18 the account's other Studios hold.
+    expect([...within(card).getByTestId('usage-storage-bar').children].map((part) => part.getAttribute('style'))).toEqual(['width: 20%;', 'width: 18%;']);
   });
 
   it('says there is no limit and draws no share of one', async () => {
@@ -300,6 +301,31 @@ describe('nothing used, nothing read (U10)', () => {
     for (const id of ['usage-total', 'usage-projects', 'usage-members']) expect(screen.queryByTestId(id), id).toBeNull();
   });
 
+  it('shows no figures of a range left before its own re-read failed', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    show(client);
+    await screen.findByTestId('usage-total');
+    let fail: (error: Error) => void = () => {};
+    fetchCredits.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; })).mockRejectedValueOnce(new Error('down'));
+    act(() => void client.invalidateQueries({ queryKey: ['studio-usage', 'acme', 'credits'] }));
+    await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
+    await screen.findByRole('alert');
+    expect(screen.getByTestId('usage-projects')).toBeInTheDocument();
+    act(() => fail(new Error('down')));
+    await waitFor(() => expect(screen.queryByTestId('usage-projects')).toBeNull());
+    expect(screen.queryByTestId('usage-members')).toBeNull();
+  });
+
+  it('still says a Studio without Projects used nothing when another range cannot be read', async () => {
+    fetchStorage.mockResolvedValue(storage({ projects: [], unassignedBytes: 0 }));
+    fetchCredits.mockResolvedValueOnce(used(NOTHING)).mockRejectedValue(new Error('down'));
+    show();
+    await screen.findByText('这个工作室还没有用量。');
+    await userEvent.click(screen.getByRole('tab', { name: '最近 90 天' }));
+    await screen.findByRole('alert');
+    expect(screen.getByText('这个工作室还没有用量。')).toBeInTheDocument();
+  });
+
   it('shows no earlier storage while storage that could not be read is read again', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     show(client);
@@ -384,6 +410,8 @@ describe('nothing used, nothing read (U10)', () => {
     expect(screen.queryByTestId('usage-total')).toBeNull();
     for (const id of ['usage-storage', 'usage-projects', 'usage-members']) expect(screen.getByTestId(id), id).toBeInTheDocument();
     expect(screen.getByText('积分为最近 30 天，存储为当前占用')).toBeInTheDocument();
+    // Both tables name the range they are of, not the one that could not be read.
+    expect(screen.getByRole('heading', { name: '按成员' }).parentElement).toHaveTextContent('最近 30 天');
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
     expect(await screen.findByText('积分为全部，存储为当前占用')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();

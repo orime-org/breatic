@@ -27,24 +27,21 @@ interface UsageCredits<View> {
 /**
  * Reads the credits consumed over the range picked, starting on the last 30
  * days. Another range leaves the last one's figures up until its own are in,
- * and when it cannot be read; a range that could not be read again keeps none.
+ * and when it cannot be read; a range that could not be read again keeps none,
+ * the one left included.
  * @param queryKey - Where the credits are kept, without the range.
  * @param read - Reads one range.
  * @returns The range and its figures.
  */
 export function useUsageCredits<View>(queryKey: QueryKey, read: (range: UsageRange) => Promise<View>): UsageCredits<View> {
   const [range, setRange] = React.useState<UsageRange>('30d');
-  const query = useQuery({
-    queryKey: [...queryKey, range],
-    // The answer carries the range it was read for.
-    queryFn: async () => ({ range, view: await read(range) }),
-    staleTime: 0,
-  });
+  // The range whose figures were last in. Only which one is kept here: its figures are read where they are, so a failure since then takes them away.
+  const [last, setLast] = React.useState(range);
+  const query = useQuery({ queryKey: [...queryKey, range], queryFn: () => read(range), staleTime: 0 });
+  const held = latestRead(useQuery({ queryKey: [...queryKey, last], queryFn: () => read(last), enabled: false })).data;
   const { data, failed } = latestRead(query);
-  const [last, setLast] = React.useState(data);
-  if (data !== undefined && data !== last) setLast(data);
-  if (query.isError && last?.range === range) setLast(undefined);
-  const shown = data ?? (last?.range === range ? undefined : last);
+  if (data !== undefined && last !== range) setLast(range);
+  const shown = data !== undefined ? { range, view: data } : held !== undefined ? { range: last, view: held } : undefined;
   const { refetch } = query;
   const retry = React.useCallback((): void => void refetch(), [refetch]);
   return { range, setRange, shown, failed, waiting: !failed && shown !== undefined && shown.range !== range, retry };
