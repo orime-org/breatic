@@ -236,7 +236,8 @@ test('Tidy up leaves text changed out of sight the room its words draw, in any s
       { id: source, x: 0, y: 0 },
       // Far apart, so all are off screen; each is drawn once as it arrives, in the script of these words.
       ...texts.map(({ id }, index) => ({ id, type: 'text', x: 500, y: 6000 * (index + 1), data: { content: 'Quiet harbour' } })),
-      { id: last, x: 500, y: 6000 * (texts.length + 1) },
+      // Far to the right: the canvas opens on the middle of its first nodes, which then holds none of the texts.
+      { id: last, x: 60_000, y: 6000 * (texts.length + 1) },
     ],
     [...texts.map(({ id }) => id), last].map((id) => [source, id] as const),
   );
