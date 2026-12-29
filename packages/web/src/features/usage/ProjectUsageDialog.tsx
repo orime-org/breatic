@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { UsageRange } from '@breatic/shared';
+import { useQuery } from '@tanstack/react-query';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { fetchProjectCreditUsage, fetchProjectStorage } from '@web/data/api/usage';
 import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/features/usage/usage-parts';
+import { useUsageCredits } from '@web/features/usage/use-usage-credits';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
-import { useLastDefined } from '@web/lib/use-last-defined';
+import { latestRead } from '@web/lib/latest-read';
 import { withNames } from '@web/lib/slotted-text';
 import { LoadFailed } from '@web/ui/LoadFailed';
 
@@ -54,44 +54,36 @@ export function ProjectUsageDialog({ projectId, name, open, onOpenChange }: { pr
  */
 function ProjectUsageBody({ projectId }: { projectId: string }): React.JSX.Element {
   const t = useTranslation();
-  const [range, setRange] = React.useState<UsageRange>('30d');
-  const storage = useQuery({ queryKey: ['project', projectId, 'credits', 'usage', 'storage'], queryFn: () => fetchProjectStorage(projectId), staleTime: 0 });
-  const credits = useQuery({
-    queryKey: ['project', projectId, 'credits', 'usage', 'credits', range],
-    // The answer carries the range it was read for: the last one stays on screen until the next arrives.
-    queryFn: async () => ({ range, view: await fetchProjectCreditUsage(projectId, range) }),
-    placeholderData: keepPreviousData,
-    staleTime: 0,
-  });
-  const held = useLastDefined(credits.data);
-  const failed = credits.isError && !credits.isFetching;
+  const storageQuery = useQuery({ queryKey: ['project', projectId, 'credits', 'usage', 'storage'], queryFn: () => fetchProjectStorage(projectId), staleTime: 0 });
+  const storage = latestRead(storageQuery);
+  const { range, setRange, shown, failed, waiting, retry } = useUsageCredits(['project', projectId, 'credits', 'usage', 'credits'], (picked) => fetchProjectCreditUsage(projectId, picked));
   return (
     <div className='flex flex-col gap-5'>
       <div className='grid grid-cols-2 gap-6 border-b border-border pb-5'>
         <div>
           <p className='text-xs text-muted-foreground'>{t('usage.projectStorage')}</p>
-          {storage.isError && !storage.isFetching
-            ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storage.refetch()} />
+          {storage.failed
+            ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storageQuery.refetch()} />
             : storage.data === undefined
               ? <Skeleton className='h-7 w-24' />
               : <p className='text-xl font-bold tabular-nums'>{formatBytes(storage.data.bytes)}</p>}
         </div>
         <div>
-          <p className='text-xs text-muted-foreground'>{t('usage.creditsInRange', { period: t(RANGE_KEY[held?.range ?? range]) })}</p>
-          {held === undefined
+          <p className='text-xs text-muted-foreground'>{t('usage.creditsInRange', { period: t(RANGE_KEY[shown?.range ?? range]) })}</p>
+          {shown === undefined
             ? (failed ? <p className='text-xl font-bold'>—</p> : <Skeleton className='h-7 w-24' />)
-            : <p className='text-xl font-bold tabular-nums' data-testid='usage-total'>{formatCreditAmount(held.view.consumed)}</p>}
+            : <p className='text-xl font-bold tabular-nums' data-testid='usage-total'>{formatCreditAmount(shown.view.consumed)}</p>}
         </div>
       </div>
       <div>
         <div className='mb-3 flex justify-end'><RangeSwitch value={range} onChange={setRange} /></div>
         {failed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void credits.refetch()} />
-          : held === undefined
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={retry} />
+          : shown === undefined
             ? <Skeleton className='h-24 w-full' />
-            : <UsageOverTime bars={held.view.bars} range={held.range} consumed={held.view.consumed} waiting={credits.isPlaceholderData} small />}
+            : <UsageOverTime bars={shown.view.bars} range={shown.range} consumed={shown.view.consumed} waiting={waiting} small />}
       </div>
-      {failed || held === undefined || held.view.members.length === 0 ? null : <UsageMembers members={held.view.members} consumed={held.view.consumed} />}
+      {failed || shown === undefined || shown.view.members.length === 0 ? null : <UsageMembers members={shown.view.members} consumed={shown.view.consumed} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@
 
 import type { CreditDecimal, ProjectCreditUsageView } from '@breatic/shared';
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -30,10 +30,10 @@ const VIEW: ProjectCreditUsageView = {
 
 /**
  * Show the dialog.
+ * @param client - The app's query cache; a fresh one when omitted.
  * @returns The query client it reads through.
  */
-function show(): QueryClient {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): QueryClient {
   render(<QueryClientProvider client={client}><TooltipProvider><ProjectUsageDialog projectId='p1' name='春季短片' open onOpenChange={() => {}} /></TooltipProvider></QueryClientProvider>);
   return client;
 }
@@ -79,6 +79,29 @@ it('says a failed read failed, and reads again on the button', async () => {
   show();
   await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: '重试' }));
   expect(await screen.findByTestId('usage-total')).toBeInTheDocument();
+});
+
+it('shows no earlier credits of a range that could not be read again, until it is', async () => {
+  const client = show();
+  await screen.findByTestId('usage-total');
+  fetchCredits.mockRejectedValueOnce(new Error('down'));
+  await act(() => client.invalidateQueries({ queryKey: ['project', 'p1', 'credits'] }));
+  const failed = await screen.findByRole('alert');
+  expect(screen.queryByTestId('usage-total')).toBeNull();
+  fetchCredits.mockReturnValueOnce(new Promise(() => {}));
+  await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+  for (const id of ['usage-total', 'usage-members', 'usage-chart']) expect(screen.queryByTestId(id), id).toBeNull();
+});
+
+it('is read again each time it opens, however short a while ago it was', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  show(client);
+  await screen.findByTestId('usage-total');
+  await screen.findByText('7 GiB');
+  cleanup();
+  show(client);
+  await waitFor(() => expect(fetchCredits).toHaveBeenCalledTimes(2));
+  expect(fetchStorage).toHaveBeenCalledTimes(2);
 });
 
 it('keeps the storage and the switch when another range cannot be read', async () => {

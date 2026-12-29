@@ -17,6 +17,7 @@ import { fetchLedgerFilters, fetchStudioCredits, fetchStudioLedger } from '@web/
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { useTranslation } from '@web/i18n/use-translation';
+import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
@@ -73,7 +74,7 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = ledger;
   const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
 
-  const balanceFailed = balance.isError && !balance.isFetching;
+  const { data: head, failed: balanceFailed } = latestRead(balance);
   // A further page that failed says so under the lines instead.
   const ledgerFailed = ledger.isError && !isFetchNextPageError && !isFetching;
   const entries = React.useMemo(() => ledger.data?.pages.flatMap((page) => page.items) ?? [], [ledger.data]);
@@ -86,7 +87,6 @@ export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLEle
   });
   React.useEffect(() => scrollerRef(scroller), [scrollerRef, scroller]);
 
-  const head = balance.data;
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       {head?.charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
@@ -243,15 +243,18 @@ const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly Stu
  */
 const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actorId, onProject, onActor }: { slug: string; projectId: string; actorId: string; onProject: (next: string) => void; onActor: (next: string) => void }): React.JSX.Element {
   const t = useTranslation();
-  const { data, isError, refetch } = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'filters'], queryFn: () => fetchLedgerFilters(slug), staleTime: 0 });
+  const query = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'filters'], queryFn: () => fetchLedgerFilters(slug), staleTime: 0 });
+  // The names stay whatever becomes of a re-read: the entry picked is shown by its name.
+  const { data, isError, refetch } = query;
+  const read = latestRead(query);
   const locale = getLocale();
   const projects = React.useMemo(() => [...data?.projects ?? []].sort((a, b) => a.name.localeCompare(b.name, locale)), [data, locale]);
   const members = React.useMemo(() => [...data?.members ?? []].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', locale)), [data, locale]);
   const readAgain = React.useCallback((open: boolean): void => {
     if (open && isError) void refetch();
   }, [isError, refetch]);
-  const missing = data !== undefined ? null : (
-    <p className='px-2 py-1.5 text-sm text-muted-foreground'>{t(isError ? 'studio.container.credits.filterLoadError' : 'common.loading')}</p>
+  const missing = read.data !== undefined ? null : (
+    <p className='px-2 py-1.5 text-sm text-muted-foreground'>{t(read.failed ? 'studio.container.credits.filterLoadError' : 'common.loading')}</p>
   );
   return (
     <>

@@ -31,6 +31,7 @@ import { shownNumber, typedNumber, type TypedNumber } from '@web/lib/typed-numbe
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
 import { LoadFailed } from '@web/ui/LoadFailed';
@@ -133,7 +134,9 @@ function limitText(value: string | null, t: ReturnType<typeof useTranslation>): 
 export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element | null {
   const t = useTranslation();
   const query = useQuery({ queryKey: spendLimitsQueryKey(slug), queryFn: () => fetchSpendLimits(slug), staleTime: 0, retry: false });
-  const view = query.data;
+  const [editing, setEditing] = React.useState<SpendLimitMember | 'studio' | null>(null);
+  // While a dialog is open what it was opened on stays: what an admin is typing is not taken away.
+  const { data: view, failed } = editing === null ? latestRead(query) : { data: query.data, failed: false };
   const ids = React.useMemo(() => view?.members.map((member) => member.userId) ?? [], [view]);
   const people = useQuery({
     queryKey: ['users-by-ids', ...ids],
@@ -143,7 +146,6 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
   }).data;
   const personOf = React.useMemo(() => new Map((people ?? []).map((person) => [person.id, person])), [people]);
   const selfId = useCurrentUserStore((state) => state.user?.id);
-  const [editing, setEditing] = React.useState<SpendLimitMember | 'studio' | null>(null);
   const close = React.useCallback((): void => setEditing(null), []);
   const { refetch } = query;
   const [retried, setRetried] = React.useState(false);
@@ -152,14 +154,12 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
     void refetch();
   }, [refetch]);
 
-  // A re-read that failed is one too, once no dialog is open: what an admin is typing is not taken away.
-  const failed = query.isError && !query.isFetching && editing === null;
-  if (view === undefined || failed) {
+  if (view === undefined) {
     // A personal Studio or a deployment that charges no credits (404), or a user who is not its admin (403), has no such section; any other failure says so.
     const absent = query.error instanceof ApiException && (query.error.status === 403 || query.error.status === 404);
     if (absent) return null;
     // Whether there is a section at all is not known before the first answer; after a failure there is one to wait for.
-    if (!query.isError) return retried ? <Skeleton data-testid='studio-spend-caps-loading' className='h-40 w-full' /> : null;
+    if (!failed) return retried ? <Skeleton data-testid='studio-spend-caps-loading' className='h-40 w-full' /> : null;
     return <LoadFailed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} onRetry={retry} />;
   }
   const resetsAt = new Date(view.nextResetAt).toLocaleString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });

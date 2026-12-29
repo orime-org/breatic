@@ -269,6 +269,62 @@ describe('nothing used, nothing read (U10)', () => {
     expect(screen.queryByText('这个工作室还没有用量。')).toBeNull();
   });
 
+  it('shows no earlier figures of a range that could not be read again, until it is', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    show(client);
+    await screen.findByTestId('usage-total');
+    fetchCredits.mockRejectedValueOnce(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: ['studio-usage', 'acme', 'credits'] }));
+    const failed = await screen.findByRole('alert');
+    const figures = ['usage-total', 'usage-projects', 'usage-members'];
+    for (const id of figures) expect(screen.queryByTestId(id), id).toBeNull();
+    let answer: (value: StudioCreditUsageView) => void = () => {};
+    fetchCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const id of figures) expect(screen.queryByTestId(id), id).toBeNull();
+    act(() => answer(used({ consumed: amount(1200) })));
+    expect(await screen.findByTestId('usage-total')).toHaveTextContent('1,200');
+  });
+
+  it('does not bring those figures back while another range is read', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    show(client);
+    await screen.findByTestId('usage-total');
+    fetchCredits.mockRejectedValueOnce(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: ['studio-usage', 'acme', 'credits'] }));
+    await screen.findByRole('alert');
+    fetchCredits.mockReturnValueOnce(new Promise(() => {}));
+    await userEvent.click(screen.getByRole('tab', { name: '全部' }));
+    expect(fetchCredits).toHaveBeenLastCalledWith('acme', 'all');
+    for (const id of ['usage-total', 'usage-projects', 'usage-members']) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+
+  it('shows no earlier storage while storage that could not be read is read again', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    show(client);
+    await screen.findByText('20 GiB');
+    fetchStorage.mockRejectedValueOnce(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: ['studio-usage', 'acme', 'storage'] }));
+    const failed = await screen.findByRole('alert');
+    fetchStorage.mockReturnValueOnce(new Promise(() => {}));
+    await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('20 GiB')).toBeNull();
+    expect(within(screen.getByTestId('usage-projects')).queryByText('2 GiB')).toBeNull();
+  });
+
+  it('is read again each time the page opens, however short a while ago it was', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const { unmount } = show(client);
+    await screen.findByTestId('usage-total');
+    await screen.findByText('20 GiB');
+    unmount();
+    show(client);
+    await waitFor(() => expect(fetchCredits).toHaveBeenCalledTimes(2));
+    expect(fetchStorage).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the project table while another range is read and the storage could not be', async () => {
     fetchStorage.mockRejectedValue(new Error('down'));
     fetchCredits.mockResolvedValueOnce(used(NOTHING)).mockReturnValueOnce(new Promise(() => {}));

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getLocale, type StudioCreditUsageView, type StudioStorageView, type UsageRange } from '@breatic/shared';
@@ -11,10 +11,11 @@ import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { fetchStudioCreditUsage, fetchStudioStorage } from '@web/data/api/usage';
 import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/features/usage/usage-parts';
+import { useUsageCredits } from '@web/features/usage/use-usage-credits';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
-import { useLastDefined } from '@web/lib/use-last-defined';
+import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
 import { ArchivedBadge } from '@web/pages/studio/shared/badges';
 import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
@@ -31,56 +32,46 @@ import { CutName } from '@web/ui/PersonName';
  */
 export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
   const t = useTranslation();
-  const [range, setRange] = React.useState<UsageRange>('30d');
-  const storage = useQuery({ queryKey: ['studio-usage', slug, 'storage'], queryFn: () => fetchStudioStorage(slug), staleTime: 0 });
-  const credits = useQuery({
-    queryKey: ['studio-usage', slug, 'credits', range],
-    // The answer carries the range it was read for: the last one stays on screen until the next arrives.
-    queryFn: async () => ({ range, view: await fetchStudioCreditUsage(slug, range) }),
-    placeholderData: keepPreviousData,
-    staleTime: 0,
-  });
-  // Another range that could not be read: the tables keep what was read, under the range it is of.
-  const held = useLastDefined(credits.data);
-  const storageFailed = storage.isError && !storage.isFetching;
-  const creditsFailed = credits.isError && !credits.isFetching;
+  const storageQuery = useQuery({ queryKey: ['studio-usage', slug, 'storage'], queryFn: () => fetchStudioStorage(slug), staleTime: 0 });
+  const storage = latestRead(storageQuery);
+  const { range, setRange, shown, failed, waiting, retry } = useUsageCredits(['studio-usage', slug, 'credits'], (picked) => fetchStudioCreditUsage(slug, picked));
   return (
     <div className='mx-auto flex max-w-3xl flex-col gap-6'>
       <TabCard title={t('usage.storageTitle')} testId='usage-storage'>
-        {storageFailed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storage.refetch()} />
+        {storage.failed
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void storageQuery.refetch()} />
           : storage.data === undefined ? <Skeleton className='h-20 w-full' /> : <Storage storage={storage.data} />}
       </TabCard>
       <TabCard title={t('usage.creditsTitle')} action={<RangeSwitch value={range} onChange={setRange} />}>
-        {creditsFailed
-          ? <LoadFailed message={t('usage.loadFailed')} onRetry={() => void credits.refetch()} />
-          : held === undefined ? <Skeleton className='h-44 w-full' /> : (
+        {failed
+          ? <LoadFailed message={t('usage.loadFailed')} onRetry={retry} />
+          : shown === undefined ? <Skeleton className='h-44 w-full' /> : (
             <>
-              {Number(held.view.consumed) === 0 ? null : (
+              {Number(shown.view.consumed) === 0 ? null : (
                 <div className='mb-4 flex items-baseline gap-2'>
-                  <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(held.view.consumed)}</span>
+                  <span className='text-3xl font-extrabold tracking-tight tabular-nums' data-testid='usage-total'>{formatCreditAmount(shown.view.consumed)}</span>
                   <span className='text-sm text-muted-foreground'>{t('studio.container.credits.unit')}</span>
                 </div>
               )}
-              <UsageOverTime bars={held.view.bars} range={held.range} consumed={held.view.consumed} waiting={credits.isPlaceholderData} />
+              <UsageOverTime bars={shown.view.bars} range={shown.range} consumed={shown.view.consumed} waiting={waiting} />
             </>
           )}
       </TabCard>
-      {/* The credits name the Projects; credits that could not be read say so above. Storage that could not be read is not shown from an earlier read either. */}
-      {held !== undefined
+      {/* The credits name the Projects; credits that could not be read say so above. */}
+      {shown !== undefined
         ? (
           <ProjectsCard
-            storage={storageFailed ? undefined : storage.data}
-            projects={held.view.projects}
-            unassigned={held.view.unassigned}
-            range={held.range}
-            waiting={storage.isPending || (credits.isPlaceholderData && !storageFailed)}
+            storage={storage.data}
+            projects={shown.view.projects}
+            unassigned={shown.view.unassigned}
+            range={shown.range}
+            waiting={!storage.failed && (storage.data === undefined || waiting)}
           />
         )
-        : creditsFailed ? null : <Skeleton className='h-72 w-full' />}
-      {held === undefined || held.view.members.length === 0 ? null : (
-        <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[held.range])}>
-          <UsageMembers members={held.view.members} consumed={held.view.consumed} />
+        : failed ? null : <Skeleton className='h-72 w-full' />}
+      {shown === undefined || shown.view.members.length === 0 ? null : (
+        <TabCard title={t('usage.byMember')} note={t(RANGE_KEY[shown.range])}>
+          <UsageMembers members={shown.view.members} consumed={shown.view.consumed} />
         </TabCard>
       )}
     </div>

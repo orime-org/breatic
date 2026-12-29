@@ -16,6 +16,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { stubImageLoading } from '@web/test-utils/stub-image-loading';
 
 const fetchStudioCredits = vi.fn();
 const fetchStudioLedger = vi.fn();
@@ -97,10 +98,10 @@ function Address(): React.JSX.Element {
 
 /**
  * Show the page.
+ * @param client - The app's query cache; a fresh one when omitted.
  * @returns The render result and the query client it reads through.
  */
-function show(): ReturnType<typeof render> & { client: QueryClient } {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })): ReturnType<typeof render> & { client: QueryClient } {
   return Object.assign(render(
     <QueryClientProvider client={client}><TooltipProvider><MemoryRouter initialEntries={['/studio/acme/credits']}>
       <CreditsTab slug='acme' scroller={null} /><Address />
@@ -236,6 +237,7 @@ describe('the ledger (C3)', () => {
     show();
     await screen.findByTestId('studio-ledger-a');
     expect(screen.getAllByTestId('studio-ledger-day').map((day) => day.textContent)).toEqual(['2025年8月21日周四', '2025年8月20日周三']);
+    expect(['a', 'b'].map((id) => screen.getByTestId(`studio-ledger-${id}`).querySelector('td')?.textContent)).toEqual(['00:30', '23:30']);
   });
 
   it('groups lines under the user\'s own days, each with who, where, what and how much', async () => {
@@ -253,6 +255,21 @@ describe('the ledger (C3)', () => {
     expect(screen.getByTestId('studio-ledger-b')).toHaveTextContent('智能体对话');
     expect(ownDirection(row, '李静')).toEqual({ dir: 'auto', from: '李静' });
     expect(ownDirection(row, '夏季广告片')).toEqual({ dir: 'auto', from: '夏季广告片' });
+  });
+
+  it('shows the picture of whoever used the credits and of whose pack it is', async () => {
+    const restore = stubImageLoading('load');
+    try {
+      fetchStudioCredits.mockResolvedValue(credits({ lots: [lot({ buyerAvatarUrl: 'https://img.example/buyer.png' })] }));
+      fetchStudioLedger.mockResolvedValue({ items: [line({ actorAvatarUrl: 'https://img.example/actor.png' })], nextCursor: null });
+      show();
+      for (const [row, picture] of [['studio-ledger-e1', 'actor'], ['studio-lot-lot-1', 'buyer']] as const) {
+        const cell = await screen.findByTestId(row);
+        await waitFor(() => expect(cell.querySelector('img')?.getAttribute('src'), row).toContain(`https://img.example/${picture}.png`));
+      }
+    } finally {
+      restore();
+    }
   });
 
   it('never shows a model id', async () => {
@@ -332,6 +349,19 @@ describe('the ledger\'s pages (C4)', () => {
   });
 });
 
+it('asks for no next page while the ledger is read again: that would cancel the re-read (inner#1045)', async () => {
+  fetchStudioLedger.mockResolvedValue({ items: [line()], nextCursor: 'next' });
+  const { client } = show();
+  await screen.findByTestId('studio-ledger-e1');
+  await waitFor(() => expect(watched!.enabled).toBe(true));
+  let answer: (value: LedgerPage) => void = () => {};
+  fetchStudioLedger.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  act(() => { void client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }); });
+  await waitFor(() => expect(watched!.enabled).toBe(false));
+  await act(async () => { answer({ items: [line({ id: 'new' }), line()], nextCursor: 'next' }); await Promise.resolve(); });
+  await waitFor(() => expect(watched!.enabled).toBe(true));
+});
+
 describe('narrowing the ledger (C5)', () => {
   /**
    * Pick one entry of a filter.
@@ -380,6 +410,16 @@ describe('narrowing the ledger (C5)', () => {
     expect(fetchLedgerFilters).toHaveBeenCalledTimes(1);
     await pick('项目', '旧片');
     expect(fetchLedgerFilters).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a list that could not be read again could not be, above the names it had', async () => {
+    const { client } = show();
+    await screen.findByTestId('studio-ledger-e1');
+    fetchLedgerFilters.mockRejectedValue(new Error('down'));
+    await act(() => client.invalidateQueries({ queryKey: STUDIO_CREDITS_ROOT }));
+    await userEvent.click(screen.getByRole('combobox', { name: '项目' }));
+    expect(await screen.findByText('名单没能加载。')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '旧片' })).toBeInTheDocument();
   });
 
   it('keeps the page and the filters when a selection cannot be read, and reads it again on the button', async () => {
@@ -513,8 +553,22 @@ describe('loading', () => {
     expect(failed).toHaveTextContent('没能加载');
     expect(screen.queryByTestId('studio-spendable')).toBeNull();
     for (const id of ['spend-caps', 'studio-ledger-e1']) expect(screen.getByTestId(id), id).toBeInTheDocument();
+    let answer: (value: StudioCreditsView) => void = () => {};
+    fetchStudioCredits.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
-    expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+    for (const id of ['studio-spendable', 'studio-packs']) expect(screen.queryByTestId(id), id).toBeNull();
+    act(() => answer(credits()));
+    expect(await screen.findByTestId('studio-spendable')).toBeInTheDocument();
+  });
+
+  it('is read again each time the page opens, however short a while ago it was', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const { unmount } = show(client);
+    await screen.findByTestId('studio-spendable');
+    await screen.findByTestId('studio-ledger-e1');
+    unmount();
+    show(client);
+    for (const read of [fetchStudioCredits, fetchStudioLedger, fetchLedgerFilters]) await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 });

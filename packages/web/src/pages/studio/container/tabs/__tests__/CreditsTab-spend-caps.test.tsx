@@ -241,8 +241,10 @@ describe('the spend caps section when it cannot be read', () => {
     const again = Promise.withResolvers<typeof LIMITS>();
     spendLimits.mockReturnValueOnce(again.promise);
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));
-    // While it is read again the failure is gone, as with the balance above it.
+    // Until they are read the old limits stay away: a dialog opened on them would write them back.
     expect(screen.queryByTestId('studio-spend-caps-error')).toBeNull();
+    expect(screen.getByTestId('studio-spend-caps-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('studio-spend-caps')).toBeNull();
     again.resolve({ ...LIMITS, studioMonthly: '5000.000000' });
     expect(await screen.findByText('840 / 5,000 积分')).toBeInTheDocument();
   });
