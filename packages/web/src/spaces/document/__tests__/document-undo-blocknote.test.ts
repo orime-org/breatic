@@ -626,6 +626,25 @@ describe('undo and redo of blocks a step made or gave another type (inner#2487)'
     }
   });
 
+  it.each((['up', 'down'] as const).flatMap((direction) => ([
+    ['takes one of them out', (editor: Editor): void => { editor.removeBlocks([blockAt(editor, direction === 'up' ? 2 : 3).id]); }, 'Top; Aaaa(Cccc); Zzzz'],
+    ['moves one of them on', moveByKey('Eeee', 'down'), 'Top; Aaaa(Cccc); .*Eeee.*'],
+  ] as [string, Act, string][]).map((one) => [direction, ...one] as const)))('puts back the rest of the nested paragraphs the user moved %s at once where somebody else %s', (direction, _what, theirs, left) => {
+    const { me, peer, manager } = two();
+    const nested = { type: 'paragraph', content: 'Aaaa', children: [{ type: 'paragraph', content: 'Cccc' }, { type: 'paragraph', content: 'Eeee' }] };
+    me.replaceBlocks(me.document, [{ type: 'paragraph', content: 'Top' }, nested, { type: 'paragraph', content: 'Zzzz' }] as never);
+    manager.clear();
+    dispatch((tr) => tr.setSelection(TextSelection.create(tr.doc, placeOf(tr.doc, 'Cccc'), placeOf(tr.doc, 'Eeee') + 4)))(me);
+    moveRowsFromKeyboard(me as never, direction);
+    theirs(peer);
+    const after = outline(me);
+    for (const state of [left, after, left, after]) {
+      manager[state === left ? 'undo' : 'redo']();
+      expect(outline(me)).toMatch(new RegExp(`^${state.replace(/[()]/g, '\\$&')}$`));
+      expect(outline(peer)).toBe(outline(me));
+    }
+  });
+
   /** Drags what is selected ahead of some words, or behind them. */
   const carry = (editor: Editor, by: string, behind = false): void => {
     const view = editor.prosemirrorView!;

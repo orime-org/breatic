@@ -350,9 +350,10 @@ class BodyUndoManager extends KeepingUndoManager {
         // The words stay also where only the content of the block they are in does.
         if (!changedWords(doc, words) && !liesIn(doc, Y.getItem(doc.store, words.letters[0]!.id), kept) && !ends.some((end) => liesIn(doc, end, kept) || away.has(boxIdOf(end)!))) continue;
         for (const end of ends) {
-          const now = itemNow(doc, end);
-          if (now === null) away.add(boxIdOf(end)!);
-          else keep(now);
+          const [now, id] = [itemNow(doc, end), boxIdOf(end)];
+          if (now !== null) keep(now);
+          // One without an id, a list of blocks among them, names no block.
+          else if (id !== undefined) away.add(id);
         }
       }
       const going = live.filter(goes);
