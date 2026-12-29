@@ -19,7 +19,7 @@ import { getViewportForBounds, type Viewport } from '@xyflow/react';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
-import { EMPTY_NODE_SIZE, groupRectForMembers, mediaNodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, FILLED_NODE_HEIGHT, groupRectForMembers, mediaNodeHeight, nodeHeight, type Rect } from '@web/spaces/canvas/group-geometry';
 import { GENERATE_PANEL_WIDTH_PX } from '@web/spaces/canvas/generate/panel-width';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
 
@@ -240,8 +240,9 @@ export function shiftToClearSpot(nodes: readonly Rect[], group: Rect | null, occ
  *
  * The canvas mounts only the nodes in view, so one off screen may never have
  * been measured, or kept the size it had before its content changed. Where
- * the document decides the size it is used: a group's own rect, and a picture
- * or video drawn at the node's width. Text takes the taller of what was
+ * the document decides the size it is used: a group's own rect, an empty
+ * node's box, a picture or video drawn at the node's width, a sound's or 3D
+ * model's fixed box. Text takes the taller of what was
  * measured and what its words come to. Every node but a group also has its
  * task counts hung off its top right corner, so it takes the room
  * {@link withTaskCounts} gives it.
@@ -295,9 +296,15 @@ export function footprintOf(
   if (p.type === 'group') {
     return { width: p.width ?? 0, height: p.height ?? 0 };
   }
-  if ((p.type === 'image' || p.type === 'video') && p.mediaWidth && p.mediaHeight) {
-    return { width: EMPTY_NODE_SIZE.width, height: mediaNodeHeight(p.mediaWidth, p.mediaHeight) };
+  const picture = p.mediaWidth && p.mediaHeight ? { width: p.mediaWidth, height: p.mediaHeight } : undefined;
+  if (p.empty && p.type !== 'text' && p.type !== 'annotation') {
+    // Only an empty picture node holds the box its picture will take (`NodeContent`).
+    return { width: EMPTY_NODE_SIZE.width, height: nodeHeight(p.type === 'image' ? picture : undefined) };
   }
+  if ((p.type === 'image' || p.type === 'video') && picture !== undefined) {
+    return { width: EMPTY_NODE_SIZE.width, height: mediaNodeHeight(picture.width, picture.height) };
+  }
+  if (p.type in FILLED_NODE_HEIGHT) return { width: EMPTY_NODE_SIZE.width, height: FILLED_NODE_HEIGHT[p.type] };
   const measured = measuredOf(p.id);
   if (p.type === 'text') {
     // An unmounted node keeps the size it was last measured at, so words
@@ -315,14 +322,14 @@ export function footprintOf(
 const FRAME_PADDING = 0.1;
 
 /**
- * Where to put the camera once a proposal has landed: centred on what was
- * placed, at the user's zoom while it fits, zoomed out just enough to show
+ * Where to put the camera to show something just placed or arranged: centred
+ * on it, at the zoom asked for while it fits, zoomed out just enough to show
  * all of it when it does not, never past the canvas floor.
- * @param bounds - The rect of what landed, in flow coordinates.
+ * @param bounds - The rect to show, in flow coordinates.
  * @param pane - The canvas pane's size in screen pixels.
  * @param pane.width - Its width.
  * @param pane.height - Its height.
- * @param zoom - The user's zoom now.
+ * @param zoom - The closest zoom to show it at.
  * @returns The viewport to move to.
  * @throws {never} Never.
  */

@@ -2152,7 +2152,8 @@ export function renderProductGuide(): string {
       "(rows from the top, left to right) from the selection's top-left corner, or " +
       `${quoted(t("canvas.toolbar.arrangeFlow"))}, left to right along the connections between them as ` +
       `${quoted(t("viewportToolbar.tidyUp"))} does for the whole canvas; a single selected group lays out ` +
-      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "its members inside itself and then fits itself to them. A sticky note standing on a node that moves goes along " +
+      "with it. Locked nodes, the members of a locked group and " +
       "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
       `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
       "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +

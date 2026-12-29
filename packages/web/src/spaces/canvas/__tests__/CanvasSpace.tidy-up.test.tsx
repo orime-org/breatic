@@ -26,6 +26,18 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
   return { ...actual, useSpaceConnection: () => useSocket({ name: '', doc: undefined as never }) };
 });
 vi.mock('@web/data/api/users', () => ({ usersApi: { getByIds: () => Promise.resolve([]) } }));
+const remote = vi.hoisted(() => ({ holding: new Set<string>() }));
+vi.mock('@web/spaces/canvas/use-buffer-access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/spaces/canvas/use-buffer-access')>();
+  return {
+    ...actual,
+    useBufferAccess: (...args: Parameters<typeof actual.useBufferAccess>) => {
+      const access = actual.useBufferAccess(...args);
+      access.heldByRemote = () => remote.holding;
+      return access;
+    },
+  };
+});
 const moved = vi.hoisted(() => ({ viewports: [] as Viewport[] }));
 vi.mock('@xyflow/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xyflow/react')>();
@@ -41,6 +53,8 @@ vi.mock('@xyflow/react', async (importOriginal) => {
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { modelsApi } from '@web/data/api/models';
 import { addEdge, addNode, getCanvasUndoManager, readNodes } from '@web/data/yjs/canvas-space';
+import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
+import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
@@ -128,8 +142,27 @@ function select(...ids: string[]): void {
   });
 }
 
+/**
+ * Arranges what is selected along its links, from the menu above it.
+ */
+async function byConnections(): Promise<void> {
+  await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
+  await userEvent.click(await screen.findByTestId('group-toolbar-arrange-flow'));
+}
+
+/**
+ * The point the camera was last centred on.
+ * @returns It, in flow coordinates.
+ */
+function centre(): { x: number; y: number } {
+  const { x, y, zoom } = moved.viewports.at(-1)!;
+  // xyflow takes a pane it cannot measure, as in jsdom, for 500 square.
+  return { x: (250 - x) / zoom, y: (250 - y) / zoom };
+}
+
 beforeEach(() => {
   moved.viewports.length = 0;
+  remote.holding = new Set();
   useCanvasStore.getState().reset();
   useUIStore.setState({ activeRegion: 'space' });
   useCurrentUserStore.getState().setUser({ id: 'u-1', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' });
@@ -139,6 +172,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearAllDocSizes();
   _resetForTests();
   vi.restoreAllMocks();
 });
@@ -198,7 +232,103 @@ describe('Tidy up on the whole canvas', () => {
     tidy();
 
     expect(places()).toEqual({ lock: { x: 1000, y: 0 }, a: { x: 1000 - 360, y: 0 }, b: { x: 1000 + 360, y: 0 } });
-    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['This item is locked — unlock it to make changes.']);
+  });
+
+  it('leaves a node someone else is dragging and a note they are dragging where they are, and says so', () => {
+    seed('a', 900, 900);
+    seed('theirs', 1000, 0);
+    seed('b', 0, 0);
+    seed('note', 910, 910, { type: 'annotation' });
+    link('a', 'theirs');
+    link('theirs', 'b');
+    remote.holding = new Set(['theirs', 'note']);
+    mount();
+
+    tidy();
+
+    expect(places()).toEqual({ theirs: { x: 1000, y: 0 }, a: { x: 640, y: 0 }, b: { x: 1360, y: 0 }, note: { x: 910, y: 910 } });
+    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['Someone else is moving this.']);
+  });
+
+  it('carries a locked note along with the node it stands on', () => {
+    seed('a', 900, 900);
+    seed('b', 0, 0);
+    seed('note', 910, 910, { type: 'annotation', data: { locked: true } });
+    link('a', 'b');
+    mount();
+
+    tidy();
+
+    expect(places()['note']).toEqual({ x: 10, y: 10 });
+  });
+
+  it('spaces a column by the room each node takes: a filled sound, and the row of results under a picture', () => {
+    const result = { content: 'https://assets.example.test/a.png', coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 };
+    const cells = [{ status: 'done', result }, { status: 'done', result }];
+    seed('src', 0, 0);
+    seed('sound', 400, 0, { type: 'audio', data: { content: 'https://assets.example.test/a.mp3' } });
+    seed('several', 400, 300, { data: { content: result.content, mediaWidth: 280, mediaHeight: 280, results: cells, selectedResult: 0 } });
+    seed('last', 400, 900);
+    link('src', 'sound');
+    link('src', 'several');
+    link('src', 'last');
+    mount();
+
+    tidy();
+
+    const now = places();
+    expect(now['several'].y - now['sound'].y).toBe(110 + 48);
+    expect(now['last'].y - now['several'].y).toBe(288 + 108 + 48);
+  });
+
+  it('writes nothing the second time from the fractional places a drag leaves', () => {
+    // 166 / 0.73 moved by its whole travel lands a rounding hair off -873.
+    seed('a', -900 / 0.73, 0);
+    seed('b', 166 / 0.73, 0);
+    link('a', 'b');
+    mount();
+    tidy();
+    const before = places();
+    expect(before['b'].x).not.toBe(-873);
+    expect(before['b'].x).toBeCloseTo(-873);
+    const undoable = steps();
+
+    tidy();
+
+    expect(places()).toEqual(before);
+    expect(steps()).toBe(undoable);
+  });
+
+  it('centres the camera on where everything ends up, what stays and a pin above its tip included', () => {
+    seed('a', 0, 5000);
+    seed('b', 0, 6000);
+    seed('pin', 100, 4000, { type: 'annotation' });
+    link('a', 'b');
+    mount();
+
+    tidy();
+
+    // a and b end side by side at y 5000; the pin is drawn above y 4000.
+    const pin = readNodes(getDoc(NAME)).find((node) => node.id === 'pin')!;
+    expect(pin.position).toEqual({ x: 100, y: 4000 });
+    expect(centre().x).toBeCloseTo((288 + 72 + 288) / 2);
+    expect(centre().y).toBeLessThan((4000 + 5000 + 192) / 2);
+    expect(centre().y).toBeGreaterThan((3700 + 5000 + 192) / 2);
+  });
+
+  it('leaves the camera where it is when the write is refused', () => {
+    seed('a', 500, 500);
+    seed('b', 0, 0);
+    link('a', 'b');
+    mount();
+    const before = places();
+    act(() => enterSize(NAME, 'F'));
+
+    tidy();
+
+    expect(places()).toEqual(before);
+    expect(moved.viewports).toHaveLength(0);
   });
 
   it('writes nothing and adds no undo step on a canvas already tidy, and still brings it all into view', () => {
@@ -263,8 +393,7 @@ describe('Arrange, by connections', () => {
     mount();
     select('a', 'b');
 
-    await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
-    await userEvent.click(await screen.findByTestId('group-toolbar-arrange-flow'));
+    await byConnections();
 
     expect(places()).toEqual({ a: { x: 100, y: 100 }, b: { x: 460, y: 100 }, other: { x: 2000, y: 2000 } });
     expect(moved.viewports).toHaveLength(0);
@@ -279,8 +408,7 @@ describe('Arrange, by connections', () => {
     mount();
     select('g');
 
-    await userEvent.click(await screen.findByTestId('group-toolbar-arrange'));
-    await userEvent.click(await screen.findByTestId('group-toolbar-arrange-flow'));
+    await byConnections();
 
     const now = places();
     expect(now['g']).toEqual({ x: 1000, y: 1000 });
@@ -289,5 +417,45 @@ describe('Arrange, by connections', () => {
     expect(now['note']).toEqual({ x: 1034, y: 1034 });
     const group = readNodes(getDoc(NAME)).find((node) => node.id === 'g');
     expect(group?.data).toMatchObject({ width: 24 + 288 + 72 + 288 + 24, height: 24 + 192 + 24 });
+  });
+
+  it('writes nothing the second time inside a Group, one that holds a locked member included', async () => {
+    for (const locked of [false, true]) {
+      const g = `g-${String(locked)}`;
+      const at = locked ? 3000 : 1000 / 0.73;
+      seed(g, at, at, { type: 'group', data: { width: 1500, height: 1500 } });
+      seed(`${g}-stay`, 124, 124, { parentId: g, data: { locked } });
+      seed(`${g}-up`, 700, 700, { parentId: g });
+      seed(`${g}-loose`, 24, 900, { parentId: g });
+      link(`${g}-up`, `${g}-stay`);
+    }
+    mount();
+    for (const g of ['g-false', 'g-true']) {
+      select(g);
+      await byConnections();
+      const before = places();
+      const undoable = steps();
+
+      select(g);
+      await byConnections();
+
+      expect(places(), g).toEqual(before);
+      expect(steps(), g).toBe(undoable);
+    }
+  });
+
+  it('starts from the Group\'s own corner, not from where its members stand', async () => {
+    seed('g', 1000, 1000, { type: 'group', data: { width: 1500, height: 1500 } });
+    seed('b', 600, 600, { parentId: 'g' });
+    seed('a', 600, 1000, { parentId: 'g' });
+    link('a', 'b');
+    mount();
+    select('g');
+
+    await byConnections();
+
+    const now = places();
+    expect(now['g']).toEqual({ x: 1000, y: 1000 });
+    expect(now['a']).toEqual({ x: 24, y: 24 });
   });
 });

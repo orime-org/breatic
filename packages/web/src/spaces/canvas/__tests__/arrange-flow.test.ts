@@ -7,8 +7,9 @@
  * moving nothing.
  */
 
+import dagre from '@dagrejs/dagre';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArrangeUnit } from '@web/spaces/canvas/arrange-layout';
 import { planFlowArrange, unitLinks, type FlowLink } from '@web/spaces/canvas/arrange-flow';
@@ -145,6 +146,30 @@ describe('planFlowArrange — any board', () => {
   });
 });
 
+describe('planFlowArrange — a storyboard', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('hands dagre only the links that give the columns, so shots that follow each other and share characters lay out at once', () => {
+    const layout = vi.spyOn(dagre, 'layout');
+    const shots = Array.from({ length: 50 }, (_, index) => unit(`s${index}`, index * 40, 400 + index * 30));
+    const cast = Array.from({ length: 3 }, (_, index) => unit(`c${index}`, 0, index * 100));
+    const drawn = links(
+      ...shots.slice(1).map((shot, index) => `s${index}>${shot.id}`),
+      ...cast.flatMap((one) => shots.map((shot) => `${one.id}>${shot.id}`)),
+    );
+
+    const now = new Map(placed([...shots, ...cast], planFlowArrange([...shots, ...cast], drawn, [])).map((u) => [u.id, u]));
+
+    // Each character reaches every later shot through the first one.
+    for (const [graph] of layout.mock.calls) {
+      expect(graph.edgeCount()).toBe(49 + 3);
+      // The default ranker takes seconds on some boards of a few hundred nodes.
+      expect(graph.graph()).toMatchObject({ ranker: 'tight-tree' });
+    }
+    for (const link of drawn) expect(now.get(link.source)!.x + 288).toBeLessThan(now.get(link.target)!.x);
+  });
+});
+
 describe('planFlowArrange — flows and unconnected units', () => {
   it('lays a flow left to right from the top-left of what it arranges', () => {
     const units = [unit('c', 0, 900), unit('a', 700, 100), unit('b', 40, 400)];
@@ -173,6 +198,24 @@ describe('planFlowArrange — flows and unconnected units', () => {
 
     expect(at.get('first')!.y).toBeLessThan(at.get('second')!.y);
     expect(at.get('second')!.y).toBeLessThan(at.get('third')!.y);
+  });
+
+  it('lists a column as the upstream units stand, whatever would take out a crossing', () => {
+    // a over b lead to c over d; only turning c and d over takes out the crossing.
+    const units = [unit('a', 0, 0), unit('b', 0, 250), unit('c', 400, 0), unit('d', 400, 250)];
+
+    const at = planFlowArrange(units, links('a>c', 'a>d', 'b>c'), []);
+
+    expect(at.get('c')!.y).toBeLessThan(at.get('d')!.y);
+  });
+
+  it('makes the rows of unconnected units as wide as the widest flow', () => {
+    const chain = Array.from({ length: 6 }, (_, index) => unit(`f${index}`, index * 400, 0));
+    const loose = Array.from({ length: 6 }, (_, index) => unit(`u${index}`, index * 400, 900));
+
+    const at = planFlowArrange([...chain, ...loose], links('f0>f1', 'f1>f2', 'f2>f3', 'f3>f4', 'f4>f5'), []);
+
+    expect(new Set(loose.map((one) => at.get(one.id)!.y)).size).toBe(1);
   });
 
   it('puts unconnected units in rows under every flow, in reading order', () => {
@@ -214,7 +257,67 @@ describe('planFlowArrange — flows and unconnected units', () => {
   });
 });
 
+describe('planFlowArrange — which link of a loop runs back', () => {
+  const units = [unit('a', 0, 0), unit('b', 900, 0)];
+
+  it('is the newest, not the last by id', () => {
+    const at = planFlowArrange(units, [
+      { id: 'z', source: 'a', target: 'b', createdAt: 1 },
+      { id: 'y', source: 'b', target: 'a', createdAt: 2 },
+    ], []);
+
+    expect(at.get('a')!.x).toBeLessThan(at.get('b')!.x);
+  });
+
+  it('is the last by id when both were made at once, whatever order they are listed in', () => {
+    const both = [
+      { id: 'y', source: 'b', target: 'a', createdAt: 1 },
+      { id: 'z', source: 'a', target: 'b', createdAt: 1 },
+    ];
+
+    for (const drawn of [both, [...both].reverse()]) {
+      const at = planFlowArrange(units, drawn, []);
+      expect(at.get('b')!.x).toBeLessThan(at.get('a')!.x);
+    }
+  });
+});
+
 describe('planFlowArrange — units that stay put', () => {
+  it('leaves a column\'s gap beside one, so its task counts stay in sight', () => {
+    const at = planFlowArrange([unit('p', 0, 50), unit('q', 400, 50)], links('p>q'), [unit('stay', 0, 0)]);
+
+    expect(at.get('p')).toEqual({ x: 288 + COLUMN_GAP, y: 50 });
+  });
+
+  it('moves a unit of a held flow down until it is clear of another that stays', () => {
+    const at = planFlowArrange([unit('b', 400, 0), unit('c', 0, 900)], links('a>b'), [unit('a', 0, 0), unit('other', 360, 50)]);
+
+    expect(at.get('b')).toEqual({ x: 288 + COLUMN_GAP, y: 50 + 192 + 24 });
+  });
+
+  it('pulls an upstream unit left of one that stays nearer than the columns would put it', () => {
+    const at = planFlowArrange([unit('y', 0, 600), unit('z', 0, 1200)], links('pin>near', 'y>near'), [unit('pin', 0, 0), unit('near', 100, 600)]);
+
+    expect(at.get('y')!.x).toBe(100 - COLUMN_GAP - 288);
+  });
+
+  it('goes on under a held flow that stands in the way', () => {
+    const units = [unit('b', 400, 0), unit('p', 0, 250), unit('q', 400, 250), unit('d', 400, 300)];
+
+    const at = planFlowArrange(units, links('a>b', 'p>q', 'c>d'), [unit('a', 0, 0), unit('c', 0, 300)]);
+
+    expect(at.get('p')).toEqual({ x: 0, y: 300 + 192 + FLOW_GAP });
+  });
+
+  it('starts the next row of unconnected units under one that stays level with the row', () => {
+    const units = [unit('u1', 0, 0), unit('u2', 720, 0), unit('u3', 1080, 0), unit('u4', 0, 900)];
+
+    const at = planFlowArrange(units, [], [unit('tall', 360, 0, 288, 500)]);
+
+    expect(at.get('u2')).toEqual({ x: 720, y: 0 });
+    expect(at.get('u4')).toEqual({ x: 0, y: 500 + 48 });
+  });
+
   it('lays a flow around the one in its middle: upstream to its left, downstream to its right', () => {
     const song = unit('song', 2000, 1000);
     const units = [unit('lyrics', 5000, 3000), unit('mv', 0, 0)];

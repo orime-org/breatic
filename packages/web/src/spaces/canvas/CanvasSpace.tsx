@@ -151,6 +151,7 @@ import {
 import { matchDuplicateShortcut } from '@web/spaces/canvas/canvas-duplicate-shortcut';
 import { DELETE_KEYS } from '@web/spaces/canvas/shortcuts/canvas-shortcuts';
 import { whatToFocus } from '@web/spaces/canvas/lib/after-placing';
+import { resultStripFlowDepth } from '@web/spaces/canvas/overlay-scale';
 import { FIT_VIEW_OPTIONS } from '@web/spaces/canvas/viewport-config';
 import {
   matchGroupShortcut,
@@ -297,7 +298,7 @@ import {
   type NodeGroupInfo,
 } from '@web/spaces/canvas/group-toolbar';
 import { planFlowArrange, unitLinks } from '@web/spaces/canvas/arrange-flow';
-import { arrangeFrame, arrangeUnits, movedNodes, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
+import { arrangeFrame, arrangeUnits, movedNodes, planArrange, planGroupFit, samePlace, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
 import { downloadEntries, planDownload, zipName } from '@web/spaces/canvas/batch-download';
 import { planGroupDrag, type DragNode, type GroupDragOps } from '@web/spaces/canvas/group-drag';
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
@@ -458,6 +459,8 @@ const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
 interface ArrangePlan {
   /** Every node in absolute form, as the document has them. */
   nodes: DragNode[];
+  /** The same nodes, each as tall as it is with the row of results under it. */
+  roomy: DragNode[];
   /** Ids a remote gesture is moving. */
   held: ReadonlySet<string>;
   /** The lone selected Group whose members are arranged inside it. */
@@ -3626,16 +3629,21 @@ function CanvasSpaceInner({
 
   // The nodes an arrange lays out, each at the size it takes on the canvas: a
   // node off screen may never have been measured, so the document's own facts
-  // come first (`footprintOf`).
-  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): DragNode[] => {
+  // come first (`footprintOf`). `roomy` adds the row of results hung under a
+  // node, which the next one has to clear; a Group's frame is not fitted to it.
+  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): Pick<ArrangePlan, 'nodes' | 'roomy'> => {
     const byId = new Map(settled.map((node) => [node.id, node]));
-    const sizes = new Map(
-      readNodePlacements(projectId, spaceId).map((placement) => [placement.id, footprintOf(placement, measuredSizeOf)]),
-    );
-    return settled.map((node) => {
+    const placements = new Map(readNodePlacements(projectId, spaceId).map((placement) => [placement.id, placement]));
+    const nodes = settled.map((node) => {
       const placed = toPlacedDragNode(node, byId);
-      return { ...placed, size: sizes.get(node.id) ?? placed.size };
+      const placement = placements.get(node.id);
+      return placement === undefined ? placed : { ...placed, size: footprintOf(placement, measuredSizeOf) };
     });
+    const roomy = nodes.map((node) => ({
+      ...node,
+      size: { ...node.size, height: node.size.height + resultStripFlowDepth(placements.get(node.id)?.results) },
+    }));
+    return { nodes, roomy };
   }, [projectId, spaceId, measuredSizeOf]);
 
   // What an arrange of these nodes moves and where to: a toast for what a lock
@@ -3643,15 +3651,19 @@ function CanvasSpaceInner({
   // notes standing on it. Null when fewer than two units can move.
   const planArrangement = React.useCallback((ids: readonly string[], layout: ArrangeLayout): ArrangePlan | null => {
     const settled = buffer.settled();
-    const nodes = arrangeableNodes(settled);
+    const { nodes, roomy } = arrangeableNodes(settled);
     const held = buffer.heldByRemote();
     const locked = lockedNodeIds(settled);
-    const picked = arrangeUnits(ids, nodes, locked, held);
+    const picked = arrangeUnits(ids, roomy, locked, held);
     if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
     else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
     if (picked.units.length < 2) return null;
     const group = nodes.find((node) => node.id === picked.groupId);
-    const origin = group && { x: group.absPos.x + GROUP_PADDING, y: group.absPos.y + GROUP_PADDING };
+    // A member that stays holds the frame around it, so the frame's corner says
+    // nothing about where the others start: they start from where they stand.
+    const origin = group && picked.stays.length === 0
+      ? { x: group.absPos.x + GROUP_PADDING, y: group.absPos.y + GROUP_PADDING }
+      : undefined;
     const at = layout === 'flow'
       ? planFlowArrange(
         picked.units,
@@ -3660,7 +3672,7 @@ function CanvasSpaceInner({
         origin,
       )
       : planArrange(picked.units, layout, origin);
-    return { nodes, held, group, moved: movedNodes(nodes, picked.units, at, new Set([...locked, ...held])) };
+    return { nodes, roomy, held, group, moved: movedNodes(nodes, picked.units, at, held) };
   }, [arrangeableNodes, buffer, projectId, spaceId, t]);
 
   // Arrange the selection: a lone Group's members inside it, the Group then
@@ -3682,7 +3694,8 @@ function CanvasSpaceInner({
       const fit = planGroupFit(group.id, members);
       const fitted = fit.expansions.every(
         (frame) =>
-          frame.position.x === group.absPos.x && frame.position.y === group.absPos.y && frame.width === group.size.width && frame.height === group.size.height,
+          samePlace(frame.position.x, group.absPos.x) && samePlace(frame.position.y, group.absPos.y) &&
+          samePlace(frame.width, group.size.width) && samePlace(frame.height, group.size.height),
       );
       if (moved.size === 0 && fitted) return;
       writeMoveOps({ ...fit, positions: [...fit.positions, ...notes] });
@@ -3702,13 +3715,13 @@ function CanvasSpaceInner({
       'flow',
     );
     if (plan === null) return;
-    const { nodes, moved } = plan;
+    const { roomy, moved } = plan;
     if (moved.size > 0) {
       const positions = [...moved].map(([id, position]) => ({ id, position, parentId: null }));
       if (writeMoveOps({ reparents: [], positions, expansions: [] }) === undefined) return;
     }
     const bounds = groupRectForMembers(
-      arrangeFrame(nodes, moved).map((node) => ({
+      arrangeFrame(roomy, moved).map((node) => ({
         x: node.absPos.x,
         // A pin's position is its tip, the bottom of what is drawn.
         y: node.type === 'annotation' ? node.absPos.y - node.size.height : node.absPos.y,

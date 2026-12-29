@@ -11,7 +11,7 @@
  */
 
 import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
-import type { DragNode, GroupDragOps } from '@web/spaces/canvas/group-drag';
+import { rectOf, type DragNode, type GroupDragOps } from '@web/spaces/canvas/group-drag';
 import { GROUP_PADDING, groupRectForMembers, rectContainsPoint, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
 import { canJoinGroup } from '@web/spaces/canvas/group-membership';
 import { loneGroupOf } from '@web/spaces/canvas/group-toolbar';
@@ -45,12 +45,14 @@ export interface ArrangeSelection {
 }
 
 /**
- * The rect a node takes on its own.
- * @param node - The node in absolute form.
- * @returns Its rect.
+ * Whether two coordinates are the same place. A move is written as a travel
+ * added to where a node was, which can leave it a rounding hair off.
+ * @param a - One coordinate.
+ * @param b - The other.
+ * @returns True when they are.
  */
-function rectOf(node: DragNode): Rect {
-  return { x: node.absPos.x, y: node.absPos.y, width: node.size.width, height: node.size.height };
+export function samePlace(a: number, b: number): boolean {
+  return Math.abs(a - b) < 0.01;
 }
 
 /**
@@ -148,30 +150,38 @@ export function planArrange(units: readonly ArrangeUnit[], layout: Exclude<Arran
  * Where every node an arrange moves ends up: each unit that travels, and each
  * note whose pin points into one, which goes along with it. A note over
  * several nodes goes with the one drawn on top, and stays when that one does.
+ * A lock on the note holds it to its node, as a Group carries its locked
+ * members, so it goes along too.
  * A unit left where it was is not listed, so nothing is written for it.
  * @param nodes - Every node, in absolute form.
  * @param units - The arranged units.
  * @param at - Each unit's new absolute top-left.
- * @param still - Notes that stay whatever they are on: locked, or moved by somebody else.
+ * @param held - Ids somebody else is moving; a note among them stays whatever it is on.
  * @returns The new absolute position of every node to write, members of a moved Group aside.
  */
 export function movedNodes(
   nodes: readonly DragNode[],
   units: readonly ArrangeUnit[],
   at: ReadonlyMap<string, Point>,
-  still: ReadonlySet<string>,
+  held: ReadonlySet<string>,
 ): Map<string, Point> {
   const travels = new Map<string, Point>();
   for (const unit of units) {
     const to = at.get(unit.id);
-    if (to !== undefined && (to.x !== unit.x || to.y !== unit.y)) travels.set(unit.id, { x: to.x - unit.x, y: to.y - unit.y });
+    if (to !== undefined && !(samePlace(to.x, unit.x) && samePlace(to.y, unit.y))) travels.set(unit.id, { x: to.x - unit.x, y: to.y - unit.y });
   }
-  // Groups are drawn under everything else, and among the rest a later node is drawn over an earlier one.
-  const drawn = [...nodes.filter((node) => node.type === 'group'), ...nodes.filter((node) => canJoinGroup(node.type))];
+  // Drawn from the bottom up: Groups, loose nodes, then Group members (xyflow
+  // puts a child one level over its parent), a later node over an earlier one.
+  const content = nodes.filter((node) => canJoinGroup(node.type));
+  const drawn = [
+    ...nodes.filter((node) => node.type === 'group'),
+    ...content.filter((node) => node.parentId === undefined),
+    ...content.filter((node) => node.parentId !== undefined),
+  ];
   const moved = new Map<string, Point>();
   for (const node of nodes) {
     // A pin's position is the tip it points with.
-    const under = node.type === 'annotation' && !still.has(node.id)
+    const under = node.type === 'annotation' && !held.has(node.id)
       ? drawn.findLast((other) => rectContainsPoint(rectOf(other), node.absPos))
       : undefined;
     const travel = travels.get(node.id) ?? (under && (travels.get(under.id) ?? travels.get(under.parentId ?? '')));

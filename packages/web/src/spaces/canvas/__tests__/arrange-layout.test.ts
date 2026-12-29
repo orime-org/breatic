@@ -256,6 +256,27 @@ describe('movedNodes — what an arrange writes (inner#1858)', () => {
     expect(moved.get('n')).toEqual({ x: 60, y: 160 });
   });
 
+  it('gives a note over a Group member and a loose node to the member, which is drawn over every loose node', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('member', 'image', 50, 50, { parentId: 'g' }),
+      node('loose', 'image', 60, 60),
+      node('n', 'annotation', 70, 70),
+    ];
+    const { units } = arrangeUnits(['g', 'loose'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['g', { x: 0, y: 700 }], ['loose', { x: 900, y: 60 }]]), new Set());
+
+    expect(moved.get('n')).toEqual({ x: 70, y: 770 });
+  });
+
+  it('leaves out a unit off by no more than a rounding hair', () => {
+    const nodes = [node('a', 'image', 360.0000000000001, 0), node('b', 'image', 0, 0)];
+    const { units } = arrangeUnits(['a', 'b'], nodes, new Set(), new Set());
+
+    expect(movedNodes(nodes, units, new Map([['a', { x: 360, y: 0 }], ['b', { x: 0, y: 1 }]]), new Set())).toEqual(new Map([['b', { x: 0, y: 1 }]]));
+  });
+
   it('leaves a note on a node that stays, even with a moving Group under it', () => {
     const nodes = [
       node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),

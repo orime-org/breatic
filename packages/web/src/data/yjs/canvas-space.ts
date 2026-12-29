@@ -2159,6 +2159,10 @@ export interface NodePlacement {
   mediaHeight?: number;
   /** A text node's words, one line per paragraph. */
   bodyText?: string;
+  /** Whether the node has no picture, video, sound or model in it yet. */
+  empty?: boolean;
+  /** How many results the node's last run of several left on it. */
+  results?: number;
 }
 
 /**
@@ -2210,6 +2214,8 @@ export function readNodePlacements(projectId: string, spaceId: string): NodePlac
       mediaWidth: numberIn(data, 'mediaWidth'),
       mediaHeight: numberIn(data, 'mediaHeight'),
       bodyText: body instanceof Y.XmlFragment ? bodyToPlainText(body) : undefined,
+      empty: !(data instanceof Y.Map && data.get('content')),
+      results: data instanceof Y.Map ? validResultCells(data.get('results'))?.length : undefined,
     });
   });
   return out;

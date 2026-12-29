@@ -75,6 +75,27 @@ export function mediaNodeHeight(width: number, height: number): number {
 }
 
 /**
+ * How tall a node is with this picture in it, drawn at the node's width, and
+ * never shorter than its body while it waits for the picture.
+ * @param size - The picture's pixels, when known.
+ * @param size.width - Its width.
+ * @param size.height - Its height.
+ * @returns The node's height in flow coordinates.
+ */
+export function nodeHeight(size: { width: number; height: number } | undefined): number {
+  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
+  return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
+}
+
+/**
+ * How tall a filled node is where that does not depend on what it holds: the
+ * shell's border around a sound's two rows (`AudioNode`) or the 3D box
+ * (`ThreeDNode`), as the browser measures them, and a web page's frame, as
+ * tall as an empty node (`WebNode`).
+ */
+export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height };
+
+/**
  * The center point of a rect.
  * @param rect - The rectangle.
  * @returns Its geometric center.

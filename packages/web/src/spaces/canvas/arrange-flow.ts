@@ -17,16 +17,17 @@ import type { DragNode } from '@web/spaces/canvas/group-drag';
 import { EMPTY_NODE_SIZE, type Point } from '@web/spaces/canvas/group-geometry';
 import { LAYER_STEP_PX, ROW_GAP_PX } from '@web/spaces/canvas/lib/place-flow';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
+import { COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
 
 /** Between two columns: what a placed flow leaves after an empty node, and more than the task counts reach. */
 const LAYER_GAP_PX = LAYER_STEP_PX - EMPTY_NODE_SIZE.width;
 /** Between two flows. */
 const FLOW_GAP_PX = 2 * ROW_GAP_PX;
-/** The least room left around a unit that was moved off something. */
+/** The least room left above and below a unit that was moved off something; beside it, a column's gap is left. */
 const CLEAR_PX = 24;
 /** The least width of a row of unconnected units: four empty nodes. */
 const ROW_WIDTH_PX = 4 * EMPTY_NODE_SIZE.width + 3 * LAYER_GAP_PX;
-/** Passes before giving up on the layout settling; random boards settled within 6. */
+/** Passes before giving up on the layout settling; random flows of up to 42 units settled within 8. */
 const MAX_PASSES = 50;
 
 /** A link between two nodes, or between the two units they move with. */
@@ -98,15 +99,18 @@ function boundsOf(units: readonly ArrangeUnit[]): { left: number; top: number; r
 }
 
 /**
- * Whether two units come closer than a gap.
+ * Whether two units cover each other, or leave too little room between them:
+ * beside each other the task counts' reach, above each other {@link CLEAR_PX}.
  * @param a - One unit.
  * @param b - The other.
- * @param gap - The gap.
  * @returns True when they do.
  */
-function tooClose(a: ArrangeUnit, b: ArrangeUnit, gap: number): boolean {
+function tooClose(a: ArrangeUnit, b: ArrangeUnit): boolean {
   return (
-    a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap
+    a.x < b.x + b.width + COUNTS_COLUMN_FLOW_REACH &&
+    b.x < a.x + a.width + COUNTS_COLUMN_FLOW_REACH &&
+    a.y < b.y + b.height + CLEAR_PX &&
+    b.y < a.y + a.height + CLEAR_PX
   );
 }
 
@@ -144,6 +148,27 @@ function withoutLoops(links: readonly FlowLink[]): FlowLink[] {
 }
 
 /**
+ * The links that no longer way round already gives: a character linked to
+ * every shot of a storyboard reaches the later ones through the first. dagre
+ * adds a node for every column a link crosses, so these are what makes a
+ * board slow. Every link left out still runs from left to right.
+ * @param links - One flow's links, without loops.
+ * @returns The links without the ones a longer way round gives.
+ */
+function withoutShortcuts(links: readonly FlowLink[]): FlowLink[] {
+  const next = new Map<string, string[]>();
+  for (const link of links) next.set(link.source, [...(next.get(link.source) ?? []), link.target]);
+  return links.filter((link) => {
+    const seen = new Set(next.get(link.source)?.filter((id) => id !== link.target));
+    for (const at of seen) {
+      if (at === link.target) return false;
+      next.get(at)?.forEach((id) => seen.add(id));
+    }
+    return true;
+  });
+}
+
+/**
  * Splits the units into flows and unconnected ones.
  * @param units - Every unit taking part.
  * @param links - The links between them, without loops.
@@ -170,14 +195,17 @@ function splitFlows(units: readonly ArrangeUnit[], links: readonly FlowLink[], s
 /**
  * One flow in layers from left to right, its top-left at a point. Units and
  * links are handed over in the order they stand and dagre's own reordering is
- * off, so a column keeps its order from top to bottom.
+ * off, so a column lists what its upstream units lead to, from the top one
+ * down, and what one unit leads to in the order it stands.
  * @param flow - The flow.
  * @param at - Where its top-left goes.
  * @returns Its units, moved.
  */
 function layFlow(flow: Flow, at: Point): ArrangeUnit[] {
   const graph = new dagre.graphlib.Graph();
-  graph.setGraph({ rankdir: 'LR', ranksep: LAYER_GAP_PX, nodesep: ROW_GAP_PX });
+  // dagre's default way to pick columns can take seconds on some boards of a few hundred units; this one's links
+  // cross 2% more columns on random boards.
+  graph.setGraph({ rankdir: 'LR', ranksep: LAYER_GAP_PX, nodesep: ROW_GAP_PX, ranker: 'tight-tree' });
   graph.setDefaultEdgeLabel(() => ({}));
   const standing = [...flow.units].sort(byPlace);
   const rank = new Map(standing.map((unit, index) => [unit.id, index]));
@@ -188,7 +216,7 @@ function layFlow(flow: Flow, at: Point): ArrangeUnit[] {
    */
   const rankOf = (id: string): number => rank.get(id) ?? 0;
   for (const unit of standing) graph.setNode(unit.id, { width: unit.width, height: unit.height });
-  for (const link of [...flow.links].sort(
+  for (const link of withoutShortcuts(flow.links).sort(
     (a, b) => rankOf(a.target) - rankOf(b.target) || rankOf(a.source) - rankOf(b.source),
   )) {
     graph.setEdge(link.source, link.target);
@@ -214,14 +242,14 @@ function layFlow(flow: Flow, at: Point): ArrangeUnit[] {
  * @returns The units, moved.
  */
 function moveClear(units: readonly ArrangeUnit[], taken: readonly ArrangeUnit[], axis: 'x' | 'y'): ArrangeUnit[] {
-  const size = axis === 'x' ? 'width' : 'height';
+  const [size, gap] = axis === 'x' ? (['width', LAYER_GAP_PX] as const) : (['height', CLEAR_PX] as const);
   let moved = 0;
   for (;;) {
     const now = units.map((unit) => ({ ...unit, [axis]: unit[axis] + moved }));
     const needed = now.flatMap((unit, index) =>
       taken
-        .filter((other) => tooClose(unit, other, CLEAR_PX))
-        .map((other) => Math.ceil(other[axis] + other[size] + CLEAR_PX - units[index][axis])),
+        .filter((other) => tooClose(unit, other))
+        .map((other) => Math.ceil(other[axis] + other[size] + gap - units[index][axis])),
     );
     const farthest = Math.max(moved, ...needed);
     if (farthest === moved) return now;
@@ -366,7 +394,6 @@ function arrangeOnce(
     placed.push(...clear);
     y = boundsOf(clear).bottom + FLOW_GAP_PX;
   }
-  for (const box of heldBoxes.values()) y = Math.max(y, box.bottom + FLOW_GAP_PX);
 
   // Unconnected units in rows, as wide as the widest flow.
   const linked = new Set(links.flatMap((link) => [link.source, link.target]));
@@ -391,7 +418,7 @@ function arrangeOnce(
         x = start.x;
         tallest = 0;
       }
-      const over = taken().filter((other) => tooClose({ ...unit, x, y }, other, CLEAR_PX));
+      const over = taken().filter((other) => tooClose({ ...unit, x, y }, other));
       if (over.length === 0) break;
       x = Math.max(...over.map((other) => Math.ceil(other.x + other.width))) + LAYER_GAP_PX;
     }

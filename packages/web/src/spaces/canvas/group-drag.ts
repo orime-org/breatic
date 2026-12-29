@@ -79,7 +79,7 @@ export interface GroupDragOps {
  * @param node - The drag node.
  * @returns Its absolute rect.
  */
-function rectOf(node: DragNode): Rect {
+export function rectOf(node: DragNode): Rect {
   return {
     x: node.absPos.x,
     y: node.absPos.y,
