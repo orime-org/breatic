@@ -125,6 +125,12 @@ describe('useStudioProjectsPaging', () => {
     expect(result.current.hasNextPage).toBe(false);
   });
 
+  it('says of each project whether its usage may be seen (inner#1045)', async () => {
+    listProjects.mockResolvedValue({ items: [{ ...summary('a'), canViewUsage: true }, summary('b')], nextCursor: null, total: 2 });
+    const { result } = render();
+    await waitFor(() => expect(result.current.projects.map((p) => p.canViewUsage)).toEqual([true, false]));
+  });
+
   it('joins pages in order and shows a project that moved between pages once', async () => {
     const pages: StudioProjectPage[] = [
       { items: [summary('a'), summary('b')], nextCursor: 'c1', total: 3 },

@@ -109,4 +109,26 @@ describe('invalidating while a read is out', () => {
     await settle();
     expect(answers).toHaveLength(1);
   });
+
+  it('reads only the query whose read was out once more, not everything under its key', async () => {
+    const { client, answers } = onScreen();
+    answers[0]!('usage');
+    await settle();
+    const parent = new QueryObserver(client, { queryKey: KEY, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    stops.push(parent.subscribe(() => {}));
+    void client.invalidateQueries({ queryKey: KEY });
+    answers[2]!('usage');
+    await settle();
+    answers[1]!('parent');
+    await settle();
+    expect(answers).toHaveLength(4);
+  });
+
+  it('starts no read for a caller that asks only to mark', async () => {
+    const { client, answers } = onScreen();
+    void client.invalidateQueries({ queryKey: KEY, refetchType: 'none' });
+    answers[0]!('its own');
+    await settle();
+    expect(answers).toHaveLength(1);
+  });
 });

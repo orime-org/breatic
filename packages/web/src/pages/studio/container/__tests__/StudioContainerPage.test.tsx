@@ -32,6 +32,11 @@ vi.mock('@web/data/api/credits', () => ({
   fetchLedgerFilters: vi.fn().mockResolvedValue({ projects: [], members: [] }),
 }));
 
+vi.mock('@web/data/api/usage', () => ({
+  fetchStudioStorage: vi.fn().mockResolvedValue({ studioBytes: 1024, accountBytes: 1024, limitBytes: null, projects: [], unassignedBytes: 0 }),
+  fetchStudioCreditUsage: vi.fn().mockResolvedValue({ consumed: '0.000000', bars: [], projects: [], unassigned: '0.000000', members: [] }),
+}));
+
 vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof ProjectsApiModule>()),
   projectsApi: { create: vi.fn() },
@@ -243,6 +248,11 @@ describe('StudioContainerPage', () => {
     await waitFor(() => expect(watchers.at(-1)?.root).toBeInstanceOf(Element));
     act(() => watchers.at(-1)!.fire());
     await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme-studio', expect.objectContaining({ cursor: 'next' })));
+  });
+
+  it('shows the Studio\'s usage in its Usage section (inner#1045)', async () => {
+    setup('acme-studio', false, 'usage');
+    expect(await screen.findByTestId('usage-storage')).toBeInTheDocument();
   });
 
   it('defaults to the Projects section', async () => {

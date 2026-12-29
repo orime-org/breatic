@@ -222,6 +222,18 @@ describe("credits (U2 to U6)", () => {
   }, 120_000);
 });
 
+it("counts the credits page's last 30 days on the user's own days, as the usage page does (C1)", async () => {
+  const team = await seedTeam(sql);
+  // One credit an hour across the window's first day. The two zones are 25 hours apart, so that day never starts at the same moment in both.
+  await seedLedger(sql, team, Array.from({ length: 96 }, (_, hour) => ({ type: "spend" as const, amount: "-1.000000", at: new Date(Date.now() - (27 * 24 + hour) * 3_600_000) })));
+  const figures = await Promise.all(["Pacific/Kiritimati", "Pacific/Pago_Pago"].map(async (time_zone) => {
+    const page = await read<{ consumedLast30Days: string }>(app, team.admin, `/studio/${team.slug}/credits`, { time_zone });
+    expect(page.data.consumedLast30Days).toBe((await studioCredits(team, { range: "30d", time_zone })).data.consumed);
+    return page.data.consumedLast30Days;
+  }));
+  expect(figures[0]).not.toBe(figures[1]);
+});
+
 describe("who may read it (U7, U8)", () => {
   it("answers the Studio's admin, and refuses everyone else", async () => {
     const team = await seedTeam(sql);
