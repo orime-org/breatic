@@ -24,9 +24,9 @@ interface ArchivedTabProps {
 
 /**
  * The Archived tab, the studio admin's alone: the studio's archived projects as
- * the same cards or rows the Projects tab uses, each carrying a menu that only
- * restores, sorted by archive time, name or creation time. Nothing is created
- * from here.
+ * the same cards or rows the Projects tab uses, each carrying a menu that
+ * restores it and opens its usage, sorted by archive time, name or creation
+ * time. Nothing is created from here.
  * @param props - The list and its sort and view.
  * @param props.list - The studio's archived projects, as loaded so far.
  * @param props.sort - The list's sort.

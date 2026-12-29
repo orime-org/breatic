@@ -153,9 +153,8 @@ export function studioTabFromParam(value: string | undefined): StudioTabKey {
  * of studio this is: none is team-only today — a personal studio's Members
  * section is read-only rather than absent (decision A, 2026-06-08) — and the
  * filter is kept for a future section that is genuinely team-only.
- * `adminOnly` asks who the viewer is: Credits is the studio's money and
- * Archived holds what only the admin may restore, and the admin is who manages
- * both.
+ * `adminOnly` asks who the viewer is: those sections hold what only the
+ * studio's admin manages.
  *
  * A non-member gets nothing. That is not a gate on top of the others: their
  * page renders no strip at all (the public façade), so "which sections does

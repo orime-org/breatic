@@ -45,8 +45,8 @@ import { WorksTab } from '@web/pages/studio/container/tabs/WorksTab';
  * - **member** (`myStudioRole !== null`): projects / works / members /
  *   settings, the same for personal studios — their Members section
  *   is read-only rather than absent (decision A, 2026-06-08). Works sits at the
- *   3rd position (spec §6.1). The studio's admin also gets Archived, right
- *   after Projects, and Credits, between members and settings.
+ *   3rd position (spec §6.1). The studio's admin also gets the sections marked
+ *   `adminOnly` in `STUDIO_TABS`.
  * - **non-member** (`myStudioRole === null`, decision A: 200 + null): the
  *   header + `NonMemberView` (a "Works" empty state), with NO sections — no
  *   studio data is rendered, so private content cannot leak (spec §6.3).
@@ -225,7 +225,7 @@ export default function StudioContainerPage(): React.JSX.Element {
             }
             className='min-h-0 flex-1'
           >
-            {/* Each section of each studio scrolls on its own, so it opens at its top. */}
+            {/* Each section of each studio is its own: it opens at its top and keeps nothing of another studio's. */}
             <ScrollArea key={`${slug}/${tab}`} className='h-full' viewportRef={viewportRef}>
               <div className={`${CENTER_COLUMN} pt-[18px] pb-12`}>
                 {tab === 'projects' ? (
@@ -261,9 +261,9 @@ export default function StudioContainerPage(): React.JSX.Element {
                   />
                 ) : null}
                 {tab === 'credits' ? (
-                  <CreditsTab key={slug} slug={slug} scroller={ledgerScroller} />
+                  <CreditsTab slug={slug} scroller={ledgerScroller} />
                 ) : null}
-                {tab === 'usage' ? <UsageTab key={slug} slug={slug} /> : null}
+                {tab === 'usage' ? <UsageTab slug={slug} /> : null}
                 {tab === 'settings' ? (
                   <SettingsTab studio={view.studio} members={members} />
                 ) : null}
