@@ -113,7 +113,7 @@ describe('upscale ways in the panel', () => {
     const spec = tool('video.upscale');
     const sent = (width: number, height: number, creativity: number): unknown =>
       resolvedParams(spec, CREATIVE, { method: 'creative', creativity, upscale_factor: 5 }, { width, height }).upscale_factor;
-    expect([sent(640, 360, 1), sent(1280, 720, 1), sent(1920, 1080, 1), sent(1080, 1920, 0), sent(2560, 1440, 1)]).toEqual([5, 3.8, 2.5, 2.5, 1.9]);
+    expect([sent(640, 360, 1), sent(1280, 720, 1), sent(1920, 1080, 1), sent(1080, 1920, 0), sent(2560, 1440, 1), sent(3840, 2160, 1)]).toEqual([5, 3.8, 2.5, 2.5, 1.9, 1.5]);
   });
 
   it('refuses a clip whose frame is past the largest the model takes', () => {
