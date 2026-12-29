@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ACTIVITY_NEW_SIGNAL, CREDITS_CHANGED_SIGNAL } from '@breatic/shared';
 
@@ -84,6 +84,24 @@ describe('useProjectCreditsRefresh', () => {
     send({ t: CREDITS_CHANGED_SIGNAL, projectId: PROJECT });
     vi.runAllTimers();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project', PROJECT, 'credits'] });
+    view.unmount();
+  });
+
+  it('reads the figure once more when its first read was still out as the credits moved', async () => {
+    const { provider, send } = providerDouble();
+    const view = mount(provider);
+    const answers: ((value: string) => void)[] = [];
+    const queryKey = ['project', PROJECT, 'credits'];
+    const observer = new QueryObserver(client, { queryKey, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    const stop = observer.subscribe(() => {});
+    send({ t: CREDITS_CHANGED_SIGNAL, projectId: PROJECT });
+    await vi.runAllTimersAsync();
+    answers[0]!('before');
+    await vi.runAllTimersAsync();
+    answers[1]!('after');
+    await vi.runAllTimersAsync();
+    expect(observer.getCurrentResult().data).toBe('after');
+    stop();
     view.unmount();
   });
 

@@ -35,6 +35,7 @@ import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
+import { readAgain } from '@web/lib/read-again';
 import { usePendingKeys } from '@web/lib/use-pending-keys';
 import { asFiniteCredits } from '@web/lib/as-finite-credits';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
@@ -310,7 +311,7 @@ export function ProjectActivityButton({
   // Live updates: a row landing in the feed invalidates it — the panel
   // refetches when open, and the next open fetches fresh anyway.
   useProjectSignal(provider, projectId, ACTIVITY_NEW_SIGNAL, () => {
-    void queryClient.invalidateQueries({ queryKey: ['project-activities', projectId] });
+    readAgain(queryClient, ['project-activities', projectId]);
   });
 
   // Infinite scroll: fetch the next page when the tail sentinel enters

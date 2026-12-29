@@ -441,6 +441,20 @@ describe('ProjectActivityButton (activity feed)', () => {
   });
 });
 
+it('reads the feed once more when a row lands while the panel is still loading it', async () => {
+  let listener: (data: { payload: string }) => void = () => {};
+  const provider = { on: vi.fn((_event: string, next: typeof listener) => { listener = next; }), off: vi.fn() } as unknown as import('@hocuspocus/provider').HocuspocusProvider;
+  let answer: (value: { items: never[]; nextCursor: null }) => void = () => {};
+  listMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  render(<ProjectActivityButton projectId={PID} provider={provider} />);
+  await userEvent.click(screen.getByTestId('project-activity-trigger'));
+  listener({ payload: JSON.stringify({ t: 'activity:new', projectId: PID }) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(listMock).toHaveBeenCalledTimes(1);
+  answer({ items: [], nextCursor: null });
+  await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+});
+
 describe('entryMessage for a member who left', () => {
   it('reads as leaving when the member removed themselves, and as removal otherwise', () => {
     const left = entryMessage(

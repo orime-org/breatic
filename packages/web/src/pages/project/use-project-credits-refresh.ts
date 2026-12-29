@@ -7,6 +7,7 @@ import type { HocuspocusProvider } from '@hocuspocus/provider';
 
 import { CREDITS_CHANGED_SIGNAL } from '@breatic/shared';
 
+import { readAgain } from '@web/lib/read-again';
 import { useProjectSignal } from '@web/pages/project/use-project-signal';
 
 /**
@@ -22,7 +23,7 @@ export function useProjectCreditsRefresh(
 ): void {
   const queryClient = useQueryClient();
   const refresh = useCallback((): void => {
-    void queryClient.invalidateQueries({ queryKey: ['project', projectId, 'credits'] });
+    readAgain(queryClient, ['project', projectId, 'credits']);
   }, [queryClient, projectId]);
 
   useProjectSignal(provider, projectId, CREDITS_CHANGED_SIGNAL, refresh);

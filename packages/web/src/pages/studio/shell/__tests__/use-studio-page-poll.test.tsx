@@ -157,6 +157,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a pane whose first read is still out', () => {
+  it.each([
+    ['the bell', ['notifications', 'unread', 'u-1']],
+    ['the transfer', ['studio-transfer', 'live', SLUG]],
+  ])('is read once more after the first answer: %s', async (_name, queryKey) => {
+    const answers: ((value: string) => void)[] = [];
+    const observer = new QueryObserver(client, { queryKey, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    watchers.push(observer.subscribe(() => {}));
+    const view = mount();
+    await pass(0);
+    answers[0]!('before');
+    await pass(0);
+    answers[1]!('after');
+    await pass(0);
+    expect(observer.getCurrentResult().data).toBe('after');
+    view.unmount();
+  });
+});
+
 describe('the pace', () => {
   it('asks once on mount, and reads the bell and the transfer once against the first answer, its baseline', async () => {
     // The panes read at mount on their own, and nothing orders those reads before the poll's: one read again after

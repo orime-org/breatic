@@ -11,7 +11,7 @@
 
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadStatus } from '@breatic/shared';
 import type * as AssetsModule from '@web/data/api/assets';
@@ -31,6 +31,7 @@ import { assetsApi } from '@web/data/api/assets';
 import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { onAudioPeaksReady } from '@web/spaces/canvas/mini-tool/audio-peaks-ready';
 import { useProjectLiveUpdates } from '@web/pages/project/use-project-live-updates';
+import { videoPresentationQueryKey } from '@web/spaces/canvas/video-presentation/video-presentation-query';
 import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 
 const P1 = '11111111-1111-4111-8111-111111111111';
@@ -102,6 +103,29 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('a change that arrives while the first read is still out', () => {
+  it.each([
+    ['the bell', { t: 'notifications:changed' }, ['notifications', 'unread', 'u-1']],
+    ['the transfer', { t: 'project-transfer:changed', projectId: P1 }, ['project-transfer', 'live', P1]],
+    ['a video', { t: 'video-presentation:changed', projectId: P1, url: 'https://assets.example.test/v.mp4' }, videoPresentationQueryKey(P1, 'https://assets.example.test/v.mp4')],
+  ])('is read for %s once that read is in', async (_name, message, queryKey) => {
+    const double = providerDouble();
+    const view = mount(double.provider);
+    const answers: ((value: string) => void)[] = [];
+    const observer = new QueryObserver(client, { queryKey, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    const stop = observer.subscribe(() => {});
+    double.send(message);
+    await vi.advanceTimersByTimeAsync(C);
+    answers[0]!('before');
+    await vi.advanceTimersByTimeAsync(C);
+    answers[1]!('after');
+    await vi.advanceTimersByTimeAsync(C);
+    expect(observer.getCurrentResult().data).toBe('after');
+    stop();
+    view.unmount();
+  });
 });
 
 describe('a bell change', () => {
