@@ -116,8 +116,8 @@ function storedJob(output: Record<string, unknown>): StoredJob | null {
  * @throws {Error} When the task has no container step.
  */
 async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunInput): Promise<{ stepId: string; job: StoredJob }> {
-  // Admission froze a transparent video run's class and output format into its params (inner#2261); a run without them
-  // is opaque, or was queued before they existed, and keeps its op's class and MP4.
+  // Admission froze a transparent video run's class and output format into its params (inner#2261), and the class alone of
+  // an opaque adjust of an HDR source (inner#1615); a run without them keeps its op's class and MP4.
   const containerClass = typeof input.params.container_class === "string" ? input.params.container_class : getMiniToolsConfig().ops[op].container_class;
   const format: TransparentVideoContainer | undefined = input.params.output_format === "webm" || input.params.output_format === "mov" ? input.params.output_format : undefined;
   const [step] = await upstreamStepRepo.ensureSteps(input.taskId, [

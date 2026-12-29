@@ -9,17 +9,23 @@ import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type
 /** One pending platform callback, whose logical handle survives a seek rearm. */
 interface PendingFrame { logical: number; actual: number; callback: VideoFrameRequestCallback }
 /** Frame API ownership and event ordering for the active clock. */
-interface FrameCallbackGuard { dispose: () => void; afterReady: () => void }
+interface FrameCallbackGuard {
+  dispose: () => void;
+  afterReady: () => void;
+  /** The seek identity of the picture being drawn: the one its callback was armed under, else the current one. */
+  epoch: () => number;
+}
 
 /**
- * Cancels and rearms pending callbacks at each seek, rejecting queued old draws.
+ * Rearms pending callbacks at each seek and says which seek a delivered one was armed under. One a seek has overtaken is
+ * still delivered: its picture is on screen, and the clock refuses its old identity as the current frame.
  * @param video - The actual native video used by either renderer.
  * @param callbacks - The current source's frame clock access.
- * @returns Cleanup restoring the element's original API.
+ * @returns The guard: the seek a delivered callback was armed under, and the cleanup that restores the element's own API.
  * @throws {never} Platforms without rVFC keep precise Current unavailable.
  */
 function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCallbacks): FrameCallbackGuard {
-  if (typeof video.requestVideoFrameCallback !== 'function') return { dispose: () => {}, afterReady: () => {} };
+  if (typeof video.requestVideoFrameCallback !== 'function') return { dispose: () => {}, afterReady: () => {}, epoch: callbacks.getSeekEpoch };
   const requestDescriptor = Object.getOwnPropertyDescriptor(video, 'requestVideoFrameCallback');
   const cancelDescriptor = Object.getOwnPropertyDescriptor(video, 'cancelVideoFrameCallback');
   const request = video.requestVideoFrameCallback.bind(video);
@@ -27,17 +33,19 @@ function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCa
   const pending = new Map<number, PendingFrame>();
   let live = true;
   let rearmGeneration = 0;
+  let delivering: number | null = null;
   /**
    * Arms one callback with the currently accepted seek identity.
    * @param entry - Logical callback owned by the renderer.
-   * @throws {never} Never.
+   * @throws {never} Its callback handles its own failures.
    */
   function arm(entry: PendingFrame): void {
     const seekEpoch = callbacks.getSeekEpoch();
     entry.actual = request((now, info) => {
-      if (!live || seekEpoch !== callbacks.getSeekEpoch()) return;
+      if (!live) return;
       pending.delete(entry.logical);
-      entry.callback(now, info);
+      delivering = seekEpoch;
+      try { entry.callback(now, info); } finally { delivering = null; }
     });
   }
   video.requestVideoFrameCallback = (callback) => {
@@ -65,6 +73,7 @@ function guardFrameCallbacks(video: HTMLVideoElement, callbacks: VideoRendererCa
   }
   video.addEventListener('seeking', rearm);
   return {
+    epoch: () => delivering ?? callbacks.getSeekEpoch(),
     afterReady: () => {
       // Native event dispatch may perform a microtask checkpoint between
       // listeners. The clock must invalidate before this listener rearms.
@@ -99,14 +108,14 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
   video.playsInline = true;
   video.preload = 'metadata';
   video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
-  const restoreFrameCallbacks = guardFrameCallbacks(video, callbacks);
+  const frameGuard = guardFrameCallbacks(video, callbacks);
   let live = true;
   let frameHandle: number | undefined;
   /**
    * Publishes native transport at metadata; presented-frame readiness stays separate.
    * @throws {never} Never.
    */
-  function ready(): void { if (live) { callbacks.ready(video, video); restoreFrameCallbacks.afterReady(); } }
+  function ready(): void { if (live) { callbacks.ready(video, video); frameGuard.afterReady(); } }
   /**
    * Records only the mediaTime delivered by a real frame callback.
    * @param _now - Platform callback time.
@@ -116,7 +125,7 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
   function frame(_now: DOMHighResTimeStamp, info: VideoFrameCallbackMetadata): void {
     if (!live) return;
     ready();
-    callbacks.frame(info.mediaTime, callbacks.getSeekEpoch());
+    callbacks.frame(info.mediaTime, frameGuard.epoch());
     frameHandle = video.requestVideoFrameCallback(frame);
   }
   /**
@@ -137,7 +146,7 @@ function createNativeRenderer(host: HTMLElement, carrierURL: string, callbacks: 
     live = false;
     video.pause();
     if (frameHandle !== undefined) video.cancelVideoFrameCallback(frameHandle);
-    restoreFrameCallbacks.dispose();
+    frameGuard.dispose();
     video.removeEventListener('loadedmetadata', ready);
     video.removeEventListener('loadeddata', ready);
     video.removeEventListener('error', error);
@@ -240,7 +249,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   let canvas: HTMLCanvasElement | null = null;
   let gl: WebGLRenderingContext | null = null;
   let bound = false;
-  const restoreFrameCallbacks = guardFrameCallbacks(video, callbacks);
+  const frameGuard = guardFrameCallbacks(video, callbacks);
   const playDescriptor = Object.getOwnPropertyDescriptor(video, 'play');
 
   /**
@@ -281,14 +290,29 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
    */
   function mediaError(): void { if (live) callbacks.error('media-load-failed'); }
   /**
+   * Draws the picture on screen again; the browser clears the buffer once it has shown it. The frame callback already
+   * waiting stays, so the next frame still reports its time; the one drawing asks for is dropped.
+   * @throws {never} Draw failures are reported through callbacks.
+   */
+  function repaint(): void {
+    if (!live || suspended || !settled || !player) return;
+    const waiting = player.animId;
+    player.drawFrame(0, null);
+    // A draw that failed has reported it, and the owner may have released the player by now.
+    if (!live) return;
+    player.cancelRequestAnimation();
+    player.animId = waiting;
+  }
+  /**
    * Paints paused fallback pictures without claiming an exact presented time.
    * @throws {never} Draw failures are handled by the renderer boundary.
    */
   function fallbackDraw(): void {
-    if (!live || suspended || !settled || !player || typeof video.requestVideoFrameCallback === 'function' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (typeof video.requestVideoFrameCallback === 'function' || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (!live || suspended || !settled || !player) return;
     player.cancelRequestAnimation();
     player.drawFrame(0, null);
-    if (video.paused) player.cancelRequestAnimation();
+    if (live && video.paused) player.cancelRequestAnimation();
   }
   /**
    * Starts one fallback loop after VAP's own playing listener has run.
@@ -355,12 +379,11 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     instance.initVideoTexture = (): void => initializing(initializeVideoTexture);
     instance.drawFrame = (now: number, info: unknown): void => {
       if (!live || suspended || !settled) return;
-      const seekEpoch = callbacks.getSeekEpoch();
+      const seekEpoch = frameGuard.epoch();
       try { draw(now, info); }
       catch { if (live) callbacks.error('media-render-failed'); return; }
-      if (!live || suspended || seekEpoch !== callbacks.getSeekEpoch()) return;
-      if (!canvas) return;
-      if (!bound) { bound = true; callbacks.ready(video, canvas); restoreFrameCallbacks.afterReady(); }
+      if (!live || suspended || !canvas) return;
+      if (!bound) { bound = true; callbacks.ready(video, canvas); frameGuard.afterReady(); }
       if (typeof info === 'object' && info !== null && 'mediaTime' in info && typeof info.mediaTime === 'number') callbacks.frame(info.mediaTime, seekEpoch);
     };
     // VAP 1.0.5 initVideo reuses public video, then its parser continuation
@@ -397,7 +420,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     video.removeEventListener('seeking', used);
     video.pause();
     player?.cancelRequestAnimation();
-    restoreFrameCallbacks.dispose();
+    frameGuard.dispose();
     video.removeEventListener('error', mediaError);
     video.removeEventListener('loadeddata', fallbackDraw);
     video.removeEventListener('seeked', fallbackDraw);
@@ -420,7 +443,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   video.addEventListener('play', used);
   video.addEventListener('seeking', used);
   joinAlphaPool(entry);
-  return { dispose };
+  return { dispose, repaint };
 }
 
 /**

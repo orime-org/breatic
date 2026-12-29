@@ -73,6 +73,8 @@ describe('a preset group in equal columns', () => {
     { labels: ['a'.repeat(12), 'b'.repeat(12)], columns: 'grid-cols-4', name: 'four while every label has at most 12 characters' },
     { labels: ['a'.repeat(13), 'b'.repeat(13)], columns: 'grid-cols-2', name: 'two once the labels have 13' },
     { labels: ['Flat', 'Voice', 'Reducción de graves', 'Phone'], columns: 'grid-cols-2', name: 'two for one long label among short ones' },
+    { labels: ['描述画面', '生成提示词'], columns: 'grid-cols-4', name: 'four for Chinese labels of five characters' },
+    { labels: ['画面を説明', 'プロンプトを作成'], columns: 'grid-cols-2', name: 'two for a Japanese label, whose characters are each two wide' },
   ])('stands the options in $name (inner#2466)', ({ labels, columns }) => {
     render(<ParamOptionGroup label='' options={labels.map((label) => ({ value: label, label }))} value={undefined} onSelect={vi.fn()} testIdPrefix='p' columns={4} />);
     const row = screen.getByTestId(`p-${labels[0] ?? ''}`).parentElement;

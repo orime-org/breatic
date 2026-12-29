@@ -4,8 +4,8 @@
 /**
  * Reading a node, and keeping what the reading said (#2175).
  *
- * Two halves the unit suite cannot reach. The first is whether one press on
- * Understand really produces a node downstream with a row counting the run —
+ * Two halves the unit suite cannot reach. The first is whether one Run in the
+ * Understand panel really produces a node downstream with a row counting the run —
  * the browser builds the node and the edge, the server opens the row, the
  * worker settles it, and collab writes the words into the body: four
  * processes, none of which a unit test has.
@@ -206,9 +206,42 @@ test('Snapshot writes a row the history panel hands back @needs-internet', async
   await expect(rows.first()).toContainText('Snapshot');
 });
 
+test('Understand opens a panel whose presets the browser can undo, and sends what the box shows @needs-internet', async () => {
+  const sent: string[] = [];
+  await page.route('**/api/v1/canvas/understand', async (route) => {
+    sent.push((route.request().postDataJSON() as { prompt: string }).prompt);
+    await route.fulfill({ status: 201, json: { data: { id: randomUUID(), status: 'queued' } } });
+  });
+  const nodes = visibleSpace(page).locator('.react-flow__node');
+  await openNodeMenu(imageNode);
+  await page.getByTestId('node-menu-understand').click();
+
+  // Only a panel so far: nothing was built and nothing was sent.
+  const box = page.getByTestId('understand-prompt');
+  await expect(box).toHaveValue(/^Describe this image/);
+  await expect(page.getByTestId('understand-preset-describe')).toHaveAttribute('aria-current', 'true');
+  await expect(nodes).toHaveCount(2);
+  expect(sent).toEqual([]);
+
+  await box.fill('Which animal is this?');
+  await page.getByTestId('understand-preset-text').click();
+  await expect(box).toHaveValue(/^Write out all the text/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(box).toHaveValue('Which animal is this?');
+  // The undo belonged to the box, not to the canvas.
+  await expect(nodes).toHaveCount(2);
+
+  await page.getByTestId('understand-run').click();
+  await expect(nodes).toHaveCount(3);
+  await expect(page.getByTestId('understand-panel')).toHaveCount(0);
+  // The node is built first and the request follows it.
+  await expect.poll(() => sent).toEqual(['Which animal is this?']);
+});
+
 test('Understand puts a text node downstream with a row counting the run @needs-model @needs-internet', async () => {
   await openNodeMenu(imageNode);
   await page.getByTestId('node-menu-understand').click();
+  await page.getByTestId('understand-run').click();
 
   // The browser builds the node and its edge before the request goes out, so
   // a third node is on the canvas either way; what the run decides is what

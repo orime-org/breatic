@@ -23,6 +23,7 @@ const ENTRIES: Partial<Record<keyof CanvasSessionState, (s: CanvasSessionState) 
   openTaskPanel: (s) => s.openTaskPanel('other', 'failed'),
   openAnnotationPanel: (s) => s.openAnnotationPanel('other'),
   openTranscribePanel: (s) => s.openTranscribePanel('other'),
+  openUnderstandPanel: (s) => s.openUnderstandPanel('other'),
   openRecordPanel: (s) => s.openRecordPanel('other'),
   closeActivePanel: (s) => s.closeActivePanel(),
 };

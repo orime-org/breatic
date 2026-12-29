@@ -57,6 +57,7 @@
     "../src/probe-command.ts",
     "../src/media-metadata.ts",
     "../src/shown-picture.ts",
+    "../src/transparent-picture.ts",
     "../src/long-media-measured-window.ts",
     "../src/png-size.ts",
     "../src/preview-step.ts",

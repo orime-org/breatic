@@ -333,6 +333,8 @@ describe("understand_media — a call that worked", () => {
         endUs: "60000000",
       }],
     );
+    // The Agent reads each part's answer under its times (inner#2234).
+    expect(vi.mocked(understandMediaInBatches).mock.calls[0]?.[0].oneAnswer).toBeUndefined();
     expect(understandMediaAtMock).not.toHaveBeenCalled();
   });
 

@@ -825,6 +825,15 @@ describe('lipsync_composite (§7.17 lipsync_composite row, §5.4 chunks; executi
     }
   });
 
+  it('LM13 a person result bluer than RGB holds keeps its colour on the face', async () => {
+    await make('lm13.mp4', ['-f', 'lavfi', '-i', `color=black:s=64x64:r=${FPS},format=yuv444p,geq=lum=250:cb=254:cr=66`, '-frames:v', '18', '-c:v', 'libx264', '-qp', '0', '-g', '5', '-bf', '0', '-video_track_timescale', String(FPS)]);
+    const file = await produce({ ...await inputs('comp-source.mp4'), [ID.result1]: join(dir, 'lm13.mp4') }, recipe({ ...OPAQUE, crf: 0 }));
+    const u = await planeFrames(file, 'u');
+    const at = u.frames.findIndex((_unused, j) => face1(lipsyncSourceFrameAt(TIMELINE, GRID, WINDOW.start + j)) !== null);
+    const rect = face1(lipsyncSourceFrameAt(TIMELINE, GRID, WINDOW.start + at))!;
+    expect(Math.abs(mean(u.frames[at]!, u.width, half({ x: rect.x + 12, y: rect.y + 16, width: 16, height: 16 })) - 136)).toBeLessThan(4);
+  });
+
   // DD §7.2 step 6: the face's edge is feathered over the recipe's frozen fraction of its shorter side. Person 2's 48x48 face
   // starts at x = 104 inside its foreground; columns 106 and 107 lie 2.5 and 3.5 pixels in from that edge, so their weight is
   // min(1, distance / max(1, 48 × feather)).

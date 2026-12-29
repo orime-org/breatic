@@ -166,6 +166,50 @@ describe('effect-owned video surface lifecycle', () => {
     expect(onPresentedFrame).toHaveBeenCalledTimes(2);
   });
 
+  // inner#1615: the adjust preview paints over the picture on screen, so it follows every draw, the one a newer seek has
+  // already overtaken included.
+  it('tells a drawn-frame listener of every draw before the frame becomes current, until it leaves', () => {
+    const { result } = mount();
+    ready();
+    const binding = result.current.binding!;
+    const seen: [number, number | undefined][] = [];
+    const leave = binding.onDrawn((mediaTime) => seen.push([mediaTime, binding.getPresentedFrame()?.mediaTime]));
+    act(() => sessions[0].callbacks.frame(0.125, 0));
+    act(() => binding.seek(0.75));
+    act(() => sessions[0].callbacks.frame(0.25, 0));
+    expect(seen).toEqual([[0.125, undefined], [0.25, undefined]]);
+    expect(binding.getPresentedFrame()).toBeNull();
+    leave();
+    act(() => sessions[0].callbacks.frame(0.75, binding.getSeekEpoch()));
+    expect(seen).toHaveLength(2);
+  });
+
+  it('repaints a transparent picture whether or not a frame has reported its time', () => {
+    const repaint = vi.fn();
+    createRenderer = vi.fn((_host, _source, callbacks) => {
+      sessions.push({ element: document.createElement('video'), callbacks, dispose: vi.fn() });
+      return { dispose: () => {}, repaint };
+    });
+    const { result } = mount();
+    const { element, callbacks } = sessions[0];
+    Object.assign(element, { requestVideoFrameCallback: () => 1, cancelVideoFrameCallback: () => {} });
+    Object.defineProperty(element, 'readyState', { value: HTMLMediaElement.HAVE_CURRENT_DATA });
+    act(() => callbacks.ready(element, document.createElement('canvas')));
+    expect(result.current.binding!.getPresentedFrame()).toBeNull();
+    expect(result.current.binding!.repaint()).toBe(true);
+    act(() => callbacks.frame(0.125, 0));
+    expect(result.current.binding!.repaint()).toBe(true);
+    expect(repaint).toHaveBeenCalledTimes(2);
+  });
+
+  it('has nothing to repaint before the element holds a picture', () => {
+    const { result } = mount();
+    ready();
+    expect(result.current.binding!.repaint()).toBe(false);
+    Object.defineProperty(sessions[0].element, 'readyState', { value: HTMLMediaElement.HAVE_CURRENT_DATA });
+    expect(result.current.binding!.repaint()).toBe(true);
+  });
+
   it('binds native transport at metadata before a decoder consumer requests its in-point', async () => {
     const onPresentedFrame = vi.fn();
     const { result } = renderHook(() => useMediaSurface({ host: hostRef, source, active: true, onPresentedFrame }));

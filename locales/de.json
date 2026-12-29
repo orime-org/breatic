@@ -878,6 +878,63 @@
       "pending": "Wird ersetzt…"
     },
     "understand": {
+      "title": "Analysieren",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Beschreiben",
+            "prompt": "Beschreibe dieses Bild im Detail: Motiv, Handlung, Schauplatz, Beleuchtung, Farben und Stil."
+          },
+          "prompt": {
+            "label": "Prompt schreiben",
+            "prompt": "Schreibe zu diesem Bild einen einzigen Prompt, mit dem sich direkt ähnliche Bilder generieren lassen. Nenne Motiv, Komposition, Kamera, Beleuchtung, Farben und Stil. Gib nur den Prompt aus."
+          },
+          "composition": {
+            "label": "Komposition und Licht",
+            "prompt": "Analysiere Komposition, Einstellungsgröße, Kameraperspektive, Beleuchtung und Farben dieses Bildes und welche Wirkung sie jeweils haben."
+          },
+          "text": {
+            "label": "Text auslesen",
+            "prompt": "Gib den gesamten Text in diesem Bild genau so wieder, wie er dort steht, in der Originalsprache und mit den Zeilenumbrüchen. Gib nur diesen Text aus."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Beschreiben",
+            "prompt": "Beschreibe dieses Video in zeitlicher Reihenfolge: wer zu sehen ist, wo es spielt, was passiert und welchen visuellen Stil es hat."
+          },
+          "shots": {
+            "label": "Shotlist",
+            "prompt": "Zerlege dieses Video Shot für Shot. Nenne zu jedem Shot Anfangs- und Endzeit, Einstellungsgröße, Kamerabewegung, Bildinhalt, was die Personen tun, und den Ton."
+          },
+          "camera": {
+            "label": "Bildsprache",
+            "prompt": "Analysiere die Bildsprache dieses Videos: Einstellungsgrößen, Kameraperspektiven, Kamerabewegungen, Schnittrhythmus und Übergänge und welche Funktion sie jeweils haben."
+          },
+          "motion": {
+            "label": "Bewegungen",
+            "prompt": "Beschreibe in zeitlicher Reihenfolge, wie sich die Personen in diesem Video bewegen: Haltung, Hände, Mimik, Position und Rhythmus, so genau, dass man es nachspielen kann."
+          },
+          "prompt": {
+            "label": "Prompt schreiben",
+            "prompt": "Schreibe zu diesem Video einen einzigen Prompt, mit dem sich direkt ähnliche Videos generieren lassen. Nenne Motiv, Handlung, Schauplatz, Kamerabewegung, Beleuchtung und Stil. Gib nur den Prompt aus."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Beschreiben",
+            "prompt": "Beschreibe dieses Audio: Stimmen, Musik und andere Geräusche, was nacheinander passiert und welche Stimmung insgesamt entsteht."
+          },
+          "summary": {
+            "label": "Zusammenfassen",
+            "prompt": "Fasse zusammen, was in diesem Audio gesagt wird: Thema, wichtigste Punkte und Fazit."
+          },
+          "music": {
+            "label": "Musikstil",
+            "prompt": "Analysiere die Musik in diesem Audio: Genre, Stimmung, Tempo, Instrumente, Gesang und Aufbau."
+          }
+        }
+      },
       "couldNotStart": "Start fehlgeschlagen. Versuche es erneut.",
       "sourceGone": "Der analysierte Knoten ist nicht mehr da. Diese Analyse hat keine Verbindungslinie zu ihm."
     },
@@ -1427,7 +1484,7 @@
         "media_refused": "Das Modell hat diese Datei nicht angenommen.",
         "tool_failed": "Das Werkzeug konnte diese Datei nicht verarbeiten.",
         "no_audio_track": "{kind, select, audio {Dieses Audio enthält keinen lesbaren Ton.} other {Dieses Video hat keine Audiospur.}}",
-        "cut_short": "Das ist zu lang, um es vollständig zu transkribieren.",
+        "cut_short": "{reading, select, transcribe {Das ist zu lang, um es vollständig zu transkribieren.} other {Die Antwort ist zu lang und wurde nicht fertig.}}",
         "upstream_failed": "Der Schritt davor hat kein Ergebnis geliefert, daher wurde dieser nicht ausgeführt.",
         "missing_source": "Dieses Modell benötigt eine Quelle, der Schritt hat ihm aber keine gegeben. Er wurde daher nicht ausgeführt.",
         "prompt_not_taken": "Dieses Modell nimmt mit diesen Einstellungen keinen Prompt an, daher wurde nichts ausgeführt.",
@@ -1880,6 +1937,7 @@
         "couldNotStart": "Das Werkzeug konnte nicht gestartet werden. Versuche es erneut.",
         "drawingEmpty": "Zeichne zuerst auf das Bild.",
         "reset": "Zurücksetzen",
+        "compare": "Vergleichen",
         "imageTooLarge": "Dieses Bild ist für die Farbkorrektur auf diesem Gerät zu groß.",
         "sourceTooLargeToExpand": "Dieses Bild ist bereits so groß, wie es mit „Erweitern“ werden kann.",
         "ratioTooLarge": "Größer, als „Erweitern“ dieses Bild machen kann",

@@ -95,6 +95,22 @@ describe('canonical owned video in the existing player', () => {
     expect(screen.getByTestId('video-tool-overlay-host')).toHaveAttribute('data-controls', 'hidden');
   });
 
+  // Pressing the seek bar and dragging off the picture, or an open volume popover, must not take the bar from under the pointer.
+  it('shows a hover control bar for the pointer, a drag that began on it and an open menu', () => {
+    render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} controlsOnHover />);
+    const bar = screen.getByTestId('controls');
+    expect(bar).toHaveClass('invisible', 'translate-y-full');
+    for (const when of ['group-hover/player', 'group-active/player', 'has-aria-expanded']) expect(bar).toHaveClass(`${when}:visible`, `${when}:translate-y-0`);
+    expect(screen.getByTestId('media-player')).toHaveClass('group/player');
+    expect(bar.className).toMatch(/transition-\[[^\]]*\btranslate\b[^\]]*\]/);
+  });
+
+  // White digits over a white picture read at 4.5:1 only where the scrim is still half black behind them.
+  it('keeps the scrim dark up to the digits', () => {
+    render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);
+    expect(screen.getByTestId('controls')).toHaveClass('from-black/70', 'via-black/50', 'via-60%', 'to-transparent');
+  });
+
   // A host that does not clip (the annotation dialog) must not show the bar slid out below the picture.
   it('hides the slid-out control bar itself', () => {
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);

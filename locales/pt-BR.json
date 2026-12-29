@@ -878,6 +878,63 @@
       "pending": "Substituindo…"
     },
     "understand": {
+      "title": "Analisar",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Descrever",
+            "prompt": "Descreva esta imagem em detalhes: o assunto, a ação, o cenário, a iluminação, as cores e o estilo."
+          },
+          "prompt": {
+            "label": "Escrever um prompt",
+            "prompt": "Transforme esta imagem em um único prompt pronto para gerar imagens parecidas. Informe o assunto, a composição, a câmera, a iluminação, as cores e o estilo. Responda só com o prompt."
+          },
+          "composition": {
+            "label": "Composição e luz",
+            "prompt": "Analise a composição, o enquadramento, o ângulo de câmera, a iluminação e as cores desta imagem, e o efeito de cada um."
+          },
+          "text": {
+            "label": "Extrair texto",
+            "prompt": "Transcreva todo o texto desta imagem exatamente como aparece, no idioma original e com as quebras de linha. Responda só com esse texto."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Descrever",
+            "prompt": "Descreva este vídeo em ordem cronológica: quem aparece, onde se passa, o que acontece e o estilo visual."
+          },
+          "shots": {
+            "label": "Lista de tomadas",
+            "prompt": "Divida este vídeo tomada por tomada. Para cada tomada, informe o início e o fim, o enquadramento, o movimento de câmera, o que aparece na tela, o que as pessoas fazem e o som."
+          },
+          "camera": {
+            "label": "Linguagem visual",
+            "prompt": "Analise a linguagem visual deste vídeo: enquadramentos, ângulos de câmera, movimentos de câmera, ritmo da edição e transições, e a função de cada um."
+          },
+          "motion": {
+            "label": "Movimentos",
+            "prompt": "Descreva em ordem cronológica como as pessoas se movem neste vídeo: posturas, mãos, expressões, posições e ritmo, com detalhes suficientes para encenar de novo."
+          },
+          "prompt": {
+            "label": "Escrever um prompt",
+            "prompt": "Transforme este vídeo em um único prompt pronto para gerar vídeos parecidos. Informe o assunto, a ação, o cenário, o movimento de câmera, a iluminação e o estilo. Responda só com o prompt."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Descrever",
+            "prompt": "Descreva este áudio: as vozes, a música e outros sons, o que acontece em ordem e o clima geral."
+          },
+          "summary": {
+            "label": "Resumir",
+            "prompt": "Resuma o que é dito neste áudio: o tema, os pontos principais e a conclusão."
+          },
+          "music": {
+            "label": "Estilo musical",
+            "prompt": "Analise a música deste áudio: gênero, clima, andamento, instrumentos, vocais e estrutura."
+          }
+        }
+      },
       "couldNotStart": "Não foi possível começar. Tente novamente.",
       "sourceGone": "O nó que estava sendo analisado não existe mais. Esta análise não tem conector com ele."
     },
@@ -1427,7 +1484,7 @@
         "media_refused": "O modelo não aceitou este arquivo.",
         "tool_failed": "A ferramenta não conseguiu processar este arquivo.",
         "no_audio_track": "{kind, select, audio {Este áudio não tem som para ler.} other {Este vídeo não tem faixa de áudio.}}",
-        "cut_short": "Isto é longo demais para transcrever por inteiro.",
+        "cut_short": "{reading, select, transcribe {Isto é longo demais para transcrever por inteiro.} other {A resposta é longa demais e não foi concluída.}}",
         "upstream_failed": "A etapa anterior não produziu um resultado, por isso esta não foi executada.",
         "missing_source": "Este modelo precisa de uma origem para trabalhar e a etapa não forneceu nenhuma, por isso ela não foi executada.",
         "prompt_not_taken": "Este modelo não aceita prompt com estas configurações, por isso não houve execução.",
@@ -1880,6 +1937,7 @@
         "couldNotStart": "Não foi possível iniciar a ferramenta. Tente novamente.",
         "drawingEmpty": "Desenhe na imagem primeiro.",
         "reset": "Redefinir",
+        "compare": "Comparar",
         "imageTooLarge": "Esta imagem é grande demais para ajustar as cores neste dispositivo.",
         "sourceTooLargeToExpand": "Esta imagem já tem o tamanho máximo que “Expandir” permite.",
         "ratioTooLarge": "Maior do que “Expandir” permite para esta imagem",

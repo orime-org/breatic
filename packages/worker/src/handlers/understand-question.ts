@@ -20,7 +20,8 @@ import { englishNameOf, extractPromptText } from "@breatic/shared";
  * @param prompt - What the user typed, when they typed one.
  * @param sourceType - The medium being read, for the default question.
  * @param userLocale - The locale the answer is read in, when one travelled.
- * @returns The question, with the language named when it is one we ship.
+ * @returns The question, with the language named when it is one we ship; one the user's own words ask for comes first.
+ * @throws {never} Never.
  */
 export function understandQuestion(
   prompt: unknown,
@@ -29,5 +30,10 @@ export function understandQuestion(
 ): string {
   const asked = extractPromptText(prompt) || `Describe this ${sourceType}.`;
   const language = englishNameOf(userLocale);
-  return language === undefined ? asked : `${asked} Answer in ${language}.`;
+  // Named last, the language would win over one the user asked for, and a request written in one language would
+  // otherwise read as asking for it; both were measured on real answers (inner#2234).
+  return language === undefined
+    ? asked
+    : `${asked} Answer in ${language}, unless this request itself says which language to answer in or to keep the ` +
+      "original language; the language it is written in does not count.";
 }

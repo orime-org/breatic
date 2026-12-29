@@ -56,8 +56,11 @@ class FakeVap {
   }
   initTexture(): void {}
   initVideoTexture(): void {}
-  drawFrame(_now: number, _info: unknown): void { this.draws++; }
-  cancelRequestAnimation(): void {}
+  animId = 0;
+  canceled: number[] = [];
+  // Every draw waits on a new frame, and a cancel drops the one waited on.
+  drawFrame(_now: number, _info: unknown): void { this.animId = 100 + this.draws++; }
+  cancelRequestAnimation(): void { if (this.animId !== 0) this.canceled.push(this.animId); this.animId = 0; }
   destroy(): void { this.destroyed++; this.canvas?.remove(); this.video.remove(); }
 }
 
@@ -130,6 +133,21 @@ describe('approved native and VAP rendering boundary', () => {
     expect(callbacks.error).toHaveBeenCalledTimes(2);
   });
 
+  it('ends quietly when the draw after a seek fails without frame callbacks and its failure releases the player', async () => {
+    const thrown = vi.fn((event: ErrorEvent) => { event.preventDefault(); });
+    window.addEventListener('error', thrown);
+    const resource = createVideoRenderer(host, source, callbacks);
+    vi.mocked(callbacks.error).mockImplementation(() => { resource.dispose(); });
+    vi.spyOn(FakeVap.prototype, 'drawFrame').mockImplementation(() => { throw new Error('no draw'); });
+    await settle();
+    Object.defineProperty(player.video, 'readyState', { value: HTMLMediaElement.HAVE_CURRENT_DATA });
+    player.video.dispatchEvent(new Event('seeked'));
+    window.removeEventListener('error', thrown);
+    expect(thrown).not.toHaveBeenCalled();
+    expect(vi.mocked(callbacks.error).mock.calls).toEqual([['media-render-failed']]);
+    expect(player.destroyed).toBe(1);
+  });
+
   it('binds native from the selected native bundle and plays its carrier', () => {
     const resource = createVideoRenderer(host, nativeSource, callbacks);
     const element = host.querySelector('video')!;
@@ -187,5 +205,82 @@ describe('WebGL contexts of alpha renderers', () => {
     for (let i = 0; i < MAX_LIVE_ALPHA_RENDERERS; i++) { made.push(createVideoRenderer(host, source, callbacks)); await settle(); }
     expect(first.contextLost).toHaveBeenCalledOnce();
     for (const resource of made) resource.dispose();
+  });
+});
+
+/** The platform's frame callbacks: what is asked for, delivered by hand. */
+function installFrameCallbacks(): { deliver: (mediaTime: number) => void; restore: () => void } {
+  let next = 0;
+  const waiting = new Map<number, VideoFrameRequestCallback>();
+  const proto = HTMLVideoElement.prototype;
+  Object.assign(proto, {
+    requestVideoFrameCallback: (callback: VideoFrameRequestCallback) => { waiting.set(++next, callback); return next; },
+    cancelVideoFrameCallback: (handle: number) => { waiting.delete(handle); },
+  });
+  return {
+    deliver: (mediaTime) => {
+      const due = [...waiting.values()];
+      waiting.clear();
+      for (const callback of due) callback(0, { mediaTime } as VideoFrameCallbackMetadata);
+    },
+    restore: () => {
+      Reflect.deleteProperty(proto, 'requestVideoFrameCallback');
+      Reflect.deleteProperty(proto, 'cancelVideoFrameCallback');
+    },
+  };
+}
+
+// inner#1615: a frame drawn after the next seek began is still the picture on screen, so whoever paints over it is told;
+// it carries the seek it was asked for under, and the clock refuses it as the current frame.
+describe('frames drawn across a seek', () => {
+  let frames: ReturnType<typeof installFrameCallbacks>;
+  let seekEpoch = 0;
+  beforeEach(() => { frames = installFrameCallbacks(); seekEpoch = 0; callbacks = { ...callbacks, getSeekEpoch: () => seekEpoch }; });
+  afterEach(() => frames.restore());
+
+  it('reports a native frame asked for before the seek with the seek it was asked for under', () => {
+    const resource = createVideoRenderer(host, nativeSource, callbacks);
+    seekEpoch = 1;
+    frames.deliver(0.25);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.25, 0);
+    frames.deliver(0.5);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.5, 1);
+    resource.dispose();
+  });
+
+  it('draws and reports a transparent frame asked for before the seek', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    await settle();
+    player.video.requestVideoFrameCallback((now, info) => player.drawFrame(now, info));
+    seekEpoch = 1;
+    frames.deliver(0.25);
+    expect(player.draws).toBe(1);
+    expect(callbacks.ready).toHaveBeenCalledWith(player.video, player.canvas);
+    expect(callbacks.frame).toHaveBeenLastCalledWith(0.25, 0);
+    resource.dispose();
+  });
+
+  it('puts a transparent picture back into its cleared buffer without reporting a new frame or losing the one waited for', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    await settle();
+    player.animId = 7;
+    resource.repaint?.();
+    expect(player.canceled).toEqual([100]);
+    expect(player.animId).toBe(7);
+    expect(player.draws).toBe(1);
+    expect(callbacks.frame).not.toHaveBeenCalled();
+    resource.dispose();
+    resource.repaint?.();
+    expect(player.draws).toBe(1);
+  });
+
+  it('ends quietly when a repaint fails and its failure releases the player', async () => {
+    const resource = createVideoRenderer(host, source, callbacks);
+    vi.mocked(callbacks.error).mockImplementation(() => { resource.dispose(); });
+    vi.spyOn(FakeVap.prototype, 'drawFrame').mockImplementation(() => { throw new Error('no draw'); });
+    await settle();
+    expect(() => resource.repaint?.()).not.toThrow();
+    expect(vi.mocked(callbacks.error).mock.calls).toEqual([['media-render-failed']]);
+    expect(player.destroyed).toBe(1);
   });
 });

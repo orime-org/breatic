@@ -9,7 +9,6 @@ import {
   Download,
   History,
   ImagePlus,
-  Loader2,
   Lock,
   MessageCircle,
   MessageSquarePlus,
@@ -183,10 +182,8 @@ interface NodeContextMenuProps {
    * user cannot see says so rather than dropping the item off the menu.
    */
   onDownload?: () => void;
-  /** Read what this node is showing into a text node downstream; absent disables the item rather than hiding it. */
+  /** Open the understand panel; absent disables the item rather than hiding it. */
   onUnderstand?: () => void;
-  /** A press of Understand on this node is still waiting (inner#1490): the item shows it and takes no press. */
-  understanding?: boolean;
   /** Open the Motion result this video was exported from (#1490); absent leaves the item out. */
   onOpenSourceAnimation?: () => void;
   /**
@@ -276,8 +273,7 @@ interface NodeContextMenuProps {
  * @param root0.onSnapshot - Keep a copy of what this node says right now; absent disables the item.
  * @param root0.assetActionsOffered - Whether this node holds an asset, which Download / Understand act on (text nodes hold words).
  * @param root0.onDownload - Download what this node is showing; absent disables the item rather than hiding it.
- * @param root0.onUnderstand - Read what this node is showing into a text node downstream; absent disables the item rather than hiding it.
- * @param root0.understanding - A press of Understand on this node is still waiting.
+ * @param root0.onUnderstand - Open the understand panel; absent disables the item rather than hiding it.
  * @param root0.onOpenSourceAnimation - Open the Motion result this video was exported from; absent leaves the item out.
  * @param root0.transcribeOffered - Whether this node's kind can carry speech, which Transcribe reads.
  * @param root0.onTranscribe - Open the transcribe panel; absent disables the item rather than hiding it.
@@ -319,7 +315,6 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onSnapshot,
   onDownload,
   onUnderstand,
-  understanding = false,
   onOpenSourceAnimation,
   transcribeOffered = false,
   onTranscribe,
@@ -451,20 +446,16 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   <Download className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.download')}
                 </DropdownMenuItem>
-                {/* What it produces lands on a new text node of its own,
-                    which is why this is not an edit of the node it reads. */}
+                {/* Opens a panel for the prompt. What it produces lands on a
+                    new text node of its own, which is why this is not an edit
+                    of the node it reads. */}
                 <DropdownMenuItem
-                  disabled={!onUnderstand || understanding}
-                  aria-busy={understanding || undefined}
+                  disabled={!onUnderstand}
                   data-testid='node-menu-understand'
                   className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                   onSelect={onUnderstand}
                 >
-                  {understanding ? (
-                    <Loader2 className='me-2 h-4 w-4 animate-spin' aria-hidden='true' />
-                  ) : (
-                    <ScanText className='me-2 h-4 w-4' aria-hidden='true' />
-                  )}
+                  <ScanText className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.understand')}
                 </DropdownMenuItem>
                 {/* Opens a panel first: whether filler words stay is the

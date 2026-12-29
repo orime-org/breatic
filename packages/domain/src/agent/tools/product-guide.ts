@@ -945,7 +945,8 @@ export function renderProductGuide(): string {
       "pastes there as its name in a text node, so paste files with Cmd/Ctrl+V.",
     `- On a canvas space a floating menu of icons runs along the ${start} edge; each names itself when hovered. ` +
       `${quoted(t("menu.item.nodes"))} (a sparkle) opens a list of the same types; the node appears in the ` +
-      "middle of the view.",
+      "middle of the view or, when something is already there, in the first clear spot to its right, and the view " +
+      "slides to it if it lands out of sight.",
     "- Drop files onto the canvas, or paste one. Pictures, videos and sounds become nodes of their kind; one in " +
       "a format that is not supported, or over the size limit, makes no node, and a message names it. A media file " +
       "whose stored bytes turn out to be an unsupported format is refused after its node appears, and " +
@@ -957,7 +958,9 @@ export function renderProductGuide(): string {
       "a node that exists, use double-click or its right-click menu (the Node menus section).",
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
       "that lists supported pictures, videos, sounds and plain text files; PDF, Word and Excel files go in by dropping or " +
-      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view.",
+      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view or, when " +
+      "something is already there, in the first clear spot to its right, and the view slides to it if it lands " +
+      "out of sight, zooming out only when a group of files does not fit.",
     "- Drag from the dot on a node's right edge (a plus just outside it while that node is the only one selected) " +
       "and let go on " +
       "empty canvas: a menu lists the types that can take that connection, and the one you pick appears there, " +
@@ -1104,9 +1107,28 @@ export function renderProductGuide(): string {
       `with more than one download ${quoted(t("desktopDownloads.showAll", { count: 2 }))} lists them all and ` +
       `${quoted(t("desktopDownloads.showLatest"))} goes back to the newest, and the panel stays until its ` +
       `${quoted(t("desktopDownloads.close"))} button, an X, closes it), then ` +
-      `${quoted(t("canvas.nodeMenu.understand"))}, which writes a description of what the node holds into a new ` +
-      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools). " +
-      "Both are greyed while the node holds nothing. A reading that cannot " +
+      `${quoted(t("canvas.nodeMenu.understand"))}, which has a model look at or listen to what the node holds and ` +
+      "answer in writing. Both are greyed while the node holds nothing.",
+    `- ${quoted(t("canvas.nodeMenu.understand"))} opens a panel headed ${quoted(t("canvas.understand.title"))} ` +
+      "with a box holding what to ask, written by the user and already filled with a request to describe the " +
+      "picture, video or sound. Above the box, buttons replace its whole text with a common request, which can then " +
+      "be edited (undo while the box is focused brings the earlier text back). On a picture: " +
+      `${quoted(t("canvas.understand.preset.image.describe.label"))}, ${quoted(t("canvas.understand.preset.image.prompt.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.image.composition.label"))}, ${quoted(t("canvas.understand.preset.image.text.label"))}. On a video: ` +
+      `${quoted(t("canvas.understand.preset.video.describe.label"))}, ${quoted(t("canvas.understand.preset.video.shots.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.camera.label"))}, ${quoted(t("canvas.understand.preset.video.motion.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.prompt.label"))}. On a sound: ` +
+      `${quoted(t("canvas.understand.preset.audio.describe.label"))}, ${quoted(t("canvas.understand.preset.audio.summary.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.audio.music.label"))}. The first of each ` +
+      "is the one filled in at first; an emptied box shows it in grey and asks that. The text is kept for each of the three kinds across Spaces and " +
+      `Projects until the page reloads. The bottom row shows ${quoted(t("canvas.miniTool.panel.usage"))} and a round ` +
+      "button with an upward arrow that starts it; X or Esc closes the panel. The answer goes into a new " +
+      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools), to " +
+      "its right, which is selected, closing the panel. It is written in the interface language unless the request " +
+      `names another language or asks to keep the original one, as ${quoted(t("canvas.understand.preset.image.text.label"))} ` +
+      "does. A long video or sound is read in parts and gets one answer about the whole; when that one answer would " +
+      "be too long to finish or comes back empty, the node holds the parts' answers in time order, each under its " +
+      "time range. Any other answer too long to finish, or refused, fails without writing a partial result. A reading that cannot " +
       `begin says ${quoted(t("canvas.understand.couldNotStart"))} A format or size refusal detected before ` +
       "the request creates no node. A refusal detected by the run appears on the new node's task row. " +
       "Either says why: the file is larger than a reading takes, or of a type it cannot read. " +
@@ -1794,10 +1816,13 @@ export function renderProductGuide(): string {
       "picture on the node as you press. Adjusting gives a slider for each setting, starting at zero, in four " +
       `groups headed ${quoted(t("canvas.miniTool.adjustGroup.light"))}, ${quoted(t("canvas.miniTool.adjustGroup.color"))}, ` +
       `${quoted(t("canvas.miniTool.adjustGroup.detail"))} and ${quoted(t("canvas.miniTool.adjustGroup.effects"))}, and ` +
-      "opening it on a picture zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
-      "picture at its own pixels, and never out); " +
-      `${quoted(t("canvas.miniTool.panel.reset"))} on the bottom line beside the cost puts every one back to zero, and the upward-arrow button stays ` +
-      `greyed out while they are all at zero. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
+      "opening it zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
+      "picture or video at its own pixels, and never out). The node shows the result as the sliders move, on a video while it plays too; " +
+      "while a video is being adjusted, its play bar shows only while the pointer is on the picture. " +
+      `${quoted(t("canvas.miniTool.panel.reset"))} at the bottom of the panel, by the cost, puts every one back to zero, and holding ` +
+      `${quoted(t("canvas.miniTool.panel.compare"))} next to it shows the picture as it was until you let go; these two and the ` +
+      "upward-arrow button stay greyed out while they are all at zero. A video in HDR comes out of an adjust as an ordinary SDR " +
+      `one, the way the node plays it. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
       `${quoted(t("canvas.miniTool.image.erase.label"))} and ${quoted(t("canvas.miniTool.image.sketch.label"))} ` +
       "take the drawing straight on the node: drag " +
       `with the left button to draw. Their panel starts with a row of icons whose names show on hover: ` +

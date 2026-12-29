@@ -16,7 +16,7 @@ function owner(sourceKey: string): MediaSurfaceBinding {
   return {
     sourceKey, sourceEpoch: 1, element, surface: document.createElement('canvas'), container,
     original: { width: 1080, height: 1920, duration: 10 }, getSeekEpoch: () => 0, getPresentedFrame: () => null,
-    seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(),
+    seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onDrawn: () => () => undefined, repaint: () => false,
   };
 }
 

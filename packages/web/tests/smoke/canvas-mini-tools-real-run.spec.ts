@@ -190,7 +190,7 @@ async function upload(file: string): Promise<string> {
       { timeout: 5 * 60_000, intervals: [2_000] },
     )
     .not.toBe('');
-  // Every upload lands where the last one did; the sources line up in one row.
+  // The sources line up in one row from the origin.
   await moveNode(id, { x: sources.size * 450, y: 0 });
   return id;
 }
@@ -358,8 +358,11 @@ test('every tool runs to a result, and the silent denoise fails as such @needs-m
   ]) {
     sources.set(file, await upload(file));
   }
-  await page.getByRole('button', { name: 'Fit to viewport' }).click();
-  for (const run of RUNS) await start(run);
+  for (const run of RUNS) {
+    // The panel of the run before may have zoomed in on its source, which takes the other sources out of the view.
+    await page.getByRole('button', { name: 'Fit to viewport' }).click();
+    await start(run);
+  }
 
   const pending = new Set(RUNS.filter((run) => run.fails === undefined).map((run) => run.label));
   await expect

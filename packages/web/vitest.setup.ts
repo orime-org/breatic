@@ -209,6 +209,13 @@ afterEach(async () => {
       node.remove();
     }
   }
+  // An editor is destroyed on a timer of one millisecond or less after its
+  // component unmounts, by our text boxes and by `@tiptap/react` alike. One
+  // left by the file's last test can fire after vitest has taken the document
+  // away and throws "document is not defined", which fails the run with every
+  // test green (inner#900). Timers of one delay fire in order, so waiting for
+  // one more lets them all run while the document is here.
+  await new Promise((resolve) => setTimeout(resolve, 1));
 });
 
 // A note on the <style> elements vitest injects for a file's CSS imports: they

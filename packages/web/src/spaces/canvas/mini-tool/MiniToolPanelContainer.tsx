@@ -257,6 +257,7 @@ function OpenMiniToolPanel({
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   const setMiniToolParam = useCanvasSession((s) => s.setMiniToolParam);
   const setMiniToolPrompt = useCanvasSession((s) => s.setMiniToolPrompt);
+  const setMiniToolComparing = useCanvasSession((s) => s.setMiniToolComparing);
   const clearMiniToolSlot = useCanvasSession((s) => s.clearMiniToolSlot);
   const moveMiniToolSlotItem = useCanvasSession((s) => s.moveMiniToolSlotItem);
   const removeMiniToolSlotItem = useCanvasSession((s) => s.removeMiniToolSlotItem);
@@ -615,6 +616,7 @@ function OpenMiniToolPanel({
         modelEntry={entry}
         params={params}
         onParams={onParams}
+        onCompare={setMiniToolComparing}
         source={source}
         slots={slots}
         slotCaps={slotCaps}

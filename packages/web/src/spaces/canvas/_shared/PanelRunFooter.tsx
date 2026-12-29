@@ -13,8 +13,9 @@ import { cn } from '@web/lib/utils';
  * The bottom row of a panel that runs something on its node: what the run
  * costs on the left, Run on the right.
  *
- * The mini-tool panel and the transcribe panel both end on it, so a user
- * moving between them presses the same button in the same place.
+ * The mini-tool, understand and transcribe panels and the 3D generate dialog
+ * all end on it, so a user moving between them presses the same button in the
+ * same place.
  */
 export interface PanelRunFooterProps {
   /** What the run costs, as the user reads it; the cost line is left out while it is empty. */
@@ -86,7 +87,8 @@ export function PanelRunFooter({
   divided = true,
 }: PanelRunFooterProps): React.JSX.Element {
   const cost = (
-    <div className='flex items-center gap-3'>
+    // Long words take a second line, so Run stays inside the panel in every language.
+    <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5'>
       {beforeCost}
       {creditText === '' ? null : <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId={creditTestId} />}
       {children}

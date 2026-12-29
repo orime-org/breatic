@@ -47,6 +47,8 @@ function refusalKind(facts: RefusalFacts): RefusalKind {
   // and every 5xx it does not.
   const { code } = facts;
   if (code === 408 || code === 429 || code >= 500) return "transient";
+  // Words alone, all of them ours to build: no file was sent for the refusal to be about.
+  if (facts.transport === "none" && (code === 400 || code === 413)) return "deployment";
   // The provider's body ceiling, reached by what we put in it.
   if (code === 413) return "media";
   // Measured, a video sent as a url comes back 400 `Cannot fetch content`.
@@ -91,7 +93,7 @@ export async function understandMedia(request: UnderstandRequest): Promise<Under
   await request.onRequestSending?.();
   const hasAddresses = request.media.some((media) => media.kind === "image");
   const hasInline = request.media.some((media) => media.kind !== "image");
-  const transport: MediaTransport = hasAddresses ? (hasInline ? "mixed" : "address") : "inline";
+  const transport: MediaTransport = hasAddresses ? (hasInline ? "mixed" : "address") : hasInline ? "inline" : "none";
   try {
     const answer = await provider().llm.understand({
       model: request.model,

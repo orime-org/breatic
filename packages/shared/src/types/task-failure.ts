@@ -103,9 +103,9 @@ export const TASK_FAILURE_REASONS = [
    */
   "no_audio_track",
   /**
-   * A transcription stopped at the length it may write before it was done.
-   * Nothing of it is put on the node: a transcript that ends early reads as
-   * a whole one.
+   * A reading (an understanding or a transcription) stopped at the length it
+   * may write before it was done. Nothing of it is put on the node: an answer
+   * that ends early reads as a whole one.
    */
   "cut_short",
   /**

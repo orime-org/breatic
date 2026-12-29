@@ -53,6 +53,7 @@ const RUN = {
   projectId: 'p-1',
   spaceId: 's-1',
   userId: 'u-1',
+  prompt: 'Describe it',
   onBuilt: (): void => {},
   source: {
     id: 'n-1',

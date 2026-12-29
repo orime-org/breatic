@@ -205,7 +205,7 @@ describe("R10 an HLG ProRes source's edit-friendly file is SDR BT.709 (§4.2 HDR
     expect(flags.every((flag) => flag.startsWith("K")), "all-intra").toBe(true);
     // §4.3: the chain with every input given explicitly (zscale names), the same on the whole file.
     const reference = await rawFrames(source, "rgb24",
-      "zscale=min=2020_ncl:tin=arib-std-b67:pin=2020:rin=limited:cin=left:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
+      "zscale=min=2020_ncl:tin=arib-std-b67:pin=2020:rin=limited:cin=left:t=linear:npl=100:p=bt709,format=gbrpf32le,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p");
     const produced = await rawFrames(out, "rgb24");
     expect(produced).toHaveLength(reference.length);
     produced.forEach((frame, at) => expect(mad(frame, reference[at]!), `tone-mapped slot ${at}`).toBeLessThanOrEqual(NOISE));

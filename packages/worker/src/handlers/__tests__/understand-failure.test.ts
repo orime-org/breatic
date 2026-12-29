@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LongMediaBatchFailureError, LongMediaProcessingFailed, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
+import { LongMediaBatchFailureError, LongMediaBatchIncompleteError, LongMediaProcessingFailed, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
 
 import { readTaskFailure } from "@breatic/shared";
 
@@ -19,7 +19,7 @@ import {
   AnsweredNothing,
   CutShort,
   StoppedPartWay,
-  TranscriptionBlocked,
+  ReadingBlocked,
   understandFailureCode,
   settlesNow,
 } from "@worker/handlers/understand-failure.js";
@@ -236,14 +236,14 @@ describe("what a transcription that put nothing on the node is stored as", () =>
   it.each([
     [new CutShort(), "cut_short"],
     [new StoppedPartWay("error"), "internal"],
-    [new TranscriptionBlocked("content_filter"), "declined"],
+    [new ReadingBlocked("content_filter"), "declined"],
   ])("stores %o as %s", (err, code) => {
     expect(understandFailureCode(err)).toBe(code);
   });
 
   // Preserve the existing retry policy for explicit service failures.
   it("tries a block and a broken answer again, and stands by length", () => {
-    expect(settlesNow(new TranscriptionBlocked("content_filter"))).toBe(false);
+    expect(settlesNow(new ReadingBlocked("content_filter"))).toBe(false);
     expect(settlesNow(new StoppedPartWay("error"))).toBe(false);
     expect(settlesNow(new CutShort())).toBe(true);
   });
@@ -277,5 +277,34 @@ describe("what a transcription that put nothing on the node is stored as", () =>
   it("names no reading for an understanding", () => {
     const stored = storedFailure("understand", new AnsweredNothing(), { sourceUrl: "https://assets.invalid/a.png" });
     expect(readTaskFailure(stored)).toEqual({ reason: "no_result" });
+  });
+});
+
+// inner#2234: a batch of a long file fails for the same reasons a whole one does, and the user is told the same.
+describe("what a failed long-media batch is stored as", () => {
+  /**
+   * A reading one of whose batches failed.
+   * @param cause - What the batch threw.
+   * @returns The failure the reading throws.
+   */
+  const batchFailed = (cause: unknown): LongMediaBatchFailureError =>
+    new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, cause);
+
+  it.each([
+    [new LongMediaBatchIncompleteError("length"), "cut_short"],
+    [new LongMediaBatchIncompleteError("content-filter"), "declined"],
+    [new LongMediaBatchIncompleteError("error"), "internal"],
+    [new UnderstandRefused(200, "no", "content-filter"), "declined"],
+    [new UnderstandRefused(503, "later", "transient"), "internal"],
+    // The parts are ours: a part that could not be fetched says nothing about the address the user gave.
+    [new MediaUnavailable("unreachable", {}), "internal"],
+    [new Error("boom"), "internal"],
+  ])("stores a batch failed by %o as %s", (cause, code) => {
+    expect(understandFailureCode(batchFailed(cause))).toBe(code);
+  });
+
+  it("names no reading for an understanding that was cut short", () => {
+    expect(readTaskFailure(storedFailure("understand", new CutShort(), { sourceUrl: "https://assets.invalid/a.mp4" })))
+      .toEqual({ reason: "cut_short" });
   });
 });

@@ -230,23 +230,25 @@ test('a Generate press keeps waiting after the panel closes and is sent once', a
   await held.answer({ id: randomUUID(), status: 'queued' });
 });
 
-test('an Understand press waits on the menu item and builds one node', async ({ page }) => {
+test('an Understand Run keeps waiting after its panel closes and builds one node', async ({ page }) => {
   const nodeId = await canvasWithImage(page, PICTURE);
   const held = await holdPosts(page, '/api/v1/canvas/understand');
   const nodes = visibleSpace(page).locator('.react-flow__node');
   await openNodeMenu(page, nodeId);
   await page.getByTestId('node-menu-understand').click();
+  await page.getByTestId('understand-run').click();
   await sentOnce(held);
   // The press builds its text node before it sends.
   await expect(nodes).toHaveCount(2);
 
-  // Choosing the item closed the menu; opened again, the item still waits.
+  // The built node is selected, which closes the panel; opened again, its Run still waits.
+  await expect(page.getByTestId('understand-panel')).toHaveCount(0);
   await openNodeMenu(page, nodeId);
-  const item = page.getByTestId('node-menu-understand');
-  await expect(item).toHaveAttribute('data-disabled', '');
-  await secondPressSendsNothing(page, item, held);
+  await page.getByTestId('node-menu-understand').click();
+  const run = page.getByTestId('understand-run');
+  await expect(run).toHaveAttribute('aria-busy', 'true');
+  await secondPressSendsNothing(page, run, held);
   await expect(nodes).toHaveCount(2);
-  await page.keyboard.press('Escape');
   await held.answer({ id: randomUUID(), status: 'queued' });
 });
 

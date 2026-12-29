@@ -45,4 +45,23 @@ describe('the edit file of a transparent HDR original', () => {
     expect(alpha(10)).toBeLessThan(16);
     expect(alpha(300)).toBeGreaterThan(239);
   });
+
+  it.each(['pc', 'tv'] as const)('has the colours of the same picture stored as YUV when it is stored as RGB, said to be in %s range', (range) => {
+    // One PQ BT.2020 picture of six colours, black and white among them, as 16-bit RGB and as limited-range YUV.
+    const colours = ['000000', 'FFFFFF', '503030', '305080', '80A020', '909090'];
+    const rgb = join(dir, 'rgb.mov');
+    const yuv = join(dir, 'yuv.mov');
+    ffmpeg([...colours.flatMap((colour) => ['-f', 'lavfi', '-i', `color=0x${colour}:s=40x40:r=10:d=0.1,format=rgba64be`]),
+      '-filter_complex', `${colours.map((_unused, at) => `[${at}:v]`).join('')}hstack=inputs=6,setparams=color_primaries=bt2020:color_trc=smpte2084`, '-c:v', 'png', rgb]);
+    ffmpeg(['-i', rgb, '-vf', 'scale=out_color_matrix=bt2020:out_range=tv:sws_dither=none,format=yuva444p16le', '-c:v', 'ffv1', yuv]);
+    const [ofRgb, ofYuv] = ([[rgb, range], [yuv, 'tv']] as const).map(([source, said]) => ffmpeg(['-i', source, '-vf',
+      `${editPicture({ matrix: 'bt2020nc', transfer: 'smpte2084', primaries: 'bt2020', range: said, chromaLocation: 'left' }, 'sdr-bt709', 'edit_prores', false)},scale=in_color_matrix=bt709:in_range=tv,format=rgba64le`,
+      '-frames:v', '1', '-f', 'rawvideo', '-'])) as [Buffer, Buffer];
+    const at = (picture: Buffer, colour: number): number[] => [0, 1, 2].map((channel) => picture[(20 * 240 + colour * 40 + 20) * 8 + channel * 2 + 1]!);
+    colours.forEach((colour, index) => {
+      const [seen, want] = [at(ofRgb, index), at(ofYuv, index)];
+      expect(Math.max(...seen.map((value, channel) => Math.abs(value - want[channel]!))), `${colour}: ${seen.join(',')} for ${want.join(',')}`).toBeLessThanOrEqual(2);
+    });
+    expect(at(ofRgb, 0)).toEqual([0, 0, 0]);
+  });
 });

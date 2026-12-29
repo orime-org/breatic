@@ -484,6 +484,13 @@ describe("inner#2457: a video segment encoded by the container's own encoder", (
     expect(streams(path)).toEqual(["video,720,1280", "audio"]);
   });
 
+  // FFmpeg converts no frame of these matrices, not even to another size.
+  it.each([["ycgco", 8], ["bt2020c", 10], ["ictcp", 14]])("encodes a source tagged %s", async (matrix, code) => {
+    make(`${matrix}.mp4`, ["-i", join(dir, "tracks.mp4"), "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", "-bsf:v", `h264_metadata=matrix_coefficients=${code}`]);
+    const { path } = await encoded(`${matrix}.mp4`, 1);
+    expect(streams(path)).toEqual(["video,1280,720", "audio"]);
+  });
+
   it("writes one video stream and the first audio track of a source with four", async () => {
     const { path } = await encoded("tracks.mp4", 2);
     expect(streams(path)).toEqual(["video,1280,720", "audio"]);

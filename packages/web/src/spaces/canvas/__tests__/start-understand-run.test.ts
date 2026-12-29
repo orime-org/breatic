@@ -54,6 +54,7 @@ const RUN = {
   projectId: 'p-1',
   spaceId: 's-1',
   userId: 'u-1',
+  prompt: 'Which brands are visible?',
   onBuilt: (): void => {},
   source: {
     id: 'n-1',
@@ -72,8 +73,8 @@ describe('one press of Understand', () => {
     vi.clearAllMocks();
   });
 
-  // inner#1490: the press waits outside the menu, so pressing again from a
-  // reopened menu builds no second node and sends nothing.
+  // inner#1490: the press waits outside the panel, so pressing Run again from
+  // a reopened panel builds no second node and sends nothing.
   it('builds one node and sends one run for a press made while the first waits', async () => {
     let finish: (() => void) | undefined;
     vi.mocked(canvasApi.understand).mockImplementationOnce(
@@ -133,6 +134,7 @@ describe('one press of Understand', () => {
         source_type: 'image',
         source_url: RUN.source.url,
         node_ids: [(node as { id: string }).id],
+        prompt: 'Which brands are visible?',
       }),
       expect.any(String),
     );
@@ -204,7 +206,7 @@ describe('one press of Understand', () => {
   });
 
   // The wire is the only thing tying the reading to what it is about, and the
-  // node it runs from can go while the menu stands open: `addEdge` refuses an
+  // node it runs from can go before the page has drawn it gone: `addEdge` refuses an
   // edge whose endpoint is gone and says so in its return. The reading still
   // has the address it captured, so it goes ahead and the user is told the
   // wire is missing.
@@ -342,7 +344,7 @@ describe('when the press cannot reach its end', () => {
     expect(vi.mocked(canvasApi.understand)).toHaveBeenCalledTimes(2);
     const [first, again] = vi.mocked(canvasApi.understand).mock.calls;
     expect(again?.[1]).toBe(first?.[1]);
-    expect(again?.[0]).toBe(first?.[0]);
+    expect(again?.[0]).toEqual(first?.[0]);
     expect(toast.error).not.toHaveBeenCalled();
   });
 

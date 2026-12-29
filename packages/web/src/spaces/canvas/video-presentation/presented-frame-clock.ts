@@ -64,6 +64,7 @@ export function createPresentedFrameClock(
       const drawn = Object.freeze({ sourceKey, sourceEpoch, seekEpoch, mediaTime, surface });
       if (element.seeking) { held = drawn; return null; }
       frame = drawn;
+      held = null;
       return frame;
     },
     dispose: () => {

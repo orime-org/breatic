@@ -92,6 +92,7 @@ const encoderDefaults = {
     sdr_other: 1_080_000_000,
   },
   // Source pixels an HDR original's edit_encode tone maps per second: the slowest measured filter graph (odd sizes, §5.4).
+  // The estimate of an adjust of a transparent HDR video counts its tone map by it too.
   tonemap_pixels_per_second: 420_000_000,
   // Output pixels per second each edit-file tier encodes; provisional until measured on standard-4 (§5.4).
   edit_h264_intra_8bit_420_pixels_per_second: 300_000_000,

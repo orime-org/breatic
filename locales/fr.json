@@ -878,6 +878,63 @@
       "pending": "Remplacement en cours…"
     },
     "understand": {
+      "title": "Analyser",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Décrire",
+            "prompt": "Décris cette image en détail : le sujet, l’action, le décor, la lumière, les couleurs et le style."
+          },
+          "prompt": {
+            "label": "Écrire un prompt",
+            "prompt": "Transforme cette image en un seul prompt prêt à générer des images similaires. Précise le sujet, la composition, le cadrage, la lumière, les couleurs et le style. Donne uniquement le prompt."
+          },
+          "composition": {
+            "label": "Composition et lumière",
+            "prompt": "Analyse la composition, la valeur de plan, l’angle de caméra, la lumière et les couleurs de cette image, ainsi que l’effet de chacun."
+          },
+          "text": {
+            "label": "Extraire le texte",
+            "prompt": "Recopie tout le texte de cette image tel quel, dans sa langue d’origine et avec ses retours à la ligne. Donne uniquement ce texte."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Décrire",
+            "prompt": "Décris cette vidéo dans l’ordre chronologique : qui apparaît, où cela se passe, ce qui arrive et le style visuel."
+          },
+          "shots": {
+            "label": "Découpage technique",
+            "prompt": "Découpe cette vidéo plan par plan. Pour chaque plan, indique le début et la fin, la valeur de plan, le mouvement de caméra, ce que l’on voit, ce que font les personnes et le son."
+          },
+          "camera": {
+            "label": "Langage visuel",
+            "prompt": "Analyse le langage visuel de cette vidéo : valeurs de plan, angles de caméra, mouvements de caméra, rythme du montage et transitions, ainsi que le rôle de chacun."
+          },
+          "motion": {
+            "label": "Mouvements",
+            "prompt": "Décris dans l’ordre chronologique les mouvements des personnes de cette vidéo : postures, mains, expressions, déplacements et rythme, avec assez de détails pour pouvoir les rejouer."
+          },
+          "prompt": {
+            "label": "Écrire un prompt",
+            "prompt": "Transforme cette vidéo en un seul prompt prêt à générer des vidéos similaires. Précise le sujet, l’action, le décor, le mouvement de caméra, la lumière et le style. Donne uniquement le prompt."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Décrire",
+            "prompt": "Décris cet audio : les voix, la musique et les autres sons, ce qui se passe dans l’ordre et l’ambiance générale."
+          },
+          "summary": {
+            "label": "Résumer",
+            "prompt": "Résume ce qui est dit dans cet audio : le thème, les points clés et la conclusion."
+          },
+          "music": {
+            "label": "Style musical",
+            "prompt": "Analyse la musique de cet audio : genre, ambiance, tempo, instruments, chant et structure."
+          }
+        }
+      },
       "couldNotStart": "Impossible de lancer l’analyse. Réessayez.",
       "sourceGone": "Le nœud à lire n’existe plus. Cette analyse n’a pas de connecteur vers lui."
     },
@@ -1427,7 +1484,7 @@
         "media_refused": "Le modèle n’a pas accepté ce fichier.",
         "tool_failed": "L’outil n’a pas pu traiter ce fichier.",
         "no_audio_track": "{kind, select, audio {Cet audio ne contient aucun son à lire.} other {Cette vidéo n’a pas de piste audio.}}",
-        "cut_short": "Contenu trop long pour être transcrit en entier.",
+        "cut_short": "{reading, select, transcribe {Contenu trop long pour être transcrit en entier.} other {La réponse est trop longue pour être terminée.}}",
         "upstream_failed": "L’étape précédente n’a pas donné de résultat : celle-ci n’a donc pas été exécutée.",
         "missing_source": "Ce modèle a besoin d’une source et l’étape ne lui en a fourni aucune : elle n’a donc pas été exécutée.",
         "prompt_not_taken": "Avec ces paramètres, ce modèle n’accepte pas de prompt : l’étape n’a donc pas été exécutée.",
@@ -1880,6 +1937,7 @@
         "couldNotStart": "Impossible de lancer l’outil. Réessayez.",
         "drawingEmpty": "Dessinez d’abord sur l’image.",
         "reset": "Réinitialiser",
+        "compare": "Comparer",
         "imageTooLarge": "Cette image est trop grande pour être ajustée sur cet appareil.",
         "sourceTooLargeToExpand": "Cette image a déjà la taille maximale que permet « Étendre ».",
         "ratioTooLarge": "Dépasse la taille que permet « Étendre » pour cette image",

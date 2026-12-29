@@ -71,7 +71,7 @@ function mount(boundTo: MiniToolPresentationRef): VideoToolDraftById['video.eras
   const element = document.createElement('video'); const surface = document.createElement('canvas');
   const frame = { sourceKey: 'canonical-key', sourceEpoch: 1, seekEpoch: 3, mediaTime: 0.4, surface };
   const binding: MediaSurfaceBinding = { sourceKey: frame.sourceKey, sourceEpoch: 1, element, surface, container: target, original: { width: 160, height: 240, duration: 10 },
-    getSeekEpoch: () => 3, getPresentedFrame: () => frame, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
+    getSeekEpoch: () => 3, getPresentedFrame: () => frame, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onDrawn: () => () => undefined, repaint: () => false };
   const presentation = { grid, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 3, presentedTime: 0.4, presentationRef: selected } as VideoToolPresentation;
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   // `overlayTarget` is the node player's overlay host the restored panel portals its selection overlay into.

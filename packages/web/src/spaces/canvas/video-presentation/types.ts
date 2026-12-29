@@ -25,6 +25,17 @@ export interface MediaSurfaceBinding {
   seek: (seconds: number) => void;
   play: () => Promise<void>;
   pause: () => void;
+  /**
+   * Tells a listener of every picture the renderer draws, in the draw's own task, before it can become the presented
+   * frame; one a newer seek has overtaken is told too.
+   * @returns The listener's leave.
+   */
+  onDrawn: (listener: (mediaTime: number) => void) => () => void;
+  /**
+   * Makes the picture on screen readable from the surface for the rest of this task.
+   * @returns False when there is none to read yet; `onDrawn` tells of the next one.
+   */
+  repaint: () => boolean;
 }
 
 /** Resource readiness is separate from persisted asset classification. */
@@ -108,6 +119,8 @@ export interface MediaElementState {
 /** A single renderer's resource cleanup. */
 export interface VideoRendererResource {
   dispose: () => void;
+  /** Draws the picture on screen again, for a surface whose buffer clears once shown; absent on a native video. */
+  repaint?: () => void;
 }
 
 /** Creates a renderer for a validated ready source in one effect-owned host. */

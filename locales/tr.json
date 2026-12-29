@@ -878,6 +878,63 @@
       "pending": "Değiştiriliyor…"
     },
     "understand": {
+      "title": "Analiz et",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu görseli ayrıntılı olarak betimle: konu, eylem, mekan, aydınlatma, renkler ve stil."
+          },
+          "prompt": {
+            "label": "İstem yaz",
+            "prompt": "Bu görseli, benzer görseller üretmek için doğrudan kullanılabilecek tek bir isteme dönüştür. Konuyu, kompozisyonu, kamerayı, aydınlatmayı, renkleri ve stili belirt. Yalnızca istemi yaz."
+          },
+          "composition": {
+            "label": "Kompozisyon ve ışık",
+            "prompt": "Bu görselin kompozisyonunu, çekim ölçeğini, kamera açısını, aydınlatmasını ve renklerini, her birinin yarattığı etkiyle birlikte analiz et."
+          },
+          "text": {
+            "label": "Metni çıkar",
+            "prompt": "Bu görseldeki tüm metni kendi dilinde ve satır sonlarıyla, göründüğü gibi yaz. Yalnızca bu metni yaz."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu videoyu zaman sırasıyla betimle: kimler görünüyor, nerede geçiyor, neler oluyor ve görsel stili nasıl."
+          },
+          "shots": {
+            "label": "Çekim listesi",
+            "prompt": "Bu videoyu çekim çekim ayır. Her çekim için başlangıç ve bitiş zamanını, çekim ölçeğini, kamera hareketini, ekranda görüneni, kişilerin ne yaptığını ve sesi yaz."
+          },
+          "camera": {
+            "label": "Görsel dil",
+            "prompt": "Bu videonun görsel dilini analiz et: çekim ölçekleri, kamera açıları, kamera hareketleri, kurgu ritmi ve geçişler ile her birinin işlevi."
+          },
+          "motion": {
+            "label": "Kişi hareketleri",
+            "prompt": "Bu videodaki kişilerin hareketlerini zaman sırasıyla betimle: duruş, eller, yüz ifadesi, konum ve ritim; yeniden canlandırılabilecek kadar ayrıntılı olsun."
+          },
+          "prompt": {
+            "label": "İstem yaz",
+            "prompt": "Bu videoyu, benzer videolar üretmek için doğrudan kullanılabilecek tek bir isteme dönüştür. Konuyu, eylemi, mekanı, kamera hareketini, aydınlatmayı ve stili belirt. Yalnızca istemi yaz."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu sesi betimle: insan sesleri, müzik ve diğer sesler, sırayla neler olduğu ve genel atmosfer."
+          },
+          "summary": {
+            "label": "Özetle",
+            "prompt": "Bu seste anlatılanları özetle: konu, ana noktalar ve sonuç."
+          },
+          "music": {
+            "label": "Müzik stili",
+            "prompt": "Bu sesteki müziği analiz et: tür, atmosfer, tempo, çalgılar, vokal ve yapı."
+          }
+        }
+      },
       "couldNotStart": "Başlatılamadı. Yeniden deneyin.",
       "sourceGone": "Analiz edilen düğüm artık yok. Bu analizin ona bağlantısı yok."
     },
@@ -1427,7 +1484,7 @@
         "media_refused": "Model bu dosyayı kabul etmedi.",
         "tool_failed": "Araç bu dosyayı işleyemedi.",
         "no_audio_track": "{kind, select, audio {Bu ses dosyasında okunabilecek ses yok.} other {Bu videoda ses parçası yok.}}",
-        "cut_short": "Bu, tamamı yazıya dökülemeyecek kadar uzun.",
+        "cut_short": "{reading, select, transcribe {Bu, tamamı yazıya dökülemeyecek kadar uzun.} other {Yanıt çok uzun, tamamlanamadı.}}",
         "upstream_failed": "Bundan önceki adım sonuç vermediği için bu adım çalıştırılmadı.",
         "missing_source": "Bu modele üzerinde çalışacağı bir kaynak gerekiyor, ancak bu adım kaynak sağlamadı; bu yüzden çalıştırılmadı.",
         "prompt_not_taken": "Bu model bu ayarlarla istem kabul etmediği için çalıştırılmadı.",
@@ -1880,6 +1937,7 @@
         "couldNotStart": "Araç başlatılamadı. Yeniden deneyin.",
         "drawingEmpty": "Önce görselin üzerine çizin.",
         "reset": "Sıfırla",
+        "compare": "Karşılaştır",
         "imageTooLarge": "Bu görsel, bu cihazda renk ayarı yapılamayacak kadar büyük.",
         "sourceTooLargeToExpand": "Bu görsel zaten \"Genişlet\" aracıyla ulaşılabilecek en büyük boyutta.",
         "ratioTooLarge": "\"Genişlet\" aracının bu görsel için ulaşabileceği boyuttan büyük",

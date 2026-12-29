@@ -64,6 +64,23 @@ describe('actual presented-frame identity', () => {
     clock.dispose();
   });
 
+  it('keeps the newest frame at seeked when one drawn after the held one is already current', () => {
+    const element = document.createElement('video');
+    let seeking = false;
+    Object.defineProperty(element, 'seeking', { configurable: true, get: () => seeking });
+    const late = vi.fn();
+    const clock = createPresentedFrameClock(element, element, 'canonical-a', 4, late);
+    seeking = true;
+    element.dispatchEvent(new Event('seeking'));
+    clock.commit(4.9, clock.getSeekEpoch());
+    seeking = false;
+    clock.commit(6.5, clock.getSeekEpoch());
+    element.dispatchEvent(new Event('seeked'));
+    expect(clock.getFrame()?.mediaTime).toBe(6.5);
+    expect(late).not.toHaveBeenCalled();
+    clock.dispose();
+  });
+
   it('drops a frame held during a seek that another seek replaced before seeked', () => {
     const element = document.createElement('video');
     let seeking = false;

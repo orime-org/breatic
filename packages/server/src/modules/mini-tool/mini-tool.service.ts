@@ -279,8 +279,8 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
     config.classes[containerClass]!, config.prices);
   return {
     model: undefined,
-    params: video === null || video.format === "mp4" ? body.params : {
-      ...body.params, output_format: video.format, container_class: video.containerClass,
+    params: video === null || (video.format === "mp4" && containerClass === plan.container_class) ? body.params : {
+      ...body.params, container_class: video.containerClass, ...(video.format !== "mp4" && { output_format: video.format }),
       // A WebM is encoded at the presentation's quality, as every other transparent result is.
       ...(video.format === "webm" && { output_crf: config.presentation.crf }),
       ...(video.outputFps !== undefined && { output_fps: video.outputFps }),
