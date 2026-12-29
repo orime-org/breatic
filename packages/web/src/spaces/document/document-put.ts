@@ -346,7 +346,7 @@ function textOnlyAt($at: ResolvedPos): { node: PMNode; pos: number } | null {
 /**
  * Every medium among blocks in reading order, nested lines and table cells
  * included, and the blocks without them, a medium's nested lines taking its
- * place: what goes beside a block that takes only words, and what goes inside it.
+ * place and a column left with nothing gone: what goes beside a block that takes only words, and what goes inside it.
  * @param rows - The blocks.
  * @returns The media and the rest.
  */
@@ -365,7 +365,8 @@ function takeMedia(rows: readonly PMNode[]): { beside: PMNode[]; inside: PMNode[
         media.push(node.type.create(node.attrs, own));
         return node.lastChild?.type.name === 'blockGroup' ? strip(node.lastChild.children) : [];
       }
-      return [node.copy(Fragment.from(strip(node.children)))];
+      const rest = strip(node.children);
+      return rest.length === 0 && (node.type.name === DOC_COLUMN || node.type.name === DOC_COLUMN_LIST) ? [] : [node.copy(Fragment.from(rest))];
     });
   const inside = strip(rows);
   return { beside: media, inside };
