@@ -5,6 +5,9 @@
  * `POST /api/v1/mini-tools` — the one entry every server-run tool shares.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -30,7 +33,7 @@ vi.mock("@server/modules", async (importOriginal) => {
 import { ForbiddenError } from "@breatic/core";
 import { assetRepo, modelCatalog } from "@breatic/domain";
 import { miniToolById } from "@breatic/shared/mini-tools";
-import { t } from "@breatic/shared";
+import { resetLocales, setLocaleMessages, t } from "@breatic/shared";
 
 import { createApp } from "../../app.js";
 import { mocks, mockQueueAdd } from "../helpers/mock-core.js";
@@ -137,6 +140,12 @@ const LOSSLESS = {
     preserve_alpha: { fill: "tool", values: [true, false], default: true },
   },
 };
+// A tool of one way with a length limit of its own.
+const RESTORE = {
+  name: "video-restorer",
+  takes_prompt: true,
+  params: { video: { fill: "tool", accepts: "video", max_total_duration: 120 } },
+};
 const CREATIVE = {
   name: "flux-3-video-upscale",
   takes_prompt: true,
@@ -176,7 +185,7 @@ describe("POST /mini-tools", () => {
     });
     vi.mocked(modelCatalog.getModelCatalog).mockReturnValue({
       image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, SERIES, QUICK_EDIT, NATURAL, LOSSLESS],
-      video: [CREATIVE],
+      video: [CREATIVE, RESTORE],
       audio: [VOCALS, STEMS],
       tts: [],
       three_d: [],
@@ -583,7 +592,7 @@ describe("POST /mini-tools", () => {
     });
     expect(res.status).toBe(400);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
-    expect(message).toBe(t("server.mini_tool.sourceTooLong", { amount: 60, unit: "seconds", kind: "video" }));
+    expect(message).toBe(t("server.mini_tool.sourceTooLong", { by: "way", amount: 60, unit: "seconds", kind: "video" }));
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
 
@@ -593,7 +602,7 @@ describe("POST /mini-tools", () => {
     vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(3840, 2160));
     const refused = await post(body);
     expect(refused.status).toBe(400);
-    expect(((await refused.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFrameTooLarge", { width: 2560, height: 1440 }));
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFrameTooLarge", { by: "way", width: 2560, height: 1440 }));
     expect(mocks.taskService.create).not.toHaveBeenCalled();
     // Twice as large is past the model's output cap here, which it meets by enlarging less.
     vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(2560, 1440));
@@ -609,7 +618,25 @@ describe("POST /mini-tools", () => {
       params: { method: "creative" },
     });
     expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFormat", { by: "way", formats: "MP4" }));
     expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  it("says the way picked takes no larger a file, and says so of the tool where it has one way (inner#2496)", async () => {
+    const stored = { storageKey: "k", kind: "video", sizeBytes: 52_428_801, durationSeconds: 601, mimeType: "video/mp4" } as never;
+    const refusal = async (tool: string, params: Record<string, unknown>, durationSeconds: number): Promise<string> => {
+      vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...(stored as object), durationSeconds } as never);
+      const res = await post({ tool, node_ids: [NODE_A], source: { url: OURS, duration: durationSeconds }, params });
+      expect(res.status).toBe(400);
+      return ((await res.json()) as { error: { message: string } }).error.message;
+    };
+    setLocaleMessages("en", JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../locales/en.json"), "utf8")) as Record<string, unknown>);
+    try {
+      expect(await refusal("video.upscale", { method: "creative" }, 12)).toMatch(/^This way takes files up to /);
+      expect(await refusal("video.restore", {}, 601)).toMatch(/^This tool takes video up to /);
+    } finally {
+      resetLocales();
+    }
   });
 
   it("refuses a run no upstream here takes, before any row opens (#1521)", async () => {

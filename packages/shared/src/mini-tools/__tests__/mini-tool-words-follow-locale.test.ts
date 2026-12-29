@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 
 import { DYNAMICS_PRESETS, dynamicsPresetKey } from "@shared/audio-dynamics.js";
@@ -50,6 +51,17 @@ describe("mini-tool words in every interface language", () => {
     // A language written in Latin letters is told from English by the word, any other by its letters.
     const latin = new Intl.Locale(lang).maximize().script === "Latn";
     expect(keys.filter((key) => (latin ? leaf(lang, key) === leaf("en", key) : /[A-Za-z]/.test(leaf(lang, key) ?? "")))).toEqual([]);
+  });
+
+  // inner#2496: a limit of one way of a tool is said of that way, since another way may take the file.
+  it.each(LOCALES)("%s says a source limit of the way picked apart from one of the tool", (lang) => {
+    const values = { amount: 60, unit: "seconds", kind: "video", size: "50 MB", width: 2560, height: 1440, formats: "MP4" };
+    for (const root of ["canvas.miniTool.panel", "server.mini_tool"]) {
+      for (const name of ["sourceTooLong", "sourceTooLarge", "sourceFrameTooLarge", "sourceFormat"]) {
+        const message = new IntlMessageFormat(leaf(lang, `${root}.${name}`) ?? "", lang);
+        expect(message.format({ ...values, by: "way" }), `${root}.${name}`).not.toBe(message.format({ ...values, by: "tool" }));
+      }
+    }
   });
 
   it("names every prefix a tool, a copy or a reading gives a new node", () => {

@@ -252,10 +252,10 @@
       "unavailable": "Esta herramienta no está disponible en este momento.",
       "invalidParam": "“{name}” tiene un valor que esta herramienta no admite.",
       "foreignSource": "Este archivo no se puede procesar.",
-      "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-      "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-      "sourceFrameTooLarge": "Esta herramienta admite vídeos de hasta {width} × {height}.",
-      "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+      "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+      "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+      "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+      "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
       "resultTooLarge": "Esta imagen es demasiado grande para ampliarla tantas veces.",
       "clipsTooLarge": "Estos clips son demasiado grandes para unirlos.",
       "joinClipCount": "Se pueden unir de 2 a {max} clips.",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "Estándar",
             "degraded": "Material degradado (borroso o muy comprimido)",
-            "creative": "Creativo (añade detalle a partir de un prompt, hasta 60 s)"
+            "creative": "Creativo (añade detalle a partir de un prompt, hasta 60 s y 2560 × 1440)"
           },
           "prompt": "Qué detalle quieres resaltar; opcional"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "Esta imagen es demasiado grande para ajustarla en este dispositivo.",
         "sourceTooLargeToExpand": "Esta imagen ya tiene el tamaño máximo que admite “Expandir”.",
         "ratioTooLarge": "Supera el tamaño que “Expandir” puede dar a esta imagen",
-        "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-        "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-        "sourceFrameTooLarge": "Esta herramienta admite vídeos de hasta {width} × {height}.",
-        "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+        "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+        "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+        "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+        "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
         "noUsableFactor": "Esta imagen ya es demasiado grande para ampliarla de esta forma.",
         "joinClips": "Clips · se unen en orden; arrastra para reordenar",
         "joinCrossfadeCap": "Hasta {cap} s: la mitad del clip más corto ({shortest} s)",

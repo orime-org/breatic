@@ -501,6 +501,47 @@ describe('an enlargement whose most depends on the way picked', () => {
   });
 });
 
+// inner#2496: another way of the same tool may take the clip, so the sentence names the way picked.
+describe('a video past a limit of the model the run is pinned to', () => {
+  const VIDEO = { description: '', default: null, accepts: 'video', fill: 'tool', max_total_duration: 60, max_bytes: 52_428_800, max_frame: [2560, 1440], containers: ['mp4'] };
+  const OVER = {
+    length: { duration: 61 },
+    bytes: { sizeBytes: 52_428_801 },
+    container: { mimeType: 'video/quicktime' },
+    frame: { width: 3840, height: 2160 },
+  };
+
+  /**
+   * What pressing run on a tool says over a clip past one limit.
+   * @param toolId - The tool.
+   * @param model - The model its run is pinned to.
+   * @param params - The tool's params.
+   * @param over - The clip's facts past the limit.
+   * @returns The sentence shown.
+   */
+  function said(toolId: string, model: string, params: Record<string, unknown>, over: Record<string, unknown>): unknown {
+    const entry = { name: model, display_name: model, modality: 'video', mode: ['upscale'], description: '', guide: '', tier: 'internal', generation_time: 30, takes_prompt: false, params: { video: VIDEO }, availability: { upstreams: [] } };
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [entry] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', toolId, { sourceContent: 'a.mp4', params });
+    const onRun = vi.fn(() => Promise.resolve());
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 1280, height: 720, mimeType: 'video/mp4', ...over } },
+    ] as unknown as CanvasNodeView[], onRun));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(onRun).not.toHaveBeenCalled();
+    return vi.mocked(toast.warning).mock.calls[0]?.[0];
+  }
+
+  it.each(Object.entries(OVER))('names the way picked where a tool has several (%s)', (_limit, over) => {
+    expect(said('video.upscale', 'flux-3-video-upscale', { method: 'creative' }, over)).toMatch(/^This way takes /);
+  });
+
+  it.each(Object.entries(OVER))('names the tool where it has one (%s)', (_limit, over) => {
+    expect(said('video.interpolate', 'rife-interpolation', {}, over)).toMatch(/^This tool takes /);
+  });
+});
+
 // #1521: why no upstream here takes the run as set up is said on the press, and nothing runs.
 describe('a mini-tool run no upstream here takes', () => {
   /** The vocal remover served here, its vendor refusing audio over half a minute. */

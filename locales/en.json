@@ -252,10 +252,10 @@
       "unavailable": "This tool is unavailable right now.",
       "invalidParam": "\"{name}\" has a value this tool does not take.",
       "foreignSource": "This file cannot be processed.",
-      "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-      "sourceTooLarge": "This tool takes files up to {size}.",
-      "sourceFrameTooLarge": "This tool takes video up to {width} × {height}.",
-      "sourceFormat": "This tool takes only {formats} files.",
+      "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
+      "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
+      "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
+      "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
       "resultTooLarge": "This picture is too large to enlarge that many times.",
       "clipsTooLarge": "These clips are too large to join together.",
       "joinClipCount": "A join takes 2 to {max} clips.",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "Standard",
             "degraded": "Degraded footage (blurry or heavily compressed)",
-            "creative": "Creative (adds detail from a prompt, up to 60 s)"
+            "creative": "Creative (adds detail from a prompt, up to 60 s and 2560 × 1440)"
           },
           "prompt": "What detail to bring out; optional"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "This picture is too large to adjust on this device.",
         "sourceTooLargeToExpand": "This picture is already as large as Expand can make it.",
         "ratioTooLarge": "Larger than Expand can make this picture",
-        "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-        "sourceTooLarge": "This tool takes files up to {size}.",
-        "sourceFrameTooLarge": "This tool takes video up to {width} × {height}.",
-        "sourceFormat": "This tool takes only {formats} files.",
+        "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
+        "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
+        "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
+        "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
         "noUsableFactor": "This picture is already too large for this way to enlarge.",
         "joinClips": "Clips · joined in order, drag to reorder",
         "joinCrossfadeCap": "Up to {cap} s: half the shortest clip ({shortest} s)",

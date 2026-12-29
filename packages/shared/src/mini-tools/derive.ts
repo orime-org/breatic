@@ -191,6 +191,16 @@ export function variantKeyOf(spec: MiniToolSpec): string | undefined {
 }
 
 /**
+ * Whose limit a refused source met, as the messages that say it take it: the way picked, where another way of the tool
+ * may take the source (inner#2496), else the tool.
+ * @param spec - The tool.
+ * @returns The `by` of the `sourceTooLong`, `sourceTooLarge`, `sourceFormat` and `sourceFrameTooLarge` messages.
+ */
+export function sourceLimitBy(spec: MiniToolSpec): "way" | "tool" {
+  return variantKeyOf(spec) === undefined ? "tool" : "way";
+}
+
+/**
  * The catalog model a model tool's run is pinned to.
  * @param spec - The tool.
  * @param params - The run's params, which choose among a tool's ways to run.

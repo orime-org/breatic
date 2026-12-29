@@ -252,10 +252,10 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-      "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-      "sourceFrameTooLarge": "這個工具只處理 {width} × {height} 以內的影片。",
-      "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+      "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+      "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+      "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+      "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
       "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
-            "creative": "創意（依提示詞補細節，60 秒以內）"
+            "creative": "創意（依提示詞補細節，60 秒、2560 × 1440 以內）"
           },
           "prompt": "想補出什麼樣的細節，可以不寫"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-        "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-        "sourceFrameTooLarge": "這個工具只處理 {width} × {height} 以內的影片。",
-        "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+        "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+        "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+        "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+        "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
         "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",

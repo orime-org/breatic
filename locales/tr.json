@@ -252,10 +252,10 @@
       "unavailable": "Bu araç şu anda kullanılamıyor.",
       "invalidParam": "\"{name}\" için bu aracın kabul etmediği bir değer girilmiş.",
       "foreignSource": "Bu dosya işlenemiyor.",
-      "sourceTooLong": "Bu araç en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
-      "sourceTooLarge": "Bu araç en fazla {size} boyutunda dosya kabul eder.",
-      "sourceFrameTooLarge": "Bu araç en fazla {width} × {height} boyutunda video kabul eder.",
-      "sourceFormat": "Bu araç yalnızca {formats} biçimindeki dosyaları kabul eder.",
+      "sourceTooLong": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
+      "sourceTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {size} boyutunda dosya kabul eder.",
+      "sourceFrameTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {width} × {height} boyutunda video kabul eder.",
+      "sourceFormat": "{by, select, way {Bu yöntem} other {Bu araç}} yalnızca {formats} biçimindeki dosyaları kabul eder.",
       "resultTooLarge": "Bu görsel, seçilen kata büyütülemeyecek kadar büyük.",
       "clipsTooLarge": "Bu klipler birleştirilemeyecek kadar büyük.",
       "joinClipCount": "Birleştirme için 2 ile {max} arasında klip gerekir.",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "Standart",
             "degraded": "Bozulmuş görüntü (bulanık veya aşırı sıkıştırılmış)",
-            "creative": "Yaratıcı (istemden detay ekler, en fazla 60 sn)"
+            "creative": "Yaratıcı (istemden detay ekler, en fazla 60 sn ve 2560 × 1440)"
           },
           "prompt": "Hangi detayların öne çıkacağı; isteğe bağlı"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "Bu görsel, bu cihazda renk ayarı yapılamayacak kadar büyük.",
         "sourceTooLargeToExpand": "Bu görsel zaten \"Genişlet\" aracıyla ulaşılabilecek en büyük boyutta.",
         "ratioTooLarge": "\"Genişlet\" aracının bu görsel için ulaşabileceği boyuttan büyük",
-        "sourceTooLong": "Bu araç en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
-        "sourceTooLarge": "Bu araç en fazla {size} boyutunda dosya kabul eder.",
-        "sourceFrameTooLarge": "Bu araç en fazla {width} × {height} boyutunda video kabul eder.",
-        "sourceFormat": "Bu araç yalnızca {formats} biçimindeki dosyaları kabul eder.",
+        "sourceTooLong": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
+        "sourceTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {size} boyutunda dosya kabul eder.",
+        "sourceFrameTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {width} × {height} boyutunda video kabul eder.",
+        "sourceFormat": "{by, select, way {Bu yöntem} other {Bu araç}} yalnızca {formats} biçimindeki dosyaları kabul eder.",
         "noUsableFactor": "Bu görsel, bu yöntemle büyütülemeyecek kadar büyük.",
         "joinClips": "Klipler · sırayla birleştirilir, sıralamak için sürükleyin",
         "joinCrossfadeCap": "En fazla {cap} sn: en kısa klibin yarısı ({shortest} sn)",

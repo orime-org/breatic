@@ -252,10 +252,10 @@
       "unavailable": "Этот инструмент сейчас недоступен.",
       "invalidParam": "Инструмент не принимает такое значение в поле «{name}».",
       "foreignSource": "Этот файл нельзя обработать.",
-      "sourceTooLong": "Этот инструмент принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
-      "sourceTooLarge": "Этот инструмент принимает файлы размером до {size}.",
-      "sourceFrameTooLarge": "Этот инструмент принимает видео размером до {width} × {height}.",
-      "sourceFormat": "Этот инструмент принимает только файлы в формате {formats}.",
+      "sourceTooLong": "{by, select, way {Этот способ} other {Этот инструмент}} принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
+      "sourceTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает файлы размером до {size}.",
+      "sourceFrameTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает видео размером до {width} × {height}.",
+      "sourceFormat": "{by, select, way {Этот способ} other {Этот инструмент}} принимает только файлы в формате {formats}.",
       "resultTooLarge": "Это изображение слишком велико, чтобы увеличить его во столько раз.",
       "clipsTooLarge": "Эти клипы слишком велики, чтобы их склеить.",
       "joinClipCount": "Склеить можно от 2 до {max} клипов.",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "Стандартный",
             "degraded": "Поврежденная съемка (размытая или сильно сжатая)",
-            "creative": "Творческий (добавляет детали по промпту, до 60 с)"
+            "creative": "Творческий (добавляет детали по промпту, до 60 с и 2560 × 1440)"
           },
           "prompt": "Какие детали проявить; необязательно"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "Это изображение слишком большое для цветокоррекции на этом устройстве.",
         "sourceTooLargeToExpand": "Это изображение уже такого размера, больше которого инструмент «Расширить» не делает.",
         "ratioTooLarge": "Больше, чем позволяет «Расширить» для этого изображения",
-        "sourceTooLong": "Этот инструмент принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
-        "sourceTooLarge": "Этот инструмент принимает файлы размером до {size}.",
-        "sourceFrameTooLarge": "Этот инструмент принимает видео размером до {width} × {height}.",
-        "sourceFormat": "Этот инструмент принимает только файлы в формате {formats}.",
+        "sourceTooLong": "{by, select, way {Этот способ} other {Этот инструмент}} принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
+        "sourceTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает файлы размером до {size}.",
+        "sourceFrameTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает видео размером до {width} × {height}.",
+        "sourceFormat": "{by, select, way {Этот способ} other {Этот инструмент}} принимает только файлы в формате {formats}.",
         "noUsableFactor": "Это изображение уже слишком большое, чтобы увеличивать его этим способом.",
         "joinClips": "Клипы · склеиваются по порядку, перетащите, чтобы изменить порядок",
         "joinCrossfadeCap": "До {cap} с: половина самого короткого клипа ({shortest} с)",

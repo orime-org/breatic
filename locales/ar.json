@@ -252,10 +252,10 @@
       "unavailable": "هذه الأداة غير متاحة الآن.",
       "invalidParam": "قيمة «{name}» غير مقبولة في هذه الأداة.",
       "foreignSource": "لا يمكن معالجة هذا الملف.",
-      "sourceTooLong": "تقبل هذه الأداة {kind, select, video {مقاطع الفيديو} other {المقاطع الصوتية}} التي لا تتجاوز مدتها {amount} {unit, select, seconds {ث} other {د}}.",
-      "sourceTooLarge": "الحد الأقصى لحجم الملف في هذه الأداة: {size}.",
-      "sourceFrameTooLarge": "تقبل هذه الأداة مقاطع الفيديو التي لا تتجاوز أبعادها {width} × {height}.",
-      "sourceFormat": "لا تقبل هذه الأداة إلا الملفات بالتنسيقات التالية: {formats}.",
+      "sourceTooLong": "تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} {kind, select, video {مقاطع الفيديو} other {المقاطع الصوتية}} التي لا تتجاوز مدتها {amount} {unit, select, seconds {ث} other {د}}.",
+      "sourceTooLarge": "الحد الأقصى لحجم الملف في {by, select, way {هذه الطريقة} other {هذه الأداة}}: {size}.",
+      "sourceFrameTooLarge": "تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} مقاطع الفيديو التي لا تتجاوز أبعادها {width} × {height}.",
+      "sourceFormat": "لا تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} إلا الملفات بالتنسيقات التالية: {formats}.",
       "resultTooLarge": "هذه الصورة أكبر من أن يتم تكبيرها بهذا المقدار.",
       "clipsTooLarge": "هذه المقاطع أكبر من أن يتم دمجها معًا.",
       "joinClipCount": "يتطلب الدمج من 2 إلى {max} من المقاطع.",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "قياسي",
             "degraded": "لقطات متدهورة (غير واضحة أو مضغوطة بشدة)",
-            "creative": "إبداعي (يضيف تفاصيل من موجه، حتى 60 ث)"
+            "creative": "إبداعي (يضيف تفاصيل من موجه، حتى 60 ث و2560 × 1440)"
           },
           "prompt": "التفاصيل المطلوب إبرازها (اختياري)"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "هذه الصورة أكبر من أن يتم ضبط ألوانها على هذا الجهاز.",
         "sourceTooLargeToExpand": "بلغت هذه الصورة بالفعل أكبر حجم يمكن الوصول إليه بأداة «توسيع».",
         "ratioTooLarge": "أكبر من الحجم الذي يمكن الوصول إليه بأداة «توسيع» لهذه الصورة",
-        "sourceTooLong": "تقبل هذه الأداة {kind, select, video {مقاطع الفيديو} other {المقاطع الصوتية}} التي لا تتجاوز مدتها {amount} {unit, select, seconds {ث} other {د}}.",
-        "sourceTooLarge": "الحد الأقصى لحجم الملف في هذه الأداة: {size}.",
-        "sourceFrameTooLarge": "تقبل هذه الأداة مقاطع الفيديو التي لا تتجاوز أبعادها {width} × {height}.",
-        "sourceFormat": "لا تقبل هذه الأداة إلا الملفات بالتنسيقات التالية: {formats}.",
+        "sourceTooLong": "تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} {kind, select, video {مقاطع الفيديو} other {المقاطع الصوتية}} التي لا تتجاوز مدتها {amount} {unit, select, seconds {ث} other {د}}.",
+        "sourceTooLarge": "الحد الأقصى لحجم الملف في {by, select, way {هذه الطريقة} other {هذه الأداة}}: {size}.",
+        "sourceFrameTooLarge": "تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} مقاطع الفيديو التي لا تتجاوز أبعادها {width} × {height}.",
+        "sourceFormat": "لا تقبل {by, select, way {هذه الطريقة} other {هذه الأداة}} إلا الملفات بالتنسيقات التالية: {formats}.",
         "noUsableFactor": "هذه الصورة أكبر من أن يتم تكبيرها بهذه الطريقة.",
         "joinClips": "المقاطع · تدمج بالترتيب، ويمكن سحبها لإعادة ترتيبها",
         "joinCrossfadeCap": "الحد الأقصى {cap} ث، أي نصف مدة أقصر مقطع ({shortest} ث)",

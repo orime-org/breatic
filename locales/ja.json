@@ -252,10 +252,10 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-      "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-      "sourceFrameTooLarge": "このツールは {width} × {height} 以内の動画のみ処理できます。",
-      "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+      "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+      "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+      "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+      "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
       "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -1587,7 +1587,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
-            "creative": "クリエイティブ（プロンプトで細部を補う、60 秒以内）"
+            "creative": "クリエイティブ（プロンプトで細部を補う、60 秒・2560 × 1440 以内）"
           },
           "prompt": "補いたい細部（任意）"
         },
@@ -1883,10 +1883,10 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-        "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-        "sourceFrameTooLarge": "このツールは {width} × {height} 以内の動画のみ処理できます。",
-        "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+        "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+        "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+        "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+        "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
         "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",

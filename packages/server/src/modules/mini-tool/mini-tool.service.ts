@@ -41,6 +41,7 @@ import {
   sourceContainerAllowed,
   sourceFrameAllowed,
   toolParamKeys,
+  sourceLimitBy,
   variantKeyOf,
   type ContainerOp,
   type MiniToolRequest,
@@ -143,17 +144,17 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
   if (maxSeconds !== undefined && measured.durationSeconds !== null && measured.durationSeconds > maxSeconds) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLong", { ...lengthLimitOf(maxSeconds), kind: spec.source }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLong", { by: sourceLimitBy(spec), ...lengthLimitOf(maxSeconds), kind: spec.source }));
   }
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes, getActiveLocale()) }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { by: sourceLimitBy(spec), size: formatBytes(maxBytes, getActiveLocale()) }));
   }
   if (!sourceContainerAllowed(declared, measured.mimeType)) {
-    throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
+    throw new AppError(400, t("server.mini_tool.sourceFormat", { by: sourceLimitBy(spec), formats: containersLabelOf(declared) }));
   }
   if (declared?.max_frame !== undefined && !sourceFrameAllowed(declared, measured)) {
     const [width, height] = declared.max_frame;
-    throw new AppError(400, t("server.mini_tool.sourceFrameTooLarge", { width, height }));
+    throw new AppError(400, t("server.mini_tool.sourceFrameTooLarge", { by: sourceLimitBy(spec), width, height }));
   }
   for (const [name, param] of capped) {
     if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
