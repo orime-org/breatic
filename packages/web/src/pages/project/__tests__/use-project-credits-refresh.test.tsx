@@ -8,10 +8,11 @@
 
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ACTIVITY_NEW_SIGNAL, CREDITS_CHANGED_SIGNAL } from '@breatic/shared';
 
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import { useProjectCreditsRefresh } from '@web/pages/project/use-project-credits-refresh';
 
 const PROJECT = 'p-1';
@@ -40,7 +41,7 @@ function providerDouble(): {
   };
 }
 
-let client = new QueryClient();
+let client = new AppQueryClient();
 let invalidate = vi.spyOn(client, 'invalidateQueries');
 
 /**
@@ -58,7 +59,7 @@ function mount(provider: ReturnType<typeof providerDouble>['provider'] | null) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  client = new QueryClient();
+  client = new AppQueryClient();
   invalidate = vi.spyOn(client, 'invalidateQueries');
 });
 

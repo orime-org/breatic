@@ -16,7 +16,7 @@ import {
   type RenderOptions,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
 
 import { setLocale, t, type ProjectActivityEntry } from '@breatic/shared';
@@ -35,6 +35,7 @@ import {
   expectInertRow,
   expectStandaloneRow,
 } from '@web/test-utils/list-rows';
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import { expectEveryLocaleRenders } from '@web/test-utils/i18n-keys';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -64,7 +65,7 @@ const PID = '11111111-1111-4111-8111-111111111111';
  * @returns The RTL render result.
  */
 function render(ui: React.ReactElement, options?: RenderOptions): ReturnType<typeof rtlRender> {
-  const client = new QueryClient({
+  const client = new AppQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const Wrapper = ({ children }: { children: React.ReactNode }): React.JSX.Element => (

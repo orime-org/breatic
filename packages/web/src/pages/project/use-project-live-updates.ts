@@ -15,7 +15,6 @@ import {
 } from '@breatic/shared';
 
 import { settleUploadEnding } from '@web/data/upload/upload-status';
-import { readAgain } from '@web/lib/read-again';
 import { useProjectSignal } from '@web/pages/project/use-project-signal';
 import { announceAudioPeaksReady } from '@web/spaces/canvas/mini-tool/audio-peaks-ready';
 import { videoPresentationQueryKey } from '@web/spaces/canvas/video-presentation/video-presentation-query';
@@ -36,10 +35,10 @@ export function useProjectLiveUpdates(
 ): void {
   const queryClient = useQueryClient();
   const readBell = useCallback((): void => {
-    readAgain(queryClient, ['notifications', 'unread']);
+    void queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
   }, [queryClient]);
   const readTransfer = useCallback((): void => {
-    readAgain(queryClient, ['project-transfer', 'live', projectId]);
+    void queryClient.invalidateQueries({ queryKey: ['project-transfer', 'live', projectId] });
   }, [queryClient, projectId]);
 
   useProjectSignal(provider, null, NOTIFICATIONS_CHANGED_SIGNAL, readBell);
@@ -67,7 +66,7 @@ export function useProjectLiveUpdates(
       } else if (message.t === ASSET_PEAKS_READY_SIGNAL && typeof message.url === 'string') {
         announceAudioPeaksReady(message.url);
       } else if (message.t === VIDEO_PRESENTATION_CHANGED_SIGNAL && message.projectId === projectId && typeof message.url === 'string') {
-        readAgain(queryClient, videoPresentationQueryKey(projectId, message.url));
+        void queryClient.invalidateQueries({ queryKey: videoPresentationQueryKey(projectId, message.url) });
       } else if (message.t === CHAT_AWAITING_READ_SIGNAL && message.projectId === projectId && typeof message.conversationId === 'string') {
         spaceReadWatcher.awaitingRead(projectId, message.conversationId);
       }

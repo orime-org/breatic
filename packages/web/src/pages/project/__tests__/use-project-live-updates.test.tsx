@@ -11,9 +11,10 @@
 
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadStatus } from '@breatic/shared';
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import type * as AssetsModule from '@web/data/api/assets';
 
 vi.mock('@web/data/api/assets', async (importOriginal) => {
@@ -68,7 +69,7 @@ function providerDouble(): {
   };
 }
 
-let client = new QueryClient();
+let client = new AppQueryClient();
 let invalidate = vi.spyOn(client, 'invalidateQueries');
 
 /**
@@ -97,7 +98,7 @@ function invalidations(queryKey: readonly unknown[]): number {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  client = new QueryClient();
+  client = new AppQueryClient();
   invalidate = vi.spyOn(client, 'invalidateQueries');
 });
 

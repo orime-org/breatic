@@ -8,7 +8,6 @@ import { COPYING_POLL_MAX_IDS, STUDIO_PAGE_POLL_DEFAULT_MS, UPLOAD_STATUS_MAX_KE
 import { isStudioProjectsListKey } from '@web/data/api/projects';
 import { studioPageApi, type StudioPagePoll } from '@web/data/api/studio-page';
 import { settleUploadEnding, waitingUploadKeys } from '@web/data/upload/upload-status';
-import { readAgain } from '@web/lib/read-again';
 
 /**
  * The Projects a Studio's project lists on screen show as being copied. A list left behind by a sort or language
@@ -102,10 +101,10 @@ export function useStudioPagePoll(slug: string | null): void {
       // A first answer is the baseline. The panes read at mount on their own, in no order with this request, so each is
       // read once more after it: what they show is then never older than the baseline every later answer is held to.
       if (bellBefore === null || JSON.stringify(bellBefore) !== JSON.stringify(answer.notifications)) {
-        readAgain(queryClient, ['notifications', 'unread']);
+        void queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
       }
       if (slug !== null && (before === null || JSON.stringify(before.transfer) !== JSON.stringify(answer.transfer))) {
-        readAgain(queryClient, ['studio-transfer', 'live', slug]);
+        void queryClient.invalidateQueries({ queryKey: ['studio-transfer', 'live', slug] });
       }
       for (const status of answer.uploads) settleUploadEnding(status);
       if (answer.copied.length > 0) {
