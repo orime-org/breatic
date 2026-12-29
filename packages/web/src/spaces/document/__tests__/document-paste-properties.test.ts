@@ -317,10 +317,11 @@ function checkPut({ body, pieces, source, aim: chosen }: Sample): void {
   const all = before.doc.textContent.match(USER)?.join('') ?? '';
   const oldIds = new Set(containers(before.doc).map((c) => c.id));
   const tableCount = content.filter((p) => p.kind === 'table').length;
-  const targetAfterDelete = selection instanceof CellSelection ? selection.$anchorCell : before.tr.deleteSelection().selection.$from;
+  // Content over a selected block lands where that block stood, whatever lies behind it.
+  const landing = selection instanceof CellSelection ? selection.$anchorCell : selection instanceof NodeSelection ? selection.$from : before.tr.deleteSelection().selection.$from;
   let inCell = selection instanceof CellSelection;
-  for (let d = targetAfterDelete.depth; d > 0; d -= 1) {
-    if (['docTableCell', 'docTableHeader'].includes(targetAfterDelete.node(d).type.name)) inCell = true;
+  for (let d = landing.depth; d > 0; d -= 1) {
+    if (['docTableCell', 'docTableHeader'].includes(landing.node(d).type.name)) inCell = true;
   }
   const rejected = inCell && tableCount > 0 && (tableCount > 1 || content.length > 1);
   const stackSize = manager.undoStack.length;
