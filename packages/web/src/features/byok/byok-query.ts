@@ -79,9 +79,15 @@ export function keyPlanKey(projectId: string | undefined): readonly unknown[] {
  * @param projectId - The project.
  * @returns The plan, or undefined when it cannot be read.
  */
-export function readKeyPlan(queryClient: QueryClient, projectId: string): Promise<KeyPlan | undefined> {
+export async function readKeyPlan(queryClient: QueryClient, projectId: string): Promise<KeyPlan | undefined> {
   const queryKey = keyPlanKey(projectId);
-  return queryClient.fetchQuery({ queryKey, queryFn: () => byokApi.keyPlan(projectId), retry: false, networkMode: 'always' }).catch(() => queryClient.getQueryData<KeyPlan>(queryKey));
+  const held = queryClient.getQueryCache().find<KeyPlan>({ queryKey });
+  const { staleTime } = queryClient.getDefaultOptions().queries ?? {};
+  if (held !== undefined && typeof staleTime !== 'function' && !held.isStaleByTime(staleTime)) return held.state.data;
+  // Read beside the cache: fetchQuery would join a panel's read of the same key, which may be retrying or waiting to be online.
+  const plan = await byokApi.keyPlan(projectId).catch(() => undefined);
+  if (plan !== undefined) queryClient.setQueryData<KeyPlan>(queryKey, plan);
+  return plan ?? queryClient.getQueryData<KeyPlan>(queryKey);
 }
 
 /**
