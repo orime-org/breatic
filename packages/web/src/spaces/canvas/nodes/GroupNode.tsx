@@ -106,8 +106,9 @@ export const GroupNode = React.memo(function GroupNode({
         // same 3-state colours, kept dashed to read as a container — the group
         // does not invent its own border line / radius. ReactFlow's built-in
         // `.react-flow__node-group` border / background / padding is suppressed
-        // in index.css so only this renders.
-        'relative size-full rounded-sm border border-dashed transition-colors',
+        // in index.css so only this renders. The wrapper sets the width, so
+        // the line stays one screen pixel on a canvas zoomed out.
+        'relative size-full rounded-sm border-[length:var(--group-line,1px)] border-dashed transition-colors',
         selected
           ? 'border-status-selected'
           : borderToken

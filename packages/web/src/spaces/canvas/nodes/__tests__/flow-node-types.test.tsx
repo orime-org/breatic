@@ -818,3 +818,22 @@ describe('the plus on a lone selected node’s handles', () => {
     expect(screen.getAllByTestId('handle-dot')).toHaveLength(2);
   });
 });
+
+describe('the border of a Group as the canvas zooms (inner#1858)', () => {
+  it.each([[0.32, 3.125], [1, 1], [4, 1]])('at zoom %s it is %s canvas px wide, never under one pixel of the screen', (zoom, width) => {
+    const Group = FLOW_NODE_TYPES.group;
+    render(
+      <TooltipProvider>
+        <ReactFlowProvider>
+          <StoreGrabber />
+          <Group {...({ id: 'g1', type: 'group', data: { name: 'G' } } as unknown as NodeProps)} />
+        </ReactFlowProvider>
+      </TooltipProvider>,
+    );
+    act(() => { storeApi?.setState({ transform: [0, 0, zoom] }); });
+
+    const frame = screen.getByTestId('group-node');
+    expect(frame).toHaveClass('border-[length:var(--group-line,1px)]');
+    expect(frame.parentElement?.style.getPropertyValue('--group-line')).toBe(`${width}px`);
+  });
+});

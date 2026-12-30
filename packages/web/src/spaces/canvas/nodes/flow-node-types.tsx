@@ -235,6 +235,7 @@ function makeFlowNode(
                   ref={setWrapper}
                   data-live-expand={expanding && type === 'video'}
                   className={isGroup ? 'group/node relative size-full' : 'group/node relative'}
+                  style={isGroup ? ({ '--group-line': `${Math.max(1, 1 / zoom)}px` } as React.CSSProperties) : undefined}
                   onDoubleClickCapture={onDoubleClickCapture}
                 >
                   <Inner
