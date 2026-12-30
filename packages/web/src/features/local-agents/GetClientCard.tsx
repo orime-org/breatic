@@ -16,15 +16,15 @@ import { DOWNLOAD_URL } from '@web/lib/official-home';
 export function GetClientCard(): React.JSX.Element {
   const t = useTranslation();
   return (
-    <div data-testid='local-get-client' className='flex flex-col items-start gap-3 rounded-content-sm border border-border bg-card p-4 text-sm'>
+    <div data-testid='local-get-client' className='flex flex-col items-start gap-2 rounded-chrome border border-border px-3 py-2 text-sm'>
       <span className='flex items-center gap-2 font-medium'>
         <Laptop className='size-4' />
         {t('localAgents.getClient.title')}
       </span>
-      <p className='text-muted-foreground'>{t('localAgents.getClient.body')}</p>
-      <Button asChild className='gap-1.5'>
+      <p className='text-xs text-muted-foreground'>{t('localAgents.getClient.body')}</p>
+      <Button asChild size='sm' className='gap-1.5'>
         <a href={DOWNLOAD_URL} target='_blank' rel='noopener noreferrer'>
-          <Download className='size-4' />
+          <Download className='size-3.5' />
           {t('localAgents.getClient.action')}
         </a>
       </Button>

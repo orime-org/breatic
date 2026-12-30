@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -42,10 +42,21 @@ beforeEach(() => {
 afterEach(uninstallLocalAgents);
 
 describe('the programs on this computer', () => {
-  it('are listed, the ones we never tried marked', async () => {
+  it('are listed, saying once of the others that we have not tried them', async () => {
     open();
-    expect(await row('claude')).not.toHaveTextContent('Untested');
-    expect(await row('opencode')).toHaveTextContent('Untested');
+    await row('goose');
+    expect(screen.getByText('We haven’t tried these yet')).toBeInTheDocument();
+  });
+
+  it('show their own mark, or a letter where it cannot be had', async () => {
+    open();
+    const claude = await row('claude');
+    expect(await row('goose')).toHaveTextContent(/^ggoose/);
+    const mark = claude.querySelector('img')!;
+    expect(mark).toHaveAttribute('src', 'https://icons.test/claude.svg');
+    fireEvent.error(mark);
+    expect(claude.querySelector('img')).toBeNull();
+    expect(claude).toHaveTextContent(/^CClaude Code/);
   });
 
   it('are found by name', async () => {
@@ -64,6 +75,7 @@ describe('the programs on this computer', () => {
     expect(client.bridge.prepare).toHaveBeenCalledWith('codex', 'install', undefined);
     act(() => client.change('codex', { state: 'installing', percent: 40 }));
     await waitFor(async () => expect(await row('codex')).toHaveTextContent('Installing 40%'));
+    expect((await row('codex')).querySelector('.animate-spin')).not.toBeNull();
     await userEvent.click(within(await row('codex')).getByRole('button', { name: 'Cancel' }));
     expect(client.bridge.cancelPreparing).toHaveBeenCalledWith('codex');
   });
@@ -133,6 +145,22 @@ describe('the program all local Agents here run with', () => {
     expect(within(await row('claude')).queryByRole('button', { name: 'Use' })).toBeNull();
   });
 
+  it('comes first when the settings open, wherever it stands in the list', async () => {
+    client.chosen = { id: 'qwen-code', name: 'Qwen Code' };
+    open();
+    await row('qwen-code');
+    const ids = screen.getAllByTestId(/^local-program-/).map((one) => one.dataset['testid']);
+    expect(ids).toEqual(['qwen-code', 'claude', 'codex', 'opencode', 'goose'].map((id) => `local-program-${id}`));
+  });
+
+  it('stays where it was pressed until the settings are opened again', async () => {
+    client.states.set('goose', { state: 'ready' });
+    open();
+    await userEvent.click(await within(await row('goose')).findByRole('button', { name: 'Use' }));
+    await waitFor(async () => expect(await row('goose')).toHaveTextContent('In use'));
+    expect(screen.getAllByTestId(/^local-program-/)[0]).toBe(await row('claude'));
+  });
+
   it('still offers its sign-in when that has lapsed', async () => {
     client.chosen = { id: 'claude', name: 'Claude Code' };
     client.states.set('claude', { state: 'signed_out', methods: [] });
@@ -146,6 +174,7 @@ describe('in a browser', () => {
     uninstallLocalAgents();
     open();
     expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
+    expect(screen.queryByText(/Pick a program installed/)).toBeNull();
     expect(screen.queryByPlaceholderText('Search')).toBeNull();
   });
 });

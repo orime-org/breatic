@@ -50,7 +50,7 @@ function start(): void {
   });
   handlers = localAgentHandlers<string>({
     store, runs, home, changed, hostFor, pageReady, openPath, fillFileInput, productName: "Partner", computerName: "Desk", temp: base, log: vi.fn(),
-    programs: { list: async () => [{ id: "claude", name: "Claude Code", tried: true, found: true }, { id: "other", name: "Other", tried: false, found: true }] } as unknown as Programs,
+    programs: { list: async () => [{ id: "claude", name: "Claude Code", found: true }, { id: "other", name: "Other", found: true }] } as unknown as Programs,
     fromServer: (event) => event !== "elsewhere",
     fromHost: (event) => event === "host",
     pickFolder: async () => picked,

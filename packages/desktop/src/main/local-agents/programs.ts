@@ -33,8 +33,8 @@ type Step = "install" | "sign_in";
  * take on Linux.
  */
 const MAKERS = {
-  claude: { name: "Claude Code", since: "2.1.314", needs: { bwrap: "bubblewrap", socat: "socat" }, signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
-  codex: { name: "Codex", since: "0.169.0", needs: {}, signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
+  claude: { name: "Claude Code", icon: new URL("claude-acp.svg", REGISTRY_URL).href, since: "2.1.314", needs: { bwrap: "bubblewrap", socat: "socat" }, signIn: ["auth", "login"], sh: "https://claude.ai/install.sh", ps1: "https://claude.ai/install.ps1" },
+  codex: { name: "Codex", icon: new URL("codex-acp.svg", REGISTRY_URL).href, since: "0.169.0", needs: {}, signIn: ["login"], sh: "https://chatgpt.com/codex/install.sh", ps1: "https://chatgpt.com/codex/install.ps1" },
 } as const;
 type Maker = keyof typeof MAKERS;
 
@@ -493,8 +493,8 @@ export function createPrograms(deps: ProgramsDeps): Programs {
         return [];
       });
       return [
-        ...(Object.keys(MAKERS) as Maker[]).map((id) => ({ id, name: MAKERS[id].name, tried: true, found: onPath(id) !== null })),
-        ...others.map((one) => ({ id: one.id, name: one.name, tried: one.id === "opencode", found: launchOf(one) !== null })).sort((a, b) => a.name.localeCompare(b.name, "en")),
+        ...(Object.keys(MAKERS) as Maker[]).map((id) => ({ id, name: MAKERS[id].name, icon: MAKERS[id].icon, found: onPath(id) !== null })),
+        ...others.map((one) => ({ id: one.id, name: one.name, ...(one.icon ? { icon: one.icon } : {}), found: launchOf(one) !== null })).sort((a, b) => a.name.localeCompare(b.name, "en")),
       ];
     },
     state: async (id) => {

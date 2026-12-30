@@ -89,7 +89,7 @@ beforeEach(() => {
   place.bin = join(base, "bin");
   mkdirSync(place.bin);
   answers = {
-    [REGISTRY]: () => Response.json({ agents: [entry("says", "says"), entry("out", "signed-out"), entry("slow", "slow"), entry("odd", "old"), { id: "unreadable" }] }),
+    [REGISTRY]: () => Response.json({ agents: [entry("says", "says"), { ...entry("out", "signed-out"), icon: "https://cdn.test/out.svg" }, entry("slow", "slow"), { ...entry("odd", "old"), icon: "not an address" }, { id: "unreadable" }] }),
     ...Object.fromEntries(["says", "out", "slow", "odd"].map((id) => [`https://dl.test/${id}`, () => new Response(PROGRAM, { headers: { "content-length": String(PROGRAM.length) } })])),
   };
   programs = start();
@@ -122,16 +122,16 @@ describe("the registry", () => {
 });
 
 describe("the list", () => {
-  it("starts with Claude Code and Codex, and says which are here and which nobody has tried", async () => {
+  it("starts with Claude Code and Codex, and says which are here, each with its mark", async () => {
     onPath("codex", "");
     onPath("out-cli", "");
     expect(await programs.list()).toEqual([
-      { id: "claude", name: "Claude Code", tried: true, found: false },
-      { id: "codex", name: "Codex", tried: true, found: true },
-      { id: "odd", name: "ODD", tried: false, found: false },
-      { id: "out", name: "OUT", tried: false, found: true },
-      { id: "says", name: "SAYS", tried: false, found: false },
-      { id: "slow", name: "SLOW", tried: false, found: false },
+      { id: "claude", name: "Claude Code", icon: "https://cdn.agentclientprotocol.com/registry/v1/latest/claude-acp.svg", found: false },
+      { id: "codex", name: "Codex", icon: "https://cdn.agentclientprotocol.com/registry/v1/latest/codex-acp.svg", found: true },
+      { id: "odd", name: "ODD", found: false },
+      { id: "out", name: "OUT", icon: "https://cdn.test/out.svg", found: true },
+      { id: "says", name: "SAYS", found: false },
+      { id: "slow", name: "SLOW", found: false },
     ]);
   });
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
@@ -42,14 +42,31 @@ function says(t: ReturnType<typeof useTranslation>, state: DesktopProgramState, 
 }
 
 /**
+ * A program's own mark, or the first letter of its name where the mark cannot
+ * be had. The list's marks are drawn in one colour, which an image shows black.
+ * @param root0 - The component props.
+ * @param root0.program - The program.
+ * @returns The mark, in its box.
+ */
+function ProgramMark({ program: { name, icon } }: { program: DesktopAgentProgram }): React.JSX.Element {
+  const [failed, setFailed] = React.useState(false);
+  return (
+    <span aria-hidden className='flex size-8 shrink-0 items-center justify-center rounded-chrome border border-border bg-background font-semibold'>
+      {icon === undefined || failed ? name[0] : <img src={icon} alt='' className='size-4.5 in-data-[theme=dark]:invert' onError={() => setFailed(true)} />}
+    </span>
+  );
+}
+
+/**
  * One program in the local Agents settings: how it stands on this computer and
  * the one thing to do next with it (inner#2487, design 5).
  * @param root0 - The component props.
  * @param root0.program - The program.
  * @param root0.chosen - Whether local Agents run with it.
+ * @param root0.first - Whether no program is chosen yet, so choosing is the thing to do.
  * @returns The row.
  */
-export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; chosen: boolean }): React.JSX.Element {
+export function ProgramRow({ program, chosen, first }: { program: DesktopAgentProgram; chosen: boolean; first: boolean }): React.JSX.Element {
   const t = useTranslation();
   const { data: state, refetch } = useProgramState(program.id);
   /**
@@ -66,24 +83,19 @@ export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; 
    * @returns Nothing.
    */
   const prepare = (step: 'install' | 'sign_in', method?: string): void => ask((agents) => agents.prepare(program.id, step, method));
+  const preparing = state?.state === 'installing' || state?.state === 'signing_in';
   const methods = state?.state === 'signed_out' ? state.methods : [];
 
   return (
     <div
       data-testid={`local-program-${program.id}`}
-      className={cn('flex items-center gap-3 rounded-content-sm border px-3 py-2.5 text-sm', chosen ? 'border-active-border bg-accent' : 'border-border')}
+      className={cn('flex items-center gap-3 rounded-content-sm border px-3 py-2.5 text-sm', chosen ? 'border-active-border' : 'border-border')}
     >
-      <span aria-hidden className='flex size-8 shrink-0 items-center justify-center rounded-chrome border border-border bg-background font-semibold'>
-        {program.name[0]}
-      </span>
+      <ProgramMark program={program} />
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='flex items-center gap-1.5 font-medium'>
-          <span dir='auto' className='truncate'>{program.name}</span>
-          {program.tried ? null : (
-            <span className='shrink-0 rounded-chrome-sm border border-border px-1 text-2xs font-normal text-muted-foreground'>{t('localAgents.untried')}</span>
-          )}
-        </span>
+        <span dir='auto' className='truncate font-medium'>{program.name}</span>
         <span className={cn('min-h-4 break-words text-xs', state?.state === 'failed' ? 'text-status-error' : 'text-muted-foreground')}>
+          {preparing ? <Loader2 aria-hidden className='me-1 inline size-3 animate-spin align-[-2px]' /> : null}
           {state === undefined ? null : says(t, state, chosen)}
         </span>
         {state?.state === 'needs_packages' ? <code className='mt-1 select-all break-all text-xs'>{state.command}</code> : null}
@@ -103,7 +115,7 @@ export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; 
           {t('localAgents.retry')}
         </Button>
       ) : null}
-      {state?.state === 'installing' || state?.state === 'signing_in' ? (
+      {preparing ? (
         <Button type='button' variant='outline' size='sm' onClick={() => ask((agents) => agents.cancelPreparing(program.id))}>
           {t('common.cancel')}
         </Button>
@@ -130,7 +142,7 @@ export function ProgramRow({ program, chosen }: { program: DesktopAgentProgram; 
         </DropdownMenu>
       ) : null}
       {state?.state === 'ready' && !chosen ? (
-        <Button type='button' size='sm' onClick={() => ask((agents) => agents.choose(program.id))}>
+        <Button type='button' variant={first ? 'default' : 'outline'} size='sm' onClick={() => ask((agents) => agents.choose(program.id))}>
           {t('localAgents.use')}
         </Button>
       ) : null}

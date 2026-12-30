@@ -53,8 +53,8 @@ export type LocalRunEvent =
 export interface DesktopAgentProgram {
   id: string;
   name: string;
-  /** Whether we have had it work in a Project. */
-  tried: boolean;
+  /** The address of its mark, a drawing in one colour. */
+  icon?: string;
   /** Whether it is on this computer. */
   found: boolean;
 }

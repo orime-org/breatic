@@ -24,11 +24,11 @@ export interface FakeLocalAgents {
 
 /** The programs the client lists. */
 const PROGRAMS: DesktopAgentProgram[] = [
-  { id: 'claude', name: 'Claude Code', tried: true, found: true },
-  { id: 'codex', name: 'Codex', tried: true, found: false },
-  { id: 'opencode', name: 'OpenCode', tried: false, found: false },
-  { id: 'goose', name: 'goose', tried: false, found: false },
-  { id: 'qwen-code', name: 'Qwen Code', tried: false, found: false },
+  { id: 'claude', name: 'Claude Code', icon: 'https://icons.test/claude.svg', found: true },
+  { id: 'codex', name: 'Codex', found: false },
+  { id: 'opencode', name: 'OpenCode', found: false },
+  { id: 'goose', name: 'goose', found: false },
+  { id: 'qwen-code', name: 'Qwen Code', found: false },
 ];
 
 /**

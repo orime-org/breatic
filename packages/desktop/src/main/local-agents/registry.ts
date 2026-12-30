@@ -19,6 +19,7 @@ const RegistryProgramSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9._-]*$/),
   name: z.string().min(1),
   version: z.string().regex(/^[\w.+-]+$/),
+  icon: z.url({ protocol: /^https$/ }).optional().catch(undefined),
   distribution: z.object({ binary: z.record(z.string(), BinarySchema).optional(), npx: PackageSchema.optional(), uvx: PackageSchema.optional() }),
 });
 export type RegistryProgram = z.infer<typeof RegistryProgramSchema>;
