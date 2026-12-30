@@ -52,10 +52,19 @@ async function pictureNode(x: number, y: number): Promise<string> {
 const nodeEl = (id: string): Locator => visibleSpace(c.page).locator(`.react-flow__node[data-id="${id}"]`);
 
 /**
- * Open the pose panel from the node's menu.
+ * Open the pose panel from the node's menu. An empty canvas frames its first node in the middle, which would leave the
+ * end of the panel under the viewport's own buttons, so the node is dragged to the top first.
  * @param id - The node.
  */
 async function openPose(id: string): Promise<void> {
+  const [node, pane] = [(await nodeEl(id).boundingBox())!, (await visibleSpace(c.page).locator('.react-flow__pane').boundingBox())!];
+  if (node.y - pane.y > 150) {
+    await c.page.mouse.move(node.x + 60, node.y + 60);
+    await c.page.mouse.down();
+    await c.page.mouse.move(node.x + 60, pane.y + 120, { steps: 8 });
+    await c.page.mouse.up();
+    await expect.poll(async () => (await nodeEl(id).boundingBox())!.y - pane.y).toBeLessThan(150);
+  }
   await nodeEl(id).click({ button: 'right', position: { x: 60, y: 60 } });
   await c.page.getByTestId('node-menu-pose').click();
   await expect(c.page.getByTestId('pose-panel')).toBeVisible();
@@ -148,7 +157,7 @@ test('a prompt that mentions a pose image says what its figures are doing', asyn
   await page.getByTestId('pose-facing-back').click();
   const { content } = await create(source);
 
-  const target = await pictureNode(0.6, 0.1);
+  const target = await pictureNode(0.75, 0.1);
   const [out, into] = [(await nodeEl(source).locator('.react-flow__handle.source').first().boundingBox())!, (await nodeEl(target).locator('.react-flow__handle.target').first().boundingBox())!];
   await page.mouse.move(out.x + out.width / 2, out.y + out.height / 2);
   await page.mouse.down();
