@@ -179,26 +179,32 @@ async function addText(p: Page, id: string, words: string): Promise<void> {
 }
 
 /**
- * Check that the camera ended on `target`: centred in the pane, all of it in view.
+ * Check that the camera ended on `target`: centred in the pane, all of it in
+ * view and above the toolbar.
  * @param pane - The canvas pane.
  * @param target - What landed.
  * @param zoom - The zoom the view came to rest at.
+ * @param fills - Whether it fills the view from top to bottom, where the
+ *   toolbar keeps it above the middle.
  */
-async function expectFramed(pane: Locator, target: Locator, zoom: number): Promise<void> {
+async function expectFramed(pane: Locator, target: Locator, zoom: number, fills = false): Promise<void> {
   const paneBox = (await pane.boundingBox())!;
+  const toolbar = (await page.getByTestId('viewport-toolbar').boundingBox())!;
   const box = (await target.boundingBox())!;
   expect(
     Math.abs(box.x + box.width / 2 - (paneBox.x + paneBox.width / 2)),
     'centred across',
   ).toBeLessThanOrEqual(CENTRE_TOLERANCE * zoom);
-  expect(
-    Math.abs(box.y + box.height / 2 - (paneBox.y + paneBox.height / 2)),
-    'centred down',
-  ).toBeLessThanOrEqual(CENTRE_TOLERANCE * zoom);
+  if (!fills) {
+    expect(
+      Math.abs(box.y + box.height / 2 - (paneBox.y + paneBox.height / 2)),
+      'centred down',
+    ).toBeLessThanOrEqual(CENTRE_TOLERANCE * zoom);
+  }
   expect(box.x, 'left edge in view').toBeGreaterThanOrEqual(paneBox.x);
   expect(box.y, 'top edge in view').toBeGreaterThanOrEqual(paneBox.y);
   expect(box.x + box.width, 'right edge in view').toBeLessThanOrEqual(paneBox.x + paneBox.width);
-  expect(box.y + box.height, 'bottom edge in view').toBeLessThanOrEqual(paneBox.y + paneBox.height);
+  expect(box.y + box.height, 'bottom edge above the toolbar').toBeLessThanOrEqual(toolbar.y);
 }
 
 test('lands to the right of a node drawn over its spot, and the camera follows at the same zoom', async () => {
@@ -283,7 +289,7 @@ test('zooms out to show a group that does not fit at the user’s zoom', async (
   const after = await settledView(page);
 
   expect(after.zoom, 'zoomed out to fit').toBeLessThan(2);
-  await expectFramed(pane, group, after.zoom);
+  await expectFramed(pane, group, after.zoom, true);
 });
 
 test('shows a proposal kept in an older shape as expired, with nothing to press', async () => {

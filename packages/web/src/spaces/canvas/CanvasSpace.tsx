@@ -891,8 +891,8 @@ function CanvasSpaceInner({
   const [followingAtMount] = React.useState(() => useFollowStore.getState().targetUserId !== null);
   /** The live ReactFlow store, read for the transform at the moment of a write. */
   const rfStoreApi = useStoreApi();
-  // The room the menu and the toolbar need when the whole canvas is framed;
-  // read as it is asked for, since both slide away during a pick.
+  // The room the menu and the toolbar need, for every move that frames the
+  // canvas; read as it is asked for, since both slide away during a pick.
   const clearPadding = React.useCallback((): Padding => {
     const container = containerRef.current;
     return container === null ? FRAME_PADDING : paddingClearOf(chromeBoxes(container), container.getBoundingClientRect());
@@ -2295,14 +2295,14 @@ function CanvasSpaceInner({
   const frameBuilt = React.useCallback(
     (built: Rect, source: Rect | null): void => {
       const { transform: [x, y, zoom], width, height } = rfStoreApi.getState();
-      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom });
+      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom }, clearPadding());
       if (next === null) return;
       void setViewport(next, {
         duration: next.zoom === zoom ? FRAME_PAN_MS : PROPOSAL_FRAME_MS,
         interpolate: 'linear',
       });
     },
-    [rfStoreApi, setViewport],
+    [rfStoreApi, setViewport, clearPadding],
   );
   // A collaborator can delete the node being read while the menu stands
   // open. The press still produced a node, so it is still what has to be in
@@ -2866,7 +2866,7 @@ function CanvasSpaceInner({
           // The camera follows what landed: centred on it, zoomed out only as
           // far as it takes to show all of it (inner#1443 A4).
           const zoom = rfStoreApi.getState().transform[2];
-          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
+          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom, clearPadding()), {
             duration: PROPOSAL_FRAME_MS,
             // A straight slide, like the other framings: the default arc zooms
             // out on the way and back in.
@@ -2963,6 +2963,7 @@ function CanvasSpaceInner({
     modelCatalog,
     queryClient,
     t,
+    clearPadding,
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
