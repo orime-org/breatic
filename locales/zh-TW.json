@@ -5814,7 +5814,8 @@
       "trigger": "說明",
       "manual": "使用手冊",
       "contact": "聯絡支援",
-      "changelog": "更新記錄"
+      "changelog": "更新記錄",
+      "feishuGroup": "飛書群組"
     }
   },
   "projectJoin": {

@@ -5814,7 +5814,8 @@
       "trigger": "Aide",
       "manual": "Manuel d’utilisation",
       "contact": "Contacter l’assistance",
-      "changelog": "Journal des modifications"
+      "changelog": "Journal des modifications",
+      "feishuGroup": "Groupe Feishu"
     }
   },
   "projectJoin": {

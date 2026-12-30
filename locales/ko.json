@@ -5814,7 +5814,8 @@
       "trigger": "도움말",
       "manual": "사용자 매뉴얼",
       "contact": "지원팀에 문의",
-      "changelog": "업데이트 내역"
+      "changelog": "업데이트 내역",
+      "feishuGroup": "Feishu 그룹"
     }
   },
   "projectJoin": {

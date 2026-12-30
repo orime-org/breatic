@@ -5814,7 +5814,8 @@
       "trigger": "Довідка",
       "manual": "Посібник користувача",
       "contact": "Звернутися до підтримки",
-      "changelog": "Журнал змін"
+      "changelog": "Журнал змін",
+      "feishuGroup": "Група Feishu"
     }
   },
   "projectJoin": {
