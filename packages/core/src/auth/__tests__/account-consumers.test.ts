@@ -39,7 +39,7 @@ vi.mock("@core/config/account-access.js", async (original) => ({ ...(await origi
 vi.mock("@core/infra/redis.js", () => ({ getStreamRedis: () => redis, createRedisClient: () => new Subscriber() }));
 vi.mock("@core/auth/account-access.repo.js", () => ({ readAccountAccess: mocks.access }));
 vi.mock("@core/auth/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), withActorAdmission: mocks.admit }));
-import { closeAccountConsumers, registerAccountConsumer, startAccountConsumers, createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
+import { closeAccountConsumers, countAccountConsumers, registerAccountConsumer, startAccountConsumers, createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
 
 const userId = "00000000-0000-4000-8000-000000002264";
 const control = { key: "bo-00000000-0000-4000-8000-000000002264", userId, cutoffVersion: 1 };
@@ -233,6 +233,33 @@ describe("account consumer leases", () => {
       await flush(); expect(stop.mock.calls).toEqual([["interrupted"]]);
       await found.close();
     }), { seed: 22642, numRuns: 100 });
+  });
+});
+
+describe("counting live consumers by kind (inner#2522)", () => {
+  const otherUser = "00000000-0000-4000-8000-000000002522";
+
+  it("counts every user's live consumers of each asked kind across instances, and nothing else", async () => {
+    const one = runtime("one"); const two = runtime("two");
+    const handles = [
+      await one.register({ userId, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() }),
+      await two.register({ userId: otherUser, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() }),
+      await one.register({ userId: otherUser, accessVersion: 0, kind: "agent-admission", stop: vi.fn(), onError: vi.fn() }),
+      await two.register({ userId, accessVersion: 0, kind: "text", stop: vi.fn(), onError: vi.fn() }),
+      await one.register({ userId, accessVersion: 0, kind: "ws", stop: vi.fn(), onError: vi.fn() }),
+      await two.register({ userId, accessVersion: 0, kind: "http", stop: vi.fn(), onError: vi.fn() }),
+    ];
+    // A freeze acknowledgement lives beside the consumer records and is not one.
+    values.set("consumer-test:account-freeze-ack:bo-x:one:boot-one", JSON.stringify({ kind: "agent" }));
+
+    expect(await countAccountConsumers(["agent", "agent-admission", "text", "mcp"])).toEqual({ agent: 2, "agent-admission": 1, text: 1, mcp: 0 });
+
+    for (const handle of handles) await handle.release();
+    expect(await countAccountConsumers(["agent", "agent-admission", "text"])).toEqual({ agent: 0, "agent-admission": 0, text: 0 });
+  });
+
+  it("answers zero for every asked kind when no consumer is registered", async () => {
+    expect(await countAccountConsumers(["agent", "text"])).toEqual({ agent: 0, text: 0 });
   });
 });
 
