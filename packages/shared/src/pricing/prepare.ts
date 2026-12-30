@@ -80,7 +80,8 @@ export interface PreparedRun {
  * least that, while something the price reads is not known yet (a source's
  * length, a required source not picked, text not written) -- counting only
  * what every such run pays; at most that, when a call a reused source skips
- * is counted in; or that much per thousand characters, while the text is
+ * is counted in or the price takes the largest case of something not known (a
+ * source's frame size); or that much per thousand characters, while the text is
  * empty and what every run pays follows the text alone.
  */
 export const ESTIMATE_BOUNDS = ["exact", "at_least", "at_most", "per_thousand_chars"] as const;
