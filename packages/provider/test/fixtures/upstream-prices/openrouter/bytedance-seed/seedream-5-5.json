@@ -15,6 +15,12 @@
         "variant": "high_resolution"
       },
       {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.079,
+        "variant": "ultra_high_resolution"
+      },
+      {
         "billable": "input_image",
         "unit": "image",
         "cost_usd": 0.008

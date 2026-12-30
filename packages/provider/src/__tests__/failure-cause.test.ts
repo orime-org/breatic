@@ -4,7 +4,7 @@
 import { APICallError, RetryError } from "ai";
 import { describe, expect, it } from "vitest";
 import {
-  AccountKeyFailure, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UnderstandInterrupted, UpstreamRequestRejected, UpstreamTaskFailed,
+  AccountKeyFailure, DeadlinePassed, NoUpstreamAvailable, UnderstandInterrupted, UpstreamRequestRejected, UpstreamTaskFailed,
   type UnavailableReason,
 } from "../errors.js";
 import { failureCauseOf, isOurFault, upstreamWordsOf, type FailureCause } from "../failure-cause.js";
@@ -42,7 +42,6 @@ const CASES: [string, unknown, FailureCause | undefined][] = [
   ["a model withdrawn", none({ upstream: "", kind: "model_withdrawn" }), "withdrawn"],
   ["no reason at all", none(), undefined],
   ["the account's own key", new AccountKeyFailure("m", "account_key_failed", { reason: "invalid", cause: new HttpStatus(URL_, 401, "{}") }), "account_key"],
-  ["a send the upstream did not take", new SendNotAccepted("up", new HttpStatus(URL_, 429, "{}")), "upstream_unavailable"],
   ["the deadline", new DeadlinePassed(0), "deadline"],
   ["a bare 404", new HttpStatus(URL_, 404, "{}"), "request_rejected"],
   ["a request never sent", new NotSent(URL_, new Error("ECONNREFUSED")), "upstream_unavailable"],

@@ -77,10 +77,10 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     transparent unboxing upgrade upload uploads url version video videos vignette vlog voiceover warm was web webcam will wind xia zoom époque
   `),
   fr: words(`
-    accent accents action actions agent agents air album angle angles animal animation animations anime annotation annotations anticipation apparent
+    accent accents action actions agent agents air album analyse angle angles animal animation animations anime annotation annotations anticipation apparent
     arcade arches arrangement arrive art articles audio audit aura auto avatar balance beat beats beige belle boss bowling bus byok cabaret café
     capture caricature cel cent centre cents change chaos charge chat chef city cliffhanger clip clips clone clones club code collaboration collage
-    collision commerce commercial commission compact compensation composition compression concept confirmation contact conversation conversations
+    collision commerce commercial commission compact compensation composition compression concept conclusion confirmation contact conversation conversations
     cookies costume crayon cyan cyanotype cyberpunk date description descriptions design dialogue diorama direct direction directions distance
     document documents dojo donghua double drama dramas drone drop duel ellipse emoji escape exact explosion expressions expressive extension
     extensions extraction face fantasy film films final fisheye fjord flash folk format gag gain genre gesso glamour gongbi gouache grain grand guide
@@ -114,8 +114,8 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
  * single letter.
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
-  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Codex", "Prime", "Finder", "Windows", "Word", "Markdown", "LaTeX",
-  "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
+  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "Feishu", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Codex", "Prime", "Finder", "Windows", "Word", "Markdown", "LaTeX",
+  "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "VR", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",
   "Ctrl", "Cmd", "Shift", "Alt", "Option", "Enter", "Esc", "Tab", "Delete", "Backspace",

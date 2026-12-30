@@ -211,7 +211,6 @@ export function keyFailureOf(model: string, upstream: string, turned: Turned, ca
   return new AccountKeyFailure(model, turned.kind, {
     upstream,
     ...(turned.reason === undefined ? {} : { reason: turned.reason }),
-    lasting: turned.lasting,
     ...(cause === undefined ? {} : { cause }),
   });
 }

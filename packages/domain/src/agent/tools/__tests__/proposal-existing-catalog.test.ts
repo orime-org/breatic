@@ -129,3 +129,49 @@ it("covers every type a generation is made on", () => {
   expect([...types].every(isGenerationNodeType)).toBe(true);
   expect(types.size).toBe(3);
 });
+
+// inner#2496: a node keeps what the user chose, and the model's forced values apply over it when it runs.
+describe("a setting sent to a node whose own settings force it", () => {
+  const HAPPYWAN: Served = { type: "video", mode: "t2v", model: "happywan-text-to-video" };
+  /**
+   * The answer to these params on a node holding those.
+   * @param held - What the node holds.
+   * @param params - What the proposal sends.
+   * @returns Why it was refused, or nothing.
+   */
+  async function sent(held: Record<string, string | boolean>, params: Record<string, unknown>): Promise<string | undefined> {
+    const own = await paramsRead(HAPPYWAN.model, HAPPYWAN.mode);
+    return refusalOf(await canvasOf(HAPPYWAN, { params: { ...own, ...held } }), HAPPYWAN.type, { params });
+  }
+
+  it("is refused, naming what sets it", async () => {
+    expect(await sent({ dynamic_range: "hdr" }, { resolution: "480p" })).toContain("hdr_4k");
+    expect(await sent({ resolution: "4k" }, { prime: false })).toContain("prime_4k");
+  });
+
+  it("names every setting that cannot stand and what sets each, so one correction clears them all", async () => {
+    const said = await sent({ dynamic_range: "hdr" }, { resolution: "720p", prime: false });
+    expect(said).toContain('"resolution" cannot be "720p" while "dynamic_range" is "hdr"');
+    expect(said).toContain('"prime" cannot be false while "resolution" is "4k" ("dynamic_range" is "hdr", which holds "resolution" at "4k")');
+    expect(await sent({ dynamic_range: "hdr" }, { dynamic_range: "sdr", resolution: "720p", prime: false })).toBeUndefined();
+  });
+
+  it("goes through together with a change of what forces it", async () => {
+    expect(await sent({ dynamic_range: "hdr" }, { dynamic_range: "sdr", resolution: "480p" })).toBeUndefined();
+  });
+
+  it("does not hold against a proposal the value the node keeps for later", async () => {
+    expect(await sent({ resolution: "480p", prime: false }, { dynamic_range: "hdr" })).toBeUndefined();
+    expect(await sent({ prime: false }, { resolution: "4k" })).toBeUndefined();
+  });
+});
+
+// inner#2496: a draft switch left on where the runs make no draft (the payer's own key, or no gateway) holds nothing.
+it.each(["seedance-2.5-text-to-video", "kling-v4.5-preview-text-to-video"])("takes a new resolution on %s holding a draft its runs do not make", async (model) => {
+  const one: Served = { type: "video", mode: "t2v", model };
+  const canvas = await canvasOf(one, { params: { ...(await paramsRead(model, one.mode)), draft: true } });
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toContain("draft_480p");
+  canvas.nodes[0]!.draftOff = true;
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toBeUndefined();
+  expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p", draft: true } })).toContain("draft_480p");
+});

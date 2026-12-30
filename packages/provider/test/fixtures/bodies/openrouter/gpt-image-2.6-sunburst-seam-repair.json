@@ -1,0 +1,45 @@
+{
+  "model": "gpt-image-2.6-sunburst-seam-repair",
+  "upstream": "openrouter",
+  "model_id": "openai/gpt-image-2.6-sunburst",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "quality": "low",
+        "resolution": "1k",
+        "complexity": "low",
+        "background_mode": "opaque"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "quality": "low",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "openai": {
+              "complexity": "low"
+            }
+          }
+        },
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn image 1",
+        "model": "openai/gpt-image-2.6-sunburst"
+      }
+    }
+  ],
+  "steps": []
+}

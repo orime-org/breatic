@@ -196,3 +196,45 @@ describe("the relight tool's model", () => {
     }
   });
 });
+
+// inner#1696
+describe("the panorama models", () => {
+  const PANORAMA: SendableModel = {
+    name: "seedream-v5.5-panorama",
+    takes_prompt: true,
+    params: {
+      aspect_ratio: { fill: "panel", default: "2:1" },
+      images: { fill: "pool", type: "list", default: null, optional: true, mention: "image {n}" },
+    },
+  };
+
+  it.each(["seedream-v5.5-panorama", "gpt-image-2.6-sunburst-panorama", "gpt-image-2.6-flare-panorama"])("%s is told to draw the user's place as a seamless panorama", (name) => {
+    const { prompt, params } = paramsToSend({ ...PANORAMA, name }, { aspect_ratio: "2:1" }, "a cafe at dusk");
+    expect(prompt).toMatch(/^Draw this place as a seamless 360-degree panorama in equirectangular/);
+    expect(prompt).toMatch(/No border, no text\. The place: a cafe at dusk$/);
+    expect(prompt).not.toContain("image 1");
+    expect(params).toEqual({ aspect_ratio: "2:1" });
+  });
+
+  it("is told what the reference picture is for, before the user's words", () => {
+    const { prompt, params } = paramsToSend(PANORAMA, { aspect_ratio: "2:1", images: ["room"] }, "{{ref:images:1}} at night");
+    expect(prompt).toMatch(/^Draw this place as a seamless 360-degree panorama/);
+    expect(prompt).toContain("The place: the one shown in image 1. Image 1 is an ordinary flat photo of part of it");
+    expect(prompt).toMatch(/for behind the camera\. \{\{ref:images:1\}\} at night$/);
+    expect(params).toEqual({ aspect_ratio: "2:1", images: ["room"] });
+  });
+
+  it("takes an empty list of references as none", () => {
+    expect(paramsToSend(PANORAMA, { images: [] }, "a cafe").prompt).toMatch(/The place: a cafe$/);
+  });
+});
+
+describe("the seam repair of a panorama", () => {
+  it("is told the same thing whatever the user wrote", () => {
+    const model: SendableModel = { name: "gpt-image-2.6-sunburst-seam-repair", takes_prompt: true, params: { images: { fill: "tool", type: "list", default: null } } };
+    const sent = paramsToSend(model, { images: ["turned"] }, "a cafe");
+    expect(sent.prompt).toMatch(/^Image 1 is a 360-degree panorama in equirectangular projection\. A hard vertical break runs down its exact middle/);
+    expect(sent.prompt).not.toContain("a cafe");
+    expect(sent.params).toEqual({ images: ["turned"] });
+  });
+});

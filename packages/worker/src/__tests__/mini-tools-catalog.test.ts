@@ -18,7 +18,7 @@ import {
   LIGHT_QUALITIES,
 } from "@breatic/shared";
 import { getMiniToolsConfig, initCore } from "@breatic/core";
-import { getFullModelConfig } from "@breatic/domain";
+import { getFullModelConfig, readProviderConfig } from "@breatic/domain";
 import { beforeAll, describe, expect, it } from "vitest";
 
 beforeAll(() => {
@@ -241,6 +241,11 @@ describe("model tools against the catalog", () => {
     const runs = modelRunExecutions();
     expect(Object.keys(runs).sort()).toEqual(Object.keys(modelRunClaims).sort());
     for (const [operation, keys] of Object.entries(modelRunClaims)) for (const key of keys) claimed.add(`${runs[operation]}.${key}`);
+    // A model called after another one's run is filled from that run (inner#1696).
+    for (const { followed_by: followed } of Object.values(readProviderConfig().media.models)) {
+      if (followed === undefined) continue;
+      for (const key of ["images", ...Object.keys(followed.params), ...Object.keys(followed.values)]) claimed.add(`${followed.model}.${key}`);
+    }
     const unclaimed: string[] = [];
     for (const model of catalog().values()) {
       for (const [key, spec] of Object.entries(model.params ?? {})) {

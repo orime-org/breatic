@@ -278,6 +278,7 @@ export const canvasApi = {
    * @param body.node_ids - The node this run writes to, which already exists.
    * @param body.user_locale - The language the answer is read in.
    * @param body.reader_locale - The same locale under its pre-#1378 name, until inner#2130.
+   * @param body.prompt - What the model is asked about it.
    * @param body.source_mime_type - What the ledger judged the file to be.
    * @param key - The press's `Idempotency-Key`; a re-send with it runs nothing new.
    * @returns The queued task.
@@ -289,6 +290,7 @@ export const canvasApi = {
     source_type: 'image' | 'video' | 'audio';
     source_url: string;
     node_ids: string[];
+    prompt: string;
     user_locale: string;
     reader_locale: string;
     source_mime_type?: string;

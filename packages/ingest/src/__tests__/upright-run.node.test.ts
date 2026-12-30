@@ -37,6 +37,19 @@ describe("uprightArgs", () => {
     ]);
   });
 
+  // vips wrap moves the left edge to the middle across and, left alone, the top to the middle down as well (inner#1696).
+  it.each([
+    ["image/png", false, ".png[keep=icc]"],
+    ["image/webp", true, ".webp[lossless,keep=icc]"],
+    ["image/jpeg", false, ".jpg[Q=90,keep=icc]"],
+  ])("rolls a %s half its width across and not down", (contentType, lossless, output) => {
+    expect(uprightArgs({ contentType, lossless, quality: 90 }, true)).toEqual(["wrap", "stdin", output, "--y", "0"]);
+  });
+
+  it("refuses to roll a type it cannot write back", () => {
+    expect(uprightArgs({ contentType: "image/gif", lossless: false, quality: 90 }, true)).toBeNull();
+  });
+
   it("refuses a type it cannot write back", () => {
     expect(uprightArgs({ contentType: "image/gif", lossless: false, quality: 90 })).toBeNull();
   });

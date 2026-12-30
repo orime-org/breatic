@@ -18,7 +18,7 @@ let statements: string[];
 
 beforeAll(async () => {
   sql = postgres(inject("DATABASE_URL"), { max: 2, prepare: false });
-  const file = new URL("../../../../core/src/db/migrations/0167_local_agents.sql", import.meta.url);
+  const file = new URL("../../../../core/src/db/migrations/0169_local_agents.sql", import.meta.url);
   statements = (await readFile(file, "utf8")).split("--> statement-breakpoint");
 });
 

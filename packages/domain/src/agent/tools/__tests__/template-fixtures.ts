@@ -38,7 +38,7 @@ export const EDIT = "nano-banana-pro-edit-ultra";
 /** A text-to-image model. */
 export const T2I = "nano-banana-2";
 /** A multi-shot model whose pool takes pictures. */
-export const SHOT_MODEL = "happyhorse-1.1-reference-to-video";
+export const SHOT_MODEL = "wan-3.0-reference-to-video";
 
 /**
  * The multi-node fixture of design 6.9: an upstream generate node (`sketch`)

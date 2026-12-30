@@ -81,6 +81,7 @@ describe.each(NODES)('$name node full-screen button', ({ Node, content }) => {
           drawing: null,
           expand: null,
           exporting: false,
+          comparing: false,
         } satisfies MiniToolDraft,
       });
     });

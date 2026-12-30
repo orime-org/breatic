@@ -53,6 +53,7 @@ import {
 import {
   billWaitingTask,
   deliverWaiting,
+  logLostRunCosts,
   mediaKindForActivity,
   recordGenerationForNodes,
   writeBilledHistoryCredits,
@@ -209,6 +210,8 @@ export async function cleanupFailedJobNodes(
   ));
   // Whether the task and every row it had open are ended already.
   let rowsEnded = false;
+  // Whether this net is what failed the task: a run that ended by itself has logged its costs.
+  let failedHere = false;
   if (task?.billedAt) {
     await releaseRunHold(job.data.taskId, job.data.userId);
   } else {
@@ -216,9 +219,17 @@ export async function cleanupFailedJobNodes(
       const ended = await runningSlotService.failTask(job.data.taskId, failureOf());
       for (const err of ended.publishFailures) logger.warn({ err, taskId: job.data.taskId }, "crash_net_counts_publish_failed");
       rowsEnded = true;
+      failedHere = ended.failed;
     } catch (err) {
       logger.error({ err, taskId: job.data.taskId }, "crash_net_task_fail_failed");
       await releaseRunHold(job.data.taskId, job.data.userId);
+    }
+  }
+  if (failedHere) {
+    try {
+      await logLostRunCosts(job.data, task?.result);
+    } catch (err) {
+      logger.error({ err, taskId: job.data.taskId }, "crash_net_costs_log_failed");
     }
   }
 

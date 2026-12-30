@@ -238,15 +238,24 @@
         "one_time": "會員是一次性購買，到期不會自動扣費。",
         "renew": "需要繼續使用，請在會員頁續費，新的會員期從原到期日起順延。",
         "action": "去續費"
+      },
+      "membership_renewing": {
+        "subject": "你的 Breatic {tier}會員 {days} 天後自動續費",
+        "lead": "你的<b>{tier}</b>會員將於 {date} 自動續費，從你儲存的付款方式扣 <b>{amount}</b>（含稅）。",
+        "every_month": "會員每月續費一次，直到你取消。",
+        "every_year": "會員每年續費一次，直到你取消。",
+        "cancel": "不想繼續用，請在這之前到會員頁面取消。取消後用到本期結束，不再扣費。",
+        "action": "管理會員"
       }
     },
     "mini_tool": {
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-      "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-      "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+      "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+      "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+      "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+      "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
       "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
@@ -318,7 +327,8 @@
         "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。"
+        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
+        "relaxed_moderation": "開啟寬鬆審核時，{model} 不支援目前的{field}設定。請修改它，或關閉寬鬆審核。"
       },
       "input_field": {
         "prompt": "文字",
@@ -858,6 +868,7 @@
       "arrangeGrid": "網格排列",
       "arrangeRow": "橫向排列",
       "arrangeColumn": "縱向排列",
+      "arrangeFlow": "按連線排列",
       "download": "批次下載",
       "insertDocument": "插入到文件"
     },
@@ -915,7 +926,9 @@
       "locked": "此項目已鎖定，解除鎖定後才能進行變更。",
       "handling": "此項目還有任務在執行。開啟它的任務清單。",
       "notYours": "這則註解不是你寫的。",
-      "remote": "這項內容正被他人移動。"
+      "remote": "這項內容正被他人移動。",
+      "lockedStay": "{count} 個鎖定的節點留在原位，解除鎖定後才能整理。",
+      "remoteStay": "{count} 個節點正被他人移動，留在原位。"
     },
     "annotation": {
       "placeholder": "寫下註解 · Enter 確認",
@@ -931,6 +944,63 @@
       "unknownAuthor": "未知"
     },
     "understand": {
+      "title": "理解",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "描述畫面",
+            "prompt": "詳細描述這張圖片：主體、動作、場景、光線、色彩和風格。"
+          },
+          "prompt": {
+            "label": "生成提示詞",
+            "prompt": "把這張圖片寫成一段可以直接用來生成同類圖片的提示詞，寫清主體、構圖、鏡頭、光線、色彩和風格。只輸出提示詞。"
+          },
+          "composition": {
+            "label": "構圖和光影",
+            "prompt": "分析這張圖片的構圖、景別、機位、光線和色彩，以及它們各自帶來的效果。"
+          },
+          "text": {
+            "label": "擷取文字",
+            "prompt": "照原樣抄出這張圖片裡的所有文字，保持原來的語言和換行。只輸出這些文字。"
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "描述內容",
+            "prompt": "按時間順序描述這段影片：出現了誰、在哪裡、發生了什麼，以及畫面風格。"
+          },
+          "shots": {
+            "label": "拆分鏡",
+            "prompt": "把這段影片按鏡頭拆開，逐個寫出：起訖時間、景別、運鏡、畫面內容、人物動作和聲音。"
+          },
+          "camera": {
+            "label": "鏡頭語言",
+            "prompt": "分析這段影片的鏡頭語言：景別、機位、運鏡、剪輯節奏和轉場，以及它們各自的作用。"
+          },
+          "motion": {
+            "label": "人物動作",
+            "prompt": "按時間順序描述影片裡人物的動作：姿勢、手部、表情、走位和節奏，詳細到可以照著重演。"
+          },
+          "prompt": {
+            "label": "生成提示詞",
+            "prompt": "把這段影片寫成一段可以直接用來生成同類影片的提示詞，寫清主體、動作、場景、運鏡、光線和風格。只輸出提示詞。"
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "描述聲音",
+            "prompt": "描述這段音訊：有哪些人聲、音樂和其他聲音，先後發生了什麼，整體是什麼氣氛。"
+          },
+          "summary": {
+            "label": "總結內容",
+            "prompt": "總結這段音訊裡說了什麼：主題、要點和結論。"
+          },
+          "music": {
+            "label": "音樂風格",
+            "prompt": "分析這段音訊裡的音樂：風格、情緒、速度、樂器、人聲和段落結構。"
+          }
+        }
+      },
       "couldNotStart": "沒能開始，可以重試。",
       "sourceGone": "被讀取的節點已不存在。這次理解沒有連線。"
     },
@@ -1011,6 +1081,8 @@
       "refuseInsertTypeUnused": "這個模型的參考不收{kind, select, image {圖片} audio {音訊} video {影片} other {這類素材}}",
       "exit": "結束",
       "promptPlaceholder": "描述你想要生成的圖片內容，@ 新增參考",
+      "panoramaPromptPlaceholder": "描述這個場景，或輸入 @ 引用一張場景圖片",
+      "panoramaTextPromptPlaceholder": "描述這個場景：在哪裡，有什麼，什麼光線",
       "mentionEmpty": "沒有可引用的參考內容",
       "voicePlaceholder": "未選音色",
       "voiceSearchPlaceholder": "搜尋音色…",
@@ -1204,6 +1276,7 @@
         "keep_original_sound": "保留原始聲音",
         "relaxed_moderation": "寬鬆審核",
         "prime": "Prime",
+        "delivery_mode": "語氣",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
@@ -1315,6 +1388,7 @@
       "mode": {
         "t2i": "文字轉圖片",
         "i2i": "圖片轉圖片",
+        "panorama": "生成 VR 圖片",
         "t2v": "文字轉影片",
         "i2v": "圖片轉影片",
         "first_last": "首尾幀",
@@ -1341,7 +1415,9 @@
         "expired": "樣片已過期，重新出樣片"
       },
       "force": {
-        "draft_480p": "樣片固定 480p"
+        "draft_480p": "樣片固定 480p",
+        "hdr_4k": "HDR 固定 4K",
+        "prime_4k": "4K 需要 Prime"
       }
     },
     "nodeMenu": {
@@ -1359,7 +1435,8 @@
       "download": "下載",
       "understand": "理解",
       "transcribe": "轉寫",
-      "openSourceAnimation": "開啟來源動畫"
+      "openSourceAnimation": "開啟來源動畫",
+      "viewPanorama": "查看 VR 圖片"
     },
     "replaceContent": {
       "pickBanner": "按一下任一同類節點，用它的內容取代",
@@ -1496,7 +1573,7 @@
         "media_refused": "模型不接受這個檔案。",
         "tool_failed": "工具沒能處理這個檔案。",
         "no_audio_track": "{kind, select, audio {這段音訊沒有可讀取的聲音。} other {這個影片沒有音軌。}}",
-        "cut_short": "內容太長，沒能轉寫完。",
+        "cut_short": "{reading, select, transcribe {內容太長，沒能轉寫完。} other {回答太長，沒能寫完。}}",
         "upstream_failed": "上一步沒有生成出來，這一步沒有執行。",
         "missing_source": "這個模型需要一個來源，這一步沒有給，所以沒有執行。",
         "prompt_not_taken": "這個模型在目前設定下不接受提示詞，沒有執行。",
@@ -1656,7 +1733,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
-            "creative": "創意（依提示詞補細節，20 秒以內）"
+            "creative": "創意（依提示詞補細節，60 秒、2560 × 1440 以內）"
           },
           "prompt": "想補出什麼樣的細節，可以不寫"
         },
@@ -1949,12 +2026,14 @@
         "couldNotStart": "工具沒能啟動，請重試。",
         "drawingEmpty": "請先在圖片上畫。",
         "reset": "重設",
+        "compare": "比較",
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-        "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
-        "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+        "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
+        "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
+        "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
+        "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
         "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
@@ -4111,7 +4190,16 @@
       "UPSCALE": "放大",
       "VOCALS": "人聲",
       "VOICE": "人聲增強",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "畫面"
+    },
+    "panorama": {
+      "hint": "拖曳環顧，滾輪縮放",
+      "saveView": "儲存目前畫面",
+      "saveAround": "一鍵儲存四周畫面",
+      "savedView": "畫面已新增到畫布",
+      "savedAround": "{count} 張四周畫面已新增到畫布",
+      "saveFailed": "畫面沒有儲存成功"
     }
   },
   "auth": {
@@ -4334,6 +4422,7 @@
     "cancel": "取消",
     "loading": "載入中…",
     "clipboardError": "複製失敗",
+    "nextPageError": "下一頁沒能載入。",
     "pageUnavailable": {
       "message": "這個頁面未能載入。",
       "action": "重新整理"
@@ -5255,6 +5344,7 @@
     "zoomIn": "放大",
     "fit": "適應",
     "fitAria": "適應視窗",
+    "tidyUp": "一鍵整理",
     "snap": {
       "on": "啟用對齊格線",
       "off": "停用對齊格線",
@@ -5355,7 +5445,8 @@
       "annotationMention": "{actor} 在「{space}」提到了你",
       "commentReply": "{actor} 回覆了「{space}」裡的批註",
       "annotationReply": "{actor} 回覆了「{space}」裡的註解",
-      "membershipExpiring": "你的{tier}會員將於 {date} 到期"
+      "membershipExpiring": "你的{tier}會員將於 {date} 到期",
+      "membershipRenewing": "你的{tier}會員將於 {date} 自動續費"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -5378,6 +5469,11 @@
     "membershipExpiring": {
       "body": "到期後回到入門版，已有內容保留。",
       "renew": "去續費"
+    },
+    "membershipRenewing": {
+      "month": "屆時扣 {amount}（含稅）。會員每月續費一次。",
+      "year": "屆時扣 {amount}（含稅）。會員每年續費一次。",
+      "manage": "管理會員"
     }
   },
   "connection": {
@@ -5445,7 +5541,8 @@
         "credits": "點數",
         "settings": "設定",
         "navLabel": "工作室分區",
-        "archived": "已封存"
+        "archived": "已封存",
+        "usage": "用量"
       },
       "works": {
         "emptyHint": "作品是從專案發布出來的獨立成果（完整影片 / 小遊戲…），是工作室對外的門面。功能上線後，已發布的作品會在這裡展示。",
@@ -5495,7 +5592,8 @@
         "editedAt": "編輯於 {time}",
         "archivedAt": "封存於 {time}",
         "neverOpened": "從未開啟",
-        "copying": "正在複製"
+        "copying": "正在複製",
+        "usage": "用量"
       },
       "projects": {
         "new": "新增專案",
@@ -5506,68 +5604,86 @@
       "credits": {
         "spendableLabel": "這個工作室可用",
         "unit": "點數",
-        "spendableHint": "在這個工作室的專案裡生成，花的都是這裡的點數。",
-        "noneHint": "還沒有點數指定給這個工作室。",
         "nonePrompt": "買來的點數需要先指定給一個工作室才能消耗。到帳號點數裡指定。",
-        "lotsTitle": "點數包明細",
-        "lotsDebt": "欠帳",
-        "lotsTotal": "合計",
-        "lotsHeld": "執行中任務凍結",
-        "lotsHeldNote": "任務結束後按實際花費扣除，多出的部分會退回",
-        "heldHint": "點數都被執行中的任務凍結，直到任務結束。",
-        "depletedHint": "這個工作室的點數已經消耗完畢。",
-        "debtHint": "新指定進來的點數會先抵掉欠帳。",
-        "depletedPrompt": "到帳號點數裡指定新的點數。",
-        "debtPrompt": "到帳號點數裡指定新的點數，會先抵掉欠帳。",
-        "noteShortfall": "消耗 {consumed}，欠帳 {owed}",
-        "noteUnbilled": "消耗 {consumed}，未扣費",
+        "lotsTitle": "點數包",
+        "depletedPrompt": "這個工作室的點數已經用完。到帳號點數裡指定新的點數包。",
+        "debtPrompt": "欠帳 {amount} 點數。新指定進來的點數會先抵掉欠帳，剩下的才能用。",
         "eventRepayment": "指定點數，抵扣欠帳",
-        "lotsEmpty": "這裡還沒有點數。",
-        "lotPurchased": "共 {amount}",
-        "activityTitle": "消耗流水",
+        "lotsEmpty": "這裡還沒有點數包。",
+        "activityTitle": "消耗紀錄",
         "activityEmpty": "還沒有消耗紀錄。",
         "activityEnd": "沒有更多了",
-        "activityPageError": "這一頁沒能載入，繼續捲動可重試。",
-        "colTime": "日期",
+        "colTime": "時間",
         "colWho": "誰",
         "colProject": "專案",
-        "colModel": "模型",
-        "colAmount": "點數",
-        "loadError": "無法載入點數資訊，請重新整理頁面。",
+        "colAmount": "消耗點數",
+        "loadError": "點數資訊沒能載入。",
+        "heldLine": "點數包剩餘 {remaining}，執行中的任務凍結 {held}",
+        "last30Days": "最近 30 天消耗",
+        "seeUsage": "看用在哪裡",
+        "assign": "去指定",
+        "notCharging": "這個部署不計點數，生成不受餘額限制。下面是消耗紀錄。",
+        "lotsNoneLeft": "沒有還能用的點數包。",
+        "lotsShowUsed": "顯示已用完的 {count} 個",
+        "lotsHideUsed": "收起已用完的",
+        "colSource": "來源",
+        "colOwner": "誰的",
+        "colDate": "日期",
+        "colTotal": "總量",
+        "colRemaining": "剩餘",
+        "activityLoadError": "消耗紀錄沒能載入。",
+        "filterLoadError": "清單沒能載入。",
+        "activityNoMatch": "沒有符合篩選條件的消耗紀錄。",
+        "allProjects": "全部專案",
+        "allMembers": "全部成員",
+        "colWhat": "做了什麼",
+        "noteOwed": "欠帳 {amount}",
+        "noteUncharged": "未扣費",
+        "activity": {
+          "agent_chat": "智能體對話",
+          "memory": "記憶整理",
+          "text_tool": "文字小工具",
+          "prompt_rewrite": "提示詞改寫",
+          "understand": "理解",
+          "image_generation": "圖片生成",
+          "video_generation": "影片生成",
+          "audio_generation": "音訊生成",
+          "three_d_generation": "3D 生成",
+          "image_tool": "圖片小工具",
+          "video_tool": "影片小工具",
+          "audio_tool": "音訊小工具",
+          "other": "其他",
+          "motion": "動畫"
+        },
         "spendCap": {
-          "title": "花費上限",
-          "studioMonthly": "工作室每月總額上限",
+          "title": "每月花費上限",
+          "studioMonthly": "工作室總額",
           "studioMonthlyHint": "所有人合計，獨立於每人上限",
-          "memberDefault": "每人每月上限預設值",
+          "memberDefault": "每人預設",
           "memberDefaultHint": "對沒有單獨設定上限的人生效",
-          "notSet": "不設",
           "perMonth": "每月",
-          "studioSpent": "本月工作室已消耗",
-          "resetsAt": "重置於",
+          "resetsAt": "{time} 重置",
           "saved": "花費上限已儲存。",
           "saveFailed": "花費上限沒能儲存，請重試。",
           "invalidAmount": "請輸入 0 到 {max} 之間的點數，最多兩位小數。",
           "loadError": "無法讀取花費上限。",
-          "retry": "再試一次",
           "save": "儲存",
           "colMember": "成員",
-          "colRelation": "關係",
           "colSpent": "本月已消耗",
-          "colEffective": "生效上限",
-          "relationStudioMember": "工作室成員",
+          "colEffective": "上限",
           "relationProjectCollaborator": "專案協作者",
-          "relationFormer": "已退出（唯讀）",
           "unlimited": "不限",
           "zero": "0（不可消耗點數）",
           "amount": "{amount} 點數",
           "spentOfLimit": "{spent} / {limit} 點數",
           "sourceOverride": "單獨設定",
-          "sourceDefault": "預設",
           "atCap": "已達上限",
-          "override": "單獨設定上限…",
+          "override": "設定上限…",
           "useDefault": "使用預設（{fallback}）",
           "overrideTitle": "單獨上限 · {name}",
-          "overrideHint": "只對這個人生效，覆蓋預設值（目前預設 {fallback}）。"
+          "overrideHint": "只對這個人生效，覆蓋預設值（目前預設 {fallback}）。",
+          "edit": "修改",
+          "spentNoLimit": "{spent}，不限"
         }
       },
       "members": {
@@ -5784,7 +5900,8 @@
       "trigger": "說明",
       "manual": "使用手冊",
       "contact": "聯絡支援",
-      "changelog": "更新記錄"
+      "changelog": "更新記錄",
+      "feishuGroup": "飛書群組"
     }
   },
   "projectJoin": {
@@ -5808,6 +5925,7 @@
   "activity": {
     "description": "上傳、生成、空間與成員變更",
     "loading": "載入中…",
+    "loadFailed": "專案活動沒能載入。",
     "type": {
       "assetUploaded": "{actor} 上傳了素材",
       "assetUploadedImage": "{actor} 上傳了圖片",
@@ -5960,6 +6078,7 @@
       "reversed": "這筆付款沒有用上，會原路退回。"
     },
     "payNow": "去付款",
+    "changeDone": "會員變更已完成。",
     "actionFailed": "沒有成功，請再試一次。",
     "period": {
       "month": "月付",
@@ -6002,7 +6121,8 @@
       "endedOn": "{tier}已於 {date} 到期",
       "prorateMonth": "按月付價折算剩餘 {days} 天",
       "prorateYear": "按年付價折算剩餘 {days} 天",
-      "noAutoCharge": "會員一次性購買，到期不自動扣費。"
+      "noAutoCharge": "會員一次性購買，到期不自動扣費。",
+      "refundRule": "已經開始的會員期不退款。"
     },
     "taxIncludedNote": "價格含稅。",
     "prepaidDialog": {
@@ -6011,17 +6131,50 @@
       "buyTitle": "購買{tier}",
       "month": "一個月",
       "year": "一年",
-      "renewLine": "從原到期日順延，新的到期日 {date}。",
-      "buyLine": "立即生效，到期日 {date}。",
+      "taxIncluded": "{amount}（含稅）",
+      "difference": "補差價",
+      "endsOn": "到期日",
+      "unchanged": "{date}（不變）",
+      "renewNote": "從原到期日順延。",
       "noAutoCharge": "到期不自動扣費。",
-      "upgradeLine": "立即生效，到期日不變（{date}）。",
-      "upgradeAmountMonth": "補付剩餘會員期的差價 {amount}，按月付價折算。",
-      "upgradeAmountYear": "補付剩餘會員期的差價 {amount}，按年付價折算。",
-      "upgradeUnquotedMonth": "補付剩餘會員期的差價，按月付價折算。",
-      "upgradeUnquotedYear": "補付剩餘會員期的差價，按年付價折算。",
+      "upgradeNoteMonth": "按月付價折算剩餘會員期的差價。",
+      "upgradeNoteYear": "按年付價折算剩餘會員期的差價。",
       "consent": "我要求會員立即開始；**已經開始的會員期不退款**。",
       "pay": "去付款 {amount}",
       "payUnquoted": "去付款"
+    },
+    "refundRule": "可以隨時取消，取消後不再扣費；已經開始的計費週期不退款。",
+    "confirm": {
+      "switchToYearly": "改為年付",
+      "membership": "會員",
+      "change": "{from} → {to}",
+      "price": "價格",
+      "firstPrice": {
+        "month": "首月價格",
+        "year": "首年價格"
+      },
+      "discounted": "{amount}（已減 {percent}%）",
+      "then": {
+        "month": "之後每月",
+        "year": "之後每年"
+      },
+      "dueToday": "今天扣款",
+      "tax": "其中稅費",
+      "difference": "差價和稅費",
+      "balanceUsed": "帳號餘額抵扣",
+      "carriedOver": "上次沒扣的金額",
+      "nextBill": "加到下一期帳單",
+      "nextCharge": "下次扣款",
+      "tierNote": "今天只補這個週期剩餘時間的差價，從你儲存的付款方式扣。",
+      "periodNote": "這個月沒用完的錢已經抵扣，從你儲存的付款方式扣。",
+      "resumesNote": "你之前安排了取消。付款成功後會員恢復自動續費。",
+      "resumesUnchargedNote": "你之前安排了取消。確認後會員恢復自動續費。",
+      "belowMinimumNote": "要付的金額低於最低扣款額，今天不扣款，{amount} 加到下一期帳單。",
+      "pay": "確認並付款 {amount}",
+      "confirmUpgrade": "確認升級",
+      "confirmYearly": "確認改為年付",
+      "quoteFailed": "沒能算出今天要扣多少，請重試。",
+      "retry": "重試"
     }
   },
   "promoter": {
@@ -6684,5 +6837,32 @@
     "slug": "網址名稱",
     "member": "成員",
     "creator": "建立者"
+  },
+  "usage": {
+    "range30d": "最近 30 天",
+    "range90d": "最近 90 天",
+    "rangeAll": "全部",
+    "nothingInRange": "這段時間沒有消耗點數。",
+    "colMember": "成員",
+    "colProject": "專案",
+    "colCredits": "點數",
+    "colStorage": "儲存空間",
+    "storageTitle": "儲存空間",
+    "former": "已退出",
+    "loadFailed": "用量沒能載入。",
+    "projectTitle": "用量 · {name}",
+    "projectStorage": "儲存空間用量",
+    "creditsTitle": "點數消耗",
+    "creditsInRange": "點數消耗，{period}",
+    "byProject": "按專案",
+    "byMember": "按成員",
+    "byProjectNote": "點數為{period}，儲存空間為目前用量",
+    "studioStorage": "這個工作室使用",
+    "accountStorage": "你的帳號合計",
+    "thisStudio": "這個工作室",
+    "otherStudios": "你管理的其他工作室",
+    "empty": "這個工作室還沒有用量。",
+    "noProject": "不屬於任何專案（工作室頭像等）",
+    "sharedFilesNote": "同一個檔案用在幾個專案裡，每個專案都會算上它，工作室只存一份，所以各專案相加會比工作室的用量多。"
   }
 }

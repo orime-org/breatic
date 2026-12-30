@@ -70,7 +70,8 @@ describe("Muse Video 2 reference videos", () => {
     expect(await openRouter(run(MUSE_REF, { images: [IMAGE], duration: 5 }))).toMatchObject({ bound: "exact", usd: 0.4 });
     expect(await openRouter(run(MUSE_REF, { images: [IMAGE], videos: [CLIP], duration: 5 }, { videos: [6] }))).toMatchObject({ bound: "exact", usd: 0.88 });
     expect(await openRouter(run(MUSE_REF, { audios: [VOICE], duration: 5 }, { audios: [30] }))).toMatchObject({ bound: "exact", usd: 0.4 });
-    expect(await direct.estimate(MUSE_REF, run(MUSE_REF, { images: [IMAGE], duration: 5 }), { mode: "default" })).toMatchObject({ upstream: "openrouter", bound: "exact" });
+    // At the same price a second, OpenRouter's top-up fee leaves the run to WaveSpeed.
+    expect(await direct.estimate(MUSE_REF, run(MUSE_REF, { images: [IMAGE], duration: 5 }), { mode: "default" })).toMatchObject({ upstream: "wavespeed", bound: "exact" });
   });
 
   it("refuses a reference video under 4 seconds, or more than 30 seconds of them, wherever it runs (Meta's input rules)", async () => {

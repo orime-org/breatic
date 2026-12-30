@@ -58,6 +58,8 @@ const readCanvasNodeSchema = z.object({
   /** A text node's words. */
   text: z.string().optional(),
   generation: readGenerationSchema.optional(),
+  /** Set on a node whose draft switch is on where its runs make no draft: they go to no gateway of ours. */
+  draftOff: z.literal(true).optional(),
   /**
    * The nodes its words @, by id, each with the name the read wrote it as: a
    * name is the other node's, so the press reads these words by the same names.
@@ -72,11 +74,11 @@ export type ReadCanvasNode = z.infer<typeof readCanvasNodeSchema>;
 
 /**
  * A node's read record (inner#2039): the node as read, without how it reached
- * the model (`partial`, `cut`), what it is (`id`, `type`) and its lock, which
- * the press judges on its own. A proposal carries it as a node's `before`, and
+ * the model (`partial`, `cut`), what it is (`id`, `type`), whose key its runs
+ * use (`draftOff`) and its lock, which the press judges on its own. A proposal carries it as a node's `before`, and
  * the press finds the node unchanged only while it still reads the same.
  */
-export const readRecordSchema = readCanvasNodeSchema.omit({ id: true, type: true, locked: true, partial: true, cut: true });
+export const readRecordSchema = readCanvasNodeSchema.omit({ id: true, type: true, locked: true, draftOff: true, partial: true, cut: true });
 
 /** A node's read record, as {@link readRecordSchema} describes it. */
 export type ReadRecord = z.infer<typeof readRecordSchema>;
@@ -88,7 +90,7 @@ export type ReadRecord = z.infer<typeof readRecordSchema>;
  * @throws {never} Never.
  */
 export function readRecordOf(node: Omit<ReadCanvasNode, "partial" | "cut"> & Partial<Pick<ReadCanvasNode, "partial" | "cut">>): ReadRecord {
-  const { id: _id, type: _type, locked: _locked, partial: _partial, cut: _cut, ...record } = node;
+  const { id: _id, type: _type, locked: _locked, draftOff: _draftOff, partial: _partial, cut: _cut, ...record } = node;
   return record;
 }
 

@@ -162,8 +162,43 @@ const CAMERA: PromptBuilder = {
   },
 };
 
+/**
+ * How a panorama is drawn (inner#1696); the user describes the place alone. Each sentence is there because pictures drawn
+ * without it broke: the horizon tilted, the poles showed a scene of their own or the two edges did not meet.
+ */
+const PANORAMA_TEXT =
+  "Draw this place as a seamless 360-degree panorama in equirectangular (lat-long) projection, 2:1. Imagine a 360 camera standing at eye level in the middle of the place and draw everything it records: 360 degrees around and 180 degrees up and down. What lies in front of the camera takes up only the middle quarter of the width; the sides and what is behind the camera belong to the same place. The horizon is a level line at mid-height. Straight lines above and below it bow as this projection bends them. The whole top edge is the single point overhead and the whole bottom edge is the single point underfoot, so each is one even, smeared-out strip of ceiling or sky and of floor or ground. The left and right edges show the same spot behind the camera and continue into each other with no seam. No border, no text. The place:";
+
+/** What the reference picture is for: the models take one, and otherwise keep its framing. */
+const PANORAMA_REFERENCE =
+  "the one shown in image 1. Image 1 is an ordinary flat photo of part of it, only a reference for its objects, colours, materials and light; its framing must not be kept. Place what it shows ahead, at a natural size, and invent the rest of the same place for the sides and for behind the camera.";
+
+/** Join the two edges of a panorama turned half way round, so that they meet in its middle. */
+const SEAM_REPAIR_TEXT =
+  "Image 1 is a 360-degree panorama in equirectangular projection. A hard vertical break runs down its exact middle, where two sides that belong to one continuous place do not match. Redraw only a strip about a fifth of the width around that middle line, so that walls, floor, ceiling, ground, sky, light and objects run across it as one continuous place, with no line left. Keep everything outside that strip exactly where and as it is: same objects, positions, colours, light, horizon and framing. No border, no text.";
+
+/** The panorama models: how to draw one goes before the user's description of the place. */
+const PANORAMA: PromptBuilder = {
+  consumes: new Set(),
+  build(prompt, params) {
+    return { prompt: [PANORAMA_TEXT, ...(isPresent(params.images) ? [PANORAMA_REFERENCE] : []), prompt].join(" "), params: {} };
+  },
+};
+
+/** The repair of a panorama's seam: the same words for every panorama. */
+const SEAM_REPAIR: PromptBuilder = {
+  consumes: new Set(),
+  build() {
+    return { prompt: SEAM_REPAIR_TEXT, params: {} };
+  },
+};
+
 /** The models whose settings travel in their prompt, by name. */
 const PROMPT_BUILDERS: ReadonlyMap<string, PromptBuilder> = new Map([
+  ["seedream-v5.5-panorama", PANORAMA],
+  ["gpt-image-2.6-sunburst-panorama", PANORAMA],
+  ["gpt-image-2.6-flare-panorama", PANORAMA],
+  ["gpt-image-2.6-sunburst-seam-repair", SEAM_REPAIR],
   ["nano-banana-2", CAMERA],
   ["nano-banana-3-text-to-image", CAMERA],
   ["nano-banana-2-relight", RELIGHT],

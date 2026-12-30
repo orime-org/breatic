@@ -1,0 +1,20 @@
+diff --git a/built/Redis.js b/built/Redis.js
+index 30c5b4573e2df2601ca637b72383702d6efbbc3d..df4f2b92b0b393c786c71e43c7eb8aca40be9df4 100644
+--- a/built/Redis.js
++++ b/built/Redis.js
+@@ -353,9 +353,15 @@ class Redis extends Commander_1.default {
+             command.setTimeout(this.options.commandTimeout);
+         }
+         const blockingTimeout = this.getBlockingTimeoutInMs(command);
++        // Patched: subscribing waits for "ready", as ioredis 6 queues every command that is not
++        // its own while a connection is being set up. Written to the socket earlier, a SUBSCRIBE
++        // makes Redis refuse the ready check's INFO, which fails it, and is dropped without an
++        // answer when the connection closes before it is ready. Remove on moving to ioredis 6.
+         let writable = this.status === "ready" ||
+             (!stream &&
+                 this.status === "connect" &&
++                !Command_1.default.checkFlag("ENTER_SUBSCRIBER_MODE", command.name) &&
++                !Command_1.default.checkFlag("EXIT_SUBSCRIBER_MODE", command.name) &&
+                 (0, commands_1.exists)(command.name, { caseInsensitive: true }) &&
+                 ((0, commands_1.hasFlag)(command.name, "loading", { nameCaseInsensitive: true }) ||
+                     Command_1.default.checkFlag("HANDSHAKE_COMMANDS", command.name)));

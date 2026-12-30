@@ -25,7 +25,7 @@ const KEY = "image/2026-11-19/1_00000000-0000-4000-8000-000000000001.png";
 const h = vi.hoisted(() => ({
   applyIngestReport: vi.fn(),
   findGrantByKey: vi.fn(),
-  completeTransferGrant: vi.fn(),
+  completeUnfiledGrant: vi.fn(),
   findLiveById: vi.fn(),
   applyMediaRead: vi.fn(),
   emitNodeTaskCounts: vi.fn(),
@@ -39,7 +39,7 @@ vi.mock("@domain/asset/ingest-report.service.js", async (importOriginal) => ({
 vi.mock("@domain/asset/upload-grant.repo.js", async (importOriginal) => ({
   ...(await importOriginal<typeof grantRepoModule>()),
   findGrantByKey: h.findGrantByKey,
-  completeTransferGrant: h.completeTransferGrant,
+  completeUnfiledGrant: h.completeUnfiledGrant,
 }));
 vi.mock("@domain/asset/asset.repo.js", async (importOriginal) => ({
   ...(await importOriginal<typeof assetRepoModule>()),
@@ -116,7 +116,7 @@ function registered(status: "registered" | "already_registered", ownRow = true):
 beforeEach(() => {
   h.applyIngestReport.mockReset();
   h.findGrantByKey.mockReset().mockResolvedValue(grant());
-  h.completeTransferGrant.mockReset().mockResolvedValue(true);
+  h.completeUnfiledGrant.mockReset().mockResolvedValue(true);
   h.findLiveById.mockReset().mockResolvedValue({ id: "asset-1", storageKey: KEY });
   h.applyMediaRead.mockReset().mockResolvedValue(undefined);
   h.emitNodeTaskCounts.mockReset().mockResolvedValue(undefined);
@@ -160,11 +160,45 @@ describe("settleMeasuredUpload registers what the Worker measured", () => {
       report: { ...REPORT, contentType: TRANSFER_MEDIA_TYPE },
     });
 
-    expect(h.completeTransferGrant).toHaveBeenCalledExactlyOnceWith(KEY);
+    expect(h.completeUnfiledGrant).toHaveBeenCalledExactlyOnceWith(KEY);
     expect(h.applyIngestReport).not.toHaveBeenCalled();
     expect(h.publishUploadEnded).toHaveBeenCalledOnce();
     expect(h.publishUploadEnded.mock.calls[0]?.[0]).toBe("user-1");
     expect(result).toEqual({ outcome: { status: "transferred" } });
+  });
+});
+
+// inner#1696: the first of a panorama's two pictures only feeds the second call, so it never becomes an asset.
+describe("settleMeasuredUpload settles an intermediate picture", () => {
+  const ROLLED = { ...REPORT, upright: { storageKey: KEY.replace(".png", "_upright.png"), sizeBytes: 900, width: 2688, height: 1344 } };
+
+  it("completes its grant with no asset row and tells nobody", async () => {
+    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "intermediate", userId: "user-1" }));
+
+    const result = await settleMeasuredUpload({ storageKey: KEY, status: "done", report: ROLLED, fromLink: true });
+
+    expect(h.completeUnfiledGrant).toHaveBeenCalledExactlyOnceWith(KEY);
+    expect(h.applyIngestReport).not.toHaveBeenCalled();
+    expect(h.publishUploadEnded).not.toHaveBeenCalled();
+    expect(result).toEqual({ outcome: { status: "transferred" } });
+  });
+
+  it.each([["none", undefined], ["null", null]])("refuses one whose report names no turned copy (%s), which would hand the next call an unturned picture", async (_label, upright) => {
+    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "intermediate" }));
+    h.applyIngestReport.mockResolvedValue({ status: "voided" });
+
+    const result = await settleMeasuredUpload({ storageKey: KEY, status: "done", report: { ...REPORT, ...(upright === null && { upright }) } });
+
+    expect(h.completeUnfiledGrant).not.toHaveBeenCalled();
+    expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, outcome: "aborted", reason: "upright_failed" });
+    expect(result.refused).toEqual({ reason: "upright_failed" });
+  });
+
+  it("answers stale for one voided first, whose ending stands", async () => {
+    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "intermediate" }));
+    h.completeUnfiledGrant.mockResolvedValue(false);
+
+    expect(await settleMeasuredUpload({ storageKey: KEY, status: "done", report: ROLLED })).toEqual({ outcome: { status: "stale" } });
   });
 });
 

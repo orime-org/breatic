@@ -29,8 +29,9 @@ import { storedTypeOf } from "@domain/asset/user-source.js";
 import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import {
-  completeTransferGrant,
+  completeUnfiledGrant,
   findGrantByKey,
+  isUnfiled,
   type GrantAssetSource,
 } from "@domain/asset/upload-grant.repo.js";
 
@@ -62,8 +63,8 @@ export type UploadFinishRun = InstanceRun & { deferMediaRead: boolean };
  * @returns The run.
  */
 export function uploadFinishRun(storageKey: string, assetSource: GrantAssetSource | null): UploadFinishRun {
-  // A transfer has no media to read, so its finish reads nothing and nothing waits for a second message.
-  const deferMediaRead = assetSource !== "transfer" && !mediaReadService.readsMediaAtFinish(assetSource);
+  // An upload filed as no asset has no media to read, so its finish reads nothing and nothing waits for a second message.
+  const deferMediaRead = !isUnfiled(assetSource) && !mediaReadService.readsMediaAtFinish(assetSource);
   return { ...instanceRunFor(storageKey), deferMediaRead };
 }
 
@@ -127,10 +128,25 @@ async function finishTransfer(
   const declared = (await findGrantByKey(storageKey))?.declaredSize ?? 0;
   if (answered.sizeBytes > declared) return refuse(storageKey, "too_large");
   // False only for a grant voided first, whose ending stands.
-  const completed = await completeTransferGrant(storageKey);
+  const completed = await completeUnfiledGrant(storageKey);
   const grant = await findGrantByKey(storageKey);
   if (grant !== null) await publishUploadEnded(grant.userId, settledUploadStatus(grant, null));
   return { outcome: { status: completed ? "transferred" : "stale" } };
+}
+
+/**
+ * Settle a picture a generation makes only for its next call (inner#1696): no
+ * asset row and nobody to tell, since the job it wakes reads the grant. That
+ * call is given the turned copy, so a report naming none is a failure.
+ * @param storageKey - The picture's key.
+ * @param report - What the Worker measured over the stored object.
+ * @returns How it ended.
+ * @throws {Error} When the ledger cannot be written.
+ */
+async function finishIntermediate(storageKey: string, report: IngestMeasurements): Promise<UploadFinishResult> {
+  if (report.upright == null) return refuse(storageKey, "upright_failed");
+  // False only for a grant voided first, whose ending stands.
+  return { outcome: { status: (await completeUnfiledGrant(storageKey)) ? "transferred" : "stale" } };
 }
 
 /** What one completion message says about an upload or a pulled link (inner#2072 design 4.2). */
@@ -180,6 +196,7 @@ async function registerMeasured(measured: MeasuredUpload, assetSource: GrantAsse
   }
   const report = measured.report;
   if (assetSource === "transfer") return finishTransfer(storageKey, report);
+  if (assetSource === "intermediate") return finishIntermediate(storageKey, report);
 
   // A link's ticket names a placeholder, so only a type a node can hold is
   // registered for it: a Worker that answered with the placeholder, or with

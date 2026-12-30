@@ -35,6 +35,12 @@ interface ParamOptionGroupProps {
    * columns (inner#1304); a row that cannot hold every label wraps.
    */
   even?: boolean;
+  /**
+   * Whether no row takes more than three, for five options that would
+   * otherwise leave the last one a whole row (inner#2234). Each starts at 26%
+   * of the row, so a fourth never fits.
+   */
+  threes?: boolean;
   /** Whether the options list one to a row, for long labels of equal weight; a label longer than the row wraps. */
   stack?: boolean;
   /**
@@ -56,10 +62,22 @@ interface ParamOptionGroupProps {
 const GRID_COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
 
 /**
- * The longest label four columns of a mini-tool panel hold: a column leaves
- * 72px of text, which is "Treble boost".
+ * The widest label four columns of a mini-tool panel hold: a column leaves
+ * 72px of text, which is "Treble boost" or six Chinese characters.
  */
-const FOUR_COLUMN_LABEL_CHARS = 12;
+const FOUR_COLUMN_LABEL_WIDTH = 12;
+
+/** A Chinese, Japanese or Korean character, as wide as two Latin ones. */
+const WIDE_CHAR = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/gu;
+
+/**
+ * How wide a label is, in Latin characters.
+ * @param label - The label.
+ * @returns Its characters, a wide one counted twice.
+ */
+function labelWidth(label: string): number {
+  return label.replace(WIDE_CHAR, '$&$&').length;
+}
 
 /**
  * How one option button looks, in every params popover and in the camera
@@ -90,6 +108,22 @@ export const PARAM_OPTION_CLASS =
   'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent';
 
 /**
+ * Which rule holds a setting, beside its name: a lock and the rule's words, in every params popover.
+ * @param root0 - Component props.
+ * @param root0.testId - The note's test id.
+ * @param root0.note - The rule's words.
+ * @returns The note.
+ */
+export function LockNote({ testId, note }: { testId: string; note: string }): React.JSX.Element {
+  return (
+    <span data-testid={testId} className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+      <Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
+      <span className='truncate'>{note}</span>{/* direction:allow -- the interface's own words */}
+    </span>
+  );
+}
+
+/**
  * One parameter rendered as a labelled row of options — the single shape all
  * option-style params use (user 2026-08-08: ratio, resolution and duration are
  * one form, not three).
@@ -112,6 +146,7 @@ export const PARAM_OPTION_CLASS =
  * @param root0.testIdPrefix - `data-testid` stem for the options.
  * @param root0.className - Extra classes on the wrapper.
  * @param root0.even - Whether every option takes the same width.
+ * @param root0.threes - Whether no row takes more than three options.
  * @param root0.stack - Whether the options list one to a row.
  * @param root0.columns - A fixed number of equal columns, for a group whose option count never changes.
  * @param root0.onLocked - Says why the value is held, while a rule holds it.
@@ -126,6 +161,7 @@ export function ParamOptionGroup({
   testIdPrefix,
   className,
   even = false,
+  threes = false,
   stack = false,
   columns,
   onLocked,
@@ -139,10 +175,7 @@ export function ParamOptionGroup({
       ) : (
         <div className='mb-1.5 flex items-center justify-between gap-2'>
           <p className='text-xs font-medium text-muted-foreground'>{label}</p>
-          <span data-testid={`${testIdPrefix}-note`} className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
-            <Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
-            <span className='truncate'>{note}</span>{/* direction:allow -- the interface's own words */}
-          </span>
+          <LockNote testId={`${testIdPrefix}-note`} note={note} />
         </div>
       )}
       {/*
@@ -151,7 +184,7 @@ export function ParamOptionGroup({
         dead space on the right — 75px in the ten-preset duration group, against
         the 12px padding on the left, and a different amount per row.
       */}
-      <div className={stack ? 'flex flex-col gap-1.5' : columns === undefined ? 'flex flex-wrap gap-1.5' : cn('grid gap-1.5', columns === 4 && options.some((option) => option.label.length > FOUR_COLUMN_LABEL_CHARS) ? 'grid-cols-2' : GRID_COLUMNS[columns])} data-layout={stack ? 'stack' : undefined}>
+      <div className={stack ? 'flex flex-col gap-1.5' : columns === undefined ? 'flex flex-wrap gap-1.5' : cn('grid gap-1.5', columns === 4 && options.some((option) => labelWidth(option.label) > FOUR_COLUMN_LABEL_WIDTH) ? 'grid-cols-2' : GRID_COLUMNS[columns])} data-layout={stack ? 'stack' : undefined}>
         {options.map((option) => (
           <Button
             key={String(option.value)}
@@ -163,7 +196,7 @@ export function ParamOptionGroup({
             aria-disabled={onLocked === undefined ? undefined : true}
             disabled={option.disabled}
             onClick={() => (onLocked === undefined ? onSelect(option.value) : onLocked())}
-            className={cn(PARAM_OPTION_CLASS, stack && 'h-auto min-h-[var(--btn-compact)] justify-start whitespace-normal py-1 text-start', even && !stack && columns === undefined && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
+            className={cn(PARAM_OPTION_CLASS, stack && 'h-auto min-h-[var(--btn-compact)] justify-start whitespace-normal py-1 text-start', even && !stack && columns === undefined && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', threes && 'basis-[26%] min-w-fit px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
           >
             {option.label}
           </Button>

@@ -52,6 +52,7 @@ import {
 import { accountKeyFailureIn, costSchema, NoUpstreamAvailable, type Cost, type KeySet } from "@breatic/provider";
 import {
   cancelWebAnimationJob,
+  CHARGE_DESCRIPTIONS,
   containerCostUsd,
   createUsageRecorder,
   handOffLookups,
@@ -409,7 +410,7 @@ async function settle(pickup: Pickup, report: WebAnimationJobReport, end: RunEnd
   await bill(pickup, report);
   // Queued once the charge is decided, whether or not this writer made it: the charge sums only the rows already
   // written, each lookup charges its own call, and a second hand-off of a call is the same job.
-  await handOffLookups(lookups, operation, { description: "timeline_web_animation", charge: true, keyId: pickup.llmKeyId });
+  await handOffLookups(lookups, operation, { description: CHARGE_DESCRIPTIONS.webAnimation, charge: true, keyId: pickup.llmKeyId });
   if (!(await owns(pickup))) return;
   await move(row, event);
 }

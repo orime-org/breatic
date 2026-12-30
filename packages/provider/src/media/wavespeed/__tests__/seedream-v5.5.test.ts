@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { catalog } from "../../../config/__tests__/shipped.js";
 import { bodyOf } from "./wavespeed-run.js";
 
 const IMAGE = "https://cdn.example/image/pet.png";
@@ -21,6 +22,12 @@ describe("Seedream 5.5 edit", () => {
 
   it("sends no style image, which the edit keeps out of the upstream's ten", () => {
     expect(bodyOf("seedream-v5.5-edit", { images: [IMAGE], style_images: [IMAGE] })).not.toHaveProperty("style_images");
+  });
+});
+
+describe("Seedream 5.5 sizes", () => {
+  it.each(["seedream-v5.5-text-to-image", "seedream-v5.5-edit", "seedream-v5.5-panorama"])("offers %s up to 3K (inner#2496)", (model) => {
+    expect(catalog().models.find((m) => m.name === model)?.params.resolution?.values).toEqual(["1k", "1.5k", "2k", "3k"]);
   });
 });
 

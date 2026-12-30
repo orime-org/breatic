@@ -66,6 +66,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real texts a charge is written with.
+  ...(await import("@domain/credit/charge-activity.js")),
   // The real grading, so a failed run is logged and stored as it is.
   ...(await import("@domain/provider/grade-failure.js")),
   // The real job name the worker routes run steps by.
@@ -94,7 +96,7 @@ vi.mock("@breatic/domain", async () => ({
   creditHoldService: { extendHold: h.extendHold, releaseHold: h.releaseHold },
   creditsForUsd: (await import("@domain/credit/usage-cost.js")).creditsForUsd,
   toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
-  provider: () => ({ cost: { lookup: h.lookup } }),
+  provider: () => ({ cost: { lookup: h.lookup }, followedRun: () => undefined }),
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: {
     recordGenerationFailure: vi.fn(),
@@ -189,6 +191,7 @@ describe("a generation that finishes before its upstream billed it", () => {
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.125, source: "reported" }, { state: "pending", lookup: LOOKUP }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
   });
 
@@ -210,6 +213,7 @@ describe("a generation that finishes before its upstream billed it", () => {
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.00004, source: "reported" }, { state: "pending", lookup: LOOKUP }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
 
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);

@@ -73,21 +73,39 @@ export function uprightObjectUrl(storageKey: string): string {
 }
 
 /**
- * The vips arguments that turn a picture upright and drop its orientation tag.
+ * The vips arguments that turn a picture upright and drop its orientation tag,
+ * or roll it half its width so its left and right edges meet in the middle
+ * (inner#1696).
  *
  * `autorot` applies all eight EXIF orientations, mirrored ones included, and
  * removes the tag. The colour profile is kept: a Display P3 picture without it
- * is shown as sRGB. The source comes on stdin and the result goes to stdout.
+ * is shown as sRGB. `wrap` moves by half the width and, unless told not to,
+ * half the height. The source comes on stdin and the result goes to stdout.
  * @param order - What is being turned.
  * @param order.contentType - What the stored bytes read as.
  * @param order.lossless - Whether a WebP's image data is lossless.
  * @param order.quality - JPEG and lossy WebP quality.
+ * @param roll - Whether to roll it instead.
  * @returns The argument list, without the program name; null for a type this
  *   cannot write back.
  */
-export function uprightArgs(order: Pick<UprightOrder, "contentType" | "lossless" | "quality">): string[] | null {
+export function uprightArgs(order: Pick<UprightOrder, "contentType" | "lossless" | "quality">, roll = false): string[] | null {
   const output = outputFor(order);
-  return output === null ? null : ["autorot", "stdin", output];
+  if (output === null) return null;
+  return roll ? ["wrap", "stdin", output, "--y", "0"] : ["autorot", "stdin", output];
+}
+
+/**
+ * The vips arguments that read a picture as 8-bit sRGB pixels: stdin to a PPM
+ * on stdout.
+ * @param size - The size to bring it to, its own when left out.
+ * @param size.width - That width.
+ * @param size.height - That height.
+ * @returns The argument list, without the program name.
+ */
+export function ppmArgs(size?: { width: number; height: number }): string[] {
+  const [width, height, fit] = size === undefined ? ["16383", "16383", "down"] : [String(size.width), String(size.height), "force"];
+  return ["thumbnail_source", "[descriptor=0]", ".ppm", width, "--height", height, "--size", fit, "--output-profile", "srgb"];
 }
 
 /**

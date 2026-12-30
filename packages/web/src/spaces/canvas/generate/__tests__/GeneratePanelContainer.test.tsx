@@ -1700,6 +1700,30 @@ describe('GeneratePanelContainer — picking a template (inner#977)', () => {
   });
 });
 
+describe('GeneratePanelContainer — what the empty prompt box asks for', () => {
+  beforeEach(() => {
+    _resetForTests();
+    canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
+  });
+
+  it.each([
+    ['a picture, for an ordinary mode', 't2i', T2I_MODEL, en.canvas.generatePanel.promptPlaceholder],
+    ['the scene or a picture of it, for a VR image model that takes one', 'panorama', I2I_MODEL, en.canvas.generatePanel.panoramaPromptPlaceholder],
+    ['the scene alone, for a VR image model that takes words only', 'panorama', T2I_MODEL, en.canvas.generatePanel.panoramaTextPromptPlaceholder],
+  ])('asks for %s (inner#1696)', async (_name, mode, model, words) => {
+    const listSpy = vi.spyOn(modelsApi, 'list').mockResolvedValue(imageCatalog([{ ...model, mode }]));
+    seedImageNode({ mode, model: model.name });
+    mountContainer({ nodes: [{ id: 'target', type: 'image', data: { handling: false, mode, model: model.name } }] });
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
+    });
+    const box = await screen.findByTestId('generate-prompt-editor');
+    expect(box.querySelector('[data-placeholder]')).toHaveAttribute('data-placeholder', words);
+    expect(words).toBeTruthy();
+    listSpy.mockRestore();
+  });
+});
+
 describe('GeneratePanelContainer — a run no upstream here takes (#1521)', () => {
   beforeEach(() => {
     _resetForTests();

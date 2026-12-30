@@ -104,8 +104,8 @@ export async function openUnderstandOperation(
 /**
  * Reserve a batch's single model request or return its durable state.
  * @param operationId - Stable long-media operation identity.
- * @param batchKey - Ordered batch key within the operation.
- * @param inputDigest - Digest of the question, model and ordered segment inputs.
+ * @param batchKey - The step's key within the operation: an ordered batch, or the merge of the batches' answers.
+ * @param inputDigest - Digest of what the step asks: the question and model, and a batch's ordered segments.
  * @param leaseToken - Current operation lease token, or null for read-only recovery.
  * @param leaseEpoch - Current operation lease epoch.
  * @returns A send permit, persisted answer, unknown outcome or active-owner result.
@@ -240,8 +240,8 @@ export async function beginUnderstandBatchAttempt(
 /**
  * Persist model-send authority immediately before issuing the provider request.
  * @param operationId - Stable long-media operation identity.
- * @param batchKey - Ordered batch key within the operation.
- * @param inputDigest - Digest of the question, model and ordered segment inputs.
+ * @param batchKey - The step's key within the operation: an ordered batch, or the merge of the batches' answers.
+ * @param inputDigest - Digest of what the step asks: the question and model, and a batch's ordered segments.
  * @param attemptId - The prepared attempt receiving send authority.
  * @param leaseToken - Current operation lease token.
  * @param leaseEpoch - Current operation lease epoch.
@@ -292,8 +292,8 @@ export async function markUnderstandBatchAttemptSending(
 /**
  * Atomically accept a full model answer and its batch checkpoint.
  * @param operationId - Stable long-media operation identity.
- * @param batchKey - Ordered batch key within the operation.
- * @param inputDigest - Digest of the question, model and ordered segment inputs.
+ * @param batchKey - The step's key within the operation: an ordered batch, or the merge of the batches' answers.
+ * @param inputDigest - Digest of what the step asks: the question and model, and a batch's ordered segments.
  * @param attemptId - The attempt that held the send authority.
  * @param leaseToken - Current operation lease token.
  * @param leaseEpoch - Current operation lease epoch.
@@ -354,8 +354,8 @@ export async function saveUnderstandBatchAttemptResult(
 /**
  * Mark an attempt's external outcome unknown while its lease still owns the operation.
  * @param operationId - Stable long-media operation identity.
- * @param batchKey - Ordered batch key within the operation.
- * @param inputDigest - Digest of the question, model and ordered segment inputs.
+ * @param batchKey - The step's key within the operation: an ordered batch, or the merge of the batches' answers.
+ * @param inputDigest - Digest of what the step asks: the question and model, and a batch's ordered segments.
  * @param attemptId - The attempt whose response could not be durably accepted.
  * @param leaseToken - Current operation lease token.
  * @param leaseEpoch - Current operation lease epoch.

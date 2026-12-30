@@ -6,8 +6,8 @@
     {
       "params": {
         "mode": "description",
-        "instrumental": false,
-        "version": "v6"
+        "version": "v6",
+        "instrumental": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -15,8 +15,8 @@
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
           "mode": "description",
-          "instrumental": false,
-          "version": "v6"
+          "version": "v6",
+          "instrumental": false
         }
       }
     }

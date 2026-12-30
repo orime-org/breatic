@@ -6,7 +6,7 @@
  *
  * A "completed transfer grant" is built the way the spec's fixture says:
  * `issueGrant` with `assetSource: 'transfer'`, then `claimFinalize`, then
- * `completeTransferGrant`. Storage is never reached: the suite's R2 endpoint
+ * `completeUnfiledGrant`. Storage is never reached: the suite's R2 endpoint
  * is `https://r2.test.invalid`, so the adapter's `read` is replaced by a stub
  * each test programs.
  */
@@ -149,7 +149,7 @@ export async function transferGrant(
     await uploadGrantRepo.voidGrant(key, "unsupported_type");
     return key;
   }
-  await uploadGrantRepo.completeTransferGrant(key);
+  await uploadGrantRepo.completeUnfiledGrant(key);
   return key;
 }
 

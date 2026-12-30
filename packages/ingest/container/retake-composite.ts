@@ -10,6 +10,7 @@
 import type { MiniToolPlanRetakeComposite } from "@shared/upload/mini-tool-plan-types.js";
 import { runPlanCommand } from "@ingest/container/plan-command.js";
 import { decodedPicture } from "@ingest/container/playback-command.js";
+import { RGB_8_BIT } from "@ingest/shown-picture.js";
 import {
   BT709_TAGS, HEAD, decodeGridWindow, local, picture, placement, probeModelResultDecode, readResultFrames, RecipeFailure, sourceFacts, videoOutput, type Run,
 } from "@ingest/container/presentation-recipes.js";
@@ -140,7 +141,7 @@ export async function retakeComposite(recipe: MiniToolPlanRetakeComposite, reque
      * @throws {Error} When FFmpeg fails.
      */
     const small = (path: string, filter: { before: string; options: string }): Promise<Buffer> => runPlanCommand("ffmpeg", [...HEAD, "-i", path, "-map", "0:v:0", "-fps_mode", "passthrough",
-      "-vf", `${filter.before}scale=${size.width}:${size.height}:flags=area+accurate_rnd+full_chroma_int${filter.options},format=rgb24`, "-f", "rawvideo", "pipe:1"], run);
+      "-vf", `${filter.before}scale=${size.width}:${size.height}:flags=area+accurate_rnd+full_chroma_int${filter.options},${RGB_8_BIT},format=rgb24`, "-f", "rawvideo", "pipe:1"], run);
     const ends = await small(result, { before: `select=eq(n\\,0)+eq(n\\,${steps}),`, options: `:${decode}` });
     if (ends.length !== 2 * bytes) throw new RecipeFailure("model_output_mismatch");
     const headFit = fitColour(ends.subarray(0, bytes), await small(local(request.inputs, head.inputId), { before: "", options: "" }));

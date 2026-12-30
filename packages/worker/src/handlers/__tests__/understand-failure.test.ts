@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LongMediaBatchFailureError, LongMediaProcessingFailed, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
+import { LongMediaBatchFailureError, LongMediaBatchIncompleteError, LongMediaProcessingFailed, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
 
 import { readTaskFailure } from "@breatic/shared";
 
@@ -19,7 +19,7 @@ import {
   AnsweredNothing,
   CutShort,
   StoppedPartWay,
-  TranscriptionBlocked,
+  ReadingBlocked,
   understandFailureCode,
   settlesNow,
 } from "@worker/handlers/understand-failure.js";
@@ -72,7 +72,7 @@ describe("inner#2457: what a long-media job that could not process the file is s
   ] as const)("reads %s as %s and settles it at once, with no queue retry", (reason, code) => {
     const failure = new LongMediaProcessingFailed(reason);
     expect(understandFailureCode(failure)).toBe(code);
-    expect(settlesNow(failure, false)).toBe(true);
+    expect(settlesNow(failure)).toBe(true);
   });
 });
 
@@ -202,32 +202,32 @@ describe("which failures settle without a queue retry", () => {
   // A read or a model call relies only on the transport's own sends, and a repeat re-reads the media and, for the
   // service ones, pays for the call again; a failure that still came back settles now, and the user starts it again.
   it.each(UNAVAILABLE_KINDS)("settles an address that yielded nothing (%s) now", (kind) => {
-    expect(settlesNow(new MediaUnavailable(kind, {}), true)).toBe(true);
+    expect(settlesNow(new MediaUnavailable(kind, {}))).toBe(true);
   });
 
   it.each(REFUSAL_KINDS)("settles a service's refusal (%s) now", (kind) => {
-    expect(settlesNow(new UnderstandRefused(503, "no", kind), true)).toBe(true);
+    expect(settlesNow(new UnderstandRefused(503, "no", kind))).toBe(true);
   });
 
   it("settles a model call that ended without an answer now", () => {
-    expect(settlesNow(new UnderstandInterrupted("gemini", [], new Error("no answer")), true)).toBe(true);
+    expect(settlesNow(new UnderstandInterrupted("gemini", [], new Error("no answer")))).toBe(true);
   });
 
   // A rerun after a batch was marked unknown cannot repeat that batch's request.
   it("settles a failed long-media batch now", () => {
     const failed = new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, new UnderstandRefused(503, "later", "transient"));
-    expect(settlesNow(failed, true)).toBe(true);
+    expect(settlesNow(failed)).toBe(true);
   });
 
   // provider answered the run failed; asking again reads the same answer.
   it("settles a run provider answered failed", () => {
-    expect(settlesNow(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"), true)).toBe(true);
+    expect(settlesNow(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"))).toBe(true);
   });
 
   // Whatever broke on our side is not a judgement about this media.
   it("leaves anything it does not recognise open", () => {
-    expect(settlesNow(new Error("boom"), true)).toBe(false);
-    expect(settlesNow(new AnsweredNothing(), true)).toBe(false);
+    expect(settlesNow(new Error("boom"))).toBe(false);
+    expect(settlesNow(new AnsweredNothing())).toBe(false);
   });
 });
 
@@ -236,16 +236,16 @@ describe("what a transcription that put nothing on the node is stored as", () =>
   it.each([
     [new CutShort(), "cut_short"],
     [new StoppedPartWay("error"), "internal"],
-    [new TranscriptionBlocked("content_filter"), "declined"],
+    [new ReadingBlocked("content_filter"), "declined"],
   ])("stores %o as %s", (err, code) => {
     expect(understandFailureCode(err)).toBe(code);
   });
 
   // Preserve the existing retry policy for explicit service failures.
   it("tries a block and a broken answer again, and stands by length", () => {
-    expect(settlesNow(new TranscriptionBlocked("content_filter"), true)).toBe(false);
-    expect(settlesNow(new StoppedPartWay("error"), true)).toBe(false);
-    expect(settlesNow(new CutShort(), true)).toBe(true);
+    expect(settlesNow(new ReadingBlocked("content_filter"))).toBe(false);
+    expect(settlesNow(new StoppedPartWay("error"))).toBe(false);
+    expect(settlesNow(new CutShort())).toBe(true);
   });
 
   it("writes down that the truncated result was a transcription", () => {
@@ -277,5 +277,34 @@ describe("what a transcription that put nothing on the node is stored as", () =>
   it("names no reading for an understanding", () => {
     const stored = storedFailure("understand", new AnsweredNothing(), { sourceUrl: "https://assets.invalid/a.png" });
     expect(readTaskFailure(stored)).toEqual({ reason: "no_result" });
+  });
+});
+
+// inner#2234: a batch of a long file fails for the same reasons a whole one does, and the user is told the same.
+describe("what a failed long-media batch is stored as", () => {
+  /**
+   * A reading one of whose batches failed.
+   * @param cause - What the batch threw.
+   * @returns The failure the reading throws.
+   */
+  const batchFailed = (cause: unknown): LongMediaBatchFailureError =>
+    new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, cause);
+
+  it.each([
+    [new LongMediaBatchIncompleteError("length"), "cut_short"],
+    [new LongMediaBatchIncompleteError("content-filter"), "declined"],
+    [new LongMediaBatchIncompleteError("error"), "internal"],
+    [new UnderstandRefused(200, "no", "content-filter"), "declined"],
+    [new UnderstandRefused(503, "later", "transient"), "internal"],
+    // The parts are ours: a part that could not be fetched says nothing about the address the user gave.
+    [new MediaUnavailable("unreachable", {}), "internal"],
+    [new Error("boom"), "internal"],
+  ])("stores a batch failed by %o as %s", (cause, code) => {
+    expect(understandFailureCode(batchFailed(cause))).toBe(code);
+  });
+
+  it("names no reading for an understanding that was cut short", () => {
+    expect(readTaskFailure(storedFailure("understand", new CutShort(), { sourceUrl: "https://assets.invalid/a.mp4" })))
+      .toEqual({ reason: "cut_short" });
   });
 });

@@ -19,6 +19,7 @@
 
 import {
   completionWaiterSchema,
+  halfWidthRollSchema,
   modelStepOutputSchema,
   verifyUploadTicket,
   workflowInstanceId,
@@ -111,6 +112,7 @@ interface FetchStartBody {
   waiter?: unknown;
   retentionMs?: unknown;
   stepOutput?: unknown;
+  rollHalfWidth?: unknown;
 }
 
 /**
@@ -119,7 +121,7 @@ interface FetchStartBody {
  * @param env - The bindings.
  * @param tasks - The background tasks.
  * @param limitsOf - Reads the upright limits the body names.
- * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
+ * @returns 202 `{instanceId}` ({@link started}), 400 for a bad body, 401, or 429/503 when the
  *   platform refused the create.
  */
 export async function startFetchInstance(
@@ -147,6 +149,9 @@ export async function startFetchInstance(
   const stepOutput = body.stepOutput === undefined ? undefined : modelStepOutputSchema.safeParse(body.stepOutput);
   if (stepOutput !== undefined && !stepOutput.success) return new Response("Bad stepOutput", { status: 400 });
 
+  const rollHalfWidth = body.rollHalfWidth === undefined ? undefined : halfWidthRollSchema.safeParse(body.rollHalfWidth);
+  if (rollHalfWidth !== undefined && !rollHalfWidth.success) return new Response("Bad rollHalfWidth", { status: 400 });
+
   const storageKey = verified.payload.storageKey;
   const instanceId = await workflowInstanceId("ft", storageKey);
   const params = {
@@ -158,6 +163,7 @@ export async function startFetchInstance(
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(waiter?.success === true && { waiter: waiter.data }),
     ...(stepOutput?.success === true && { stepOutput: stepOutput.data }),
+    ...(rollHalfWidth?.success === true && { rollHalfWidth: rollHalfWidth.data }),
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
   };
   try {
@@ -165,7 +171,19 @@ export async function startFetchInstance(
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
   }
-  return Response.json({ instanceId }, { status: 202 });
+  return started(instanceId, rollHalfWidth !== undefined);
+}
+
+/**
+ * The answer to a request whose instance exists. One that asked for its picture
+ * rolled is told it will be: our service takes an answer without that as a
+ * Worker that cannot (inner#1696).
+ * @param instanceId - The instance.
+ * @param rollHalfWidth - Whether the picture will be rolled half its width.
+ * @returns 202 with the instance's id.
+ */
+export function started(instanceId: string, rollHalfWidth: boolean): Response {
+  return Response.json({ instanceId, ...(rollHalfWidth && { rollHalfWidth }) }, { status: 202 });
 }
 
 /**

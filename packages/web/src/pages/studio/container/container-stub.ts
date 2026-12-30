@@ -1,31 +1,15 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-//
-// Empty container-view skeleton — the studio container's per-tab data lands
-// with each tab's own slice. Until those backends exist, the tabs render EMPTY
-// (an honest empty state), NEVER faked data.
-//
-// What's already real (no skeleton needed):
-//   - studio detail  → `GET /studio/:slug`            (slice 1, overrides `.studio` below)
-//   - projects tab   → `GET /studio/:slug/projects`   (slice 2, replaces `.projects`)
-//
-// Still empty until their slices wire real APIs:
-//   - members → slice 3   ·   wallet/credits → slice 4
-//
-// (Historic: this module previously hand-faked one studio's view for the
-// frontend-on-stub phase; the fake fixtures were removed 2026-06-08 once the
-// real create/list flows landed, so the UI never shows invented data.)
-//
+// The container view the page starts from: empty, never invented data. The page
+// puts the real studio over it and hands each tab what its own API returned.
 
 import type { StudioContainerView } from '@web/pages/studio/container/container-types';
 
 /**
- * The empty container view used before each tab's backend lands. `studio` is a
- * placeholder (StudioContainerPage overrides it with the real `GET /studio/:slug`);
- * `projects` is unused (the real projects API supplies them); `members` /
- * `wallet` stay empty until slices 3 / 4 wire their real APIs —
- * each tab then shows its empty state rather than fabricated rows.
+ * The empty container view. `studio` is a placeholder (StudioContainerPage
+ * overrides it with the real `GET /studio/:slug`); `projects` and `members`
+ * are unused, since the page reads both from their own APIs.
  * @returns an empty studio container view.
  */
 export function getEmptyContainerView(): StudioContainerView {

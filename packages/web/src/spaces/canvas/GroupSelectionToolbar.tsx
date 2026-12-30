@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { ChevronDown, Columns3, Download, FileInput, LayoutGrid, Rows3 } from 'lucide-react';
+import { ChevronDown, Columns3, Download, FileInput, LayoutGrid, Rows3, Workflow } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
@@ -46,6 +46,7 @@ const ARRANGE_ROWS: ReadonlyArray<{ layout: ArrangeLayout; key: string; Icon: ty
   { layout: 'grid', key: 'canvas.toolbar.arrangeGrid', Icon: LayoutGrid },
   { layout: 'row', key: 'canvas.toolbar.arrangeRow', Icon: Columns3 },
   { layout: 'column', key: 'canvas.toolbar.arrangeColumn', Icon: Rows3 },
+  { layout: 'flow', key: 'canvas.toolbar.arrangeFlow', Icon: Workflow },
 ];
 
 interface GroupSelectionToolbarProps {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { cardAction, getLocale } from '@breatic/shared';
+import { cardAction, formatPrice, getLocale } from '@breatic/shared';
 import type {
   BillingPeriod,
   CardAction,
@@ -17,7 +17,7 @@ import type {
 } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
-import { daysLeft, formatPrice, yearSavingPercent } from '@web/features/membership/format';
+import { daysLeft, yearSavingPercent } from '@web/features/membership/format';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
 import { formatBytes } from '@web/lib/format-bytes';
 import { useTranslation } from '@web/i18n/use-translation';

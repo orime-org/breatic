@@ -166,16 +166,30 @@ export async function presented(c: Canvas, file: string): Promise<void> {
 }
 
 /**
- * Seek a video node through its own seek bar, as a user drags the playhead.
+ * Point at a video until its control bar stands still on it. Under an open adjust the bar slides in only for the pointer,
+ * which the canvas can zoom out from under as the panel opens, and a click made during the slide lands beside the bar.
+ * @param node - The video's node.
+ */
+export async function showControls(node: Locator): Promise<void> {
+  const controls = node.getByTestId('controls');
+  await expect(async () => {
+    await node.hover();
+    await expect(controls).toBeVisible({ timeout: 1_000 });
+    await controls.evaluate(async (el) => { await Promise.all(el.getAnimations().map((slide) => slide.finished)); });
+  }).toPass({ timeout: 30_000 });
+}
+
+/**
+ * Seek a video node through its own seek bar, as a user drags the playhead. The bar moves once the frame there is on
+ * screen, and storage takes seconds to serve the middle of a file it has just been given.
  * @param c - The canvas.
  * @param file - The source.
  * @param fraction - Where along the bar.
- * @returns The time the player shows afterwards.
+ * @returns Where the bar stands afterwards, from 0 to 1.
  */
 export async function seek(c: Canvas, file: string, fraction: number): Promise<number> {
   const node = nodeOf(c, file);
-  const media = node.getByTestId('media-element');
-  await node.hover();
+  await showControls(node);
   const bar = node.getByTestId('seek');
   const box = await bar.boundingBox();
   if (box === null) throw new Error('the seek bar has no box');
@@ -183,10 +197,10 @@ export async function seek(c: Canvas, file: string, fraction: number): Promise<n
   let at = 0;
   await expect
     .poll(async () => {
-      at = await media.evaluate((el: HTMLMediaElement) => el.currentTime);
+      at = Number(await bar.getByRole('slider').getAttribute('aria-valuenow')) / 100;
       return at;
-    })
-    .toBeGreaterThan(0);
+    }, { timeout: 60_000 })
+    .toBeCloseTo(fraction, 1);
   return at;
 }
 

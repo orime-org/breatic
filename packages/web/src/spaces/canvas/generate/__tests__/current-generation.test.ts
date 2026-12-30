@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { RELAXED_MODERATION, type ModelCatalog, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 
 /**
@@ -188,5 +189,56 @@ describe('what a node would run right now', () => {
     );
     expect(now?.params.duration).toBe(5);
     expect(Object.hasOwn(now?.params ?? {}, RELAXED_MODERATION)).toBe(false);
+  });
+
+  it('says beside what the user chose the values the model forces over it, which is what runs (inner#2496)', () => {
+    const forcing: ModelEntry = {
+      ...video('forcing', ['t2v'], {
+        resolution: { description: '', default: '720p', values: ['480p', '720p', '4k'], fill: 'panel' },
+        prime: { description: '', default: false, values: [true, false], fill: 'panel' },
+        dynamic_range: { description: '', default: 'sdr', values: ['sdr', 'hdr'], fill: 'panel' },
+      }),
+      forces: [
+        { id: 'hdr_4k', when: { equals: { dynamic_range: 'hdr' } }, set: { resolution: '4k' }, lock: true },
+        { id: 'prime_4k', when: { equals: { resolution: '4k' } }, set: { prime: true }, lock: true },
+      ],
+    };
+    const now = (chosen: Record<string, unknown>): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'forcing', paramsByModel: { forcing: chosen } },
+      { ...catalog, video: [forcing] },
+      noVoice,
+    );
+    const hdr = now({ dynamic_range: 'hdr', resolution: '480p' });
+    expect(hdr?.params).toMatchObject({ dynamic_range: 'hdr', resolution: '480p', prime: false });
+    expect(hdr?.forced).toEqual({ resolution: '4k', prime: true });
+    expect(now({ resolution: '4k', prime: true })).not.toHaveProperty('forced');
+    expect(now({})).not.toHaveProperty('forced');
+  });
+
+  // The panel turns a draft off where the run does not go to our gateway, before it applies the forced values.
+  it('says a draft runs as a finished clip where the payer\'s own key runs the model (inner#2496)', () => {
+    const drafting: ModelEntry = {
+      ...video('drafting', ['t2v'], {
+        resolution: { description: '', default: '720p', values: ['480p', '720p', '1080p'], fill: 'panel' },
+        draft: { description: '', default: false, values: [true, false], fill: 'panel' },
+      }),
+      availability: { upstreams: [], exclusive: 'orime' },
+      forces: [{ id: 'draft_480p', when: { flag_on: 'draft' }, set: { resolution: '480p' }, lock: true }],
+    };
+    const plan = (models: Record<string, unknown>): KeyPlan => ({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models, upstreamNames: {} }) as unknown as KeyPlan;
+    const now = (keyPlan: KeyPlan | undefined): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'drafting', paramsByModel: { drafting: { resolution: '1080p', draft: true } } },
+      { ...catalog, video: [drafting] },
+      noVoice,
+      keyPlan,
+    );
+    expect(now(plan({}))?.forced).toEqual({ resolution: '480p' });
+    const own = now(plan({ drafting: { upstream: 'wavespeed' } }));
+    expect(own?.forced).toEqual({ draft: false });
+    expect(own?.params).toMatchObject({ resolution: '1080p', draft: true });
+    // A plan not read yet: as the panel reads it, off until the run is known to go to our gateway.
+    expect(now(undefined)?.forced).toEqual({ draft: false });
   });
 });

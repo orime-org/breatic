@@ -95,7 +95,7 @@ interface OpenState {
 
 /** What a root put away with the right to edit also takes. */
 interface KeepsOpen {
-  /** Stays open without the right to edit: it is there to annotate. */
+  /** Stays open without the right to edit: it is there to annotate, or only to look (the full-screen layer). */
   keepWithoutEditRight?: boolean;
 }
 

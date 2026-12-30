@@ -82,6 +82,10 @@ function prepareMedia(): string {
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', '-vf', 'scale=853:481', '-pix_fmt', 'yuv420p', ...webm, join(dir, 'driving3odd.webm'));
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', '-vf', 'format=yuva420p,geq=lum=\'lum(X,Y)\':cb=\'cb(X,Y)\':cr=\'cr(X,Y)\':a=\'if(lt(X,16),0,255)\'',
     '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', ...webm, join(dir, 'driving3alpha.webm'));
+  // Transitions: a video whose right half is transparent black, and a plain green one.
+  ffmpeg('-f', 'lavfi', '-i', 'color=c=0xD81A1A:s=640x360:r=25:d=3,format=rgba', '-vf', 'geq=r=\'if(lt(X,320),216,0)\':g=\'if(lt(X,320),26,0)\':b=\'if(lt(X,320),26,0)\':a=\'if(lt(X,320),255,0)\',scale=out_color_matrix=bt709:out_range=tv',
+    '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', '-colorspace', 'bt709', '-an', ...webm, join(dir, 'half3.webm'));
+  ffmpeg('-f', 'lavfi', '-i', 'color=c=0x28C828:s=640x360:r=25:d=3', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-an', ...mp4, join(dir, 'green3.mp4'));
   ffmpeg('-i', join(FIXTURES, 'speech.mp3'), '-t', '2', ...mark, join(dir, 'speech2.mp3'));
   // Segment retake: 480p, so the model runs at its lowest resolution.
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '8', '-vf', 'scale=854:480', ...mp4, join(dir, 'driving8.mp4'));
@@ -707,6 +711,44 @@ test('transitions: a long name stays inside the panel and the Dialog, whose prev
       expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
     }
     await expect(c.page.getByTestId('video-timeline-clip-summary').nth(1)).toContainText('A very long node name');
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// A transparent pixel holds black nobody sees, and a fade must not mix it into the other clip (inner#1615).
+test('transitions: a crossfade out of a transparent video keeps the next one\'s colour, previewed and exported @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-alpha-colour');
+  try {
+    await upload(c, 'half3.webm', 'green3.mp4');
+    await presented(c, 'half3.webm');
+    await presented(c, 'green3.mp4');
+    await openTool(c, 'half3.webm', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'green3.mp4');
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('1');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    // Two 3 s clips overlapping by 1 s: the composite is drawn from 2 s to 3 s. The right half of the first is transparent.
+    const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect.poll(async () => Number((await readout.textContent())!.split(' / ')[0]), { timeout: 15_000, intervals: [30] }).toBeGreaterThan(2.3);
+    await dialog.getByRole('button', { name: 'Pause' }).click();
+    const previewed = await dialog.getByTestId('video-timeline-gl').evaluate((gl: HTMLCanvasElement) => {
+      const probe = document.createElement('canvas');
+      probe.width = gl.width; probe.height = gl.height;
+      const context = probe.getContext('2d')!;
+      context.drawImage(gl, 0, 0);
+      return Array.from(context.getImageData(Math.floor(gl.width * 0.75), Math.floor(gl.height / 2), 1, 1).data);
+    });
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    const [joined] = await stored(c, made);
+    const exported = [...execFileSync('ffmpeg', ['-v', 'error', '-c:v', 'libvpx-vp9', '-i', joined.content, '-vf', 'select=eq(n\\,62),scale=in_color_matrix=bt709:in_range=tv,format=rgba,crop=2:2:480:180', '-frames:v', '1', '-f', 'rawvideo', '-'])].slice(0, 4);
+    for (const [where, [red, green, blue, alpha]] of Object.entries({ previewed, exported })) {
+      const seen = `${where} ${[red, green, blue, alpha].join()}`;
+      expect(alpha, seen).toBeGreaterThan(40);
+      expect(alpha, seen).toBeLessThan(250);
+      expect(Math.max(Math.abs(red! - 40), Math.abs(green! - 200), Math.abs(blue! - 40)), seen).toBeLessThanOrEqual(16);
+    }
   } finally {
     await deleteSpace(page, c.spaceId);
   }

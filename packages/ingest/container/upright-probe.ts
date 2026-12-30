@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One run that turns a picture upright (inner#1367 §4.4).
+ * One run that turns a picture upright (inner#1367 §4.4), or rolls it half its
+ * width (inner#1696).
  *
  * The turned picture is probed and previewed where it lies in the container,
  * and written back last with the pixel size measured on it. So by the time
@@ -23,6 +24,7 @@ import { previewSource } from "@ingest/preview-step.js";
 import {
   UPRIGHT_HEIGHT_HEADER,
   UPRIGHT_WIDTH_HEADER,
+  ppmArgs,
   uprightArgs,
   type UprightOrder,
   type UprightOutcome,
@@ -30,6 +32,7 @@ import {
 } from "@ingest/upright-run.js";
 import { writeParts } from "@ingest/container/mini-tool-run.js";
 import { probePictureHeader } from "@ingest/container/picture-header.js";
+import { joinRepaired, readPpm, writePpm, type Rgb } from "@ingest/container/seam-join.js";
 import { Readable } from "node:stream";
 import type { ToolRun } from "./run-tool.js";
 
@@ -53,13 +56,42 @@ export interface UprightRan {
 }
 
 /**
+ * Read a repaired picture and the one it was repaired from, and lay the first
+ * into the second, at the second's size.
+ * @param repairedUrl - Where the repaired picture is read.
+ * @param keptUrl - Where the one it was repaired from is.
+ * @param maxBytes - The most either may weigh as pixels.
+ * @param signal - The run's deadline.
+ * @param deps - The tools.
+ * @returns The joined picture as a PPM, or null when either could not be read.
+ */
+async function joinedInput(repairedUrl: string, keptUrl: string, maxBytes: number, signal: AbortSignal, deps: UprightDeps): Promise<Buffer | null> {
+  /**
+   * Read one picture's pixels.
+   * @param url - Where it is.
+   * @param size - The size to read it at, its own when left out.
+   * @returns The pixels, or null when they could not be read.
+   */
+  const pixels = async (url: string, size?: Rgb): Promise<Rgb | null> => {
+    const input = await deps.openObject(url, signal);
+    const read = input === null ? null : await deps.runTool("vips", ppmArgs(size), { maxBytes, signal, input });
+    return read === null ? null : readPpm(read);
+  };
+  const kept = await pixels(keptUrl);
+  const repaired = kept === null ? null : await pixels(repairedUrl, kept);
+  return kept === null || repaired === null ? null : writePpm(joinRepaired(kept, repaired));
+}
+
+/**
  * Turn the picture upright, probe and preview the turned picture, and write it
  * back with its pixel size.
  * @param objectUrl - Where the stored picture is read.
  * @param order - How to encode it and where to write it.
- * @param asked - Whether a preview is wanted, and when the run's time is up.
+ * @param asked - Whether a preview is wanted, when the run's time is up, and whether to roll it.
  * @param asked.wantPreview - Whether the caller asked for a preview.
  * @param asked.deadlineAt - When the task runs out, in epoch ms.
+ * @param asked.roll - Roll it half its width instead of turning it; `repairOf` reads the rolled picture it repaired,
+ *   which it is laid into first.
  * @param signal - The run's deadline, every tool held to it.
  * @param deps - The tools, the file and the write.
  * @returns The report on the turned picture, its preview, and how it ended.
@@ -67,7 +99,7 @@ export interface UprightRan {
 export async function runUpright(
   objectUrl: string,
   order: UprightOrder,
-  asked: { wantPreview: boolean; deadlineAt: number },
+  asked: { wantPreview: boolean; deadlineAt: number; roll?: true | { repairOf: string } },
   signal: AbortSignal,
   deps: UprightDeps,
 ): Promise<UprightRan> {
@@ -76,9 +108,11 @@ export async function runUpright(
     preview: null,
     outcome: { state: "failed", step: "turn" },
   };
-  const args = uprightArgs(order);
+  const args = uprightArgs(order, asked.roll !== undefined);
   if (args === null) return failedTurn;
-  const input = await deps.openObject(objectUrl, signal);
+  const input = typeof asked.roll === "object"
+    ? await joinedInput(objectUrl, asked.roll.repairOf, order.maxBytes, signal, deps)
+    : await deps.openObject(objectUrl, signal);
   if (input === null) return failedTurn;
   const turned = await deps.runTool("vips", args, { maxBytes: order.maxBytes, signal, input });
   if (turned === null) return failedTurn;

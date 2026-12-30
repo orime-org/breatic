@@ -28,8 +28,6 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["video", "minimax-h3-reference-to-video", "images", "<Picture {n}>"],
   ["video", "minimax-h3-reference-to-video", "videos", "<Video {n}>"],
   ["video", "minimax-h3-reference-to-video", "audios", "<Audio {n}>"],
-  ["video", "gemini-omni-1.1-flash-reference-to-video", "images", "the reference image {n}"],
-  ["video", "gemini-omni-1.1-flash-reference-to-video", "videos", "the reference video {n}"],
   ["video", "wan-3.0-reference-to-video", "images", "Image {n}"],
   ["video", "wan-3.0-reference-to-video", "videos", "Video {n}"],
   ["video", "wan-3.0-reference-to-video", "audios", "Audio {n}"],
@@ -52,6 +50,9 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["video", "magi-2-reference-to-video", "images", "Image {n}"],
   ["video", "magi-2-reference-to-video", "videos", "Video {n}"],
   ["video", "magi-2-reference-to-video", "audios", "Audio {n}"],
+  ["video", "magi-2.5-reference-to-video", "images", "Image {n}"],
+  ["video", "magi-2.5-reference-to-video", "videos", "Video {n}"],
+  ["video", "magi-2.5-reference-to-video", "audios", "Audio {n}"],
   ["video", "seedance-2.0-fast-text-to-video", "images", "@image{n}"],
   ["video", "seedance-2.0-fast-text-to-video", "videos", "@video{n}"],
   ["video", "seedance-2.0-fast-text-to-video", "audios", "@audio{n}"],
@@ -67,6 +68,7 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["image", "nano-banana-3-edit", "images", "image {n}"],
   ["image", "nano-banana-pro-edit-ultra", "images", "image {n}"],
   ["image", "seedream-v5.5-edit", "images", "image {n}"],
+  ["image", "seedream-v5.5-panorama", "images", "image {n}"],
 ];
 
 describe("pool mentions in the real catalog", () => {

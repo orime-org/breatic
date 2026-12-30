@@ -11,14 +11,15 @@
     ],
     "prompt": [
       {
-        "type": "string"
+        "type": "string",
+        "maxLength": 12000
       }
     ],
     "upscale_factor": [
       {
         "type": "number",
         "minimum": 1.5,
-        "maximum": 3,
+        "maximum": 5,
         "default": 2
       }
     ],

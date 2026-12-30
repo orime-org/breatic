@@ -77,9 +77,11 @@ import type { UsageRecorder, UsageRow } from "@breatic/domain";
 
 import { runUnderstand } from "@worker/handlers/dispatch.js";
 import {
+  AnsweredNothing,
   CutShort,
+  settlesNow,
   StoppedPartWay,
-  TranscriptionBlocked,
+  ReadingBlocked,
 } from "@worker/handlers/understand-failure.js";
 
 const PARAMS = {
@@ -133,6 +135,42 @@ function billedThen(costUsd: number | undefined, then: () => unknown): void {
 
 /** When the reading's task runs out. */
 const DEADLINE_AT = Date.now() + 3_600_000;
+
+/** The running queue job a long-media round's completion message wakes. */
+const WAITER = { queue: "tasks", jobId: "task-1" };
+
+/** The run an oversized recording is read in. */
+const LONG_RUN = { taskId: "task-1", projectId: "project-1", actorUserId: "user-1", waiter: WAITER };
+
+/** Make the source an oversized recording already split into two parts. */
+function longAudioIsSplit(): void {
+  vi.mocked(assetService.resolveOwnerStudioId).mockResolvedValue("studio-1");
+  vi.mocked(assetRepo.findLiveByKeyInStudio).mockResolvedValue({
+    storageKey: "audio/source.wav",
+    contentHash: "a".repeat(64),
+    sizeBytes: 30_000_000,
+    mimeType: "audio/wav",
+  } as Awaited<ReturnType<typeof assetRepo.findLiveByKeyInStudio>>);
+  vi.mocked(advanceLongMediaSegmentation).mockResolvedValue({
+    kind: "ready",
+    segments: [
+      {
+        url: "https://assets.invalid/audio/part-1.mp3",
+        ledgerType: "audio/mpeg",
+        sizeBytes: 900,
+        startUs: "0",
+        endUs: "300000000",
+      },
+      {
+        url: "https://assets.invalid/audio/part-2.mp3",
+        ledgerType: "audio/mpeg",
+        sizeBytes: 850,
+        startUs: "300000000",
+        endUs: "600000000",
+      },
+    ],
+  });
+}
 
 describe("running one understand task", () => {
   beforeEach(() => {
@@ -190,34 +228,7 @@ describe("running one understand task", () => {
   });
 
   it("routes one oversized canonical audio file through registered segments and one shared batch path", async () => {
-    /** The running queue job a long-media round's completion message wakes. */
-    const WAITER = { queue: "tasks", jobId: "task-1" };
-    vi.mocked(assetService.resolveOwnerStudioId).mockResolvedValue("studio-1");
-    vi.mocked(assetRepo.findLiveByKeyInStudio).mockResolvedValue({
-      storageKey: "audio/source.wav",
-      contentHash: "a".repeat(64),
-      sizeBytes: 30_000_000,
-      mimeType: "audio/wav",
-    } as Awaited<ReturnType<typeof assetRepo.findLiveByKeyInStudio>>);
-    vi.mocked(advanceLongMediaSegmentation).mockResolvedValue({
-      kind: "ready",
-      segments: [
-        {
-          url: "https://assets.invalid/audio/part-1.mp3",
-          ledgerType: "audio/mpeg",
-          sizeBytes: 900,
-          startUs: "0",
-          endUs: "300000000",
-        },
-        {
-          url: "https://assets.invalid/audio/part-2.mp3",
-          ledgerType: "audio/mpeg",
-          sizeBytes: 850,
-          startUs: "300000000",
-          endUs: "600000000",
-        },
-      ],
-    });
+    longAudioIsSplit();
     vi.mocked(understandMediaInBatches).mockResolvedValue({
       text: "The ordered recording describes the meeting.",
       finishReason: "stop",
@@ -226,10 +237,10 @@ describe("running one understand task", () => {
     });
 
     await runUnderstand(
-      { ...PARAMS, source_type: "audio", source_mime_type: "audio/wav" },
+      { ...PARAMS, source_type: "audio", source_mime_type: "audio/wav", prompt: "Who speaks, and when?" },
       recorder(),
       DEADLINE_AT,
-      { taskId: "task-1", projectId: "project-1", actorUserId: "user-1", waiter: WAITER },
+      LONG_RUN,
     );
 
     expect(advanceLongMediaSegmentation).toHaveBeenCalledWith(expect.objectContaining({
@@ -240,13 +251,45 @@ describe("running one understand task", () => {
       waiter: WAITER,
     }));
     expect(understandMediaInBatches).toHaveBeenCalledWith(
-      expect.objectContaining({ maxBytes: expect.any(Number), maxItems: expect.any(Number) }),
+      expect.objectContaining({
+        question: expect.stringContaining("Who speaks, and when?"),
+        maxBytes: expect.any(Number),
+        maxItems: expect.any(Number),
+        oneAnswer: true,
+        maxOutputTokens: 65_536,
+      }),
       expect.arrayContaining([
         expect.objectContaining({ url: "https://assets.invalid/audio/part-1.mp3" }),
         expect.objectContaining({ url: "https://assets.invalid/audio/part-2.mp3" }),
       ]),
     );
     expect(understandMediaAt).not.toHaveBeenCalled();
+  });
+
+  // A rerun reads back the answers the operation keeps, so only a direct reading gets a fresh one.
+  it.each([
+    ["settles a long recording that was answered with nothing", true],
+    ["tries a short recording that was answered with nothing again", false],
+  ])("%s", async (_what, long) => {
+    const nothing = { text: "", finishReason: "stop", kind: "audio" as const, kinds: ["audio" as const] };
+    if (long) longAudioIsSplit();
+    vi.mocked(understandMediaInBatches).mockResolvedValue(nothing);
+    vi.mocked(understandMediaAt).mockResolvedValue(nothing);
+
+    const thrown = await runUnderstand({ ...PARAMS, source_type: "audio" }, recorder(), DEADLINE_AT, long ? LONG_RUN : undefined)
+      .catch((err: unknown) => err);
+
+    expect(thrown).toBeInstanceOf(AnsweredNothing);
+    expect(settlesNow(thrown)).toBe(long);
+  });
+
+  it("keeps a long transcription's parts as they are, never written again as one answer", async () => {
+    longAudioIsSplit();
+    vi.mocked(understandMediaInBatches).mockResolvedValue({ text: "[00:00–05:00]\nHello.", finishReason: "stop", kind: "audio", kinds: ["audio"] });
+
+    await runUnderstand({ ...PARAMS, source_type: "audio", reading: "transcribe" }, recorder(), DEADLINE_AT, LONG_RUN);
+
+    expect(vi.mocked(understandMediaInBatches).mock.calls[0]?.[0].oneAnswer).toBe(false);
   });
 
   it("inner#2457: lets a long-media processing failure through to be read as the node's reason, and keeps a failed call to ingest internal", async () => {
@@ -393,14 +436,14 @@ describe("running one understand task", () => {
     }
 
     expect(vi.mocked(understandMediaAt).mock.calls.map((call) => call[0].question)).toEqual(
-      INTERFACE_LOCALES.map((locale) => `Describe this image. Answer in ${locale.englishName}.`),
+      INTERFACE_LOCALES.map((locale) => `Describe this image. Answer in ${locale.englishName}, unless this request itself says which language to answer in or to keep the original language; the language it is written in does not count.`),
     );
   });
 
-  // A job queued before #1378 was deployed carries only the old name, and it
-  // has to ask word for word what it asked then: a long reading's digest
-  // covers the question, and a different one no longer matches the record
-  // the run already opened.
+  // A job queued before #1378 was deployed carries the locale only under its
+  // old name. It asks the same question as one carrying the new name: a long
+  // reading's digest covers the question, and a different one no longer
+  // matches the record the run already opened.
   it("asks the same question for a job queued before #1378 as for one queued after it", async () => {
     await runUnderstand({ ...PARAMS, reader_locale: "ja" }, recorder(), DEADLINE_AT);
     await runUnderstand({ ...PARAMS, user_locale: "ja", reader_locale: "ja" }, recorder(), DEADLINE_AT);
@@ -448,6 +491,39 @@ describe("running one understand task", () => {
     await expect(runUnderstand(PARAMS, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(
       MediaUnavailable,
     );
+  });
+});
+
+// inner#2234: a user who asked for a list reads a half one as the whole of it, so an answer that stopped part way
+// fails the run, whatever was already written.
+describe("an understanding whose answer stopped part way", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rows = [];
+    missing = [];
+  });
+
+  it.each([
+    ["length", CutShort],
+    ["content-filter", ReadingBlocked],
+    ["error", StoppedPartWay],
+  ])("puts nothing on the node when it stopped for %s, and records what the call cost", async (finishReason, kind) => {
+    for (const text of ["Shot 1: a street at night", ""]) {
+      rows = [];
+      billedThen(0.04, () => ({ text, finishReason, kind: "video", kinds: ["video"] }));
+
+      await expect(runUnderstand({ ...PARAMS, source_type: "video" }, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(kind);
+
+      expect(rows).toEqual([expect.objectContaining({ costUsd: 0.04, costSource: "provider" })]);
+    }
+  });
+
+  it("may write as much as a transcription", async () => {
+    billedThen(0.001, () => ({ text: "A cat.", finishReason: "stop", kind: "image", kinds: ["image"] }));
+
+    await runUnderstand(PARAMS, recorder(), DEADLINE_AT);
+
+    expect(vi.mocked(understandMediaAt).mock.calls[0]?.[0].maxOutputTokens).toBe(65_536);
   });
 });
 
@@ -535,7 +611,7 @@ describe("running one transcription", () => {
 
   it.each([
     ["length", CutShort],
-    ["content-filter", TranscriptionBlocked],
+    ["content-filter", ReadingBlocked],
     ["error", StoppedPartWay],
   ])("puts nothing on the node when it stopped for %s part way", async (reason, kind) => {
     answers("The first half of what was", reason);
@@ -544,7 +620,7 @@ describe("running one transcription", () => {
 
   it.each([
     ["length", CutShort],
-    ["content-filter", TranscriptionBlocked],
+    ["content-filter", ReadingBlocked],
     ["error", StoppedPartWay],
   ])("keeps an empty response stopped for %s on the error path", async (reason, kind) => {
     answers("", reason);
@@ -553,13 +629,13 @@ describe("running one transcription", () => {
 
   it("reads a refusal the upstream said was a content block as a block", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true));
-    await expect(runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(TranscriptionBlocked);
+    await expect(runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(ReadingBlocked);
   });
 
   it("keeps the refusal under a block, so its log names the model and the upstream (inner#2417)", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true, new UpstreamRequestRejected("google/gemini-3.8-flash", "orime", "SAFETY", [], { status: 403 })));
     const thrown = await runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT).catch((e: unknown) => e);
-    expect(thrown).toBeInstanceOf(TranscriptionBlocked);
+    expect(thrown).toBeInstanceOf(ReadingBlocked);
     expect(failedCallOf(thrown)).toEqual({ model: "google/gemini-3.8-flash", upstream: "orime" });
   });
 
@@ -570,14 +646,7 @@ describe("running one transcription", () => {
     );
   });
 
-  it("leaves an understanding that stopped part way as it was", async () => {
-    answers("A dog on a", "content-filter");
-    const [result] = await runUnderstand(
-      { source_type: "image", source_url: "https://assets.invalid/image/a.png" },
-      recorder(),
-      DEADLINE_AT,
-    );
-    expect(result).toMatchObject({ outputs: [{ content: "A dog on a" }] });
+  it("lets an understanding's refusal through as it is, a content block included", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(
       new UnderstandRefused(403, "SAFETY", "deployment", true),
     );

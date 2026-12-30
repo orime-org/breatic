@@ -30,6 +30,58 @@
         "type": "integer"
       }
     ],
+    "image_edit_details": [
+      {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "fields": {
+            "data": [
+              {
+                "type": "string"
+              }
+            ],
+            "format": [
+              {
+                "type": "string",
+                "enum": [
+                  "openai-images-v1",
+                  "google-gemini-v1"
+                ]
+              }
+            ],
+            "id": [
+              {
+                "type": "string"
+              }
+            ],
+            "type": [
+              {
+                "type": "string",
+                "enum": [
+                  "image_edit.encrypted"
+                ]
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "format",
+                  "data"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "type",
+            "format",
+            "data"
+          ]
+        }
+      }
+    ],
     "input_references": [
       {
         "type": "array",
@@ -163,10 +215,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -174,6 +228,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -182,6 +237,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -189,6 +245,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -203,6 +260,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -220,7 +278,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -238,11 +299,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -257,6 +320,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -272,10 +336,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -312,10 +378,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -323,6 +391,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -331,6 +400,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -338,6 +408,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -352,6 +423,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -369,7 +441,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -387,11 +462,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -406,6 +483,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -421,10 +499,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -491,10 +571,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -502,6 +584,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -510,6 +593,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -517,6 +601,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -531,6 +616,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -548,7 +634,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -566,11 +655,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -585,6 +676,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -600,10 +692,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -753,7 +847,5 @@
       }
     ]
   },
-  "required": [
-    "prompt"
-  ]
+  "required": []
 }

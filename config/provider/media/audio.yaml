@@ -134,9 +134,13 @@ models:
         params:
           image:
             field: image
+        rejects:
+          - when: $length(prompt) > 20000
+            limit: { field: prompt, measure: characters, max: 20000 }
+            reason: WaveSpeed prompt maxLength 20000
         pricing:
           kind: formula
-          base_price: 80000
+          base_price: 100000
           formula: ""
           discount_rate: 100
       - upstream: openrouter
@@ -146,8 +150,7 @@ models:
         prompt_field: prompt
         drops:
           image: []
-        # OpenRouter lists the endpoint's token prices as 0 and states the price in the model's description:
-        # "Full-length songs are priced at $0.08 per song" (models/google/lyria-3-pro-preview/endpoints).
+        # OpenRouter's price per request, a song each (models/google/lyria-3-pro-preview/endpoints).
         pricing:
           kind: formula
           base_price: 80000

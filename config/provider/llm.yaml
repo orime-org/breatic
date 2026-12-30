@@ -199,8 +199,8 @@ openrouter_quantizations:
   - unknown
 openrouter_prices:
   deepseek/deepseek-v4-pro:
-    input_cache_miss_per_mtok: 0.898188
-    output_per_mtok: 1.796376
+    input_cache_miss_per_mtok: 0.9
+    output_per_mtok: 1.7
   deepseek/deepseek-v4.1-flash-1214:
     input_cache_miss_per_mtok: 0.15
     output_per_mtok: 0.6
@@ -216,4 +216,4 @@ openrouter_prices:
 openrouter_states_quantization:
   - deepseek/deepseek-v4-pro
   - deepseek/deepseek-v4.1-flash-1214
-openrouter_prices_at: 2026-12-22T11:41:46.063Z
+openrouter_prices_at: 2026-12-26T03:48:26.130Z

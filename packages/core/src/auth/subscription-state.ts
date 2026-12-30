@@ -195,11 +195,11 @@ function situationOfLiveRecord(
 ): SubscriptionSituation {
   if (record.status === "incomplete") return "firstPaymentUnsettled";
   if (record.status === "past_due") return "retrying";
-  // A scheduled cancellation outranks an unpaid upgrade: the plan is ending,
-  // and that is what decides which offers the panel may make. The unpaid
-  // upgrade stays readable through the record itself.
-  if (record.cancelAtPeriodEnd) return "cancelling";
+  // An unpaid upgrade outranks a scheduled cancellation: paying it takes the
+  // cancellation back (inner#1058), so the payment is what there is to act on.
+  // The scheduled end stays readable through the record itself.
   if (record.hasPendingUpdate) return "upgradePending";
+  if (record.cancelAtPeriodEnd) return "cancelling";
   return "active";
 }
 

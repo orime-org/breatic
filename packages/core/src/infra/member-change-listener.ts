@@ -61,7 +61,7 @@ const changeSchema = z.object({
   userId: z.string().regex(CANONICAL_UUID),
 });
 
-/** The channel the 0136 triggers notify on (#1580). */
+/** The channel the triggers of 0136 (#1580) and 0168 (inner#1045) notify on. */
 export const LIVE_UPDATES_CHANNEL = "live_updates";
 
 /**
@@ -215,8 +215,8 @@ export async function listenProjectMemberChanges(
 }
 
 /**
- * Start listening for the changes the 0136 triggers announce (#1580), on the same listen connection as membership
- * changes.
+ * Start listening for the changes the triggers of 0136 (#1580) and 0168 (inner#1045) announce, on the same listen
+ * connection as membership changes.
  * @param handlers - Where updates, (re)starts and unreadable payloads go.
  * @returns The running listener, once the first LISTEN has been answered.
  * @throws {Error} When the first LISTEN fails (the database is unreachable).

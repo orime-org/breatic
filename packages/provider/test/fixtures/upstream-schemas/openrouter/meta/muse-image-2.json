@@ -9,7 +9,6 @@
           "1:2",
           "1:3",
           "1:4",
-          "1:8",
           "2:1",
           "2:3",
           "3:1",
@@ -23,7 +22,6 @@
           "5:4",
           "5:7",
           "7:5",
-          "8:1",
           "9:16",
           "16:9",
           "9:19.5",
@@ -43,6 +41,58 @@
     "frame_duration_ms": [
       {
         "type": "integer"
+      }
+    ],
+    "image_edit_details": [
+      {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "fields": {
+            "data": [
+              {
+                "type": "string"
+              }
+            ],
+            "format": [
+              {
+                "type": "string",
+                "enum": [
+                  "openai-images-v1",
+                  "google-gemini-v1"
+                ]
+              }
+            ],
+            "id": [
+              {
+                "type": "string"
+              }
+            ],
+            "type": [
+              {
+                "type": "string",
+                "enum": [
+                  "image_edit.encrypted"
+                ]
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "format",
+                  "data"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "type",
+            "format",
+            "data"
+          ]
+        }
       }
     ],
     "input_references": [
@@ -193,6 +243,7 @@
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -355,6 +406,7 @@
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -527,6 +579,7 @@
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -740,6 +793,21 @@
         "type": "null"
       }
     ],
+    "resolution": [
+      {
+        "type": "string",
+        "enum": [
+          "512",
+          "768",
+          "1K",
+          "1.5K",
+          "2K",
+          "2.5K",
+          "3.5K",
+          "4K"
+        ]
+      }
+    ],
     "response_format": [
       {
         "type": "string",
@@ -753,6 +821,11 @@
       {
         "type": "string",
         "maxLength": 256
+      }
+    ],
+    "size": [
+      {
+        "type": "string"
       }
     ],
     "stream": [

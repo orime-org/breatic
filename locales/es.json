@@ -238,15 +238,24 @@
         "one_time": " La membresía se compró una sola vez y nunca se vuelve a cobrar automáticamente.",
         "renew": "Para seguir usándola, renueva tu membresía; el nuevo periodo empieza en la fecha de finalización actual.",
         "action": "Renovar"
+      },
+      "membership_renewing": {
+        "subject": "Tu membresía {tier} de Breatic se renueva automáticamente en {days, plural, one {# día} many {# de días} other {# días}}",
+        "lead": "Tu membresía <b>{tier}</b> se renueva automáticamente el {date}. Cobraremos <b>{amount}</b>, impuestos incluidos, en tu método de pago guardado.",
+        "every_month": " La membresía se renueva cada mes hasta que la canceles.",
+        "every_year": " La membresía se renueva cada año hasta que la canceles.",
+        "cancel": "Si no quieres continuar, cancélala antes de esa fecha en la página de membresía. La conservas hasta que termine el periodo actual y no se te vuelve a cobrar.",
+        "action": "Administrar membresía"
       }
     },
     "mini_tool": {
       "unavailable": "Esta herramienta no está disponible en este momento.",
       "invalidParam": "“{name}” tiene un valor que esta herramienta no admite.",
       "foreignSource": "Este archivo no se puede procesar.",
-      "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-      "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-      "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+      "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+      "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+      "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+      "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
       "resultTooLarge": "Esta imagen es demasiado grande para ampliarla tantas veces.",
       "clipsTooLarge": "Estos clips son demasiado grandes para unirlos.",
       "joinClipCount": "Se pueden unir de 2 a {max} clips.",
@@ -318,7 +327,8 @@
         "bytes_max": "{model} admite como máximo {max, number} bytes en {field} (un carácter chino, japonés o coreano cuenta como 3; una letra inglesa, como 1).",
         "seconds_max": "En {field}, {model} admite como máximo {max, plural, one {# segundo} many {# de segundos} other {# segundos}} por llamada.",
         "seconds_min": "En {field}, {model} necesita al menos {min, plural, one {# segundo} many {# de segundos} other {# segundos}} por llamada.",
-        "unsupported": "{model} no admite esta ejecución con la configuración actual. Cambia la configuración o elige otro modelo."
+        "unsupported": "{model} no admite esta ejecución con la configuración actual. Cambia la configuración o elige otro modelo.",
+        "relaxed_moderation": "Con la moderación flexible activada, {model} no admite la configuración actual de «{field}». Cámbiala o desactiva la moderación flexible."
       },
       "input_field": {
         "prompt": "el texto",
@@ -858,6 +868,7 @@
       "arrangeGrid": "Cuadrícula",
       "arrangeRow": "Fila",
       "arrangeColumn": "Columna",
+      "arrangeFlow": "Por conectores",
       "download": "Descargar",
       "insertDocument": "Insertar en documento"
     },
@@ -915,7 +926,9 @@
       "locked": "Este elemento está bloqueado. Desbloquéalo para hacer cambios.",
       "handling": "Este elemento aún tiene tareas en curso. Abre su lista de tareas.",
       "notYours": "Esta nota no es tuya.",
-      "remote": "Otra persona está moviendo este elemento."
+      "remote": "Otra persona está moviendo este elemento.",
+      "lockedStay": "{count, plural, one {# nodo bloqueado se queda en su sitio. Desbloquéalo para organizarlo.} many {# de nodos bloqueados se quedan en su sitio. Desbloquéalos para organizarlos.} other {# nodos bloqueados se quedan en su sitio. Desbloquéalos para organizarlos.}}",
+      "remoteStay": "{count, plural, one {# nodo se queda en su sitio: otra persona lo está moviendo.} many {# de nodos se quedan en su sitio: otra persona los está moviendo.} other {# nodos se quedan en su sitio: otra persona los está moviendo.}}"
     },
     "annotation": {
       "placeholder": "Escribe una nota · Enter para confirmar",
@@ -945,7 +958,8 @@
       "download": "Descargar",
       "understand": "Analizar",
       "transcribe": "Transcribir",
-      "openSourceAnimation": "Abrir animación de origen"
+      "openSourceAnimation": "Abrir animación de origen",
+      "viewPanorama": "Ver imagen VR"
     },
     "replaceContent": {
       "pickBanner": "Haz clic en un nodo del mismo tipo para usar su contenido",
@@ -953,6 +967,63 @@
       "pending": "Reemplazando…"
     },
     "understand": {
+      "title": "Analizar",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe esta imagen en detalle: el sujeto, la acción, el escenario, la iluminación, los colores y el estilo."
+          },
+          "prompt": {
+            "label": "Escribir un prompt",
+            "prompt": "Convierte esta imagen en un único prompt listo para generar imágenes similares. Indica el sujeto, la composición, la cámara, la iluminación, los colores y el estilo. Devuelve solo el prompt."
+          },
+          "composition": {
+            "label": "Composición y luz",
+            "prompt": "Analiza la composición, el tamaño de plano, el ángulo de cámara, la iluminación y los colores de esta imagen, y el efecto de cada uno."
+          },
+          "text": {
+            "label": "Extraer texto",
+            "prompt": "Transcribe todo el texto de esta imagen tal como aparece, en su idioma original y con sus saltos de línea. Devuelve solo ese texto."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe este vídeo en orden cronológico: quién aparece, dónde ocurre, qué sucede y el estilo visual."
+          },
+          "shots": {
+            "label": "Lista de planos",
+            "prompt": "Divide este vídeo plano a plano. De cada plano indica el inicio y el final, el tamaño de plano, el movimiento de cámara, lo que se ve, lo que hacen las personas y el sonido."
+          },
+          "camera": {
+            "label": "Lenguaje visual",
+            "prompt": "Analiza el lenguaje visual de este vídeo: tamaños de plano, ángulos de cámara, movimientos de cámara, ritmo de montaje y transiciones, y la función de cada uno."
+          },
+          "motion": {
+            "label": "Movimientos",
+            "prompt": "Describe en orden cronológico cómo se mueven las personas de este vídeo: posturas, manos, expresiones, posiciones y ritmo, con detalle suficiente para volver a interpretarlo."
+          },
+          "prompt": {
+            "label": "Escribir un prompt",
+            "prompt": "Convierte este vídeo en un único prompt listo para generar vídeos similares. Indica el sujeto, la acción, el escenario, el movimiento de cámara, la iluminación y el estilo. Devuelve solo el prompt."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Describir",
+            "prompt": "Describe este audio: las voces, la música y otros sonidos, lo que ocurre en orden y la atmósfera general."
+          },
+          "summary": {
+            "label": "Resumir",
+            "prompt": "Resume lo que se dice en este audio: el tema, los puntos clave y la conclusión."
+          },
+          "music": {
+            "label": "Estilo musical",
+            "prompt": "Analiza la música de este audio: género, atmósfera, tempo, instrumentos, parte vocal y estructura."
+          }
+        }
+      },
       "couldNotStart": "No se pudo iniciar. Inténtalo de nuevo.",
       "sourceGone": "El nodo que se analiza ya no existe. Este análisis no tiene conector con él."
     },
@@ -1033,6 +1104,8 @@
       "refuseInsertTypeUnused": "Este modelo no admite {kind, select, image {imágenes} audio {audio} video {vídeo} other {este tipo de material}} como referencia",
       "exit": "Salir",
       "promptPlaceholder": "Describe la imagen que quieres generar; escribe @ para añadir una referencia",
+      "panoramaPromptPlaceholder": "Describe la escena; escribe @ para añadir una imagen de ella como referencia",
+      "panoramaTextPromptPlaceholder": "Describe la escena: dónde está, qué hay en ella y cómo es la luz",
       "mentionEmpty": "No hay referencias disponibles",
       "voicePlaceholder": "Ninguna voz elegida",
       "voiceSearchPlaceholder": "Buscar voces…",
@@ -1226,6 +1299,7 @@
         "keep_original_sound": "Conservar sonido original",
         "relaxed_moderation": "Moderación flexible",
         "prime": "Prime",
+        "delivery_mode": "Expresividad",
         "dynamic_range": "Rango dinámico",
         "motion_prompt": "Movimiento",
         "ambience": "Ambiente",
@@ -1337,6 +1411,7 @@
       "mode": {
         "t2i": "Texto a imagen",
         "i2i": "Imagen a imagen",
+        "panorama": "Imagen VR",
         "t2v": "Texto a vídeo",
         "i2v": "Imagen a vídeo",
         "first_last": "Fotograma inicial y final",
@@ -1363,7 +1438,9 @@
         "expired": "El borrador expiró. Crea uno nuevo."
       },
       "force": {
-        "draft_480p": "El borrador la fija en 480p"
+        "draft_480p": "El borrador la fija en 480p",
+        "hdr_4k": "El HDR la fija en 4K",
+        "prime_4k": "4K requiere Prime"
       }
     },
     "edge": {
@@ -1496,7 +1573,7 @@
         "media_refused": "El modelo no aceptó este archivo.",
         "tool_failed": "La herramienta no pudo procesar este archivo.",
         "no_audio_track": "{kind, select, audio {Este audio no tiene sonido que leer.} other {Este vídeo no tiene pista de audio.}}",
-        "cut_short": "Es demasiado largo para transcribirlo entero.",
+        "cut_short": "{reading, select, transcribe {Es demasiado largo para transcribirlo entero.} other {La respuesta es demasiado larga y no se pudo terminar.}}",
         "upstream_failed": "El paso anterior no produjo ningún resultado, así que este no se ejecutó.",
         "missing_source": "Este modelo necesita un origen a partir del cual trabajar y el paso no le dio ninguno, así que no se ejecutó.",
         "prompt_not_taken": "Este modelo no admite un prompt con esta configuración, así que no se ejecutó.",
@@ -1656,7 +1733,7 @@
           "variant": {
             "standard": "Estándar",
             "degraded": "Material degradado (borroso o muy comprimido)",
-            "creative": "Creativo (añade detalle a partir de un prompt, hasta 20 s)"
+            "creative": "Creativo (añade detalle a partir de un prompt, hasta 60 s y 2560 × 1440)"
           },
           "prompt": "Qué detalle quieres resaltar; opcional"
         },
@@ -1949,12 +2026,14 @@
         "couldNotStart": "No se pudo iniciar la herramienta. Inténtalo de nuevo.",
         "drawingEmpty": "Dibuja primero sobre la imagen.",
         "reset": "Restablecer",
+        "compare": "Comparar",
         "imageTooLarge": "Esta imagen es demasiado grande para ajustarla en este dispositivo.",
         "sourceTooLargeToExpand": "Esta imagen ya tiene el tamaño máximo que admite “Expandir”.",
         "ratioTooLarge": "Supera el tamaño que “Expandir” puede dar a esta imagen",
-        "sourceTooLong": "Esta herramienta admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
-        "sourceTooLarge": "Esta herramienta admite archivos de hasta {size}.",
-        "sourceFormat": "Esta herramienta solo admite archivos en estos formatos: {formats}.",
+        "sourceTooLong": "{by, select, way {Este método} other {Esta herramienta}} admite {kind, select, video {vídeos} other {audios}} de hasta {amount} {unit, select, seconds {s} other {min}}.",
+        "sourceTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite archivos de hasta {size}.",
+        "sourceFrameTooLarge": "{by, select, way {Este método} other {Esta herramienta}} admite vídeos de hasta {width} × {height}.",
+        "sourceFormat": "{by, select, way {Este método} other {Esta herramienta}} solo admite archivos en estos formatos: {formats}.",
         "noUsableFactor": "Esta imagen ya es demasiado grande para ampliarla de esta forma.",
         "joinClips": "Clips · se unen en orden; arrastra para reordenar",
         "joinCrossfadeCap": "Hasta {cap} s: la mitad del clip más corto ({shortest} s)",
@@ -4111,7 +4190,16 @@
       "UPSCALE": "RESOLUCIÓN",
       "VOCALS": "VOCES",
       "VOICE": "VOZ",
-      "WOODWINDS": "MADERAS"
+      "WOODWINDS": "MADERAS",
+      "VIEW": "VISTA"
+    },
+    "panorama": {
+      "hint": "Arrastra para mirar alrededor y desplázate para hacer zoom",
+      "saveView": "Guardar vista actual",
+      "saveAround": "Guardar vistas de alrededor",
+      "savedView": "Vista añadida al lienzo",
+      "savedAround": "{count, plural, one {# vista añadida} many {# de vistas añadidas} other {# vistas añadidas}} al lienzo",
+      "saveFailed": "No se pudo guardar la vista"
     }
   },
   "auth": {
@@ -4334,6 +4422,7 @@
     "cancel": "Cancelar",
     "loading": "Cargando…",
     "clipboardError": "No se pudo copiar",
+    "nextPageError": "No se pudo cargar la página siguiente.",
     "pageUnavailable": {
       "message": "No se pudo cargar esta página.",
       "action": "Actualizar"
@@ -5255,6 +5344,7 @@
     "zoomIn": "Aumentar zoom",
     "fit": "Ajustar",
     "fitAria": "Ajustar a la vista",
+    "tidyUp": "Organizar todo",
     "snap": {
       "on": "Activar ajuste a la cuadrícula",
       "off": "Desactivar ajuste a la cuadrícula",
@@ -5355,7 +5445,8 @@
       "annotationMention": "{actor} te mencionó en “{space}”",
       "commentReply": "{actor} respondió a un comentario en “{space}”",
       "annotationReply": "{actor} respondió a una nota en “{space}”",
-      "membershipExpiring": "Tu membresía {tier} termina el {date}"
+      "membershipExpiring": "Tu membresía {tier} termina el {date}",
+      "membershipRenewing": "Tu membresía {tier} se renueva automáticamente el {date}"
     },
     "actorFallback": "Alguien",
     "subtitle": {
@@ -5378,6 +5469,11 @@
     "membershipExpiring": {
       "body": "Después volverás a Básico; se conserva todo lo que has creado.",
       "renew": "Renovar"
+    },
+    "membershipRenewing": {
+      "month": "Se cobrarán {amount}, impuestos incluidos. La membresía se renueva cada mes.",
+      "year": "Se cobrarán {amount}, impuestos incluidos. La membresía se renueva cada año.",
+      "manage": "Administrar membresía"
     }
   },
   "connection": {
@@ -5445,7 +5541,8 @@
         "credits": "Créditos",
         "settings": "Configuración",
         "navLabel": "Secciones del estudio",
-        "archived": "Archivados"
+        "archived": "Archivados",
+        "usage": "Uso"
       },
       "works": {
         "emptyHint": "Las obras son los productos terminados que publica un proyecto (un vídeo completo, un minijuego…): la cara pública de tu estudio. Cuando la publicación esté disponible, tus obras publicadas aparecerán aquí.",
@@ -5495,7 +5592,8 @@
         "editedAt": "Editado {time}",
         "archivedAt": "Archivado {time}",
         "neverOpened": "Nunca abierto",
-        "copying": "Copiando"
+        "copying": "Copiando",
+        "usage": "Uso"
       },
       "projects": {
         "new": "Nuevo proyecto",
@@ -5506,68 +5604,86 @@
       "credits": {
         "spendableLabel": "Este estudio puede gastar",
         "unit": "créditos",
-        "spendableHint": "Al generar en los proyectos de este estudio se gastan estos créditos.",
-        "noneHint": "Este estudio aún no tiene créditos asignados.",
         "nonePrompt": "Los créditos se deben asignar a un estudio antes de gastarlos. Asígnalos en los créditos de la cuenta.",
         "lotsTitle": "Paquetes de créditos",
-        "lotsDebt": "Deuda",
-        "lotsTotal": "Total",
-        "lotsHeld": "Reservados por tareas en curso",
-        "lotsHeldNote": "Al terminar se cobra el coste real; lo que sobre se devuelve",
-        "heldHint": "Las tareas en curso tienen reservados todos los créditos hasta que terminen.",
-        "depletedHint": "Este estudio ha gastado todos sus créditos.",
-        "debtHint": "Los próximos créditos asignados pagarán primero la deuda.",
-        "depletedPrompt": "Asigna más créditos desde los créditos de tu cuenta.",
-        "debtPrompt": "Asigna más créditos desde los créditos de tu cuenta; pagarán primero la deuda.",
-        "noteShortfall": "Usado: {consumed}; deuda: {owed}",
-        "noteUnbilled": "Usado: {consumed}; sin cobro",
+        "depletedPrompt": "Este estudio ha usado todos sus créditos. Asigna otro paquete en los créditos de la cuenta.",
+        "debtPrompt": "Deuda: {amount, select, 1 {1 crédito} other {{amount} créditos}}. Los créditos que asignes pagarán primero la deuda; solo se podrá usar el resto.",
         "eventRepayment": "Créditos asignados, deuda pagada",
-        "lotsEmpty": "Aún no hay créditos aquí.",
-        "lotPurchased": "de {amount}",
+        "lotsEmpty": "Aún no hay paquetes de créditos aquí.",
         "activityTitle": "Gastos",
         "activityEmpty": "Aún no hay gastos.",
         "activityEnd": "No hay más",
-        "activityPageError": "No se pudo cargar esta página. Sigue desplazándote para reintentar.",
-        "colTime": "Fecha",
+        "colTime": "Hora",
         "colWho": "Quién",
         "colProject": "Proyecto",
-        "colModel": "Modelo",
         "colAmount": "Créditos",
-        "loadError": "No se pudieron cargar los créditos. Actualiza la página para volver a intentarlo.",
+        "loadError": "No se pudieron cargar los créditos.",
+        "heldLine": "En los paquetes: {remaining}; reservados por tareas en curso: {held}",
+        "last30Days": "Gasto de los últimos 30 días",
+        "seeUsage": "Ver en qué se usaron",
+        "assign": "Asignar créditos",
+        "notCharging": "Esta instalación no cobra créditos, así que el saldo no limita la generación. Abajo está lo que se ha usado.",
+        "lotsNoneLeft": "No quedan paquetes con créditos.",
+        "lotsShowUsed": "{count, plural, one {Mostrar # paquete agotado} many {Mostrar # paquetes agotados} other {Mostrar # paquetes agotados}}",
+        "lotsHideUsed": "Ocultar paquetes agotados",
+        "colSource": "Origen",
+        "colOwner": "De",
+        "colDate": "Fecha",
+        "colTotal": "Total",
+        "colRemaining": "Restante",
+        "activityLoadError": "No se pudieron cargar los gastos.",
+        "filterLoadError": "No se pudo cargar la lista.",
+        "activityNoMatch": "Nada coincide con estos filtros.",
+        "allProjects": "Todos los proyectos",
+        "allMembers": "Todos los miembros",
+        "colWhat": "Qué",
+        "noteOwed": "Deuda: {amount}",
+        "noteUncharged": "Sin cobro",
+        "activity": {
+          "agent_chat": "Chat con el agente",
+          "memory": "Memoria",
+          "text_tool": "Herramienta de texto",
+          "prompt_rewrite": "Reescritura del prompt",
+          "understand": "Analizar",
+          "image_generation": "Generación de imagen",
+          "video_generation": "Generación de vídeo",
+          "audio_generation": "Generación de audio",
+          "three_d_generation": "Generación 3D",
+          "image_tool": "Herramienta de imagen",
+          "video_tool": "Herramienta de vídeo",
+          "audio_tool": "Herramienta de audio",
+          "other": "Otro",
+          "motion": "Animación"
+        },
         "spendCap": {
-          "title": "Límites de gasto",
-          "studioMonthly": "Total mensual del estudio",
+          "title": "Límites de gasto mensuales",
+          "studioMonthly": "Total del estudio",
           "studioMonthlyHint": "La suma de todos, aparte del límite de cada persona",
-          "memberDefault": "Límite mensual predeterminado por persona",
+          "memberDefault": "Predeterminado por persona",
           "memberDefaultHint": "Se aplica a quienes no tienen un límite propio",
-          "notSet": "Sin definir",
           "perMonth": "Al mes",
-          "studioSpent": "Gasto del estudio este mes",
-          "resetsAt": "Se restablece",
+          "resetsAt": "Se restablece: {time}",
           "saved": "Límites de gasto guardados.",
           "saveFailed": "No se pudieron guardar los límites de gasto. Inténtalo de nuevo.",
           "invalidAmount": "Introduce de 0 a {max} créditos, con dos decimales como máximo.",
           "loadError": "No se pudieron leer los límites de gasto.",
-          "retry": "Reintentar",
           "save": "Guardar",
           "colMember": "Miembro",
-          "colRelation": "Relación",
           "colSpent": "Gasto este mes",
-          "colEffective": "Límite vigente",
-          "relationStudioMember": "Miembro del estudio",
+          "colEffective": "Límite",
           "relationProjectCollaborator": "Colaborador de proyecto",
-          "relationFormer": "Ya no está (solo lectura)",
           "unlimited": "Sin límite",
           "zero": "0 (sin gasto de créditos)",
           "amount": "{amount, select, 1 {1 crédito} other {{amount} créditos}}",
           "spentOfLimit": "{spent} / {limit, select, 1 {1 crédito} other {{limit} créditos}}",
           "sourceOverride": "Propio",
-          "sourceDefault": "Predeterminado",
           "atCap": "En el límite",
-          "override": "Definir límite propio…",
+          "override": "Definir límite…",
           "useDefault": "Usar el predeterminado ({fallback})",
           "overrideTitle": "Límite propio · {name}",
-          "overrideHint": "Se aplica solo a esta persona, en lugar del predeterminado (ahora {fallback})."
+          "overrideHint": "Se aplica solo a esta persona, en lugar del predeterminado (ahora {fallback}).",
+          "edit": "Editar",
+          "spentNoLimit": "{spent}, sin límite"
         }
       },
       "members": {
@@ -5784,7 +5900,8 @@
       "trigger": "Ayuda",
       "manual": "Manual de usuario",
       "contact": "Contactar con soporte",
-      "changelog": "Registro de cambios"
+      "changelog": "Registro de cambios",
+      "feishuGroup": "Grupo de Feishu"
     }
   },
   "projectJoin": {
@@ -5808,6 +5925,7 @@
   "activity": {
     "description": "Subidas, generaciones y cambios de espacios y miembros",
     "loading": "Cargando…",
+    "loadFailed": "No se pudo cargar la actividad del proyecto.",
     "type": {
       "assetUploaded": "{actor} subió un recurso",
       "assetUploadedImage": "{actor} subió una imagen",
@@ -5960,6 +6078,7 @@
       "reversed": "Este pago no se usó; se devolverá por el mismo medio con el que pagaste."
     },
     "payNow": "Pagar ahora",
+    "changeDone": "El cambio de tu membresía se ha completado.",
     "actionFailed": "No se pudo completar. Inténtalo de nuevo.",
     "period": {
       "month": "Mensual",
@@ -6002,7 +6121,8 @@
       "endedOn": "Tu membresía {tier} terminó el {date}",
       "prorateMonth": "Prorrateado al precio mensual por {days, plural, one {el # día restante} many {los # de días restantes} other {los # días restantes}}",
       "prorateYear": "Prorrateado al precio anual por {days, plural, one {el # día restante} many {los # de días restantes} other {los # días restantes}}",
-      "noAutoCharge": "La membresía se compra una sola vez y nunca se vuelve a cobrar automáticamente."
+      "noAutoCharge": "La membresía se compra una sola vez y nunca se vuelve a cobrar automáticamente.",
+      "refundRule": "Un periodo de membresía ya iniciado no se reembolsa."
     },
     "taxIncludedNote": "Los precios incluyen impuestos.",
     "prepaidDialog": {
@@ -6011,17 +6131,50 @@
       "buyTitle": "Comprar {tier}",
       "month": "Un mes",
       "year": "Un año",
-      "renewLine": "Se prolonga desde la fecha de finalización actual; la nueva fecha es el {date}.",
-      "buyLine": "Empieza ahora y termina el {date}.",
+      "taxIncluded": "{amount} (impuestos incluidos)",
+      "difference": "Diferencia",
+      "endsOn": "Termina el",
+      "unchanged": "{date} (sin cambios)",
+      "renewNote": "Se prolonga desde la fecha de finalización actual.",
       "noAutoCharge": "Nunca se vuelve a cobrar automáticamente.",
-      "upgradeLine": "Empieza ahora; la fecha de finalización sigue siendo el {date}.",
-      "upgradeAmountMonth": "Pagas la diferencia por el resto del periodo, {amount}, prorrateada al precio mensual.",
-      "upgradeAmountYear": "Pagas la diferencia por el resto del periodo, {amount}, prorrateada al precio anual.",
-      "upgradeUnquotedMonth": "Pagas la diferencia por el resto del periodo, prorrateada al precio mensual.",
-      "upgradeUnquotedYear": "Pagas la diferencia por el resto del periodo, prorrateada al precio anual.",
+      "upgradeNoteMonth": "La diferencia por el resto del periodo, prorrateada al precio mensual.",
+      "upgradeNoteYear": "La diferencia por el resto del periodo, prorrateada al precio anual.",
       "consent": "Solicito que la membresía empiece ahora; **un periodo de membresía ya iniciado no se reembolsa**.",
       "pay": "Pagar {amount}",
       "payUnquoted": "Pagar"
+    },
+    "refundRule": "Puedes cancelar cuando quieras y no se te volverá a cobrar; un periodo de facturación ya iniciado no se reembolsa.",
+    "confirm": {
+      "switchToYearly": "Cambiar a anual",
+      "membership": "Membresía",
+      "change": "{from} → {to}",
+      "price": "Precio",
+      "firstPrice": {
+        "month": "Primer mes",
+        "year": "Primer año"
+      },
+      "discounted": "{amount} ({percent} % de descuento)",
+      "then": {
+        "month": "Cada mes siguiente",
+        "year": "Cada año siguiente"
+      },
+      "dueToday": "Se cobra hoy",
+      "tax": "Impuestos incluidos",
+      "difference": "Diferencia e impuestos",
+      "balanceUsed": "Saldo de la cuenta usado",
+      "carriedOver": "No cobrado la última vez",
+      "nextBill": "Se añade a tu próxima factura",
+      "nextCharge": "Próximo cobro",
+      "tierNote": "Hoy solo se cobra la diferencia por el resto de este periodo, en tu método de pago guardado.",
+      "periodNote": "La parte no usada de este mes ya está descontada. El importe se cobra en tu método de pago guardado.",
+      "resumesNote": "Habías programado el fin de tu membresía. Cuando se complete el pago, volverá a renovarse automáticamente.",
+      "resumesUnchargedNote": "Habías programado el fin de tu membresía. Cuando confirmes, volverá a renovarse automáticamente.",
+      "belowMinimumNote": "El importe es inferior al mínimo que podemos cobrar, así que hoy no se cobra nada; {amount} se añade a tu próxima factura.",
+      "pay": "Confirmar y pagar {amount}",
+      "confirmUpgrade": "Confirmar la mejora",
+      "confirmYearly": "Confirmar el cambio a anual",
+      "quoteFailed": "No pudimos calcular lo que se cobra hoy. Inténtalo de nuevo.",
+      "retry": "Reintentar"
     }
   },
   "promoter": {
@@ -6684,5 +6837,32 @@
     "slug": "Alias",
     "member": "Miembro",
     "creator": "Creador"
+  },
+  "usage": {
+    "range30d": "Últimos 30 días",
+    "range90d": "Últimos 90 días",
+    "rangeAll": "Todo el período",
+    "nothingInRange": "No se usaron créditos en este período.",
+    "colMember": "Miembro",
+    "colProject": "Proyecto",
+    "colCredits": "Créditos",
+    "colStorage": "Almacenamiento",
+    "storageTitle": "Almacenamiento",
+    "former": "Abandonó",
+    "loadFailed": "No se pudo cargar el uso.",
+    "projectTitle": "Uso · {name}",
+    "projectStorage": "Almacenamiento usado",
+    "creditsTitle": "Créditos usados",
+    "creditsInRange": "Créditos usados · {period}",
+    "byProject": "Por proyecto",
+    "byMember": "Por miembro",
+    "byProjectNote": "Créditos: {period} · Almacenamiento: actual",
+    "studioStorage": "usado por este estudio",
+    "accountStorage": "Total de tu cuenta",
+    "thisStudio": "Este estudio",
+    "otherStudios": "Otros estudios que administras",
+    "empty": "Este estudio aún no tiene uso.",
+    "noProject": "Sin proyecto (avatar del estudio, etc.)",
+    "sharedFilesNote": "Un archivo usado en varios proyectos cuenta en cada uno, pero el estudio lo guarda una sola vez, así que la suma de los proyectos puede superar lo que ocupa el estudio."
   }
 }

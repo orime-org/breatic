@@ -195,17 +195,24 @@ describe("what the guide says", () => {
     }
   });
 
-  // A viewer's node menu holds Annotations alone (inner#2222): CanvasSpace lets a viewer's right-click through on a
-  // media node only, and NodeContextMenu's read-only form renders that one item.
+  // A viewer's node menu holds the panorama viewer and Annotations alone (inner#2222, inner#1696): CanvasSpace lets a viewer's right-click through on a
+  // media node only, and NodeContextMenu's read-only form renders those two.
   it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
-    expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Commenters and Viewers too \(with the VR image item, the only ones on their menu\)/);
     expect(item).toMatch(/Notes belong to what the node shows.*restored from "History"/s);
   });
 
   // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
   // Lock and Delete only when the page hands it their handlers, which it does for an Editor and up (inner#2291 A12).
+  it("names every account the question-mark menu lists", () => {
+    const accounts = [...webSource("lib/official-home.ts").split("SOCIAL_ACCOUNTS")[1]?.matchAll(/name: '([^']+)'/g) ?? []].map((match) => match[1]);
+    expect(accounts).toHaveLength(5);
+    const menu = renderProductGuide().split("Next is a question-mark icon")[1]?.split("Last is a bell")[0] ?? "";
+    for (const account of accounts) expect(menu).toMatch(new RegExp(`\\b${account}\\b`));
+  });
+
   it("says a Commenter's or a Viewer's Space drawer menu has only View", () => {
     const quote = (id: string): string => `"${t(id)}"`;
     const drawer = section("Spaces").split(`opens ${quote("spaces.drawer.title")}`)[1]?.split(`opens ${quote("activity.header")}`)[0] ?? "";
@@ -1286,9 +1293,18 @@ describe("mini-tools and the task rows", () => {
   // The canvas moves by itself on these two presses; the user may ask why.
   it("says the canvas zooms in when Adjust opens and moves to show what a press built", () => {
     const tools = section("Mini-tools");
-    expect(tools).toMatch(/opening it on a picture zooms the canvas in until the node and its panel fill the view/i);
+    expect(tools).toMatch(/opening it zooms the canvas in until the node and its panel fill the view/i);
     expect(tools).toMatch(/not already in view, the canvas slides to show them, with the source too when both fit at the current zoom, and zooms out only when the new nodes alone do not fit/i);
     expect(renderProductGuide()).toMatch(/text node connected to it \(the canvas slides to show it when it lands out of view/i);
+  });
+
+  // A hidden bar and a button that works only while held are the two things a user would ask about.
+  it("says an open Adjust shows its result, hides the play bar and compares while held", () => {
+    const tools = section("Mini-tools");
+    expect(tools).toMatch(/the node shows the result as the sliders move, on a video while it plays too/i);
+    expect(tools).toMatch(/its play bar shows only while the pointer is on the picture/i);
+    expect(tools).toMatch(/holding "Compare" next to it shows the picture as it was until you let go/i);
+    expect(tools).toMatch(/a video in HDR comes out of an adjust as an ordinary SDR one/i);
   });
 
   it("says what each task row offers, View opening history at that result", () => {

@@ -257,6 +257,12 @@ describe("a setting a forced value overrides", () => {
   it("is refused naming parts_geometry_only when separate parts asks for a texture", async () => {
     expect(await refusal({ ...TEXT_TO_3D, params: { generate_parts: true, texture: true } })).toContain("parts_geometry_only");
   });
+
+  it("is refused together with every other setting that cannot stand, so one correction clears them all", async () => {
+    const said = await refusal({ ...TEXT_TO_3D, params: { generate_parts: true, texture: true, pbr: true } });
+    expect(said).toContain('"texture" cannot be true');
+    expect(said).toContain('"pbr" cannot be true');
+  });
 });
 
 describe("a text-to-3D proposal that holds together", () => {

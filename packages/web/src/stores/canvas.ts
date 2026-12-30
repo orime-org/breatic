@@ -108,12 +108,16 @@ interface CanvasState {
   pendingViewportCommand: ViewportCommand | null;
   /** Chrome → canvas mailbox: an undo/redo command for the canvas to run. */
   pendingHistoryCommand: HistoryCommand | null;
+  /** Chrome → canvas mailbox: the toolbar asked to arrange the whole canvas along its links (inner#1858). */
+  pendingTidyUp: boolean;
   /** Canvas-internal mailbox: a node / group id the menu asked to inline-rename. */
   pendingRename: string | null;
   /** Canvas → chrome mirror: whether an undo is currently available. */
   canUndo: boolean;
   /** Canvas → chrome mirror: whether a redo is currently available. */
   canRedo: boolean;
+  /** Canvas → chrome mirror: whether Tidy up has anything to arrange. */
+  canTidyUp: boolean;
   setSelectedNodeIds: (ids: string[]) => void;
   addSelectedNodeId: (id: string) => void;
   clearSelection: () => void;
@@ -158,6 +162,12 @@ interface CanvasState {
   requestHistoryCommand: (command: HistoryCommand) => void;
   /** Clear the mailbox once the canvas has run the history command. */
   consumeHistoryCommand: () => void;
+  /** Post a Tidy up request from the chrome viewport toolbar. */
+  requestTidyUp: () => void;
+  /** Clear the mailbox as the canvas takes the request. */
+  consumeTidyUp: () => void;
+  /** Mirror whether Tidy up can run, for the toolbar. */
+  setCanTidyUp: (canTidyUp: boolean) => void;
   /** Post a request to inline-rename a node / group (from the right-click menu). */
   requestRename: (nodeId: string) => void;
   /** Clear the rename mailbox once the node / group has entered edit mode. */
@@ -195,9 +205,11 @@ export const useCanvasStore = create<CanvasState>()(
     pendingUploadFiles: null,
     pendingViewportCommand: null,
     pendingHistoryCommand: null,
+    pendingTidyUp: false,
     pendingRename: null,
     canUndo: false,
     canRedo: false,
+    canTidyUp: false,
     setSelectedNodeIds: (ids) =>
       set((s) => {
         s.selectedNodeIds = ids;
@@ -330,6 +342,18 @@ export const useCanvasStore = create<CanvasState>()(
       set((s) => {
         s.pendingHistoryCommand = null;
       }),
+    requestTidyUp: () =>
+      set((s) => {
+        s.pendingTidyUp = true;
+      }),
+    consumeTidyUp: () =>
+      set((s) => {
+        s.pendingTidyUp = false;
+      }),
+    setCanTidyUp: (canTidyUp) =>
+      set((s) => {
+        s.canTidyUp = canTidyUp;
+      }),
     setHistoryAvailability: (canUndo, canRedo) =>
       set((s) => {
         s.canUndo = canUndo;
@@ -347,9 +371,11 @@ export const useCanvasStore = create<CanvasState>()(
         s.pendingUploadFiles = null;
         s.pendingViewportCommand = null;
         s.pendingHistoryCommand = null;
+        s.pendingTidyUp = false;
         s.pendingRename = null;
         s.canUndo = false;
         s.canRedo = false;
+        s.canTidyUp = false;
         // `minimapVisible` / `snapToGrid` / the on-select switches / `zoom` are viewport preferences, not
         // session state — deliberately NOT reset here (see the interface doc).
       });

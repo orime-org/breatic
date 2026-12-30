@@ -134,6 +134,21 @@ describe('runOnce', () => {
     }
   });
 
+  it.each([
+    ['no connection', { status: 0, message: 'net', network: true, retryAfterSeconds: 0 }],
+    ['a failing gateway', { status: 502, message: 'bad gateway' }],
+    ['a throttle', { status: 429, message: 'slow down', retryAfterSeconds: 0 }],
+  ])('sends a press that is not to be sent again once, and ends it on %s', async (_name, failure) => {
+    const err = failed(failure);
+    const send = vi.fn().mockRejectedValue(err);
+    const onFailure = vi.fn();
+    await expect(runOnce('membership', { scope: 'membership', resend: false, prepare: () => ({}), send, onFailure })).resolves.toEqual({ kind: 'failed', error: err });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFailure.mock.calls).toEqual([[err]]);
+    expect(getRunning('membership')).toBeUndefined();
+  });
+
   it('ends without sending when prepare decides there is nothing to send', async () => {
     const send = vi.fn();
     await runOnce('mini-tool:s:n:x', { scope: 'mini-tool', prepare: () => null, send });

@@ -327,11 +327,13 @@ async function probeRoute(text: string): Promise<Response> {
   // arrives at or past the deadline is cut at once.
   const signal = AbortSignal.timeout(Math.max(1, request.deadlineAt - Date.now()));
 
-  const upright = uprightOrderOf(asked.upright);
+  const rolled = uprightOrderOf(asked.rolled);
+  const repairOf = (asked.rolled as { repairOf?: unknown } | null | undefined)?.repairOf;
+  const upright = rolled ?? uprightOrderOf(asked.upright);
   if (upright !== null) {
     // The probe and the preview are of the turned picture, which is written
     // back last with its pixel size (inner#1367 §4.4).
-    const ran = await runUpright(request.objectUrl, upright, request, signal, UPRIGHT_DEPS);
+    const ran = await runUpright(request.objectUrl, upright, { ...request, ...(rolled !== null && { roll: typeof repairOf === "string" ? { repairOf } : true }) }, signal, UPRIGHT_DEPS);
     return buildProbeAnswer(ran.report, { preview: ran.preview, upright: ran.outcome });
   }
 

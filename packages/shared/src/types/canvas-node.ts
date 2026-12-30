@@ -399,14 +399,15 @@ export interface CanvasNodeFields {
     /**
      * Generation sub-mode — the input variant picked in the Generate panel,
      * with ONE value set per node modality:
-     *   - image: `'t2i'` (text-to-image) / `'i2i'` (image-to-image)
+     *   - image: `'t2i'` (text-to-image) / `'i2i'` (image-to-image) /
+     *     `'panorama'` (a 360-degree picture of a place)
      *   - audio (future): e.g. TTS / Song / SFX / Melody / Clone
      *   - video (future): its own generation variants
      * Set by the Generate panel's manual toggle. Drives which catalog models
      * the picker offers and (image) whether references are enabled. Stays a
      * free `string`: the wire contract is modality-neutral and must NOT couple
-     * to the per-modality valid set — that narrowing (e.g. web's `ImageGenMode`
-     * = `'t2i' | 'i2i'`) is a frontend / `config/models` concern. Distinct from
+     * to the per-modality valid set — that narrowing (e.g. web's `ImageGenMode`)
+     * is a frontend / `config/models` concern. Distinct from
      * top-level `type` (the node's content modality): `mode` is the sub-mode
      * WITHIN that modality's generation. (Replaced the earlier `data.kind`
      * sub-mode field, whose name clashed with the view discriminant — cleanup
@@ -434,7 +435,7 @@ export interface CanvasNodeFields {
     model?: string;
     /**
      * Per-mode memory of the last-chosen model name, keyed by the generation
-     * sub-mode (image: `t2i` / `i2i`), so toggling between modes restores the
+     * sub-mode (image: `t2i` / `i2i` / `panorama`), so toggling between modes restores the
      * model the user last picked for that mode (falling back to the first
      * available one otherwise).
      */

@@ -9,12 +9,12 @@ import {
   resolveMode,
 } from '@web/spaces/canvas/generate/image-mode-selection';
 
-/** 两档都可用的部署 —— 除非某条用例专门要收窄它。 */
-const BOTH = IMAGE_MODE_OPTIONS;
+/** A deployment serving every mode, unless a case narrows it. */
+const ALL = IMAGE_MODE_OPTIONS;
 const ONLY_I2I = IMAGE_MODE_OPTIONS.filter((o) => o.value === 'i2i');
 
 describe('IMAGE_MODE_OPTIONS', () => {
-  it('就是面板提供的那两档，顺序是 t2i 在前', () => {
+  it('lists the modes the panel offers, text-to-image first', () => {
     // Against the shared list rather than two literals, because the backend
     // answers the agent "which modes can this node be set to" out of that
     // list (#261): a mode added to one and not the other has the agent
@@ -24,33 +24,36 @@ describe('IMAGE_MODE_OPTIONS', () => {
 
   it('gives every option a test id', () => {
     for (const option of IMAGE_MODE_OPTIONS) {
-      expect(option.testId.length, `${option.value} 的 testId`).toBeGreaterThan(0);
+      expect(option.testId.length, `testId of ${option.value}`).toBeGreaterThan(0);
     }
   });
 });
 
-describe('resolveMode（#1951 判据是可用，不是合法）', () => {
-  it('存的档可用，就用它', () => {
-    expect(resolveMode('i2i', BOTH)).toBe('i2i');
-    expect(resolveMode('t2i', BOTH)).toBe('t2i');
+describe('resolveMode (#1951: a mode counts when the deployment serves it)', () => {
+  it('keeps a stored mode the deployment serves', () => {
+    expect(resolveMode('i2i', ALL)).toBe('i2i');
+    expect(resolveMode('t2i', ALL)).toBe('t2i');
+    expect(resolveMode('panorama', ALL)).toBe('panorama');
   });
 
-  it('没存过，取可用档第一个', () => {
-    expect(resolveMode(undefined, BOTH)).toBe('t2i');
-    expect(resolveMode('', BOTH)).toBe('t2i');
+  it('leaves the panorama mode on a deployment without a model for it', () => {
+    expect(resolveMode('panorama', ONLY_I2I)).toBe('i2i');
   });
 
-  it('Yjs 里是个不认识的值，取可用档第一个', () => {
-    expect(resolveMode('bogus', BOTH)).toBe('t2i');
+  it('takes the first served mode when none is stored', () => {
+    expect(resolveMode(undefined, ALL)).toBe('t2i');
+    expect(resolveMode('', ALL)).toBe('t2i');
   });
 
-  it('存的是 t2i 但这个部署没有 t2i 的模型，落到 i2i', () => {
-    // 这一条是本次要改的行为：以前 t2i 合法就放行，节点停在一个
-    // 选择器里根本没有的档上。
+  it('takes the first served mode for a stored value it does not know', () => {
+    expect(resolveMode('bogus', ALL)).toBe('t2i');
+  });
+
+  it('lands on image-to-image when text-to-image is stored but no model serves it', () => {
     expect(resolveMode('t2i', ONLY_I2I)).toBe('i2i');
   });
 
-  it('没存过且只有 i2i 可用，落到 i2i 而不是写死的 t2i', () => {
+  it('lands on image-to-image when nothing is stored and it is all there is', () => {
     expect(resolveMode(undefined, ONLY_I2I)).toBe('i2i');
   });
 });

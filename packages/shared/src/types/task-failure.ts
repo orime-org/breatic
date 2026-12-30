@@ -103,9 +103,9 @@ export const TASK_FAILURE_REASONS = [
    */
   "no_audio_track",
   /**
-   * A transcription stopped at the length it may write before it was done.
-   * Nothing of it is put on the node: a transcript that ends early reads as
-   * a whole one.
+   * A reading (an understanding or a transcription) stopped at the length it
+   * may write before it was done. Nothing of it is put on the node: an answer
+   * that ends early reads as a whole one.
    */
   "cut_short",
   /**
@@ -289,6 +289,8 @@ export type TaskFailureDetail = {
   model?: string;
   /** The limit a refused input broke, when the refusal states one. */
   limit?: InputLimitShape;
+  /** The setting relaxed moderation did not take, when that is what refused the input (inner#2496). */
+  relaxed?: string;
   /** The environment variables a deployment is missing. */
   envVars?: string[];
   /** The upstream an account's key failed on or could not reach (inner#1953). */
@@ -337,6 +339,7 @@ export function encodeTaskFailure(
     ...(about.reading === "transcribe" && { reading: about.reading }),
     ...(about.model !== undefined && about.model !== "" && { model: about.model }),
     ...(about.limit !== undefined && { limit: about.limit }),
+    ...(about.relaxed !== undefined && { relaxed: about.relaxed }),
     ...(about.envVars !== undefined && about.envVars.length > 0 && { envVars: about.envVars }),
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
@@ -387,6 +390,7 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(held.reading === "transcribe" && { reading: "transcribe" as const }),
     ...(typeof held.model === "string" && held.model !== "" && { model: held.model }),
     ...(isLimit(held.limit) && { limit: held.limit }),
+    ...(typeof held.relaxed === "string" && held.relaxed !== "" && { relaxed: held.relaxed }),
     ...(Array.isArray(held.envVars) && held.envVars.length > 0 && held.envVars.every((v) => typeof v === "string") && { envVars: held.envVars }),
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),

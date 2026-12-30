@@ -4,6 +4,7 @@
 import * as React from 'react';
 import {
   BILLING_PERIODS,
+  cardAction,
   COMPARABLE_MEMBERSHIP_TIERS,
   holdsActionableSubscription,
   isComparableMembershipTier,
@@ -11,6 +12,7 @@ import {
   type AccountMembership,
   type BillingPeriod,
   type ComparableMembershipTier,
+  type MembershipOffer,
   type MembershipTier,
 } from '@breatic/shared';
 
@@ -21,6 +23,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { formatBytes } from '@web/lib/format-bytes';
 import { QuotaRow } from '@web/features/membership/QuotaRow';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
+import { AutoRenewConfirmDialog } from '@web/features/membership/AutoRenewConfirmDialog';
 import { PrepaidConfirmDialog, type PrepaidPurchase } from '@web/features/membership/PrepaidConfirmDialog';
 import { SubscriptionLines } from '@web/features/membership/SubscriptionLines';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
@@ -29,6 +32,9 @@ import { SectionHeading } from '@web/features/membership/SectionHeading';
 import { ReferralCodeSection } from '@web/features/referral/ReferralCodeSection';
 import { TierComparison, TierComparisonSkeleton } from '@web/features/membership/TierComparison';
 import { useTranslation } from '@web/i18n/use-translation';
+
+/** What a tier's card offers while each prepaid purchase can still be made. */
+const PREPAID_ACTION = { buy: 'choose', renew: 'renew', upgrade: 'upgrade' } as const;
 
 /** The loaded panel's input. */
 interface MembershipContentProps {
@@ -100,8 +106,19 @@ export function MembershipContent({
   // selling, so a first purchase is confirmed behind its consent too (inner#2158 §13).
   const planKind = subscription?.planKind === 'prepaid' ? 'prepaid' : (membership.planKind ?? subscription?.planKind);
   const onPriceList = isComparableMembershipTier(tier);
-  const { choose, cancel, resume, busy, pending } =
-    useSubscriptionActions(subscription);
+  // Every purchase is confirmed first, behind its consent (inner#1058): a
+  // prepaid one in `confirming`, an auto-renewing one in `confirmingOffer`.
+  const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
+  const [confirmingOffer, setConfirmingOffer] = React.useState<MembershipOffer | null>(null);
+  const closeConfirming = React.useCallback(() => {
+    setConfirming(null);
+    setConfirmingOffer(null);
+  }, []);
+  const { choose, cancel, resume, busy, pending, charging } =
+    useSubscriptionActions(subscription, closeConfirming);
+  const changeConfirming = React.useCallback((open: boolean) => {
+    if (!open) closeConfirming();
+  }, [closeConfirming]);
   // What this account may do, decided on the same rule the server enforces.
   // Both ends asking their own version is what drew a resume button the
   // server always refused, and an upgrade entrance during the retry window
@@ -145,9 +162,6 @@ export function MembershipContent({
     pending?.kind === 'choose' ? pending.offer.period : (boughtPeriod ?? 'year'),
   );
 
-  // A prepaid purchase is confirmed first, behind its consent (inner#2158
-  // §13); an auto-renewing one goes straight to the checkout as before.
-  const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
   const prepaidHeld = planKind === 'prepaid' && heldPeriod !== null ? subscription : null;
 
   // The table offers every comparable tier, `base` included; only the ones
@@ -158,7 +172,7 @@ export function MembershipContent({
       // here is what lets the offer that travels be a subscribable one.
       if (chosen.tier === 'base') return;
       if (planKind !== 'prepaid') {
-        choose({ tier: chosen.tier, period: chosen.period });
+        setConfirmingOffer({ tier: chosen.tier, period: chosen.period });
         return;
       }
       const kind = prepaidHeld === null ? 'buy' : chosen.tier === prepaidHeld.tier ? 'renew' : 'upgrade';
@@ -167,11 +181,29 @@ export function MembershipContent({
       const period = kind === 'buy' ? 'month' : (heldPeriod ?? chosen.period);
       setConfirming({ kind, tier: chosen.tier, period });
     },
-    [choose, planKind, prepaidHeld, heldPeriod],
+    [planKind, prepaidHeld, heldPeriod],
   );
-  const closeConfirming = React.useCallback((open: boolean) => {
-    if (!open) setConfirming(null);
-  }, []);
+  // An open confirmation closes once its card no longer offers it: the account
+  // may have moved in another window, which a refused purchase finds out.
+  const asked = confirming ?? confirmingOffer;
+  if (asked !== null && isComparableMembershipTier(tier)) {
+    const offered = cardAction({
+      card: asked.tier,
+      selectedPeriod: asked.period,
+      accountTier: tier,
+      sellsSubscriptions: subscription !== null,
+      situation: subscription?.state ?? 'none',
+      heldPeriod,
+      move: actions.move,
+      planKind,
+      heldTier: prepaidHeld !== null && isComparableMembershipTier(prepaidHeld.tier) ? prepaidHeld.tier : undefined,
+    });
+    if (confirming === null ? offered !== 'choose' && offered !== 'move' : offered !== PREPAID_ACTION[confirming.kind]) closeConfirming();
+  }
+  const heldPlan = React.useMemo(
+    () => (heldPeriod === null || subscription === null ? null : { tier: subscription.tier, period: heldPeriod }),
+    [heldPeriod, subscription],
+  );
   const confirmingPrices = React.useMemo(
     () => catalog.find((offer) => offer.tier === confirming?.tier)?.prices ?? null,
     [catalog, confirming?.tier],
@@ -422,15 +454,24 @@ export function MembershipContent({
                 onChoose={handleChoose}
               />
               <PriceNotes taxIncluded={taxIncluded === true} prepaid={planKind === 'prepaid'} />
+              <AutoRenewConfirmDialog
+                offer={confirmingOffer}
+                held={heldPlan}
+                charging={charging}
+                working={pending?.kind === 'choose'}
+                onConfirm={choose}
+                onOpenChange={changeConfirming}
+              />
               <PrepaidConfirmDialog
                 purchase={confirming}
                 prices={confirmingPrices}
                 currentPeriodEnd={prepaidHeld?.currentPeriodEnd ?? null}
-                heldPeriod={heldPeriod}
+                held={heldPlan}
+                taxIncluded={taxIncluded === true}
                 quote={confirming === null || confirming.kind !== 'upgrade' ? null : (upgradeQuotes?.[confirming.tier] ?? null)}
                 working={pending?.kind === 'choose'}
                 onConfirm={choose}
-                onOpenChange={closeConfirming}
+                onOpenChange={changeConfirming}
               />
             </section>
           ) : null}
@@ -527,27 +568,40 @@ const TIER_CARD_SKELETONS = [...COMPARABLE_MEMBERSHIP_TIERS, 'enterprise'] as co
  * legs, and a user who assumes a tier comes with generation credits finds
  * out mid-generation; the tax line says the prices include tax where the
  * billing service says so (inner#2158), and otherwise stops at "excluded"
- * because nothing anywhere calculates tax (#170). A prepaid term adds that
- * nothing renews it. The loading frame draws the untaxed lines, before the
- * answer says otherwise.
+ * because the checkout page adds it. The refund rule is told before a tier is
+ * chosen (inner#1058). A prepaid term adds that nothing renews it.
  * @param props - What the answer says about the prices.
  * @param props.taxIncluded - Whether the prices include tax.
  * @param props.prepaid - Whether the membership is a prepaid term.
  * @returns The lines.
  */
-function PriceNotes({
-  taxIncluded = false,
-  prepaid = false,
-}: {
-  taxIncluded?: boolean;
-  prepaid?: boolean;
-}): React.JSX.Element {
+function PriceNotes({ taxIncluded, prepaid }: { taxIncluded: boolean; prepaid: boolean }): React.JSX.Element {
   const t = useTranslation();
   return (
     <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
       <li data-testid='membership-no-credits'>{t('membership.noCreditsIncluded')}</li>
       <li data-testid='membership-tax-note'>{t(taxIncluded ? 'membership.taxIncludedNote' : 'membership.taxNote')}</li>
+      <li data-testid='membership-refund-note'>{t(prepaid ? 'membership.prepaid.refundRule' : 'membership.refundRule')}</li>
       {prepaid ? <li data-testid='membership-prepaid-note'>{t('membership.prepaid.noAutoCharge')}</li> : null}
+    </ul>
+  );
+}
+
+/**
+ * The price list's sentences while the answer is on its way: the tax line and
+ * the refund rule follow how the deployment sells, so each is a bar until then.
+ * @returns The lines, waiting.
+ */
+function PriceNotesSkeleton(): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
+      <li data-testid='membership-no-credits'>{t('membership.noCreditsIncluded')}</li>
+      {['w-24', 'w-72'].map((width) => (
+        <li key={width} className='flex h-lh items-center'>
+          <Skeleton className={`h-3.5 ${width}`} data-testid='price-note-skeleton' />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -638,7 +692,7 @@ export function MembershipLoading({
                   />
                 ))}
               </div>
-              <PriceNotes />
+              <PriceNotesSkeleton />
             </section>
           ) : null}
           {tier !== null && isComparableMembershipTier(tier) ? (

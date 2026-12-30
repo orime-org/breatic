@@ -405,6 +405,18 @@ export async function findLiveTasksByIds(ids: readonly string[]): Promise<TaskEn
 }
 
 /**
+ * Which of these ids are a mini-tool's tasks, and of what type.
+ * @param ids - Task ids.
+ * @returns The type of each one that is a mini-tool's.
+ * @throws {Error} When the database read fails.
+ */
+export async function listMiniToolTaskTypes(ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.select({ id: tasks.id, taskType: tasks.taskType }).from(tasks).where(and(inArray(tasks.id, [...ids]), eq(tasks.source, "mini_tool")));
+  return new Map(rows.map((row) => [row.id, row.taskType]));
+}
+
+/**
  * Convert a Drizzle row to a TaskEntity.
  * @param row - The raw Drizzle row selected from the `tasks` table.
  * @returns The mapped `TaskEntity`.
@@ -846,7 +858,8 @@ export async function getProviderTicket(id: string): Promise<StoredTicket> {
 }
 
 /**
- * Store a ticket over an older one: a run that kept an older ticket cannot write it back over a newer one.
+ * Store a ticket over an older one: a run that kept an older ticket cannot write it back over a newer one. The mark of
+ * the older ticket's send goes with it, in the same write.
  * @param id - The task.
  * @param ticket - provider's ticket.
  * @returns True when it was stored.
@@ -854,7 +867,7 @@ export async function getProviderTicket(id: string): Promise<StoredTicket> {
 export async function storeTicket(id: string, ticket: { version: number } & Record<string, unknown>): Promise<boolean> {
   const rows = await db
     .update(tasks)
-    .set({ providerTicket: ticket, providerTicketVersion: ticket.version, updatedAt: new Date() })
+    .set({ providerTicket: ticket, providerTicketVersion: ticket.version, providerSendingAt: null, updatedAt: new Date() })
     .where(and(eq(tasks.id, id), sql`coalesce(${tasks.providerTicketVersion}, -1) < ${ticket.version}`))
     .returning({ id: tasks.id });
   return rows.length > 0;
@@ -869,7 +882,7 @@ export async function markSending(id: string): Promise<void> {
 }
 
 /**
- * Clear the mark of a send in flight, once its answer is stored.
+ * Clear the mark of a send in flight, once the result it brought is recorded.
  * @param id - The task.
  */
 export async function clearSending(id: string): Promise<void> {

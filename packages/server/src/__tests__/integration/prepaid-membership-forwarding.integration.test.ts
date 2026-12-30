@@ -74,8 +74,46 @@ describe("the plan change carries the return address (PD-9)", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ url: cashier });
     expect(suite.received).toEqual([
-      { method: "POST", path: `/v1/users/${userId}/subscription/change?locale=en`, signer: "product", idempotencyKey: key, body },
+      { method: "POST", path: `/v1/users/${userId}/subscription/change?locale=en`, signer: "product", idempotencyKey: key, body: { ...body, checkoutSnapshot: expect.any(Object) } },
     ]);
+  });
+});
+
+describe("the quote an auto-renewing purchase is confirmed on (inner#1058)", () => {
+  const body = { tier: "team", period: "month", time_zone: "Asia/Singapore" };
+
+  it("is asked of the billing service and sent back as it answered", async () => {
+    const userId = await insertAccount(suite.sql);
+    const quote = { data: { kind: "change", quotedAt: 1_800_000_000 } };
+    suite.reply = () => ({ status: 200, body: quote });
+
+    const res = await send(userId, "POST", "/account/subscription/quote", body);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(quote);
+    expect(suite.received).toEqual([
+      { method: "POST", path: `/v1/users/${userId}/subscription/quote?locale=en`, signer: "product", idempotencyKey: null, body },
+    ]);
+  });
+
+  it("passes on the billing service's refusal", async () => {
+    const userId = await insertAccount(suite.sql);
+    const refusal = { error: { code: 409, message: "You are already on this plan." } };
+    suite.reply = () => ({ status: 409, body: refusal });
+
+    const res = await send(userId, "POST", "/account/subscription/quote", body);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(refusal);
+  });
+
+  it("refuses a request without a time zone before asking", async () => {
+    const userId = await insertAccount(suite.sql);
+
+    const res = await send(userId, "POST", "/account/subscription/quote", { tier: "team", period: "month" });
+
+    expect(res.status).toBe(422);
+    expect(suite.received).toEqual([]);
   });
 });
 

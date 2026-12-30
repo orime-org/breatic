@@ -45,14 +45,14 @@ function sentBody(): unknown {
 
 describe('startSubscriptionCheckout time_zone (PD-T1)', () => {
   it('sends the browser\'s zone with a prepaid renewal', async () => {
-    await startSubscriptionCheckout({ tier: 'pro', period: 'year' }, HREF, 'key-1', true);
+    await startSubscriptionCheckout({ tier: 'pro', period: 'year' }, HREF, 'key-1', { consented: true });
     expect(sentBody()).toMatchObject({ tier: 'pro', period: 'year', return_url: HREF, consented: true, time_zone: BROWSER_ZONE });
   });
 });
 
 describe('changeSubscriptionPlan time_zone (PD-T2)', () => {
   it('sends the browser\'s zone with a prepaid upgrade', async () => {
-    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-2', HREF, true);
+    await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-2', { consented: true }, HREF);
     expect(sentBody()).toMatchObject({ tier: 'team', period: 'month', return_url: HREF, consented: true, time_zone: BROWSER_ZONE });
   });
 });

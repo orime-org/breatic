@@ -7,8 +7,8 @@
       "params": {
         "audio": "https://example.com/audio.mp3",
         "mode": "description",
-        "instrumental": false,
-        "version": "v6"
+        "version": "v6",
+        "instrumental": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -17,8 +17,8 @@
           "prompt": "a red fox running through fresh snow at dawn",
           "audio": "https://example.com/audio.mp3",
           "mode": "description",
-          "instrumental": false,
-          "version": "v6"
+          "version": "v6",
+          "instrumental": false
         }
       }
     }

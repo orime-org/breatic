@@ -14,6 +14,8 @@ import { createMediaRunner } from "../runner.js";
 import { driven, fakeUpstream, type Reply } from "./fake-upstream.js";
 
 const config = shipped();
+// A sample is one call, so no model carries the call that follows it: that one would have to be bound to the same upstreams.
+const singles = Object.fromEntries(Object.entries(config.media.models).map(([name, { followed_by: _followed, ...model }]) => [name, model]));
 const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
 /**
@@ -127,7 +129,7 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
     const upstreams = { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } };
     const only: ProviderConfigInput = gateway
       ? { ...config, upstreams }
-      : { ...config, upstreams, media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } } };
+      : { ...config, upstreams, media: { models: { ...singles, [model]: { ...singles[model]!, upstreams: [{ ...binding, weight: 0 }] } } } };
     const keyOf = gateway ? (name: string): string | undefined => (name === config.upstreams[binding.upstream]!.key_env ? "gateway" : directKeys(name)) : directKeys;
     const runner = createMediaRunner(createProvider({ config: only, keyOf, llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
     const planned = await runner.plan(model, run, { mode: "upstream", upstream: binding.upstream }, { idempotencyKey: "Sample", sourceKeys: {}, clones: [], durations: {} });

@@ -51,8 +51,12 @@ export type ParamViolation =
       readonly given: unknown;
       /** The forced value's id. */
       readonly force: string;
+      /** While what the forced value applies. */
+      readonly when: ParamGate;
       /** The value it locks the param to. */
       readonly value: ParamScalar;
+      /** Each param `when` reads that a forced value holds itself, what holds it and at what: changing `when` alone would leave it standing. */
+      readonly held?: readonly { readonly param: string; readonly value: ParamScalar; readonly when: ParamGate }[];
     };
 
 /** Params after the forced values are applied, and which forced value set what. */
@@ -203,7 +207,7 @@ export function promptTaken(
  * @returns The first conditional range whose condition holds, its missing ends
  *   taken from the param's own, or the param's own range.
  */
-function boundsOf(spec: ResolvableParam, params: Readonly<Record<string, unknown>>): { min?: number; max?: number } {
+export function boundsOf(spec: ResolvableParam, params: Readonly<Record<string, unknown>>): { min?: number; max?: number } {
   const found = spec.bounds?.find((bound) => gateHolds(bound.when, params));
   return { min: found?.min ?? spec.min, max: found?.max ?? spec.max };
 }
@@ -246,7 +250,11 @@ export function checkParamCombination(
     const given = input[param];
     const force = forcedBy[param];
     if (force !== undefined && !isBlank(spec, given) && given !== afterForces[param]) {
-      found.push({ param, rule: "forced", given, force: force.id, value: afterForces[param] as ParamScalar });
+      const held = gateParams(force.when).flatMap((read) => {
+        const by = forcedBy[read];
+        return by === undefined ? [] : [{ param: read, value: afterForces[read] as ParamScalar, when: by.when }];
+      });
+      found.push({ param, rule: "forced", given, force: force.id, when: force.when, value: afterForces[param] as ParamScalar, ...(held.length > 0 && { held }) });
       continue;
     }
     const value = resolved[param];

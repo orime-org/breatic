@@ -75,13 +75,14 @@ export function ListLoadError({ message, onRetry, testId }: ListLoadErrorProps):
 /** The paging part of a list query. */
 interface LoadMoreQuery {
   hasNextPage: boolean;
-  isFetchingNextPage: boolean;
+  isFetching: boolean;
   isFetchNextPageError: boolean;
   fetchNextPage: () => Promise<unknown>;
 }
 
 /**
- * A list's Load more: drawn while a next page exists, waiting while it reads, and Retry once that read failed.
+ * A list's Load more: drawn while a next page exists, waiting while the list reads (asking for a page during a re-read
+ * cancels it), and Retry once that read failed.
  * @param props - The list's paging.
  * @param props.query - Its paging state.
  * @param props.className - Where it sits.
@@ -93,7 +94,7 @@ export function LoadMoreButton({ query, className }: { query: LoadMoreQuery; cla
   const { fetchNextPage } = query;
   const more = React.useCallback((): void => { void fetchNextPage(); }, [fetchNextPage]);
   if (!query.hasNextPage) return null;
-  return <Button type='button' variant='outline' size='sm' className={cn('w-full', className)} loading={query.isFetchingNextPage} onClick={more}>
+  return <Button type='button' variant='outline' size='sm' className={cn('w-full', className)} loading={query.isFetching} onClick={more}>
     {t(query.isFetchNextPageError ? 'timeline.retry' : 'timeline.webAnimation.picker.loadMore')}
   </Button>;
 }

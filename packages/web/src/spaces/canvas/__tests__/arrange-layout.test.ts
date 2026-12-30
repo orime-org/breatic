@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import {
   arrangeFrame,
   arrangeUnits,
+  movedNodes,
   planArrange,
   planGroupFit,
   type ArrangeUnit,
@@ -96,6 +97,19 @@ describe('planArrange — where each unit lands', () => {
     expect(at.get('e')).toEqual({ x: col1, y: row1 });
   });
 
+  it('reads the rows off the height each node draws, and leaves room for the results under it', () => {
+    // The results under a reach past the top of b and d.
+    const units = [{ ...unit('a', 0, 0, 100, 208), rowHeight: 100 }, unit('b', 0, 150), unit('c', 200, 0), unit('d', 200, 150)];
+
+    const at = planArrange(units, 'grid');
+
+    const next = 100 + COUNTS_PX + GAP_PX;
+    expect(at.get('a')).toEqual({ x: 0, y: 0 });
+    expect(at.get('c')).toEqual({ x: next, y: 0 });
+    expect(at.get('b')).toEqual({ x: 0, y: 208 + GAP_PX });
+    expect(at.get('d')).toEqual({ x: next, y: 208 + GAP_PX });
+  });
+
   it('starts from the origin it is given instead of the selection top-left', () => {
     const at = planArrange([unit('a', 300, 300), unit('b', 600, 300)], 'row', { x: 24, y: 72 });
 
@@ -151,14 +165,14 @@ describe('arrangeUnits — what moves', () => {
     expect(arrangeUnits(['a', 'n', 'b'], nodes, new Set(), new Set()).units.map((u) => u.id)).toEqual(['a', 'b']);
   });
 
-  it('keeps a locked unit and a remotely held unit in place and says so', () => {
-    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 0), node('r', 'image', 400, 0), node('b', 'image', 600, 0)];
+  it('keeps a locked unit and a remotely held unit in place and counts them', () => {
+    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 0), node('k', 'image', 300, 0), node('r', 'image', 400, 0), node('b', 'image', 600, 0)];
 
-    const result = arrangeUnits(['a', 'l', 'r', 'b'], nodes, new Set(['l']), new Set(['r']));
+    const result = arrangeUnits(['a', 'l', 'k', 'r', 'b'], nodes, new Set(['l', 'k']), new Set(['r']));
 
     expect(result.units.map((u) => u.id)).toEqual(['a', 'b']);
-    expect(result.skippedLocked).toBe(true);
-    expect(result.skippedRemote).toBe(true);
+    expect(result.lockedCount).toBe(2);
+    expect(result.heldCount).toBe(1);
   });
 
   it('moves nothing in a locked Group: its members are all frozen', () => {
@@ -171,7 +185,140 @@ describe('arrangeUnits — what moves', () => {
     const result = arrangeUnits(['g'], nodes, new Set(['g', 'm1', 'm2']), new Set());
 
     expect(result.units).toEqual([]);
-    expect(result.skippedLocked).toBe(true);
+    expect(result.lockedCount).toBe(2);
+  });
+});
+
+describe('arrangeUnits — what stays and how much room a Group takes (inner#1858)', () => {
+  it('hands back the locked and held ones as units that stay, so the rest is laid out around them', () => {
+    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 10), node('r', 'image', 400, 0)];
+
+    const result = arrangeUnits(['a', 'l', 'r'], nodes, new Set(['l']), new Set(['r']));
+
+    expect(result.stays).toEqual([unit('l', 200, 10), unit('r', 400, 0)]);
+  });
+
+  it('takes a Group as the frame a move leaves it with, grown around a member reaching past it', () => {
+    const nodes = [
+      node('g', 'group', 100, 100, { size: { width: 300, height: 300 } }),
+      node('m', 'text', 80, 350, { parentId: 'g', size: { width: 100, height: 400 } }),
+      node('a', 'image', 900, 0),
+    ];
+
+    const result = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
+
+    expect(result.units).toContainEqual(unit('g', 56, 100, 344, 674));
+  });
+});
+
+describe('arrangeUnits — the row of results under a node (inner#1858)', () => {
+  it('makes the unit deeper and keeps the height the node draws, a Group by whatever reaches lowest', () => {
+    const nodes = [
+      node('a', 'image', 0, 0),
+      node('g', 'group', 300, 0, { size: { width: 200, height: 160 } }),
+      node('m', 'image', 320, 50, { parentId: 'g' }),
+      node('plain', 'image', 600, 0),
+    ];
+
+    const { units } = arrangeUnits(['a', 'g', 'plain'], nodes, new Set(), new Set(), new Map([['a', 108], ['m', 108]]));
+
+    expect(units).toEqual([
+      { ...unit('a', 0, 0, 100, 208), rowHeight: 100 },
+      { ...unit('g', 296, 0, 204, 258), rowHeight: 174 },
+      unit('plain', 600, 0),
+    ]);
+  });
+});
+
+describe('movedNodes — what an arrange writes (inner#1858)', () => {
+  it('moves a Group by its unit\'s travel, and leaves out a unit that did not travel', () => {
+    const nodes = [
+      node('g', 'group', 100, 100, { size: { width: 300, height: 300 } }),
+      node('m', 'text', 80, 350, { parentId: 'g' }),
+      node('a', 'image', 900, 0),
+    ];
+    const { units } = arrangeUnits(['g', 'a'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['g', { x: 1080, y: 100 }], ['a', { x: 900, y: 0 }]]), new Set());
+
+    expect([...moved]).toEqual([['g', { x: 1124, y: 100 }]]);
+  });
+
+  it('carries a note whose pin points into a moving node, and leaves the others', () => {
+    const nodes = [
+      node('a', 'image', 0, 0),
+      node('b', 'image', 500, 0),
+      node('on', 'annotation', 100, 60),
+      node('off', 'annotation', 300, 60),
+      node('held', 'annotation', 20, 20),
+    ];
+    const { units } = arrangeUnits(['a', 'b'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['a', { x: 10, y: 20 }], ['b', { x: 500, y: 0 }]]), new Set(['held']));
+
+    expect([...moved]).toEqual([['a', { x: 10, y: 20 }], ['on', { x: 110, y: 80 }]]);
+  });
+
+  it('carries a note on a member along with that member, or with its Group when the Group moves whole', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('m2', 'image', 300, 50, { parentId: 'g' }),
+      node('n', 'annotation', 350, 100),
+      node('x', 'image', 900, 0),
+    ];
+    const inside = arrangeUnits(['g'], nodes, new Set(), new Set());
+    const whole = arrangeUnits(['g', 'x'], nodes, new Set(), new Set());
+
+    expect(movedNodes(nodes, inside.units, new Map([['m1', { x: 50, y: 50 }], ['m2', { x: 300, y: 250 }]]), new Set()).get('n')).toEqual({ x: 350, y: 300 });
+    expect(movedNodes(nodes, whole.units, new Map([['g', { x: 0, y: 70 }], ['x', { x: 900, y: 0 }]]), new Set()).get('n')).toEqual({ x: 350, y: 170 });
+  });
+
+  it('gives a note over several nodes to the one drawn on top: a node over a Group, the later over the earlier', () => {
+    const nodes = [
+      node('under', 'image', 0, 0),
+      node('over', 'image', 50, 50),
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('n', 'annotation', 60, 60),
+    ];
+    const { units } = arrangeUnits(['under', 'over', 'g'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['under', { x: 1, y: 0 }], ['over', { x: 50, y: 150 }], ['g', { x: 3, y: 0 }]]), new Set());
+
+    expect(moved.get('n')).toEqual({ x: 60, y: 160 });
+  });
+
+  it('gives a note over a Group member and a loose node to the member, which is drawn over every loose node', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('member', 'image', 50, 50, { parentId: 'g' }),
+      node('loose', 'image', 60, 60),
+      node('n', 'annotation', 70, 70),
+    ];
+    const { units } = arrangeUnits(['g', 'loose'], nodes, new Set(), new Set());
+
+    const moved = movedNodes(nodes, units, new Map([['g', { x: 0, y: 700 }], ['loose', { x: 900, y: 60 }]]), new Set());
+
+    expect(moved.get('n')).toEqual({ x: 70, y: 770 });
+  });
+
+  it('leaves out a unit off by no more than a rounding hair', () => {
+    const nodes = [node('a', 'image', 360.0000000000001, 0), node('b', 'image', 0, 0)];
+    const { units } = arrangeUnits(['a', 'b'], nodes, new Set(), new Set());
+
+    expect(movedNodes(nodes, units, new Map([['a', { x: 360, y: 0 }], ['b', { x: 0, y: 1 }]]), new Set())).toEqual(new Map([['b', { x: 0, y: 1 }]]));
+  });
+
+  it('leaves a note on a node that stays, even with a moving Group under it', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('locked', 'image', 50, 50),
+      node('x', 'image', 900, 0),
+      node('n', 'annotation', 60, 60),
+    ];
+    const { units } = arrangeUnits(['g', 'locked', 'x'], nodes, new Set(['locked']), new Set());
+
+    expect(movedNodes(nodes, units, new Map([['g', { x: 0, y: 500 }], ['x', { x: 900, y: 0 }]]), new Set()).has('n')).toBe(false);
   });
 });
 

@@ -34,6 +34,7 @@ import {
   UploadHttpError,
   workflowInstanceId,
   type CompletionWaiter,
+  type HalfWidthRoll,
 } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
@@ -65,6 +66,8 @@ export interface OutputsToStore {
   grants: readonly OutputGrant[] | undefined;
   /** Record the grants once opened (`result.outputGrants`). */
   recordGrants: (grants: OutputGrant[]) => Promise<unknown>;
+  /** Store each output turned half way round (inner#1696). */
+  rollHalfWidth?: HalfWidthRoll;
   /** The bytes each inline output answered: held only by the pickup the vendor answered in. */
   inline?: readonly (Blob | undefined)[];
 }
@@ -158,7 +161,13 @@ async function readInstance(store: OutputsToStore, output: FactOutput, grant: No
  * @returns Waiting, or voided.
  */
 async function create(store: OutputsToStore, output: FactOutput, grant: NonNullable<OutputGrant>, bytes: Blob | undefined): Promise<OutputStanding> {
-  const to: AigcOutputStore = { storageKey: grant.storageKey, contentType: grant.contentType, waiter: store.waiter, deadlineAt: store.deadlineAt };
+  const to: AigcOutputStore = {
+    storageKey: grant.storageKey,
+    contentType: grant.contentType,
+    waiter: store.waiter,
+    deadlineAt: store.deadlineAt,
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
+  };
   try {
     if ("url" in output) await startAigcOutputFetch(to, output.url);
     else await startAigcOutputUpload(to, bytes!);
@@ -222,6 +231,7 @@ async function standingOf(store: OutputsToStore, index: number, grant: OutputGra
   }
   if (read.state === "voided") return { state: "voided" };
   if (read.state === "pending") return { state: "waiting" };
+  if (read.state === "intermediate") return { state: "stored", output: { url: read.url } };
   return { state: "stored", output: outputOf(read.stored, output) };
 }
 

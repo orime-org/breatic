@@ -283,7 +283,7 @@ class CompleteTransferGrant implements fc.AsyncCommand<Model, Real> {
    * @returns Once the step is applied and checked.
    */
   async run(model: Model, real: Real): Promise<void> {
-    const done = await uploadGrantRepo.completeTransferGrant(real.key);
+    const done = await uploadGrantRepo.completeUnfiledGrant(real.key);
     expect(done).toBe(model.state !== "voided");
     if (model.state === "finishing") model.state = "completed";
     await checkInvariants(model, real);
@@ -291,7 +291,7 @@ class CompleteTransferGrant implements fc.AsyncCommand<Model, Real> {
 
   /** @returns The command's name. */
   toString(): string {
-    return "completeTransferGrant";
+    return "completeUnfiledGrant";
   }
 }
 

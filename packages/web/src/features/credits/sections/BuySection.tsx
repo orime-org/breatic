@@ -22,6 +22,7 @@ import {
 } from '@web/features/credits/section-chrome';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
+import { usePageRestored } from '@web/lib/use-page-restored';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
 
 /** The overview to read a balance from. */
@@ -58,6 +59,8 @@ export function BuySection({ overview }: BuySectionProps): React.JSX.Element {
   const close = React.useCallback((open: boolean): void => {
     if (!open) setChosen(null);
   }, []);
+  // Back from the payment page, a purchase is confirmed anew.
+  usePageRestored(React.useCallback(() => setChosen(null), []));
 
   if (!overview.selling) {
     return (

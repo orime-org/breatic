@@ -177,6 +177,8 @@ export interface ParamDescriptor {
   max_bytes?: number;
   /** The largest result the model makes, in pixels, for a param that multiplies the source's size (inner#2441). */
   max_result_pixels?: number;
+  /** The largest frame the model takes here, as width and height in pixels (inner#2496). */
+  max_frame?: readonly [number, number];
   /** The file containers the model takes, by extension (inner#2441). */
   containers?: readonly string[];
   /** The fewest entries a run takes; the panel keeps rows up to it. */
@@ -385,13 +387,13 @@ export interface ModelCatalog {
 // availability instead of about classification.
 
 /**
- * Image model `mode` values that make a model generatable: text-to-image and
- * image-to-image. A model qualifies when ANY of its modes is one of these, so
- * a model tagged with another mode as well qualifies through its `t2i` or
- * `i2i` one. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
+ * Image model `mode` values that make a model generatable: text-to-image,
+ * image-to-image and the panorama of a place. A model qualifies when ANY of
+ * its modes is one of these, so a model tagged with another mode as well
+ * qualifies through the one listed here. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
  * in the mini-tool system.
  */
-export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
+export const IMAGE_GENERATION_MODES = ["t2i", "i2i", "panorama"] as const;
 
 /**
  * Video model `mode` values that make a model offerable in the video Generate
@@ -573,6 +575,7 @@ const paramDescriptorSchema = z
     max_total_duration: z.number().optional().catch(undefined),
     max_bytes: z.number().optional().catch(undefined),
     max_result_pixels: z.number().optional().catch(undefined),
+    max_frame: z.tuple([z.number(), z.number()]).optional().catch(undefined),
     containers: z.array(z.string()).optional().catch(undefined),
     min_items: z.number().optional().catch(undefined),
     replaces: z.string().optional().catch(undefined),

@@ -14,13 +14,14 @@ import {
 } from '@web/pages/studio/container/studio-tabs';
 
 describe('studio-tabs (spec §6.1 — Works tab at the 3rd position)', () => {
-  it('orders the six tabs projects → archived → works → members → credits → settings', () => {
+  it('orders the seven tabs projects → archived → works → members → credits → usage → settings', () => {
     expect(STUDIO_TABS.map((tab) => tab.key)).toEqual([
       'projects',
       'archived',
       'works',
       'members',
       'credits',
+      'usage',
       'settings',
     ]);
   });
@@ -34,35 +35,37 @@ describe('studio-tabs (spec §6.1 — Works tab at the 3rd position)', () => {
     expect(works?.teamOnly).toBe(false);
   });
 
-  it('shows Works for a team studio (6 tabs for its admin, Members included)', () => {
+  it('shows Works for a team studio (7 tabs for its admin, Members included)', () => {
     const keys = visibleStudioTabs('team', 'admin').map((tab) => tab.key);
     expect(keys).toContain('works');
     expect(keys).toContain('members');
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(7);
   });
 
-  it('shows all 6 tabs to a personal studio\'s admin (Members read-only there)', () => {
+  it('shows all 7 tabs to a personal studio\'s admin (Members read-only there)', () => {
     const keys = visibleStudioTabs('personal', 'admin').map((tab) => tab.key);
     expect(keys).toContain('works');
     expect(keys).toContain('members');
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(7);
   });
 });
 
-describe('visibleStudioTabs — Archived and Credits belong to the studio admin alone', () => {
-  it('keeps Archived and Credits for the admin', () => {
+describe('visibleStudioTabs — Archived, Credits and Usage belong to the studio admin alone', () => {
+  it('keeps Archived, Credits and Usage for the admin', () => {
     for (const type of ['team', 'personal'] as const) {
       const keys = visibleStudioTabs(type, 'admin').map((tab) => tab.key);
       expect(keys).toContain('archived');
       expect(keys).toContain('credits');
+      expect(keys).toContain('usage');
     }
   });
 
-  it('drops Archived and Credits for every other role, leaving the other four', () => {
+  it('drops Archived, Credits and Usage for every other role, leaving the other four', () => {
     for (const role of ['maintainer', 'guest'] as const) {
       const keys = visibleStudioTabs('team', role).map((tab) => tab.key);
       expect(keys).not.toContain('archived');
       expect(keys).not.toContain('credits');
+      expect(keys).not.toContain('usage');
       expect(keys).toHaveLength(4);
     }
   });

@@ -63,7 +63,7 @@ export function ProjectListBody({ list, archived, sort, view, empty }: ProjectLi
     return (
       <div role='alert' className='flex flex-col items-center gap-3 px-4 py-[72px] text-center text-sm text-muted-foreground'>
         {t('studio.container.list.loadFailed')}
-        <Button type='button' variant='outline' size='sm' onClick={list.retryFirstPage}>
+        <Button type='button' variant='outline' size='sm' className='text-foreground' onClick={list.retryFirstPage}>
           {t('studio.container.list.retry')}
         </Button>
       </div>
@@ -98,7 +98,7 @@ export function ProjectListBody({ list, archived, sort, view, empty }: ProjectLi
       {list.pageFailed && !list.isFetchingNextPage ? (
         <div role='alert' className='flex items-center justify-center gap-2.5 pt-[18px] text-xs text-muted-foreground'>
           {t('studio.container.list.pageFailed')}
-          <Button type='button' variant='outline' size='sm' onClick={list.loadMore}>
+          <Button type='button' variant='outline' size='sm' className='text-foreground' onClick={list.loadMore}>
             {t('studio.container.list.retry')}
           </Button>
         </div>

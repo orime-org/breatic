@@ -115,6 +115,7 @@ test('understands a long uploaded audio file and writes its result @needs-model 
       response.request().method() === 'POST',
     );
     await understandItem.click();
+    await page.getByTestId('understand-run').click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const { data: { task_id: taskId } } = await response.json() as { data: { task_id: string } };
@@ -172,6 +173,7 @@ test('understands an oversized uploaded video and writes its result @needs-model
       response.request().method() === 'POST',
     );
     await understandItem.click();
+    await page.getByTestId('understand-run').click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const { data: { task_id: taskId } } = await response.json() as { data: { task_id: string } };

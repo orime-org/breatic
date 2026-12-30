@@ -5,6 +5,7 @@
   "runs": [
     {
       "params": {
+        "delivery_mode": "BALANCED",
         "speed": 1,
         "voice_id": "Dennis"
       },
@@ -13,6 +14,7 @@
         "model": "realtime-tts-2",
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
+          "delivery_mode": "BALANCED",
           "speed": 1,
           "voice_id": "Dennis"
         }

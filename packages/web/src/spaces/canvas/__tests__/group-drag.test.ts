@@ -49,6 +49,28 @@ describe('a note and groups', () => {
   });
 });
 
+describe('planGroupDrag, sizing only what moved', () => {
+  // Each Group's member reaches past it.
+  const nodes = [
+    dn('g', 'group', 0, 0, 200, 200), dn('m', 'image', 40, 40, 300, 100, 'g'),
+    dn('h', 'group', 1000, 0, 200, 200), dn('n', 'image', 1040, 40, 300, 100, 'h'),
+  ];
+  const sized = (...moved: string[]): string[] =>
+    planGroupDrag(nodes.filter((node) => moved.includes(node.id)), nodes, new Set(), nodes, new Set(), true).expansions.map((one) => one.groupId);
+
+  it('grows a Group that moved, and one with a member that did', () => {
+    expect(sized('g')).toEqual(['g']);
+    expect(sized('n')).toEqual(['h']);
+  });
+
+  it('grows none for a node elsewhere, where a drag grows every one', () => {
+    const loose = dn('loose', 'image', 5000, 0, 100, 100);
+
+    expect(planGroupDrag([loose], [...nodes, loose], new Set(), nodes, new Set(), true).expansions).toEqual([]);
+    expect(planGroupDrag([loose], [...nodes, loose]).expansions).toHaveLength(2);
+  });
+});
+
 describe('planGroupDrag', () => {
   it('A: a top-level node dropped with its center inside a Group joins it (relative position)', () => {
     const f = dn('f', 'group', 0, 0, 200, 200);

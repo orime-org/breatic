@@ -102,8 +102,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
   model?: string;
   /**
    * Generation sub-mode (wire `data.mode`) — the manual toggle state, one
-   * value set per modality (image: `t2i` / `i2i`). Projected so the Generate
-   * panel reads it via the view like model / paramsByModel.
+   * value set per modality (image: `t2i` / `i2i` / `panorama`). Projected so the
+   * Generate panel reads it via the view like model / paramsByModel.
    */
   mode?: string;
   /**

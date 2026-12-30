@@ -345,6 +345,20 @@ describe('useCanvasStore', () => {
     expect(useCanvasStore.getState().pendingHistoryCommand).toBeNull();
   });
 
+  it('carries a Tidy up request to the canvas, which consumes it, and drops it on leaving the project (inner#1858)', () => {
+    expect(useCanvasStore.getState().pendingTidyUp).toBe(false);
+    useCanvasStore.getState().requestTidyUp();
+    expect(useCanvasStore.getState().pendingTidyUp).toBe(true);
+    useCanvasStore.getState().consumeTidyUp();
+    expect(useCanvasStore.getState().pendingTidyUp).toBe(false);
+
+    useCanvasStore.getState().requestTidyUp();
+    useCanvasStore.getState().setCanTidyUp(true);
+    useCanvasStore.getState().reset();
+    expect(useCanvasStore.getState().pendingTidyUp).toBe(false);
+    expect(useCanvasStore.getState().canTidyUp).toBe(false);
+  });
+
   it('setHistoryAvailability mirrors the canvas undo manager flags (canvas → chrome)', () => {
     expect(useCanvasStore.getState().canUndo).toBe(false);
     expect(useCanvasStore.getState().canRedo).toBe(false);

@@ -373,6 +373,27 @@ describe("Tasks routes", () => {
     );
   });
 
+  it("carries what the user asked through to the job (inner#2234)", async () => {
+    await createApp().request("/api/v1/canvas/understand", {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify({
+        project_id: PID,
+        space_id: SID,
+        source_type: "image",
+        source_url: "https://cdn/x.png",
+        node_ids: [READ_INTO],
+        prompt: "Which brands are visible?",
+      }),
+    });
+
+    expect(mockQueueAdd).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ params: expect.objectContaining({ prompt: "Which brands are visible?" }) }),
+      expect.anything(),
+    );
+  });
+
   // The label is what the user sees naming this run in the node's task
   // list, and the two other writers of that column put the model or the tool
   // there — a proper noun, the same in every language. A reading is a model

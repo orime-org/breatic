@@ -754,6 +754,8 @@ function ProjectWorkspace({
   // undo manager); the toolbar posts commands back through the store mailbox.
   const canUndo = useCanvasStore((s) => s.canUndo);
   const canRedo = useCanvasStore((s) => s.canRedo);
+  const canTidyUp = useCanvasStore((s) => s.canTidyUp);
+  const requestTidyUp = useCanvasStore((s) => s.requestTidyUp);
   const requestHistoryCommand = useCanvasStore(
     (s) => s.requestHistoryCommand,
   );
@@ -1063,6 +1065,7 @@ function ProjectWorkspace({
               archived={archived}
               canRename={project.canManageMeta}
               canLeave={project.canLeave}
+              canViewUsage={project.canViewUsage}
               credits={credits}
               onRename={(next) => renameMutation.mutate(next)}
               members={members}
@@ -1256,6 +1259,8 @@ function ProjectWorkspace({
                                 onZoomOut={() => requestViewportCommand('zoomOut')}
                                 onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
                                 onFit={() => requestViewportCommand('fit')}
+                                canTidyUp={canTidyUp}
+                                onTidyUp={requestTidyUp}
                                 onToggleSnap={toggleSnapToGrid}
                                 onToggleMinimap={toggleMinimap}
                                 onUndo={() => requestHistoryCommand('undo')}

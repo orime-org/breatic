@@ -16,7 +16,7 @@ interface FakeVersion {
   playback: { kind: "native" | "alpha-packed" };
   display: { width: number; height: number; fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number; leadFrames: number };
   toolSource: { sourceDecodeKey: string; videoFrames?: number };
-  color: { toneMap: "none" | "sdr-bt709" };
+  plan: { color: { toneMap: "none" | "sdr-bt709" } };
 }
 
 const h = vi.hoisted(() => ({
@@ -55,6 +55,7 @@ const CONFIG = {
       vp9_alpha_encode_pixels_per_second: 9_000_000,
       prores_4444_encode_pixels_per_second: 26_000_000,
       prores_alpha_bits_per_pixel: 8,
+      tonemap_pixels_per_second: 420_000_000,
       decode_convert_pixels_per_second: { sdr_8bit: 910_000_000, sdr_prores: 820_000_000, sdr_other: 1_080_000_000, sdr_jpeg2000: 25_000_000 },
     },
   },
@@ -117,7 +118,7 @@ function version(transparent: boolean, seconds: number, hdr = false, frame = { w
     playback: { kind: transparent ? "alpha-packed" : "native" },
     display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30, realFrameCount: seconds * 30, leadFrames: 0 },
     toolSource: { sourceDecodeKey: "sdr_8bit" },
-    color: { toneMap: hdr ? "sdr-bt709" : "none" },
+    plan: { color: { toneMap: hdr ? "sdr-bt709" : "none" } },
   };
 }
 
@@ -201,9 +202,43 @@ describe("prepareRun — a container video tool on an opaque source", () => {
     expect(run.params).toEqual({ range: { start: 0, end: 5 } });
     expect(run.credits).toBe(held(300, "MiniToolContainerStd1"));
   });
+
+  // The adjust tone maps an HDR source before it adjusts, the same float conversion the HDR tool makes (inner#1615).
+  it("runs an adjust of an HDR source on the HDR tool's class, held to its precheck", async () => {
+    const src = stored("v/a.mp4", { mimeType: "video/mp4", presented: version(false, 10, true) });
+    const run = await prepareRun(tool("video.adjust"), request("video.adjust", src, { value: {} }));
+    expect(run.params).toEqual({ value: {}, container_class: "MiniToolContainerStd4" });
+    expect(run.credits).toBe(held(600, "MiniToolContainerStd4"));
+  });
+
+  // Without a version nothing tells an HDR source from an SDR one.
+  it.each(["edit_over_cap", "classification_unknown", "too_long"])("runs an adjust of a source unpresented for %s on the HDR tool's class", async (failure) => {
+    const src = stored("v/a.mp4", { mimeType: "video/mp4", seconds: 200, failure });
+    const run = await prepareRun(tool("video.adjust"), request("video.adjust", src, { value: {} }, false));
+    expect(run.params).toEqual({ value: {}, container_class: "MiniToolContainerStd4" });
+    expect(run.credits).toBe(held(600, "MiniToolContainerStd4"));
+  });
+
+  it("leaves an adjust of an SDR source, and a cut of an HDR one, on their own class", async () => {
+    const sdr = stored("v/a.mp4", { mimeType: "video/mp4", presented: version(false, 10) });
+    const hdr = stored("v/b.mp4", { mimeType: "video/mp4", presented: version(false, 10, true) });
+    const runs = await Promise.all([
+      prepareRun(tool("video.adjust"), request("video.adjust", sdr, { value: {} })),
+      prepareRun(tool("video.cut"), request("video.cut", hdr, { range: { start: 0, end: 5 } })),
+    ]);
+    expect(runs.map((run) => run.params)).toEqual([{ value: {} }, { range: { start: 0, end: 5 } }]);
+    expect(runs.map((run) => run.credits)).toEqual([held(300, "MiniToolContainerStd1"), held(300, "MiniToolContainerStd1")]);
+  });
 });
 
 describe("prepareRun — a container video tool on a transparent source", () => {
+  it("estimates the tone map of an adjust of a transparent HDR source", async () => {
+    const src = stored("v/a.mov", { mimeType: "video/quicktime", seconds: 240, presented: version(true, 240, true) });
+    const run = await prepareRun(tool("video.adjust"), request("video.adjust", src, { value: {} }));
+    const seconds = 3 + 7200 * (2_073_600 / 910_000_000 + 2_073_600 / 420_000_000 + 2_073_600 / 9_000_000);
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
   it("writes WebM on the encoder class and holds the larger of the precheck and the estimate", async () => {
     const src = stored("v/a.webm", { presented: version(true, 10) });
     const run = await prepareRun(tool("video.cut"), request("video.cut", src, { range: { start: 0, end: 5 } }));

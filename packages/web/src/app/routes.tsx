@@ -44,7 +44,7 @@ const NotFoundPage = lazyRoute(routeImports.notFoundPage);
  *
  * `/`                      → redirect to /studio
  * `/studio`                → StudioPage (cross-studio "Recent" landing) [AUTH]
- * `/studio/:slug`          → StudioContainerPage (per-studio 6-tab)     [AUTH]
+ * `/studio/:slug`          → StudioContainerPage (one studio, its tabs) [AUTH]
  * `/studio/:slug/:tab`     → the same page opened at one of its tabs    [AUTH]
  * `/project/:projectId`    → ProjectPage (canvas + chat)                [AUTH]
  *

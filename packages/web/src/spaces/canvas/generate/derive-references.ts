@@ -17,6 +17,7 @@
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import type { NodeType } from '@breatic/shared';
 import type { NodeRef, NodeView, TypedNodeView } from '@web/data/yjs/node-view';
+import { ordinalCompare } from '@web/lib/ordinal-compare';
 
 /** One derived reference rail row (view-model, not stored in Yjs). */
 export interface ReferenceRailItem {
@@ -50,21 +51,6 @@ export interface ReferenceRailItem {
    * backend-prompt chip substitution and the rail hover preview.
    */
   textContent?: string;
-}
-
-/**
- * Compares two edge ids by CODE UNIT (ordinal), not locale. The tiebreak must
- * be identical on every client, and `String.prototype.localeCompare` collates
- * in the runtime's default locale — under da/nb the 'aa' hex digraph sorts
- * after 'z', so a Danish client would order tied references differently than
- * an English one, defeating the cross-client determinism this exists for
- * (adversarial round-2).
- * @param a - First edge id.
- * @param b - Second edge id.
- * @returns Negative, zero, or positive per ordinal order.
- */
-function ordinalCompare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**

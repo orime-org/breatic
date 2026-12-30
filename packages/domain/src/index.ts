@@ -24,6 +24,8 @@ export * as creditSourceRepo from "@domain/credit/creditSource.repo.js";
 export * as creditLotService from "@domain/credit/creditLot.service.js";
 export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidation.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
+export { activityOf, CHARGE_DESCRIPTIONS, taskChargeDescription, textToolChargeDescription } from "@domain/credit/charge-activity.js";
+export { modelDisplayName } from "@domain/credit/model-display-name.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as runHoldService from "@domain/credit/run-hold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
@@ -377,6 +379,7 @@ export {
   UnderstandRefused,
   understandMediaInBatches,
   LongMediaBatchFailureError,
+  LongMediaBatchIncompleteError,
   openLongMediaBatchOperation,
   longMediaInputDigest,
   longMediaOperationId,
@@ -425,7 +428,7 @@ export {
 } from "@domain/mini-tool/model-step-output.service.js";
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
 export {
-  getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,
+  getStepTicket, storeStepTicket, markStepSending,
   endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
 } from "@domain/mini-tool/model-step.service.js";
 export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
@@ -436,7 +439,7 @@ export * as miniToolExecutionService from "@domain/mini-tool/execution.service.j
 export * as miniToolDeliveryService from "@domain/mini-tool/delivery.service.js";
 export type { MiniToolDeliveryOutput, MiniToolDeliveryState, MiniToolDeliveryContext, MiniToolDeliveryAck, MiniToolDeliveryAcknowledgement, MiniToolDeliveryDeferral, MiniToolDeliveryCursor, PendingMiniToolDelivery, PendingMiniToolDeliveryPage } from "@domain/mini-tool/delivery.service.js";
 export type { MiniToolExecutionJob, MiniToolExecution, MiniToolExecutionCompletion } from "@domain/mini-tool/execution.service.js";
-export { escapeHtml, renderMail, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
+export { escapeHtml, renderMail, utcInstant, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
 
 export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
 export * as notificationRepo from "@domain/notification/notification.repo.js";

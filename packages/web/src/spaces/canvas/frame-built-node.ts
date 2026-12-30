@@ -15,7 +15,7 @@
 import type { Viewport } from '@xyflow/react';
 
 import { NODE_PANEL_GAP_PX } from '@web/spaces/canvas/_shared/NodePanelMount';
-import { frameProposal } from '@web/spaces/canvas/lib/place-flow';
+import { frameProposal, type Padding } from '@web/spaces/canvas/lib/place-flow';
 import {
   centerOf,
   groupRectForMembers,
@@ -129,6 +129,7 @@ export function freshNodesBox(built: readonly [Rect, ...Rect[]]): Rect {
  * @param pane.width - Its width.
  * @param pane.height - Its height.
  * @param now - The viewport the user is at.
+ * @param padding - The room to leave around what is shown whole.
  * @returns The viewport to move to, or null to stay.
  * @throws {never} Never.
  */
@@ -137,11 +138,12 @@ export function viewportForBuilt(
   source: Rect | null,
   pane: { width: number; height: number },
   now: Viewport,
+  padding?: Padding,
 ): Viewport | null {
   const { zoom } = now;
   if (zoom <= 0) return null;
   const view = { x: -now.x / zoom, y: -now.y / zoom, width: pane.width / zoom, height: pane.height / zoom };
-  if (built.width > view.width || built.height > view.height) return frameProposal(built, pane, zoom);
+  if (built.width > view.width || built.height > view.height) return frameProposal(built, pane, zoom, padding);
   const at = frameBuiltNode(built, source, view);
   if (at === null) return null;
   return { x: pane.width / 2 - at.x * zoom, y: pane.height / 2 - at.y * zoom, zoom };
@@ -149,10 +151,10 @@ export function viewportForBuilt(
 
 /**
  * Where to move the camera when a tool whose effect is seen in fine detail
- * opens on a node (the picture adjust, inner#1303 §6.1): close enough that the
- * node and its panel fill the view, and no closer than shows the picture at
- * its own pixels — the node then loads its full picture in place of the
- * thumbnail. The panel hangs under the node at its screen size whatever the
+ * opens on a node (an adjust, inner#1303 §6.1, inner#1615): close enough that the
+ * node and its panel fill the view, and no closer than shows the picture or
+ * the video at its own pixels — a picture's node then loads its full picture
+ * in place of the thumbnail. The panel hangs under the node at its screen size whatever the
  * zoom, so only the node scales; centred under the node in the centred view,
  * it fits across whatever the zoom, so only its height takes part. A user
  * already that close is left where they are; it never zooms out.

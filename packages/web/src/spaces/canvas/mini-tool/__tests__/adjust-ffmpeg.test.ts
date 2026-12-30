@@ -18,6 +18,7 @@ import { defaultAdjustValue, type AdjustValue } from '@breatic/shared';
 import { adjustPixels } from '@web/spaces/canvas/mini-tool/adjust-filters';
 
 import fixture from './fixtures/adjust-ffmpeg.json';
+import videoFixture from './fixtures/adjust-ffmpeg-video.json';
 
 /** A picture's pixels. */
 interface Pixels {
@@ -133,5 +134,25 @@ describe('the picture adjust against ffmpeg', () => {
     expect(Math.abs(together(r, g) - corr.rg)).toBeLessThan(0.15);
     expect(Math.abs(together(r, b) - corr.rb)).toBeLessThan(0.15);
     expect(Math.abs(together(g, b) - corr.gb)).toBeLessThan(0.15);
+  });
+});
+
+// inner#1615: the video preview turns a frame's colours into the codes its export works on, which are those of the
+// source's own matrix or, for an HDR source, of BT.709, and softens a transparent layer's edge as the export does.
+describe('the video preview against ffmpeg', () => {
+  describe.each(videoFixture.colors709)('a BT.709 frame with $filter', ({ value, pixels }) => {
+    it.each(Object.entries(pixels))('turns %s into what ffmpeg makes of it', (hex, expected) => {
+      const out = solid(rgbOf(hex), 16, 16);
+      adjustPixels(out, { ...defaultAdjustValue, ...value }, 1, out, out, { matrix: 'bt709' });
+      expect(gap(at(out, 8, 8), expected)).toBeLessThanOrEqual(5);
+    });
+  });
+
+  it.each(videoFixture.alphas)('softens a transparent edge as ffmpeg does with $filter', ({ value, row }) => {
+    const out = solid([128, 128, 128], 64, 16);
+    for (let y = 0; y < 16; y++) for (let x = 32; x < 64; x++) out.data[(y * 64 + x) * 4 + 3] = 0;
+    adjustPixels(out, { ...defaultAdjustValue, ...value }, 1, out, out, { softAlpha: true });
+    const got = Array.from({ length: 64 }, (_, x) => out.data[(8 * 64 + x) * 4 + 3] ?? 0);
+    expect(Math.max(...got.map((a, x) => Math.abs(a - (row[x] ?? 0))))).toBeLessThanOrEqual(3);
   });
 });

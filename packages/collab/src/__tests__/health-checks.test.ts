@@ -18,8 +18,8 @@
  * Postgres / Redis / Hocuspocus.
  */
 
-import { describe, it, expect, vi } from "vitest";
-import { buildCollabHealthChecks, type CollabHealthProbes } from "@collab/infra/health-checks.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { opensInTime, buildCollabHealthChecks, type CollabHealthProbes } from "@collab/infra/health-checks.js";
 
 function makeProbes(overrides: Partial<CollabHealthProbes> = {}): CollabHealthProbes {
   return {
@@ -111,5 +111,36 @@ describe("buildCollabHealthChecks", () => {
     const probes = makeProbes({ isHocuspocusListening: vi.fn(() => false) });
     const ws = buildCollabHealthChecks(probes).find((c) => c.name === "hocuspocus_listening")!;
     expect(await ws.check()).toBe(false);
+  });
+});
+
+describe("opensInTime (inner#1858)", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("answers true and closes what it opened, a failed close included", async () => {
+    const disconnect = vi.fn(async () => { throw new Error("store failed"); });
+
+    await expect(opensInTime(async () => ({ disconnect }), 2000)).resolves.toBe(true);
+
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("answers false when opening fails", async () => {
+    await expect(opensInTime(async () => { throw new Error("refused"); }, 2000)).resolves.toBe(false);
+  });
+
+  it("answers false past the limit, and still closes a connection that opens later", async () => {
+    vi.useFakeTimers();
+    const disconnect = vi.fn(async () => undefined);
+    let open: (connection: { disconnect: () => Promise<unknown> }) => void = () => undefined;
+    const answer = opensInTime(() => new Promise((resolve) => { open = resolve; }), 2000);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(answer).resolves.toBe(false);
+    expect(disconnect).not.toHaveBeenCalled();
+
+    open({ disconnect });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(disconnect).toHaveBeenCalledOnce();
   });
 });

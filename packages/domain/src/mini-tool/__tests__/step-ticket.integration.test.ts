@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createPgClient, initCore } from "@breatic/core";
 import { DeadlinePassed } from "@breatic/shared";
 import {
-  getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, endMiniToolModelStep,
+  getStepTicket, storeStepTicket, markStepSending, endMiniToolModelStep,
   listUnresolvedMiniToolModelSteps,
 } from "@domain/index.js";
 
@@ -80,14 +80,19 @@ describe("a model step's ticket", () => {
     const f = await seed();
     await storeStepTicket(f.taskId, f.stepId, { version: 1 });
     await markStepSending(f.taskId, f.stepId, DEADLINE, "frozen-upstream");
-    expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([{ stepId: f.stepId, ticket: { version: 1 }, upstream: "frozen-upstream" }]);
+    expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([{ stepId: f.stepId, ticket: { version: 1 }, upstream: "frozen-upstream", sending: true }]);
+    await storeStepTicket(f.taskId, f.stepId, { version: 2 });
+    expect(await listUnresolvedMiniToolModelSteps(f.taskId)).toEqual([{ stepId: f.stepId, ticket: { version: 2 }, upstream: "frozen-upstream", sending: false }]);
   });
 
-  it("carries a send mark between marking and clearing", async () => {
+  it("carries a send mark until a newer ticket is stored (inner#2177)", async () => {
     const f = await seed();
+    await storeStepTicket(f.taskId, f.stepId, { version: 1 });
     await markStepSending(f.taskId, f.stepId, DEADLINE, "wavespeed");
     expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeInstanceOf(Date);
-    await clearStepSending(f.taskId, f.stepId);
+    expect(await storeStepTicket(f.taskId, f.stepId, { version: 1 })).toBe(false);
+    expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeInstanceOf(Date);
+    expect(await storeStepTicket(f.taskId, f.stepId, { version: 2 })).toBe(true);
     expect((await getStepTicket(f.taskId, f.stepId)).sendingAt).toBeNull();
   });
 
@@ -153,9 +158,9 @@ describe("ending a model step", () => {
     expect((await stepRow(f)).output.miniToolConsumption).toMatchObject({ state: "known", known: 0, waiting: [] });
   });
 
-  it("adds the costs delivered before the end, once", async () => {
+  it("adds the costs a run of the release before inner#2177 left on the step", async () => {
     const f = await seed();
-    await appendMiniToolStepDeliveredCosts(f.taskId, f.stepId, [KNOWN]);
+    await pg`UPDATE task_upstream_steps SET output=${pg.json({ deliveredCosts: [KNOWN] })} WHERE id=${f.stepId}`;
     await endMiniToolModelStep({ taskId: f.taskId, stepId: f.stepId, end: { kind: "returned", link: "https://out.example/a.mp4" }, costs: [KNOWN], servedBy: "wavespeed" });
     expect((await stepRow(f)).output.miniToolConsumption).toMatchObject({ known: 0.5 });
   });

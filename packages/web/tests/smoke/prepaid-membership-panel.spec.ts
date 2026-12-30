@@ -236,9 +236,9 @@ test('renewing a prepaid term waits for consent and sends the period, consent, r
   await expect(dialog).toContainText(zh('membership.prepaidDialog.noAutoCharge'));
   await dialog.getByTestId('prepaid-period-year').click();
 
-  const pay = dialog.getByTestId('prepaid-pay');
+  const pay = dialog.getByTestId('membership-pay');
   await expect(pay).toBeDisabled();
-  await dialog.getByTestId('prepaid-consent').click();
+  await dialog.getByTestId('membership-consent-start').click();
   await expect(pay).toBeEnabled();
   await pay.click();
 
@@ -255,13 +255,14 @@ test('upgrading a prepaid term waits for consent and sends the change with its r
   await panel.getByTestId('membership-choose-team').click();
   const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.upgradeTitle', { tier: zh('membership.tier.team') }) });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(
-    zh('membership.prepaidDialog.upgradeAmountMonth', { amount: await zhMoney(page, TEAM_QUOTE.amountCents) }),
+  await expect(dialog.getByTestId('membership-quote')).toContainText(
+    zh('membership.prepaidDialog.taxIncluded', { amount: await zhMoney(page, TEAM_QUOTE.amountCents) }),
   );
+  await expect(dialog).toContainText(zh('membership.prepaidDialog.upgradeNoteMonth'));
 
-  const pay = dialog.getByTestId('prepaid-pay');
+  const pay = dialog.getByTestId('membership-pay');
   await expect(pay).toBeDisabled();
-  await dialog.getByTestId('prepaid-consent').click();
+  await dialog.getByTestId('membership-consent-start').click();
   await pay.click();
 
   const body = await sent;
@@ -292,9 +293,9 @@ test('an ended prepaid term says so and sells a new term behind the same consent
   await buy.click();
   const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.buyTitle', { tier: zh('membership.tier.pro') }) });
   await expect(dialog).toBeVisible();
-  const pay = dialog.getByTestId('prepaid-pay');
+  const pay = dialog.getByTestId('membership-pay');
   await expect(pay).toBeDisabled();
-  await dialog.getByTestId('prepaid-consent').click();
+  await dialog.getByTestId('membership-consent-start').click();
   await pay.click();
 
   const body = await sent;
@@ -311,9 +312,9 @@ test('an account that never bought one buys its first prepaid term behind the sa
   await panel.getByTestId('membership-choose-pro').click();
   const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.buyTitle', { tier: zh('membership.tier.pro') }) });
   await expect(dialog).toBeVisible();
-  const pay = dialog.getByTestId('prepaid-pay');
+  const pay = dialog.getByTestId('membership-pay');
   await expect(pay).toBeDisabled();
-  await dialog.getByTestId('prepaid-consent').click();
+  await dialog.getByTestId('membership-consent-start').click();
   await pay.click();
 
   expect(await sent).toMatchObject({ tier: 'pro', consented: true, time_zone: 'Asia/Singapore' });
@@ -388,7 +389,7 @@ test('choosing the other period in a prepaid confirmation leaves its buttons whe
   await panel.getByTestId('membership-choose-pro').click();
   const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.renewTitle', { tier: zh('membership.tier.pro') }) });
   const cancel = dialog.getByRole('button', { name: zh('common.cancel'), exact: true });
-  const pay = dialog.getByTestId('prepaid-pay');
+  const pay = dialog.getByTestId('membership-pay');
   await dialog.getByTestId('prepaid-period-month').click();
   const before = { cancel: await cancel.boundingBox(), pay: await pay.boundingBox() };
 

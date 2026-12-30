@@ -551,7 +551,7 @@ export const conversations = pgTable(
     sortOrder: integer("sort_order").default(0).notNull(),
     // The newest turn the user has seen; a newer answered turn is a new result.
     readTurnIndex: integer("read_turn_index").default(0).notNull(),
-    // Where the Agent runs (0167, inner#2487): "online", or "local" on one of
+    // Where the Agent runs (0169, inner#2487): "online", or "local" on one of
     // the user's computers, which a local one always names. The CHECKs live
     // in the migration.
     runsOn: varchar("runs_on", { length: 16 }).default("online").notNull(),
@@ -943,7 +943,8 @@ export const tasks = pgTable(
 /**
  * The upstream calls one task makes, in order (#2156): a Mureka upload, a
  * cloned voice or vocal, then the model's own call (one result step per
- * result when a canvas generation asks for several, inner#2037), and after it the
+ * request when a canvas generation asks for several results, inner#2037, or makes a
+ * second call, inner#1696, with one more step per request for its first), and after it the
  * speech for Voice Cloning or the rig for a 3D generation asked to rig a skeleton. Written by the worker on the task's first run
  * and advanced only by its step executor, so a redelivered job resumes from
  * the first step that is not done and never submits a step twice.
@@ -1782,10 +1783,10 @@ export const creditLedger = pgTable(
       .notNull(),
   },
   (table) => [
-    // Newest-first is the only order any of these are read in, and the two
+    // Newest-first is the only order any of these are read in, and the
     // studio indexes are partial because a row with no studio belongs to no
-    // studio's page. Declared exactly as 0061 creates them: this file is what
-    // a reader consults to know what the table has.
+    // studio's page. Declared exactly as their migrations create them: this
+    // file is what a reader consults to know what the table has.
     index("credit_ledger_payer_created_idx").on(
       table.payerUserId,
       desc(table.createdAt),
@@ -1794,13 +1795,20 @@ export const creditLedger = pgTable(
       .on(table.studioId, desc(table.createdAt))
       .where(sql`${table.studioId} IS NOT NULL`),
     index("credit_ledger_lot_idx").on(table.lotId),
-    // The one read that asks by actor: which studios this account has run up
-    // debt in. Partial, because only `debt_incurred` rows can answer it, and
+    // The one read that asks by actor across studios: which studios this
+    // account has run up debt in. Partial, because only `debt_incurred` rows can answer it, and
     // 0064 cleared the payer on exactly those rows so the payer index cannot
     // serve it. Declared as 0065 creates it.
     index("credit_ledger_actor_debt_idx")
       .on(table.actorUserId, table.studioId)
       .where(sql`${table.entryType} = 'debt_incurred'`),
+    // A Project's usage, and a Studio's ledger narrowed to one Project or one person (0168).
+    index("credit_ledger_project_created_idx")
+      .on(table.projectId, desc(table.createdAt))
+      .where(sql`${table.projectId} IS NOT NULL`),
+    index("credit_ledger_studio_actor_created_idx")
+      .on(table.studioId, table.actorUserId, desc(table.createdAt))
+      .where(sql`${table.studioId} IS NOT NULL`),
     index("credit_ledger_payer_studio_created_idx")
       .on(table.payerUserId, table.studioId, desc(table.createdAt))
       .where(sql`${table.studioId} IS NOT NULL`),
@@ -2519,6 +2527,7 @@ export const notifications = pgTable(
      * - 'project.join_rejected' - the owner turned the request down (0082)
      * - 'membership.ended' - the account fell back to the free tier (0056)
      * - 'membership.expiring' - a prepaid term ends within the reminder window (0164)
+     * - 'membership.renewing' - an automatic membership charge is coming (0167)
      * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
      * - 'storage.quota_exceeded' - a write was refused because the admin's

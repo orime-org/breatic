@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { QueryClient, QueryClientProvider as RqProvider } from '@tanstack/react-query';
+import { QueryClientProvider as RqProvider } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import { ApiException } from '@web/data/api/types';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -16,7 +17,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
  *   - 3 retries on transient failures; skip retry on 4xx (caller error).
  *   - Throw on 401 (caller decides whether to logout / redirect).
  */
-const client = new QueryClient({
+const client = new AppQueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,

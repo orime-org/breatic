@@ -27,6 +27,7 @@ import * as Y from 'yjs';
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
+import type { KeyPlan } from '@web/data/api/byok';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
@@ -52,6 +53,8 @@ export interface NodeReaders {
   catalog: ModelCatalog;
   /** The first voice of a model's list, which an audio node sends when nobody picked one. */
   firstVoiceOf: (model: string) => { id: string } | null | undefined;
+  /** Whose key the Project's runs use, which decides whether a draft is one; undefined when it was not read. */
+  keyPlan?: KeyPlan;
 }
 
 /** The name a chip is read as, from its source's id and the name stored on the chip; undefined for a chip that reads as nothing. */
@@ -328,6 +331,7 @@ export function snapshotOfPick(
           node.data as ContentNodeView,
           readers.catalog,
           readers.firstVoiceOf,
+          readers.keyPlan,
       )
       : null;
     return {

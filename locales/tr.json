@@ -238,15 +238,24 @@
         "one_time": " Bu üyelik tek seferlik satın alındı ve bir daha asla otomatik olarak ücret alınmaz.",
         "renew": "Kullanmaya devam etmek için üyeliğinizi yenileyin; yeni dönem mevcut bitiş tarihinden itibaren devam eder.",
         "action": "Yenile"
+      },
+      "membership_renewing": {
+        "subject": "Breatic {tier} üyeliğiniz {days} gün içinde otomatik olarak yenilenecek",
+        "lead": "<b>{tier}</b> üyeliğinizin otomatik yenilenme tarihi: {date}. Kayıtlı ödeme yönteminizden vergi dahil <b>{amount}</b> tahsil edeceğiz.",
+        "every_month": " Üyelik, siz iptal edene kadar her ay yenilenir.",
+        "every_year": " Üyelik, siz iptal edene kadar her yıl yenilenir.",
+        "cancel": "Devam etmek istemiyorsanız bu tarihten önce üyelik sayfasından iptal edin. Üyeliğiniz geçerli dönemin sonuna kadar sürer ve sizden bir daha ücret alınmaz.",
+        "action": "Üyeliği yönet"
       }
     },
     "mini_tool": {
       "unavailable": "Bu araç şu anda kullanılamıyor.",
       "invalidParam": "\"{name}\" için bu aracın kabul etmediği bir değer girilmiş.",
       "foreignSource": "Bu dosya işlenemiyor.",
-      "sourceTooLong": "Bu araç en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
-      "sourceTooLarge": "Bu araç en fazla {size} boyutunda dosya kabul eder.",
-      "sourceFormat": "Bu araç yalnızca {formats} biçimindeki dosyaları kabul eder.",
+      "sourceTooLong": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
+      "sourceTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {size} boyutunda dosya kabul eder.",
+      "sourceFrameTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {width} × {height} boyutunda video kabul eder.",
+      "sourceFormat": "{by, select, way {Bu yöntem} other {Bu araç}} yalnızca {formats} biçimindeki dosyaları kabul eder.",
       "resultTooLarge": "Bu görsel, seçilen kata büyütülemeyecek kadar büyük.",
       "clipsTooLarge": "Bu klipler birleştirilemeyecek kadar büyük.",
       "joinClipCount": "Birleştirme için 2 ile {max} arasında klip gerekir.",
@@ -318,7 +327,8 @@
         "bytes_max": "{model}, {field} için en fazla {max, number} bayt kabul eder (Çince, Japonca veya Korece bir karakter 3, İngilizce bir harf 1 sayılır).",
         "seconds_max": "{model}, {field} için çağrı başına en fazla {max} saniye kabul eder.",
         "seconds_min": "{model}, {field} için çağrı başına en az {min} saniye ister.",
-        "unsupported": "{model} bu ayarlarla çalıştırılamıyor. Ayarları değiştirin veya başka bir model seçin."
+        "unsupported": "{model} bu ayarlarla çalıştırılamıyor. Ayarları değiştirin veya başka bir model seçin.",
+        "relaxed_moderation": "Esnek Moderasyon açıkken {model} geçerli \"{field}\" ayarını desteklemiyor. Ayarı değiştirin veya Esnek Moderasyon'u kapatın."
       },
       "input_field": {
         "prompt": "metin",
@@ -858,6 +868,7 @@
       "arrangeGrid": "Izgara",
       "arrangeRow": "Satır",
       "arrangeColumn": "Sütun",
+      "arrangeFlow": "Bağlantılara göre",
       "download": "İndir",
       "insertDocument": "Belgeye ekle"
     },
@@ -915,7 +926,9 @@
       "locked": "Bu öğe kilitli. Değiştirmek için kilidini açın.",
       "handling": "Bu öğenin hâlâ çalışan görevleri var. Görev listesini açın.",
       "notYours": "Bu not size ait değil.",
-      "remote": "Bunu şu anda başka biri taşıyor."
+      "remote": "Bunu şu anda başka biri taşıyor.",
+      "lockedStay": "{count, plural, one {Kilitli # düğüm yerinde kaldı. Düzene sokmak için kilidini açın.} other {Kilitli # düğüm yerinde kaldı. Düzene sokmak için kilitlerini açın.}}",
+      "remoteStay": "{count} düğüm yerinde kaldı: şu anda başka biri taşıyor."
     },
     "annotation": {
       "placeholder": "Not yazın · Onaylamak için Enter",
@@ -945,7 +958,8 @@
       "download": "İndir",
       "understand": "Analiz et",
       "transcribe": "Yazıya dök",
-      "openSourceAnimation": "Kaynak animasyonu aç"
+      "openSourceAnimation": "Kaynak animasyonu aç",
+      "viewPanorama": "VR görselini görüntüle"
     },
     "replaceContent": {
       "pickBanner": "İçeriğini kullanmak için aynı türden bir düğüme tıklayın",
@@ -953,6 +967,63 @@
       "pending": "Değiştiriliyor…"
     },
     "understand": {
+      "title": "Analiz et",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu görseli ayrıntılı olarak betimle: konu, eylem, mekan, aydınlatma, renkler ve stil."
+          },
+          "prompt": {
+            "label": "İstem yaz",
+            "prompt": "Bu görseli, benzer görseller üretmek için doğrudan kullanılabilecek tek bir isteme dönüştür. Konuyu, kompozisyonu, kamerayı, aydınlatmayı, renkleri ve stili belirt. Yalnızca istemi yaz."
+          },
+          "composition": {
+            "label": "Kompozisyon ve ışık",
+            "prompt": "Bu görselin kompozisyonunu, çekim ölçeğini, kamera açısını, aydınlatmasını ve renklerini, her birinin yarattığı etkiyle birlikte analiz et."
+          },
+          "text": {
+            "label": "Metni çıkar",
+            "prompt": "Bu görseldeki tüm metni kendi dilinde ve satır sonlarıyla, göründüğü gibi yaz. Yalnızca bu metni yaz."
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu videoyu zaman sırasıyla betimle: kimler görünüyor, nerede geçiyor, neler oluyor ve görsel stili nasıl."
+          },
+          "shots": {
+            "label": "Çekim listesi",
+            "prompt": "Bu videoyu çekim çekim ayır. Her çekim için başlangıç ve bitiş zamanını, çekim ölçeğini, kamera hareketini, ekranda görüneni, kişilerin ne yaptığını ve sesi yaz."
+          },
+          "camera": {
+            "label": "Görsel dil",
+            "prompt": "Bu videonun görsel dilini analiz et: çekim ölçekleri, kamera açıları, kamera hareketleri, kurgu ritmi ve geçişler ile her birinin işlevi."
+          },
+          "motion": {
+            "label": "Kişi hareketleri",
+            "prompt": "Bu videodaki kişilerin hareketlerini zaman sırasıyla betimle: duruş, eller, yüz ifadesi, konum ve ritim; yeniden canlandırılabilecek kadar ayrıntılı olsun."
+          },
+          "prompt": {
+            "label": "İstem yaz",
+            "prompt": "Bu videoyu, benzer videolar üretmek için doğrudan kullanılabilecek tek bir isteme dönüştür. Konuyu, eylemi, mekanı, kamera hareketini, aydınlatmayı ve stili belirt. Yalnızca istemi yaz."
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "Betimle",
+            "prompt": "Bu sesi betimle: insan sesleri, müzik ve diğer sesler, sırayla neler olduğu ve genel atmosfer."
+          },
+          "summary": {
+            "label": "Özetle",
+            "prompt": "Bu seste anlatılanları özetle: konu, ana noktalar ve sonuç."
+          },
+          "music": {
+            "label": "Müzik stili",
+            "prompt": "Bu sesteki müziği analiz et: tür, atmosfer, tempo, çalgılar, vokal ve yapı."
+          }
+        }
+      },
       "couldNotStart": "Başlatılamadı. Yeniden deneyin.",
       "sourceGone": "Analiz edilen düğüm artık yok. Bu analizin ona bağlantısı yok."
     },
@@ -1033,6 +1104,8 @@
       "refuseInsertTypeUnused": "Bu model referans olarak {kind, select, image {görsel} audio {ses} video {video} other {bu türden malzeme}} kabul etmiyor",
       "exit": "Çık",
       "promptPlaceholder": "Üretmek istediğiniz görseli anlatın, referans eklemek için @ yazın",
+      "panoramaPromptPlaceholder": "Sahneyi anlatın, bir görselini referans olarak eklemek için @ yazın",
+      "panoramaTextPromptPlaceholder": "Sahneyi anlatın: nerede, içinde neler var, ışık nasıl",
       "mentionEmpty": "Kullanılabilir referans yok",
       "voicePlaceholder": "Konuşma sesi seçilmedi",
       "voiceSearchPlaceholder": "Konuşma sesi ara…",
@@ -1226,6 +1299,7 @@
         "keep_original_sound": "Orijinal sesi koru",
         "relaxed_moderation": "Esnek Moderasyon",
         "prime": "Prime",
+        "delivery_mode": "Anlatım",
         "dynamic_range": "Dinamik aralık",
         "motion_prompt": "Hareket",
         "ambience": "Ortam sesi",
@@ -1337,6 +1411,7 @@
       "mode": {
         "t2i": "Metinden görsele",
         "i2i": "Görselden görsele",
+        "panorama": "VR görseli",
         "t2v": "Metinden videoya",
         "i2v": "Görselden videoya",
         "first_last": "İlk ve son kare",
@@ -1363,7 +1438,9 @@
         "expired": "Taslağın süresi doldu. Yeni bir taslak üretin."
       },
       "force": {
-        "draft_480p": "Taslak bunu 480p'ye sabitler"
+        "draft_480p": "Taslak bunu 480p'ye sabitler",
+        "hdr_4k": "HDR bunu 4K'ya sabitler",
+        "prime_4k": "4K için Prime gerekir"
       }
     },
     "edge": {
@@ -1496,7 +1573,7 @@
         "media_refused": "Model bu dosyayı kabul etmedi.",
         "tool_failed": "Araç bu dosyayı işleyemedi.",
         "no_audio_track": "{kind, select, audio {Bu ses dosyasında okunabilecek ses yok.} other {Bu videoda ses parçası yok.}}",
-        "cut_short": "Bu, tamamı yazıya dökülemeyecek kadar uzun.",
+        "cut_short": "{reading, select, transcribe {Bu, tamamı yazıya dökülemeyecek kadar uzun.} other {Yanıt çok uzun, tamamlanamadı.}}",
         "upstream_failed": "Bundan önceki adım sonuç vermediği için bu adım çalıştırılmadı.",
         "missing_source": "Bu modele üzerinde çalışacağı bir kaynak gerekiyor, ancak bu adım kaynak sağlamadı; bu yüzden çalıştırılmadı.",
         "prompt_not_taken": "Bu model bu ayarlarla istem kabul etmediği için çalıştırılmadı.",
@@ -1656,7 +1733,7 @@
           "variant": {
             "standard": "Standart",
             "degraded": "Bozulmuş görüntü (bulanık veya aşırı sıkıştırılmış)",
-            "creative": "Yaratıcı (istemden detay ekler, en fazla 20 sn)"
+            "creative": "Yaratıcı (istemden detay ekler, en fazla 60 sn ve 2560 × 1440)"
           },
           "prompt": "Hangi detayların öne çıkacağı; isteğe bağlı"
         },
@@ -1949,12 +2026,14 @@
         "couldNotStart": "Araç başlatılamadı. Yeniden deneyin.",
         "drawingEmpty": "Önce görselin üzerine çizin.",
         "reset": "Sıfırla",
+        "compare": "Karşılaştır",
         "imageTooLarge": "Bu görsel, bu cihazda renk ayarı yapılamayacak kadar büyük.",
         "sourceTooLargeToExpand": "Bu görsel zaten \"Genişlet\" aracıyla ulaşılabilecek en büyük boyutta.",
         "ratioTooLarge": "\"Genişlet\" aracının bu görsel için ulaşabileceği boyuttan büyük",
-        "sourceTooLong": "Bu araç en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
-        "sourceTooLarge": "Bu araç en fazla {size} boyutunda dosya kabul eder.",
-        "sourceFormat": "Bu araç yalnızca {formats} biçimindeki dosyaları kabul eder.",
+        "sourceTooLong": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {amount} {unit, select, seconds {saniye} other {dakika}} uzunluğunda {kind, select, video {video} other {ses}} kabul eder.",
+        "sourceTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {size} boyutunda dosya kabul eder.",
+        "sourceFrameTooLarge": "{by, select, way {Bu yöntem} other {Bu araç}} en fazla {width} × {height} boyutunda video kabul eder.",
+        "sourceFormat": "{by, select, way {Bu yöntem} other {Bu araç}} yalnızca {formats} biçimindeki dosyaları kabul eder.",
         "noUsableFactor": "Bu görsel, bu yöntemle büyütülemeyecek kadar büyük.",
         "joinClips": "Klipler · sırayla birleştirilir, sıralamak için sürükleyin",
         "joinCrossfadeCap": "En fazla {cap} sn: en kısa klibin yarısı ({shortest} sn)",
@@ -4111,7 +4190,16 @@
       "UPSCALE": "BÜYÜT",
       "VOCALS": "VOKAL",
       "VOICE": "İNSAN-SESİ",
-      "WOODWINDS": "TAHTA-ÜFLEMELİ"
+      "WOODWINDS": "TAHTA-ÜFLEMELİ",
+      "VIEW": "GÖRÜNÜM"
+    },
+    "panorama": {
+      "hint": "Etrafa bakmak için sürükleyin, yakınlaştırmak için kaydırın",
+      "saveView": "Geçerli görünümü kaydet",
+      "saveAround": "Çevredeki görünümleri kaydet",
+      "savedView": "Görünüm tuvale eklendi",
+      "savedAround": "Çevredeki {count} görünüm tuvale eklendi",
+      "saveFailed": "Görünüm kaydedilemedi"
     }
   },
   "auth": {
@@ -4334,6 +4422,7 @@
     "cancel": "İptal",
     "loading": "Yükleniyor…",
     "clipboardError": "Kopyalanamadı",
+    "nextPageError": "Sonraki sayfa yüklenemedi.",
     "pageUnavailable": {
       "message": "Bu sayfa açılamadı.",
       "action": "Yenile"
@@ -5255,6 +5344,7 @@
     "zoomIn": "Yakınlaştır",
     "fit": "Sığdır",
     "fitAria": "Görünüme sığdır",
+    "tidyUp": "Düzene sok",
     "snap": {
       "on": "Izgaraya yaslamayı aç",
       "off": "Izgaraya yaslamayı kapat",
@@ -5355,7 +5445,8 @@
       "annotationMention": "{actor} sizden \"{space}\" alanında söz etti",
       "commentReply": "{actor}, \"{space}\" alanındaki bir yoruma yanıt verdi",
       "annotationReply": "{actor}, \"{space}\" alanındaki bir nota yanıt verdi",
-      "membershipExpiring": "{tier} üyeliğinizin bitiş tarihi: {date}"
+      "membershipExpiring": "{tier} üyeliğinizin bitiş tarihi: {date}",
+      "membershipRenewing": "{tier} üyeliğinizin otomatik yenilenme tarihi: {date}"
     },
     "actorFallback": "Biri",
     "subtitle": {
@@ -5378,6 +5469,11 @@
     "membershipExpiring": {
       "body": "Ardından Başlangıç planına dönersiniz; yaptığınız her şey saklanır.",
       "renew": "Yenile"
+    },
+    "membershipRenewing": {
+      "month": "Vergi dahil {amount} tahsil edilecek. Üyelik her ay yenilenir.",
+      "year": "Vergi dahil {amount} tahsil edilecek. Üyelik her yıl yenilenir.",
+      "manage": "Üyeliği yönet"
     }
   },
   "connection": {
@@ -5445,7 +5541,8 @@
         "credits": "Krediler",
         "settings": "Ayarlar",
         "navLabel": "Stüdyo bölümleri",
-        "archived": "Arşiv"
+        "archived": "Arşiv",
+        "usage": "Kullanım"
       },
       "works": {
         "emptyHint": "Eserler, bir projenin yayınladığı bitmiş ürünlerdir (tam bir video, bir mini oyun…); stüdyonuzun dışarıya açılan yüzüdür. Yayınlama özelliği kullanıma açılınca yayınladığınız eserler burada görünür.",
@@ -5495,7 +5592,8 @@
         "editedAt": "Düzenlenme: {time}",
         "archivedAt": "Arşivlenme: {time}",
         "neverOpened": "Hiç açılmadı",
-        "copying": "Kopyalanıyor"
+        "copying": "Kopyalanıyor",
+        "usage": "Kullanım"
       },
       "projects": {
         "new": "Yeni proje",
@@ -5506,68 +5604,86 @@
       "credits": {
         "spendableLabel": "Bu stüdyonun harcayabileceği",
         "unit": "kredi",
-        "spendableHint": "Bu stüdyonun projelerinde üretim yapınca bu krediler harcanır.",
-        "noneHint": "Bu stüdyoya henüz kredi atanmadı.",
         "nonePrompt": "Krediler harcanmadan önce bir stüdyoya atanmalıdır. Bunu hesabınızın kredi bölümünden yapın.",
         "lotsTitle": "Kredi paketleri",
-        "lotsDebt": "Borç",
-        "lotsTotal": "Toplam",
-        "lotsHeld": "Çalışan görevler için ayrılan",
-        "lotsHeldNote": "Görevler bitince gerçek tutar alınır, fazlası geri gelir",
-        "heldHint": "Kredilerin tamamı, çalışan görevler bitene kadar bu görevler için ayrıldı.",
-        "depletedHint": "Bu stüdyo tüm kredilerini harcadı.",
-        "debtHint": "Bundan sonra atanan krediler önce borcu kapatır.",
-        "depletedPrompt": "Hesabınızın kredilerinden daha fazla kredi atayın.",
-        "debtPrompt": "Hesabınızın kredilerinden daha fazla kredi atayın; önce borç kapanır.",
-        "noteShortfall": "Kullanılan: {consumed}, borç: {owed}",
-        "noteUnbilled": "Kullanılan: {consumed}, ücret alınmadı",
+        "depletedPrompt": "Bu stüdyo tüm kredilerini kullandı. Hesabınızın kredi bölümünden yeni bir paket atayın.",
+        "debtPrompt": "Borç: {amount} kredi. Yeni atanan krediler önce borcu kapatır, yalnızca kalanı kullanılabilir.",
         "eventRepayment": "Kredi atandı, borç kapatıldı",
-        "lotsEmpty": "Burada henüz kredi yok.",
-        "lotPurchased": "/ {amount}",
+        "lotsEmpty": "Burada henüz kredi paketi yok.",
         "activityTitle": "Harcamalar",
         "activityEmpty": "Henüz harcama yok.",
         "activityEnd": "Başka kayıt yok",
-        "activityPageError": "Bu bölüm açılamadı. Yeniden denemek için kaydırmaya devam edin.",
-        "colTime": "Tarih",
+        "colTime": "Saat",
         "colWho": "Kim",
         "colProject": "Proje",
-        "colModel": "Model",
         "colAmount": "Kredi",
-        "loadError": "Krediler açılamadı. Yeniden denemek için sayfayı yenileyin.",
+        "loadError": "Krediler yüklenemedi.",
+        "heldLine": "Paketlerde kalan: {remaining}, çalışan görevler için ayrılan: {held}",
+        "last30Days": "Son 30 günün harcaması",
+        "seeUsage": "Nereye gittiğini gör",
+        "assign": "Kredi ata",
+        "notCharging": "Bu kurulum kredi almaz, üretim bakiyeye bağlı değildir. Kullanılanlar aşağıda.",
+        "lotsNoneLeft": "Kredisi kalan paket yok.",
+        "lotsShowUsed": "Biten {count} paketi göster",
+        "lotsHideUsed": "Biten paketleri gizle",
+        "colSource": "Kaynak",
+        "colOwner": "Kimin",
+        "colDate": "Tarih",
+        "colTotal": "Toplam",
+        "colRemaining": "Kalan",
+        "activityLoadError": "Harcamalar yüklenemedi.",
+        "filterLoadError": "Liste yüklenemedi.",
+        "activityNoMatch": "Bu filtrelere uyan kayıt yok.",
+        "allProjects": "Tüm projeler",
+        "allMembers": "Tüm üyeler",
+        "colWhat": "Ne",
+        "noteOwed": "Borç: {amount}",
+        "noteUncharged": "Ücret alınmadı",
+        "activity": {
+          "agent_chat": "Ajan sohbeti",
+          "memory": "Hafıza",
+          "text_tool": "Metin aracı",
+          "prompt_rewrite": "İstem yeniden yazma",
+          "understand": "Analiz et",
+          "image_generation": "Görsel üretimi",
+          "video_generation": "Video üretimi",
+          "audio_generation": "Ses üretimi",
+          "three_d_generation": "3D üretimi",
+          "image_tool": "Görsel aracı",
+          "video_tool": "Video aracı",
+          "audio_tool": "Ses aracı",
+          "other": "Diğer",
+          "motion": "Animasyon"
+        },
         "spendCap": {
-          "title": "Harcama limitleri",
-          "studioMonthly": "Stüdyonun aylık toplamı",
+          "title": "Aylık harcama limitleri",
+          "studioMonthly": "Stüdyo toplamı",
           "studioMonthlyHint": "Herkesin toplamı; kişilerin kendi limitlerinden ayrıdır",
-          "memberDefault": "Kişi başına varsayılan aylık limit",
+          "memberDefault": "Kişi başına varsayılan",
           "memberDefaultHint": "Kendine ait limiti olmayan herkes için geçerlidir",
-          "notSet": "Ayarlanmadı",
           "perMonth": "Aylık",
-          "studioSpent": "Stüdyonun bu ayki harcaması",
-          "resetsAt": "Sıfırlanma",
+          "resetsAt": "Sıfırlanma: {time}",
           "saved": "Harcama limitleri kaydedildi.",
           "saveFailed": "Harcama limitleri kaydedilemedi. Yeniden deneyin.",
           "invalidAmount": "0 ile {max} kredi arasında, en fazla iki ondalık basamaklı bir değer girin.",
           "loadError": "Harcama limitleri açılamadı.",
-          "retry": "Yeniden dene",
           "save": "Kaydet",
           "colMember": "Üye",
-          "colRelation": "Bağı",
           "colSpent": "Bu ayki harcama",
-          "colEffective": "Geçerli limit",
-          "relationStudioMember": "Stüdyo üyesi",
+          "colEffective": "Limit",
           "relationProjectCollaborator": "Proje ortak çalışanı",
-          "relationFormer": "Ayrıldı (salt okunur)",
           "unlimited": "Limitsiz",
           "zero": "0 (kredi harcayamaz)",
           "amount": "{amount} kredi",
           "spentOfLimit": "{spent} / {limit} kredi",
           "sourceOverride": "Kişiye özel",
-          "sourceDefault": "Varsayılan",
           "atCap": "Limite ulaşıldı",
-          "override": "Kişiye özel limit belirle…",
+          "override": "Limit belirle…",
           "useDefault": "Varsayılanı kullan ({fallback})",
           "overrideTitle": "Kişiye özel limit · {name}",
-          "overrideHint": "Yalnızca bu kişi için, varsayılan limitin yerine geçerlidir (şu anki varsayılan: {fallback})."
+          "overrideHint": "Yalnızca bu kişi için, varsayılan limitin yerine geçerlidir (şu anki varsayılan: {fallback}).",
+          "edit": "Düzenle",
+          "spentNoLimit": "{spent}, limitsiz"
         }
       },
       "members": {
@@ -5784,7 +5900,8 @@
       "trigger": "Yardım",
       "manual": "Kullanım kılavuzu",
       "contact": "Destekle iletişime geç",
-      "changelog": "Değişiklik günlüğü"
+      "changelog": "Değişiklik günlüğü",
+      "feishuGroup": "Feishu grubu"
     }
   },
   "projectJoin": {
@@ -5808,6 +5925,7 @@
   "activity": {
     "description": "Yüklemeler, üretimler, alan ve üye değişiklikleri",
     "loading": "Yükleniyor…",
+    "loadFailed": "Proje etkinliği yüklenemedi.",
     "type": {
       "assetUploaded": "{actor} bir varlık yükledi",
       "assetUploadedImage": "{actor} bir görsel yükledi",
@@ -5960,6 +6078,7 @@
       "reversed": "Bu ödeme kullanılmadı; ödeme yaptığınız yolla geri gönderilecek."
     },
     "payNow": "Şimdi öde",
+    "changeDone": "Üyelik değişikliğiniz tamamlandı.",
     "actionFailed": "İşlem tamamlanamadı. Yeniden deneyin.",
     "period": {
       "month": "Aylık",
@@ -6002,7 +6121,8 @@
       "endedOn": "{tier} üyeliğiniz sona erdi. Bitiş tarihi: {date}",
       "prorateMonth": "Kalan {days} gün için aylık fiyat üzerinden orantılı hesaplanır",
       "prorateYear": "Kalan {days} gün için yıllık fiyat üzerinden orantılı hesaplanır",
-      "noAutoCharge": "Üyelik tek seferlik satın alınır ve bir daha asla otomatik olarak ücret alınmaz."
+      "noAutoCharge": "Üyelik tek seferlik satın alınır ve bir daha asla otomatik olarak ücret alınmaz.",
+      "refundRule": "Başlamış bir üyelik döneminin para iadesi yapılmaz."
     },
     "taxIncludedNote": "Fiyatlara vergi dahildir.",
     "prepaidDialog": {
@@ -6011,17 +6131,50 @@
       "buyTitle": "{tier} üyeliği satın al",
       "month": "Bir ay",
       "year": "Bir yıl",
-      "renewLine": "Geçerli bitiş tarihinizin üzerine eklenir. Yeni bitiş tarihi: {date}.",
-      "buyLine": "Hemen başlar. Bitiş tarihi: {date}.",
+      "taxIncluded": "{amount} (vergi dahil)",
+      "difference": "Fark",
+      "endsOn": "Bitiş tarihi",
+      "unchanged": "{date} (değişmez)",
+      "renewNote": "Geçerli bitiş tarihinizin üzerine eklenir.",
       "noAutoCharge": "Bir daha asla otomatik olarak ücret alınmaz.",
-      "upgradeLine": "Hemen başlar. Bitiş tarihi değişmez: {date}.",
-      "upgradeAmountMonth": "Kalan sürenin farkını ödersiniz: {amount}. Tutar, aylık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeAmountYear": "Kalan sürenin farkını ödersiniz: {amount}. Tutar, yıllık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeUnquotedMonth": "Kalan sürenin farkını ödersiniz. Tutar, aylık fiyat üzerinden orantılı hesaplanır.",
-      "upgradeUnquotedYear": "Kalan sürenin farkını ödersiniz. Tutar, yıllık fiyat üzerinden orantılı hesaplanır.",
+      "upgradeNoteMonth": "Kalan sürenin farkı, aylık fiyat üzerinden orantılı hesaplanır.",
+      "upgradeNoteYear": "Kalan sürenin farkı, yıllık fiyat üzerinden orantılı hesaplanır.",
       "consent": "Üyeliğin hemen başlamasını istiyorum; **başlamış bir üyelik döneminin para iadesi yapılmaz**.",
       "pay": "{amount} öde",
       "payUnquoted": "Öde"
+    },
+    "refundRule": "İstediğiniz zaman iptal edebilirsiniz ve sizden bir daha ücret alınmaz; başlamış bir fatura döneminin para iadesi yapılmaz.",
+    "confirm": {
+      "switchToYearly": "Yıllığa geç",
+      "membership": "Üyelik",
+      "change": "{from} → {to}",
+      "price": "Fiyat",
+      "firstPrice": {
+        "month": "İlk ay",
+        "year": "İlk yıl"
+      },
+      "discounted": "{amount} (%{percent} indirimli)",
+      "then": {
+        "month": "Sonraki her ay",
+        "year": "Sonraki her yıl"
+      },
+      "dueToday": "Bugün tahsil edilecek",
+      "tax": "Dahil olan vergi",
+      "difference": "Fark ve vergi",
+      "balanceUsed": "Kullanılan hesap bakiyesi",
+      "carriedOver": "Geçen sefer tahsil edilmeyen",
+      "nextBill": "Sonraki faturanıza eklenecek",
+      "nextCharge": "Sonraki ödeme",
+      "tierNote": "Bugün kayıtlı ödeme yönteminizden yalnızca bu dönemin kalan süresinin farkı tahsil edilir.",
+      "periodNote": "Bu ayın kullanılmayan kısmı zaten düşüldü. Tutar, kayıtlı ödeme yönteminizden tahsil edilir.",
+      "resumesNote": "Üyeliğinizin sona ermesini planlamıştınız. Ödeme tamamlandığında üyelik yeniden otomatik olarak yenilenir.",
+      "resumesUnchargedNote": "Üyeliğinizin sona ermesini planlamıştınız. Onayladığınızda üyelik yeniden otomatik olarak yenilenir.",
+      "belowMinimumNote": "Ödenecek tutar, tahsil edebileceğimiz en düşük tutarın altında. Bu yüzden bugün ücret alınmaz; {amount} sonraki faturanıza eklenir.",
+      "pay": "Onayla ve {amount} öde",
+      "confirmUpgrade": "Yükseltmeyi onayla",
+      "confirmYearly": "Yıllığa geçişi onayla",
+      "quoteFailed": "Bugün ne kadar tahsil edileceğini hesaplayamadık. Yeniden deneyin.",
+      "retry": "Yeniden dene"
     }
   },
   "promoter": {
@@ -6684,5 +6837,32 @@
     "slug": "URL adı",
     "member": "Üye",
     "creator": "Oluşturan"
+  },
+  "usage": {
+    "range30d": "Son 30 gün",
+    "range90d": "Son 90 gün",
+    "rangeAll": "Tüm zamanlar",
+    "nothingInRange": "Bu dönemde kredi kullanılmadı.",
+    "colMember": "Üye",
+    "colProject": "Proje",
+    "colCredits": "Kredi",
+    "colStorage": "Depolama",
+    "storageTitle": "Depolama",
+    "former": "Ayrıldı",
+    "loadFailed": "Kullanım yüklenemedi.",
+    "projectTitle": "Kullanım · {name}",
+    "projectStorage": "Kullanılan depolama",
+    "creditsTitle": "Kullanılan kredi",
+    "creditsInRange": "Kullanılan kredi · {period}",
+    "byProject": "Projeye göre",
+    "byMember": "Üyeye göre",
+    "byProjectNote": "Kredi: {period} · Depolama: şu an",
+    "studioStorage": "bu stüdyonun kullandığı",
+    "accountStorage": "Hesabınızın toplamı",
+    "thisStudio": "Bu stüdyo",
+    "otherStudios": "Yönettiğiniz diğer stüdyolar",
+    "empty": "Bu stüdyoda henüz kullanım yok.",
+    "noProject": "Hiçbir projede değil (stüdyo avatarı vb.)",
+    "sharedFilesNote": "Birden çok projede kullanılan bir dosya her birinde sayılır, ama stüdyo onu bir kez saklar; bu yüzden projelerin toplamı stüdyonun kullandığından fazla olabilir."
   }
 }

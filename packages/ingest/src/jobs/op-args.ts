@@ -18,8 +18,10 @@ import { buildAdjustVideoFilter, parseAdjustValue } from "@shared/adjust-value.j
 import { DENOISE_NOISE_FLOOR_DB, denoiseReductionDb } from "@shared/audio-denoise.js";
 import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamics.js";
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
-import { shownFilters } from "@ingest/shown-picture.js";
+import { isHdrTransfer } from "@shared/mini-tools/video-encode-plan.js";
+import { readableTag, resolveVideoColorMatrix, shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
+import { ROUNDED, halved, weighed } from "@ingest/transparent-picture.js";
 import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
 
 /** The container's run endpoint, which the Durable Object posts a job to. */
@@ -109,9 +111,91 @@ const SOURCE = ["-protocol_whitelist", "file"];
 
 /**
  * An odd-sized source is legal, and the encoders, vidstab and zscale all need
- * even sides; every chain that re-encodes starts here.
+ * even sides. An opaque HDR chain, whose zscale names the source's colours itself, starts here; other opaque ones that
+ * re-encode take `pinned`, and transparent ones start with `opened`.
  */
 const EVEN = "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1";
+
+/**
+ * The source's primaries and transfer tags, put back after `halved`.
+ * @param source - The source's probe.
+ * @returns The filter text, starting with a comma, empty when the source names neither.
+ */
+function retagged(source: ProbeReport): string {
+  const video = realVideoStream(source);
+  const tags = [
+    ...(ZSCALE_PRIMARIES.has(video?.colorPrimaries ?? "") ? [`color_primaries=${video!.colorPrimaries!}`] : []),
+    ...(ZSCALE_TRANSFERS.has(video?.colorTransfer ?? "") ? [`color_trc=${video!.colorTransfer!}`] : []),
+  ];
+  return tags.length === 0 ? "" : `,setparams=${tags.join(":")}`;
+}
+
+/**
+ * The matrix the node plays the source with (`resolveVideoColorMatrix`): its tag, or the one its height stands for.
+ * @param source - The source's probe.
+ * @returns The matrix, as a colour tag names it.
+ */
+function matrixOf(source: ProbeReport): string {
+  const video = realVideoStream(source);
+  const matrix = video === undefined || video.height === null ? "bt601" : resolveVideoColorMatrix({ color_space: video.colorSpace, height: video.height });
+  return matrix === "bt601" ? "smpte170m" : matrix;
+}
+
+/**
+ * What a chain over the source's own frames starts with (`readableTag`).
+ * @param source - The source's probe.
+ * @returns The filter text, ending with a comma, or empty.
+ */
+function read(source: ProbeReport): string {
+  const video = realVideoStream(source);
+  return readableTag(video?.colorSpace, video?.height ?? undefined);
+}
+
+/**
+ * The way into a transparent chain, one for every tool (inner#1615): the source's own matrix at limited range, its frames
+ * at once in 16-bit 4:4:4, so nothing between here and `halved` rounds twice or mixes a chroma pair, and the size it is
+ * shown at with square pixels. The size changes in one weighed scale; `bilinear` has no negative weights, so it draws no
+ * rim around a cut-out. A scale that changes the size rewrites the pixels' ratio, so that is set last.
+ * @param source - The source's probe.
+ * @param evenSides - Whether to make the sides even, as a WebM needs them.
+ * @param tag - The matrix to write the picture with: the source's own, or for a join's clip the first clip's.
+ * @returns The filter text.
+ */
+function opened(source: ProbeReport, evenSides = true, tag = matrixOf(source)): string {
+  const { width, height } = pickMediaMetadata(source);
+  const side = (value: number): number => (evenSides ? even(value) : value);
+  const size = width === null || height === null ? "trunc(iw/2)*2:trunc(ih/2)*2" : `${side(width)}:${side(height)}`;
+  const asShown = shownFilters(source) === null && width !== null && height !== null && side(width) === width && side(height) === height;
+  return `${read(source)}scale=flags=neighbor:sws_dither=none:${coloursOf(source, tag)},format=yuva444p16le,setparams=colorspace=${tag}:range=tv` +
+    `${asShown ? "" : `,${weighed(`scale=${size}:flags=bilinear`)}`},setsar=1`;
+}
+
+/**
+ * The scale options that read a picture with the source's own matrix and write it at limited range.
+ * @param source - The source's probe.
+ * @param tag - The matrix it is written with.
+ * @returns The options.
+ */
+function coloursOf(source: ProbeReport, tag = matrixOf(source)): string {
+  // The one matrix the scale filter names another way.
+  const [own, written] = [matrixOf(source), tag].map((name) => (name === "bt2020nc" ? "bt2020" : name));
+  return `in_color_matrix=${own}:out_color_matrix=${written}:out_range=tv`;
+}
+
+/**
+ * The step a chain that encodes the picture anew takes before any filter that reads its colours: even sides, and the
+ * source's own matrix at limited range, in YUV and tagged. Left to FFmpeg's conversions inside the chain and at the
+ * encoder, an RGB or untagged source is written with a matrix the output does not name, and a full-range one reads twice
+ * as bright (inner#1615). Its chroma is the 4:2:0 the node plays and the output holds: an adjust that blurs a finer one
+ * draws harder colour edges than its preview.
+ * @param source - The source's probe.
+ * @param out - A transparent run's output, null for an opaque one.
+ * @returns The filter text.
+ */
+function pinned(source: ProbeReport, out: TransparentOut): string {
+  if (out !== null) return `${opened(source)},${halved()}${retagged(source)}`;
+  return `scale=trunc(iw/2)*2:trunc(ih/2)*2:${coloursOf(source)},format=yuv420p,setsar=1,setparams=colorspace=${matrixOf(source)}:range=tv`;
+}
 
 /**
  * Round down to an even number of at least 2, which libx264 needs.
@@ -163,8 +247,7 @@ const TRANSFER = { pq: "smpte2084", hlg: "arib-std-b67" } as const;
 const ZSCALE_TRANSFERS: ReadonlySet<string> = new Set([
   "bt709", "smpte170m", "bt470bg", "arib-std-b67", "smpte2084", "bt2020-10", "bt2020-12", "iec61966-2-1", "linear",
 ]);
-const ZSCALE_PRIMARIES: ReadonlySet<string> = new Set(["bt709", "smpte170m", "bt470bg", "bt470m", "bt2020", "smpte240m"]);
-const ZSCALE_MATRICES: ReadonlySet<string> = new Set(["bt709", "smpte170m", "bt470bg", "bt2020nc", "bt2020c", "smpte240m"]);
+const ZSCALE_PRIMARIES: ReadonlySet<string> = new Set(["bt709", "smpte170m", "bt470bg", "bt470m", "bt2020", "smpte240m", "smpte431", "smpte432"]);
 
 /**
  * A colour tag zscale can read, or BT.709 for a missing or unknown one.
@@ -188,39 +271,84 @@ function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string
   const video = realVideoStream(source);
   const tin = zscaleName(video?.colorTransfer, ZSCALE_TRANSFERS);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
-  const min = zscaleName(video?.colorSpace, ZSCALE_MATRICES);
   // SDR white lands at 203 nits, the reference white BT.2408 places it at;
   // zimg reads the peak on the step that writes the HDR transfer. The linear
   // step names its output primaries: with them unknown zimg finds no path.
   return (
-    `${EVEN},zscale=tin=${tin}:pin=${pin}:min=${min}:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},` +
+    `${alpha ? opened(source) : EVEN},zscale=tin=${tin}:pin=${pin}:min=${matrixOf(source)}:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},` +
     `zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203,format=${alpha ? "yuva444p10le" : "yuv420p10le"}`
   );
 }
 
+/** What a picture toned down to BT.709 is tagged with. */
+const SDR_TAGS = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
+
 /**
- * An adjust chain that keeps the alpha (inner#2261): the colour filters work on the picture alone, since some of them
- * drop the alpha plane (vignette) or add noise to it (noise), and the blur, which softens the whole layer, is applied to
- * the alpha too before the two are merged back.
- * @param chain - The adjust's filter chain.
+ * The picture an adjust works on. An HDR source is first tone mapped to BT.709 as the presentation's edit file is
+ * (`editPicture` in `container/edit-command.ts`), the picture the node plays and the sliders preview (inner#1615); any
+ * other source is taken as it is.
+ * @param source - The source's probe.
+ * @param out - A transparent run's output, null for an opaque one.
+ * @returns The filter text.
+ */
+function adjustPicture(source: ProbeReport, out: TransparentOut): string {
+  const video = realVideoStream(source);
+  if (!isHdrTransfer(video?.colorTransfer)) return pinned(source, out);
+  const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
+  return `${out === null ? EVEN : opened(source)},zscale=min=${matrixOf(source)}:tin=${video!.colorTransfer!}:pin=${pin}:t=linear:npl=100:p=bt709,format=${out === null ? "gbrpf32le" : "gbrapf32le"},` +
+    `tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=${out === null ? "yuv420p" : `yuva444p16le,${halved()}`},${SDR_TAGS}`;
+}
+
+/**
+ * One `unsharp` of a transparent picture: the blur it sharpens against is taken with every pixel weighed as much as it is
+ * opaque, then the picture moves away from it by the same amount (inner#1615). The blur is `unsharp`'s own binomial one,
+ * drawn by `convolution` at 16 bits, where FFmpeg 8.0.1's `unsharp` does next to nothing.
+ * @param filter - The `unsharp` filter.
+ * @returns The filter graph, one input and one output.
+ */
+function sharpened(filter: string): string {
+  const [side, , amount] = filter.slice("unsharp=".length).split(":");
+  const row = side === "7" ? [1, 6, 15, 20, 15, 6, 1] : [1, 4, 6, 4, 1];
+  const matrix = row.flatMap((a) => row.map((b) => a * b)).join(" ");
+  return "format=yuva420p16le,split[own][near];" +
+    `[near]${weighed(`convolution=0m='${matrix}':3m='${matrix}'`)}[soft];` +
+    `[own][soft]mix=inputs=2:weights='${(1 + Number(amount)).toFixed(4)} -${amount}':scale=1:planes=1,${ROUNDED}yuva420p`;
+}
+
+/**
+ * An adjust chain that keeps the alpha (inner#2261): the filters that read a pixel's neighbours weigh each as much as it
+ * is opaque, the noise, which would grain it, and the vignette, which would drop it, work beside it, and a chain that
+ * mixes channels stays in RGB from there, as an opaque one does, then halves the chroma anew.
+ * @param chain - The adjust's filter chain (`buildAdjustVideoFilter`), on the 4:2:0 frame `halved` leaves.
  * @returns The filter graph, one input and one output.
  */
 function alphaKept(chain: string): string {
-  const blur = chain.split(",").find((filter) => filter.startsWith("gblur="));
-  return `split[colour][layer];[layer]alphaextract${blur === undefined ? "" : `,${blur}`}[alpha];[colour]${chain}[graded];[graded][alpha]alphamerge`;
+  const steps: string[] = [];
+  for (const filter of chain.split(",")) {
+    if (filter.startsWith("gblur=")) steps.push(halved(filter));
+    else if (filter.startsWith("unsharp=")) steps.push(sharpened(filter));
+    else if (filter.startsWith("colorchannelmixer=")) steps.push(`scale=flags=neighbor,format=gbrap16le,${ROUNDED}gbrap`, filter);
+    else if (/^(?:noise|vignette)=/u.test(filter)) steps.push(`split[colour][layer];[layer]alphaextract[alpha];[colour]${filter}[graded];[graded][alpha]alphamerge`);
+    else steps.push(filter);
+  }
+  if (chain.includes("colorchannelmixer=")) steps.push(halved());
+  return steps.join(",");
 }
 
 /**
  * The filters that take the source's frames, as FFmpeg's default decode gives them, to the
- * picture it shows (`shownFilters`: a non-square sample aspect ratio scaled to the shown size), followed by the given
- * filters; a crop rectangle from the panel is in that shown picture.
+ * picture it shows (`read`, then `shownFilters`: a non-square sample aspect ratio scaled to the shown size), followed by the given
+ * filters; a crop rectangle from the panel is in that shown picture. A transparent chain starts with `opened`, which does
+ * this itself.
  * @param source - The source's probe.
  * @param filters - The operation's own video filters.
+ * @param out - A transparent run's output, null for an opaque one.
  * @returns The filter chain text.
  */
-function shown(source: ProbeReport, filters: string): string {
+function shown(source: ProbeReport, filters: string, out: TransparentOut): string {
+  if (out !== null) return filters;
   const picture = shownFilters(source);
-  return picture === null ? filters : `${picture},${filters}`;
+  return `${read(source)}${picture === null ? "" : `${picture},`}${filters}`;
 }
 
 /**
@@ -233,8 +361,8 @@ function shown(source: ProbeReport, filters: string): string {
 function videoOut(source: ProbeReport, out: TransparentOut = null): string[] {
   const codec = realVideoStream(source)?.codecName ?? "";
   // A transparent WebM takes a VP8 or VP9 stream as it is, alpha and all; any other picture is encoded.
-  if (out !== null) return out.format === "webm" && (codec === "vp8" || codec === "vp9") ? ["-c:v", "copy"] : ["-vf", shown(source, EVEN), ...videoEncode(out)];
-  if (!MP4_VIDEO.has(codec)) return ["-vf", shown(source, EVEN), ...H264];
+  if (out !== null) return out.format === "webm" && (codec === "vp8" || codec === "vp9") ? ["-c:v", "copy"] : ["-vf", shown(source, pinned(source, out), out), ...videoEncode(out)];
+  if (!MP4_VIDEO.has(codec)) return ["-vf", shown(source, pinned(source, out), out), ...H264];
   // An HEVC stream copied into mp4 is tagged hev1 by default, which Safari does not open.
   return codec === "hevc" ? ["-c:v", "copy", "-tag:v", "hvc1"] : ["-c:v", "copy"];
 }
@@ -390,7 +518,12 @@ export function opRuns(
       const rect = params.rect as { x: number; y: number; w: number; h: number } | null;
       if (rect === null) return [[...head, ...videoOut(source, out), ...audioOut(source, out), ...tail]];
       const crop = `crop=${even(rect.w)}:${even(rect.h)}:${Math.floor(rect.x)}:${Math.floor(rect.y)}`;
-      return [[...head, "-vf", shown(source, crop), ...videoEncode(out), ...audioOut(source, out), ...tail]];
+      // A crop changes no colour, so the tag `shown` replaces comes back with the codes as they were.
+      const kept = read(source) === "" ? pinned(source, out) : `format=yuv420p,setparams=colorspace=${realVideoStream(source)!.colorSpace!}`;
+      const opaque = shown(source, `${crop},${kept}`, out);
+      // Cut in 4:4:4, a transparent picture may start on an odd column or row.
+      const cropped = out === null ? opaque : `${opened(source, false)},${crop},${halved()}${retagged(source)}`;
+      return [[...head, "-vf", cropped, ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "speed": {
       const rate = numberOf(params, "rate");
@@ -400,7 +533,7 @@ export function opRuns(
           "-filter:v",
           // A transparent speed-up is written at the rate admission estimated it at (inner#2261); left to the encoder's time
           // base, a variable-rate source keeps every frame its probed rate can tell apart.
-          shown(source, `${EVEN},setpts=PTS/${rate.toFixed(6)}${rate > 1 && typeof params.output_fps === "number" ? `,fps=${params.output_fps}` : ""}`),
+          shown(source, `${pinned(source, out)},setpts=PTS/${rate.toFixed(6)}${rate > 1 && typeof params.output_fps === "number" ? `,fps=${params.output_fps}` : ""}`, out),
           "-filter:a",
           atempoChain(rate),
           ...videoEncode(out),
@@ -411,18 +544,24 @@ export function opRuns(
     }
     case "adjust": {
       const chain = buildAdjustVideoFilter(parseAdjustValue(params.value));
-      return [[...head, "-vf", shown(source, `${EVEN},${out === null ? chain : alphaKept(chain)}`), ...videoEncode(out), ...audioOut(source, out), ...tail]];
+      const tags = isHdrTransfer(realVideoStream(source)?.colorTransfer) ? `,${SDR_TAGS}` : retagged(source);
+      return [[...head, "-vf", shown(source, `${adjustPicture(source, out)},${out === null ? chain : `${alphaKept(chain)}${tags}`}`, out), ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "audio_denoise":
       return [[...head, ...videoOut(source, out), "-af", denoiseFilter(numberOf(params, "intensity")), ...soundEncode(out), ...tail]];
     case "stabilize": {
       const transforms = `${workDir}/transforms.trf`;
+      const moved = `vidstabtransform=smoothing=${numberOf(params, "smoothing")}:input=${transforms}`;
       return [
-        [...head, "-vf", shown(source, `${EVEN},vidstabdetect=shakiness=${numberOf(params, "shakiness")}:result=${transforms}`), "-f", "null", "-"],
+        [...head, "-vf", shown(source, `${pinned(source, out)},vidstabdetect=shakiness=${numberOf(params, "shakiness")}:result=${transforms}`, out), "-f", "null", "-"],
         [
           ...head,
           "-vf",
-          shown(source, `${EVEN},vidstabtransform=smoothing=${numberOf(params, "smoothing")}:input=${transforms}`),
+          // `vidstabtransform` takes 8 bits at most, and no 4:4:4 with alpha: FFmpeg would halve its chroma unasked. So the
+          // colour and the alpha each make the same moves.
+          out === null ? shown(source, `${pinned(source, out)},${moved}`, out)
+            : `${opened(source)},${weighed(`${ROUNDED}yuva444p,split[colour][layer];[layer]alphaextract,${moved}[alpha];` +
+              `[colour]format=yuv444p,${moved}[moving];[moving][alpha]alphamerge`)},${halved()}${retagged(source)}`,
           ...videoEncode(out),
           ...audioOut(source, out),
           ...tail,
@@ -432,7 +571,7 @@ export function opRuns(
     case "hdr": {
       const transfer = TRANSFER[params.transfer as keyof typeof TRANSFER];
       if (transfer === undefined) throw new Error("transfer is not pq or hlg");
-      const filter = shown(source, hdrFilter(transfer, source, out !== null));
+      const filter = shown(source, hdrFilter(transfer, source, out !== null), out);
       if (out !== null) {
         return [[...head, "-vf", filter, ...videoEncode(out), "-color_primaries", "bt2020", "-color_trc", transfer, "-colorspace", "bt2020nc",
           ...audioOut(source, out), ...tail]];
@@ -831,8 +970,10 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
   const fps = Math.round(Math.min(probed, cap) * 1_000_000) / 1_000_000;
   const crossfade = numberOf(params, "crossfade");
   const out = transparentOf(params);
-  // A transparent join pads with transparency and gives an opaque clip a full alpha (inner#2261).
-  const [padColour, pixels] = out === null ? ["", "yuv420p"] : [":color=black@0", "yuva420p"];
+  // A transparent join pads with transparency and gives an opaque clip a full alpha (inner#2261). Its clips are joined
+  // premultiplied, so a crossfade mixes in no colour nobody sees, and leave once, after it (inner#1615).
+  const fit = `scale=${w}:${h}:force_original_aspect_ratio=decrease`;
+  const placed = `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
   const graph: string[] = [];
   clips.forEach((clip, i) => {
     const length = seconds(lengthOf(clip.probe));
@@ -840,8 +981,8 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     // the same length its sound is padded or cut to below, so the crossfade
     // offsets read off that length meet both streams where they end.
     graph.push(
-      `[${i}:v:0]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2${padColour},` +
-        `setsar=1,fps=${fps},format=${pixels},setpts=PTS-STARTPTS,` +
+      `[${i}:v:0]${out === null ? `${read(clip.probe)}${fit},${placed}` : `${opened(clip.probe, false, matrixOf(clips[0]!.probe))},setparams=range=pc,premultiply=inplace=1,${fit}:flags=bilinear,${placed}:color=black@0`},` +
+        `setsar=1,fps=${fps},format=${out === null ? "yuv420p" : "yuva444p16le"},setpts=PTS-STARTPTS,` +
         `tpad=stop_mode=clone:stop_duration=${length},trim=duration=${length}[v${i}]`,
     );
     const sounded = clip.probe.streams.some((stream) => stream.codecType === "audio");
@@ -868,12 +1009,13 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     graph.push(...chainOf(video, fades, (fade, i) => `xfade=transition=fade:duration=${seconds(fade)}:offset=${seconds(offsets[i - 1]!)}`, "v"));
     graph.push(...chainOf(sound, fades, (fade) => `acrossfade=d=${seconds(fade)}`, "a"));
   }
+  if (out !== null) graph.push(`[v]unpremultiply=inplace=1,setparams=range=tv,${halved()}${retagged(clips[0]!.probe)}[shown]`);
   const inputs = clips.flatMap((clip) => [...SOURCE, ...sourceDecoder(clip.probe), "-i", clip.path]);
   return [
     {
       kind: "run",
       program: "ffmpeg",
-      args: [...QUIET, ...inputs, "-filter_complex", graph.join(";"), "-map", "[v]", "-map", "[a]", ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
+      args: [...QUIET, ...inputs, "-filter_complex", graph.join(";"), "-map", out === null ? "[v]" : "[shown]", "-map", "[a]", ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
     },
   ];
 }
@@ -974,7 +1116,7 @@ function cutSteps(params: Record<string, unknown>, input: string, output: string
         program: "ffmpeg",
         args: [...QUIET, "-seek_timestamp", "1", "-ss", ffmpegSeconds(seekUs), ...SOURCE, ...landingDemuxer(stderr), ...sourceDecoder(source), "-i", input,
           ...(seekUs < targetUs ? ["-ss", ffmpegSeconds(targetUs - seekUs)] : []), "-t", ffmpegSeconds(toUs - fromUs),
-          "-vf", shown(source, EVEN), ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
+          "-vf", shown(source, pinned(source, out), out), ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
       }];
     },
   });

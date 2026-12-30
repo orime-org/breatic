@@ -137,6 +137,9 @@ const CLAIMS_EXTREME: ReadonlyArray<readonly [RegExp, "cost" | "time"]> = [
   [/fastest/i, "time"],
 ];
 
+/** A place on a leaderboard, which moves with every release while the sentence stays (inner#2486). */
+const CLAIMS_A_RANK = /\btop-?\s?(ranked|rated)\b|\b(highest|best|second-best)[- ](rated|ranked|judged|measured)\b|\bmost-voted\b|#\d|\b(leader)?boards?\b/i;
+
 beforeEach(() => {
   restoreProcessEnv();
 });
@@ -243,6 +246,17 @@ describe("a model's guide", () => {
     }
     expect(read, "the catalog writes some guides").toBeGreaterThan(0);
     expect([...broken], "say what this deployment gives, or stop claiming it").toEqual([]);
+  });
+});
+
+describe("a model's description and guide", () => {
+  it("claim no place on a leaderboard", () => {
+    useFullCatalog();
+    const { image, video, audio, tts, three_d } = getModelCatalog();
+    const models = [image, video, audio, tts, three_d].flat();
+    expect(models.length).toBeGreaterThan(0);
+    const ranked = models.filter((m) => CLAIMS_A_RANK.test(`${m.description} ${m.guide ?? ""}`)).map((m) => m.name);
+    expect(ranked, "say what the model does; its rank changes").toEqual([]);
   });
 });
 

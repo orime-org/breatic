@@ -19,8 +19,9 @@ vi.mock("@breatic/core", () => ({
 }));
 
 import { WaitingChildrenError, type Job } from "bullmq";
-import { DeadlinePassed } from "@breatic/shared";
-import { costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, accountKeyFailureIn, AccountKeyFailure, type Cost } from "@breatic/provider";
+import { gradeFailure } from "@breatic/domain";
+import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
+import { DeadlinePassed as ProviderDeadlinePassed, accountKeyFailureIn, AccountKeyFailure, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -38,7 +39,6 @@ const CHILD: Omit<ProviderSyncJobData, "version" | "parentJobId" | "task"> = {
   model: "gpt-image-2.6",
   displayName: "GPT Image 2.6",
   deadlineAt: DEADLINE,
-  lastAttempt: false,
   outputCount: 1,
   feature: "canvas_generation",
   studioId: "studio-1",
@@ -215,28 +215,29 @@ describe("a tasks job woken by its child", () => {
     expect(accountKeyFailureIn((error as MediaRunFailed).reason)).toEqual(facts);
   });
 
-  it("hands back a send the upstream did not take as provider's own, for the queue to retry the same ticket", async () => {
+  it("fails the run for a send a child of the release before left as not taken (inner#2177)", async () => {
     const error = await thrownBy({ state: "not_accepted", upstream: "openrouter" });
 
-    expect(error).toBeInstanceOf(SendNotAccepted);
-    expect((error as SendNotAccepted).upstream).toBe("openrouter");
+    expect(error).toBeInstanceOf(MediaRunFailed);
+    // Graded as the upstream's failure: the child that sent it logged why, so it must not reach on-call as ours.
+    expect(gradeFailure(error)).toMatchObject({ level: "warn", cause: "upstream_unavailable" });
+    expect(readTaskFailure((error as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: CHILD.displayName });
+    expect((error as MediaRunFailed).costs).toEqual([]);
   });
 
-  it("hands back a passed deadline as provider's own, carrying what the cut call cost", async () => {
-    const error = await thrownBy({ state: "deadline", costs: [COST] });
+  it("hands back a passed deadline as provider's own, the mark left to say its cost is not known", async () => {
+    const error = await thrownBy({ state: "deadline" });
 
     expect(error).toBeInstanceOf(ProviderDeadlinePassed);
-    expect(costsOf(error)).toEqual([COST]);
   });
 
-  it("hands back a send with no answer as an error carrying its costs and the key failure, its mark left for recovery", async () => {
-    const facts = { kind: "upstream_unavailable" as const, upstream: "openrouter", lasting: false };
-    const error = await thrownBy({ state: "unanswered", message: "socket hang up", keyFailure: facts, costs: [COST] });
+  it("hands back a send with no answer as an error carrying the key failure, its mark left for recovery", async () => {
+    const facts = { kind: "upstream_unavailable" as const, upstream: "openrouter" };
+    const error = await thrownBy({ state: "unanswered", message: "socket hang up", keyFailure: facts });
 
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(MediaRunFailed);
     expect((error as Error).message).toBe("socket hang up");
-    expect(costsOf(error)).toEqual([COST]);
     expect(accountKeyFailureIn(error)).toEqual(facts);
   });
 
@@ -248,7 +249,6 @@ describe("a tasks job woken by its child", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/stalled more than allowable limit/);
-    expect(costsOf(error)).toEqual([]);
     expect(accountKeyFailureIn(error)).toBeUndefined();
   });
 

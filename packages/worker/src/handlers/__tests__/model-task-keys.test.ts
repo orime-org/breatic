@@ -33,7 +33,9 @@ vi.mock("@breatic/core", () => ({
   getUnderstandConfig: () => ({ max_media_bytes: 20_000_000 }),
   getStorageAdapter: async () => ({ keyFromUrl: () => null }),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real texts a charge is written with.
+  ...(await import("@domain/credit/charge-activity.js")),
   provider: () => ({ name: "the-provider", llm: { name: "the-llm" } }),
   keysById: h.keysById,
   taskRepo: { getProviderTicket: vi.fn() },
@@ -74,7 +76,6 @@ const TASK = {
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
-  lastAttempt: false,
   actorUserId: "user-1",
   feature: "canvas_generation",
   keyId: MEDIA_KEY_ID,

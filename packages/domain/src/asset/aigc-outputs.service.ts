@@ -14,12 +14,14 @@
  * as their waiter, so the pull loop registers the message and wakes the job.
  */
 
-import { env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
+import { env, getStorageAdapter, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
 import {
   sendBytesToIngest,
   startFetchAtIngest,
   startUploadFinishAtIngest,
+  uprightKeyFor,
   type CompletionWaiter,
+  type HalfWidthRoll,
   type ModelStepOutput,
 } from "@breatic/shared";
 
@@ -33,18 +35,27 @@ import { openSignedUpload, signTicketFor, type UploadTicketRequest } from "@doma
 export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/container-outputs.service.js";
 
 /** Where one output grant stands. */
-export type AigcOutputState = { state: "pending" } | { state: "voided" } | { state: "registered"; stored: StoredAsset };
+export type AigcOutputState =
+  | { state: "pending" }
+  | { state: "voided" }
+  | { state: "registered"; stored: StoredAsset }
+  /** A picture made only for the task's next call (inner#1696), at the address of its turned copy. */
+  | { state: "intermediate"; url: string };
 
 /**
  * Read where an output grant stands, and the row it registered as. Read only: a dedup hit names the row the studio
  * already held, which is the one the node points at.
  * @param storageKey - The grant's key.
- * @returns Pending, voided (a registered row since deleted reads as voided), or registered with its row.
+ * @returns Pending, voided (a registered row since deleted reads as voided), registered with its row, or stored as an
+ *   intermediate.
  */
 export async function aigcOutputState(storageKey: string): Promise<AigcOutputState> {
   const grant = await findGrantByKey(storageKey);
   if (grant === null || grant.voidedAt !== null) return { state: "voided" };
   if (grant.consumedAt === null) return { state: "pending" };
+  if (grant.assetSource === "intermediate") {
+    return { state: "intermediate", url: (await getStorageAdapter()).publicUrl(uprightKeyFor(storageKey)) };
+  }
   const asset = grant.assetId === null ? null : await findLiveInStudio(grant.studioId, grant.assetId);
   if (asset === null) return { state: "voided" };
   const coverUrl = await findCoverUrlOf(asset);
@@ -72,6 +83,8 @@ export interface AigcOutputStore {
   deadlineAt: number;
   /** The planned tool's model step the output is staged on (a removal's product), written back into the ft_'s message. */
   stepOutput?: ModelStepOutput;
+  /** Store the picture turned half way round (inner#1696), filed as its turned copy. */
+  rollHalfWidth?: HalfWidthRoll;
 }
 
 /**
@@ -131,6 +144,7 @@ export async function startAigcOutputFetch(store: AigcOutputStore, url: string):
     waiter: store.waiter,
     deadlineAt: store.deadlineAt,
     ...(store.stepOutput !== undefined && { stepOutput: store.stepOutput }),
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
   });
 }
 
@@ -192,5 +206,6 @@ export async function startAigcOutputUpload(store: AigcOutputStore, bytes: Blob)
     ...instanceRunFor(store.storageKey),
     deadlineAt: store.deadlineAt,
     waiter: store.waiter,
+    ...(store.rollHalfWidth !== undefined && { rollHalfWidth: store.rollHalfWidth }),
   });
 }

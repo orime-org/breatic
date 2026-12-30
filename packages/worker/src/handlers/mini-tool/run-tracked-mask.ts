@@ -75,19 +75,20 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
    * One step of one side, its value kept once it has one.
    * @param advance - The step's advance.
    * @param fail - Its failure as the analysis stores it.
-   * @returns The object key, `unopened` when it would start new work, or null when it failed or still runs.
+   * @returns The object key, `unopened` when it would start new work, or null when it or an earlier step failed or it still runs.
    * @throws {DeadlinePassed} When the step expired.
    * @throws {Error} When persistence or IO fails.
    */
   const step = async <F extends { failed: string; expired?: true }>(advance: () => Promise<{ key: string } | F | { unopened: true }>,
     fail: (ended: F) => TrackedMaskFailure): Promise<string | "unopened" | null> => {
+    if (failure !== null) return null;
     try {
       const ended = await advance();
       if ("unopened" in ended) return "unopened";
       if ("key" in ended) return ended.key;
       // An expired step is the analysis's budget ending, stored as `expired`, never a step failure.
       if (ended.expired === true) throw new DeadlinePassed();
-      failure ??= fail(ended);
+      failure = fail(ended);
       return null;
     } catch (error) {
       if (!(error instanceof StillRunning)) throw error;

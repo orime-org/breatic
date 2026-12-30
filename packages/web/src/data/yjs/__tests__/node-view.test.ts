@@ -325,7 +325,7 @@ describe('toNodeView — wire CanvasNodeFields → narrowed view', () => {
     // content node and project onto the view. The panel reads them via the view
     // (panel-view-model consumes `CanvasNodeView.data` = this view) and writes
     // back to the wire through the canvas-space setters. `mode` is the
-    // generation sub-mode (image: t2i / i2i); `modelByMode` is the per-mode
+    // generation sub-mode (image: t2i / i2i / panorama); `modelByMode` is the per-mode
     // model memory.
     const v = toNodeView(
       fields('image', {

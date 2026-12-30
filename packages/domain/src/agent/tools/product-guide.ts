@@ -71,10 +71,10 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
-      ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
+      ["Moving around the canvas", "panning, zooming, tidying up the whole canvas, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
       ["Source slots", "filling a model's source slots on screen"],
@@ -201,6 +201,7 @@ function quoted(message: string): string {
 const MODE_NAMES: Readonly<Record<string, () => string>> = {
   t2i: () => t("canvas.generatePanel.mode.t2i"),
   i2i: () => t("canvas.generatePanel.mode.i2i"),
+  panorama: () => t("canvas.generatePanel.mode.panorama"),
   t2v: () => t("canvas.generatePanel.mode.t2v"),
   i2v: () => t("canvas.generatePanel.mode.i2v"),
   first_last: () => t("canvas.generatePanel.mode.first_last"),
@@ -551,7 +552,10 @@ export function renderProductGuide(): string {
       `${quoted(t("preferences.themeMode.system"))}; and a star with the credits left in the studio this ` +
       "project belongs to, which everyone generating here draws on, less what generations, readings and tools still running hold " +
       "until they are charged (a grey bar while it loads, a dash when it " +
-      "cannot be loaded); it only shows the balance, and topping up is not done here. The Owner also has a " +
+      "cannot be loaded); topping up is not done here. For the project's Owner and the studio's admin it is a button that " +
+      "opens this project's usage: the storage it takes up, the credits it used over " +
+      `${quoted(t("usage.range30d"))}, ${quoted(t("usage.range90d"))} or ${quoted(t("usage.rangeAll"))} with a chart, and how much each person used; ` +
+      `the same opens from ${quoted(t("studio.container.card.usage"))} in the menu on the project's card on the studio page. The Owner also has a ` +
       "person icon with a plus, which opens " +
       `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
       `${quoted(t("share.role.edit"))}, ${quoted(t("share.role.comment"))} or ${quoted(t("share.role.view"))} beside it, and under it every member of the ` +
@@ -586,10 +590,12 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
       "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
-      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `whose menu has ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
-      "email to it; the Studio page has the same icon beside its bell. Last is a " +
+      "email to it; under a line, Discord, X, YouTube, Instagram and GitHub each open our account there in a new " +
+      `tab, and ${quoted(t("chrome.help.feishuGroup"))} opens a new tab whose page starts Feishu to join our group. ` +
+      "The Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
@@ -995,7 +1001,8 @@ export function renderProductGuide(): string {
       "pastes there as its name in a text node, so paste files with Cmd/Ctrl+V.",
     `- On a canvas space a floating menu of icons runs along the ${start} edge; each names itself when hovered. ` +
       `${quoted(t("menu.item.nodes"))} (a sparkle) opens a list of the same types; the node appears in the ` +
-      "middle of the view.",
+      "middle of the view or, when something is already there, in the first clear spot to its right, and the view " +
+      "slides to it if it lands out of sight.",
     "- Drop files onto the canvas, or paste one. Pictures, videos and sounds become nodes of their kind; one in " +
       "a format that is not supported, or over the size limit, makes no node, and a message names it. A media file " +
       "whose stored bytes turn out to be an unsupported format is refused after its node appears, and " +
@@ -1007,7 +1014,9 @@ export function renderProductGuide(): string {
       "a node that exists, use double-click or its right-click menu (the Node menus section).",
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
       "that lists supported pictures, videos, sounds and plain text files; PDF, Word and Excel files go in by dropping or " +
-      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view.",
+      "pasting them. What you pick arrives the same way as dropped files, in the middle of the view or, when " +
+      "something is already there, in the first clear spot to its right, and the view slides to it if it lands " +
+      "out of sight, zooming out only when a group of files does not fit.",
     "- Drag from the dot on a node's right edge (a plus just outside it while that node is the only one selected) " +
       "and let go on " +
       "empty canvas: a menu lists the types that can take that connection, and the one you pick appears there, " +
@@ -1154,9 +1163,28 @@ export function renderProductGuide(): string {
       `with more than one download ${quoted(t("desktopDownloads.showAll", { count: 2 }))} lists them all and ` +
       `${quoted(t("desktopDownloads.showLatest"))} goes back to the newest, and the panel stays until its ` +
       `${quoted(t("desktopDownloads.close"))} button, an X, closes it), then ` +
-      `${quoted(t("canvas.nodeMenu.understand"))}, which writes a description of what the node holds into a new ` +
-      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools). " +
-      "Both are greyed while the node holds nothing. A reading that cannot " +
+      `${quoted(t("canvas.nodeMenu.understand"))}, which has a model look at or listen to what the node holds and ` +
+      "answer in writing. Both are greyed while the node holds nothing.",
+    `- ${quoted(t("canvas.nodeMenu.understand"))} opens a panel headed ${quoted(t("canvas.understand.title"))} ` +
+      "with a box holding what to ask, written by the user and already filled with a request to describe the " +
+      "picture, video or sound. Above the box, buttons replace its whole text with a common request, which can then " +
+      "be edited (undo while the box is focused brings the earlier text back). On a picture: " +
+      `${quoted(t("canvas.understand.preset.image.describe.label"))}, ${quoted(t("canvas.understand.preset.image.prompt.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.image.composition.label"))}, ${quoted(t("canvas.understand.preset.image.text.label"))}. On a video: ` +
+      `${quoted(t("canvas.understand.preset.video.describe.label"))}, ${quoted(t("canvas.understand.preset.video.shots.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.camera.label"))}, ${quoted(t("canvas.understand.preset.video.motion.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.video.prompt.label"))}. On a sound: ` +
+      `${quoted(t("canvas.understand.preset.audio.describe.label"))}, ${quoted(t("canvas.understand.preset.audio.summary.label"))}, ` +
+      `${quoted(t("canvas.understand.preset.audio.music.label"))}. The first of each ` +
+      "is the one filled in at first; an emptied box shows it in grey and asks that. The text is kept for each of the three kinds across Spaces and " +
+      `Projects until the page reloads. The bottom row shows ${quoted(t("canvas.miniTool.panel.usage"))} and a round ` +
+      "button with an upward arrow that starts it; X or Esc closes the panel. The answer goes into a new " +
+      "text node connected to it (the canvas slides to show it when it lands out of view, as for the mini-tools), to " +
+      "its right, which is selected, closing the panel. It is written in the interface language unless the request " +
+      `names another language or asks to keep the original one, as ${quoted(t("canvas.understand.preset.image.text.label"))} ` +
+      "does. A long video or sound is read in parts and gets one answer about the whole; when that one answer would " +
+      "be too long to finish or comes back empty, the node holds the parts' answers in time order, each under its " +
+      "time range. Any other answer too long to finish, or refused, fails without writing a partial result. A reading that cannot " +
       `begin says ${quoted(t("canvas.understand.couldNotStart"))} A format or size refusal detected before ` +
       "the request creates no node. A refusal detected by the run appears on the new node's task row. " +
       "Either says why: the file is larger than a reading takes, or of a type it cannot read. " +
@@ -1190,8 +1218,17 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.viewPanorama"))}, which everyone on ` +
+      "the project sees, greyed unless the node holds a picture twice as wide as it is tall, generated or uploaded: it opens the picture over the page as a scene seen from where its camera stood, the way a 360° " +
+      `picture is meant to be seen. Dragging looks around, and the wheel or a pinch zooms, as ${quoted(t("canvas.panorama.hint"))} under it says; the X ` +
+      `at its top ${end}, Esc or clicking outside closes it. For anyone who can edit, ${quoted(t("canvas.panorama.saveView"))} ` +
+      `puts what is in view on the canvas as an ordinary 1920 × 1080 picture, and ${quoted(t("canvas.panorama.saveAround"))} puts four, ` +
+      "level and a quarter turn apart starting from where the user is looking, in a new group. They land in new nodes right of the VR image, " +
+      `connected from it and named with ${quoted(t("canvas.nodeNamePrefix.VIEW"))}, a hyphen and its name (numbered when there are four); one undo takes a save back. ` +
+      "A video model takes these as pictures of the place, which it cannot do with the whole VR image. On a locked node saving is " +
+      `refused with ${quoted(t("canvas.gate.locked"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
-      "sees, Commenters and Viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      "sees, Commenters and Viewers too (with the VR image item, the only ones on their menu): it opens the node's picture, video or sound full " +
       `screen, headed with the word for annotations and the node's name, and a list down ` +
       `the ${end} with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
@@ -1235,8 +1272,8 @@ export function renderProductGuide(): string {
       "its lock, its running tasks or its failure message. It comes out selected with the keyboard on it, so the arrow keys move it; " +
       "when it lands out of view the canvas slides over to it, keeping the zoom.",
     `- ${quoted(t("canvas.contextMenu.rename"))} and ${quoted(t("canvas.nodeMenu.lock"))} or ` +
-      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock at its top-right ` +
-      "corner, and a locked note shows one at the bottom right of its bubble; a locked node " +
+      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock after its ` +
+      "name, and a locked note shows one at the bottom right of its bubble; a locked node " +
       `has no ${quoted(t("canvas.contextMenu.rename"))} row; moving, deleting, filling or generating into it ` +
       `shows ${quoted(t("canvas.gate.locked"))} Its generation panel still opens.`,
     `- ${quoted(t("canvas.contextMenu.addToAgent"))}, then ${quoted(t("canvas.contextMenu.deleteNode"))} ` +
@@ -1332,7 +1369,8 @@ export function renderProductGuide(): string {
       `${quoted(t("viewportToolbar.undo"))} and ${quoted(t("viewportToolbar.redo"))} (curved arrows); ` +
       `${quoted(t("viewportToolbar.zoomOut"))} (a minus), the zoom percentage and ` +
       `${quoted(t("viewportToolbar.zoomIn"))} (a plus); ${quoted(t("viewportToolbar.fit"))} (four corner ` +
-      "brackets), which frames every node; " +
+      `brackets), which frames every node; ${quoted(t("viewportToolbar.tidyUp"))} (two boxes joined by a line), ` +
+      "which arranges the whole canvas; " +
       `${quoted(t("viewportToolbar.snap.label"))} (a grid, off at first) and ` +
       `${quoted(t("viewportToolbar.minimap.label"))} (on at first), each a solid square while on. Clicking the ` +
       `percentage (hovering it shows ${quoted(t("viewportToolbar.zoomReset"))}) lists 10%, 25%, 50%, 100%, 150%, ` +
@@ -1340,6 +1378,14 @@ export function renderProductGuide(): string {
       `to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The ${start} menu ` +
       "and this bar slide out of sight while nodes are being picked for a panel. Each space reopens where you " +
       "left it; one never opened before frames all its nodes.",
+    `${quoted(t("viewportToolbar.tidyUp"))} lays the whole canvas out along its connections: each set of ` +
+      "connected nodes from left to right, upstream first, one set under another in the order they stood, and " +
+      "nodes with no connection in rows below them. A group moves as one with its members in place, a note standing on " +
+      "a node goes along with it, and other notes stay. Locked nodes and nodes someone else is dragging stay where " +
+      `they are and nothing is laid over them, and a notice counts them: ${quoted(t("canvas.gate.lockedStay", { count: 1 }))} or ` +
+      `${quoted(t("canvas.gate.remoteStay", { count: 1 }))} The view then frames everything, one Cmd/Ctrl+Z takes it all back, ` +
+      "and pressing it again on a tidy canvas moves nothing. It is dimmed for people who can only view and while " +
+      "the canvas has fewer than two unlocked nodes or groups to arrange.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
       "Right after clicking a node or dragging a box over several, the arrow keys move what is selected a " +
       "little at a time and further with Shift (with snap to grid on, one grid dot at a time, or four with " +
@@ -1555,6 +1601,10 @@ export function renderProductGuide(): string {
     `The mode list of a picture node holds ${IMAGE_GENERATION_MODES.map(modeName).join(", ")}; of a video node, ` +
       `${VIDEO_GENERATION_MODES.map(modeName).join(", ")}; of a sound node, ${AUDIO_GENERATION_MODES.map(modeName).join(", ")}, ` +
       "each shown only while a model this deployment reaches backs it.",
+    `${modeName("panorama")} makes one picture, twice as wide as it is tall, of everything around a spot, to be looked around in from the node's menu ` +
+      `(${quoted(t("canvas.nodeMenu.viewPanorama"))}, see the Node menus section). The prompt only describes the place and where one stands in it; the ` +
+      "shape and the way the picture closes on itself are seen to. To keep a place the user has a picture of, connect that picture and @ it in the " +
+      "prompt, with a model that says it takes a reference image: one picture at most.",
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
       "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
@@ -1614,7 +1664,10 @@ export function renderProductGuide(): string {
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
-      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
+      `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
+      `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
+      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
@@ -1675,7 +1728,7 @@ export function renderProductGuide(): string {
       `cards, in the middle, is ${quoted(t("canvas.generatePanel.storyboard.addShot"))}. The shots' seconds keep ` +
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
       "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
-      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
+      "when there is only one shot, and the plus is greyed when no other shot has a second to spare. Holding either down keeps moving seconds until it is let go or greyed. In the " +
       "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +
@@ -1828,10 +1881,13 @@ export function renderProductGuide(): string {
       "picture on the node as you press. Adjusting gives a slider for each setting, starting at zero, in four " +
       `groups headed ${quoted(t("canvas.miniTool.adjustGroup.light"))}, ${quoted(t("canvas.miniTool.adjustGroup.color"))}, ` +
       `${quoted(t("canvas.miniTool.adjustGroup.detail"))} and ${quoted(t("canvas.miniTool.adjustGroup.effects"))}, and ` +
-      "opening it on a picture zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
-      "picture at its own pixels, and never out); " +
-      `${quoted(t("canvas.miniTool.panel.reset"))} on the bottom line beside the cost puts every one back to zero, and the upward-arrow button stays ` +
-      `greyed out while they are all at zero. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
+      "opening it zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
+      "picture or video at its own pixels, and never out). The node shows the result as the sliders move, on a video while it plays too; " +
+      "while a video is being adjusted, its play bar shows only while the pointer is on the picture. " +
+      `${quoted(t("canvas.miniTool.panel.reset"))} at the bottom of the panel, by the cost, puts every one back to zero, and holding ` +
+      `${quoted(t("canvas.miniTool.panel.compare"))} next to it shows the picture as it was until you let go; these two and the ` +
+      "upward-arrow button stay greyed out while they are all at zero. A video in HDR comes out of an adjust as an ordinary SDR " +
+      `one, the way the node plays it. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
       `${quoted(t("canvas.miniTool.image.erase.label"))} and ${quoted(t("canvas.miniTool.image.sketch.label"))} ` +
       "take the drawing straight on the node: drag " +
       `with the left button to draw. Their panel starts with a row of icons whose names show on hover: ` +
@@ -1943,7 +1999,8 @@ export function renderProductGuide(): string {
       `take ${quoted(t("canvas.generatePanel.param.target_resolution"))} and a clip no longer than ten minutes; ` +
       `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
       `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
-      "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
+      "clip of up to 60 seconds, 50 MB and 2560 by 1440; it enlarges up to 5 times while adding detail and up to 3 times while faithful to " +
+      "the source, and its slider ends sooner on a large clip (3.8 times for 720p, 2.5 for 1080p), at the largest size the model makes; on another clip pressing the upward-arrow button says why. " +
       `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
       `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
       "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +
@@ -2153,8 +2210,11 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
       `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
       `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
-      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
-      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "(rows from the top, left to right) from the selection's top-left corner, or " +
+      `${quoted(t("canvas.toolbar.arrangeFlow"))}, left to right along the connections between them as ` +
+      `${quoted(t("viewportToolbar.tidyUp"))} does for the whole canvas; a single selected group lays out ` +
+      "its members inside itself and then fits itself to them. A sticky note standing on a node that moves goes along " +
+      "with it. Locked nodes, the members of a locked group and " +
       "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
       `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
       "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +
@@ -3282,9 +3342,10 @@ export function renderProductGuide(): string {
       "until the month resets (on the first of the month, UTC); work already running finishes. Adding credits " +
       "does not lift it, so the message has no button; only the Studio's admin can change the limits. They are " +
       `on the Studio page's ${quoted(t("studio.container.tabs.credits"))} tab, under ${quoted(t("studio.container.credits.spendCap.title"))}: ` +
-      `${quoted(t("studio.container.credits.spendCap.studioMonthly"))} and ${quoted(t("studio.container.credits.spendCap.memberDefault"))}, each ` +
-      `${quoted(t("studio.container.credits.spendCap.notSet"))} or an amount per month, with what the Studio spent this month and ` +
-      "when it resets; below, everyone who can spend there, Studio members and " +
+      `${quoted(t("studio.container.credits.spendCap.studioMonthly"))}, beside what the Studio spent this month, and ` +
+      `${quoted(t("studio.container.credits.spendCap.memberDefault"))}, with when they reset beside the title and ` +
+      `${quoted(t("studio.container.credits.spendCap.edit"))}, which opens a dialog where each is ` +
+      `${quoted(t("studio.container.credits.spendCap.unlimited"))} or an amount per month; below, everyone who can spend there, Studio members and ` +
       `${quoted(t("studio.container.credits.spendCap.relationProjectCollaborator"))} alike, with what they spent and the limit that ` +
       `applies, where ${quoted(t("studio.container.credits.spendCap.override"))} opens a dialog that gives one person a limit of their own (an amount, ` +
       `${quoted(t("studio.container.credits.spendCap.unlimited"))} or ${quoted(t("studio.container.credits.spendCap.zero"))}) or puts them back on the default ` +

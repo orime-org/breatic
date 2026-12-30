@@ -164,6 +164,12 @@ describe('viewportForBuilt', () => {
     expect(group.y + group.height).toBeLessThanOrEqual(view.y + view.height);
   });
 
+  it('keeps a built group too large for the view clear of the room asked for', () => {
+    const group = { x: 1200, y: 100, width: 2500, height: 1800 };
+    const v = viewportForBuilt(group, null, pane, { x: 0, y: 0, zoom: 1 }, { top: 0.1, right: 0.1, bottom: '120px', left: 0.1 })!;
+    expect((group.y + group.height) * v.zoom + v.y).toBeLessThanOrEqual(pane.height - 120);
+  });
+
   it('never zooms in past the user’s zoom', () => {
     const v = viewportForBuilt({ x: 5000, y: 0, width: 100, height: 100 }, null, pane, { x: 0, y: 0, zoom: 0.5 })!;
     expect(v.zoom).toBe(0.5);

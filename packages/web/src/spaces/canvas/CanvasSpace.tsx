@@ -16,6 +16,7 @@ import {
   type Connection,
   type Edge,
   type EdgeChange,
+  type FitViewOptions,
   type Node,
   type NodeChange,
   type OnConnectEnd,
@@ -84,6 +85,7 @@ import { historyKey } from '@web/spaces/canvas/history/use-node-history';
 import { usePrefetchModelCatalog } from '@web/spaces/canvas/generate/use-prefetch-model-catalog';
 import { docGeometryView } from '@web/spaces/canvas/doc-geometry-view';
 import { batchGroupName, batchLayoutAt } from '@web/spaces/canvas/drop-layout';
+import { chromeBoxes, paddingClearOf } from '@web/spaces/canvas/canvas-chrome';
 import { documentMediaPaste, documentMediaPayload } from '@web/spaces/canvas/document-media-paste';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { writeGroup } from '@web/spaces/canvas/group-write';
@@ -97,7 +99,7 @@ import {
   viewportToInspect,
   viewportToShowPlaced,
 } from '@web/spaces/canvas/frame-built-node';
-import { cropSourceSelector, intrinsicSize, isCropSource, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
+import { cropSourceSelector, ownWidthOf, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
 import { CanvasVideoExpandBridge } from '@web/spaces/canvas/video-presentation/CanvasVideoExpandBridge';
@@ -128,11 +130,12 @@ import {
   readTextBodies,
   readEdges,
   readNodePlacements,
+  watchTextBodies,
   nodesLandedBy,
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
-import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
+import { FRAME_PADDING, footprintOf, frameProposal, occupiedRects, shiftToClearSpot, type MeasuredSize, type Padding } from '@web/spaces/canvas/lib/place-flow';
 import { withOwnMaterial } from '@web/spaces/canvas/own-material';
 import { writeMove } from '@web/spaces/canvas/move-nodes';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
@@ -153,6 +156,7 @@ import {
 import { matchDuplicateShortcut } from '@web/spaces/canvas/canvas-duplicate-shortcut';
 import { DELETE_KEYS } from '@web/spaces/canvas/shortcuts/canvas-shortcuts';
 import { whatToFocus } from '@web/spaces/canvas/lib/after-placing';
+import { resultStripFlowDepth } from '@web/spaces/canvas/overlay-scale';
 import { FIT_VIEW_OPTIONS } from '@web/spaces/canvas/viewport-config';
 import {
   matchGroupShortcut,
@@ -166,6 +170,9 @@ import {
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
+import { PanoramaViewer } from '@web/spaces/canvas/panorama/PanoramaViewer';
+import { isPanorama } from '@web/spaces/canvas/panorama/panorama-view';
+import { savePanoramaViews } from '@web/spaces/canvas/panorama/save-panorama-views';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
 import {
@@ -189,6 +196,7 @@ import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
+import { loadTextFonts } from '@web/spaces/canvas/text-body-box';
 import { extractText } from '@web/spaces/canvas/text-extract';
 import {
   canConnect,
@@ -211,6 +219,7 @@ import {
   GROUP_PADDING,
   groupResizeBounds,
   planGroupResize,
+  type Point,
   type Rect,
 } from '@web/spaces/canvas/group-geometry';
 import { planDuplicateGroupGrowth } from '@web/spaces/canvas/duplicate-group-growth';
@@ -250,8 +259,7 @@ import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
   startUnderstandRun,
-  useUnderstanding,
-  type UnderstandRun,
+  type ReadingRun,
 } from '@web/spaces/canvas/start-understand-run';
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
@@ -266,6 +274,7 @@ import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/vi
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { RecordPanelContainer } from '@web/spaces/canvas/record/RecordPanelContainer';
 import { TranscribePanelContainer } from '@web/spaces/canvas/transcribe/TranscribePanelContainer';
+import { UnderstandPanelContainer } from '@web/spaces/canvas/understand/UnderstandPanelContainer';
 import { exportsBeforeRun } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import { startPlannedVideoRun, type PlannedVideoPress, type PlannedVideoRun } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { createVideoToolDraft, videoToolSourceOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
@@ -289,13 +298,15 @@ import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
 import {
+  canTidyUp,
   computeSelectionToolbar,
   loneGroupOf,
   type NodeGroupInfo,
 } from '@web/spaces/canvas/group-toolbar';
-import { arrangeFrame, arrangeUnits, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
+import { planFlowArrange, unitLinks } from '@web/spaces/canvas/arrange-flow';
+import { arrangeFrame, arrangeUnits, movedNodes, planArrange, planGroupFit, samePlace, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
 import { downloadEntries, planDownload, zipName } from '@web/spaces/canvas/batch-download';
-import { planGroupDrag, type GroupDragOps } from '@web/spaces/canvas/group-drag';
+import { planGroupDrag, type DragNode, type GroupDragOps } from '@web/spaces/canvas/group-drag';
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
 import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
@@ -417,17 +428,6 @@ const UPLOAD_ACCEPT: Partial<Record<Modality, string>> = {
 };
 
 /**
- * Steps repeated centre-drops apart so library creations don't stack exactly.
- *
- * This is the chrome button's path, which creates one node per press: the
- * offset only has to keep the one before it visible underneath. A drop of
- * several files at once is laid out by `batchCentresAt` instead, which steps
- * by a whole node so none of them is buried.
- */
-const STAGGER_STEP_PX = 24;
-const STAGGER_WRAP = 8;
-
-/**
  * Operation id for the drop/upload batch prefix in the per-space operation
  * registry (#1617). Registered synchronously when a multi-file drop starts so
  * the tab-close guard blocks a close during the config-fetch + node-creation
@@ -453,13 +453,27 @@ const DOT_SIZE_PX = 2;
 const SNAP_GRID: [number, number] = [DOT_GAP_PX, DOT_GAP_PX];
 
 // Footprint assumed for a node ReactFlow has not measured yet (drag hit-test +
-// group geometry). Uses the real empty-node size (288×192) so an unmeasured
+// group geometry). Uses the real empty-node size so an unmeasured
 // node's center isn't mis-estimated for the one frame before it measures (the
 // old 160×96 guess shifted the center ~64px and could flip a borderline
 // center-in-group decision).
 
 const GROUP_DRAG_FALLBACK_W = EMPTY_NODE_SIZE.width;
 const GROUP_DRAG_FALLBACK_H = EMPTY_NODE_SIZE.height;
+
+/** What an arrange is about to write (inner#2226, inner#1858). */
+interface ArrangePlan {
+  /** Every node in absolute form, as the document has them. */
+  nodes: DragNode[];
+  /** How deep the row of results under a node is, by node id. */
+  under: ReadonlyMap<string, number>;
+  /** Ids a remote gesture is moving. */
+  held: ReadonlySet<string>;
+  /** The lone selected Group whose members are arranged inside it. */
+  group: DragNode | undefined;
+  /** The new absolute position of every node to write, notes included; members of a moved Group go with it. */
+  moved: Map<string, Point>;
+}
 
 /**
  * The bounding box of a Group's members (matched by `parentId`) in GROUP-LOCAL
@@ -879,6 +893,15 @@ function CanvasSpaceInner({
   const [followingAtMount] = React.useState(() => useFollowStore.getState().targetUserId !== null);
   /** The live ReactFlow store, read for the transform at the moment of a write. */
   const rfStoreApi = useStoreApi();
+  // The room the menu and the toolbar need, for every move that frames the
+  // canvas; read as it is asked for, since both slide away during a pick.
+  const clearPadding = React.useCallback((): Padding => {
+    const container = containerRef.current;
+    return container === null ? FRAME_PADDING : paddingClearOf(chromeBoxes(container), container.getBoundingClientRect());
+  }, []);
+  // xyflow runs the opening fit itself, with the options it holds by then.
+  const [openingFit, setOpeningFit] = React.useState<FitViewOptions>(FIT_VIEW_OPTIONS);
+  React.useLayoutEffect(() => setOpeningFit({ ...FIT_VIEW_OPTIONS, padding: clearPadding() }), [clearPadding]);
   /** Drop the opening fit a canvas with no stored camera still has queued, so it does not frame every node later. */
   const clearOpeningFit = React.useCallback((): void => {
     rfStoreApi.setState({ fitViewQueued: false });
@@ -1080,7 +1103,7 @@ function CanvasSpaceInner({
     const command = pendingViewportCommand;
     if (command === 'zoomIn') zoomIn();
     else if (command === 'zoomOut') zoomOut();
-    else if (command === 'fit') fitView(FIT_VIEW_OPTIONS);
+    else if (command === 'fit') fitView({ ...FIT_VIEW_OPTIONS, padding: clearPadding() });
     else zoomTo(command.zoomTo);
     consumeViewportCommand();
   }, [
@@ -1088,6 +1111,7 @@ function CanvasSpaceInner({
     zoomIn,
     zoomOut,
     fitView,
+    clearPadding,
     zoomTo,
     consumeViewportCommand,
   ]);
@@ -1251,15 +1275,9 @@ function CanvasSpaceInner({
         if (first === undefined || anchor === undefined) return;
         const { transform: [x, y, zoom], width, height } = rfStoreApi.getState();
         const origin = container.getBoundingClientRect();
-        // The project page's menu and toolbar float beside the Space outlets.
-        const stage = container.closest('[data-space-outlet]')?.parentElement;
-        const chrome = [
-          ...(stage?.querySelectorAll<HTMLElement>('[data-canvas-chrome]') ?? []),
-          ...container.querySelectorAll<HTMLElement>('.react-flow__minimap'),
-        ].map((el) => {
-          const box = el.getBoundingClientRect();
-          return { x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height };
-        });
+        const chrome = chromeBoxes(container);
+        const minimap = container.querySelector('.react-flow__minimap')?.getBoundingClientRect();
+        if (minimap) chrome.push({ x: minimap.left - origin.left, y: minimap.top - origin.top, width: minimap.width, height: minimap.height });
         const view = { nodes: [first, ...rest] as [Rect, ...Rect[]], anchor, panel: { width: panel?.width ?? 0, height: panel?.height ?? 0 } };
         const next = viewportToShowPlaced(view, { width, height }, { x, y, zoom }, chrome, CANVAS_MIN_ZOOM);
         if (next === null) return;
@@ -2238,13 +2256,20 @@ function CanvasSpaceInner({
   // The size xyflow measured for a node, when it has one; what the placement
   // helpers in `lib/place-flow.ts` read beside the document's own sizes.
   const measuredSizeOf = React.useCallback(
-    (id: string): { width: number; height: number } | undefined => {
+    (id: string): MeasuredSize | undefined => {
       const measured = getInternalNode(id)?.measured;
       return measured?.width && measured.height
         ? { width: measured.width, height: measured.height }
         : undefined;
     },
     [getInternalNode],
+  );
+  // How far right nodes the user gave no point for move to a clear spot, read
+  // from the document, so one made a moment ago counts before it has rendered.
+  const clearSpotShift = React.useCallback(
+    (boxes: readonly Rect[], group: Rect | null): number =>
+      shiftToClearSpot(boxes, group, occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf)),
+    [projectId, spaceId, measuredSizeOf],
   );
   // Slide what an action just made in front of the user, together with what
   // it was made from. Pans only, keeping the user's zoom, the way locate does
@@ -2272,14 +2297,14 @@ function CanvasSpaceInner({
   const frameBuilt = React.useCallback(
     (built: Rect, source: Rect | null): void => {
       const { transform: [x, y, zoom], width, height } = rfStoreApi.getState();
-      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom });
+      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom }, clearPadding());
       if (next === null) return;
       void setViewport(next, {
         duration: next.zoom === zoom ? FRAME_PAN_MS : PROPOSAL_FRAME_MS,
         interpolate: 'linear',
       });
     },
-    [rfStoreApi, setViewport],
+    [rfStoreApi, setViewport, clearPadding],
   );
   // A collaborator can delete the node being read while the menu stands
   // open. The press still produced a node, so it is still what has to be in
@@ -2358,7 +2383,6 @@ function CanvasSpaceInner({
     },
     [getInternalNode, measuredRects, panToFrame],
   );
-  const staggerRef = React.useRef(0);
   const [contextMenu, setContextMenu] = React.useState({
     open: false,
     x: 0,
@@ -2456,7 +2480,7 @@ function CanvasSpaceInner({
 
   // ---- Upload (canvas-level: left button / drag-drop / file paste) ----
   // All three entries funnel here: classify each file, drop a `handling` node
-  // at a staggered offset from `origin` (flow coords), then fill its content.
+  // around `origin` (flow coords), then fill its content.
   // Media (image/video/audio) → ticket → the ingest Worker, and the server
   // writes the node's content through Yjs. Everything else →
   // a text node whose content is read or extracted locally (text/* read
@@ -2487,7 +2511,7 @@ function CanvasSpaceInner({
     (
       files: File[],
       origin: { x: number; y: number },
-      pasted = false,
+      arrival: 'dropped' | 'pasted' | 'picked' = 'dropped',
     ): void => {
       if (readOnly || files.length === 0) return;
       // Register the batch SYNCHRONOUSLY (before the config-fetch await) so the
@@ -2532,18 +2556,24 @@ function CanvasSpaceInner({
         // One drop is one thing to take back, so every node it makes and the
         // Group around them go down as a single undo step.
         let selectAfter: string[] = [];
+        // What the drop takes up: its Group's box, or its one node's.
+        let arrived: Rect | null = null;
         // One add for the size cap: the empty nodes and their Group. A full
         // Space refuses the whole drop, and nothing is uploaded or read.
         const built = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
           // Two or more files arrive inside a Group, framed the way
           // `planGroupCreation` frames them below.
           const { centres: laid, tops, frame } = batchLayoutAt(origin, admitted.length);
-          // Only a paste steps the whole batch, its Group included, past nodes
-          // already on its spot, so it shows (inner#1235 A20).
-          const step =
-            pasted
-              ? stepPaste(frame === null ? tops : [...tops, frame])
-              : { dx: 0, dy: 0 };
+          const boxes = tops.map((top) => ({ ...top, ...EMPTY_NODE_SIZE }));
+          // A paste steps the whole batch, its Group included, past nodes
+          // already on its spot, so it shows (inner#1235 A20). Files picked
+          // with the button name no point, so they take the first clear spot
+          // (inner#834). A drop lands where the user let go.
+          let step = { dx: 0, dy: 0 };
+          if (arrival === 'pasted') step = stepPaste(frame === null ? tops : [...tops, frame]);
+          else if (arrival === 'picked') step = { dx: clearSpotShift(boxes, frame), dy: 0 };
+          const box = frame ?? boxes[0];
+          if (box !== undefined) arrived = { ...box, x: box.x + step.dx, y: box.y + step.dy };
           const centres = laid.map((centre) => ({
             x: centre.x + step.dx,
             y: centre.y + step.dy,
@@ -2593,9 +2623,10 @@ function CanvasSpaceInner({
         });
         if (!built.ok) return;
         if (selectAfter.length > 0) {
-          if (pasted) selectPasted(selectAfter);
+          if (arrival === 'pasted') selectPasted(selectAfter);
           else setSelectAfterCreate(selectAfter);
         }
+        if (arrival === 'picked' && arrived !== null) frameBuilt(arrived, null);
         // The bytes travel once the canvas holds the nodes they belong to; the
         // uploader sees each node wait until the server answers (inner#1303
         // §6.7).
@@ -2658,6 +2689,8 @@ function CanvasSpaceInner({
       failUploadNode,
       createUploadNodeAt,
       stepPaste,
+      clearSpotShift,
+      frameBuilt,
       t,
       trackOperation,
       selectPasted,
@@ -2687,7 +2720,7 @@ function CanvasSpaceInner({
     if (!pendingUploadFiles) return;
     const files = pendingUploadFiles;
     const rect = containerRef.current?.getBoundingClientRect();
-    if (rect && !readOnly) processFiles(files, viewCentre(rect));
+    if (rect && !readOnly) processFiles(files, viewCentre(rect), 'picked');
     consumePendingUpload();
   }, [
     pendingUploadFiles,
@@ -2724,8 +2757,8 @@ function CanvasSpaceInner({
   );
 
   // Mailbox path: chrome posted one node type from the library. Chrome has no
-  // viewport, so the drop point is decided here: the viewport centre, staggered
-  // so repeats don't stack exactly. Always clear the mailbox afterward.
+  // viewport, so the drop point is decided here: the viewport centre, or the
+  // first clear spot right of it (inner#834). Always clear the mailbox afterward.
   React.useEffect(() => {
     if (!pendingNodeCreate) return;
     const intent = pendingNodeCreate;
@@ -2734,12 +2767,15 @@ function CanvasSpaceInner({
       consumePendingNodeCreate();
       return;
     }
-    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
-    staggerRef.current += 1;
-    createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
+    const centre = viewCentre(rect);
+    const aimed = { ...centerToTopLeft(centre, EMPTY_NODE_SIZE), ...EMPTY_NODE_SIZE };
+    const dx = clearSpotShift([aimed], null);
+    const id = createNodeAt(intent, { x: centre.x + dx, y: centre.y });
+    setSelectAfterCreate([id]);
+    // A full Space refuses the node; there is then nothing to slide to.
+    if (nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), id) !== null) frameBuilt({ ...aimed, x: aimed.x + dx }, null);
     consumePendingNodeCreate();
-  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, screenToFlowPosition, createNode]);
+  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, viewCentre, clearSpotShift, createNodeAt, frameBuilt, projectId, spaceId]);
 
   // A proposal card's group for this canvas (inner#2193): taken once this canvas
   // has synced, so its free-spot search reads the nodes already here. The card
@@ -2832,7 +2868,7 @@ function CanvasSpaceInner({
           // The camera follows what landed: centred on it, zoomed out only as
           // far as it takes to show all of it (inner#1443 A4).
           const zoom = rfStoreApi.getState().transform[2];
-          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
+          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom, clearPadding()), {
             duration: PROPOSAL_FRAME_MS,
             // A straight slide, like the other framings: the default arc zooms
             // out on the way and back in.
@@ -2924,6 +2960,7 @@ function CanvasSpaceInner({
     modelCatalog,
     queryClient,
     t,
+    clearPadding,
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
@@ -3194,7 +3231,7 @@ function CanvasSpaceInner({
       if (files && files.length > 0) {
         event.preventDefault();
         const rect = containerRef.current?.getBoundingClientRect();
-        if (rect) processFiles([...files], viewCentre(rect), true);
+        if (rect) processFiles([...files], viewCentre(rect), 'pasted');
         return;
       }
 
@@ -3383,8 +3420,8 @@ function CanvasSpaceInner({
     void setViewport(next, { duration: 0 });
   }, [setViewport]);
   const frameCanvas = React.useCallback((): void => {
-    void fitView(FIT_VIEW_OPTIONS);
-  }, [fitView]);
+    void fitView({ ...FIT_VIEW_OPTIONS, padding: clearPadding() });
+  }, [fitView, clearPadding]);
   const isCameraPlaced = React.useCallback((): boolean => storedViewport !== null || cameraPlaced.current, [storedViewport]);
   const onFollowMoveStart = useCanvasFollow({
     awareness,
@@ -3586,35 +3623,129 @@ function CanvasSpaceInner({
   );
   const spaceName = projectSpaces.find((space) => space.id === spaceId)?.name ?? '';
 
+  // The nodes an arrange lays out, each at the size it takes on the canvas: a
+  // node off screen keeps the size it had before its content changed, so the
+  // document's own facts come first (`footprintOf`). `under` is the row of
+  // results hung under a node, which the next one has to clear; a Group's
+  // frame is not fitted to it.
+  const arrangeableNodes = React.useCallback((settled: ReadonlyArray<Node>): Pick<ArrangePlan, 'nodes' | 'under'> => {
+    const byId = new Map(settled.map((node) => [node.id, node]));
+    const placements = new Map(readNodePlacements(projectId, spaceId).map((placement) => [placement.id, placement]));
+    const nodes = settled.map((node) => {
+      const placed = toPlacedDragNode(node, byId);
+      const placement = placements.get(node.id);
+      return placement === undefined ? placed : { ...placed, size: footprintOf(placement, measuredSizeOf) };
+    });
+    return { nodes, under: new Map(nodes.map((node) => [node.id, resultStripFlowDepth(placements.get(node.id)?.results)])) };
+  }, [projectId, spaceId, measuredSizeOf]);
+
+  // Words off screen are measured too, by a placement as by an arrange.
+  React.useEffect(() => watchTextBodies(projectId, spaceId, loadTextFonts), [projectId, spaceId]);
+
+  // What an arrange of these nodes moves and where to: a toast counting what a
+  // lock or a collaborator keeps in place, then each unit in its new place with the
+  // notes standing on it. Null when fewer than two units can move.
+  const planArrangement = React.useCallback((ids: readonly string[], layout: ArrangeLayout): ArrangePlan | null => {
+    const settled = buffer.settled();
+    const { nodes, under } = arrangeableNodes(settled);
+    const held = buffer.heldByRemote();
+    const locked = lockedNodeIds(settled);
+    const picked = arrangeUnits(ids, nodes, locked, held, under);
+    if (picked.lockedCount > 0) warnNodeGate(t('canvas.gate.lockedStay', { count: picked.lockedCount }));
+    else if (picked.heldCount > 0) warnNodeGate(t('canvas.gate.remoteStay', { count: picked.heldCount }));
+    if (picked.units.length < 2) return null;
+    const group = nodes.find((node) => node.id === picked.groupId);
+    // A member that stays holds the frame around it, so the frame's corner says
+    // nothing about where the others start: they start from where they stand.
+    const origin = group && picked.stays.length === 0
+      ? { x: group.absPos.x + GROUP_PADDING, y: group.absPos.y + GROUP_PADDING }
+      : undefined;
+    const at = layout === 'flow'
+      ? planFlowArrange(
+        picked.units,
+        unitLinks(readEdges(getDoc(docName.canvasSpace(projectId, spaceId))), nodes, new Set([...picked.units, ...picked.stays].map((unit) => unit.id))),
+        picked.stays,
+        origin,
+      )
+      : planArrange(picked.units, layout, origin);
+    return { nodes, under, held, group, moved: movedNodes(nodes, picked.units, at, held) };
+  }, [arrangeableNodes, buffer, projectId, spaceId, t]);
+
   // Arrange the selection: a lone Group's members inside it, the Group then
   // fitted to them; otherwise each selected node (a Group with its members)
   // as a move would land it. Locked and remotely held units stay put.
   const arrangeSelection = React.useCallback((layout: ArrangeLayout): void => {
     if (readOnly) return;
-    const settled = buffer.settled();
-    const byId = new Map(settled.map((node) => [node.id, node]));
-    const placed = settled.map((node) => toPlacedDragNode(node, byId));
-    const held = buffer.heldByRemote();
-    const picked = arrangeUnits(selectedIds, placed, lockedNodeIds(settled), held);
-    if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
-    else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
-    if (picked.units.length < 2) return;
-    const group = picked.groupId === undefined ? undefined : byId.get(picked.groupId);
+    const plan = planArrangement(selectedIds, layout);
+    if (plan === null) return;
+    const { nodes, held, group, moved } = plan;
     if (group !== undefined) {
-      const origin = { x: group.position.x + GROUP_PADDING, y: group.position.y + GROUP_PADDING };
-      const at = planArrange(picked.units, layout, origin);
       const members = new Map<string, Rect>();
-      for (const node of placed) {
-        if (node.parentId !== group.id || !canJoinGroup(node.type)) continue;
-        members.set(node.id, { ...(at.get(node.id) ?? node.absPos), width: node.size.width, height: node.size.height });
+      const notes: GroupDragOps['positions'] = [];
+      for (const node of nodes) {
+        const to = moved.get(node.id);
+        if (node.parentId === group.id && canJoinGroup(node.type)) members.set(node.id, { ...(to ?? node.absPos), ...node.size });
+        else if (to !== undefined) notes.push({ id: node.id, position: to, parentId: null });
       }
-      writeMoveOps(planGroupFit(group.id, members));
+      const fit = planGroupFit(group.id, members);
+      const fitted = fit.expansions.every(
+        (frame) =>
+          samePlace(frame.position.x, group.absPos.x) && samePlace(frame.position.y, group.absPos.y) &&
+          samePlace(frame.width, group.size.width) && samePlace(frame.height, group.size.height),
+      );
+      if (moved.size === 0 && fitted) return;
+      writeMoveOps({ ...fit, positions: [...fit.positions, ...notes] });
       return;
     }
-    const at = planArrange(picked.units, layout);
-    const frame = arrangeFrame(placed, at);
-    writeMoveOps(planGroupDrag(frame.filter((node) => at.has(node.id)), frame, held, placed, buffer.resizedByRemote()));
-  }, [readOnly, buffer, selectedIds, t, writeMoveOps]);
+    if (moved.size === 0) return;
+    const frame = arrangeFrame(nodes, moved);
+    writeMoveOps(planGroupDrag(frame.filter((node) => moved.has(node.id)), frame, held, frame, buffer.resizedByRemote(), true));
+  }, [readOnly, planArrangement, selectedIds, writeMoveOps, buffer]);
+
+  // Tidy up (inner#1858): the whole canvas along its links, then all of it in
+  // view. The camera goes to the bounds worked out here, because what was just
+  // written has not been drawn yet; a refused write leaves it where it is.
+  const tidyUp = React.useCallback((): void => {
+    const plan = planArrangement(
+      buffer.settled().filter((node) => node.parentId === undefined).map((node) => node.id),
+      'flow',
+    );
+    if (plan === null) return;
+    const { nodes, under, moved } = plan;
+    if (moved.size > 0) {
+      const positions = [...moved].map(([id, position]) => ({ id, position, parentId: null }));
+      if (writeMoveOps({ reparents: [], positions, expansions: [] }) === undefined) return;
+    }
+    const bounds = groupRectForMembers(
+      arrangeFrame(nodes, moved).map((node) => ({
+        x: node.absPos.x,
+        // A pin's position is its tip, the bottom of what is drawn.
+        y: node.type === 'annotation' ? node.absPos.y - node.size.height : node.absPos.y,
+        width: node.size.width,
+        height: node.size.height + (under.get(node.id) ?? 0),
+      })),
+      0,
+    );
+    if (bounds === null) return;
+    const { width, height } = rfStoreApi.getState();
+    void setViewport(frameProposal(bounds, { width, height }, FIT_VIEW_OPTIONS.maxZoom, clearPadding()), {
+      duration: PROPOSAL_FRAME_MS,
+      interpolate: 'linear',
+    });
+  }, [planArrangement, buffer, writeMoveOps, rfStoreApi, setViewport, clearPadding]);
+
+  // The button lives in chrome, as undo and redo do: mirror whether it can
+  // run, and run what it posts.
+  const setCanTidyUp = useCanvasStore((s) => s.setCanTidyUp);
+  const tidyUpOffered = !readOnly && canTidyUp(groupInfos);
+  React.useEffect(() => { setCanTidyUp(tidyUpOffered); }, [setCanTidyUp, tidyUpOffered]);
+  const pendingTidyUp = useCanvasStore((s) => s.pendingTidyUp);
+  const consumeTidyUp = useCanvasStore((s) => s.consumeTidyUp);
+  React.useEffect(() => {
+    if (!pendingTidyUp) return;
+    consumeTidyUp();
+    if (!readOnly) tidyUp();
+  }, [pendingTidyUp, consumeTidyUp, readOnly, tidyUp]);
 
   // The selection's media and words as files: one as itself, several in a zip
   // named after the lone Group or this Space.
@@ -4025,7 +4156,7 @@ function CanvasSpaceInner({
         for (const item of items) {
           if (!item.types.includes('image/png')) continue;
           const blob = await item.getType('image/png');
-          processFiles([new File([blob], 'image.png', { type: 'image/png' })], point, true);
+          processFiles([new File([blob], 'image.png', { type: 'image/png' })], point, 'pasted');
           return;
         }
         const { html, plain } = await clipboardTextOf(items);
@@ -4262,7 +4393,8 @@ function CanvasSpaceInner({
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
   // The role term above is what its three neighbours state; a viewer's or commenter's node
-  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // menu is its read-only form, which holds the panorama viewer and Annotations
+  // alone (inner#2222, inner#1696).
   // The browser makes the request itself so the file lands in its download
   // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
@@ -4308,10 +4440,10 @@ function CanvasSpaceInner({
     [menuDownloadUrl, nodeMenu.type, modelCatalog, offersLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
-  // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening
-  // it the camera comes close enough that the node and its panel fill the
-  // view, no closer than the picture's own pixels, so the node loads its full
-  // picture and the preview is drawn at that size.
+  // An adjust is judged in fine detail (inner#1303 §6.1): on opening it the
+  // camera comes close enough that the node and its panel fill the view, no
+  // closer than the picture's or the video's own pixels, so the node loads its
+  // full picture and the preview is drawn at that size.
   const inspectNode = React.useCallback(
     (nodeId: string): void => {
       let tries = 0;
@@ -4339,7 +4471,8 @@ function CanvasSpaceInner({
           decoding = true;
           return;
         }
-        const own = isCropSource(picture) ? intrinsicSize(picture).width : 0;
+        const inspected = buffer.settled().find((n) => n.id === nodeId);
+        const own = ownWidthOf(picture, inspected?.type === 'video' ? inspected.data['width'] : undefined);
         const media = (node?.width ?? 0) - MEDIA_FRAME_PX;
         if (node === undefined || panel === null || shell === null || own === 0 || media <= 0) {
           if (tries++ < 10) requestAnimationFrame(step);
@@ -4359,7 +4492,7 @@ function CanvasSpaceInner({
       };
       requestAnimationFrame(step);
     },
-    [measuredRects, rfStoreApi, setViewport, sessionStore],
+    [buffer, measuredRects, rfStoreApi, setViewport, sessionStore],
   );
   const openToolOnNode = React.useCallback(
     (nodeId: string, toolId: string, sourceContent: string): void => {
@@ -4375,7 +4508,7 @@ function CanvasSpaceInner({
             params: defaultParamsOf(spec),
           });
         }
-        if (spec.source === 'image' && !isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
+        if (!isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
           inspectNode(nodeId);
         }
       });
@@ -4396,14 +4529,12 @@ function CanvasSpaceInner({
   );
   // Understand is offered on exactly what Download is offered on — the asset
   // the node's body is showing — so it reads the same answer. What happens
-  // after the press is `startUnderstandRun`'s: it settles what the browser
-  // can settle, builds the text node and its edge, and asks for the run.
-  // A press still waiting shows on the menu item (inner#1490). Transcribe
-  // (inner#856) is the same reading behind a panel, so both build their run
-  // here.
-  const understandingMenuNode = useUnderstanding(spaceId, nodeMenu.nodeId ?? '');
+  // after its panel's Run is `startUnderstandRun`'s: it settles what the
+  // browser can settle, builds the text node and its edge, and asks for the
+  // run. Transcribe (inner#856) is the same reading behind its own panel, so
+  // both build their run here.
   const readingRunOf = React.useCallback(
-    (nodeId: string | null, url: string | null): UnderstandRun | null => {
+    (nodeId: string | null, url: string | null): ReadingRun | null => {
       const host = nodes.find((n) => n.id === nodeId);
       if (
         url === null ||
@@ -4445,10 +4576,11 @@ function CanvasSpaceInner({
     },
     [frameBuilt, sourceRectOf, nodes, projectId, spaceId, viewerId],
   );
+  const openUnderstandPanel = useCanvasSession((s) => s.openUnderstandPanel);
   const understandFromMenu = React.useCallback((): void => {
-    const run = readingRunOf(nodeMenu.nodeId, menuDownloadUrl);
-    if (run !== null) void startUnderstandRun(run);
-  }, [readingRunOf, nodeMenu.nodeId, menuDownloadUrl]);
+    if (menuDownloadUrl === null || nodeMenu.nodeId === null) return;
+    openOn(nodeMenu.nodeId, () => openUnderstandPanel(nodeMenu.nodeId));
+  }, [menuDownloadUrl, nodeMenu.nodeId, openOn, openUnderstandPanel]);
   const openTranscribePanel = useCanvasSession((s) => s.openTranscribePanel);
   const transcribeFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl === null || nodeMenu.nodeId === null) return;
@@ -4465,21 +4597,32 @@ function CanvasSpaceInner({
       if (sessionStore.getState().panelHostId === nodeId) selectOnlyNode(nodeId);
     }
   }, [nodeMenu.nodeId, projectId, spaceId, openRecordPanel, sessionStore, selectOnlyNode, t]);
-  // The panel's Run reads the asset as the node holds it at the press: the
+  // Either panel's Run reads the asset as the node holds it at the press: the
   // menu that opened the panel may be long closed.
-  const runTranscribe = React.useCallback(
-    (nodeId: string, keepFillers: boolean): void => {
+  const readingRunFromPanel = React.useCallback(
+    (nodeId: string): ReadingRun | null => {
       const run = readingRunOf(
         nodeId,
         readOnly ? null : downloadableAsset(nodes.find((n) => n.id === nodeId)),
       );
-      if (run === null) {
-        toast.warning(t('canvas.miniTool.panel.sourceMissing'));
-        return;
-      }
-      void startTranscribeRun({ ...run, keepFillers });
+      if (run === null) toast.warning(t('canvas.miniTool.panel.sourceMissing'));
+      return run;
     },
     [readingRunOf, readOnly, nodes, t],
+  );
+  const runUnderstand = React.useCallback(
+    (nodeId: string, prompt: string): void => {
+      const run = readingRunFromPanel(nodeId);
+      if (run !== null) void startUnderstandRun({ ...run, prompt });
+    },
+    [readingRunFromPanel],
+  );
+  const runTranscribe = React.useCallback(
+    (nodeId: string, keepFillers: boolean): void => {
+      const run = readingRunFromPanel(nodeId);
+      if (run !== null) void startTranscribeRun({ ...run, keepFillers });
+    },
+    [readingRunFromPanel],
   );
   /**
    * Select and frame the output graph of the still-open mini-tool press.
@@ -4636,6 +4779,29 @@ function CanvasSpaceInner({
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
   const audioRuntime = useCanvasAudioBindings(videoHost);
   const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
+  // The panorama the menu's node shows, for whoever may only look too (inner#1696); null when it is no such picture, or its size is not read yet.
+  const menuPanorama = React.useMemo(() => {
+    const node = nodes.find((item) => item.id === nodeMenu.nodeId);
+    const src = downloadableAsset(node);
+    if (node?.type !== 'image' || src === null) return null;
+    const { width, height, name } = node.data as { width?: number | null; height?: number | null; name?: string };
+    return isPanorama(width, height) ? { nodeId: nodeMenu.nodeId, src, name: name ?? '' } : null;
+  }, [nodes, nodeMenu.nodeId]);
+  const [panorama, setPanorama] = React.useState<{ nodeId: string; src: string; name: string } | null>(null);
+  const viewPanorama = React.useCallback((): void => setPanorama(menuPanorama), [menuPanorama]);
+  const closePanorama = React.useCallback((): void => setPanorama(null), []);
+  const panoramaNodeId = panorama?.nodeId;
+  const savePanorama = React.useCallback(
+    async (pictures: Promise<Blob>[]): Promise<void> => {
+      if (panoramaNodeId === undefined) return;
+      await savePanoramaViews({
+        projectId, spaceId, nodeId: panoramaNodeId, userId: viewerId ?? '',
+        canEdit: () => !readOnlyRef.current,
+        onBuilt: (built, group) => showMiniToolResults(panoramaNodeId, built, group),
+      }, pictures);
+    },
+    [panoramaNodeId, projectId, spaceId, viewerId, showMiniToolResults],
+  );
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
@@ -5268,7 +5434,7 @@ function CanvasSpaceInner({
               // Clamp the open / fit-to-window auto-zoom to 10%–100% (#1547) so a
               // sparse space doesn't zoom in to the 800% global ceiling; the manual
               // zoom presets still use the full global range below.
-              fitViewOptions={FIT_VIEW_OPTIONS}
+              fitViewOptions={openingFit}
               onMove={noteCameraPlaced}
               onMoveStart={onFollowMoveStart}
               onMoveEnd={rememberViewport}
@@ -5493,6 +5659,8 @@ function CanvasSpaceInner({
               />
               {/* The transcribe panel (inner#856), in the same slot. */}
               <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />
+              {/* The understand panel (inner#2234), in the same slot. */}
+              <UnderstandPanelContainer nodes={nodes} onRun={runUnderstand} />
               {/* The record panel (inner#1697), in the same slot. */}
               <RecordPanelContainer nodes={nodes} />
               {/* An expanded annotation: the fifth panel in that same host +
@@ -5619,9 +5787,11 @@ function CanvasSpaceInner({
             addToAgentDisabled={chatNavigating}
             readOnly={readOnly}
             onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
+            panoramaOffered={nodeMenu.type === 'image'}
+            onViewPanorama={menuPanorama === null ? undefined : viewPanorama}
             // Upload fills / replaces the node's content (node-only; its presence
             // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu
-            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // holds the panorama viewer and Annotations alone (`readOnly`), and activateNodeUpload
             // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers
@@ -5695,7 +5865,6 @@ function CanvasSpaceInner({
             onUnderstand={
               menuDownloadUrl === null ? undefined : understandFromMenu
             }
-            understanding={understandingMenuNode}
             onOpenSourceAnimation={menuSourceAnimation === null ? undefined : openSourceAnimationFromMenu}
             // Transcribe hears speech, which only audio and video carry; it
             // greys on the same answer the two above read.
@@ -5758,6 +5927,9 @@ function CanvasSpaceInner({
               initialThreadId={annotatingThreadId}
               onClose={closeAnnotations}
             />
+          ) : null}
+          {panorama !== null ? (
+            <PanoramaViewer src={panorama.src} name={panorama.name} canSave={!readOnly} onSave={savePanorama} onClose={closePanorama} />
           ) : null}
         </div>
       </PeerActivityContext.Provider>

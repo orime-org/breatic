@@ -310,6 +310,17 @@ describe('cutting texts', () => {
     expect([...cut].sort()).toEqual(['lines', 'lyrics', 'prompt', 'voice_description']);
   });
 
+  it('keeps what a node runs at in place of what was chosen once its words are cut (inner#2496)', () => {
+    const forced = { resolution: '4k', prime: true };
+    const video = image('v', 1, long, { current: { mode: 't2v', model: 'happywan', params: { resolution: '480p' }, forced } });
+    const input = canvasOf([video, image('w', 2, long)]);
+
+    const got = parsed(fit(input, lengthAt(input, () => 'slim') - 200).text);
+
+    expect(got.nodes.find((n) => n.id === 'v')).toMatchObject({ current: { params: { resolution: '480p' }, forced } });
+    expect(got.nodes.find((n) => n.id === 'w')?.current).not.toHaveProperty('forced');
+  });
+
   it('leaves a text whole when cutting it would not make it shorter', () => {
     const input = canvasOf([image('a', 1, 'abcdef'), image('b', 2, long)]);
     const max = lengthAt(input, () => 'slim') - long.length + 30;

@@ -39,7 +39,9 @@ import {
   resultWithinCap,
   containersLabelOf,
   sourceContainerAllowed,
+  sourceFrameAllowed,
   toolParamKeys,
+  sourceLimitBy,
   variantKeyOf,
   type ContainerOp,
   type MiniToolRequest,
@@ -121,10 +123,11 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
 }
 
 /**
- * Refuse a source the pinned model takes no longer, larger or in another
- * container than (inner#1305, inner#2441), or that a factor would enlarge past
- * the model's pixel cap, measured by what the ledger recorded of the stored
- * file rather than what the request claims. A file the ledger has not measured
+ * Refuse a source the pinned model takes no longer, larger, of a larger frame
+ * or in another container than (inner#1305, inner#2441, inner#2496), or that one
+ * of the model's listed factors would enlarge past its pixel cap (past a range's
+ * cap the model enlarges by less), measured by what the ledger recorded of the
+ * stored file rather than what the request claims. A file the ledger has not measured
  * goes through, and the model answers for it.
  * @param spec - The tool.
  * @param body - The validated request.
@@ -137,18 +140,22 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   const maxSeconds = declared?.max_total_duration;
   const maxBytes = declared?.max_bytes;
   const capped = Object.entries(entry.params ?? {}).filter(([, param]) => param.max_result_pixels !== undefined);
-  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && capped.length === 0) return;
+  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && declared?.max_frame === undefined && capped.length === 0) return;
   const key = (await getStorageAdapter()).keyFromUrl(body.source.url);
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
   if (maxSeconds !== undefined && measured.durationSeconds !== null && measured.durationSeconds > maxSeconds) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLong", { ...lengthLimitOf(maxSeconds), kind: spec.source }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLong", { by: sourceLimitBy(spec), ...lengthLimitOf(maxSeconds), kind: spec.source }));
   }
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes, getActiveLocale()) }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { by: sourceLimitBy(spec), size: formatBytes(maxBytes, getActiveLocale()) }));
   }
   if (!sourceContainerAllowed(declared, measured.mimeType)) {
-    throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
+    throw new AppError(400, t("server.mini_tool.sourceFormat", { by: sourceLimitBy(spec), formats: containersLabelOf(declared) }));
+  }
+  if (declared?.max_frame !== undefined && !sourceFrameAllowed(declared, measured)) {
+    const [width, height] = declared.max_frame;
+    throw new AppError(400, t("server.mini_tool.sourceFrameTooLarge", { by: sourceLimitBy(spec), width, height }));
   }
   for (const [name, param] of capped) {
     if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
@@ -272,8 +279,8 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
     config.classes[containerClass]!, config.prices);
   return {
     model: undefined,
-    params: video === null || video.format === "mp4" ? body.params : {
-      ...body.params, output_format: video.format, container_class: video.containerClass,
+    params: video === null || (video.format === "mp4" && containerClass === plan.container_class) ? body.params : {
+      ...body.params, container_class: video.containerClass, ...(video.format !== "mp4" && { output_format: video.format }),
       // A WebM is encoded at the presentation's quality, as every other transparent result is.
       ...(video.format === "webm" && { output_crf: config.presentation.crf }),
       ...(video.outputFps !== undefined && { output_fps: video.outputFps }),

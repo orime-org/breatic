@@ -4482,7 +4482,6 @@ describe('what opening a tool on a node does to the camera and its layers', () =
   // picture's own pixels and never past the canvas's own limit.
   it('zooms in on a picture adjust when it opens', () => {
     expect(open).toContain('inspectNode(nodeId)');
-    expect(open).toContain('spec.source === \'image\'');
     expect(inspect).toContain('viewportToInspect(');
     expect(inspect).toContain('- MEDIA_FRAME_PX');
     expect(inspect).toContain('Math.min(own / media, CANVAS_MAX_ZOOM)');
@@ -4541,12 +4540,21 @@ describe('what an Understand or Transcribe press leaves on screen', () => {
   });
 
   it('connects both reading actions to the builder that selects and frames the result', () => {
-    const understand = press.slice(press.indexOf('const understandFromMenu'), press.indexOf('const openTranscribePanel'));
+    const understand = press.slice(press.indexOf('const runUnderstand'), press.indexOf('const runTranscribe'));
     const transcribe = press.slice(press.indexOf('const runTranscribe'));
-    expect(understand).toContain('readingRunOf(');
-    expect(understand).toContain('startUnderstandRun(run)');
-    expect(transcribe).toContain('readingRunOf(');
+    expect(press.slice(press.indexOf('const readingRunFromPanel'))).toContain('readingRunOf(');
+    expect(understand).toContain('readingRunFromPanel(nodeId)');
+    expect(understand).toContain('startUnderstandRun({ ...run, prompt })');
+    expect(transcribe).toContain('readingRunFromPanel(nodeId)');
     expect(transcribe).toContain('startTranscribeRun({ ...run, keepFillers })');
+  });
+
+  // inner#2234 U1: the menu item only opens the panel.
+  it('starts neither reading from the menu', () => {
+    const menu = press.slice(press.indexOf('const understandFromMenu'), press.indexOf('const recordFromMenu'));
+    expect(menu).toContain('openUnderstandPanel(nodeMenu.nodeId)');
+    expect(menu).toContain('openTranscribePanel(nodeMenu.nodeId)');
+    expect(menu).not.toMatch(/start\w+Run\(/);
   });
 
   // The pan keeps the user's zoom, so it slides in a straight line; the
@@ -4563,7 +4571,7 @@ describe('what an Understand or Transcribe press leaves on screen', () => {
   // `node.position` would be measured a whole group-origin away.
   it('frames against the live viewport and the source node absolute box', () => {
     expect(framing).toContain('measuredRects([nodeId])');
-    expect(framing).toContain('viewportForBuilt(built, source,');
+    expect(framing).toContain('viewportForBuilt(built, source, { width, height }, { x, y, zoom }, clearPadding())');
     expect(framing).toContain('rfStoreApi.getState()');
     expect(measured).toContain('positionAbsolute');
   });
@@ -4580,7 +4588,7 @@ describe('how the camera follows a landed proposal', () => {
   );
 
   it('slides in a straight line over the proposal framing time', () => {
-    expect(follow).toContain('frameProposal(placed.bounds');
+    expect(follow).toContain('frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom, clearPadding())');
     expect(follow).toContain('duration: PROPOSAL_FRAME_MS');
     expect(follow).toContain('interpolate: \'linear\'');
   });

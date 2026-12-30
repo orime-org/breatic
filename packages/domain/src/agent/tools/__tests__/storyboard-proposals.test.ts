@@ -90,7 +90,7 @@ describe("the model listing", () => {
     const ref = renderGenerationModelsForModel(
       await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "ref" }),
     );
-    expect(ref).toContain("- Gemini Omni 1.1 Flash (gemini-omni-1.1-flash-reference-to-video)");
+    expect(ref).toContain("- MiniMax H3 (minimax-h3-reference-to-video)");
     expect(ref).toContain("- Seedance 2.5 (seedance-2.5-text-to-video)");
   });
 

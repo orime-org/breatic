@@ -19,6 +19,7 @@ import {
   occupiedRects,
   shiftRightPastOccupied,
   withTaskCounts,
+  type MeasuredSize,
 } from '@web/spaces/canvas/lib/place-flow';
 import type { CreatableNodeType } from '@web/spaces/canvas/node-factory';
 
@@ -204,7 +205,7 @@ export function planConnectedNode(input: {
   selectionBounds: Rect;
   selectionIds: readonly string[];
   placements: readonly NodePlacement[];
-  measuredOf: (id: string) => { width: number; height: number } | undefined;
+  measuredOf: (id: string) => MeasuredSize | undefined;
   cap: number | null;
 }): ConnectedNodePlan {
   const sourceIds = orderSources(input.sources)

@@ -6,7 +6,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ReactFlow } from '@xyflow/react';
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -46,12 +46,13 @@ const NODES = [
  * Mount the container in a REAL ReactFlow (NodeToolbar renders its children only
  * when the host node exists in the flow) + a QueryClientProvider.
  * @param nodes - The canvas's nodes as the container reads them.
+ * @param client - The page's query cache.
  * @returns The render result.
  */
-function mount(nodes = NODES): ReturnType<typeof render> {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function mount(
+  nodes = NODES,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+): ReturnType<typeof render> {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -622,5 +623,65 @@ describe('NodeHistoryPanelContainer focus from a task row’s View', () => {
         .some((row) => row.dataset.focused === 'true'),
     ).toBe(false);
     expect(vi.mocked(canvasApi.listNodeHistory)).toHaveBeenCalledTimes(2);
+  });
+
+  // inner#1045: the page asked for here used to cancel the re-read a finished run had started.
+  it.each([
+    { asks: 'the end of the list in view', focus: undefined },
+    { asks: 'a focused entry on a later page', focus: 'late' },
+  ])('lets a re-read end before $asks loads the next page, so a new entry is not lost', async ({ focus }) => {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: true }])); }
+      disconnect(): void {}
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const reads: { offset: number | undefined; answer: (ids: string[], total: number) => void }[] = [];
+    // The case above leaves a page it never asked for.
+    vi.mocked(canvasApi.listNodeHistory).mockReset().mockImplementation((_node, _project, options) => new Promise((resolve) => {
+      reads.push({ offset: options?.offset, answer: (ids, total) => resolve({ entries: ids.map(entry), total } as never) });
+    }));
+    mount(NODES, client);
+    act(() => {
+      canvasSessions.of('').getState().openHistoryPanel('target', focus);
+    });
+    await waitFor(() => expect(reads).toHaveLength(1));
+    act(() => reads[0]!.answer(['b', 'c'], 3));
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    act(() => { void client.invalidateQueries({ queryKey: ['node-history'] }); });
+    await waitFor(() => expect(reads.length).toBeGreaterThan(2));
+    act(() => reads[2]!.answer(['new', 'b'], 4));
+    await waitFor(() => expect(reads.length).toBeGreaterThan(3));
+    act(() => reads.at(-1)!.answer(['c', 'late'], 4));
+    await waitFor(() =>
+      expect(screen.getAllByTestId('node-history-row').map((row) => row.dataset.entryId)).toEqual(['new', 'b', 'c', 'late']),
+    );
+  });
+
+  it.each([
+    { asks: 'the end of the list in view', focus: undefined, inView: true },
+    { asks: 'a focused entry on a later page', focus: 'late', inView: false },
+  ])('asks once for a page that does not arrive with $asks, says so, and asks again on the button', async ({ focus, inView }) => {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: inView }])); }
+      disconnect(): void {}
+    });
+    vi.mocked(canvasApi.listNodeHistory).mockReset()
+      .mockResolvedValueOnce({ entries: [entry('a')], total: 2 } as never)
+      // Fails after a while, as a request does: only then does the list see the read begin and end.
+      .mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(new Error('down')), 5); }));
+    mount();
+    act(() => {
+      canvasSessions.of('').getState().openHistoryPanel('target', focus);
+    });
+    const failed = await screen.findByTestId('node-history-page-error');
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 100); }));
+    expect(vi.mocked(canvasApi.listNodeHistory)).toHaveBeenCalledTimes(2);
+    vi.mocked(canvasApi.listNodeHistory).mockResolvedValue({ entries: [entry('late')], total: 2 } as never);
+    fireEvent.click(within(failed).getByRole('button'));
+    await waitFor(() => expect(screen.getAllByTestId('node-history-row')).toHaveLength(2));
+    expect(screen.queryByTestId('node-history-page-error')).toBeNull();
   });
 });

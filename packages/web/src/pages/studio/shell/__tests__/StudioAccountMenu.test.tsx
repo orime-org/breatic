@@ -684,6 +684,15 @@ describe('StudioAccountMenu', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/studio');
   });
 
+  it('opens the credits panel on assigning when the address asks for it, and takes the request off the address (inner#1680)', async () => {
+    overviewMock.mockReturnValue(new Promise(() => {}));
+    useCurrentUserStore.getState().setUser(ALEX);
+    setup(false, '/studio/acme/credits?panel=credits');
+    expect(await screen.findByRole('tab', { name: 'Assign' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('location')).toHaveTextContent('/studio/acme/credits');
+    expect(screen.getByTestId('location-search')).toBeEmptyDOMElement();
+  });
+
   it('没打开面板时不去请求会员信息', async () => {
     // 这个菜单挂在每个 studio 页面的顶栏上，而那个接口要把该账号管理的
     // 每个 studio 的资产加总一遍。

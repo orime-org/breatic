@@ -86,6 +86,20 @@ describe('GroupSelectionToolbar', () => {
       expect(onArrange).toHaveBeenCalledWith('column');
     });
 
+    it('offers By connections last in the menu (inner#1858)', async () => {
+      const onArrange = vi.fn();
+      const user = userEvent.setup();
+      render(<GroupSelectionToolbar {...baseProps} offer='none' actions onArrange={onArrange} />);
+
+      await user.click(screen.getByTestId('group-toolbar-arrange'));
+      const row = await screen.findByTestId('group-toolbar-arrange-flow');
+      expect(row).toHaveTextContent('By connections');
+      expect(row.nextElementSibling).toBeNull();
+      await user.click(row);
+
+      expect(onArrange).toHaveBeenCalledWith('flow');
+    });
+
     it('downloads on press, and holds still while a download is being built', () => {
       const onDownload = vi.fn();
       const { rerender } = render(<GroupSelectionToolbar {...baseProps} offer='none' actions onDownload={onDownload} />);

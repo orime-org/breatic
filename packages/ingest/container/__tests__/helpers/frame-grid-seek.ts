@@ -21,7 +21,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { resolveVideoColorMatrix } from "@ingest/container/physical-video-probe.js";
+import { resolveVideoColorMatrix } from "@ingest/shown-picture.js";
 import { FIXTURES, expectSlot, gridOf, oracleFrames, produce, rawFrames, run, stubContainerFetch, type GridFacts } from "./frame-grid-harness.js";
 
 const SOURCE = "10000000-0000-4000-8000-000000000001";

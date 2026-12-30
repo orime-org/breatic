@@ -11,6 +11,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
+import { NextPageFailed } from '@web/ui/NextPageFailed';
 import {
   NodeHistoryRow,
   type HistoryModality,
@@ -38,8 +39,12 @@ export interface NodeHistoryPanelProps {
   onRetry: () => void;
   /** An older page is available. */
   hasNextPage: boolean;
+  /** Any fetch is in flight; the next page waits for it. */
+  isFetching: boolean;
   /** A next-page fetch is in flight. */
   isFetchingNextPage: boolean;
+  /** The next page did not arrive. */
+  pageFailed: boolean;
   /** Load the next (older) page — the scroll sentinel calls this. */
   onLoadMore: () => void;
   /** Restore an entry onto the node. */
@@ -67,7 +72,9 @@ export interface NodeHistoryPanelProps {
  * @param root0.isError - First page load errored → in-panel error + retry.
  * @param root0.onRetry - Retry the first-page load.
  * @param root0.hasNextPage - An older page is available.
+ * @param root0.isFetching - Any fetch is in flight.
  * @param root0.isFetchingNextPage - A page fetch is in flight.
+ * @param root0.pageFailed - The next page did not arrive.
  * @param root0.onLoadMore - Load the next page.
  * @param root0.onRestore - Restore an entry onto the node.
  * @param root0.onClose - Close the panel.
@@ -84,15 +91,19 @@ export const NodeHistoryPanel = React.memo(function NodeHistoryPanel({
   isError,
   onRetry,
   hasNextPage,
+  isFetching,
   isFetchingNextPage,
+  pageFailed,
   onLoadMore,
   onRestore,
   onClose,
 }: NodeHistoryPanelProps): React.JSX.Element {
   const t = useTranslation();
   const { scrollerRef, sentinelRef } = useScrolledToEnd({
-    enabled: hasNextPage && !isFetchingNextPage,
+    enabled: hasNextPage && !isFetching,
     onReachEnd: onLoadMore,
+    // A page that did not arrive waits for the button or a scroll toward the end.
+    failed: pageFailed,
   });
   // Scrolled to once, when the focused row first renders; the user's own
   // scrolling after that is theirs.
@@ -212,6 +223,8 @@ export const NodeHistoryPanel = React.memo(function NodeHistoryPanel({
             <div className='flex items-center justify-center py-2 text-2xs tracking-wider text-muted-foreground'>
               {isFetchingNextPage ? (
                 <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' />
+              ) : pageFailed ? (
+                <NextPageFailed testId='node-history-page-error' onRetry={onLoadMore} />
               ) : !hasNextPage ? (
                 <span>· {t('canvas.history.end')} ·</span>
               ) : null}

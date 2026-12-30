@@ -20,6 +20,7 @@ import {
   miniToolEstimateInput,
   modelOf,
   paramsOf,
+  sourceLimitBy,
   tieredParamKeys,
   toolParamKeys,
   miniToolVariantKey,
@@ -60,6 +61,7 @@ import {
   sharedCapOf,
   sizeTierChoices,
   slotLengthCap,
+  rangeOf,
   sourceLimitOf,
   type MiniToolSourceInfo,
 } from '@web/spaces/canvas/mini-tool/mini-tool-view';
@@ -255,6 +257,7 @@ function OpenMiniToolPanel({
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   const setMiniToolParam = useCanvasSession((s) => s.setMiniToolParam);
   const setMiniToolPrompt = useCanvasSession((s) => s.setMiniToolPrompt);
+  const setMiniToolComparing = useCanvasSession((s) => s.setMiniToolComparing);
   const clearMiniToolSlot = useCanvasSession((s) => s.clearMiniToolSlot);
   const moveMiniToolSlotItem = useCanvasSession((s) => s.moveMiniToolSlotItem);
   const removeMiniToolSlotItem = useCanvasSession((s) => s.removeMiniToolSlotItem);
@@ -387,7 +390,9 @@ function OpenMiniToolPanel({
     const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
       if (control.kind === 'range') {
         const param = own.get(control.name);
-        return { ...control, max: (param === undefined ? undefined : sharedCapOf(param, control.max, slots)) ?? control.max };
+        const declared = entry.params[control.name];
+        const { min = control.min, max = control.max } = declared === undefined ? {} : rangeOf(declared, params, source);
+        return { ...control, min, max: (param === undefined ? undefined : sharedCapOf(param, max, slots)) ?? max };
       }
       const held = control.kind === 'choice' ? blocked[control.name] : undefined;
       return held === undefined || control.kind !== 'choice'
@@ -548,7 +553,12 @@ function OpenMiniToolPanel({
       return;
     }
     if (refusal === 'sourceFormat') {
-      toast.warning(t('canvas.miniTool.panel.sourceFormat', { formats: containersLabelOf(entry?.params[spec.sourceParam]) }));
+      toast.warning(t('canvas.miniTool.panel.sourceFormat', { by: sourceLimitBy(spec), formats: containersLabelOf(entry?.params[spec.sourceParam]) }));
+      return;
+    }
+    if (refusal === 'sourceFrameTooLarge') {
+      const [width, height] = entry?.params[spec.sourceParam]?.max_frame ?? [0, 0];
+      toast.warning(t('canvas.miniTool.panel.sourceFrameTooLarge', { by: sourceLimitBy(spec), width, height }));
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {
@@ -567,8 +577,8 @@ function OpenMiniToolPanel({
       const limit = sourceLimitOf(spec, entry, source)?.limit ?? 0;
       toast.warning(
         refusal === 'sourceTooLong'
-          ? t('canvas.miniTool.panel.sourceTooLong', { ...lengthLimitOf(limit), kind: spec.source })
-          : t('canvas.miniTool.panel.sourceTooLarge', { size: formatBytes(limit) }),
+          ? t('canvas.miniTool.panel.sourceTooLong', { by: sourceLimitBy(spec), ...lengthLimitOf(limit), kind: spec.source })
+          : t('canvas.miniTool.panel.sourceTooLarge', { by: sourceLimitBy(spec), size: formatBytes(limit) }),
       );
       return;
     }
@@ -606,6 +616,7 @@ function OpenMiniToolPanel({
         modelEntry={entry}
         params={params}
         onParams={onParams}
+        onCompare={setMiniToolComparing}
         source={source}
         slots={slots}
         slotCaps={slotCaps}

@@ -197,13 +197,13 @@ export type RefusalKind =
   /** About the question: the model declined it, and rewording can clear it. */
   | "content-filter";
 
-/** How a batch travels, without attributing an inline failure to an image URL. */
-export type MediaTransport = "address" | "inline" | "mixed";
+/** How a batch travels, without attributing an inline failure to an image URL; `none` is a request of words alone. */
+export type MediaTransport = "none" | "address" | "inline" | "mixed";
 
 /**
  * What is known about a call the service would not answer.
  *
- * Three facts rather than a status alone, because a status alone answers the
+ * More than a status alone, because a status alone answers the
  * wrong question in three places: the code that matters may be inside the
  * envelope while the transport says 200; a 400 means the endpoint could not
  * fetch what we named or could not take what we sent, and which one it is
@@ -213,7 +213,7 @@ export type MediaTransport = "address" | "inline" | "mixed";
 export interface RefusalFacts {
   /** The code to judge by: the one inside an error the answer carried, where it carries one. */
   code: number;
-  /** Whether all media are addresses, all are inline, or the request mixes both. */
+  /** Whether all media are addresses, all are inline, the request mixes both, or it carries none. */
   transport: MediaTransport;
 }
 

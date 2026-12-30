@@ -6,8 +6,7 @@
  * Q-consent-control; PD-C2, PD-C3): confirming the renewal dialog starts the checkout with the consent, confirming
  * the upgrade dialog sends the change with it, and an unticked box sends nothing at all.
  *
- * The consent rides as the trailing argument of `startSubscriptionCheckout(offer, returnUrl, key, consented)` and
- * `changeSubscriptionPlan(offer, key, returnUrl, consented)`, the body field the credit pack's request carries.
+ * The consent rides in the confirmation both calls take, as the body field the credit pack's request carries.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +16,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale } from '@breatic/shared';
 import type { AccountMembership, MembershipLimits, SubscriptionSummary } from '@breatic/shared';
 
+import { ApiException } from '@web/data/api/types';
+import { toast } from '@web/lib/toast';
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -35,6 +36,9 @@ const api = vi.hoisted(() => ({
   confirmMembershipCheckout: vi.fn(),
 }));
 vi.mock('@web/data/api/subscription', () => api);
+vi.mock('@web/lib/toast', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
 
 const DAY = 86_400_000;
 /** The demo's clock. Four in the morning UTC is the same calendar day in UTC and in UTC+8. */
@@ -152,7 +156,7 @@ describe('the prepaid consent reaches the request (PD-C2, PD-C3)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.startSubscriptionCheckout).toHaveBeenCalledTimes(1);
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), { consented: true });
   });
 
   it('sends the upgrade change with the consent once the box is ticked (PD-C2)', async () => {
@@ -167,7 +171,24 @@ describe('the prepaid consent reaches the request (PD-C2, PD-C3)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF, true);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true }, HREF);
+  });
+
+  it('closes the upgrade once another window has made it, leaving what the billing service said', async () => {
+    const user = userEvent.setup();
+    api.changeSubscriptionPlan.mockImplementation(async () => {
+      membershipMock.mockResolvedValue(answer({ tier: 'team', upgradeQuotes: null, subscription: prepaid({ tier: 'team' }) }));
+      throw new ApiException({ status: 409, message: '你已经在这一档会员。', fromServer: true });
+    });
+    await open(answer());
+
+    await user.click(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' }));
+    const dialog = await screen.findByRole('dialog', { name: /升级到团队版/ });
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
+
+    await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['你已经在这一档会员。']]);
   });
 
   it('sends nothing while the box is unticked (PD-C3)', async () => {
@@ -216,7 +237,7 @@ describe('a first purchase on a prepaid deployment (inner#2158 §13)', () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
     // A first purchase starts on the month its card quotes.
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), { consented: true });
   });
 });
 

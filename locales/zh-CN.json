@@ -238,15 +238,24 @@
         "one_time": "会员是一次性购买，到期不会自动扣费。",
         "renew": "需要继续使用，请在会员页续费，新的会员期从原到期日起顺延。",
         "action": "去续费"
+      },
+      "membership_renewing": {
+        "subject": "你的 Breatic {tier}会员 {days} 天后自动续费",
+        "lead": "你的<b>{tier}</b>会员将于 {date} 自动续费，从你保存的付款方式扣 <b>{amount}</b>（含税）。",
+        "every_month": "会员每月续费一次，直到你取消。",
+        "every_year": "会员每年续费一次，直到你取消。",
+        "cancel": "不想继续用，请在这之前到会员页面取消。取消后用到本期结束，不再扣费。",
+        "action": "管理会员"
       }
     },
     "mini_tool": {
       "unavailable": "这个工具暂时不可用。",
       "invalidParam": "“{name}”的值这个工具不支持。",
       "foreignSource": "这个文件无法处理。",
-      "sourceTooLong": "这个工具只处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
-      "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
-      "sourceFormat": "这个工具只处理 {formats} 格式的文件。",
+      "sourceTooLong": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
+      "sourceTooLarge": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {size} 以内的文件。",
+      "sourceFrameTooLarge": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {width} × {height} 以内的视频。",
+      "sourceFormat": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {formats} 格式的文件。",
       "resultTooLarge": "这张图片太大，不能再放大这么多倍。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 个片段。",
@@ -318,7 +327,8 @@
         "bytes_max": "{model} 的{field}最多 {max, number} 字节（一个中日韩字符算 3 字节，一个英文字母算 1 字节）。",
         "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
         "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 无法按现在的设置运行，请修改设置或另选一个模型。"
+        "unsupported": "{model} 无法按现在的设置运行，请修改设置或另选一个模型。",
+        "relaxed_moderation": "开着宽松审核时，{model} 不支持现在的{field}设置。请修改它，或关掉宽松审核。"
       },
       "input_field": {
         "prompt": "文字",
@@ -858,6 +868,7 @@
       "arrangeGrid": "网格排列",
       "arrangeRow": "横向排列",
       "arrangeColumn": "纵向排列",
+      "arrangeFlow": "按连线排列",
       "download": "批量下载",
       "insertDocument": "插入到文档"
     },
@@ -915,7 +926,9 @@
       "locked": "此项已锁定，解锁后才能修改。",
       "handling": "此项还有任务在运行。打开它的任务列表。",
       "notYours": "这条批注不是你写的。",
-      "remote": "这项内容正被他人移动。"
+      "remote": "这项内容正被他人移动。",
+      "lockedStay": "{count} 个锁定的节点留在原位，解锁后才能整理。",
+      "remoteStay": "{count} 个节点正被他人移动，留在原位。"
     },
     "annotation": {
       "placeholder": "写批注 · 回车确认",
@@ -931,6 +944,63 @@
       "unknownAuthor": "未知"
     },
     "understand": {
+      "title": "理解",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "描述画面",
+            "prompt": "详细描述这张图片：主体、动作、场景、光线、色彩和风格。"
+          },
+          "prompt": {
+            "label": "生成提示词",
+            "prompt": "把这张图片写成一段可以直接用来生成同类图片的提示词，写清主体、构图、镜头、光线、色彩和风格。只输出提示词。"
+          },
+          "composition": {
+            "label": "构图和光影",
+            "prompt": "分析这张图片的构图、景别、机位、光线和色彩，以及它们各自带来的效果。"
+          },
+          "text": {
+            "label": "提取文字",
+            "prompt": "按原样抄出这张图片里的所有文字，保持原来的语言和换行。只输出这些文字。"
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "描述内容",
+            "prompt": "按时间顺序描述这段视频：出现了谁、在哪里、发生了什么，以及画面风格。"
+          },
+          "shots": {
+            "label": "拆分镜",
+            "prompt": "把这段视频按镜头拆开，逐个写出：起止时间、景别、运镜、画面内容、人物动作和声音。"
+          },
+          "camera": {
+            "label": "镜头语言",
+            "prompt": "分析这段视频的镜头语言：景别、机位、运镜、剪辑节奏和转场，以及它们各自的作用。"
+          },
+          "motion": {
+            "label": "人物动作",
+            "prompt": "按时间顺序描述视频里人物的动作：姿势、手部、表情、走位和节奏，详细到可以照着重演。"
+          },
+          "prompt": {
+            "label": "生成提示词",
+            "prompt": "把这段视频写成一段可以直接用来生成同类视频的提示词，写清主体、动作、场景、运镜、光线和风格。只输出提示词。"
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "描述声音",
+            "prompt": "描述这段音频：有哪些人声、音乐和其他声音，先后发生了什么，整体是什么气氛。"
+          },
+          "summary": {
+            "label": "总结内容",
+            "prompt": "总结这段音频里说了什么：主题、要点和结论。"
+          },
+          "music": {
+            "label": "音乐风格",
+            "prompt": "分析这段音频里的音乐：风格、情绪、速度、乐器、人声和段落结构。"
+          }
+        }
+      },
       "couldNotStart": "没能开始，可以重试。",
       "sourceGone": "被读取的节点已不存在。这次理解没有连线。"
     },
@@ -1011,6 +1081,8 @@
       "refuseInsertTypeUnused": "这个模型的参考不收{kind, select, image {图片} audio {音频} video {视频} other {这类素材}}",
       "exit": "退出",
       "promptPlaceholder": "描述你想要生成的图片内容，@ 添加参考",
+      "panoramaPromptPlaceholder": "描述这个场景，或输入 @ 引用一张场景图片",
+      "panoramaTextPromptPlaceholder": "描述这个场景：在哪里，有什么，什么光线",
       "mentionEmpty": "没有可用的参考",
       "voicePlaceholder": "未选音色",
       "voiceSearchPlaceholder": "搜索音色…",
@@ -1204,6 +1276,7 @@
         "keep_original_sound": "保留原声",
         "relaxed_moderation": "宽松审核",
         "prime": "Prime",
+        "delivery_mode": "语气",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
@@ -1315,6 +1388,7 @@
       "mode": {
         "t2i": "文生图",
         "i2i": "图生图",
+        "panorama": "生成 VR 图",
         "t2v": "文生视频",
         "i2v": "图生视频",
         "first_last": "首尾帧",
@@ -1341,7 +1415,9 @@
         "expired": "样片已过期，重新出样片"
       },
       "force": {
-        "draft_480p": "样片固定 480p"
+        "draft_480p": "样片固定 480p",
+        "hdr_4k": "HDR 固定 4K",
+        "prime_4k": "4K 需要 Prime"
       }
     },
     "nodeMenu": {
@@ -1359,7 +1435,8 @@
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
-      "openSourceAnimation": "打开源动画"
+      "openSourceAnimation": "打开源动画",
+      "viewPanorama": "查看 VR 图"
     },
     "replaceContent": {
       "pickBanner": "点击一个同类节点，用它的内容替换",
@@ -1496,7 +1573,7 @@
         "media_refused": "模型不接受这个文件。",
         "tool_failed": "工具没能处理这个文件。",
         "no_audio_track": "{kind, select, audio {这段音频没有可读取的声音。} other {这个视频没有音轨。}}",
-        "cut_short": "内容太长，没能转写完。",
+        "cut_short": "{reading, select, transcribe {内容太长，没能转写完。} other {回答太长，没能写完。}}",
         "upstream_failed": "上一步没有生成出来，这一步没有运行。",
         "missing_source": "这个模型需要源输入，这一步没有给，没有运行。",
         "prompt_not_taken": "这个模型在当前设置下不接受提示词，没有运行。",
@@ -1656,7 +1733,7 @@
           "variant": {
             "standard": "标准",
             "degraded": "劣化素材（模糊、压缩严重的视频）",
-            "creative": "创意（按提示词补细节，20 秒以内）"
+            "creative": "创意（按提示词补细节，60 秒、2560 × 1440 以内）"
           },
           "prompt": "想补出什么样的细节，可以不写"
         },
@@ -1949,12 +2026,14 @@
         "couldNotStart": "工具没能启动，请重试。",
         "drawingEmpty": "请先在图片上画。",
         "reset": "重置",
+        "compare": "对比",
         "imageTooLarge": "这张图片太大，这台设备上无法调色。",
         "sourceTooLargeToExpand": "这张图片已经到外扩能做的最大尺寸。",
         "ratioTooLarge": "超出外扩对这张图片能做的最大尺寸",
-        "sourceTooLong": "这个工具只处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
-        "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
-        "sourceFormat": "这个工具只处理 {formats} 格式的文件。",
+        "sourceTooLong": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
+        "sourceTooLarge": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {size} 以内的文件。",
+        "sourceFrameTooLarge": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {width} × {height} 以内的视频。",
+        "sourceFormat": "{by, select, way {用这种方式只能} other {这个工具只}}处理 {formats} 格式的文件。",
         "noUsableFactor": "这张图片太大，用这种方式不能再放大。",
         "joinClips": "片段 · 按顺序拼接，可拖动调整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
@@ -4111,7 +4190,16 @@
       "UPSCALE": "放大",
       "VOCALS": "人声",
       "VOICE": "人声增强",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "画面"
+    },
+    "panorama": {
+      "hint": "拖动环顾，滚轮缩放",
+      "saveView": "保存当前画面",
+      "saveAround": "一键保存四周画面",
+      "savedView": "画面已添加到画布",
+      "savedAround": "{count} 张四周画面已添加到画布",
+      "saveFailed": "画面没有保存成功"
     }
   },
   "auth": {
@@ -4334,6 +4422,7 @@
     "cancel": "取消",
     "loading": "加载中…",
     "clipboardError": "复制失败",
+    "nextPageError": "下一页没能加载。",
     "pageUnavailable": {
       "message": "这个页面没能加载。",
       "action": "刷新"
@@ -5255,6 +5344,7 @@
     "zoomIn": "放大",
     "fit": "适应",
     "fitAria": "适应窗口",
+    "tidyUp": "一键整理",
     "snap": {
       "on": "开启网格吸附",
       "off": "关闭网格吸附",
@@ -5355,7 +5445,8 @@
       "annotationMention": "{actor} 在「{space}」提到了你",
       "commentReply": "{actor} 回复了「{space}」里的批注",
       "annotationReply": "{actor} 回复了「{space}」里的批注",
-      "membershipExpiring": "你的{tier}会员将于 {date} 到期"
+      "membershipExpiring": "你的{tier}会员将于 {date} 到期",
+      "membershipRenewing": "你的{tier}会员将于 {date} 自动续费"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -5378,6 +5469,11 @@
     "membershipExpiring": {
       "body": "到期后回到入门版，已有内容保留。",
       "renew": "去续费"
+    },
+    "membershipRenewing": {
+      "month": "届时扣 {amount}（含税）。会员每月续费一次。",
+      "year": "届时扣 {amount}（含税）。会员每年续费一次。",
+      "manage": "管理会员"
     }
   },
   "connection": {
@@ -5445,7 +5541,8 @@
         "credits": "积分",
         "settings": "设置",
         "navLabel": "工作室分区",
-        "archived": "已归档"
+        "archived": "已归档",
+        "usage": "用量"
       },
       "works": {
         "emptyHint": "作品是从项目发布出来的独立成品（完整视频 / 小游戏…），是工作室对外的门面。发布功能上线后，你发布的作品会在这里展示。",
@@ -5495,7 +5592,8 @@
         "editedAt": "编辑于 {time}",
         "archivedAt": "归档于 {time}",
         "neverOpened": "从未打开",
-        "copying": "正在复制"
+        "copying": "正在复制",
+        "usage": "用量"
       },
       "projects": {
         "new": "新建项目",
@@ -5506,68 +5604,86 @@
       "credits": {
         "spendableLabel": "这个工作室可用",
         "unit": "积分",
-        "spendableHint": "在这个工作室的项目里生成，花的都是这里的积分。",
-        "noneHint": "还没有积分指定给这个工作室。",
         "nonePrompt": "买来的积分需要先指定给一个工作室才能消耗。到账号积分里指定。",
-        "lotsTitle": "积分包明细",
-        "lotsDebt": "欠账",
-        "lotsTotal": "合计",
-        "lotsHeld": "运行中冻结",
-        "lotsHeldNote": "任务结束后按实际花费扣除，多出的部分会退回",
-        "heldHint": "积分都被运行中的任务冻结，直到任务结束。",
-        "depletedHint": "这个工作室的积分已经消耗完。",
-        "debtHint": "新指定进来的积分会先抵掉欠账。",
-        "depletedPrompt": "到账号积分里指定新的积分。",
-        "debtPrompt": "到账号积分里指定新的积分，会先抵掉欠账。",
-        "noteShortfall": "消耗 {consumed}，欠账 {owed}",
-        "noteUnbilled": "消耗 {consumed}，未扣费",
+        "lotsTitle": "积分包",
+        "depletedPrompt": "这个工作室的积分已经用完。到账号积分里指定新的积分包。",
+        "debtPrompt": "欠账 {amount} 积分。新指定进来的积分会先抵掉欠账，剩下的才能用。",
         "eventRepayment": "指定积分，抵扣欠账",
-        "lotsEmpty": "这里还没有积分。",
-        "lotPurchased": "共 {amount}",
-        "activityTitle": "消耗流水",
+        "lotsEmpty": "这里还没有积分包。",
+        "activityTitle": "消耗记录",
         "activityEmpty": "还没有消耗记录。",
         "activityEnd": "没有更多了",
-        "activityPageError": "这一页没能加载，继续滚动可重试。",
-        "colTime": "日期",
+        "colTime": "时间",
         "colWho": "谁",
         "colProject": "项目",
-        "colModel": "模型",
-        "colAmount": "积分",
-        "loadError": "无法加载积分信息，请刷新页面重试。",
+        "colAmount": "消耗积分",
+        "loadError": "积分信息没能加载。",
+        "heldLine": "积分包剩余 {remaining}，运行中的任务冻结 {held}",
+        "last30Days": "最近 30 天消耗",
+        "seeUsage": "看用在哪里",
+        "assign": "去指定",
+        "notCharging": "这个部署不计积分，生成不受余额限制。下面是消耗记录。",
+        "lotsNoneLeft": "没有还能用的积分包。",
+        "lotsShowUsed": "显示已用完的 {count} 个",
+        "lotsHideUsed": "收起已用完的",
+        "colSource": "来源",
+        "colOwner": "谁的",
+        "colDate": "日期",
+        "colTotal": "总量",
+        "colRemaining": "剩余",
+        "activityLoadError": "消耗记录没能加载。",
+        "filterLoadError": "名单没能加载。",
+        "activityNoMatch": "没有符合筛选条件的消耗记录。",
+        "allProjects": "全部项目",
+        "allMembers": "全部成员",
+        "colWhat": "做了什么",
+        "noteOwed": "欠账 {amount}",
+        "noteUncharged": "未扣费",
+        "activity": {
+          "agent_chat": "智能体对话",
+          "memory": "记忆整理",
+          "text_tool": "文字小工具",
+          "prompt_rewrite": "提示词改写",
+          "understand": "理解",
+          "image_generation": "图片生成",
+          "video_generation": "视频生成",
+          "audio_generation": "音频生成",
+          "three_d_generation": "3D 生成",
+          "image_tool": "图片小工具",
+          "video_tool": "视频小工具",
+          "audio_tool": "音频小工具",
+          "other": "其他",
+          "motion": "动画"
+        },
         "spendCap": {
-          "title": "花费上限",
-          "studioMonthly": "工作室每月总额上限",
+          "title": "每月花费上限",
+          "studioMonthly": "工作室总额",
           "studioMonthlyHint": "所有人合计，独立于每人上限",
-          "memberDefault": "每人每月上限默认值",
+          "memberDefault": "每人默认",
           "memberDefaultHint": "对没有单独设置上限的人生效",
-          "notSet": "不设",
           "perMonth": "每月",
-          "studioSpent": "本月工作室已消耗",
-          "resetsAt": "重置于",
+          "resetsAt": "{time} 重置",
           "saved": "花费上限已保存。",
           "saveFailed": "花费上限没能保存，请重试。",
           "invalidAmount": "请输入 0 到 {max} 之间的积分，最多两位小数。",
           "loadError": "无法加载花费上限。",
-          "retry": "再试一次",
           "save": "保存",
           "colMember": "成员",
-          "colRelation": "关系",
           "colSpent": "本月已消耗",
-          "colEffective": "生效上限",
-          "relationStudioMember": "工作室成员",
+          "colEffective": "上限",
           "relationProjectCollaborator": "项目协作者",
-          "relationFormer": "已退出（只读）",
           "unlimited": "不限",
           "zero": "0（不能消耗积分）",
           "amount": "{amount} 积分",
           "spentOfLimit": "{spent} / {limit} 积分",
           "sourceOverride": "单独设置",
-          "sourceDefault": "默认",
           "atCap": "已到上限",
-          "override": "单独设置上限…",
+          "override": "设置上限…",
           "useDefault": "使用默认（{fallback}）",
           "overrideTitle": "单独上限 · {name}",
-          "overrideHint": "只对这个人生效，覆盖默认值（现在默认 {fallback}）。"
+          "overrideHint": "只对这个人生效，覆盖默认值（现在默认 {fallback}）。",
+          "edit": "修改",
+          "spentNoLimit": "{spent}，不限"
         }
       },
       "members": {
@@ -5784,7 +5900,8 @@
       "trigger": "帮助",
       "manual": "用户手册",
       "contact": "联系支持",
-      "changelog": "更新记录"
+      "changelog": "更新记录",
+      "feishuGroup": "飞书群"
     }
   },
   "projectJoin": {
@@ -5808,6 +5925,7 @@
   "activity": {
     "description": "上传、生成、空间与成员变动",
     "loading": "加载中…",
+    "loadFailed": "项目活动没能加载。",
     "type": {
       "assetUploaded": "{actor} 上传了素材",
       "assetUploadedImage": "{actor} 上传了图片",
@@ -5944,7 +6062,7 @@
       "upgradeFor": "升级 · 补 {amount}",
       "afterExpiry": "当前会员到期后可选"
     },
-    "nextCharge": "下次扣费 {date}",
+    "nextCharge": "下次扣款 {date}",
     "endsOn": "会员 {date} 结束",
     "cancel": "取消会员",
     "resume": "恢复会员",
@@ -5960,6 +6078,7 @@
       "reversed": "这笔付款没有用上，会原路退回。"
     },
     "payNow": "去付款",
+    "changeDone": "会员更改已完成。",
     "actionFailed": "没有成功，请再试一次。",
     "period": {
       "month": "月付",
@@ -6002,7 +6121,8 @@
       "endedOn": "{tier}已于 {date} 到期",
       "prorateMonth": "按月付价折算剩余 {days} 天",
       "prorateYear": "按年付价折算剩余 {days} 天",
-      "noAutoCharge": "会员一次性购买，到期不自动扣费。"
+      "noAutoCharge": "会员一次性购买，到期不自动扣费。",
+      "refundRule": "已经开始的会员期不退款。"
     },
     "taxIncludedNote": "价格含税。",
     "prepaidDialog": {
@@ -6011,17 +6131,50 @@
       "buyTitle": "购买{tier}",
       "month": "一个月",
       "year": "一年",
-      "renewLine": "从原到期日顺延，新的到期日 {date}。",
-      "buyLine": "立即生效，到期日 {date}。",
+      "taxIncluded": "{amount}（含税）",
+      "difference": "补差价",
+      "endsOn": "到期日",
+      "unchanged": "{date}（不变）",
+      "renewNote": "从原到期日顺延。",
       "noAutoCharge": "到期不自动扣费。",
-      "upgradeLine": "立即生效，到期日不变（{date}）。",
-      "upgradeAmountMonth": "补付剩余会员期的差价 {amount}，按月付价折算。",
-      "upgradeAmountYear": "补付剩余会员期的差价 {amount}，按年付价折算。",
-      "upgradeUnquotedMonth": "补付剩余会员期的差价，按月付价折算。",
-      "upgradeUnquotedYear": "补付剩余会员期的差价，按年付价折算。",
+      "upgradeNoteMonth": "按月付价折算剩余会员期的差价。",
+      "upgradeNoteYear": "按年付价折算剩余会员期的差价。",
       "consent": "我要求会员立即开始；**已经开始的会员期不退款**。",
       "pay": "去付款 {amount}",
       "payUnquoted": "去付款"
+    },
+    "refundRule": "可以随时取消，取消后不再扣费；已经开始的计费周期不退款。",
+    "confirm": {
+      "switchToYearly": "改为年付",
+      "membership": "会员",
+      "change": "{from} → {to}",
+      "price": "价格",
+      "firstPrice": {
+        "month": "首月价格",
+        "year": "首年价格"
+      },
+      "discounted": "{amount}（已减 {percent}%）",
+      "then": {
+        "month": "之后每月",
+        "year": "之后每年"
+      },
+      "dueToday": "今天扣款",
+      "tax": "其中税费",
+      "difference": "差价和税费",
+      "balanceUsed": "账号余额抵扣",
+      "carriedOver": "上次没扣的金额",
+      "nextBill": "加到下一期账单",
+      "nextCharge": "下次扣款",
+      "tierNote": "今天只补这个周期剩余时间的差价，从你保存的付款方式扣。",
+      "periodNote": "这个月没用完的钱已经抵扣，从你保存的付款方式扣。",
+      "resumesNote": "你之前安排了取消。付款成功后会员恢复自动续费。",
+      "resumesUnchargedNote": "你之前安排了取消。确认后会员恢复自动续费。",
+      "belowMinimumNote": "要付的金额低于最低扣款额，今天不扣款，{amount} 加到下一期账单。",
+      "pay": "确认并付款 {amount}",
+      "confirmUpgrade": "确认升级",
+      "confirmYearly": "确认改为年付",
+      "quoteFailed": "没能算出今天要扣多少，请重试。",
+      "retry": "重试"
     }
   },
   "promoter": {
@@ -6684,5 +6837,32 @@
     "slug": "网址名",
     "member": "成员",
     "creator": "创建者"
+  },
+  "usage": {
+    "range30d": "最近 30 天",
+    "range90d": "最近 90 天",
+    "rangeAll": "全部",
+    "nothingInRange": "这段时间没有消耗积分。",
+    "colMember": "成员",
+    "colProject": "项目",
+    "colCredits": "积分",
+    "colStorage": "存储",
+    "storageTitle": "存储",
+    "former": "已退出",
+    "loadFailed": "用量没能加载。",
+    "projectTitle": "用量 · {name}",
+    "projectStorage": "存储占用",
+    "creditsTitle": "积分消耗",
+    "creditsInRange": "积分消耗，{period}",
+    "byProject": "按项目",
+    "byMember": "按成员",
+    "byProjectNote": "积分为{period}，存储为当前占用",
+    "studioStorage": "这个工作室占用",
+    "accountStorage": "你的账号合计",
+    "thisStudio": "这个工作室",
+    "otherStudios": "你管理的其他工作室",
+    "empty": "这个工作室还没有用量。",
+    "noProject": "不属于任何项目（工作室头像等）",
+    "sharedFilesNote": "同一个文件用在几个项目里，每个项目都会算上它，工作室只存一份，所以各项目相加会比工作室占用多。"
   }
 }

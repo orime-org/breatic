@@ -8,16 +8,16 @@
  * content changed; the document decides wherever it can.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { EMPTY_NODE_SIZE, mediaNodeHeight } from '@web/spaces/canvas/group-geometry';
 import { COUNTS_COLUMN_FLOW_DEPTH, COUNTS_COLUMN_FLOW_REACH } from '@web/spaces/canvas/overlay-scale';
-import { occupiedRects, textFootprintHeight } from '@web/spaces/canvas/lib/place-flow';
+import { footprintOf, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 
 /**
  * One node as the document reports it.
- * @param fields - What differs from an empty image node at the origin.
+ * @param fields - What differs from a picture of unknown pixels at the origin.
  * @returns The placement.
  */
 const at = (fields: Partial<NodePlacement> & Pick<NodePlacement, 'id'>): NodePlacement => ({
@@ -63,33 +63,24 @@ describe('occupiedRects', () => {
     expect(rects[0]?.height).toBe(mediaNodeHeight(1080, 1920));
   });
 
-  it('sizes text by what was measured when it draws taller than its words', () => {
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: 'x' })], () => ({ width: 288, height: 333 }));
-    expect(rects[0]?.height).toBe(333);
+  it('sizes text by its words, whatever the node was last measured at', () => {
+    const laid = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(412);
+    try {
+      for (const measuredOf of [noMeasure, () => ({ width: 288, height: 333 })]) {
+        expect(footprintOf(at({ id: 't', type: 'text', bodyText: 'words' }), measuredOf)).toEqual({ width: 288, height: 412 + 2 });
+      }
+    } finally {
+      laid.mockRestore();
+    }
   });
 
-  it('sizes text by its words when they grew past what was last measured', () => {
-    const words = 'word '.repeat(200);
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], () => ({
-      width: EMPTY_NODE_SIZE.width,
-      height: EMPTY_NODE_SIZE.height,
-    }));
-    expect(rects[0]?.height).toBe(textFootprintHeight(words));
-  });
-
-  it('estimates text that has never been measured from its words', () => {
-    const words = 'word '.repeat(200);
-    const rects = occupiedRects([at({ id: 't', type: 'text', bodyText: words })], noMeasure);
-    expect(rects[0]?.height).toBe(textFootprintHeight(words));
-  });
-
-  it('gives any other node that has never been measured the standard footprint, as deep as its counts reach', () => {
+  it('gives a filled sound its own box, as deep as its counts reach', () => {
     const rects = occupiedRects([at({ id: 'a', type: 'audio', x: 5, y: 7 })], noMeasure);
-    expect(rects).toEqual([{ x: 5, y: 7, width: WITH_COUNTS, height: Math.max(EMPTY_NODE_SIZE.height, COUNTS_COLUMN_FLOW_DEPTH) }]);
+    expect(rects).toEqual([{ x: 5, y: 7, width: WITH_COUNTS, height: COUNTS_COLUMN_FLOW_DEPTH }]);
   });
 
-  it('sizes any other node by what was measured', () => {
-    const rects = occupiedRects([at({ id: 'a', type: 'audio' })], () => ({ width: 300, height: 400 }));
+  it('sizes a picture of unknown pixels by what was measured', () => {
+    const rects = occupiedRects([at({ id: 'i', type: 'image' })], () => ({ width: 300, height: 400 }));
     expect(rects[0]).toMatchObject({ width: 300 + COUNTS_COLUMN_FLOW_REACH, height: 400 });
   });
 
@@ -110,5 +101,32 @@ describe('occupiedRects', () => {
       noMeasure,
     );
     expect(rects.map((r) => r.width)).toEqual([WITH_COUNTS, WITH_COUNTS, WITH_COUNTS, WITH_COUNTS]);
+  });
+});
+
+describe('footprintOf — what the document says a node draws (inner#1858)', () => {
+  /** What a node off screen was last measured at, from before its content changed. */
+  const stale = (): { width: number; height: number } => ({ width: 288, height: 777 });
+
+  it('takes a sticky note with no words yet as its pin was measured', () => {
+    expect(footprintOf(at({ id: 'n', type: 'annotation', empty: true }), () => ({ width: 28, height: 28 }))).toEqual({ width: 28, height: 28 });
+  });
+
+  it('sizes a filled sound, 3D or web node by the box each draws', () => {
+    expect(footprintOf(at({ id: 'a', type: 'audio' }), stale)).toEqual({ width: 288, height: 110 });
+    expect(footprintOf(at({ id: 'm', type: '3d' }), stale)).toEqual({ width: 288, height: 130 });
+    expect(footprintOf(at({ id: 'w', type: 'web' }), stale)).toEqual({ width: 288, height: 194 });
+  });
+
+  it('sizes an empty node by the empty box and the border around it, whatever it was measured at', () => {
+    for (const type of ['image', 'video', 'audio', '3d']) {
+      expect(footprintOf(at({ id: 'e', type, empty: true }), stale), type).toEqual({ width: 288, height: 194 });
+    }
+  });
+
+  it('never sizes an empty node below the box it draws, even when it knows its picture is a thin strip', () => {
+    const strip = { mediaWidth: 3000, mediaHeight: 300, empty: true };
+    expect(footprintOf(at({ id: 'i', type: 'image', ...strip }), noMeasure).height).toBe(104);
+    expect(footprintOf(at({ id: 'v', type: 'video', ...strip }), noMeasure).height).toBe(194);
   });
 });

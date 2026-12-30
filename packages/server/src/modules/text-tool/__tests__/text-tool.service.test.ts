@@ -61,6 +61,7 @@ const recorders = vi.hoisted(() => ({
 // The real watch, whose hand-off is this file's double.
 vi.mock("../../../../../domain/src/credit/generation-lookup.js", () => ({ handOffLookups }));
 vi.mock("@breatic/domain", async () => ({
+  ...(await import("../../../../../domain/src/credit/charge-activity.js")),
   handOffLookups,
   ModelStopped: (await import("../../../../../domain/src/provider/grade-failure.js")).ModelStopped,
   watchModelCalls: (await import("../../../../../domain/src/credit/model-call-watch.js")).watchModelCalls,

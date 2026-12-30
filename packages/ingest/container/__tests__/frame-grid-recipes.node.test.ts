@@ -17,7 +17,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { resolveVideoColorMatrix } from "@ingest/container/physical-video-probe.js";
+import { resolveVideoColorMatrix } from "@ingest/shown-picture.js";
 import {
   FIXTURES, NOISE, expectSlot, gridOf, mad, oracleFrames, produce, rawFrames, run, stubContainerFetch, type GridFacts,
 } from "./helpers/frame-grid-harness.js";

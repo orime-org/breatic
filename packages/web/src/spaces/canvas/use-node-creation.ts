@@ -72,10 +72,8 @@ import {
   type ProposalMention,
 } from '@web/spaces/canvas/generate/proposal-prompt';
 import {
-  ROW_GAP_PX,
   planFlowLayout,
-  shiftRightPastOccupied,
-  withTaskCounts,
+  shiftToClearSpot,
   type Spot,
 } from '@web/spaces/canvas/lib/place-flow';
 import {
@@ -261,11 +259,7 @@ function arrangeProposal(
     // to be clear; a single node needs only its own.
     const aimedGroup = aimed.length > 1 ? groupRectForMembers(aimed) : null;
     const footprint = aimedGroup ?? aimed[0];
-    // The new nodes will hang their own task counts off their corners, so
-    // the spot keeps that much clear too: the group's frame, and each node
-    // with its counts, as nodes already there are counted.
-    const searched = groupRectForMembers([...(aimedGroup ? [aimedGroup] : []), ...aimed.map(withTaskCounts)], 0);
-    const dx = searched ? shiftRightPastOccupied(searched, occupied, ROW_GAP_PX) : 0;
+    const dx = shiftToClearSpot(aimed, aimedGroup, occupied);
     return {
       spots: aimed.map((spot) => ({ ...spot, x: spot.x + dx })),
       ...(footprint ? { bounds: { ...footprint, x: footprint.x + dx } } : {}),

@@ -46,6 +46,7 @@ import type {
 } from '@breatic/shared';
 
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
+import * as subscriptionCalls from '@web/data/api/subscription';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { formatBytes } from '@web/lib/format-bytes';
 import { DIRECTION_MARKS } from '@web/test-utils/own-direction';
@@ -58,6 +59,25 @@ vi.mock('@web/data/api/account', () => ({
 }));
 
 const GIB = 1024 ** 3;
+
+/**
+ * Press PRO's button and confirm the purchase it opens (inner#1058).
+ * @param user - The user driving the page.
+ */
+async function buyPro(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  vi.spyOn(subscriptionCalls, 'quoteSubscription').mockResolvedValue({
+    kind: 'start',
+    dueNow: { listCents: 1999, discountedCents: null },
+    renewal: { priceCents: 1999, currency: 'usd' },
+    nextChargeAt: '2026-10-18T00:00:00.000Z',
+    texts: { start: 'start', autorenew: 'autorenew', refund: 'refund' },
+    quotedAt: 1_789_000_000,
+  });
+  await user.click(await screen.findByTestId('membership-choose-pro'));
+  await user.click(await screen.findByTestId('membership-consent-start'));
+  await user.click(screen.getByTestId('membership-consent-renew'));
+  await user.click(screen.getByTestId('membership-pay'));
+}
 
 /**
  * One tier's seven ceilings, with the fields a case overrides.
@@ -211,7 +231,7 @@ describe('MembershipPanel', () => {
   });
 
   it('显示档位和账号级的两项额度', async () => {
-    // 档位名下面那行现在讲订阅（下次扣费 / 期末结束 / 有款项没付成），
+    // 档位名下面那行现在讲订阅（下次扣款 / 期末结束 / 有款项没付成），
     // 不再是一个静态价格 —— 价格在对比表里，那行要说的是这个人的钱现在
     // 是什么情况。没有订阅的账号那行整个不出现。
     membershipMock.mockResolvedValue(answer());
@@ -315,7 +335,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     setup();
 
-    await user.click(await screen.findByTestId('membership-choose-pro'));
+    await buyPro(user);
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
     // 失败之后按钮要还能再点，否则用户连重试都做不到。
@@ -348,7 +368,7 @@ describe('MembershipPanel', () => {
     const pro = await screen.findByTestId('membership-choose-pro');
     const team = screen.getByTestId('membership-choose-team');
     const label = pro.textContent;
-    await user.click(pro);
+    await buyPro(user);
 
     await waitFor(() => {
       expect(pro).toHaveAttribute('aria-busy', 'true');
@@ -383,7 +403,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     const first = setup();
     await user.click(await screen.findByTestId('membership-period-month'));
-    await user.click(screen.getByTestId('membership-choose-pro'));
+    await buyPro(user);
     first.unmount();
 
     setup();
@@ -410,7 +430,7 @@ describe('MembershipPanel', () => {
     setup();
 
     const pro = await screen.findByTestId('membership-choose-pro');
-    await user.click(pro);
+    await buyPro(user);
     await waitFor(() => {
       expect(pro).toHaveAttribute('aria-busy', 'true');
     });
@@ -546,7 +566,7 @@ describe('MembershipPanel', () => {
     const user = userEvent.setup();
     setup();
 
-    await user.click(await screen.findByTestId('membership-choose-pro'));
+    await buyPro(user);
 
     await waitFor(() =>
       expect(assignSpy).toHaveBeenCalledWith(
@@ -650,7 +670,7 @@ describe('MembershipPanel', () => {
     );
   });
 
-  it('正常订阅显示下次扣费日期和取消入口', async () => {
+  it('正常订阅显示下次扣款日期和取消入口', async () => {
     membershipMock.mockResolvedValue(answer({ subscription: subscription() }));
     setup();
 
@@ -663,7 +683,7 @@ describe('MembershipPanel', () => {
   });
 
   it('已预约取消时说的是结束、给的是恢复', async () => {
-    // 那天不会再扣钱，写「下次扣费」就是在说一笔不会发生的付款。
+    // 那天不会再扣钱，写「下次扣款」就是在说一笔不会发生的付款。
     membershipMock.mockResolvedValue(
       answer({
         subscription: subscription({ state: 'cancelling', cancelAtPeriodEnd: true }),
@@ -728,7 +748,7 @@ describe('MembershipPanel', () => {
 
   it('扣款失败重试期间给说明和一个能自己付掉的入口', async () => {
     // 保住档位的另一半：那两周里他必须知道发生了什么，并且有一个自己把钱
-    // 付掉的动作。这一格没有「下次扣费」，因为这个月的还没收上来。
+    // 付掉的动作。这一格没有「下次扣款」，因为这个月的还没收上来。
     membershipMock.mockResolvedValue(
       answer({
         subscription: subscription({
@@ -1077,9 +1097,11 @@ describe('MembershipPanel', () => {
     // The website's green for the same line, from the seven-colour palette.
     expect(saveLine.className).toContain('text-status-success-foreground');
     const page = document.body.textContent ?? '';
-    // How a change is prorated, and whether anything is refunded, is not
-    // something this page says a word about.
-    for (const promise of ['prorat', 'refund', 'credit back', 'downgrade']) {
+    // How a change is prorated is not something this page says a word about;
+    // of refunds it says one thing, that a started period has none.
+    expect(screen.getByTestId('membership-refund-note')).toHaveTextContent('is not refunded');
+    expect(page.match(/refund/gi)).toHaveLength(1);
+    for (const promise of ['prorat', 'credit back', 'downgrade']) {
       expect(page.toLowerCase()).not.toContain(promise);
     }
   });
@@ -1245,7 +1267,6 @@ describe('MembershipPanel while its answer is on the way (#307 A11/A12)', () => 
 
     // Fixed words appear as words, so these rows are as tall as they will be.
     expect(screen.getByTestId('membership-no-credits')).toBeInTheDocument();
-    expect(screen.getByTestId('membership-tax-note')).toBeInTheDocument();
     expect(screen.getByText('Compare tiers')).toBeInTheDocument();
     for (const [tier, name] of [['base', 'Starter'], ['pro', 'PRO'], ['team', 'Team']]) {
       expect(screen.getByTestId(`compare-column-${tier}`)).toHaveTextContent(name);
@@ -1254,6 +1275,19 @@ describe('MembershipPanel while its answer is on the way (#307 A11/A12)', () => 
     // ceilings plus running tasks (inner#1968 I-11), three tiers each.
     expect(screen.getAllByTestId('compare-cell-skeleton')).toHaveLength(21);
     expect(screen.getByTestId('membership-contact-priced')).toBeInTheDocument();
+  });
+
+  it('holds the tax line and the refund rule as bars until the answer says how the plan is sold', () => {
+    // A one-time purchase cannot be cancelled and its prices include tax, so
+    // the renewing plan's sentences would be untrue there until the answer.
+    openPending('base');
+
+    const choice = within(screen.getByTestId('choose-tier-skeleton'));
+    expect(choice.getAllByTestId('price-note-skeleton')).toHaveLength(2);
+    expect(screen.queryByTestId('membership-tax-note')).toBeNull();
+    expect(screen.queryByTestId('membership-refund-note')).toBeNull();
+    expect(document.body.textContent).not.toContain('cancel at any time');
+    expect(document.body.textContent).not.toContain('Prices exclude tax');
   });
 
   it.each(['self_hosted', 'enterprise'] as const)(

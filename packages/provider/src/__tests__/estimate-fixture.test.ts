@@ -55,7 +55,7 @@ describe("estimate — equal to the estimate before provider on every case", () 
     const server = await provider.estimate(c.model, c.input, { mode: "default" });
     expect(server).not.toBeNull();
     // A model WaveSpeed repriced after the freeze is estimated at what WaveSpeed charges now.
-    expect(server!.usd).toBeCloseTo(REPRICED[c.model]?.(c.input) ?? c.usd, 9);
+    expect(server!.usd).toBeCloseTo(REPRICED[c.model]?.(c.input, c.usd) ?? c.usd, 9);
     expect(server!.bound).toBe(c.bound);
     expect(server!.upstream).toBe("wavespeed");
     const browser = await estimateCost(provider.pricingRules(c.model), provider.availability(c.model), c.input, { mode: "default" });

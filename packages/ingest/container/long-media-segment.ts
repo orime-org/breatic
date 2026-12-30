@@ -4,7 +4,7 @@
 import { Readable } from "node:stream";
 
 import type { LongMediaJobRequest } from "@shared/media/long-media-job-types.js";
-import { landingDemuxer, longMediaSegmentArgs, PROBE_MAX_BYTES, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
+import { landingDemuxer, landingMatrix, longMediaSegmentArgs, PROBE_MAX_BYTES, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
 import { runToolBounded } from "./run-tool.js";
 import { readServedObject } from "@ingest/container/served-object-read.js";
 import { writeParts, type WriteTarget } from "@ingest/container/mini-tool-run.js";
@@ -182,17 +182,18 @@ export async function runLongMediaSegment(
  * @param objectUrl - The loopback reader's URL of the source the Worker serves.
  * @param startUs - The segment's start.
  * @param signal - The segment's deadline.
- * @returns The seek in microseconds and the demuxer options the probe searched with (`landingDemuxer`).
+ * @returns The seek in microseconds and the demuxer options the probe searched with (`landingDemuxer`), and the
+ * matrix it read off the source (`landingMatrix`).
  * @throws {Error} When ffprobe fails, so the segment fails rather than lose its first frames.
  */
-async function seekNotPastLanding(objectUrl: string, startUs: bigint, signal: AbortSignal): Promise<{ seekUs: bigint; demuxer: readonly string[] }> {
+async function seekNotPastLanding(objectUrl: string, startUs: bigint, signal: AbortSignal): Promise<{ seekUs: bigint; demuxer: readonly string[]; colorSpace?: string }> {
   let [seekUs, lastDtsUs]: [bigint, bigint | null] = [startUs, null];
   for (;;) {
     const answer = await runToolBounded("ffprobe", seekLandingArgs(objectUrl, seekUs), { maxBytes: PROBE_MAX_BYTES, signal });
     if (answer === null || answer === "over_cap") throw new Error("The long media segment's seek probe failed");
     const text = answer.toString("utf8");
     const next = seekBeforeLanding(startUs, seekUs, text, lastDtsUs);
-    if (next === null) return { seekUs, demuxer: landingDemuxer(text) };
+    if (next === null) return { seekUs, demuxer: landingDemuxer(text), colorSpace: landingMatrix(text) };
     [seekUs, lastDtsUs] = [next.seekUs, next.dtsUs];
   }
 }
@@ -206,7 +207,7 @@ const LONG_MEDIA_SEGMENT_DEPS: LongMediaSegmentRunDeps = {
     // read resumes the drop or fails the segment.
     return readServedObject(objectUrl, signal, async (local) => {
       const seek = mediaKind === "video" ? await seekNotPastLanding(local, BigInt(interval.startUs), signal) : { seekUs: BigInt(interval.startUs), demuxer: [] };
-      return runToolBounded("ffmpeg", longMediaSegmentArgs(local, mediaKind, interval, profile, videoStreamIndex, seek.seekUs, seek.demuxer), { maxBytes: maxOutputBytes, signal });
+      return runToolBounded("ffmpeg", longMediaSegmentArgs(local, mediaKind, interval, profile, videoStreamIndex, seek.seekUs, seek.demuxer, seek.colorSpace), { maxBytes: maxOutputBytes, signal });
     });
   },
   write: async (outputUrl, bytes, signal) => {

@@ -36,6 +36,18 @@ describe('ContentNodeFrame', () => {
     );
   });
 
+  // A picture fills the card and words run across it, so a lock drawn on the card was covered (inner#1858).
+  it('marks a locked node on its name line, never on the card', () => {
+    render(
+      <ContentNodeFrame modality='image' name='Hero' locked testId='card'>
+        <div />
+      </ContentNodeFrame>,
+    );
+    const lock = screen.getByTestId('node-lock-indicator');
+    expect(screen.getByTestId('node-label-line')).toContainElement(lock);
+    expect(screen.getByTestId('card')).not.toContainElement(lock);
+  });
+
   // #1616: image/video nodes show their pixel resolution at the card's end corner, on the name's line. The line is as
   // wide as the card at every zoom, so the size keeps to that corner; one that does not fit beside the name wraps
   // to a second line, which is clipped away, so the two are never drawn over each other (inner#2467).

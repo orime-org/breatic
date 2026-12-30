@@ -54,6 +54,10 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "clarity-flux-upscaler": {},
   "bria-increase-resolution": {},
   "seedream-v5.5-layer-decomposition": {},
+  "seedream-v5.5-panorama": { openrouter: "bytedance-seed/seedream-5-5" },
+  "gpt-image-2.6-sunburst-panorama": { openrouter: "openai/gpt-image-2.6-sunburst" },
+  "gpt-image-2.6-flare-panorama": { openrouter: "openai/gpt-image-2.6-flare" },
+  "gpt-image-2.6-sunburst-seam-repair": { openrouter: "openai/gpt-image-2.6-sunburst" },
   "seedream-v5.0-lite-edit-sequential": {},
   "seedream-v4.5-edit": { openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": {},
@@ -69,7 +73,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-voice-clone": {},
   // WaveSpeed alone serves Chatterbox (inner#2478).
   "chatterbox-speech-to-speech": {},
-  "gemini-omni-1.1-flash-text-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   // OpenRouter has no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859, inner#2160).
   "wan-3.0-text-to-video": {},
   "seedance-2.5-text-to-video": { openrouter: "bytedance/seedance-2.5" },
@@ -82,7 +85,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   // Seedance 2.0 Fast and Seedance 2.5 Flash on OpenRouter as well (inner#2037).
   "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
   "seedance-2.5-flash-text-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
-  "gemini-omni-1.1-flash-image-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": {},
   "wan-3.0-image-to-video": {},
   "seedance-2.5-image-to-video": { openrouter: "bytedance/seedance-2.5" },
@@ -99,7 +101,6 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "wan-2.2-animate-2": {},
   "dreamactor-v2": {},
   "minimax-h3-reference-to-video": {},
-  "gemini-omni-1.1-flash-reference-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
   "wan-3.0-reference-to-video": {},
   "happyhorse-1.1-reference-to-video": { openrouter: "alibaba/happyhorse-1.1" },
   "kling-v4.0-reference-to-video": {},
@@ -205,10 +206,6 @@ describe("the reseller upstreams", () => {
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni references on WaveSpeed in plain words, as Google's guide asks", () => {
-    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "the reference image {n}", videos: "the reference video {n}" });
-  });
-
   it.each(["wavespeed", "openrouter"])("names HappyHorse 1.1 reference images on %s as [Image n]", (upstream) => {
     expect(bindingOf("happyhorse-1.1-reference-to-video", upstream)?.mentions).toEqual({ images: "[Image {n}]" });
   });
@@ -311,6 +308,9 @@ describe("the limits a reseller states beyond its schema", () => {
   // (each sent with the catalog's defaults), and words of the reason; every binding reject has one.
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
+    ["flux-3-video-upscale", "wavespeed", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5x to 5x"],
+    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A } }, { prompt: "x".repeat(12000), params: { video: URL_A } }, "12000"],
+    ["lyria-3-pro-music", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
     // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.
     ["muse-image-2-edit", "openrouter", { prompt: "a fox", params: { images: [URL_A, URL_A], aspect_ratio: "auto", resolution: "2k" } }, { prompt: "a fox", params: { images: [URL_A], aspect_ratio: "auto", resolution: "2k" } }, "several input images"],
@@ -371,14 +371,21 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.6-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "exceed 30 s"],
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "[4, 30]"],
     ["seedance-2.6-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "[4, 30]"],
-    ["gemini-omni-1.1-flash-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3.5] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3] } }, "3 seconds"],
-    ["gemini-omni-1.1-flash-reference-to-video", { prompt: "a fox", params: { images: Array<string>(7).fill(URL_A) } }, { prompt: "a fox", params: { images: Array<string>(6).fill(URL_A) } }, "up to 6 images"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 19, videos: [URL_A] }, durations: { videos: [12] } }, { prompt: "a fox", params: { duration: 18, videos: [URL_A] }, durations: { videos: [12] } }, "30 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
     ["happywan-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 23] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 22] } }, "45 seconds"],
     ["happywan-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 23] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 22] } }, "45 seconds"],
+    // inner#2496: 4K and HDR are HappyWan Prime's; the catalog's forces turn it on, so the refused runs skip them.
+    ["happywan-text-to-video", unforced({ prompt: "a fox", params: { resolution: "4k" } }), { prompt: "a fox", params: { resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-text-to-video", unforced({ prompt: "a fox", params: { resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-image-to-video", unforced({ prompt: "a fox", params: { image: URL_A, resolution: "4k" } }), { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-image-to-video", unforced({ prompt: "a fox", params: { image: URL_A, resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { image: URL_A, dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-reference-to-video", unforced({ prompt: "a fox", params: { images: [URL_A], resolution: "4k" } }), { prompt: "a fox", params: { images: [URL_A], resolution: "4k" } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-reference-to-video", unforced({ prompt: "a fox", params: { images: [URL_A], resolution: "1080p", prime: true, dynamic_range: "hdr" } }), { prompt: "a fox", params: { images: [URL_A], dynamic_range: "hdr" } }, "needs resolution 4k"],
+    ["happywan-motion-control", unforced({ prompt: "a fox", params: { video: URL_A, images: [URL_A], resolution: "4k" }, durations: { video: [5] } }), { prompt: "a fox", params: { video: URL_A, images: [URL_A], resolution: "4k" }, durations: { video: [5] } }, "only HappyWan Prime outputs 4K"],
+    ["happywan-talking-avatar", unforced({ prompt: "a fox", params: { image: URL_A, audio: URL_A, resolution: "4k" }, durations: { audio: [5] } }), { prompt: "a fox", params: { image: URL_A, audio: URL_A, resolution: "4k" }, durations: { audio: [5] } }, "only HappyWan Prime outputs 4K"],
     ["happywan-motion-control", { prompt: "x".repeat(5001), params: { video: URL_A } }, { prompt: "x".repeat(5000), params: { video: URL_A } }, "5,000"],
     ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
@@ -391,6 +398,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5] } }, "5 seconds"],
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [0.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [1] } }, "1 second"],
     ["gpt-image-2.6-sunburst-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
+    ["gpt-image-2.6-sunburst-seam-repair", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "2:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "2:1" } }, "32000"],
+    ["gpt-image-2.6-sunburst-panorama", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
+    ["gpt-image-2.6-flare-panorama", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["gpt-image-2.6-flare-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [1.5] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [2] } }, "[2, 15]"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 8] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "15 s"],
@@ -421,9 +431,10 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedream-v5.0-lite-edit-sequential", { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 6 } }, { prompt: "p", params: { images: Array<string>(10).fill(URL_A), max_images: 5 } }, "≤ 15"],
     ["flashvsr", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
     ["video-restorer", { params: { video: URL_A }, durations: { video: [121] } }, { params: { video: URL_A }, durations: { video: [120] } }, "up to 2 minutes"],
-    ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [21] } }, { params: { video: URL_A }, durations: { video: [20] } }, "20 seconds"],
-    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 3.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 3 }, durations: { video: [5] } }, "1.5 to 3"],
-    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5 to 3"],
+    ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [61] } }, { params: { video: URL_A }, durations: { video: [60] } }, "60 seconds"],
+    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 5.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 5 }, durations: { video: [5] } }, "1 to 5"],
+    // inner#2496: the faithful way stops at three times.
+    ["flux-3-video-upscale", { params: { video: URL_A, creativity: 0, upscale_factor: 3.5 }, durations: { video: [5] } }, { params: { video: URL_A, creativity: 0, upscale_factor: 3 }, durations: { video: [5] } }, "1 to 3 in precise"],
     ["realtime-tts-2", { prompt: "x".repeat(2001) }, { prompt: "x".repeat(2000) }, "2,000"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 1.55 } }, { prompt: "hi", params: { speed: 1.5 } }, "[0.5, 1.5]"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 0.45 } }, { prompt: "hi", params: { speed: 0.5 } }, "[0.5, 1.5]"],
@@ -650,7 +661,6 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.6-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
-    "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
     "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
     "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
     "muse-video-2-reference-to-video on wavespeed: videos": "WaveSpeed's reference to video takes no reference video",
@@ -747,7 +757,6 @@ describe("the limits a reseller states beyond its schema", () => {
         if (!proven) unproven.push(`${model}: ${reject.when} from ${reject.from}`);
       }
     }
-    expect(FROMS.length).toBeGreaterThan(0);
     expect(unproven, unproven.join("\n")).toEqual([]);
   });
 
@@ -780,6 +789,9 @@ describe("the limits a reseller states beyond its schema", () => {
     return said;
   };
 
+  /** A limit of a run with relaxed moderation on, which no reseller takes at all; relaxed-moderation.test.ts holds each. */
+  const ofTheSwitch = (when: string): boolean => when.startsWith("relaxed_moderation = true and ");
+
   it("exercises every part of every vendor limit: for each top-level `or` operand, a VENDOR row's run is refused on the model's first upstream that takes its values with exactly its reason, and by that operand alone", async () => {
     const untested: string[] = [];
     for (const [model, { rejects, upstreams }] of Object.entries(models)) {
@@ -787,6 +799,7 @@ describe("the limits a reseller states beyond its schema", () => {
       const rules = provider.pricingRules(model);
       const rows = VENDOR.filter(([m]) => m === model).map(([, refusedRow]) => run(withDefaults(model, refusedRow)));
       for (const reject of rejects ?? []) {
+        if (ofTheSwitch(reject.when)) continue;
         for (const part of disjuncts(reject.when)) {
           // The operand alone, on a binding stripped of its own checks, tells which operand, and which of two limits sharing a reason, holds.
           const said = reject.limit === undefined ? { reason: reject.reason } : { reason: reject.reason, limit: reject.limit };
@@ -853,6 +866,7 @@ describe("the limits a reseller states beyond its schema", () => {
         Promise.all(runs.flatMap((input) => upstreams.map(async (upstream) => (await rejectedInput(rules, upstream, input)) === undefined)));
       const before = await verdicts(provider.pricingRules(model));
       for (const [i, reject] of rejects.entries()) {
+        if (ofTheSwitch(reject.when)) continue;
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };

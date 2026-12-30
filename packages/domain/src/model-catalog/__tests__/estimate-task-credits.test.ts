@@ -39,10 +39,10 @@ describe("estimateTaskCredits", () => {
   });
 
   it("prices the params the request carries", async () => {
-    // wan-3.0 text-to-video: $0.10 a second at 1080p, 95% discount rate.
+    // wan-3.0 text-to-video: $0.20 a second at 1080p, 90% discount rate.
     expect(
       await estimateTaskCredits("wan-3.0-text-to-video", { params: { resolution: "1080p", duration: 10 } }),
-    ).toBeCloseTo(190, 6);
+    ).toBeCloseTo(180, 6);
   });
 
   it("prices the prompt a per-character model reads", async () => {
@@ -78,7 +78,7 @@ describe("estimateTaskCredits", () => {
   it("estimates a model at its defaults with how the number bounds the charge", async () => {
     // wan-3.0 text-to-video defaults: 720p, 5 seconds.
     expect(await estimateModelCredits("wan-3.0-text-to-video", { params: {} })).toEqual({
-      credits: expect.closeTo(47.5, 6) as number,
+      credits: expect.closeTo(45, 6) as number,
       bound: "exact",
     });
     expect(await estimateModelCredits("minimax-speech-2.8-hd", { params: {} })).toMatchObject({

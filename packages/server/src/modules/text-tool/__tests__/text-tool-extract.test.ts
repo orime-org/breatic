@@ -35,6 +35,7 @@ vi.mock("@breatic/domain", async () => {
   const { MockLanguageModelV4 } = await import("ai/test");
   const { streamText } = await import("ai");
   return {
+    ...(await import("../../../../../domain/src/credit/charge-activity.js")),
     provider: () => ({
       llm: {
         prepare: () => ({

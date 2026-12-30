@@ -9,11 +9,13 @@
 
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModelCatalog, ModelEntry } from '@breatic/shared';
+import { readRecordOf, type ModelCatalog, type ModelEntry, type ReadCanvas } from '@breatic/shared';
 
+import { byokApi } from '@web/data/api/byok';
 import { voicesApi } from '@web/data/api/voices';
 import { addNode, setNodeMode } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import { firstVoiceKey } from '@web/spaces/canvas/generate/first-voice-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { handToAgent, pickForAgent } from '@web/spaces/canvas/pick-for-agent';
@@ -126,6 +128,45 @@ describe('handing a pick over', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  // Whose key pays decides whether a draft is one, so the panel and the Agent must read the same plan (inner#2496).
+  it.each([[true, { draft: false }], [false, { resolution: '480p' }]])('says what a draft runs as with the payer\'s own key on the model being %s', async (own, forced) => {
+    const drafting = {
+      ...SPEECH,
+      name: 'drafting',
+      modality: 'video',
+      mode: ['t2v'],
+      params: {
+        resolution: { description: '', default: '720p', values: ['480p', '1080p'], fill: 'panel' },
+        draft: { description: '', default: false, values: [true, false], fill: 'panel' },
+      },
+      availability: { upstreams: [], exclusive: 'orime' },
+      forces: [{ id: 'draft_480p', when: { flag_on: 'draft' }, set: { resolution: '480p' }, lock: true }],
+    };
+    // The plan the page holds is read as it stands, however old: handing over never waits for the server.
+    const read = vi.spyOn(byokApi, 'keyPlan').mockReturnValue(new Promise(() => undefined));
+    const attached = vi.spyOn(attach, 'attachToChat').mockResolvedValue();
+    const queryClient = client();
+    queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [drafting] });
+    queryClient.setQueryData(keyPlanKey(PID), { relaxedModeration: false, models: own ? { drafting: { upstream: 'wavespeed' } } : {} }, { updatedAt: 1 });
+    addNode(PID, SID, {
+      id: 'v1',
+      type: 'video',
+      position: { x: 0, y: 0 },
+      data: { name: 'Shot', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] },
+    });
+    setNodeMode(PID, SID, 'v1', 't2v', 'drafting', { drafting: { resolution: '1080p', draft: true } });
+
+    await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v1'], { id: SID, name: 'Canvas' });
+    expect(read).not.toHaveBeenCalled();
+    const entry = speechEntry(attached.mock.calls[0][1][0]);
+    expect(entry?.current).toMatchObject({ params: { resolution: '1080p', draft: true }, forced });
+    // The server checks a proposal on the node against the read, and the press compares what is stored alone.
+    const [node] = (attached.mock.calls[0][1][0].chip?.data_snapshot as { read: ReadCanvas }).read.nodes;
+    expect(node.draftOff).toBe(own ? true : undefined);
+    expect(node.generation?.params).toMatchObject({ resolution: '1080p', draft: true });
+    expect(readRecordOf(node)).not.toHaveProperty('draftOff');
   });
 
   it('attaches the pick once the catalog is read', async () => {

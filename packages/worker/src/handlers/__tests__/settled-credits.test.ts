@@ -110,12 +110,16 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real texts a charge is written with.
+  ...(await import("@domain/credit/charge-activity.js")),
   // The real grading, so a failed run is logged and stored as it is.
   ...(await import("@domain/provider/grade-failure.js")),
   // The real job name the worker routes run steps by.
   RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
+  // No model here calls another on its own picture (inner#1696).
+  provider: () => ({ followedRun: () => undefined }),
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
   taskService: {
@@ -204,7 +208,7 @@ const LANES: Lane[] = [
     name: "a model generation",
     job: () => jobOf({}),
     costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller" }),
+      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller", passedOverCosts: [] }),
   },
   {
     name: "a reading",
@@ -332,6 +336,7 @@ describe("who a charge names", () => {
       outputs: [{ kind: "url", url: "https://cdn/out.png" }],
       costs: [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
       servedBy: "wavespeed",
+      passedOverCosts: [],
     });
 
     await runTask(jobOf({}), "lock-token");
@@ -393,7 +398,7 @@ describe("accepting registered media after the vendor has returned", () => {
       row.result = { ...rest, runDone, outputGrants };
       return true;
     });
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller" });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller", passedOverCosts: [] });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       await Promise.resolve();
       row.providerResultUrl = url;

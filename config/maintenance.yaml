@@ -5,6 +5,8 @@ check_interval_seconds: 3600
 batch_size: 20
 concurrency: 1
 lease_seconds: 120
+# Never below the task time limit (default_budget_ms in node-tasks.yaml): a picture made only for a task's next call is
+# queued when its upload opens, while the task still reads it.
 protection_seconds: 86400
 preview_ttl_seconds: 600
 storage_timeout_ms: 15000

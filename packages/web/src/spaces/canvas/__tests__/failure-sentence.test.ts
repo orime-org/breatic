@@ -36,12 +36,21 @@ describe('no_audio_track', () => {
   });
 });
 
+// inner#2234 U11: an understanding cut short says so, apart from a transcription.
+describe('an understanding that failed', () => {
+  it('says the answer did not fit', () => {
+    setLocale('en');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence('cut_short', t)).toBe('The answer is too long to finish.');
+  });
+});
+
 // inner#856: the row and history name the reading that failed.
 describe('a transcription that failed', () => {
   it('says a long transcript did not fit', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;
-    expect(failureSentence('cut_short', t)).toBe('This is too long to transcribe in full.');
+    expect(failureSentence(encodeTaskFailure('cut_short', { reading: 'transcribe' }), t)).toBe('This is too long to transcribe in full.');
   });
 
   it('names transcribing in a format refusal, and understanding by default', () => {
@@ -64,6 +73,7 @@ describe('a transcription that failed', () => {
       for (const stored of [
         encodeTaskFailure('understand_over_cap', { reading: 'transcribe', file: 'a.mp3', bytes: 9 }),
         encodeTaskFailure('understand_over_cap', { file: 'a.mp3', bytes: 9 }),
+        encodeTaskFailure('cut_short', { reading: 'transcribe' }),
         'cut_short',
       ]) {
         expect(failureSentence(stored, t), `${locale} ${stored}`).not.toMatch(/cut_short|\{/);
@@ -109,6 +119,13 @@ describe('a model run refused here', () => {
     expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS takes at most 8,000 characters in the text.');
     setLocale('zh-CN');
     expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS 的文字最多 8,000 个字符。');
+  });
+
+  it('names the setting relaxed moderation does not take (inner#2496)', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('input_refused', { model: 'Kling 4.0', relaxed: 'resolution' }), t))
+      .toBe('开着宽松审核时，Kling 4.0 不支持现在的分辨率设置。请修改它，或关掉宽松审核。');
   });
 
   it('says the general sentence when the refusal states no limit', () => {

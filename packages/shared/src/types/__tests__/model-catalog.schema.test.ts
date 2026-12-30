@@ -82,6 +82,18 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     expect(out.image[1]?.output_type).toBeUndefined();
   });
 
+  // inner#2496: the upscale slider ends by the largest result, and a clip past the largest frame is held back.
+  it("keeps a param's largest source frame and largest result", () => {
+    const out = sanitizeModelCatalog(catalog([entry("upscale", {
+      params: {
+        video: { description: "", default: null, accepts: "video", max_frame: [2560, 1440] },
+        upscale_factor: { description: "", default: 2, min: 1.5, max: 5, step: 0.1, max_result_pixels: 13_750_000 },
+      },
+    })]));
+    expect(out.image[0]?.params.video?.max_frame).toEqual([2560, 1440]);
+    expect(out.image[0]?.params.upscale_factor?.max_result_pixels).toBe(13_750_000);
+  });
+
   it("keeps the variant that tells a model apart from a namesake, and drops one that is not text", () => {
     const out = sanitizeModelCatalog(catalog([entry("a", { variant: "Reference" }), entry("b", { variant: 3 }), entry("c")]));
     expect(out.image.map((m) => m.variant)).toEqual(["Reference", undefined, undefined]);
@@ -297,7 +309,7 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     // so a reader who re-derives the list from that shape gets it wrong. The
     // panel narrows its picker to these six, which is what keeps a mini-tool
     // entry out of the model list.
-    expect([...IMAGE_GENERATION_MODES]).toEqual(["t2i", "i2i"]);
+    expect([...IMAGE_GENERATION_MODES]).toEqual(["t2i", "i2i", "panorama"]);
     expect([...AUDIO_GENERATION_MODES]).toEqual([
       "tts",
       "voice_clone",

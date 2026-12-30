@@ -14,8 +14,8 @@
 # stores outputs, settles. The figure for tasks bounds how many of those run
 # at once. WaveSpeed queues a prediction past an account's concurrency
 # instead of refusing it; its per-minute submit limit answers 429, which the
-# transport replays with backoff, and a submit still refused after that is an
-# ordinary submit failure that spends an attempt.
+# transport replays with backoff, and a submit still refused after that moves
+# to the next upstream or ends the run at once (inner#2177).
 concurrency:
   default: 5
   per_queue:
@@ -40,14 +40,17 @@ concurrency:
 # ── BullMQ Job Retry ──────────────────────────────
 # Max attempts per job. BullMQ schedules retries with exponential
 # backoff when the handler throws. Waiting on remote work is not a retry:
-# a task still going goes back to the queue without spending an attempt.
+# a task still going goes back to the queue without spending an attempt. A
+# model run provider answers failed is not retried either, a send no upstream
+# took or answered included: the user starts it again (inner#2177).
 # Duplicate-provider-call protection on retries (#1628): a SUCCESSFUL
 # provider call sets provider_result_url (re-entry guard: never invoked
 # again); ASYNC providers persist the vendor task id at submit, so a later
-# pickup asks about it instead of re-submitting; SYNC providers ARE
-# re-invoked on retry (accepted policy: UX over the narrow
+# pickup asks about it instead of re-submitting. A send cut by a crash is
+# sent again on the next pickup (accepted policy: UX over the narrow
 # duplicate-external-cost window, which is monitored via
-# provider_reinvoked_on_retry_potential_duplicate_cost, once per retry).
+# potential_duplicate_cost), and so is a reading retried after an empty or
+# blocked answer (provider_reinvoked_on_retry_potential_duplicate_cost).
 # A container job resubmits under the id on its step.
 job_attempts: 3
 

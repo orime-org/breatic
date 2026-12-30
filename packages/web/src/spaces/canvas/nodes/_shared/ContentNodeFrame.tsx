@@ -67,7 +67,7 @@ interface ContentNodeFrameProps {
  * @param root0.modality - Node modality, selecting the header icon + label.
  * @param root0.name - Current node name (blank → modality label fallback).
  * @param root0.selected - Whether the node is selected, tinting the shell border.
- * @param root0.locked - Whether the node is locked; drives the shell lock indicator AND freezes the name.
+ * @param root0.locked - Whether the node is locked; the header draws the lock and freezes the name.
  * @param root0.onRename - Commit a rename, pre-bound to this node's id.
  * @param root0.className - Extra classes merged onto the shell (sizing).
  * @param root0.testId - Stable test id for the shell root.
@@ -127,8 +127,8 @@ export function ContentNodeFrame({
             inset matches `NodeHeader`'s own `px-1`. */}
         <DirectionRegion dir='interface'>
           <NodeOccupantTags userIds={occupants} indentPx={4} />
-          <div data-testid='node-label-line' className='flex h-4 flex-wrap justify-end gap-x-1 overflow-y-clip'>
-            <div className={badged ? 'flex h-4 min-w-0 max-w-full grow flex-wrap justify-end gap-x-1 overflow-y-clip' : 'contents'}>
+          <div data-testid='node-label-line' className='flex h-4 flex-wrap gap-x-1 overflow-y-clip'>
+            <div className={badged ? 'flex h-4 min-w-0 max-w-full grow flex-wrap gap-x-1 overflow-y-clip' : 'contents'}>
               <div className={cn('pointer-events-auto me-auto', badged ? 'min-w-0 max-w-max grow basis-24' : 'shrink-0')}>
                 <NodeHeader
                   modality={modality}
@@ -160,7 +160,6 @@ export function ContentNodeFrame({
       ) : null}
       <NodeShell
         selected={selected}
-        locked={locked}
         className={cn('w-72', className)}
         testId={testId}
       >

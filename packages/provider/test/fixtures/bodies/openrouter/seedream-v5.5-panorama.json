@@ -1,0 +1,99 @@
+{
+  "model": "seedream-v5.5-panorama",
+  "upstream": "openrouter",
+  "model_id": "bytedance-seed/seedream-5-5",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "resolution": "2k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "resolution": "2K",
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "output_format": "png",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seedream-5-5"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "resolution": "1K",
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "output_format": "png",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seedream-5-5"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "resolution": "1.5k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "resolution": "1.5K",
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "output_format": "png",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seedream-5-5"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:1",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:1",
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "1K",
+        "background": "opaque",
+        "prompt": "a red fox running through fresh snow at dawn image 1",
+        "output_format": "png",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seedream-5-5"
+      }
+    }
+  ],
+  "steps": []
+}

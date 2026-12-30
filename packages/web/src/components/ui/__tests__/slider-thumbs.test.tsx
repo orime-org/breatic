@@ -30,6 +30,14 @@ describe('Slider thumbs', () => {
     expect(screen.getByTestId('root')).toHaveClass('data-[disabled]:cursor-not-allowed', 'data-[disabled]:opacity-50');
   });
 
+  // A clip too large to enlarge leaves the factor one value, and 0 / 0 is no place for a thumb (inner#2496).
+  it('is dimmed at its one value when the range holds no other', () => {
+    render(<Slider value={[1.5]} min={1.5} max={1.5} step={0.1} aria-label='x' data-testid='root' />);
+    expect(screen.getByTestId('root')).toHaveAttribute('data-disabled');
+    expect(screen.getByTestId('root').outerHTML).not.toContain('NaN');
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '1.5');
+  });
+
   it('draws a thumb per value for a range', () => {
     render(<Slider value={[2, 6]} min={0} max={10} aria-label='x' />);
     expect(screen.getAllByRole('slider')).toHaveLength(2);

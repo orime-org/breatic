@@ -80,11 +80,11 @@ describe("Muse Image 2 in the catalog", () => {
 });
 
 describe("Muse Image 2 on its upstreams", () => {
-  it("costs $0.012 an image on WaveSpeed at 1K and 2K alike, and $0.01 on OpenRouter", async () => {
+  it("costs $0.01 an image on WaveSpeed at 1K and 2K alike, and on OpenRouter", async () => {
     for (const name of [T2I, EDIT]) {
       const params = name === EDIT ? { images: [IMAGE] } : {};
-      expect(await on(name, "wavespeed", { ...params, resolution: "1k" })).toBeCloseTo(0.012, 9);
-      expect(await on(name, "wavespeed", { ...params, resolution: "2k" })).toBeCloseTo(0.012, 9);
+      expect(await on(name, "wavespeed", { ...params, resolution: "1k" })).toBeCloseTo(0.01, 9);
+      expect(await on(name, "wavespeed", { ...params, resolution: "2k" })).toBeCloseTo(0.01, 9);
       const openRouter = [await on(name, "openrouter", { ...params, resolution: "1k" }), await on(name, "openrouter", { ...params, resolution: "2k" })];
       expect(openRouter.filter((v) => v !== "refused")).toEqual([0.01]);
     }

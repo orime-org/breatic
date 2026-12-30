@@ -893,7 +893,7 @@ function withNode(...nodes: Array<Partial<ReadCanvas["nodes"][number]> & { id: s
 }
 
 describe("an existing node judged by what it ends with (implementation adversary round 8)", () => {
-  const CLIP_MODEL = "gemini-omni-1.1-flash-text-to-video";
+  const CLIP_MODEL = "muse-video-2-text-to-video";
   const SONG_MODEL = "mureka-v9.5-generate-song";
 
   /**

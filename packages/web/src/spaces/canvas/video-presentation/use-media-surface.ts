@@ -74,6 +74,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
     let resource: VideoRendererResource | undefined;
     let binding: MediaSurfaceBinding | null = null;
     let clock: PresentedFrameClock | undefined;
+    const drawnListeners = new Set<(mediaTime: number) => void>();
 
     /**
      * Releases a partially or fully initialized instance exactly once.
@@ -149,12 +150,22 @@ export function useMediaSurface({ host, container, source, active, createRendere
               }
             },
             pause: () => { if (live && !terminal) element.pause(); },
+            onDrawn: (listener) => {
+              drawnListeners.add(listener);
+              return () => { drawnListeners.delete(listener); };
+            },
+            repaint: () => {
+              if (!live || terminal || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+              resource?.repaint?.();
+              return true;
+            },
           };
           setSnapshot({ status: 'ready', binding, error: null });
         },
         getSeekEpoch: () => clock?.getSeekEpoch() ?? 0,
         frame: (mediaTime, seekEpoch) => {
           if (!live || terminal) return;
+          for (const listener of drawnListeners) listener(mediaTime);
           const frame = clock?.commit(mediaTime, seekEpoch);
           if (frame) onPresentedFrameRef.current?.(frame);
         },

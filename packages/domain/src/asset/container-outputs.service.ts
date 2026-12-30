@@ -11,10 +11,11 @@
  * as the job may run.
  */
 
-import { coverKeyFor, getStorageConfig } from "@breatic/core";
-import type { MiniToolJobOutput } from "@breatic/shared";
+import { coverKeyFor, db, getStorageConfig } from "@breatic/core";
+import { previewKeyFor, uprightKeyFor, type MiniToolJobOutput } from "@breatic/shared";
 import type { MiniToolOutput } from "@breatic/shared/mini-tools";
 
+import { queueDerived } from "@domain/asset/storage-reclaim.repo.js";
 import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
 
 /** How each output modality is stored. */
@@ -32,6 +33,25 @@ export interface AigcOutputKind {
   taskType: string;
   ext: string;
   contentType: string;
+  /** A picture made only for the task's next call (inner#1696): it files no asset and is reclaimed. */
+  intermediate?: boolean;
+}
+
+/**
+ * Open the grant of a picture made only for the task's next call (inner#1696). Everything stored under its key is
+ * queued for reclaim in the same commit, so however the task ends nothing is left behind; reclaim deletes nothing before
+ * its protection period, which outlasts a task.
+ * @param grant - The grant to issue.
+ * @returns Its storage key.
+ * @throws {NotFoundError} When the project does not exist or is soft-deleted.
+ */
+async function openIntermediate(grant: Parameters<typeof issueUploadGrant>[0]): Promise<{ key: string }> {
+  return db.transaction(async (tx) => {
+    const { key } = await issueUploadGrant(grant, tx);
+    const pictures = [key, uprightKeyFor(key)];
+    await queueDerived([...pictures, ...pictures.map(previewKeyFor)].map((storageKey) => ({ storageKey, canonicalKey: null })), tx);
+    return { key };
+  });
 }
 
 /**
@@ -55,15 +75,16 @@ export async function openAigcOutputs(params: {
   const { upload } = getStorageConfig();
   const opened: MiniToolJobOutput[] = [];
   for (const output of params.outputs) {
-    const { key } = await issueUploadGrant({
+    const grant: Parameters<typeof issueUploadGrant>[0] = {
       projectId: params.projectId,
       actingUserId: params.actingUserId,
       declaredSize: upload.max_upload_bytes,
       taskType: output.taskType,
       ext: output.ext,
       expiresAt: new Date(params.deadlineAt),
-      context: { assetSource: "ai", generationTaskId: params.taskId, derived: true },
-    });
+      context: { assetSource: output.intermediate === true ? "intermediate" : "ai", generationTaskId: params.taskId, derived: true },
+    };
+    const { key } = output.intermediate === true ? await openIntermediate(grant) : await issueUploadGrant(grant);
     opened.push({
       storageKey: key,
       contentType: output.contentType,

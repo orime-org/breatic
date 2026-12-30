@@ -55,7 +55,7 @@ describe("checkSubmission", () => {
     setLocale("en");
     planSceneGeneration.mockReturnValue({
       ok: false,
-      problem: { kind: "violation", violation: { param: "negative_prompt", rule: "min_length", length: 0, min: 1 } },
+      problem: { kind: "violation", violations: [{ param: "negative_prompt", rule: "min_length", length: 0, min: 1 }] },
     });
 
     const refused = await checkSubmission("p", { mode: "t23d", model: "m", prompt: "a chair", params: {} } as never).catch((error: unknown) => error);

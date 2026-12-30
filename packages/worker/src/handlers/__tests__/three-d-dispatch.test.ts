@@ -84,6 +84,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real texts a charge is written with.
+  ...(await import("@domain/credit/charge-activity.js")),
   // The real grading, so a failed run is logged and stored as it is.
   ...(await import("@domain/provider/grade-failure.js")),
   // The real job name the worker routes run steps by.
@@ -289,14 +291,6 @@ describe("a 3D generation on the catalog lane (inner#1691)", () => {
  * there, so the row says the model cannot be posed however it was settled.
  */
 describe("a 3D generation whose rig failed (inner#1692)", () => {
-  it("hands the job's last attempt to the run, so a last network error delivers the model", async () => {
-    await runTask(sceneJob(0), "lock-token");
-    await runTask(sceneJob(2), "lock-token");
-
-    expect(h.runModelTask.mock.calls[0]![0]).toMatchObject({ lastAttempt: false });
-    expect(h.runModelTask.mock.calls[1]![0]).toMatchObject({ lastAttempt: true });
-  });
-
   it("stores the notice on the task's result and settles the row done with it", async () => {
     h.runModelTask.mockResolvedValue({
       outputs: [{ kind: "url", url: GLB }],
@@ -315,10 +309,8 @@ describe("a 3D generation whose rig failed (inner#1692)", () => {
     // The given-up step is not charged; what it cost is kept in the log.
     expect(h.markCompletedAndBill.mock.calls[0]![2]).toBe(0.24);
     const { logger } = await import("@breatic/core");
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ taskId: "task-1", notice: "rig_failed", passedOverCosts: [{ state: "known", usd: 0.1, source: "billing" }] }),
-      "optional_step_failed",
-    );
+    expect(logger.warn).toHaveBeenCalledWith({ taskId: "task-1", notice: "rig_failed" }, "optional_step_failed");
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", passedOverCosts: [{ state: "known", usd: 0.1, source: "billing" }] }), "model_run_answered");
   });
 
   it("settles the row with the notice when a billed job is delivered again", async () => {

@@ -9,7 +9,7 @@
  *
  * Its own file rather than a section of the agent's, because the two are
  * separate runs with separate ceilings — the agent's are sized for a
- * conversation reading several pieces of media in turn, and these are sized
+ * conversation reading several pieces of media, and these are sized
  * for one press producing one task.
  */
 
@@ -18,7 +18,7 @@ import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const understandConfigSchema = z.object({
   max_media_bytes: z.number().int().positive().default(20_971_520),
-  max_output_tokens: z.number().int().positive().default(8_192),
+  max_output_tokens: z.number().int().positive().default(65_536),
   transcribe_max_output_tokens: z.number().int().positive().default(65_536),
   max_concurrent: z.number().int().positive().default(5),
   long_media: z.object({

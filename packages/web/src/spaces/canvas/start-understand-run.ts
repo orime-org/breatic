@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One press of Understand or Transcribe, from the menu item to the request
+ * One press of Understand or Transcribe, from the panel's Run to the request
  * (#2175, inner#856).
  *
  * The node and its edge are written before the request goes out, because the
@@ -61,8 +61,8 @@ export interface UnderstandSource {
   groupOrigin: { x: number; y: number } | null;
 }
 
-/** Everything one press needs. */
-export interface UnderstandRun {
+/** What a press of either reading needs. */
+export interface ReadingRun {
   projectId: string;
   spaceId: string;
   /** Who is pressing, which is who the new node is created by. */
@@ -78,8 +78,14 @@ export interface UnderstandRun {
   onBuilt: (built: { id: string; position: { x: number; y: number } }) => void;
 }
 
+/** One press of Understand: a reading with the panel's prompt. */
+export interface UnderstandRun extends ReadingRun {
+  /** What the model is asked, as the panel's box shows it. */
+  prompt: string;
+}
+
 /** One press of Transcribe: a reading of audio or video, with the panel's switch. */
-export interface TranscribeRun extends UnderstandRun {
+export interface TranscribeRun extends ReadingRun {
   /** Whether filler words stay as spoken. */
   keepFillers: boolean;
 }
@@ -123,7 +129,7 @@ export function readingIntent(reading: Reading, spaceId: string, nodeId: string)
 }
 
 /**
- * Whether an Understand press on this node is still waiting; the menu item reads it.
+ * Whether an Understand press on this node is still waiting; the panel's Run reads it.
  * @param spaceId - The Space the node lives in.
  * @param nodeId - The node being read.
  * @returns True while it waits.
@@ -143,7 +149,7 @@ export function useTranscribing(spaceId: string, nodeId: string): boolean {
 }
 
 /** The fields both readings send. */
-type ReadingBody = Parameters<typeof canvasApi.understand>[0];
+type ReadingBody = Omit<Parameters<typeof canvasApi.understand>[0], 'prompt'>;
 
 /**
  * Build the text node this run writes to, wire it, and ask for the run.
@@ -161,7 +167,7 @@ type ReadingBody = Parameters<typeof canvasApi.understand>[0];
  * @returns The press's whole run; what happens next is on the new node's task list.
  */
 export function startUnderstandRun(run: UnderstandRun): Promise<RunOnceOutcome<unknown>> {
-  return startReadingRun('understand', run, (key, body) => canvasApi.understand(body, key));
+  return startReadingRun('understand', run, (key, body) => canvasApi.understand({ ...body, prompt: run.prompt }, key));
 }
 
 /**
@@ -194,7 +200,7 @@ export function startTranscribeRun(run: TranscribeRun): Promise<RunOnceOutcome<u
  */
 function startReadingRun(
   reading: Reading,
-  run: UnderstandRun,
+  run: ReadingRun,
   send: (key: string, body: ReadingBody) => Promise<unknown>,
 ): Promise<RunOnceOutcome<unknown>> {
   const { projectId, spaceId, userId, source, onBuilt } = run;
@@ -223,7 +229,7 @@ function buildReadingRun(
   spaceId: string,
   userId: string,
   source: UnderstandSource,
-  onBuilt: UnderstandRun['onBuilt'],
+  onBuilt: ReadingRun['onBuilt'],
 ): ReadingBody | null {
   // The ceiling rides on the knobs the canvas warms on mount, read here
   // without waiting. It is allowed to be absent: the refusal judges format
@@ -285,8 +291,8 @@ function buildReadingRun(
   });
   if (!placed.ok) return null;
   // `addEdge` refuses an edge whose endpoint is gone and hands that back: the
-  // node being read can be deleted by a collaborator while this menu stands
-  // open. The address it holds was captured before that, so the reading goes
+  // node being read can be deleted by a collaborator before this page has
+  // drawn it gone. The address it holds was captured before that, so the reading goes
   // ahead — and the wire, which is the only thing saying what this reading is
   // about, is missing, so the user is told.
   if (!wired) toast.warning(t(READINGS[reading].sourceGone));

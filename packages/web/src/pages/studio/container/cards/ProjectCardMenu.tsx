@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Archive, ArchiveRestore, Copy, ImageUp, LogOut, MoreHorizontal, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ChartColumn, Copy, ImageUp, LogOut, MoreHorizontal, Pencil } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -15,6 +15,7 @@ import {
 import { LeaveProjectDialog } from '@web/features/project-manage/LeaveProjectDialog';
 import { useLeaveProject } from '@web/features/project-manage/use-leave-project';
 import { useProjectActions } from '@web/features/project-manage/use-project-actions';
+import { ProjectUsageDialog } from '@web/features/usage/ProjectUsageDialog';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useRenameProject } from '@web/features/project-manage/use-rename-project';
@@ -52,7 +53,8 @@ export function hasCardMenu(project: ContainerProject): boolean {
     project.canDuplicate ||
     project.canArchive ||
     project.canRestore ||
-    project.canLeave
+    project.canLeave ||
+    project.canViewUsage
   );
 }
 
@@ -60,8 +62,9 @@ export function hasCardMenu(project: ContainerProject): boolean {
  * The `⋯` menu on a project card. Which entries show is the server's answer,
  * one flag per entry: rename and upload cover (`canManageMeta`), duplicate
  * (`canDuplicate`), archive (`canArchive`, after a separator) and restore
- * (`canRestore`), and leave (`canLeave`, last, after a separator). The server
- * sends restore alone on an archived card and the others only on a live one.
+ * (`canRestore`), its usage (`canViewUsage`), and leave (`canLeave`, last, after
+ * a separator). The server sends restore and usage on an archived card and the
+ * others only on a live one.
  *
  * Render it only when {@link hasCardMenu} says there is something to show.
  *
@@ -81,6 +84,7 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
   const [renaming, setRenaming] = React.useState(false);
   const [confirmingArchive, setConfirmingArchive] = React.useState(false);
   const [confirmingLeave, setConfirmingLeave] = React.useState(false);
+  const [showingUsage, setShowingUsage] = React.useState(false);
   const cover = useProjectCover(project.id);
   const rename = useRenameProject(project.id);
   const actions = useProjectActions(project.id);
@@ -108,6 +112,7 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
   const openPicker = React.useCallback((): void => inputRef.current?.click(), []);
   const openRename = React.useCallback((): void => setRenaming(true), []);
   const openArchive = React.useCallback((): void => setConfirmingArchive(true), []);
+  const openUsage = React.useCallback((): void => setShowingUsage(true), []);
   const openLeave = React.useCallback((): void => setConfirmingLeave(true), []);
   const { mutate: renameTo } = rename;
   const { duplicate, archive, restore } = actions;
@@ -168,9 +173,15 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
               {t('studio.container.card.duplicate')}
             </DropdownMenuItem>
           ) : null}
+          {project.canViewUsage ? (
+            <DropdownMenuItem onSelect={openUsage}>
+              <ChartColumn className='h-4 w-4 rtl:-scale-x-100' />
+              {t('studio.container.card.usage')}
+            </DropdownMenuItem>
+          ) : null}
           {project.canArchive ? (
             <>
-              {project.canManageMeta || project.canDuplicate ? <DropdownMenuSeparator /> : null}
+              {project.canManageMeta || project.canDuplicate || project.canViewUsage ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem onSelect={openArchive} disabled={actions.pending}>
                 <Archive className='h-4 w-4' />
                 {t('studio.container.card.archive')}
@@ -185,7 +196,7 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
           ) : null}
           {project.canLeave ? (
             <>
-              {project.canManageMeta || project.canDuplicate || project.canArchive ? (
+              {project.canManageMeta || project.canDuplicate || project.canViewUsage || project.canArchive ? (
                 <DropdownMenuSeparator />
               ) : null}
               <DropdownMenuItem
@@ -235,6 +246,9 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
           onConfirm={runArchive}
           pending={actions.archiving}
         />
+      ) : null}
+      {project.canViewUsage ? (
+        <ProjectUsageDialog projectId={project.id} name={project.name} open={showingUsage} onOpenChange={setShowingUsage} />
       ) : null}
       {project.canLeave ? (
         <LeaveProjectDialog

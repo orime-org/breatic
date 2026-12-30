@@ -504,6 +504,9 @@ describe("GET /api/v1/account/byok", () => {
     expect([...(data.choices[OPENROUTER_MODEL] ?? [])].sort()).toEqual(["openrouter", "wavespeed"]);
     expect(data.choices[MODEL]).toEqual(["wavespeed"]);
     expect(data.choices[WAVESPEED_ONLY]).toEqual(["wavespeed"]);
+    // The call that repairs a panorama's seam goes where the panorama's own goes, so only the panorama has a choice.
+    expect(data.choices["seedream-v5.5-panorama"]).toBeDefined();
+    expect(data.choices["gpt-image-2.6-sunburst-seam-repair"]).toBeUndefined();
   });
 
   it.each(["fal", "sandbase", "withdrawn"])("leaves out a saved key for %s, an upstream this deployment no longer offers, and the choices it held (inner#2312)", async (withdrawn) => {

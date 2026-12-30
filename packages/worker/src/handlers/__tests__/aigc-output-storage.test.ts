@@ -345,6 +345,8 @@ vi.mock("@breatic/domain", async (importOriginal) => {
   const real = await importOriginal<typeof domainModule>();
   return {
     ...real,
+    // No model here calls another on its own picture (inner#1696).
+    provider: () => ({ followedRun: () => undefined }),
     creditLotService: {
       ...real.creditLotService,
       pendingChargeRequestId: async () => h.world.requests.find((r) => !r.settled)?.id ?? null,
@@ -1258,7 +1260,6 @@ describe("a handover whose pendingRun cannot be written", () => {
         getProviderTicket: async () => ({ ticket, sendingAt: null }),
         storeTicket: vi.fn(async () => true),
         markSending: vi.fn(async () => undefined),
-        clearSending: vi.fn(async () => undefined),
       },
       clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
       keysOf: vi.fn(async () => undefined),
@@ -1271,7 +1272,6 @@ describe("a handover whose pendingRun cannot be written", () => {
       model: "nano-banana-2",
       displayName: "Nano Banana 2",
       deadlineAt: DEADLINE,
-      lastAttempt: false,
       outputCount: 1,
       feature: "canvas_generation",
       studioId: null,

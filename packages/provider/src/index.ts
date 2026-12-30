@@ -7,7 +7,6 @@ export {
   BilledAnswerLost,
   DeadlinePassed,
   NoUpstreamAvailable,
-  SendNotAccepted,
   UpstreamRequestRejected,
   UpstreamTaskFailed,
   UnderstandInterrupted,

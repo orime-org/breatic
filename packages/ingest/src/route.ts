@@ -29,6 +29,7 @@ import {
   agentPictureKeyFor,
   agentPictureSpecSchema,
   completionWaiterSchema,
+  halfWidthRollSchema,
   type SessionTokenPayload,
   originMatches,
 } from "@breatic/shared";
@@ -48,6 +49,7 @@ import {
   WORKFLOW_STATUS_PATH,
   terminateWorkflowInstance,
   createRefused,
+  started,
   isBudget,
   readWorkflowInstance,
   startFetchInstance,
@@ -363,6 +365,8 @@ interface FinishBody {
   retentionMs?: number;
   /** The queue job a model run's output wakes (inner#2072 design 4.7); absent for a browser upload. */
   waiter?: unknown;
+  /** How to store the picture rolled half its width (inner#1696). */
+  rollHalfWidth?: unknown;
 }
 
 /**
@@ -418,6 +422,8 @@ async function completeUpload(
   if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
   const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
   if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
+  const rollHalfWidth = body.rollHalfWidth === undefined ? undefined : halfWidthRollSchema.safeParse(body.rollHalfWidth);
+  if (rollHalfWidth !== undefined && !rollHalfWidth.success) return new Response("Bad rollHalfWidth", { status: 400 });
   const params: UploadFinishParams = {
     storageKey: session.storageKey,
     uploadId,
@@ -430,6 +436,7 @@ async function completeUpload(
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
     ...(waiter?.success === true && { waiter: waiter.data }),
+    ...(rollHalfWidth?.success === true && { rollHalfWidth: rollHalfWidth.data }),
   };
   const instanceId = await workflowInstanceId("up", session.storageKey);
   try {
@@ -439,7 +446,7 @@ async function completeUpload(
   }
   // The object is assembled by the instance; its result comes back to our
   // services as a completion message.
-  return Response.json({ instanceId }, { status: 202 });
+  return started(instanceId, rollHalfWidth !== undefined);
 }
 
 

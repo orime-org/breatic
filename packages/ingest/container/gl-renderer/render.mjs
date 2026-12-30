@@ -9,8 +9,8 @@
  * repository's code, while this process loads headless-gl (`gl`, a native module) and `gl-transition`, installed beside
  * it in /app/gl-renderer by the gl variant of packages/ingest/Dockerfile at the versions web pins. It draws each frame with the same
  * call the preview makes (packages/web/src/spaces/canvas/mini-tool/video/VideoTimelinePreview.tsx): a WebGL 1 context
- * `{ alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true }`, a full-screen triangle, LINEAR/CLAMP
- * textures, `createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'stretch' })` and the
+ * `{ alpha: true, preserveDrawingBuffer: true }`, a full-screen triangle, LINEAR/CLAMP textures uploaded premultiplied (a
+ * transparent pixel's own colour then has no part in a blend, and the output is premultiplied too, inner#1615), `createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'stretch' })` and the
  * `gl-transitions` shader of the type. The preview uploads canvases with UNPACK_FLIP_Y_WEBGL; here rows are flipped by
  * hand, which gives the same texel layout.
  *
@@ -68,8 +68,9 @@ function main() {
   const require = createRequire(import.meta.url);
   const createContext = require("gl");
   const glsl = readFileSync(new URL(`./node_modules/gl-transitions/transitions/${transition}.glsl`, import.meta.url), "utf8");
-  const gl = createContext(width, height, { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+  const gl = createContext(width, height, { alpha: true, preserveDrawingBuffer: true });
   if (gl === null) throw new Error("No WebGL context");
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 4, 4, -1]), gl.STATIC_DRAW);

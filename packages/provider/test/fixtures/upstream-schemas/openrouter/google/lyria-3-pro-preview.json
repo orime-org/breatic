@@ -268,7 +268,6 @@
     "models": [
       {
         "type": "array",
-        "maxItems": 3,
         "items": {
           "fields": {
             "": [
@@ -1412,10 +1411,7 @@
     ],
     "prompt_cache_options": [
       {
-        "type": "object",
-        "required": [
-          "mode"
-        ]
+        "type": "object"
       },
       {
         "type": "null"
@@ -1425,7 +1421,17 @@
       {
         "type": "string",
         "enum": [
-          "explicit"
+          "explicit",
+          "implicit",
+          null
+        ]
+      },
+      {
+        "type": "null",
+        "enum": [
+          "explicit",
+          "implicit",
+          null
         ]
       }
     ],
@@ -1488,10 +1494,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -1499,6 +1507,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -1507,6 +1516,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -1514,6 +1524,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -1528,6 +1539,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -1545,7 +1557,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -1563,11 +1578,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -1582,6 +1599,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -1597,10 +1615,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -1667,10 +1687,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -1678,6 +1700,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -1686,6 +1709,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -1693,6 +1717,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -1707,6 +1732,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -1724,7 +1750,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -1742,11 +1771,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -1761,6 +1792,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -1776,10 +1808,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -1828,6 +1862,11 @@
       }
     ],
     "provider.options.akashml": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.alchemy": [
       {
         "type": "object"
       }
@@ -1927,6 +1966,11 @@
         "type": "object"
       }
     ],
+    "provider.options.celeris": [
+      {
+        "type": "object"
+      }
+    ],
     "provider.options.centml": [
       {
         "type": "object"
@@ -1963,6 +2007,11 @@
       }
     ],
     "provider.options.cohere": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.confidential-ai": [
       {
         "type": "object"
       }
@@ -2048,6 +2097,11 @@
       }
     ],
     "provider.options.fake-provider": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.fal": [
       {
         "type": "object"
       }
@@ -2152,12 +2206,22 @@
         "type": "object"
       }
     ],
+    "provider.options.inworld": [
+      {
+        "type": "object"
+      }
+    ],
     "provider.options.io-net": [
       {
         "type": "object"
       }
     ],
     "provider.options.ionstream": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.juice": [
       {
         "type": "object"
       }
@@ -2178,6 +2242,11 @@
       }
     ],
     "provider.options.lambda": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.langchain": [
       {
         "type": "object"
       }
@@ -2297,6 +2366,11 @@
         "type": "object"
       }
     ],
+    "provider.options.nscale": [
+      {
+        "type": "object"
+      }
+    ],
     "provider.options.nvidia": [
       {
         "type": "object"
@@ -2318,6 +2392,11 @@
       }
     ],
     "provider.options.openai": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.ornn": [
       {
         "type": "object"
       }
@@ -2507,6 +2586,11 @@
         "type": "object"
       }
     ],
+    "provider.options.subquadratic": [
+      {
+        "type": "object"
+      }
+    ],
     "provider.options.switchpoint": [
       {
         "type": "object"
@@ -2528,6 +2612,11 @@
       }
     ],
     "provider.options.thinkingmachines": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.tinfoil": [
       {
         "type": "object"
       }
@@ -2611,10 +2700,12 @@
               {
                 "type": "string",
                 "enum": [
+                  "Hyperbolic",
                   "Modal",
                   "AkashML",
                   "AI21",
                   "AionLabs",
+                  "Alchemy",
                   "Alibaba",
                   "Ambient",
                   "Ant Digital",
@@ -2622,6 +2713,7 @@
                   "Amazon Bedrock",
                   "Amazon Nova",
                   "Anthropic",
+                  "Anyscale",
                   "Arcee AI",
                   "AssemblyAI",
                   "AtlasCloud",
@@ -2630,6 +2722,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -2637,6 +2730,7 @@
                   "Clarifai",
                   "Cloudflare",
                   "Cohere",
+                  "Confidential AI",
                   "CoreWeave",
                   "Cosine",
                   "Crucible",
@@ -2651,6 +2745,7 @@
                   "DigitalOcean",
                   "Doubleword",
                   "ElevenLabs",
+                  "Fal",
                   "Featherless",
                   "Fireworks",
                   "Fish Audio",
@@ -2668,7 +2763,10 @@
                   "Io Net",
                   "Inferact vLLM",
                   "Inflection",
+                  "Inworld",
+                  "Juice",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -2686,11 +2784,13 @@
                   "Nebius",
                   "Nex AGI",
                   "NextBit",
+                  "Nscale",
                   "Novita",
                   "Nvidia",
                   "Ollama",
                   "OpenAI",
                   "OpenInference",
+                  "Ornn",
                   "Parallel",
                   "Parasail",
                   "ParetoAlpha",
@@ -2705,6 +2805,7 @@
                   "Phala",
                   "Recraft",
                   "Recursive",
+                  "Reflection",
                   "Reka",
                   "Relace",
                   "Respan",
@@ -2720,10 +2821,12 @@
                   "StepFun",
                   "Stealth",
                   "StreamLake",
+                  "Subquadratic",
                   "Switchpoint",
                   "Tencent",
                   "Tenstorrent",
                   "Thinking Machines",
+                  "Tinfoil",
                   "Together",
                   "Unbiased",
                   "Upstage",
@@ -2932,6 +3035,14 @@
           "none",
           null
         ]
+      }
+    ],
+    "provider.tee": [
+      {
+        "type": "boolean"
+      },
+      {
+        "type": "null"
       }
     ],
     "provider.zdr": [
@@ -4282,7 +4393,71 @@
                 "type": "integer"
               }
             ],
+            "parameters.allow_uncapped_native": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "parameters.exclude_domains": [
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              }
+            ],
             "parameters.excluded_domains": [
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              }
+            ],
+            "parameters.include_domains": [
               {
                 "type": "array",
                 "items": {
@@ -4552,6 +4727,11 @@
                 "type": "object"
               }
             ],
+            "allow_uncapped_native": [
+              {
+                "type": "boolean"
+              }
+            ],
             "allowed_domains": [
               {
                 "type": "array",
@@ -4580,7 +4760,37 @@
                 ]
               }
             ],
+            "exclude_domains": [
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              }
+            ],
             "excluded_domains": [
+              {
+                "type": "array",
+                "items": {
+                  "fields": {
+                    "": [
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "required": []
+                }
+              }
+            ],
+            "include_domains": [
               {
                 "type": "array",
                 "items": {

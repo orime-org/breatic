@@ -238,15 +238,24 @@
         "one_time": "メンバーシップは買い切りのため、期限後に自動で請求されることはありません。",
         "renew": "引き続き使うには、メンバーシップパネルで更新してください。新しい期間は現在の期限日から延長されます。",
         "action": "更新する"
+      },
+      "membership_renewing": {
+        "subject": "Breatic の{tier}メンバーシップはあと {days} 日で自動更新されます",
+        "lead": "<b>{tier}</b>メンバーシップは {date} に自動更新されます。保存済みの支払い方法に <b>{amount}</b>（税込み）を請求します。",
+        "every_month": "メンバーシップは解約するまで毎月更新されます。",
+        "every_year": "メンバーシップは解約するまで毎年更新されます。",
+        "cancel": "継続しない場合は、それまでにメンバーシップページで解約してください。解約後も現在の期間の終わりまで利用でき、再度請求されることはありません。",
+        "action": "メンバーシップを管理"
       }
     },
     "mini_tool": {
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-      "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-      "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+      "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+      "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+      "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+      "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
       "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -318,7 +327,8 @@
         "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは 1 文字 3 バイト、英字は 1 文字 1 バイト）。",
         "seconds_max": "{model} の{field}は 1 回の呼び出しあたり最大 {max, number} 秒です。",
         "seconds_min": "{model} の{field}は 1 回の呼び出しあたり {min, number} 秒以上必要です。",
-        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
+        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
+        "relaxed_moderation": "審査の緩和がオンのとき、{model} は現在の{field}の設定に対応していません。設定を変えるか、審査の緩和をオフにしてください。"
       },
       "input_field": {
         "prompt": "テキスト",
@@ -858,6 +868,7 @@
       "arrangeGrid": "グリッドに並べる",
       "arrangeRow": "横に並べる",
       "arrangeColumn": "縦に並べる",
+      "arrangeFlow": "接続順に並べる",
       "download": "一括ダウンロード",
       "insertDocument": "ドキュメントに挿入"
     },
@@ -915,7 +926,9 @@
       "locked": "この項目はロックされています。変更するにはロック解除してください。",
       "handling": "この項目にはまだ実行中のタスクがあります。タスク一覧を開いてください。",
       "notYours": "この注釈は自分が書いたものではありません。",
-      "remote": "他のユーザーがこの項目を移動しています。"
+      "remote": "他のユーザーがこの項目を移動しています。",
+      "lockedStay": "ロック中のノード {count} 個は元の位置のままです。整列するにはロック解除してください。",
+      "remoteStay": "ノード {count} 個は他のユーザーが移動しているため、元の位置のままです。"
     },
     "annotation": {
       "placeholder": "注釈を書く · Enter で確定",
@@ -931,6 +944,63 @@
       "unknownAuthor": "不明"
     },
     "understand": {
+      "title": "内容を読み取る",
+      "preset": {
+        "image": {
+          "describe": {
+            "label": "画面を説明",
+            "prompt": "この画像を詳しく説明してください。被写体、動き、場所、光、色、スタイルを書いてください。"
+          },
+          "prompt": {
+            "label": "プロンプトを作成",
+            "prompt": "この画像と似た画像をそのまま生成できるプロンプトを 1 つ書いてください。被写体、構図、カメラ、光、色、スタイルを具体的に書き、プロンプトだけを出力してください。"
+          },
+          "composition": {
+            "label": "構図と光",
+            "prompt": "この画像の構図、ショットサイズ、アングル、光、色と、それぞれが生む効果を分析してください。"
+          },
+          "text": {
+            "label": "テキストを抽出",
+            "prompt": "この画像にあるテキストを、元の言語と改行のまますべて書き出してください。テキストだけを出力してください。"
+          }
+        },
+        "video": {
+          "describe": {
+            "label": "内容を説明",
+            "prompt": "この動画を時間の順に説明してください。誰が出てくるか、場所、起きたこと、映像のスタイルを書いてください。"
+          },
+          "shots": {
+            "label": "ショットリスト",
+            "prompt": "この動画をショットごとに分け、それぞれの開始と終了の時間、ショットサイズ、カメラワーク、画面の内容、人物の動き、音を書いてください。"
+          },
+          "camera": {
+            "label": "映像表現",
+            "prompt": "この動画の映像表現を分析してください。ショットサイズ、アングル、カメラワーク、編集のリズム、トランジションと、それぞれの役割を書いてください。"
+          },
+          "motion": {
+            "label": "人物の動き",
+            "prompt": "動画に出てくる人物の動きを時間の順に説明してください。姿勢、手、表情、立ち位置、リズムを、そのまま再現できるくらい詳しく書いてください。"
+          },
+          "prompt": {
+            "label": "プロンプトを作成",
+            "prompt": "この動画と似た動画をそのまま生成できるプロンプトを 1 つ書いてください。被写体、動き、場所、カメラワーク、光、スタイルを具体的に書き、プロンプトだけを出力してください。"
+          }
+        },
+        "audio": {
+          "describe": {
+            "label": "音を説明",
+            "prompt": "この音声を説明してください。人の声、音楽、その他の音、起きたことの順番、全体の雰囲気を書いてください。"
+          },
+          "summary": {
+            "label": "要約",
+            "prompt": "この音声で話されている内容を要約してください。テーマ、要点、結論を書いてください。"
+          },
+          "music": {
+            "label": "音楽のスタイル",
+            "prompt": "この音声の音楽を分析してください。ジャンル、雰囲気、テンポ、楽器、ボーカル、曲の構成を書いてください。"
+          }
+        }
+      },
       "couldNotStart": "開始できませんでした。もう一度お試しください。",
       "sourceGone": "読み取り元のノードがありません。この読み取りには接続がありません。"
     },
@@ -1011,6 +1081,8 @@
       "refuseInsertTypeUnused": "このモデルの参照は{kind, select, image {画像} audio {音声} video {動画} other {この種類の素材}}を受け付けません",
       "exit": "終了",
       "promptPlaceholder": "生成したい画像を説明してください。@ で参照を追加",
+      "panoramaPromptPlaceholder": "シーンを説明してください。@ でシーンの画像を参照に追加",
+      "panoramaTextPromptPlaceholder": "シーンを説明してください。場所、そこにあるもの、光の具合など",
       "mentionEmpty": "参照できるものがありません",
       "voicePlaceholder": "音声が未選択",
       "voiceSearchPlaceholder": "音声を検索…",
@@ -1204,6 +1276,7 @@
         "keep_original_sound": "元の音を保持",
         "relaxed_moderation": "審査の緩和",
         "prime": "Prime",
+        "delivery_mode": "話し方",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
@@ -1315,6 +1388,7 @@
       "mode": {
         "t2i": "テキストから画像",
         "i2i": "画像から画像",
+        "panorama": "VR 画像",
         "t2v": "テキストから動画",
         "i2v": "画像から動画",
         "first_last": "最初・最後のフレーム",
@@ -1341,7 +1415,9 @@
         "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
       },
       "force": {
-        "draft_480p": "ドラフトは 480p に固定"
+        "draft_480p": "ドラフトは 480p に固定",
+        "hdr_4k": "HDR は 4K に固定",
+        "prime_4k": "4K には Prime が必要"
       }
     },
     "nodeMenu": {
@@ -1359,7 +1435,8 @@
       "download": "ダウンロード",
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
-      "openSourceAnimation": "元のアニメーションを開く"
+      "openSourceAnimation": "元のアニメーションを開く",
+      "viewPanorama": "VR 画像を表示"
     },
     "replaceContent": {
       "pickBanner": "同じ種類のノードをクリックして、その内容に置き換え",
@@ -1496,7 +1573,7 @@
         "media_refused": "モデルがこのファイルを受け付けませんでした。",
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
-        "cut_short": "長すぎて最後まで文字起こしできませんでした。",
+        "cut_short": "{reading, select, transcribe {長すぎて最後まで文字起こしできませんでした。} other {回答が長すぎて最後まで書けませんでした。}}",
         "upstream_failed": "前のステップで結果が出なかったため、このステップは実行されませんでした。",
         "missing_source": "このモデルには元となる素材が必要ですが、このステップでは渡されなかったため実行されませんでした。",
         "prompt_not_taken": "このモデルは現在の設定ではプロンプトを受け付けないため、実行されませんでした。",
@@ -1656,7 +1733,7 @@
           "variant": {
             "standard": "標準",
             "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
-            "creative": "クリエイティブ（プロンプトで細部を補う、20 秒以内）"
+            "creative": "クリエイティブ（プロンプトで細部を補う、60 秒・2560 × 1440 以内）"
           },
           "prompt": "補いたい細部（任意）"
         },
@@ -1949,12 +2026,14 @@
         "couldNotStart": "ツールを開始できませんでした。もう一度お試しください。",
         "drawingEmpty": "先に画像に描いてください。",
         "reset": "リセット",
+        "compare": "比較",
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-        "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-        "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+        "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+        "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
+        "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
+        "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
         "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
@@ -4111,7 +4190,16 @@
       "UPSCALE": "アップスケール",
       "VOCALS": "ボーカル",
       "VOICE": "声の強調",
-      "WOODWINDS": "木管"
+      "WOODWINDS": "木管",
+      "VIEW": "ビュー"
+    },
+    "panorama": {
+      "hint": "ドラッグで見回す、スクロールでズーム",
+      "saveView": "今のビューを保存",
+      "saveAround": "周囲のビューをまとめて保存",
+      "savedView": "ビューをキャンバスに追加しました",
+      "savedAround": "周囲のビュー {count} 枚をキャンバスに追加しました",
+      "saveFailed": "ビューを保存できませんでした"
     }
   },
   "auth": {
@@ -4334,6 +4422,7 @@
     "cancel": "キャンセル",
     "loading": "読み込み中…",
     "clipboardError": "コピーできませんでした",
+    "nextPageError": "次のページを読み込めませんでした。",
     "pageUnavailable": {
       "message": "このページを読み込めませんでした。",
       "action": "再読み込み"
@@ -5255,6 +5344,7 @@
     "zoomIn": "拡大",
     "fit": "フィット",
     "fitAria": "ビューポートにフィット",
+    "tidyUp": "すべて整列",
     "snap": {
       "on": "グリッドにスナップを有効化",
       "off": "グリッドにスナップを無効化",
@@ -5355,7 +5445,8 @@
       "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
       "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
       "annotationReply": "{actor} さんが「{space}」の注釈に返信しました",
-      "membershipExpiring": "{tier}メンバーシップは {date} に期限が切れます"
+      "membershipExpiring": "{tier}メンバーシップは {date} に期限が切れます",
+      "membershipRenewing": "{tier}メンバーシップは {date} に自動更新されます"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -5378,6 +5469,11 @@
     "membershipExpiring": {
       "body": "期限後はスターターに戻ります。作成済みの内容は残ります。",
       "renew": "更新する"
+    },
+    "membershipRenewing": {
+      "month": "{amount}（税込み）を請求します。メンバーシップは毎月更新されます。",
+      "year": "{amount}（税込み）を請求します。メンバーシップは毎年更新されます。",
+      "manage": "メンバーシップを管理"
     }
   },
   "connection": {
@@ -5445,7 +5541,8 @@
         "credits": "クレジット",
         "settings": "設定",
         "navLabel": "スタジオセクション",
-        "archived": "アーカイブ済み"
+        "archived": "アーカイブ済み",
+        "usage": "使用量"
       },
       "works": {
         "emptyHint": "作品はプロジェクトから公開する独立した成果物（完成した動画 / ミニゲームなど）で、スタジオの対外的な顔です。公開機能が実装されると、公開した作品がここに表示されます。",
@@ -5495,7 +5592,8 @@
         "editedAt": "最終編集：{time}",
         "archivedAt": "アーカイブ：{time}",
         "neverOpened": "未オープン",
-        "copying": "コピー中"
+        "copying": "コピー中",
+        "usage": "使用量"
       },
       "projects": {
         "new": "プロジェクトを新規作成",
@@ -5506,68 +5604,86 @@
       "credits": {
         "spendableLabel": "このスタジオで使えるクレジット",
         "unit": "クレジット",
-        "spendableHint": "このスタジオのプロジェクトで生成すると、ここのクレジットを使います。",
-        "noneHint": "このスタジオに割り当てられたクレジットはまだありません。",
         "nonePrompt": "クレジットはスタジオに割り当ててから消費できます。アカウントのクレジットで割り当ててください。",
-        "lotsTitle": "クレジットパック内訳",
-        "lotsDebt": "未払い",
-        "lotsTotal": "合計",
-        "lotsHeld": "実行中のタスクで確保",
-        "lotsHeldNote": "タスク終了後に実費で差し引かれ、余った分は戻ります",
-        "heldHint": "クレジットはすべて、終了するまで実行中のタスクに確保されています。",
-        "depletedHint": "このスタジオはクレジットをすべて消費しました。",
-        "debtHint": "次に割り当てるクレジットは、まず未払い分に充当されます。",
-        "depletedPrompt": "アカウントのクレジットから新しく割り当ててください。",
-        "debtPrompt": "アカウントのクレジットから新しく割り当ててください。まず未払い分に充当されます。",
-        "noteShortfall": "消費 {consumed}、未払い {owed}",
-        "noteUnbilled": "消費 {consumed}、請求なし",
+        "lotsTitle": "クレジットパック",
+        "depletedPrompt": "このスタジオのクレジットを使い切りました。アカウントのクレジットで新しいパックを割り当ててください。",
+        "debtPrompt": "{amount} クレジットが未払いです。次に割り当てるクレジットはまず未払い分に充当され、残りを使えます。",
         "eventRepayment": "クレジット割り当て、未払い充当",
-        "lotsEmpty": "ここにはまだクレジットがありません。",
-        "lotPurchased": "合計 {amount}",
+        "lotsEmpty": "ここにはまだクレジットパックがありません。",
         "activityTitle": "消費履歴",
         "activityEmpty": "まだ消費履歴はありません。",
         "activityEnd": "これ以上ありません",
-        "activityPageError": "このページを読み込めませんでした。スクロールを続けると再試行します。",
-        "colTime": "日付",
+        "colTime": "時刻",
         "colWho": "だれ",
         "colProject": "プロジェクト",
-        "colModel": "モデル",
         "colAmount": "クレジット",
-        "loadError": "クレジット情報を読み込めませんでした。ページを再読み込みしてください。",
+        "loadError": "クレジット情報を読み込めませんでした。",
+        "heldLine": "パックの残り {remaining}、うち実行中のタスクが {held} を確保",
+        "last30Days": "過去 30 日間の消費",
+        "seeUsage": "使い道を見る",
+        "assign": "割り当てる",
+        "notCharging": "この環境ではクレジットを請求しないため、残高に関係なく生成できます。以下は消費履歴です。",
+        "lotsNoneLeft": "使えるクレジットパックは残っていません。",
+        "lotsShowUsed": "使い切ったパックを表示（{count}）",
+        "lotsHideUsed": "使い切ったパックを隠す",
+        "colSource": "入手元",
+        "colOwner": "だれの",
+        "colDate": "日付",
+        "colTotal": "合計",
+        "colRemaining": "残り",
+        "activityLoadError": "消費履歴を読み込めませんでした。",
+        "filterLoadError": "リストを読み込めませんでした。",
+        "activityNoMatch": "条件に合う消費履歴はありません。",
+        "allProjects": "すべてのプロジェクト",
+        "allMembers": "すべてのメンバー",
+        "colWhat": "内容",
+        "noteOwed": "未払い {amount}",
+        "noteUncharged": "請求なし",
+        "activity": {
+          "agent_chat": "エージェントとの会話",
+          "memory": "メモリの整理",
+          "text_tool": "テキストツール",
+          "prompt_rewrite": "プロンプトの書き換え",
+          "understand": "読み取り",
+          "image_generation": "画像生成",
+          "video_generation": "動画生成",
+          "audio_generation": "音声生成",
+          "three_d_generation": "3D 生成",
+          "image_tool": "画像ツール",
+          "video_tool": "動画ツール",
+          "audio_tool": "音声ツール",
+          "other": "その他",
+          "motion": "アニメーション"
+        },
         "spendCap": {
-          "title": "利用上限",
-          "studioMonthly": "スタジオの月間合計上限",
+          "title": "月間利用上限",
+          "studioMonthly": "スタジオ全体",
           "studioMonthlyHint": "全員の合計。各自の上限とは別です",
-          "memberDefault": "1 人あたりの月間上限のデフォルト値",
+          "memberDefault": "1 人あたりのデフォルト",
           "memberDefaultHint": "個別の上限を設定していない人に適用されます",
-          "notSet": "設定しない",
           "perMonth": "毎月",
-          "studioSpent": "今月のスタジオ消費額",
-          "resetsAt": "リセット",
+          "resetsAt": "{time} にリセット",
           "saved": "利用上限を保存しました。",
           "saveFailed": "利用上限を保存できませんでした。もう一度お試しください。",
           "invalidAmount": "0〜{max} クレジットの範囲で、小数点以下 2 桁までで入力してください。",
           "loadError": "利用上限を読み込めませんでした。",
-          "retry": "もう一度試す",
           "save": "保存",
           "colMember": "メンバー",
-          "colRelation": "関係",
           "colSpent": "今月の消費額",
-          "colEffective": "適用中の上限",
-          "relationStudioMember": "スタジオメンバー",
+          "colEffective": "上限",
           "relationProjectCollaborator": "プロジェクトのコラボレーター",
-          "relationFormer": "退出済み（読み取り専用）",
           "unlimited": "無制限",
           "zero": "0（クレジット消費不可）",
           "amount": "{amount} クレジット",
           "spentOfLimit": "{spent} / {limit} クレジット",
           "sourceOverride": "個別",
-          "sourceDefault": "デフォルト",
           "atCap": "上限到達",
-          "override": "個別の上限を設定…",
+          "override": "上限を設定…",
           "useDefault": "デフォルトを使う（{fallback}）",
           "overrideTitle": "個別の上限 · {name}",
-          "overrideHint": "この人にだけ適用され、デフォルト値より優先されます（現在のデフォルト値：{fallback}）。"
+          "overrideHint": "この人にだけ適用され、デフォルト値より優先されます（現在のデフォルト値：{fallback}）。",
+          "edit": "変更",
+          "spentNoLimit": "{spent}、無制限"
         }
       },
       "members": {
@@ -5784,7 +5900,8 @@
       "trigger": "ヘルプ",
       "manual": "ユーザーマニュアル",
       "contact": "サポートに連絡",
-      "changelog": "更新履歴"
+      "changelog": "更新履歴",
+      "feishuGroup": "Feishu グループ"
     }
   },
   "projectJoin": {
@@ -5808,6 +5925,7 @@
   "activity": {
     "description": "アップロード、生成、スペースとメンバーの変更",
     "loading": "読み込み中…",
+    "loadFailed": "プロジェクトアクティビティを読み込めませんでした。",
     "type": {
       "assetUploaded": "{actor} が素材をアップロードしました",
       "assetUploadedImage": "{actor} が画像をアップロードしました",
@@ -5960,6 +6078,7 @@
       "reversed": "このお支払いは使われませんでした。元の支払い方法に返金されます。"
     },
     "payNow": "支払う",
+    "changeDone": "メンバーシップの変更が完了しました。",
     "actionFailed": "実行できませんでした。もう一度お試しください。",
     "period": {
       "month": "月払い",
@@ -6002,7 +6121,8 @@
       "endedOn": "{tier}は {date} に期限が切れました",
       "prorateMonth": "月払い価格で残り {days} 日分を日割り",
       "prorateYear": "年払い価格で残り {days} 日分を日割り",
-      "noAutoCharge": "メンバーシップは買い切りで、期限後に自動で請求されることはありません。"
+      "noAutoCharge": "メンバーシップは買い切りで、期限後に自動で請求されることはありません。",
+      "refundRule": "開始したメンバーシップ期間は返金されません。"
     },
     "taxIncludedNote": "価格は税込みです。",
     "prepaidDialog": {
@@ -6011,17 +6131,50 @@
       "buyTitle": "{tier}を購入",
       "month": "1 か月",
       "year": "1 年",
-      "renewLine": "現在の期限日から延長され、新しい期限日は {date} です。",
-      "buyLine": "すぐに開始し、期限日は {date} です。",
+      "taxIncluded": "{amount}（税込み）",
+      "difference": "差額",
+      "endsOn": "期限日",
+      "unchanged": "{date}（変更なし）",
+      "renewNote": "現在の期限日から延長されます。",
       "noAutoCharge": "期限後に自動で請求されることはありません。",
-      "upgradeLine": "すぐに開始し、期限日は {date} のままです。",
-      "upgradeAmountMonth": "残りの期間の差額 {amount} を月払い価格で日割りしてお支払いいただきます。",
-      "upgradeAmountYear": "残りの期間の差額 {amount} を年払い価格で日割りしてお支払いいただきます。",
-      "upgradeUnquotedMonth": "残りの期間の差額を月払い価格で日割りしてお支払いいただきます。",
-      "upgradeUnquotedYear": "残りの期間の差額を年払い価格で日割りしてお支払いいただきます。",
+      "upgradeNoteMonth": "残りの期間の差額を月払い価格で日割り計算しています。",
+      "upgradeNoteYear": "残りの期間の差額を年払い価格で日割り計算しています。",
       "consent": "メンバーシップをすぐに開始することを希望します。**開始したメンバーシップ期間は返金されません**。",
       "pay": "{amount} を支払う",
       "payUnquoted": "支払う"
+    },
+    "refundRule": "いつでも解約でき、解約後は再度請求されません。すでに開始した請求期間は返金されません。",
+    "confirm": {
+      "switchToYearly": "年払いに変更",
+      "membership": "メンバーシップ",
+      "change": "{from} → {to}",
+      "price": "価格",
+      "firstPrice": {
+        "month": "最初の月の価格",
+        "year": "最初の年の価格"
+      },
+      "discounted": "{amount}（{percent}% 割引）",
+      "then": {
+        "month": "以降の毎月",
+        "year": "以降の毎年"
+      },
+      "dueToday": "本日の請求額",
+      "tax": "うち税額",
+      "difference": "差額と税額",
+      "balanceUsed": "アカウント残高の充当",
+      "carriedOver": "前回請求されなかった金額",
+      "nextBill": "次回の請求に加算",
+      "nextCharge": "次回請求",
+      "tierNote": "本日は現在の期間の残り分の差額だけを、保存済みの支払い方法に請求します。",
+      "periodNote": "今月の未使用分はすでに差し引かれています。金額は保存済みの支払い方法に請求します。",
+      "resumesNote": "メンバーシップの終了が予約されています。お支払いが完了すると、自動更新が再開されます。",
+      "resumesUnchargedNote": "メンバーシップの終了が予約されています。確認すると、自動更新が再開されます。",
+      "belowMinimumNote": "お支払い額が請求できる最低額を下回るため、本日は請求しません。{amount} を次回の請求に加算します。",
+      "pay": "確認して {amount} を支払う",
+      "confirmUpgrade": "確認してアップグレード",
+      "confirmYearly": "確認して年払いに変更",
+      "quoteFailed": "本日の請求額を計算できませんでした。もう一度お試しください。",
+      "retry": "再試行"
     }
   },
   "promoter": {
@@ -6684,5 +6837,32 @@
     "slug": "スラッグ",
     "member": "メンバー",
     "creator": "作成者"
+  },
+  "usage": {
+    "range30d": "過去 30 日間",
+    "range90d": "過去 90 日間",
+    "rangeAll": "全期間",
+    "nothingInRange": "この期間に消費したクレジットはありません。",
+    "colMember": "メンバー",
+    "colProject": "プロジェクト",
+    "colCredits": "クレジット",
+    "colStorage": "ストレージ",
+    "storageTitle": "ストレージ",
+    "former": "退出済み",
+    "loadFailed": "使用量を読み込めませんでした。",
+    "projectTitle": "使用量 · {name}",
+    "projectStorage": "ストレージ使用量",
+    "creditsTitle": "クレジット消費",
+    "creditsInRange": "クレジット消費 · {period}",
+    "byProject": "プロジェクト別",
+    "byMember": "メンバー別",
+    "byProjectNote": "クレジット：{period}、ストレージ：現在",
+    "studioStorage": "このスタジオの使用量",
+    "accountStorage": "アカウント全体",
+    "thisStudio": "このスタジオ",
+    "otherStudios": "管理しているほかのスタジオ",
+    "empty": "このスタジオの使用量はまだありません。",
+    "noProject": "プロジェクトに属さないもの（スタジオのアバターなど）",
+    "sharedFilesNote": "同じファイルを複数のプロジェクトで使うと、それぞれに数えられますが、スタジオに保存されるのは 1 つです。そのため、プロジェクトの合計はスタジオの使用量より多くなることがあります。"
   }
 }

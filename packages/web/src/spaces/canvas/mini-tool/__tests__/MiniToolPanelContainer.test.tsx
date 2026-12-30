@@ -455,6 +455,93 @@ describe('an audio source past the model\'s ceilings', () => {
   });
 });
 
+// inner#2496: FLUX.3 enlarges five times while adding detail, three while faithful to the source.
+describe('an enlargement whose most depends on the way picked', () => {
+  const UPSCALE = {
+    name: 'flux-3-video-upscale',
+    display_name: 'FLUX.3 Video Upscale',
+    modality: 'video',
+    mode: ['upscale'],
+    description: '',
+    guide: '',
+    tier: 'internal',
+    generation_time: 30,
+    takes_prompt: true,
+    params: {
+      video: { description: '', default: null, accepts: 'video', fill: 'tool', max_frame: [2560, 1440] },
+      creativity: { description: '', default: 1, values: [0, 1], fill: 'tool' },
+      upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.1, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
+    },
+    availability: { upstreams: [] },
+  } as unknown as ModelEntry;
+
+  it.each([[1, 640, 360, '5', '4'], [0, 640, 360, '3', '3'], [1, 1280, 720, '3.8', '3.8'], [1, 1920, 1080, '2.5', '2.5'], [1, 2560, 1440, '1.9', '1.9']])('with creativity %d on a %d by %d clip slides to %s and shows a pick of 4 as %s', (creativity, width, height, max, shown) => {
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative', creativity, upscale_factor: 4 } });
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width, height } },
+    ] as unknown as CanvasNodeView[], vi.fn(() => Promise.resolve())));
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAttribute('aria-valuemax', max);
+    expect(slider).toHaveAttribute('aria-valuenow', shown);
+  });
+
+  it('says how large a frame the tool takes when a larger clip is run', () => {
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative' } });
+    const onRun = vi.fn(() => Promise.resolve());
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 3840, height: 2160 } },
+    ] as unknown as CanvasNodeView[], onRun));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(onRun).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/2,?560 × 1,?440/));
+  });
+});
+
+// inner#2496: another way of the same tool may take the clip, so the sentence names the way picked.
+describe('a video past a limit of the model the run is pinned to', () => {
+  const VIDEO = { description: '', default: null, accepts: 'video', fill: 'tool', max_total_duration: 60, max_bytes: 52_428_800, max_frame: [2560, 1440], containers: ['mp4'] };
+  const OVER = {
+    length: { duration: 61 },
+    bytes: { sizeBytes: 52_428_801 },
+    container: { mimeType: 'video/quicktime' },
+    frame: { width: 3840, height: 2160 },
+  };
+
+  /**
+   * What pressing run on a tool says over a clip past one limit.
+   * @param toolId - The tool.
+   * @param model - The model its run is pinned to.
+   * @param params - The tool's params.
+   * @param over - The clip's facts past the limit.
+   * @returns The sentence shown.
+   */
+  function said(toolId: string, model: string, params: Record<string, unknown>, over: Record<string, unknown>): unknown {
+    const entry = { name: model, display_name: model, modality: 'video', mode: ['upscale'], description: '', guide: '', tier: 'internal', generation_time: 30, takes_prompt: false, params: { video: VIDEO }, availability: { upstreams: [] } };
+    client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [entry] } as unknown as ModelCatalog);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', toolId, { sourceContent: 'a.mp4', params });
+    const onRun = vi.fn(() => Promise.resolve());
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 1280, height: 720, mimeType: 'video/mp4', ...over } },
+    ] as unknown as CanvasNodeView[], onRun));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(onRun).not.toHaveBeenCalled();
+    return vi.mocked(toast.warning).mock.calls[0]?.[0];
+  }
+
+  it.each(Object.entries(OVER))('names the way picked where a tool has several (%s)', (_limit, over) => {
+    expect(said('video.upscale', 'flux-3-video-upscale', { method: 'creative' }, over)).toMatch(/^This way takes /);
+  });
+
+  it.each(Object.entries(OVER))('names the tool where it has one (%s)', (_limit, over) => {
+    expect(said('video.interpolate', 'rife-interpolation', {}, over)).toMatch(/^This tool takes /);
+  });
+});
+
 // #1521: why no upstream here takes the run as set up is said on the press, and nothing runs.
 describe('a mini-tool run no upstream here takes', () => {
   /** The vocal remover served here, its vendor refusing audio over half a minute. */

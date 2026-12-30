@@ -33,7 +33,7 @@ interface GeneratePanelProps {
   models: ModelEntry[];
   /** Current model id. */
   model: string;
-  /** Active generation sub-mode (drives the t2i / i2i toggle). */
+  /** Active generation sub-mode (drives the mode picker). */
   mode: ImageGenMode;
   /**
    * The modes this deployment can serve, in display order (#1951) — a mode
@@ -85,7 +85,7 @@ interface GeneratePanelProps {
   onPickTemplate: (template: GenerationTemplate, style?: string) => void;
   /** Pick a model. */
   onSelectModel: (modelId: string) => void;
-  /** Switch the generation sub-mode (t2i / i2i). */
+  /** Switch the generation sub-mode. */
   onToggleMode: (mode: ImageGenMode) => void;
   /** Change ratio / resolution. */
   onChangeParams: (partial: object) => void;

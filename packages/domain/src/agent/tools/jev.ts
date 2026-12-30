@@ -233,7 +233,8 @@ export async function askJev(request: JevRequest): Promise<JevAnswers> {
   let answer: JudgeAnswer;
   try {
     // The budget bounds the whole call, deliveries and the body together;
-    // provider sends it once, with no replay.
+    // provider sends it again only when no connection was made or the endpoint
+    // answered 408 or 429.
     answer = await provider().llm.judge({
       state,
       questions,
@@ -242,7 +243,7 @@ export async function askJev(request: JevRequest): Promise<JevAnswers> {
     }, undefined, request.keys);
   } catch (err: unknown) {
     const lost = lostAnswerOf(err);
-    if (lost?.served !== undefined) onBilled({ cost: lost.costs[0]!, ...lost.served });
+    if (lost !== undefined) onBilled({ cost: lost.costs[0]!, ...lost.served });
     if (isStop(err, abortSignal)) throw stoppedByUser();
     const keyFailure = accountKeyFailed(err, request.keyHolder);
     if (keyFailure !== undefined) throw keyFailure;
