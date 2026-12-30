@@ -89,7 +89,7 @@ function LocalBadge({ away }: { away: boolean }): React.JSX.Element {
       data-away={away ? 'true' : undefined}
       className={cn(
         'pointer-events-none absolute -bottom-0.5 inset-s-0 flex size-4 items-center justify-center rounded-full border border-border bg-background',
-        away && 'text-foreground-disabled',
+        away && 'text-muted-foreground',
       )}
     >
       <Laptop aria-hidden className='size-2.5' />

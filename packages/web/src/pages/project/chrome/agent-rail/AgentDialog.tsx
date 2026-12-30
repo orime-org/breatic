@@ -19,6 +19,7 @@ import {
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
+import { ScrollArea } from '@web/components/ui/scroll-area';
 import type { AgentPatch, ConversationOnTheWire } from '@web/data/api/chat';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
@@ -191,63 +192,65 @@ export function AgentDialog({ projectId, projectName, editing, color, onClose }:
           <DialogDescription>{t('chat.agent.dialog.description')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} noValidate>
-          <DialogBody className='flex flex-col gap-4'>
-            <div className='flex items-center gap-3'>
-              <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button type='button' variant={null} size={null} data-testid='dialog-avatar' className='group/avatar relative rounded-full'>
-                    <AgentAvatar avatar={preview} name={name} color={editing?.avatarColor ?? color} size='xl' uploading={editing?.uploadingAvatar} />
-                    {/* Black over a picture reads the same in both themes, as the
-                        upload spinner's dimming does. */}
-                    <span
-                      data-testid='dialog-avatar-hover'
-                      aria-hidden
-                      className='absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-xs text-white opacity-0 transition-opacity group-hover/avatar:opacity-100'
-                    >
-                      {t('chat.agent.avatar.change')}
-                    </span>
-                    {/* Always shown, so the avatar reads as something to change. */}
-                    <span
-                      data-testid='dialog-avatar-edit'
-                      aria-hidden
-                      className='absolute -bottom-0.5 -inset-e-0.5 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground transition-colors group-hover/avatar:text-foreground'
-                    >
-                      <Pencil className='size-3.5' />
-                    </span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent side='bottom' align='start'>
-                  <AvatarPicker
-                    current={shownEmoji}
-                    onEmoji={(emoji) => pick({ kind: 'emoji', emoji })}
-                    onRandom={() => pick({ kind: 'emoji', emoji: randomEmoji(shownEmoji) }, false)}
-                    onReset={() => pick({ kind: 'default' })}
-                    onUpload={() => {
-                      setPickerOpen(false);
-                      filePicker.current?.open();
-                    }}
+          <ScrollArea viewportClassName='max-h-[calc(100dvh-200px)]'>
+            <DialogBody className='flex flex-col gap-4'>
+              <div className='flex items-center gap-3'>
+                <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button type='button' variant={null} size={null} data-testid='dialog-avatar' className='group/avatar relative rounded-full'>
+                      <AgentAvatar avatar={preview} name={name} color={editing?.avatarColor ?? color} size='xl' uploading={editing?.uploadingAvatar} />
+                      {/* Black over a picture reads the same in both themes, as the
+                          upload spinner's dimming does. */}
+                      <span
+                        data-testid='dialog-avatar-hover'
+                        aria-hidden
+                        className='absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-xs text-white opacity-0 transition-opacity group-hover/avatar:opacity-100'
+                      >
+                        {t('chat.agent.avatar.change')}
+                      </span>
+                      {/* Always shown, so the avatar reads as something to change. */}
+                      <span
+                        data-testid='dialog-avatar-edit'
+                        aria-hidden
+                        className='absolute -bottom-0.5 -inset-e-0.5 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground transition-colors group-hover/avatar:text-foreground'
+                      >
+                        <Pencil className='size-3.5' />
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent side='bottom' align='start'>
+                    <AvatarPicker
+                      current={shownEmoji}
+                      onEmoji={(emoji) => pick({ kind: 'emoji', emoji })}
+                      onRandom={() => pick({ kind: 'emoji', emoji: randomEmoji(shownEmoji) }, false)}
+                      onReset={() => pick({ kind: 'default' })}
+                      onUpload={() => {
+                        setPickerOpen(false);
+                        filePicker.current?.open();
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                  <Label htmlFor='agent-dialog-name'>{t('chat.agent.dialog.name')}</Label>
+                  <Input
+                    id='agent-dialog-name'
+                    data-testid='dialog-name'
+                    autoComplete='off'
+                    value={name}
+                    maxLength={CONVERSATION_TITLE_MAX_CHARS}
+                    placeholder={t('chat.agent.dialog.namePlaceholder')}
+                    onChange={(event) => setName(event.target.value)}
                   />
-                </PopoverContent>
-              </Popover>
-              <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                <Label htmlFor='agent-dialog-name'>{t('chat.agent.dialog.name')}</Label>
-                <Input
-                  id='agent-dialog-name'
-                  data-testid='dialog-name'
-                  autoComplete='off'
-                  value={name}
-                  maxLength={CONVERSATION_TITLE_MAX_CHARS}
-                  placeholder={t('chat.agent.dialog.namePlaceholder')}
-                  onChange={(event) => setName(event.target.value)}
-                />
+                </div>
               </div>
-            </div>
-            {editing ? null : <AgentHomePicker local={local} project={project} onChange={setPicked} onSettings={() => setSettingsOpen(true)} />}
-            <div className='flex flex-col gap-1.5'>
-              <Label>{t('chat.agent.dialog.role')}</Label>
-              <AgentRoleEditor draft={role} />
-            </div>
-          </DialogBody>
+              {editing ? null : <AgentHomePicker local={local} project={project} onChange={setPicked} onSettings={() => setSettingsOpen(true)} />}
+              <div className='flex flex-col gap-1.5'>
+                <Label>{t('chat.agent.dialog.role')}</Label>
+                <AgentRoleEditor draft={role} />
+              </div>
+            </DialogBody>
+          </ScrollArea>
           <DialogFooter>
             <Button type='button' variant='outline' onClick={onClose}>
               {t('common.cancel')}

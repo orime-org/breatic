@@ -10,6 +10,7 @@ import {
 } from '@web/stores/conversation-runtime';
 import { chatAttachments, useTray } from '@web/stores/chat-attachments';
 import { useConsolidating } from '@web/stores/consolidating';
+import { noteTurnAsking } from '@web/stores/running-turns';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 
 import { browseSent, type BrowseDirection } from '@web/pages/project/chat/browse-sent';
@@ -169,6 +170,12 @@ export function ChatPanel({
   const home = useLocalHome(projectId, projectName, currentId);
   const attachFiles = useAttachFiles(projectId, home?.here === true ? home.project : undefined);
   const asks = messages.findLast((m) => m.role === 'assistant')?.localAsks;
+  const asking = asks !== undefined;
+  React.useEffect(() => {
+    if (currentId === undefined || !asking) return undefined;
+    noteTurnAsking(currentId, true);
+    return () => noteTurnAsking(currentId, false);
+  }, [currentId, asking]);
 
   /**
    * Send what is in the box.
@@ -255,9 +262,14 @@ export function ChatPanel({
         </ProposalSurroundingsContext.Provider>
       </QuestionnaireAnswerContext.Provider>
       {home === null ? null : <LocalElsewhere home={home} />}
-      {currentId === undefined ? null : asks?.map((ask) => <LocalAskCard key={ask.id} ask={ask} conversationId={currentId} />)}
+      {currentId === undefined ? null : (
+        <LocalHomeContext.Provider value={home}>
+          {asks?.map((ask) => <LocalAskCard key={ask.id} ask={ask} conversationId={currentId} />)}
+        </LocalHomeContext.Provider>
+      )}
       <PendingTray
-        away={home?.online === false}
+        {...(home?.online === false ? { away: home.computerName } : {})}
+        below={asks !== undefined || home?.elsewhereFrom !== undefined}
         items={waiting.pending}
         awaiting={awaitsCard}
         blocked={waiting.blocked}

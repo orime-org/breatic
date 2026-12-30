@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { CircleAlert, Eye, Image, Pencil, Terminal } from 'lucide-react';
+import { Ban, CircleAlert, Eye, Image, Pencil, Terminal, TriangleAlert } from 'lucide-react';
 import { formatCredits, getLocale } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
@@ -18,7 +18,10 @@ import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 
-const MARKS = { read: Eye, run: Terminal, edit: Pencil, canvas: Image, no: CircleAlert } as const;
+const MARKS = { read: Eye, run: Terminal, edit: Pencil, canvas: Image, no: CircleAlert, refused: Ban } as const;
+
+/** The way to what a step changed: a word in the line, with a press area of 24px around it. */
+const SHOW_CLASS = 'relative shrink-0 text-xs font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-1 after:content-[""]';
 
 /**
  * One thing a local Agent did, where it did it in the reply (inner#2487).
@@ -45,8 +48,8 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
     if (space.type === 'canvas' && node !== undefined) useCanvasRevealStore.getState().reveal(space.id, node);
   };
   return (
-    <div data-testid='local-step' className='mt-[0.85em] flex items-start gap-2 text-xs text-muted-foreground'>
-      <Icon className='mt-0.5 size-3.5 shrink-0' aria-hidden='true' />
+    <div data-testid='local-step' className='mt-[0.85em] flex items-start gap-1.5 text-xs text-muted-foreground'>
+      <Icon className='mt-px size-3.5 shrink-0' aria-hidden='true' />
       {/* What it cost and the way there move to a line of their own when the words need the width. */}
       <div className='flex min-w-0 flex-wrap items-start gap-x-2 gap-y-0.5'>
         <span dir='auto' className='line-clamp-3 min-w-0 break-words'>
@@ -54,7 +57,7 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
         </span>
         {total === null ? null : <CreditLine text={total} testId='local-step-cost' className='shrink-0' />}
         {space === undefined ? null : (
-          <Button type='button' variant='link' size={null} className='shrink-0 text-xs font-medium text-foreground underline underline-offset-2' onClick={show}>
+          <Button type='button' variant='link' size={null} className={SHOW_CLASS} onClick={show}>
             {t('chat.local.show')}
           </Button>
         )}
@@ -88,12 +91,13 @@ export function LocalEnding({ ending: { reason, said, program } }: { ending: Non
   const remedy = REMEDIES[reason];
   return (
     <div data-testid='local-ending' data-reason={reason} className='mt-[0.85em] flex flex-col items-start gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5 text-xs'>
-      <span className='min-w-0 break-words'>
-        {withNames(t, `chat.local.ending.${reason}`, { name: program ?? t('chat.local.itsProgram') })}
+      <span className='flex items-start gap-1.5'>
+        <TriangleAlert className='mt-px size-3.5 shrink-0 text-status-warning-foreground' aria-hidden='true' />
+        <span className='min-w-0 break-words'>{withNames(t, `chat.local.ending.${reason}`, { name: program ?? t('chat.local.itsProgram') })}</span>
       </span>
       {said === undefined ? null : <span dir='auto' className='line-clamp-3 min-w-0 break-words text-muted-foreground'>{said}</span>}
       {remedy === null || home?.here !== true ? null : (
-        <Button type='button' size='sm' onClick={() => (remedy === 'folder' ? void chooseProjectFolder(home.project) : setSettings(true))}>
+        <Button type='button' variant='outline' size='sm' onClick={() => (remedy === 'folder' ? void chooseProjectFolder(home.project) : setSettings(true))}>
           {t(`chat.local.remedy.${reason}`)}
         </Button>
       )}

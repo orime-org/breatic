@@ -45,7 +45,7 @@ export function AgentHomePicker({ local, project, onChange, onSettings }: AgentH
   const t = useTranslation();
   const program = useChosenProgram().data;
   return (
-    <div className='flex flex-col gap-1.5'>
+    <div className='flex flex-col gap-2'>
       <Label>{t('chat.agent.home.label')}</Label>
       <RadioGroup value={local ? 'local' : 'online'} onValueChange={(next) => onChange(next === 'local')} className='grid grid-cols-2 gap-2'>
         {HOMES.map(({ home, icon: Icon, titleKey, descKey }) => (

@@ -196,7 +196,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                 rendering, and what the reply is made of never enters into it
                 (user 2026-08-25). The space between the two is in the
                 stylesheet, beside the mark's own figures. */}
-              {running && runningCall === undefined ? (
+              {running && runningCall === undefined && message.localAsks === undefined ? (
                 <WaitingDot consolidating={consolidating} />
               ) : null}
             </div>

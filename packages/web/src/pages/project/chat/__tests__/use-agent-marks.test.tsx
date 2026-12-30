@@ -43,7 +43,7 @@ vi.mock('@web/data/api/chat', () => ({
 
 import type { ChatAgentStatusAnswer } from '@breatic/shared';
 import { useAgentMarks, type AgentMark } from '@web/pages/project/chat/use-agent-marks';
-import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
+import { clearRunningTurns, noteReadAdvanced, noteTurnAsking, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
 
 /**
  * A server answer naming these conversations as running.
@@ -360,6 +360,21 @@ describe('turns of this page', () => {
     await flush();
 
     expect(marked().has('c-9')).toBe(true);
+  });
+
+  it('marks a turn of this page that asks the user something as waiting, until it is answered', async () => {
+    running.mockResolvedValue(ran([]));
+    const { marked } = mount(true, 'c-9');
+    await flush();
+    act(() => noteTurnRunning('c-9'));
+    act(() => noteTurnAsking('c-9', true));
+    expect(marked().get('c-9')).toBe('awaiting');
+    act(() => noteTurnAsking('c-9', false));
+    expect(marked().get('c-9')).toBe('running');
+    act(() => noteTurnAsking('c-9', true));
+    act(() => noteTurnSettled('c-9'));
+    await flush();
+    expect(marked().has('c-9')).toBe(false);
   });
 
   it('asks again the moment a turn of this page ends, after this open already has its answer', async () => {

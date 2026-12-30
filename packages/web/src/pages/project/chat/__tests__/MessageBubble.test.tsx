@@ -75,6 +75,15 @@ describe('MessageBubble', () => {
     expect(screen.queryByTestId('chat-waiting-dot')).not.toBeInTheDocument();
   });
 
+  it('drops the dot while a local Agent waits for the user', () => {
+    const asked = { id: 'k1', title: 'read ~/Desktop/a.png', options: ['once' as const, 'deny' as const] };
+    const { rerender } = setup({ id: 'm1', role: 'assistant', content: 'x', streaming: true, localAsks: [asked] });
+    expect(screen.queryByTestId('chat-waiting-dot')).not.toBeInTheDocument();
+
+    rerender(<MessageBubble message={{ id: 'm1', role: 'assistant', content: 'x', streaming: true }} />);
+    expect(screen.getByTestId('chat-waiting-dot')).toBeInTheDocument();
+  });
+
   it('renders ThinkingFold when thinking is present', () => {
     setup({
       id: 'm1',

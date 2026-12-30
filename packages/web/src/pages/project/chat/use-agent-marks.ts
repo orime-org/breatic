@@ -36,7 +36,8 @@ export function useAgentsAway(projectId: string): ReadonlySet<string> {
  * for the user, or holding a result the user has not seen. One mark each,
  * running first, then waiting, then the new result.
  *
- * Turns running on this page come from `stores/running-turns` at once. The
+ * Turns running on this page come from `stores/running-turns` at once, one
+ * that asks the user something as waiting. The
  * rest comes from the server, and only an answer fetched during this open of
  * the rail counts: React Query hands back the last open's cached answer
  * first, and that can name turns that ended long ago. A failed last fetch
@@ -129,6 +130,7 @@ export function useAgentMarks(
   );
 
   const local = useRunningTurns((s) => s.byConversation);
+  const asking = useRunningTurns((s) => s.asking);
   const { data, dataUpdatedAt, isError } = query;
   const fresh = open && !isError && data !== undefined && openedAt > 0 && dataUpdatedAt >= openedAt;
   const shown = fresh ? data : undefined;
@@ -141,9 +143,9 @@ export function useAgentMarks(
       if (id !== shownId && (lookedAt[id] ?? 0) < dataUpdatedAt) marks.set(id, 'unread');
     }
     for (const id of shown?.awaiting_ids ?? []) marks.set(id, 'awaiting');
-    for (const id of [...(shown?.running_ids ?? []), ...Object.keys(local)]) marks.set(id, 'running');
+    for (const id of [...(shown?.running_ids ?? []), ...Object.keys(local)]) marks.set(id, asking[id] ? 'awaiting' : 'running');
     return JSON.stringify([...marks].sort(([a], [b]) => a.localeCompare(b)));
-  }, [local, shown, shownId, lookedAt, dataUpdatedAt]);
+  }, [local, asking, shown, shownId, lookedAt, dataUpdatedAt]);
   return React.useMemo(
     (): ReadonlyMap<string, AgentMark> => new Map(JSON.parse(spelled) as [string, AgentMark][]),
     [spelled],

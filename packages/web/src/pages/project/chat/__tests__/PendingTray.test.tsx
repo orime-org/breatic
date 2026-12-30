@@ -56,8 +56,8 @@ describe('the waiting area', () => {
   });
 
   it('says a local Agent waits for its client, unless a card waits first (inner#2487)', () => {
-    setup({ away: true });
-    expect(screen.getByTestId('chat-waiting-note')).toHaveTextContent(t('chat.local.waitingAway'));
+    setup({ away: 'Studio Mac' });
+    expect(screen.getByTestId('chat-waiting-note')).toHaveTextContent('Waiting for the desktop app on “Studio Mac” to come online.');
   });
 
   it('takes a message back into the box, or deletes it (WB-20, WB-21)', () => {

@@ -433,7 +433,7 @@ describe('a local Agent (inner#2487)', () => {
     await waitFor(() => expect(within(item('c-2')!).getByTestId('local-badge')).toHaveAttribute('data-away', 'true'));
     expect(within(item('c-1')!).getByTestId('local-badge')).not.toHaveAttribute('data-away');
     expect(within(item('c-3')!).queryByTestId('local-badge')).toBeNull();
-    expect(await hover('c-2')).toHaveTextContent('Local, not connected');
+    expect(await hover('c-2')).toHaveTextContent('Local, offline');
   });
 
   it('has what it is doing in the same corner as any other Agent, and its badge in the corner across', async () => {

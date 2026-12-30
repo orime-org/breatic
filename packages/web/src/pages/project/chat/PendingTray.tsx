@@ -16,14 +16,18 @@ import type { ChatPendingItem } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
+import { cn } from '@web/lib/utils';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
 
 interface PendingTrayProps {
   items: readonly ChatPendingItem[];
   /** A card waits for the user's answer, and these go after it. */
   awaiting: boolean;
-  /** They are for a local Agent whose client is not connected (inner#2487). */
-  away?: boolean;
+  /** The computer of a local Agent whose client there is not connected (inner#2487). */
+  away?: string;
+  /** A card stands right above: they keep a gap. */
+  below?: boolean;
   /** The balance cannot pay for the run these would open. */
   blocked: boolean;
   /** Beside `blocked`: whose own key runs the model, so the balance pays for the Agent's paid tools; null on our keys. */
@@ -80,7 +84,8 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
  * @param root0 - Props.
  * @param root0.items - The messages waiting.
  * @param root0.awaiting - A card waits for an answer first.
- * @param root0.away - A local Agent's client is not connected.
+ * @param root0.away - The computer whose client a local Agent waits for.
+ * @param root0.below - A card stands right above.
  * @param root0.blocked - The balance cannot pay.
  * @param root0.ownKey - Whose own key runs the model, so the balance pays for the paid tools; null on our keys.
  * @param root0.capNote - A spend limit stopped the run: what says so.
@@ -88,13 +93,13 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
  * @param root0.onTakeBack - Take one back or delete it.
  * @returns The area, or nothing while nothing waits.
  */
-function PendingTrayInner({ items, awaiting, away = false, blocked, ownKey = null, capNote, busy, onTakeBack }: PendingTrayProps): React.JSX.Element | null {
+function PendingTrayInner({ items, awaiting, away, below = false, blocked, ownKey = null, capNote, busy, onTakeBack }: PendingTrayProps): React.JSX.Element | null {
   const t = useTranslation();
   if (items.length === 0) return null;
   const short = ownKey === null ? t('chat.waiting.blocked') : t('server.credit.agent_tools_need_credits', { refusal: t('chat.waiting.blocked'), whose: ownKey });
-  const note = capNote ?? (blocked ? short : awaiting ? t('chat.waiting.awaitingCard') : away ? t('chat.local.waitingAway') : null);
+  const note = capNote ?? (blocked ? short : awaiting ? t('chat.waiting.awaitingCard') : away === undefined ? null : withNames(t, 'chat.local.waitingAway', { name: away }));
   return (
-    <div data-testid='chat-waiting-tray' className='mx-[var(--space-5)] -mb-[var(--space-3)] rounded-chrome border border-border bg-card'>
+    <div data-testid='chat-waiting-tray' className={cn('mx-[var(--space-5)] -mb-[var(--space-3)] rounded-chrome border border-border bg-card', below && 'mt-2')}>
       <div className='px-2.5 pb-1 pt-2 text-xs'>
         <div data-testid='chat-waiting-title' className='flex items-center gap-1.5 text-muted-foreground'>
           <Clock className='h-3.5 w-3.5 shrink-0' aria-hidden='true' />

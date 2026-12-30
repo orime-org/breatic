@@ -5,7 +5,7 @@ import * as React from 'react';
 import { ChevronDown, Folder, FolderInput, FolderOpen, Laptop } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
 import { getLocalAgents, useProjectFolder } from '@web/features/local-agents/local-agents-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -18,7 +18,7 @@ import { conversationRuntime } from '@web/stores/conversation-runtime';
 
 /**
  * The line over a local Agent's messages (inner#2487, design 5): the computer
- * it runs on, the program that runs it, and the Project's folder there.
+ * it runs on and the Project's folder there. The program is by the send button.
  * @param root0 - The component props.
  * @param root0.home - Where it runs.
  * @returns The line.
@@ -28,9 +28,8 @@ export function LocalHomeBar({ home }: { home: LocalHome }): React.JSX.Element {
   return (
     <div data-testid='local-home' className='flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs'>
       <Laptop className='size-3.5 shrink-0' aria-hidden='true' />
-      <span className='max-w-[30%] shrink-0 truncate' dir='auto'>{home.computerName}</span>
+      <span className='max-w-[40%] shrink-0 truncate' dir='auto'>{home.here ? t('chat.local.thisComputer') : home.computerName}</span>
       {home.online === false ? <span className='shrink-0 text-muted-foreground'>{t('chat.local.away')}</span> : null}
-      {home.program ? <span className='max-w-[35%] shrink-0 truncate text-muted-foreground' dir='auto'>{home.program.name}</span> : null}
       {home.here ? <FolderMenu home={home} /> : null}
     </div>
   );
@@ -85,10 +84,15 @@ function FolderMenu({ home: { project } }: { home: LocalHome }): React.JSX.Eleme
         <Button type='button' variant='chrome-ghost' size={null} data-testid='local-folder' className='ms-auto flex h-6 min-w-0 shrink items-center gap-1 rounded-chrome px-1.5 text-xs'>
           <Folder className='size-3.5 shrink-0' />
           <span className='truncate' dir='auto'>{name ?? t('chat.local.folder')}</span>
-          <ChevronDown className='size-3 shrink-0 opacity-60' />
+          <ChevronDown className='size-3 shrink-0' />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
+      <DropdownMenuContent align='end' className='max-w-80'>
+        {folder === undefined ? null : (
+          <DropdownMenuLabel className='font-normal'>
+            <bdi dir='ltr' className='[overflow-wrap:anywhere]'>{folder.shown}</bdi>
+          </DropdownMenuLabel>
+        )}
         <DropdownMenuItem onSelect={() => void open()}>
           <FolderOpen />
           {t('chat.local.openFolder')}
@@ -124,7 +128,7 @@ export function LocalElsewhere({ home }: { home: LocalHome }): React.JSX.Element
     setMoving(false);
   };
   return (
-    <div data-testid='local-elsewhere' className='mx-[var(--space-5)] mt-2 flex items-center justify-between gap-2 rounded-overlay border border-border bg-popover px-3 py-2 text-xs'>
+    <div data-testid='local-elsewhere' className='mx-[var(--space-5)] mt-2 flex flex-wrap items-center justify-between gap-2 rounded-overlay border border-border bg-popover px-3 py-2 text-xs'>
       <span className='min-w-0'>{withNames(t, 'chat.local.elsewhere', { name: computerName })}</span>
       <Button type='button' variant='outline' size='sm' loading={moving} onClick={() => void move()}>
         {t('chat.local.moveHere')}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { Loader2 } from 'lucide-react';
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { withNames } from '@web/lib/slotted-text';
@@ -87,13 +88,22 @@ export const ToolRunLine = React.memo(function ToolRunLine({
   local,
 }: ToolRunLineProps): React.JSX.Element {
   const t = useTranslation();
+  if (local === true) {
+    // In the column its finished steps have their marks in (`LocalStepLine`).
+    return (
+      <div data-testid='tool-run-line' className='mt-[0.85em] flex items-start gap-1.5 text-xs text-muted-foreground'>
+        <Loader2 aria-label={t('chat.message.waiting')} role='status' className='mt-px size-3.5 shrink-0 animate-spin' />
+        <span dir='auto' className='line-clamp-2 min-w-0 break-words'>{sentenceFor(call, t, true)}</span>
+      </div>
+    );
+  }
   return (
     <div
       data-testid='tool-run-line'
       className='mt-[0.85em] flex items-center gap-2 text-xs text-muted-foreground'
     >
-      <span dir='auto' className='line-clamp-2 min-w-0 break-words'>{sentenceFor(call, t, local === true)}</span>
-      <span aria-label={t('chat.message.waiting')} className='chat-waiting-dot' role='status' />
+      <span dir='auto' className='line-clamp-2 min-w-0 break-words'>{sentenceFor(call, t, false)}</span>
+      <span aria-label={t('chat.message.waiting')} className='chat-waiting-dot shrink-0' role='status' />
     </div>
   );
 });

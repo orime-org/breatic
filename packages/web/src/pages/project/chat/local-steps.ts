@@ -128,5 +128,5 @@ export function localStepLine(name: string, { input, output, failed }: { input: 
  * @returns The line.
  */
 export function answeredLine(title: string, option: LocalAskOption): ChatLocalStep {
-  return { mark: option === 'deny' ? 'no' : 'read', key: `chat.local.answered.${option}`, params: { detail: title } };
+  return { mark: option === 'deny' ? 'refused' : 'read', key: `chat.local.answered.${option}`, params: { detail: title } };
 }

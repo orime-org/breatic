@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { localAgentApi } from '@web/data/api/local-agent';
@@ -57,10 +58,13 @@ afterEach(() => {
 });
 
 describe('the line over the messages', () => {
-  it('names the computer and the program, with the folder there', () => {
+  it('says it is this computer, with the whole address of the folder in its menu', async () => {
     draw(<LocalHomeBar home={HOME} />);
-    expect(screen.getByTestId('local-home')).toHaveTextContent(`${THIS_COMPUTER.name}Claude Code`);
-    expect(screen.getByTestId('local-folder')).toBeInTheDocument();
+    expect(screen.getByTestId('local-home')).toHaveTextContent(/^This computer/);
+    expect(screen.getByTestId('local-home')).not.toHaveTextContent('Claude Code');
+    await waitFor(() => expect(screen.getByTestId('local-folder')).toHaveTextContent('Film'));
+    await userEvent.click(screen.getByTestId('local-folder'));
+    expect(await screen.findByText('~/Breatic/Film')).toBeInTheDocument();
   });
 
   it('names a folder not made yet after what the Project is called now', async () => {
@@ -80,7 +84,7 @@ describe('the line over the messages', () => {
 
   it('says the computer is offline and offers no folder elsewhere', () => {
     draw(<LocalHomeBar home={{ ...HOME, here: false, online: false, program: undefined }} />);
-    expect(screen.getByTestId('local-home')).toHaveTextContent('Offline');
+    expect(screen.getByTestId('local-home')).toHaveTextContent(`${THIS_COMPUTER.name}Offline`);
     expect(screen.queryByTestId('local-folder')).toBeNull();
   });
 });
@@ -125,11 +129,17 @@ describe('what its program asks', () => {
     vi.mocked(runNamedIn).mockReturnValue('r1');
     const answer = vi.spyOn(localAgentApi, 'answer').mockResolvedValue({});
     draw(<LocalAskCard ask={ask} conversationId='c1' />);
+    expect(screen.getByTestId('local-ask')).toHaveTextContent('Claude Code needs your OK to do this');
     expect(screen.getByTestId('local-ask')).toHaveTextContent('~/Desktop/a.png');
     expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
     await waitFor(() => expect(answer).toHaveBeenCalledWith('r1', 'k1', 'once'));
     expect(screen.getByRole('button', { name: 'Don’t allow' })).toBeDisabled();
+  });
+
+  it('is still asked where the program is not known', () => {
+    draw(<LocalAskCard ask={ask} conversationId='c1' />, { ...HOME, here: false, program: undefined });
+    expect(screen.getByTestId('local-ask')).toHaveTextContent('The program that runs it needs your OK to do this');
   });
 
   it('can be answered again when the answer did not get through', async () => {
@@ -162,6 +172,13 @@ describe('a step it took', () => {
     expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: 'document', spaceId: 's2' } });
   });
 
+  it('tells what the user refused from what went wrong', () => {
+    draw(<><LocalStepLine step={{ mark: 'refused', key: 'chat.local.answered.deny', params: { detail: 'a' } }} /><LocalStepLine step={{ mark: 'no', key: 'chat.local.step.failed', params: { detail: 'a' } }} /></>);
+    const [refused, broke] = screen.getAllByTestId('local-step');
+    expect(refused!.querySelector('.lucide-ban')).not.toBeNull();
+    expect(broke!.querySelector('.lucide-circle-alert')).not.toBeNull();
+  });
+
   it('leads nowhere once the Space is deleted', () => {
     draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { generating: 'no' }, landed: { spaceId: 'gone' } }} />);
     expect(screen.getByTestId('local-step')).toHaveTextContent('Edited “a deleted Space”');
@@ -171,7 +188,8 @@ describe('a step it took', () => {
 
 describe('why it stopped', () => {
   it('offers the way out on its own computer', async () => {
-    draw(<LocalEnding ending={{ reason: 'local_folder_missing' }} />);
+    draw(<LocalEnding ending={{ reason: 'local_folder_missing', said: '/Users/mei/Breatic/Film' }} />);
+    expect(screen.getByTestId('local-ending')).toHaveTextContent('/Users/mei/Breatic/Film');
     fireEvent.click(screen.getByRole('button', { name: 'Choose the folder' }));
     await waitFor(() => expect(agents.bridge.chooseFolder).toHaveBeenCalledWith(HOME.project));
   });
