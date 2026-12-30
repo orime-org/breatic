@@ -139,7 +139,7 @@ function table(paths: Record<string, Access>): string {
  * @returns The arguments.
  */
 export function codexLimits(profile: string, project: string, runs: readonly string[] = [], given: readonly string[] = [], platform: NodeJS.Platform = process.platform): string[] {
-  // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can.
+  // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can, and can put other hooks and settings of git in place of the ones there.
   const windows = platform === "win32";
   return [
     `default_permissions="${profile}"`,
