@@ -85,6 +85,18 @@ function openPlaces(project: string, home: string, runs: readonly string[], give
 type Access = "write" | "read" | Record<string, "write" | "read">;
 
 /**
+ * What Codex's commands can do in the Project's folder, which goes by Codex's
+ * own name for it, whatever signs are in it.
+ * @param project - The Project's folder.
+ * @returns The access by path.
+ */
+function codexInProject(project: string): Record<string, Access> {
+  // Codex keeps .git closed by itself, and nothing could be committed. What is in these git runs of its own accord, also outside the limits.
+  const guarded = [".git/config", ".git/hooks"].filter((path) => existsSync(join(project, path)));
+  return { ":workspace_roots": { ".": "write", ".git": "write", ...Object.fromEntries(guarded.map((path) => [path, "read" as const])) } };
+}
+
+/**
  * Which paths Codex's commands can write or read; whatever is not named they
  * cannot touch. Codex starts itself again inside these limits, so it has to be
  * able to read itself.
@@ -99,15 +111,12 @@ export function codexPaths(project: string, home = homedir(), runs: readonly str
   const system = (SYSTEM_PLACES[platform] ?? []).filter((place) => existsSync(place)).map((place) => realpathSync(place));
   // ponytail: Codex takes these signs for a pattern, which it can only close, so programs in a folder with one in its name are not found.
   const open = [...system, ...openPlaces(project, home, runs, given)].filter((path) => !/[*?[\]]/.test(path));
-  // Codex keeps .git closed by itself, and nothing could be committed. What is in these git runs of its own accord, also outside the limits.
-  const guarded = [".git/config", ".git/hooks"].filter((path) => existsSync(join(project, path)));
   return {
     ":minimal": "read",
     ...Object.fromEntries(open.map((path) => [path, "read" as const])),
     ":tmpdir": "write",
     ":slash_tmp": "write",
-    // The Project's folder goes by Codex's own name for it, whatever signs are in it.
-    ":workspace_roots": { ".": "write", ".git": "write", ...Object.fromEntries(guarded.map((path) => [path, "read" as const])) },
+    ...codexInProject(project),
   };
 }
 
@@ -126,15 +135,17 @@ function table(paths: Record<string, Access>): string {
  * @param project - The Project's folder.
  * @param runs - The files Codex runs from.
  * @param given - What it is given for the run.
+ * @param platform - The system.
  * @returns The arguments.
  */
-export function codexLimits(profile: string, project: string, runs: readonly string[] = [], given: readonly string[] = []): string[] {
+export function codexLimits(profile: string, project: string, runs: readonly string[] = [], given: readonly string[] = [], platform: NodeJS.Platform = process.platform): string[] {
   // ponytail: on Windows Codex cannot hold every such rule, so its commands read there what the user can.
-  const paths = process.platform === "win32" ? null : codexPaths(project, homedir(), runs, given);
+  const windows = platform === "win32";
   return [
     `default_permissions="${profile}"`,
     `permissions.${profile}.network.enabled=true`,
-    paths ? `permissions.${profile}.filesystem=${table(paths)}` : `permissions.${profile}.extends=":workspace"`,
+    ...(windows ? [`permissions.${profile}.extends=":workspace"`] : []),
+    `permissions.${profile}.filesystem=${table(windows ? codexInProject(project) : codexPaths(project, homedir(), runs, given))}`,
   ].flatMap((setting) => ["-c", setting]);
 }
 

@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { LocalFailureReason, LocalToolKind } from "@breatic/shared";
 import { ending, failed, openingText, shownPath, toolEnd, whenItEnds, type Going, type Turn, type TurnListener } from "@desktop/main/local-agents/adapter.js";
-import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
+import { copyGitSettings, gitSettingsFor, gitWithOpenssl } from "@desktop/main/local-agents/git-settings.js";
 import { codexLimits, codexPaths } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, rpc, stopper } from "@desktop/main/local-agents/process.js";
 
@@ -99,7 +99,7 @@ export function runCodex(turn: Turn, on: TurnListener): Going {
   // Its limits name real paths.
   const cwd = realpathSync(turn.cwd);
   const own = mkdtempSync(join(turn.temp, "agent-"));
-  const git = gitSettingsFor(own);
+  const git = process.platform === "win32" ? { needs: [], env: gitWithOpenssl() } : gitSettingsFor(own);
   const runs = turn.launch.lies ?? [turn.launch.command];
   const args = [
     ...turn.launch.args,

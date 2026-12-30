@@ -256,3 +256,15 @@ export function gitSettingsFor(own: string, named?: string, home = homedir(), pl
   const { main, needs } = copyGitSettings(dir, home, named);
   return { needs: [dir, ...needs], env: { GIT_CONFIG_GLOBAL: main } };
 }
+
+/**
+ * What has git reach https sites from Codex on Windows. Its sandbox keeps
+ * commands from the system's own encryption, which Git may be set to use; Git
+ * for Windows brings OpenSSL as well.
+ * @param vars - The environment, which may hold settings of git too.
+ * @returns What to add to the environment.
+ */
+export function gitWithOpenssl(vars: NodeJS.ProcessEnv = env()): NodeJS.ProcessEnv {
+  const at = Number(vars["GIT_CONFIG_COUNT"]) || 0;
+  return { GIT_CONFIG_COUNT: String(at + 1), [`GIT_CONFIG_KEY_${at}`]: "http.sslBackend", [`GIT_CONFIG_VALUE_${at}`]: "openssl" };
+}

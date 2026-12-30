@@ -204,6 +204,15 @@ describe("Codex", () => {
     expect(args).toContain("permissions.partner.network.enabled=true");
     if (process.platform !== "win32") expect(args.at(-1)).toContain('":workspace_roots"={"."="write",".git"="write"}');
   });
+
+  it("can commit on Windows too, where it can read what the user can, and changes neither the hooks nor the settings of git", () => {
+    const project = homeWith();
+    const profile = (): string[] => codexLimits("partner", project, [], [], "win32").filter((arg) => arg.includes("extends") || arg.includes("filesystem"));
+    expect(profile()).toEqual(['permissions.partner.extends=":workspace"', 'permissions.partner.filesystem={":workspace_roots"={"."="write",".git"="write"}}']);
+    mkdirSync(join(project, ".git/hooks"), { recursive: true });
+    writeFileSync(join(project, ".git/config"), "");
+    expect(profile()[1]).toContain('".git/config"="read",".git/hooks"="read"');
+  });
 });
 
 describe("Claude Code", () => {

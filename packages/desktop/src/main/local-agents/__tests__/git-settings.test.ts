@@ -12,7 +12,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { copyGitSettings, gitSettingsFor } from "@desktop/main/local-agents/git-settings.js";
+import { copyGitSettings, gitSettingsFor, gitWithOpenssl } from "@desktop/main/local-agents/git-settings.js";
 import { under } from "@desktop/main/local-agents/limits.js";
 
 let root = "";
@@ -317,4 +317,9 @@ describe.skipIf(process.platform === "win32")("the copy of the user's git settin
     write({ ".gitconfig": "[include]\n path = b\n[user]\n name = A\n", b: "[include]\n path = .gitconfig\n" });
     copyGitSettings(copy, home);
   });
+});
+
+it("has git reach sites in Codex on Windows without the system's encryption, beside what the user's environment sets", () => {
+  expect(gitWithOpenssl({})).toEqual({ GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.sslBackend", GIT_CONFIG_VALUE_0: "openssl" });
+  expect(gitWithOpenssl({ GIT_CONFIG_COUNT: "2" })).toEqual({ GIT_CONFIG_COUNT: "3", GIT_CONFIG_KEY_2: "http.sslBackend", GIT_CONFIG_VALUE_2: "openssl" });
 });
