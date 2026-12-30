@@ -256,9 +256,10 @@ test("New Window opens another signed-in window on the Studio at once, from the 
     const items = Menu.getApplicationMenu()?.items.flatMap((menu) => menu.submenu?.items ?? []) ?? [];
     items.find((item) => item.label === "New Window")?.click();
   });
-  // On screen as soon as it exists, before its page has loaded.
-  const visibleAtCreation = await app.evaluate(({ BrowserWindow }, hidden) => BrowserWindow.getAllWindows().every((window) => window.isVisible() || window.webContents.getURL().endsWith(hidden)), HIDDEN_PAGE);
-  expect(visibleAtCreation).toBe(true);
+  // On screen as soon as it exists, before its page has loaded. Counts what shows:
+  // the hidden page of local Agents has no address yet right after it is made.
+  const shownAtCreation = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((window) => window.isVisible()).length);
+  expect(shownAtCreation).toBe(2);
   await expect.poll(() => appWindows(app).length).toBe(2);
   for (const window of appWindows(app)) await expect(window).toHaveURL(/\/studio/, { timeout: 30_000 });
 
