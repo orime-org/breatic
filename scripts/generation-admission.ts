@@ -36,6 +36,7 @@ if (options.help) {
     throw err;
   } finally {
     await core.closeDb();
+    await core.closeRedis();
     await core.closeStreamRedis();
   }
 }
