@@ -1563,8 +1563,19 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
 
   it("says what frees storage and what does not", () => {
     const fact = passages()[0]?.[1].split("Where the deployment takes payments")[0] ?? "";
-    expect(fact).toContain("Deleting nodes, spaces or projects frees none of it; the admin handing a team studio to someone else does");
+    expect(fact).toContain("Deleting nodes or spaces, or archiving projects, frees none of it; the admin handing a team studio to someone else does");
     expect(fact).not.toContain("until there is room");
+  });
+
+  it.each([
+    ["The chat panel", "uploaded the avatar stays as it was", "a full storage is told in a dialog"],
+    ["Generating", "\"Storage is full\"", "as a dialog"],
+    ["Document proposal cards", "A press that does not land says why in a toast that goes after a moment", "a full storage in a dialog"],
+    ["3D spaces", "keeps the dialog open with everything in it and says why in a short message", "a full storage is told in a dialog instead"],
+  ])("points from %s to the dialog a full storage is told in", (heading, refusal, exception) => {
+    const text = section(heading);
+    expect(text).toContain(refusal);
+    expect(text.slice(text.indexOf(refusal))).toMatch(new RegExp(`^[^]{0,400}${exception} \\(see the When something is wrong section\\)`));
   });
 
   it("tells an invitation refused for the last seat from one refused for the person", () => {

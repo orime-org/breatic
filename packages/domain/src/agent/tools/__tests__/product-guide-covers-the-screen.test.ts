@@ -5,9 +5,9 @@
  * The product guide accounts for every message the user's screens show.
  *
  * The screens are what the project page renders: every web module reachable
- * by import from the app's entry and the project page (the route table that
- * would pull in every other page is left out), the shared rules those modules
- * use, and the server, domain and core sources, whose messages the page shows
+ * by import from the app's entry, the project page and the plan limit's host
+ * drawn over it (the route table that would pull in every other page is left
+ * out), the shared rules those modules use, and the server, domain and core sources, whose messages the page shows
  * as the server's answers. A message they show
  * is quoted by the guide, described by it, or left out for a stated reason in
  * `NOT_QUOTED`; one that is none of these fails here, so what a new screen
