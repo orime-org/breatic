@@ -866,6 +866,7 @@
       "lock": "Knoten sperren",
       "unlock": "Knoten entsperren",
       "resetEmpty": "Auf leeres Bild zurücksetzen",
+      "pose": "Posenbild anlegen",
       "history": "Verlauf",
       "annotate": "Anmerkungen",
       "snapshot": "Snapshot speichern",
@@ -1415,6 +1416,103 @@
         "ratio": "Seitenverhältnis",
         "resolution": "Auflösung",
         "color": "Farbe"
+      }
+    },
+    "pose": {
+      "title": "Posenbild",
+      "addPerson": "Person hinzufügen",
+      "addAnimal": "Tier hinzufügen",
+      "forward": "Nach vorn",
+      "backward": "Nach hinten",
+      "empty": "Noch keine Personen oder Tiere",
+      "choose": "Klicke auf eine Person oder ein Tier, um es anzupassen",
+      "full": "Ein Bild fasst höchstens {max}",
+      "pose": "Pose",
+      "facing": "Blickrichtung",
+      "flip": "Seitlich spiegeln",
+      "gender": "Geschlecht",
+      "female": "Weiblich",
+      "male": "Männlich",
+      "age": "Alter",
+      "height": "Körpergröße",
+      "build": "Körperbau",
+      "preset": {
+        "stand": "Stehen",
+        "sit": "Sitzen",
+        "walk": "Gehen",
+        "run": "Rennen",
+        "squat": "Hocken",
+        "kneel": "Knien",
+        "lie": "Liegen",
+        "wave": "Winken",
+        "rear": "Aufbäumen",
+        "lieAnimal": "Liegen"
+      },
+      "facings": {
+        "front": "Vorne",
+        "back": "Hinten",
+        "left": "Links",
+        "right": "Rechts"
+      },
+      "ages": {
+        "child": "Kind",
+        "teen": "Teenager",
+        "adult": "Erwachsen",
+        "elder": "Alt"
+      },
+      "builds": {
+        "slim": "Schlank",
+        "ordinary": "Normal",
+        "sturdy": "Kräftig",
+        "heavy": "Dick"
+      },
+      "kinds": {
+        "person": "Person",
+        "dog": "Hund",
+        "cat": "Katze",
+        "horse": "Pferd"
+      },
+      "note": "Wird mit dem Bild an das Modell gesendet",
+      "words": {
+        "image": "{image} ist eine Posenskizze, die nur den Bildaufbau und die Posen zeigt. {people, select, yes {Jede farbige Figur darin steht für einen echten Menschen. } other {}}Die Farben unterscheiden nur die Körperteile (grauer Rumpf, blauer rechter Arm, roter linker Arm, grünes rechtes Bein, violettes linkes Bein) und haben nichts mit Haut oder Kleidung zu tun, und auch das Weiß ist nicht der Hintergrund; gestalte Stil und Farben der Kleidung passend zu Prompt und Szene neu, beide Ärmel in derselben Farbe und beide Hosenbeine in derselben Farbe. {several, select, yes {Von links nach rechts sind es {count}: {figures}} other {Zu sehen ist {figures}}}. Halte dich bei Positionen, Posen, Blickrichtungen, Körpergrößen und Körperbau an das Bild. Wo der Prompt sagt, wer die Personen sind, wie alt sie sind oder was sie tragen, gilt der Prompt.",
+        "person": "{who}, etwa {height} groß{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "nth": "Nummer {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, Hände und Füße genau dort, wo das Bild sie zeigt",
+        "drawn": "in der Pose, die das Bild zeigt",
+        "who": {
+          "femaleChild": "ein kleines Mädchen",
+          "femaleTeen": "ein Mädchen im Teenageralter",
+          "femaleAdult": "eine erwachsene Frau",
+          "femaleElder": "eine alte Frau",
+          "maleChild": "ein kleiner Junge",
+          "maleTeen": "ein Junge im Teenageralter",
+          "maleAdult": "ein erwachsener Mann",
+          "maleElder": "ein alter Mann",
+          "dog": "ein Hund",
+          "cat": "eine Katze",
+          "horse": "ein Pferd"
+        },
+        "pose": {
+          "stand": "stehend",
+          "sit": "auf einem Stuhl oder Hocker sitzend",
+          "walk": "gehend",
+          "run": "rennend",
+          "squat": "hockend",
+          "kneel": "kniend",
+          "lie": "liegend",
+          "wave": "winkend",
+          "sitAnimal": "sitzend",
+          "lieAnimal": "liegend",
+          "rear": "sich mit erhobenen Vorderbeinen aufbäumend"
+        },
+        "facing": {
+          "front": "der Kamera zugewandt",
+          "back": "mit dem Rücken zur Kamera, Gesicht nicht sichtbar",
+          "left": "Seitenansicht, zum linken Bildrand gewandt",
+          "right": "Seitenansicht, zum rechten Bildrand gewandt"
+        }
       }
     },
     "history": {
