@@ -4,7 +4,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { FACINGS, jointsOf, newFigure, posesOf, turnFigure, withPreset, type Frame } from '../pose-figure';
+import { FACINGS, jointsOf, newFigure, posesOf, turnFigure, withAge, withPreset, type Frame, type PersonFigure } from '../pose-figure';
 import { PART_COLORS, figureShapes, type Shape } from '../pose-shapes';
 
 const FRAME: Frame = { w: 1024, h: 1024 };
@@ -23,6 +23,32 @@ describe('figureShapes', () => {
     expect(new Set(parts).size).toBe(parts.length);
     const drawn = colors(figureShapes(person, FRAME));
     for (const color of parts) expect(drawn).toContain(color);
+  });
+
+  // `canvas.pose.words.image` tells the model these colours by name: blue and red arms, green and purple legs, a gray trunk.
+  it('draws each part in the colour the words name', () => {
+    expect(PART_COLORS).toMatchObject({ torso: '#8d99ae', rUA: '#1d6fd1', lUA: '#d1341d', rT: '#157a4a', lT: '#7b2cbf' });
+  });
+
+  it('draws gender, age and build, and every pose of every kind, each its own way', () => {
+    const base = person as PersonFigure;
+    const looks = [base, { ...base, gender: 'male' as const }, { ...base, build: 1.7 }, ...(['child', 'teen', 'elder'] as const).map((age) => ({ ...withAge(base, age, FRAME), height: base.height }))];
+    const drawn = (f: PersonFigure): string => JSON.stringify(figureShapes(f, FRAME));
+    expect(new Set(looks.map(drawn)).size).toBe(looks.length);
+    for (const kind of ['person', 'dog', 'cat', 'horse'] as const) {
+      for (const facing of FACINGS) {
+        const poses = posesOf(kind).map((pose) => JSON.stringify(figureShapes(turnFigure(withPreset(newFigure(kind, 0.5, FRAME, []), pose, FRAME), facing, FRAME), FRAME)));
+        expect(new Set(poses).size).toBe(poses.length);
+      }
+    }
+  });
+
+  it('puts the right shoulder on the right of a back view, and the nearer arm of a side view in front', () => {
+    const back = jointsOf(turnFigure(person, 'back', FRAME), FRAME);
+    expect(back.rSh[0]).toBeGreaterThan(back.lSh[0]);
+    const order = figureShapes(turnFigure(person, 'right', FRAME), FRAME).map((shape) => shape.stroke ?? shape.fill);
+    expect(order.indexOf(PART_COLORS.lUA)).toBeLessThan(order.indexOf(PART_COLORS.torso));
+    expect(order.indexOf(PART_COLORS.rUA)).toBeGreaterThan(order.indexOf(PART_COLORS.torso));
   });
 
   it('draws the right hand in the right arm colour where the right hand is', () => {

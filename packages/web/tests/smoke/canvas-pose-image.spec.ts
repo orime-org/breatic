@@ -86,6 +86,26 @@ async function create(id: string): Promise<{ content: string; pose: PoseScene }>
 }
 
 /**
+ * What a stored picture is made of.
+ * @param url - The picture's address.
+ * @returns Its size, and how many pixels each colour covers.
+ */
+async function colorsOf(url: string): Promise<{ size: [number, number]; counts: Record<string, number> }> {
+  return c.page.evaluate(async (address) => {
+    const bitmap = await createImageBitmap(await (await fetch(address)).blob());
+    const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+    pen.drawImage(bitmap, 0, 0);
+    const { data } = pen.getImageData(0, 0, bitmap.width, bitmap.height);
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < data.length; i += 4) {
+      const color = `#${((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!).toString(16).padStart(6, '0')}`;
+      counts[color] = (counts[color] ?? 0) + 1;
+    }
+    return { size: [bitmap.width, bitmap.height] as [number, number], counts };
+  }, url);
+}
+
+/**
  * Drag a handle by some pixels.
  * @param page - The page.
  * @param testId - The handle.
@@ -129,9 +149,12 @@ test('figures posed in the panel become the node\'s picture and are there again 
 
   const first = await create(id);
   expect(first.pose.figures.map((f) => f.kind)).toEqual(['person', 'dog']);
-  const size = await page.evaluate(async (url) => { const img = new Image(); img.src = url; await img.decode(); return [img.naturalWidth, img.naturalHeight]; }, first.content);
-  expect(size).toEqual([first.pose.w, first.pose.h]);
-  expect(size[0] / size[1]).toBeCloseTo(16 / 9, 1);
+  const drawn = await colorsOf(first.content);
+  expect(drawn.size).toEqual([first.pose.w, first.pose.h]);
+  expect(drawn.size[0] / drawn.size[1]).toBeCloseTo(16 / 9, 1);
+  // Trunk, right arm, right leg and left leg: the words name the parts by these colours.
+  for (const color of ['#8d99ae', '#1d6fd1', '#157a4a', '#7b2cbf']) expect(drawn.counts[color] ?? 0, color).toBeGreaterThan(500);
+  expect(drawn.counts['#ffffff']).toBeGreaterThan(drawn.size[0] * drawn.size[1] / 2);
 
   // Opened again it has the same figures, and another picture made from them joins the history.
   await openPose(id);
