@@ -50,6 +50,12 @@ jobs:
       REDIS_COLLAB_URL: redis://localhost:6379/3
       # Where vite preview serves the web app; collab turns away any other origin.
       ALLOWED_ORIGINS: http://localhost:8100
+      # A local Agent's tools are lent only where there is storage; no case reads or writes it.
+      R2_BUCKET: desktop-e2e
+      R2_ACCESS_KEY: desktop-e2e
+      R2_SECRET_KEY: desktop-e2e
+      R2_S3_ENDPOINT: https://storage.example.test
+      UPLOAD_BASE_URL: https://assets.example.test
       # The login page shows the Google button only when the server has both a client id and a
       # secret (`googleSignInAvailable`); the client's Google path signs in through the system
       # browser, so neither value ever reaches Google.
