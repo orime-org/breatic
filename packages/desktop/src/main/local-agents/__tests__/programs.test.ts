@@ -259,10 +259,9 @@ describe.skipIf(process.platform === "win32")("a program", () => {
 
 describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
   it("stand as they themselves say", async () => {
+    programs = start("darwin");
     expect(await programs.state("claude")).toEqual({ state: "missing" });
     maker("claude", `const [a] = process.argv.slice(2); const ok = require("fs").existsSync(${JSON.stringify(join(base, "in"))}); if (process.argv[3] === "login") { require("fs").writeFileSync(${JSON.stringify(join(base, "in"))}, ""); } else if (a === "auth") { console.log(JSON.stringify({ loggedIn: ok })); process.exit(ok ? 0 : 1); }`);
-    programs.close();
-    programs = start("darwin");
     expect(await programs.state("claude")).toEqual({ state: "signed_out", methods: [] });
     await programs.prepare("claude", "sign_in");
     expect(await programs.state("claude")).toEqual({ state: "ready" });
@@ -343,6 +342,7 @@ describe.skipIf(process.platform === "win32")("Claude Code and Codex", () => {
   });
 
   it.each(["claude", "codex"])("%s too old to keep to the folder is not started, unless a newer one is there too", async (id) => {
+    programs = start("darwin");
     maker(id, "", "0.9.14");
     expect(await programs.state(id)).toEqual({ state: "outdated" });
     expect(await programs.launch(id)).toBeNull();
