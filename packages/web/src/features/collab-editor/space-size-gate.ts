@@ -32,8 +32,8 @@
  * the ceiling the over-ceiling one. The comment highlight sync is refused
  * without one.
  *
- * A composition is refused whole, with one toast, from its start or from the
- * step at which the Space filled up (`held-composition.ts`).
+ * An input method's composition is refused whole beside this filter, by
+ * `refused-composition.ts`.
  *
  * Backspace in an empty block is taken over before the editor's own keys
  * while full: the block goes whole, instead of first being turned into a
@@ -50,7 +50,6 @@ import type * as Y from 'yjs';
 import { readDocSize } from '@web/data/yjs/doc-size';
 import { runHistoryStep } from '@web/data/yjs/history-step';
 import { spaceRefusalMessage, writeSpaceDoc } from '@web/data/yjs/space-write';
-import { compositionHold } from '@web/features/collab-editor/held-composition';
 import {
   applySpaceDelete,
   planNodeRemoval,
@@ -222,16 +221,6 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
     });
   };
 
-  // One composition is refused whole: taken step by step, what it takes away
-  // as it starts, or as it is cancelled, is what was selected.
-  const hold = compositionHold(() => {
-    const name = options.docName();
-    if (name === null) return false;
-    const { phase, overCeiling } = readDocSize(name);
-    if (phase === 'full') toast.warning(spaceRefusalMessage('add', overCeiling ? 'over_ceiling' : 'full'));
-    return phase === 'full' || phase === 'resyncing';
-  });
-
   const key = new PluginKey<ProseMirrorNode | null>('spaceSizeFilter');
   // The redraw whose appended change was last handed to `writeAppended`.
   let handled: ProseMirrorNode | null = null;
@@ -267,7 +256,6 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
     },
     filterTransaction: (tr, state): boolean => {
       if (tr.getMeta(options.syncKey) !== undefined) return true;
-      if (hold.refuses(tr, state)) return false;
       if (!tr.docChanged) return true;
       const name = options.docName();
       if (name === null) return true;
@@ -300,7 +288,6 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
     },
     view: (editorView) => {
       view = editorView;
-      const held = hold.attach(editorView);
       // Whether the Yjs transaction whose observers run now (y-prosemirror
       // redraws from them) is this client's own.
       let local = false;
@@ -315,14 +302,12 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
       yDoc.on('beforeObserverCalls', onBeforeObservers);
       return {
         update: (updated): void => {
-          held.update();
           const redrawn = key.getState(updated.state) ?? null;
           if (redrawn === null || redrawn === handled || updated.state.doc === redrawn) return;
           handled = redrawn;
           if (local) writeAppended(updated, redrawn);
         },
         destroy: (): void => {
-          held.destroy();
           yDoc.off('beforeObserverCalls', onBeforeObservers);
           view = null;
         },

@@ -6,10 +6,10 @@
  * it.
  *
  * A4 — a selected divider goes with Backspace or Delete, and undo brings it
- * back. A5 — typing on a selected divider, by key or through an input method,
- * changes nothing; Enter opens a line under it. A7 — Backspace at the head of
- * the line below and Delete at the end of the line above take the divider in
- * one press. A8 — the block handle menu on a divider row offers only what can
+ * back. A5 — typing on a selected divider changes nothing; Enter opens a line
+ * under it (an input method: `refused-composition.test.ts`). A7 — Backspace at
+ * the head of the line below and Delete at the end of the line above take the
+ * divider in one press. A8 — the block handle menu on a divider row offers only what can
  * act on it. A10 — quoting a range takes the dividers in it along; a fallback
  * block has no quote to write and is left alone.
  */
@@ -177,27 +177,6 @@ function caretAt(editor: Editor): { text: string; offset: number } | null {
 }
 
 /**
- * The shared text node that holds these words.
- * @param doc - The Yjs document.
- * @param words - What the text reads.
- * @returns That node.
- * @throws {Error} When no text node reads so.
- */
-function textHolding(doc: Y.Doc, words: string): Y.XmlText {
-  const walk = (node: Y.XmlElement | Y.XmlFragment | Y.XmlText): Y.XmlText | undefined => {
-    if (node instanceof Y.XmlText) return node.toString().includes(words) ? node : undefined;
-    for (const child of node.toArray()) {
-      const found = walk(child as Y.XmlElement | Y.XmlText);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  };
-  const found = walk(documentBodyFragment(doc));
-  if (found === undefined) throw new Error(`no text reads ${words}`);
-  return found;
-}
-
-/**
  * Puts the caret at one end of the block holding this text.
  * @param editor - The editor.
  * @param text - The block's text.
@@ -285,142 +264,6 @@ describe('typing on a selected divider (A5)', () => {
 
     expect(editor.prosemirrorView!.state.doc.eq(before)).toBe(true);
     expect(dividerSelected(editor)).toBe(true);
-  });
-});
-
-describe('an input method on a selected divider (A5)', () => {
-  /**
-   * Starts a composition the way a browser does: the event first, then the
-   * browser moving its selection into the nearest text before ProseMirror
-   * hears of it (design §5.9, reading b).
-   * @param editor - The editor.
-   */
-  function startComposition(editor: Editor): void {
-    const view = editor.prosemirrorView!;
-    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    const aboveEnd = posOf(editor, 'divider') - 3;
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, aboveEnd)));
-  }
-
-  /**
-   * Ends the composition and waits for the restore that follows it.
-   * @param editor - The editor.
-   */
-  async function endComposition(editor: Editor): Promise<void> {
-    editor.prosemirrorView!.dom.dispatchEvent(
-      new CompositionEvent('compositionend', { bubbles: true, data: '你' }),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-
-  it('writes nothing, during or after, and gives the selection back', async () => {
-    const { editor, manager } = open(SANDWICH);
-    select(editor);
-    const undoDepth = manager.undoStack.length;
-
-    startComposition(editor);
-    const view = editor.prosemirrorView!;
-    view.dispatch(view.state.tr.insertText('ni', view.state.selection.from));
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
-
-    await endComposition(editor);
-
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
-    expect(dividerSelected(editor)).toBe(true);
-    expect(manager.undoStack.length).toBe(undoDepth);
-  });
-
-  it('lets a co-editor’s keystroke through and still writes nothing of its own', async () => {
-    // The binding delivers every remote change as one replace over the whole
-    // document, so the co-editor's edit here comes in through Yjs the way a
-    // real one does.
-    const { editor, doc } = open(SANDWICH);
-    select(editor);
-
-    startComposition(editor);
-    doc.transact(() => {
-      textHolding(doc, 'Below').insert(0, '!');
-    }, 'peer');
-    const view = editor.prosemirrorView!;
-    view.dispatch(view.state.tr.insertText('ni', view.state.selection.from));
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:!Below']);
-
-    await endComposition(editor);
-
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:!Below']);
-    expect(dividerSelected(editor)).toBe(true);
-  });
-
-  it('still writes nothing when a co-editor deletes the divider, and lets go at the end', async () => {
-    const { editor, doc } = open(SANDWICH);
-    select(editor);
-
-    startComposition(editor);
-    const body = documentBodyFragment(doc);
-    doc.transact(() => {
-      const group = body.get(0) as Y.XmlElement;
-      group.delete(1, 1);
-    }, 'peer');
-    const view = editor.prosemirrorView!;
-    view.dispatch(view.state.tr.insertText('ni', 8));
-    expect(shape(editor)).toEqual(['paragraph:Above', 'paragraph:Below']);
-    await endComposition(editor);
-
-    view.dispatch(view.state.tr.insertText('x', 3));
-    expect(shape(editor)).toEqual(['paragraph:xAbove', 'paragraph:Below']);
-  });
-
-  it('keeps holding through two compositions back to back', async () => {
-    // A Korean input method ends one syllable's composition and starts the
-    // next in the same task, before the first one's end has been handled.
-    const { editor } = open(SANDWICH);
-    select(editor);
-    const view = editor.prosemirrorView!;
-
-    startComposition(editor);
-    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '한' }));
-    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    view.dispatch(view.state.tr.insertText('글', posOf(editor, 'divider') - 3));
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
-
-    await endComposition(editor);
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
-    expect(dividerSelected(editor)).toBe(true);
-  });
-
-  it('keeps the text it composes in until it ends, and lets the body be written after', async () => {
-    const { editor } = open(SANDWICH);
-    select(editor);
-    startComposition(editor);
-    const view = editor.prosemirrorView!;
-    const line = [...view.dom.querySelectorAll('p')].find((node) => node.textContent === 'Above')!;
-    const node = line.firstChild as Text;
-    for (const typed of ['n', 'ni']) {
-      node.nodeValue = `Above${typed}`;
-      document.getSelection()?.collapse(node, node.length);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect([node.isConnected, node.nodeValue]).toEqual([true, `Above${typed}`]);
-    }
-    await endComposition(editor);
-    expect(view.dom.textContent).toBe('AboveBelow');
-    expect(dividerSelected(editor)).toBe(true);
-
-    caretIn(editor, 'Below', 'end');
-    view.dispatch(view.state.tr.insertText('x'));
-    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Belowx']);
-  });
-
-  it('leaves a composition in text alone', async () => {
-    const { editor } = open(SANDWICH);
-    caretIn(editor, 'Above', 'end');
-
-    const view = editor.prosemirrorView!;
-    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    view.dispatch(view.state.tr.insertText('你', view.state.selection.from));
-    await endComposition(editor);
-
-    expect(shape(editor)).toEqual(['paragraph:Above你', 'divider:', 'paragraph:Below']);
   });
 });
 
