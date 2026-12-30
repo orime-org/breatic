@@ -28,7 +28,7 @@ afterEach(() => {
  */
 function draw(inside: string, edges: Record<string, readonly [left: number, right: number]>): HTMLElement {
   const body = document.createElement('div');
-  body.innerHTML = `<div id="group">${inside}</div>`;
+  body.innerHTML = `<div id="group" class="bn-block-group">${inside}</div>`;
   document.body.append(body);
   for (const [id, [left, right]] of Object.entries({ group: [100, 700] as const, ...edges })) {
     standAt(body.querySelector(`#${id}`)!, [left, 50, right - left, 40]);

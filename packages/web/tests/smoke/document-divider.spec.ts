@@ -322,6 +322,18 @@ test('typing on a selected divider does nothing, Enter opens a line under it (A5
 test('an input method on a selected divider writes nothing, during or after (A5)', async () => {
   await openFreshDocument(page);
   await sandwich(page);
+  /**
+   * Where the handle stands beside a line the mouse comes to.
+   * @param line - The line's words.
+   * @returns Its left edge.
+   */
+  const handleBeside = async (line: string): Promise<number> => {
+    await page.locator(EDITOR).getByText(line).hover();
+    await expect(page.locator('[data-row-id]')).toBeVisible();
+    await page.waitForTimeout(200);
+    return (await page.locator('[data-row-id]').boundingBox())!.x;
+  };
+  const beside = await handleBeside('Above');
   await page.locator(`${DIVIDER} hr`).click();
 
   const cdp = await page.context().newCDPSession(page);
@@ -338,6 +350,8 @@ test('an input method on a selected divider writes nothing, during or after (A5)
     }).editor;
     return [state.doc.textContent, state.selection.node?.type.name];
   }, EDITOR)).toEqual(['AboveBelow', 'divider']);
+  expect(await handleBeside('Below')).toBeCloseTo(beside, 0);
+  expect(await handleBeside('Above')).toBeCloseTo(beside, 0);
 
   await cdp.send('Input.insertText', { text: '你' });
   await page.waitForTimeout(100);
