@@ -1179,11 +1179,10 @@ describe("what the guide says about each surface", () => {
     expect(wrong).toMatch(/connection banner's refresh button asks/);
     expect(wrong).toMatch(/browser's own refresh or tab close uses its native confirmation/);
     expect(wrong).toMatch(/With a document open, "[^"]+" also shows for a moment; nothing typed after it is saved/);
-    expect(wrong).toMatch(/until they upgrade/);
     // inner#1968: an active enterprise agreement caps storage too, and only a change to the agreement raises it.
-    expect(wrong).toMatch(/an admin on an enterprise agreement contacts us to change the agreement/);
+    expect(wrong).toMatch(/on an enterprise agreement, whose storage only a change to the agreement raises/);
     expect(wrong).toMatch(/press Cmd\/Ctrl\+A twice, then Cmd\/Ctrl\+C, to copy it out before signing in again or reloading/);
-    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(only their upgrade raises it\)/);
+    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(where the deployment takes payments, their upgrade raises it\)/);
   });
 
   it("says where to sign out of other devices, and what those devices then show", () => {
@@ -1531,5 +1530,35 @@ describe("the arrows in the chat box in the guide (inner#1568)", () => {
     expect(text).toContain(`up to the last ${String(getAgentConfig().composer_history_max_messages)}`);
     expect(text).toContain("the up arrow key");
     expect(text).toContain("the down arrow key");
+  });
+});
+
+describe("what the guide says about a reached plan limit (inner#1040)", () => {
+  /** The guide's two passages on it: a full storage, and a Project with no seat left. */
+  const passages = (): [string, string][] => {
+    const lines = renderProductGuide().split("\n");
+    const storage = lines.find((line) => line.includes(`A dialog titled "${t("membership.limit.storage")}"`)) ?? "";
+    const share = lines.find((line) => line.includes(t("share.pendingTitle"))) ?? "";
+    return [["storage", storage], ["seats", share.slice(share.indexOf("When the project already has as many collaborators"), share.indexOf("Next is a question-mark icon"))]];
+  };
+
+  it("offers a step only where memberships are sold, and names each person's", () => {
+    for (const [name, text] of passages()) {
+      const [fact, steps, ...rest] = text.split("Where the deployment takes payments");
+      expect(rest, name).toEqual([]);
+      expect(fact, name).not.toMatch(/upgrade|ask the|agreement/i);
+      for (const id of ["membership.action.upgrade", "membership.contactSales", "membership.limit.remedyAskAdmin"]) expect(steps, `${name}: ${id}`).toContain(`"${t(id)}"`);
+    }
+  });
+
+  it("names every way into a full storage, and what still goes in", () => {
+    const storage = passages()[0]?.[1] ?? "";
+    for (const way of ["image, video or audio node", "a document", "3D", "Timeline", "Agent's picture", "dropping or pasting such files", "from another studio", "left menu", "in this chat", "a generation", "a tool", "an export", "a proposal"]) expect(storage).toContain(way);
+    expect(storage).toContain("Text files are still read in");
+    expect(storage).toContain("already keeps takes no room");
+  });
+
+  it("tells an invitation refused for the last seat from one refused for the person", () => {
+    expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open");
   });
 });

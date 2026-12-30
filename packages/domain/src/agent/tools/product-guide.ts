@@ -588,8 +588,9 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} When the project already has as many collaborators as the plan of the ` +
       `studio's admin allows, ${quoted(t("membership.limit.projectMembers"))} with that number stands in place of the box, the list ` +
-      "and the button, and the outstanding invitations stay below. Where the deployment takes payments, the admin sees " +
-      `${quoted(t("membership.action.upgrade"))} there, which opens their membership over the page, or ` +
+      "and the button, and the outstanding invitations stay below. If the last seat goes while the popover is open, pressing " +
+      "the button opens a dialog saying so, and those people stay ticked with nothing under their row. Where the deployment takes payments, the admin sees " +
+      `${quoted(t("membership.action.upgrade"))} with it, which opens their membership over the page, or ` +
       `${quoted(t("membership.contactSales"))} on an enterprise agreement; anyone else is told ` +
       `${quoted(t("membership.limit.remedyAskAdmin"))} Next is a question-mark icon ` +
       `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
@@ -3307,7 +3308,7 @@ export function renderProductGuide(): string {
     `- ${quoted(t("spaces.readOnlyNotice"))} at the top of a 3D or Timeline space, or ` +
       `${quoted(t("spaces.annotatedReadOnlyNotice"))} at the top of a canvas or document, with ` +
       `${quoted(t("spaces.readOnlyReconnect"))}: the space already has as many open editing connections as the ` +
-      "plan of the studio's admin allows (only their upgrade raises it), and every browser tab that has the " +
+      "plan of the studio's admin allows (where the deployment takes payments, their upgrade raises it), and every browser tab that has the " +
       "space open counts, the user's own included. Closing other tabs on it and reconnecting, which reloads " +
       "the page, can free one.",
     "- Going elsewhere in the site while local Canvas or Document edits have not synced, an upload or file read is unfinished, or a generation, tool run or Motion execution the server has not yet accepted is waiting, asks " +
@@ -3332,15 +3333,18 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
     `- A dialog titled ${quoted(t("membership.limit.storage"))}: the storage of the studio's admin is full, counted across every ` +
       "studio they administer. It opens instead of the file picker when an image, video or audio node, media for a " +
-      "document, a 3D or Timeline space or an Agent's picture asks for a file, and right after dropping or pasting such " +
-      "files, picking them from the left menu or in this chat, or pressing generate. Text files are still read in. " +
-      `For the admin it says how much storage they have; for anyone else it says ` +
-      `${quoted(t("canvas.upload.storageFull"))} or, for a generation, ${quoted(t("canvas.generatePanel.errorStorageFull"))} ` +
-      "and to ask the admin. Where the deployment takes payments, the admin gets " +
-      `${quoted(t("membership.action.upgrade"))}, which opens their membership over the page with everything on it kept. ` +
-      "What is already there keeps working, but nothing new can be uploaded or generated until they upgrade; an admin on " +
-      `an enterprise agreement contacts us to change the agreement, through ${quoted(t("membership.contactSales"))}. The bell's ` +
-      `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing.`,
+      "document, a 3D or Timeline space or an Agent's picture asks for a file. It opens right after dropping or pasting such " +
+      "files, pasting pictures, videos or sounds from another studio, picking such files from the left menu or in this " +
+      "chat, or starting a generation, a tool, an export or a proposal. Text files are still read in, and content the " +
+      "studio already keeps takes no room, so pasting it again works. What is already there keeps working, but nothing new " +
+      "can be uploaded or generated while the storage is full. For the admin the dialog says how much storage they have; for " +
+      `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
+      `${quoted(t("canvas.generatePanel.errorStorageFull"))} The bell's ` +
+      `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing. ` +
+      "Where the deployment takes payments, the dialog also gives the next step: the admin gets " +
+      `${quoted(t("membership.action.upgrade"))}, which opens their membership over the page with everything on it kept, or ` +
+      `${quoted(t("membership.contactSales"))} on an enterprise agreement, whose storage only a change to the agreement raises; ` +
+      `anyone else is told ${quoted(t("membership.limit.remedyAskAdmin"))}`,
     "- Each space has a size limit. As a space nears it, a notice at the top of the space says how much it is " +
       "using and that past the limit no more content can be added. Once it is full the notice says so, and only " +
       `deleting works until it is back under the limit: anything that adds or changes content is refused with ${quoted(t("spaces.sizeCap.add"))} ` +
