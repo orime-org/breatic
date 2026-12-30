@@ -44,8 +44,6 @@ import { awaitAcceptedUpload, trackUploadAdmission } from "@server/agent/accepte
 /** The throttle a link pasted on the canvas counts against, shared with it. */
 const THROTTLE = "ingest-url";
 
-/** The status the storage gate refuses with. */
-
 /**
  * Turn a gate's refusal into the kind the tool reads, or leave it as it is.
  * @param err - What the gate threw.
