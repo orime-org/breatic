@@ -67,7 +67,7 @@ interface ContentNodeFrameProps {
  * @param root0.modality - Node modality, selecting the header icon + label.
  * @param root0.name - Current node name (blank → modality label fallback).
  * @param root0.selected - Whether the node is selected, tinting the shell border.
- * @param root0.locked - Whether the node is locked; drives the shell lock indicator AND freezes the name.
+ * @param root0.locked - Whether the node is locked; the header draws the lock and freezes the name.
  * @param root0.onRename - Commit a rename, pre-bound to this node's id.
  * @param root0.className - Extra classes merged onto the shell (sizing).
  * @param root0.testId - Stable test id for the shell root.
@@ -160,7 +160,6 @@ export function ContentNodeFrame({
       ) : null}
       <NodeShell
         selected={selected}
-        locked={locked}
         className={cn('w-72', className)}
         testId={testId}
       >

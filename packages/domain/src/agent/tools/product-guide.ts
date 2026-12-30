@@ -1216,8 +1216,8 @@ export function renderProductGuide(): string {
       "its lock, its running tasks or its failure message. It comes out selected with the keyboard on it, so the arrow keys move it; " +
       "when it lands out of view the canvas slides over to it, keeping the zoom.",
     `- ${quoted(t("canvas.contextMenu.rename"))} and ${quoted(t("canvas.nodeMenu.lock"))} or ` +
-      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock at its top-right ` +
-      "corner, and a locked note shows one at the bottom right of its bubble; a locked node " +
+      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock after its ` +
+      "name, and a locked note shows one at the bottom right of its bubble; a locked node " +
       `has no ${quoted(t("canvas.contextMenu.rename"))} row; moving, deleting, filling or generating into it ` +
       `shows ${quoted(t("canvas.gate.locked"))} Its generation panel still opens.`,
     `- ${quoted(t("canvas.contextMenu.addToAgent"))}, then ${quoted(t("canvas.contextMenu.deleteNode"))} ` +

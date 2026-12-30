@@ -33,11 +33,6 @@ describe('NodeShell', () => {
     expect(cls).not.toMatch(/border-border/);
     expect(cls).not.toMatch(/ring-/);
   });
-
-  it('locked exposes a lock indicator', () => {
-    render(<NodeShell locked>x</NodeShell>);
-    expect(screen.getByTestId('node-lock-indicator')).toBeInTheDocument();
-  });
 });
 
 /**
@@ -92,16 +87,5 @@ describe('NodeShell visual contract', () => {
     expect(shell.className).toContain('border-status-selected');
     // Read class by class: the live-expand variant that clears the border under a video expand is no hover override.
     expect(shell.className.split(/\s+/).filter((name) => name.startsWith('hover:border'))).toEqual([]);
-  });
-
-  it('renders a lock ICON (not the literal word) when locked', () => {
-    render(
-      <NodeShell locked>
-        <div />
-      </NodeShell>,
-    );
-    const indicator = screen.getByTestId('node-lock-indicator');
-    expect(indicator.querySelector('svg')).toBeTruthy();
-    expect(indicator.textContent).not.toContain('lock');
   });
 });

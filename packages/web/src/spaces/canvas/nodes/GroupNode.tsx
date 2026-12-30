@@ -115,17 +115,6 @@ export const GroupNode = React.memo(function GroupNode({
             : 'border-border hover:border-foreground-disabled',
       )}
     >
-      {/* A locked group shows a lock badge so the frozen structure reads at a
-          glance (the group-lock menu toggles it). */}
-      {data.locked ? (
-        <div
-          aria-hidden='true'
-          data-testid='group-lock-indicator'
-          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
-        >
-          <Lock className='h-3 w-3' />
-        </div>
-      ) : null}
       {/* Name floats above the corner the interface starts from, counter-scaled
           by zoom so it stays a constant screen size — mirrors the node name
           header. */}
@@ -157,18 +146,19 @@ export const GroupNode = React.memo(function GroupNode({
             />
           ) : (
             <div
-              data-testid='group-name'
-              dir='auto'
-              onDoubleClick={startEdit}
               // Selected groups deepen/brighten their name (same rule as node
               // names, canvas-nodes design §5.1) so the active group reads at a
-              // glance when its dashed border is zoom-thinned.
+              // glance beside the others.
               className={cn(
-                'block max-w-[180px] truncate text-xs',
+                'flex max-w-[180px] items-center gap-1.5 text-xs',
                 selected ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              {displayName}
+              <div data-testid='group-name' dir='auto' onDoubleClick={startEdit} className='min-w-0 truncate'>
+                {displayName}
+              </div>
+              {/* Beside the name, as on a node: members drawn over the frame would cover it there. */}
+              {data.locked ? <Lock className='h-3 w-3 shrink-0' data-testid='group-lock-indicator' aria-hidden='true' /> : null}
             </div>
           )}
         </DirectionRegion>

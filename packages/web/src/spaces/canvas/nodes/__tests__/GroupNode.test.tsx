@@ -29,11 +29,11 @@ describe('GroupNode', () => {
     expect(screen.getByTestId('group-name-input').getAttribute('placeholder')).toBe('');
   });
 
-  it('shows a lock indicator when the group is locked', () => {
+  it('shows a lock right after the name when the group is locked, clear of its members', () => {
     render(
       <GroupNode data={{ locked: true }} />,
     );
-    expect(screen.getByTestId('group-lock-indicator')).toBeInTheDocument();
+    expect(screen.getByTestId('group-lock-indicator').previousElementSibling).toBe(screen.getByTestId('group-name'));
   });
 
   it('shows no lock indicator when the group is unlocked', () => {
@@ -225,19 +225,19 @@ describe('GroupNode', () => {
   });
 
   // #1449: the group name deepens/brightens with selection — the same rule as
-  // node names — so the active group reads at a glance when its dashed selection
-  // border is zoom-thinned. Selected → text-foreground; unselected →
+  // node names — so the active group reads at a glance beside the
+  // others. Selected → text-foreground; unselected →
   // text-muted-foreground.
   it('unselected: the group name uses the muted foreground colour', () => {
     render(<GroupNode data={{ }} />);
-    const name = screen.getByTestId('group-name');
+    const name = screen.getByTestId('group-name').parentElement;
     expect(name).toHaveClass('text-muted-foreground');
     expect(name).not.toHaveClass('text-foreground');
   });
 
   it('selected: the group name uses the strong foreground colour', () => {
     render(<GroupNode data={{ }} selected />);
-    const name = screen.getByTestId('group-name');
+    const name = screen.getByTestId('group-name').parentElement;
     expect(name).toHaveClass('text-foreground');
     expect(name).not.toHaveClass('text-muted-foreground');
   });

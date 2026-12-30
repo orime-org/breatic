@@ -13,6 +13,15 @@ describe('NodeHeader', () => {
     expect(screen.getByTestId('node-header')).toHaveTextContent('Hero shot');
   });
 
+  it('shows a lock right after the name of a locked node, whatever the node holds (inner#1858)', () => {
+    const { rerender } = render(<NodeHeader modality='image' name='Hero shot' locked />);
+    const lock = screen.getByTestId('node-lock-indicator');
+    expect(lock.previousElementSibling).toBe(screen.getByTestId('node-header-name'));
+    expect(lock).toHaveClass('shrink-0');
+    rerender(<NodeHeader modality='image' name='Hero shot' />);
+    expect(screen.queryByTestId('node-lock-indicator')).toBeNull();
+  });
+
   it('reads the name in the direction of its own words (inner#2466)', () => {
     render(<NodeHeader modality='image' name='مشهد الميناء' onRename={() => {}} />);
     expect(ownDirection(screen.getByTestId('node-header'), 'مشهد الميناء')).toEqual({ dir: 'auto', from: 'مشهد الميناء' });

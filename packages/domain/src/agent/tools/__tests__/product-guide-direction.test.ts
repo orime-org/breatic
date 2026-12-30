@@ -115,7 +115,6 @@ const UNCHANGED: readonly (readonly [heading: string, phrase: string])[] = [
   ["Making nodes", "Drag from the dot on a node's right edge"],
   ["Making nodes", "creates that node to the right"],
   ["Node menus", "slightly below and to the right"],
-  ["Node menus", "a small padlock at its top-right corner"],
   ["Generating", "just past the node's right edge"],
   ["Connections", "a small dot on their left and right edges"],
   ["Connections", "Drag from a node's right dot to another node's left dot"],
