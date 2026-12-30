@@ -32,8 +32,9 @@ import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 import type { MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
-import { dialogueText, type NodeType } from '@breatic/shared';
+import { dialogueText, t, type NodeType } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 
 /** Options for the {@link ReferenceMention} node. */
@@ -85,6 +86,37 @@ export function referenceFullscreen(row: ReferenceRailItem | undefined): MediaFu
 }
 
 /**
+ * What the model is told of a reference beside its picture, called by its name: what a pose image means (inner#1827).
+ * @param row - The reference's pool row.
+ * @returns The words, or undefined for any other reference.
+ */
+export function referenceNote(row: ReferenceRailItem | undefined): string | undefined {
+  return row?.pose && poseWords(row.pose, row.sourceNodeName || t('canvas.generatePanel.reference'));
+}
+
+/**
+ * A prompt opening with what each pose image it mentions means (inner#1827), a paragraph each, in the order they are
+ * first mentioned. One the model has no way to name is left out.
+ * @param prompt - The prompt.
+ * @param mentioned - The sources it mentions, in order.
+ * @param pool - The node's reference rows.
+ * @param tokens - Each media chip's words, by source id.
+ * @returns The prompt the model gets.
+ */
+export function withPoseWords(
+  prompt: string,
+  mentioned: Iterable<string>,
+  pool: ReadonlyArray<ReferenceRailItem>,
+  tokens: MentionTokens,
+): string {
+  const notes = [...new Set(mentioned)].flatMap((id) => {
+    const pose = pool.find((row) => row.sourceNodeId === id)?.pose;
+    return pose !== undefined && Object.hasOwn(tokens, id) ? [poseWords(pose, tokens[id]!)] : [];
+  });
+  return [...notes, prompt].join('\n\n');
+}
+
+/**
  * Builds the ProseMirror content for a reference-mention atom from a pool row,
  * so the `@` suggestion and the click-to-insert path (reference rail) stay in
  * sync on the exact same attrs. No trailing space is added (user 2026-07-10:
@@ -117,7 +149,8 @@ export function referenceMentionContent(item: ReferenceRailItem): {
  * no way; its file travels in the pool lists either way. A text chip whose
  * pool row vanished (edge removed mid-flight) or whose node is empty resolves
  * to an empty string. A paragraph an empty optional template input holds back
- * is left out (`heldBackBy`). Pool content is read at CALL time, so invoking this at
+ * is left out (`heldBackBy`). What a mentioned pose image means goes ahead of it all
+ * ({@link withPoseWords}). Pool content is read at CALL time, so invoking this at
  * execute-click picks up the text node's latest words even when the prompt doc
  * itself never changed.
  * @param editor - The prompt editor.
@@ -138,11 +171,14 @@ export function serializePromptText(
   const textSerializers = promptSerializers(editor, pool, tokens);
   // Notes are never sent, nor a paragraph an empty optional input holds back (inner#1811).
   const sent: string[] = [];
+  const mentioned: string[] = [];
   doc.forEach((block, offset) => {
-    if (block.type.name === PROMPT_NOTE_NODE || heldBackBy(blockMentions(block), pool).length > 0) return;
+    const mentions = [...blockMentions(block)];
+    if (block.type.name === PROMPT_NOTE_NODE || heldBackBy(mentions, pool).length > 0) return;
+    mentioned.push(...mentions.flatMap(({ id }) => (typeof id === 'string' ? [id] : [])));
     sent.push(getTextBetween(doc, { from: offset, to: offset + block.nodeSize }, { blockSeparator, textSerializers }));
   });
-  return sent.join(blockSeparator);
+  return withPoseWords(sent.join(blockSeparator), mentioned, pool, tokens);
 }
 
 /**
@@ -329,6 +365,10 @@ function ReferenceMentionChip({
       ),
     [options, sourceId],
   );
+  const resolveNote = React.useCallback(
+    () => referenceNote(options.getPool?.().find((r) => r.sourceNodeId === sourceId)),
+    [options, sourceId],
+  );
   return (
     <HoverPreview
       // A text chip previews its source text live; every other chip (image /
@@ -342,6 +382,7 @@ function ReferenceMentionChip({
       emptyHint={staticEmptyHint}
       resolveOnOpen={kind === 'text' ? resolveTextHover : undefined}
       fullscreen={isVisual ? resolveFullscreen : undefined}
+      note={kind === 'image' ? resolveNote : undefined}
       projectId={projectId}
       // The preview is NOT dimmed, in either mode. Its job is to say what this
       // chip IS; whether the mode can use it is said by the chip body's own

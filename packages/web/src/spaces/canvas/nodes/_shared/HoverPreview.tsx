@@ -8,6 +8,8 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@web/components/ui/hover-card';
+import { ScrollArea } from '@web/components/ui/scroll-area';
+import { useTranslation } from '@web/i18n/use-translation';
 import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import type { MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
 import { MediaFullscreenButton } from '@web/spaces/canvas/nodes/_shared/MediaFullscreenButton';
@@ -98,6 +100,11 @@ export interface HoverPreviewProps {
    * keeps the pointer over itself, so the card would otherwise ride along.
    */
   suppressed?: boolean;
+  /**
+   * What the model is told beside this picture (inner#1827), shown under it. A
+   * function is read when the card opens.
+   */
+  note?: string | (() => string | undefined);
   /** The trigger element (the small thumbnail / chip). */
   children: React.ReactNode;
 }
@@ -133,6 +140,7 @@ export interface HoverPreviewProps {
  * @param root0.above - What the card opens above, when that starts higher than the trigger.
  * @param root0.fullscreen - What full screen shows, when not the preview itself.
  * @param root0.suppressed - Holds the card shut.
+ * @param root0.note - What the model is told beside the picture.
  * @param root0.children - The trigger element (thumbnail / chip).
  * @returns The trigger with (when it has content) a hover preview.
  */
@@ -151,8 +159,10 @@ export function HoverPreview({
   above,
   fullscreen,
   suppressed = false,
+  note,
   children,
 }: HoverPreviewProps): React.JSX.Element {
+  const t = useTranslation();
   // Live-at-open cache (decision C, the prompt `@` chip's live projection):
   // seed at mount, refresh on every open, NEVER clear on close — Radix keeps
   // the content mounted through the close animation, so an open-gated resolve
@@ -169,6 +179,8 @@ export function HoverPreview({
   // A `fullscreen` function is read when the card opens, and kept through
   // the close animation; the button only exists in the open card.
   const [resolvedFullscreen, setResolvedFullscreen] = React.useState<MediaFullscreenSource | null>(null);
+  const [resolvedNote, setResolvedNote] = React.useState<string | undefined>(undefined);
+  const shownNote = typeof note === 'function' ? resolvedNote : note;
   const player = React.useRef<MediaPlayerHandle>(null);
   // A press on the trigger lands outside the card, which the card would read as leaving it: it would close, and open
   // again under the pointer still on the trigger.
@@ -253,6 +265,7 @@ export function HoverPreview({
             }
             if (resolveOnOpen) setResolved(resolveOnOpen());
             if (typeof fullscreen === 'function') setResolvedFullscreen(fullscreen());
+            if (typeof note === 'function') setResolvedNote(note());
           }
         }}
       >
@@ -283,6 +296,16 @@ export function HoverPreview({
                 <MediaFullscreenButton onOpen={openFullscreen} className='absolute inset-e-1.5 top-1.5' />
               ) : null}
             </div>
+            {shownNote ? (
+              <div data-testid='hover-preview-note' className='flex w-[220px] flex-col gap-1 px-1 pt-2 pb-1 text-xs'>
+                <span className='text-muted-foreground'>{t('canvas.pose.note')}</span>
+                <ScrollArea viewportClassName='max-h-[120px]'>
+                  <div className='pe-2'>
+                    <p dir='auto'>{shownNote}</p>
+                  </div>
+                </ScrollArea>
+              </div>
+            ) : null}
           </HoverCardContent>
         ) : null}
       </HoverCard>

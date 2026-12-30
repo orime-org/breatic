@@ -10,7 +10,10 @@ import { describe, it, expect } from 'vitest';
 import * as Y from 'yjs';
 import { storyboardSpec, type ParamDescriptor } from '@breatic/shared';
 
+import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { storyboardRun } from '@web/spaces/canvas/generate/storyboard-run';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 
 const WAN: Record<string, ParamDescriptor> = {
   duration: { description: '', default: 5, min: 2, max: 30, fill: 'panel' },
@@ -61,5 +64,20 @@ describe('the shots part of a run', () => {
       writtenPrompt: 'Shot 1 [0-2s]: a paper boat\nShot 2 [2-5s]: the pond',
       gate: GATE,
     });
+  });
+
+  it('says what a pose image means once, ahead of every shot, and leaves the shots themselves alone (inner#1827)', () => {
+    const shots = SHOTS.map((one) => {
+      const mention = new Y.XmlElement('referenceMention');
+      mention.setAttribute('sourceNodeId', 'p1');
+      mention.setAttribute('kind', 'image');
+      const line = shot(one.id, 'as in ', one.duration);
+      (line.prompt.get(0) as Y.XmlElement).insert(1, [mention]);
+      return line;
+    });
+    const pool = [{ sourceNodeId: 'p1', sourceNodeType: 'image', pose: freshScene() }] as unknown as ReferenceRailItem[];
+    const run = storyboardRun(storyboardSpec(WAN, 't2v'), shots, 5, pool, { p1: 'IMAGE' });
+    expect(run.writtenPrompt).toBe(`${poseWords(freshScene(), 'IMAGE')}\n\nShot 1 [0-2s]: as in IMAGE\nShot 2 [2-5s]: as in IMAGE`);
+    expect(run.gate?.shots.map((one) => one.text)).toEqual(['as in IMAGE', 'as in IMAGE']);
   });
 });

@@ -16,7 +16,8 @@ import { storyboardPrompt, type ExecuteGateInput, type StoryboardSpec } from '@b
 import type * as Y from 'yjs';
 
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
-import { serializePromptFragment } from '@web/spaces/canvas/generate/fragment-prompt';
+import { mentionedSourceIds, promptFragmentWords } from '@web/spaces/canvas/generate/fragment-prompt';
+import { withPoseWords } from '@web/spaces/canvas/generate/reference-mention';
 import type { MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
 import type { VideoPanelViewModel } from '@web/spaces/canvas/generate/video-panel-view-model';
 
@@ -69,11 +70,11 @@ export function storyboardRun(
 ): StoryboardRun {
   if (spec === undefined) return NONE;
   const written = shots.map((shot) => ({
-    prompt: serializePromptFragment(shot.prompt, pool, tokens),
+    prompt: promptFragmentWords(shot.prompt, pool, tokens),
     duration: shot.duration,
   }));
   return {
-    writtenPrompt: storyboardPrompt(spec, written),
+    writtenPrompt: withPoseWords(storyboardPrompt(spec, written), shots.flatMap((shot) => mentionedSourceIds(shot.prompt, pool)), pool, tokens),
     gate: {
       shots: written.map((shot) => ({ text: shot.prompt, duration: shot.duration })),
       total,
