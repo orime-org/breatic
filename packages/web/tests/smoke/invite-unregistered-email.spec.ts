@@ -112,7 +112,7 @@ test('the Project share list shows and revokes its email invitation', async ({ p
   expect(answer.status()).toBe(201);
   await expect(page.getByTestId('share-popover')).toHaveCount(0);
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
-  const email = page.getByText(person.email, { exact: true });
+  const email = page.getByTestId('share-popover').getByText(person.email, { exact: true });
   await expect(email).toBeVisible();
   const pending = await dataOf<{ invitationId: string; email: string; awaitingSignup: boolean }[]>(
     await page.request.get(`/api/v1/projects/${projectId}/invitations`), 'pending invitations');
