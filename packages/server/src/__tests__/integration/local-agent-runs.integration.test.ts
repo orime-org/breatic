@@ -15,11 +15,14 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, inject, vi } from
 
 /** Times a case shortens. */
 const lease = vi.hoisted(() => ({ ms: undefined as number | undefined, presence: undefined as number | undefined }));
+/** Whether the storage, which lending the tools needs, cannot be had. */
+const storage = vi.hoisted(() => ({ down: false }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
   const actual = await importOriginal<typeof CoreModule>();
   return {
     ...actual,
+    getStorageAdapter: () => (storage.down ? Promise.reject(new Error("no storage")) : actual.getStorageAdapter()),
     getAgentConfig: () => ({
       ...actual.getAgentConfig(),
       ...(lease.ms === undefined ? {} : { local_run_lease_ms: lease.ms }),
@@ -58,6 +61,7 @@ afterAll(async () => {
 afterEach(async () => {
   lease.ms = undefined;
   lease.presence = undefined;
+  storage.down = false;
   await Promise.all(open.splice(0).map((client) => client.quit()));
 });
 
@@ -205,6 +209,17 @@ describe("a run", () => {
     await ask(app, who.cookie, "PATCH", `/chat/conversations/${who.conversationId}`, { project_id: who.projectId, role: { template: "director", prompt: "You direct." } });
     await send(app, who, { message: "again" });
     expect((await started(app, who)).instructions).toContain("You direct.");
+  });
+
+  it("is handed over again when it could not be opened on our side, and does not say that the client went away", async () => {
+    const who = await createLocalAgent(app, await seedOwner(sql, app));
+    await send(app, who, { message: "draw a storyboard" });
+    storage.down = true;
+    expect((await take(app, who)).status).toBe(500);
+    storage.down = false;
+    await (await online(who)).next("work");
+    expect((await started(app, who)).messages.map((m) => m.text)).toEqual(["draw a storyboard"]);
+    expect((await rowsOf(who.conversationId)).map((row) => row.role)).toEqual(["user"]);
   });
 
   it("starts once however many times the computer asks", async () => {
