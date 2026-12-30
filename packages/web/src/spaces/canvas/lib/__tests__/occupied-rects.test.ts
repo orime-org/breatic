@@ -17,7 +17,7 @@ import { footprintOf, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 
 /**
  * One node as the document reports it.
- * @param fields - What differs from an empty image node at the origin.
+ * @param fields - What differs from a picture of unknown pixels at the origin.
  * @returns The placement.
  */
 const at = (fields: Partial<NodePlacement> & Pick<NodePlacement, 'id'>): NodePlacement => ({
@@ -74,9 +74,9 @@ describe('occupiedRects', () => {
     }
   });
 
-  it('gives any other node that has never been measured the standard footprint, as deep as its counts reach', () => {
+  it('gives a filled sound its own box, as deep as its counts reach', () => {
     const rects = occupiedRects([at({ id: 'a', type: 'audio', x: 5, y: 7 })], noMeasure);
-    expect(rects).toEqual([{ x: 5, y: 7, width: WITH_COUNTS, height: Math.max(EMPTY_NODE_SIZE.height, COUNTS_COLUMN_FLOW_DEPTH) }]);
+    expect(rects).toEqual([{ x: 5, y: 7, width: WITH_COUNTS, height: COUNTS_COLUMN_FLOW_DEPTH }]);
   });
 
   it('sizes a picture of unknown pixels by what was measured', () => {

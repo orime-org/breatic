@@ -222,14 +222,14 @@ async function main(): Promise<void> {
   /**
    * End-to-end "can collab actually process a document" health probe. Opens a
    * server-side direct connection to a sentinel doc (a non-project name, so
-   * the auth hook skips it), loads it, and tears it down within
-   * a timeout. The infra probes (PG / Redis / listen socket) all stay green when
+   * the auth hook skips it) within a timeout, which loads it, and closes it
+   * again however late it opened. The infra probes (PG / Redis / listen socket) all stay green when
    * the process is alive but has stopped serving connections (throttle-ban /
    * doc-pipeline wedge); this walks the real load-and-process path, so such a
    * wedge makes it hang past the timeout → false → healthz red → LB recycles the
    * process. Resolves false (never throws) so one stuck probe can't crash the
    * health handler.
-   * @returns True when the sentinel round-trip completed within the timeout.
+   * @returns True when the sentinel doc opened within the timeout.
    */
   const probeDocProcessing = (): Promise<boolean> =>
     opensInTime(() => hocuspocus.openDirectConnection(HEALTHZ_PROBE_DOC), HEALTHZ_PROBE_TIMEOUT_MS);

@@ -226,7 +226,7 @@ export function planGroupFit(groupId: string, members: ReadonlyMap<string, Rect>
  * every member of a moved Group carried along by the Group's travel, so the
  * drag-stop planner judges landings against the arranged layout.
  * @param nodes - Every node, in absolute form, as the document has them.
- * @param moved - Each moved unit's new absolute top-left.
+ * @param moved - Each moved node's new absolute position (`movedNodes`), notes included.
  * @returns The nodes as they stand afterwards.
  */
 export function arrangeFrame(nodes: readonly DragNode[], moved: ReadonlyMap<string, Point>): DragNode[] {

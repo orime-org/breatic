@@ -164,7 +164,7 @@ interface CanvasState {
   consumeHistoryCommand: () => void;
   /** Post a Tidy up request from the chrome viewport toolbar. */
   requestTidyUp: () => void;
-  /** Clear the mailbox once the canvas has arranged itself. */
+  /** Clear the mailbox as the canvas takes the request. */
   consumeTidyUp: () => void;
   /** Mirror whether Tidy up can run, for the toolbar. */
   setCanTidyUp: (canTidyUp: boolean) => void;

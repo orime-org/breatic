@@ -73,7 +73,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
-      ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
+      ["Moving around the canvas", "panning, zooming, tidying up the whole canvas, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
       ["Source slots", "filling a model's source slots on screen"],
