@@ -236,10 +236,11 @@ export const pricingRuleSchema = z.strictObject({
 export type PricingRule = z.infer<typeof pricingRuleSchema>;
 
 /**
- * One input limit of an upstream's own: a JSONata condition over the run, read as a pricing formula reads it, frame
- * sizes (`get_pixels`) apart, which it is not given (top-level fields under the upstream's names; values, and the sub-fields of list items, as our catalog spells them),
- * and the upstream's own words for the limit. A run it holds for cannot go there. A limit announced for a date carries
- * `from` (an ISO 8601 UTC time) and holds only from then on.
+ * One input limit of an upstream's own: a JSONata condition over the run, read as a pricing formula reads it except
+ * that it is given no frame sizes (`get_pixels`): top-level fields under the upstream's names; values, and the
+ * sub-fields of list items, as our catalog spells them. With it go the upstream's own words for the limit. A run it
+ * holds for cannot go there. A limit announced for a date carries `from` (an ISO 8601 UTC time) and holds only from
+ * then on.
  */
 export const rejectSchema = z.strictObject({
   when: z.string().min(1),
