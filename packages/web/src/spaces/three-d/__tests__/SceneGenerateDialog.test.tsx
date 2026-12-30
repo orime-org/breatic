@@ -10,6 +10,7 @@ import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { ApiException } from '@web/data/api/types';
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { toast } from '@web/lib/toast';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
@@ -228,6 +229,29 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     await user.click(await screen.findByTestId('scene-image-picker-item-a1'));
     await waitFor(() => expect(slotImage(0)).toBe('https://cdn.test/a1.png'));
     expect(addable()).toEqual([false, true, false, false]);
+  });
+
+  it('asks for storage before a view\'s file picker opens (inner#1040 L2)', async () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    const others = api.get.getMockImplementation()!;
+    let full: unknown[] = [{ limit: 'storage', max: 100, remedy: 'upgrade' }];
+    api.get.mockImplementation(async (url: string) => (url === '/tier-limits' ? { full } : others(url) as unknown));
+    const user = userEvent.setup();
+    renderDialog();
+    await ready();
+    await pickMode(user, 'i23d');
+    click.mockClear();
+    await user.click(screen.getByTestId('scene-generate-view-0-add'));
+    await user.click(await screen.findByTestId('scene-generate-view-upload'));
+    await waitFor(() => expect(useTierLimitPrompt.getState().prompt).not.toBeNull());
+    expect(api.get).toHaveBeenCalledWith('/tier-limits', { params: { limit: 'storage', projectId: PROJECT } });
+    expect(click).not.toHaveBeenCalled();
+    useTierLimitPrompt.setState({ prompt: null });
+    full = [];
+    await user.click(screen.getByTestId('scene-generate-view-0-add'));
+    await user.click(await screen.findByTestId('scene-generate-view-upload'));
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    click.mockRestore();
   });
 
   it('moves the later views forward when a middle one is removed', async () => {

@@ -42,7 +42,8 @@ interface NewStudioDialogProps {
  * stays pressable (inner#1652): a press names every field in the way under it,
  * and one that beats the slug check waits for it. On submit `useCreateStudio`
  * creates the studio, refreshes the rail list and navigates into it; a server
- * error (taken slug lost a race, per-user limit, rate limit) surfaces inline.
+ * error (taken slug lost a race, rate limit) surfaces inline, and a full plan is
+ * told by the plan prompt.
  * The personal/team type radio and the synchronous `takenSlugs` set the old stub
  * carried are gone: a personal studio is created at registration, never here,
  * and global uniqueness can only be a server check, not a client-side set.

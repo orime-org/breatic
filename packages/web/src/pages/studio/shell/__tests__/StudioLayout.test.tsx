@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -20,6 +20,9 @@ vi.mock('@web/data/api/notifications', () => ({
   notificationsApi: { list: vi.fn() },
   EMPTY_RESOLVED: { users: {}, studios: {}, projects: {} },
 }));
+const withTierRoom = vi.hoisted(() => vi.fn<(question: unknown, open: () => void) => void>());
+vi.mock('@web/data/tier-limit/tier-room', () => ({ withTierRoom }));
+import userEvent from '@testing-library/user-event';
 import { studiosApi } from '@web/data/api/studios';
 import { notificationsApi , EMPTY_RESOLVED } from '@web/data/api/notifications';
 
@@ -84,5 +87,16 @@ describe('StudioLayout — shell structure (top bar full-width on top, rail belo
     setup();
     expect(await screen.findByTestId('outlet-child')).toBeInTheDocument();
     expect(screen.getByRole('navigation')).toBeInTheDocument();
+  });
+});
+
+describe('StudioLayout: New Studio (inner#1040 L1)', () => {
+  it('opens its form only once there is room for another team Studio', async () => {
+    setup();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'New Studio' }));
+    expect(withTierRoom).toHaveBeenCalledExactlyOnceWith({ limit: 'team_studios' }, expect.any(Function));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => withTierRoom.mock.calls[0]![1]());
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });
