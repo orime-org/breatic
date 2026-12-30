@@ -392,7 +392,8 @@ describe("Agent consumers stay continuous until the next run registers", () => {
     expect(admission, "the card answer registered no agent-admission consumer").toBeGreaterThanOrEqual(0);
     expect(run).toBeGreaterThan(admission);
     expect(agentGaps(who.userId, admission, run)).toEqual([]);
-    expect(await cardStatus(who.conversationId, "handback-ask")).toBe("awaiting");
+    // The queued message's turn closes the waiting card, as every new message does (conversation-message.repo.ts).
+    expect(await cardStatus(who.conversationId, "handback-ask")).toBe("success");
     await until(() => allReleased(who.userId, AGENT_KINDS));
   });
 });
