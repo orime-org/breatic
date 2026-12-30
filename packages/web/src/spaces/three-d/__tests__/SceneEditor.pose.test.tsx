@@ -14,6 +14,8 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
 import { SceneSession } from '@web/data/yjs/scene-session';
 import SceneEditor from '@web/spaces/three-d/SceneEditor';
+// Loaded with this file, so the lazy panel is there within the wait of a `findBy`.
+import '@web/spaces/three-d/SceneInspector';
 import { useUIStore } from '@web/stores/ui';
 import type { SceneViewportProps } from '@web/spaces/three-d/viewport/scene-viewport-props';
 
