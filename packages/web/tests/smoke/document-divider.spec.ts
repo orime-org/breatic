@@ -330,7 +330,8 @@ test('an input method on a selected divider writes nothing, during or after (A5)
     selectionStart: 2,
     selectionEnd: 2,
   });
-  // The browser shows what is being composed; the document takes none of it.
+  // Neither the document nor the lines on the page take any of it.
+  expect(await page.locator(`${EDITOR} p`).allInnerTexts()).toEqual(['Above', 'Below']);
   expect(await page.evaluate((selector) => {
     const { state } = (document.querySelector(selector) as unknown as {
       editor: { state: { doc: { textContent: string }; selection: { node?: { type: { name: string } } } } };

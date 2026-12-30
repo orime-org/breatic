@@ -57,6 +57,7 @@ interface KeysEditor {
   readonly prosemirrorView: EditorView;
   removeBlocks: BlockNoteEditor<never, never, never>['removeBlocks'];
   insertBlocks: BlockNoteEditor<never, never, never>['insertBlocks'];
+  transact: BlockNoteEditor<never, never, never>['transact'];
   setTextCursorPosition: BlockNoteEditor<never, never, never>['setTextCursorPosition'];
   canNestBlock: BlockNoteEditor<never, never, never>['canNestBlock'];
   nestBlock: BlockNoteEditor<never, never, never>['nestBlock'];
@@ -330,10 +331,13 @@ function leaveEdgeTable(editor: KeysEditor, dir: EdgeArrow): boolean {
   // Past the table that way, anything a selection can stand on — a block
   // nested under the table, a divider — means the body goes on.
   if (Selection.findFrom(view.state.doc.resolve(exit.edge), before ? -1 : 1) !== null) return false;
-  const [opened] = editor.insertBlocks([{ type: 'paragraph' }] as never, exit.blockId, before ? 'before' : 'after');
-  if (opened === undefined) return false;
-  editor.setTextCursorPosition(opened, 'start');
-  return true;
+  // One transaction, so a Space with no room refuses the line and the caret's move together.
+  return editor.transact(() => {
+    const [opened] = editor.insertBlocks([{ type: 'paragraph' }] as never, exit.blockId, before ? 'before' : 'after');
+    if (opened === undefined) return false;
+    editor.setTextCursorPosition(opened, 'start');
+    return true;
+  });
 }
 
 /**
