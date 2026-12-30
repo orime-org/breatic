@@ -3,7 +3,8 @@
 
 /**
  * MAGI-2.5 (inner#2511): text, image and reference to video, run on our gateway alone. Each model takes what the MAGI-2
- * model of its mode takes, with ten reference videos and audios and relaxed moderation besides.
+ * model of its mode takes, with more references (47 images and 3 style images, ten videos, ten audios) and relaxed
+ * moderation besides.
  */
 
 import { describe, expect, it } from "vitest";
