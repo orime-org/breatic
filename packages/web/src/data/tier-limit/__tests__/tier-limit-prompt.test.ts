@@ -209,6 +209,24 @@ describe('withTierRoom', () => {
     expect(prompt()).toBeNull();
   });
 
+  it.each([
+    ['the prompt', [{ limit: 'studio_members', max: 5, remedy: 'upgrade' }]],
+    ['the form', []],
+  ])('opens nothing over a page the user went to while the read was out: not %s', async (_what, full) => {
+    const open = vi.fn();
+    const here = window.location.pathname;
+    try {
+      answer(200, { data: { full } });
+      const press = withTierRoom({ limit: 'studio_members', studioId: 's' }, open);
+      window.history.pushState(null, '', '/studio/another');
+      await press;
+      expect(prompt()).toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      window.history.pushState(null, '', here);
+    }
+  });
+
   it('leaves the entry to the later press when it is pressed again while the read is out', async () => {
     answer(200, { data: { full: [] } });
     const first = vi.fn();

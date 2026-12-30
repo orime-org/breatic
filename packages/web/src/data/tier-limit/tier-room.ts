@@ -42,7 +42,8 @@ export async function readTierLimits(question: TierLimitQuestion): Promise<TierL
 let latest = 0;
 
 /**
- * Run an entry's press: read the ceilings, then hand them on unless another entry was pressed meanwhile.
+ * Run an entry's press: read the ceilings, then hand them on unless another entry was pressed meanwhile or the user
+ * went to another page, which the answer is not about.
  * @param question - Which ceiling, and where.
  * @param next - Told the reached ones.
  * @returns When the press is over.
@@ -50,8 +51,9 @@ let latest = 0;
 export async function withTierLimits(question: TierLimitQuestion, next: (full: TierLimitsAnswer['full']) => void): Promise<void> {
   latest += 1;
   const press = latest;
+  const pressedOn = window.location.pathname;
   const full = await readTierLimits(question);
-  if (press === latest) next(full);
+  if (press === latest && window.location.pathname === pressedOn) next(full);
 }
 
 /**
