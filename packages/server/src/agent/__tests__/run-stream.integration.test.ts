@@ -31,6 +31,8 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 import crypto from "node:crypto";
+import { once } from "node:events";
+import net from "node:net";
 import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
 import { createRunStreams } from "@server/agent/run-stream.js";
 
@@ -218,4 +220,60 @@ describe("a run's stream", () => {
     expect(seen).toBe("abc");
     expect(unhandled).toEqual([]);
   });
+});
+
+describe("a connection that takes subscriptions", () => {
+  it("hears a channel asked for as it connects, before it is ready (inner#1858)", async () => {
+    const client = createRedisClient(env.REDIS_URL, { name: "connecting-test" });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      client.connect().catch(() => {});
+      await once(client, "connect");
+      await client.subscribe("connecting");
+      await vi.waitFor(() => expect(client.status).toBe("ready"));
+      await publisherClient.publish("connecting", "x");
+      await vi.waitFor(() => expect(heard).toEqual(["connecting"]));
+    } finally {
+      client.disconnect();
+    }
+  });
+
+  it("keeps one asked for on a connection that opened and died before it was ready (inner#1858)", async () => {
+    const target = new URL(env.REDIS_URL);
+    const open = new Set<net.Socket>();
+    let answering = false;
+    const proxy = net.createServer((incoming) => {
+      incoming.on("error", () => {});
+      open.add(incoming);
+      if (!answering) return;
+      const upstream = net.connect(Number(target.port), target.hostname);
+      upstream.on("error", () => {});
+      incoming.on("close", () => upstream.destroy());
+      upstream.on("close", () => incoming.destroy());
+      incoming.pipe(upstream).pipe(incoming);
+    });
+    await new Promise<void>((resolve) => { proxy.listen(0, "127.0.0.1", resolve); });
+    const through = new URL(env.REDIS_URL);
+    through.hostname = "127.0.0.1";
+    through.port = String((proxy.address() as net.AddressInfo).port);
+    const client = createRedisClient(through.toString(), { name: "half-open-test" });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      client.connect().catch(() => {});
+      await vi.waitFor(() => expect(client.status).toBe("connect"));
+      const asked = client.subscribe("half-open");
+      answering = true;
+      await vi.waitFor(() => expect(open.size).toBeGreaterThan(0));
+      for (const socket of open) socket.destroy();
+      await asked;
+      await publisherClient.publish("half-open", "x");
+      await vi.waitFor(() => expect(heard).toEqual(["half-open"]));
+    } finally {
+      client.disconnect();
+      for (const socket of open) socket.destroy();
+      await new Promise((resolve) => proxy.close(resolve));
+    }
+  }, 15_000);
 });

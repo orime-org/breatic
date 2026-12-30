@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Lock } from 'lucide-react';
 
 import { cn } from '@web/lib/utils';
 
 interface NodeShellProps {
   selected?: boolean;
-  locked?: boolean;
   children: React.ReactNode;
   className?: string;
   /** Forwarded down for stable e2e selectors per type node. */
@@ -23,9 +21,9 @@ const IDLE_BORDER = 'border-border hover:border-foreground-disabled';
 
 /**
  * Unified outer shell for every canvas node (text / image / audio / video
- * / annotation). Owns the single 1px border (selection / hover colour),
- * the lock indicator, AND the corner clip (`overflow-hidden`) so type nodes
- * only have to render their body. The clip is the concentric-radius fix
+ * / annotation). Owns the single 1px border (selection / hover colour)
+ * AND the corner clip (`overflow-hidden`) so type nodes only have to render
+ * their body. The clip is the concentric-radius fix
  * (user report 2026-07-03): the shell is rounded with a 1px border and zero
  * padding, so any edge-touching child (image, iframe, text fade)
  * carrying its own radius curves faster than the border's inner
@@ -36,7 +34,6 @@ const IDLE_BORDER = 'border-border hover:border-foreground-disabled';
  * while selected.
  * @param root0 - Node shell props.
  * @param root0.selected - Whether the node is selected, tinting its own 1px border with the selected colour (no ring / offset).
- * @param root0.locked - Whether the node is locked, rendering the lock indicator.
  * @param root0.children - The type node's body rendered inside the shell.
  * @param root0.className - Extra classes merged onto the shell (per-modality sizing / color).
  * @param root0.testId - Stable test id for the shell root, per type node.
@@ -44,7 +41,6 @@ const IDLE_BORDER = 'border-border hover:border-foreground-disabled';
  */
 export function NodeShell({
   selected = false,
-  locked = false,
   children,
   className,
   testId,
@@ -53,7 +49,6 @@ export function NodeShell({
     <div
       data-testid={testId ?? 'node-shell'}
       data-selected={selected ? 'true' : 'false'}
-      data-locked={locked ? 'true' : 'false'}
       className={cn(
         // `canvas-node-shell` is the stable hook the drag-lift CSS rule targets
         // (`.react-flow__node.dragging .canvas-node-shell` → shadow in index.css);
@@ -66,15 +61,6 @@ export function NodeShell({
         className,
       )}
     >
-      {locked ? (
-        <div
-          aria-hidden='true'
-          data-testid='node-lock-indicator'
-          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
-        >
-          <Lock className='h-3 w-3' />
-        </div>
-      ) : null}
       {children}
     </div>
   );

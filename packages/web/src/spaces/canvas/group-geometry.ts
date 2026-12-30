@@ -38,8 +38,12 @@ export const GROUP_PADDING = 24;
 /** Smallest a Group may be manually resized to when it holds no members. */
 export const GROUP_MIN_SIZE = 40;
 
+/** The shell's 1px border above and below what a node holds (`NodeShell`), measured with it but no part of the body's own height. */
+export const NODE_BORDER_PX = 2;
+
 /**
- * The footprint of an empty / handling content node (`NodeContent`: 288 × 192).
+ * The footprint of an empty / handling content node: `NodeContent`'s 288 × 192
+ * box and the border above and below it.
  *
  * Every path that has to size a node ReactFlow has not measured yet reads this
  * one, because the size decides where the node's centre is and the centre
@@ -47,14 +51,14 @@ export const GROUP_MIN_SIZE = 40;
  * question two ways for the same node. It lives here rather than with node
  * creation so the geometry that depends on it needs nothing but arithmetic.
  */
-export const EMPTY_NODE_SIZE = { width: 288, height: 192 } as const;
+export const EMPTY_NODE_SIZE = { width: 288, height: 192 + NODE_BORDER_PX } as const;
 
 /**
- * What a media node draws around its picture: the shell's 1px border
- * (`NodeShell`) and `NodeMediaInset`'s `p-1`, on each side. A 400×300 picture's
- * node measures 218.5 in the browser.
+ * What a media node draws around its picture: the shell's border and
+ * `NodeMediaInset`'s `p-1`, on each side. A 400×300 picture's node measures
+ * 218.5 in the browser.
  */
-export const MEDIA_FRAME_PX = 2 * 1 + 2 * 4;
+export const MEDIA_FRAME_PX = NODE_BORDER_PX + 2 * 4;
 
 /**
  * The least height of an empty node's body when the node already knows its
@@ -73,6 +77,27 @@ export const PLANNED_BODY_MIN_PX = 94;
 export function mediaNodeHeight(width: number, height: number): number {
   return ((EMPTY_NODE_SIZE.width - MEDIA_FRAME_PX) * height) / width + MEDIA_FRAME_PX;
 }
+
+/**
+ * How tall a node is with this picture in it, drawn at the node's width, and
+ * never shorter than its body while it waits for the picture.
+ * @param size - The picture's pixels, when known.
+ * @param size.width - Its width.
+ * @param size.height - Its height.
+ * @returns The node's height in flow coordinates.
+ */
+export function nodeHeight(size: { width: number; height: number } | undefined): number {
+  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
+  return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
+}
+
+/**
+ * How tall a filled node is where that does not depend on what it holds: the
+ * shell's border around a sound's two rows (`AudioNode`) or the 3D box
+ * (`ThreeDNode`), as the browser measures them, and a web page's frame, its
+ * body as tall as an empty node's (`WebNode`).
+ */
+export const FILLED_NODE_HEIGHT: Readonly<Record<string, number>> = { audio: 110, '3d': 130, web: EMPTY_NODE_SIZE.height };
 
 /**
  * The center point of a rect.

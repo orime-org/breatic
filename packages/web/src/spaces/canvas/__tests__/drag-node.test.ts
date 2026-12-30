@@ -112,7 +112,7 @@ describe('toPlacedDragNode', () => {
     // The size decides where the centre is and the centre decides which Group
     // a node belongs to, so a number of this module's own would answer that
     // question differently from the paths running in the same frame. It did:
-    // extracting this module wrote 200 where the canvas reads 192.
+    // extracting this module wrote a number of its own.
     const unmeasured: Node = { id: 'u', type: 'image', position: { x: 0, y: 0 }, data: {} };
     expect(toPlacedDragNode(unmeasured, new Map()).size).toEqual({
       width: EMPTY_NODE_SIZE.width,
@@ -345,5 +345,18 @@ describe('planDragStop', () => {
     expect(ops.expansions).toEqual([
       { groupId: 'g', position: { x: 0, y: 0 }, width: 274, height: 274 },
     ]);
+  });
+
+  it('sizes a Group the drag never touched, where an arrange leaves it', () => {
+    const group: Node = { id: 'g', type: 'group', position: { x: 0, y: 0 }, width: 200, height: 200, data: {} };
+    const member: Node = { id: 'm', type: 'image', parentId: 'g', position: { x: 150, y: 24 }, measured: { width: 100, height: 100 }, data: {} };
+    const loose: Node = { id: 'loose', type: 'image', position: { x: 5000, y: 0 }, measured: { width: 100, height: 100 }, data: {} };
+    const all = [group, member, loose];
+
+    const ops = planDragStop({
+      dragged: [loose], onScreen: all, settled: all, heldByRemote: new Set(), resizedByRemote: new Set(), paintedAt: () => undefined,
+    });
+
+    expect(ops.expansions).toEqual([{ groupId: 'g', position: { x: 0, y: 0 }, width: 274, height: 200 }]);
   });
 });

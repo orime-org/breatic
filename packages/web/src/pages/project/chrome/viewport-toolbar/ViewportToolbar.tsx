@@ -10,6 +10,7 @@ import {
   Redo2,
   Scan,
   Undo2,
+  Workflow,
 } from 'lucide-react';
 import { getLocale } from '@breatic/shared';
 
@@ -57,11 +58,15 @@ interface ViewportToolbarProps {
    */
   canUndo?: boolean;
   canRedo?: boolean;
+  /** Whether the canvas has anything to arrange; the button is disabled until it does. */
+  canTidyUp?: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
   /** Apply an arbitrary zoom (popover preset / custom input). */
   onZoomChange: (zoom: number) => void;
   onFit: () => void;
+  /** Arrange the whole canvas along its links (inner#1858). */
+  onTidyUp: () => void;
   onToggleSnap: () => void;
   onToggleMinimap: () => void;
   /** Optional — wired when the history engine lands. */
@@ -79,10 +84,10 @@ interface ViewportToolbarProps {
 /**
  * Floating overlay sitting in the canvas viewport's bottom end corner.
  *
- * Eight buttons in four groups separated by 1px dividers:
+ * Nine buttons in four groups separated by 1px dividers:
  *   1. History:  ↶ undo  ↷ redo
  *   2. Zoom:     -  100%  +
- *   3. Fit:      ⤢ fit
+ *   3. Fit:      ⤢ fit   tidy up
  *   4. View aux: ▦ snap-to-grid   ▤ minimap
  *
  * Notes:
@@ -107,10 +112,12 @@ interface ViewportToolbarProps {
  * @param root0.snapToGrid - Whether snap-to-grid is enabled (drives the snap toggle's pressed state).
  * @param root0.canUndo - Whether an undo is available; when `false`, the undo button is disabled.
  * @param root0.canRedo - Whether a redo is available; when `false`, the redo button is disabled.
+ * @param root0.canTidyUp - Whether Tidy up has anything to arrange; when `false`, its button is disabled.
  * @param root0.onZoomIn - Zooms the canvas in by one step.
  * @param root0.onZoomOut - Zooms the canvas out by one step.
  * @param root0.onZoomChange - Applies an arbitrary zoom (popover preset or custom input).
  * @param root0.onFit - Fits all nodes into the viewport.
+ * @param root0.onTidyUp - Arranges the whole canvas along its links.
  * @param root0.onToggleSnap - Toggles snap-to-grid.
  * @param root0.onToggleMinimap - Toggles minimap visibility.
  * @param root0.onUndo - Undo handler, wired when the canvas history engine lands.
@@ -124,10 +131,12 @@ export function ViewportToolbar({
   snapToGrid,
   canUndo = false,
   canRedo = false,
+  canTidyUp = false,
   onZoomIn,
   onZoomOut,
   onZoomChange,
   onFit,
+  onTidyUp,
   onToggleSnap,
   onToggleMinimap,
   onUndo,
@@ -196,6 +205,14 @@ export function ViewportToolbar({
               read as "expand / fullscreen" which conflicts with the
               actual action. */}
           <Scan className='h-3.5 w-3.5' />
+        </VtButton>
+        <VtButton
+          aria-label={t('viewportToolbar.tidyUp')}
+          tooltip={t('viewportToolbar.tidyUp')}
+          onClick={onTidyUp}
+          disabled={!canTidyUp}
+        >
+          <Workflow className='h-3.5 w-3.5' />
         </VtButton>
       </Group>
       <Group last>

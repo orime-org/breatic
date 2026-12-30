@@ -22,11 +22,8 @@ import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
-import {
-  TEXT_BODY_BOX,
-  TEXT_BODY_MAX_HEIGHT,
-  TextNodeEditor,
-} from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { TextNodeEditor } from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { TEXT_BODY_MAX_HEIGHT, TEXT_DISPLAY_CLASS } from '@web/spaces/canvas/text-body-box';
 
 interface TextNodeProps {
   data: TextNodeView;
@@ -306,13 +303,7 @@ export const TextNode = React.memo(function TextNode({
                 data-testid='text-node-body'
                 dir='auto'
                 onDoubleClick={startEdit}
-                // Box metrics come from the editor's own constant, so the two
-                // states cannot drift apart. What is added here is display-only:
-                // the height cap with clipping (the editor scrolls instead), and
-                // `break-spaces` — ProseMirror sets that on its editable element
-                // and the two differ on whether a run of spaces at a line end
-                // takes up room, so this declares the value the editor computes.
-                className={`${TEXT_BODY_MAX_HEIGHT} ${TEXT_BODY_BOX} [unicode-bidi:plaintext] overflow-hidden whitespace-break-spaces`}
+                className={TEXT_DISPLAY_CLASS}
               >
                 {text}
               </div>

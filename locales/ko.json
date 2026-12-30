@@ -782,6 +782,7 @@
       "arrangeGrid": "격자로 배열",
       "arrangeRow": "가로로 배열",
       "arrangeColumn": "세로로 배열",
+      "arrangeFlow": "연결 순서로 배열",
       "download": "일괄 다운로드",
       "insertDocument": "문서에 삽입"
     },
@@ -839,7 +840,9 @@
       "locked": "이 항목은 잠겨 있습니다. 변경하려면 잠금을 해제하세요.",
       "handling": "이 항목에 아직 실행 중인 작업이 있습니다. 작업 목록을 여세요.",
       "notYours": "이 주석은 본인이 작성한 것이 아닙니다.",
-      "remote": "다른 사용자가 이 항목을 이동하고 있습니다."
+      "remote": "다른 사용자가 이 항목을 이동하고 있습니다.",
+      "lockedStay": "잠긴 노드 {count}개는 제자리에 그대로 있습니다. 정렬하려면 잠금을 해제하세요.",
+      "remoteStay": "노드 {count}개는 다른 사용자가 이동하고 있어 제자리에 그대로 있습니다."
     },
     "annotation": {
       "placeholder": "주석 작성 · Enter 로 확정",
@@ -5255,6 +5258,7 @@
     "zoomIn": "확대",
     "fit": "맞춤",
     "fitAria": "뷰포트에 맞춤",
+    "tidyUp": "전체 정렬",
     "snap": {
       "on": "격자에 맞추기 사용",
       "off": "격자에 맞추기 해제",

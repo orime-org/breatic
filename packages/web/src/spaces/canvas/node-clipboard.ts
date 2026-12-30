@@ -16,6 +16,7 @@ import type { CanvasNodeFields, NodeResultCell } from '@breatic/shared';
 import { MEDIA_ANNOTATION_THREADS_KEY, NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId, t } from '@breatic/shared';
 import { rebindVideoToolDrafts } from '@web/data/video-tool-node-data';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
+import { ordinalCompare } from '@web/lib/ordinal-compare';
 import { validResultCells } from '@web/data/yjs/node-view';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
@@ -443,7 +444,7 @@ function cloneEdges(
   keepUpstream: (sourceId: string) => boolean,
 ): CanvasEdge[] {
   const ordered = [...edges].sort(
-    (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || ordinalCompare(a.id, b.id),
   );
   const out: CanvasEdge[] = [];
   let last = -Infinity;

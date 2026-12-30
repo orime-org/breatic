@@ -782,6 +782,7 @@
       "arrangeGrid": "Grille",
       "arrangeRow": "Ligne",
       "arrangeColumn": "Colonne",
+      "arrangeFlow": "Par connecteurs",
       "download": "Télécharger",
       "insertDocument": "Insérer dans un document"
     },
@@ -839,7 +840,9 @@
       "locked": "Cet élément est verrouillé. Déverrouillez-le pour le modifier.",
       "handling": "Des tâches sont encore en cours sur cet élément. Ouvrez sa liste de tâches.",
       "notYours": "Cette annotation n’est pas la vôtre.",
-      "remote": "Quelqu’un d’autre est en train de déplacer cet élément."
+      "remote": "Quelqu’un d’autre est en train de déplacer cet élément.",
+      "lockedStay": "{count, plural, one {# nœud verrouillé reste à sa place. Déverrouillez-le pour l’organiser.} many {# de nœuds verrouillés restent à leur place. Déverrouillez-les pour les organiser.} other {# nœuds verrouillés restent à leur place. Déverrouillez-les pour les organiser.}}",
+      "remoteStay": "{count, plural, one {# nœud reste à sa place : quelqu’un d’autre est en train de le déplacer.} many {# de nœuds restent à leur place : quelqu’un d’autre est en train de les déplacer.} other {# nœuds restent à leur place : quelqu’un d’autre est en train de les déplacer.}}"
     },
     "annotation": {
       "placeholder": "Écrivez une annotation · Enter pour confirmer",
@@ -5255,6 +5258,7 @@
     "zoomIn": "Zoom avant",
     "fit": "Ajuster",
     "fitAria": "Ajuster à la fenêtre",
+    "tidyUp": "Tout organiser",
     "snap": {
       "on": "Activer l’alignement sur la grille",
       "off": "Désactiver l’alignement sur la grille",

@@ -167,7 +167,7 @@ describe('startMiniToolRun', () => {
     expect(edges.every((edge) => edge.source === 'src' && edge.toolId === 'audio.separate')).toBe(true);
     // Each node's footprint, which the camera frames.
     expect(run.onBuilt).toHaveBeenCalledWith(
-      nodes.map((node) => ({ id: node.id, position: node.position, ...EMPTY_NODE_SIZE })),
+      nodes.map((node) => ({ id: node.id, position: node.position, width: 288, height: 194 })),
       undefined,
     );
   });

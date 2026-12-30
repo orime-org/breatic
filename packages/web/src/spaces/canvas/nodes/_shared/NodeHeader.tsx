@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { Lock } from 'lucide-react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
@@ -22,7 +23,7 @@ interface NodeHeaderProps {
   selected?: boolean;
   /** Viewer or commenter mode — the name is read-only. */
   readOnly?: boolean;
-  /** Locked — the node is locked, so the name is frozen (no inline edit). */
+  /** Locked — a lock follows the name, and the name is frozen (no inline edit). */
   locked?: boolean;
   /** Commit a rename (Enter / blur with a non-blank value); omit for a display-only header. */
   onRename?: (name: string) => void;
@@ -51,7 +52,8 @@ const NAME_WIDTH = {
 
 /**
  * The node name header rendered above a content node's body: a fixed-size
- * row of the modality icon + the editable name. Double-click the name to
+ * row of the modality icon + the editable name, and a lock on a locked node: a
+ * picture or words would cover one drawn on the body. Double-click the name to
  * edit inline; Enter or blur commits a non-blank value, Escape cancels.
  * Pure presentational — the parent wires `onRename` to the Yjs write.
  * @param root0 - Node header props.
@@ -59,7 +61,7 @@ const NAME_WIDTH = {
  * @param root0.name - The current node name (blank → modality label).
  * @param root0.selected - Whether the node is selected; deepens/brightens the name + icon.
  * @param root0.readOnly - Viewer or commenter mode; disables editing.
- * @param root0.locked - Whether the node is locked; freezes the name (no inline edit).
+ * @param root0.locked - Whether the node is locked; draws the lock after the name and freezes the name (no inline edit).
  * @param root0.onRename - Called with the new name on commit.
  * @param root0.sharesLine - Whether the resolution badge shares this line.
  * @returns The node name header element.
@@ -141,6 +143,7 @@ export function NodeHeader({
           {displayName}
         </span>
       )}
+      {locked ? <Lock className='h-3 w-3 shrink-0' data-testid='node-lock-indicator' aria-hidden='true' /> : null}
     </DirectionRegion>
   );
 }

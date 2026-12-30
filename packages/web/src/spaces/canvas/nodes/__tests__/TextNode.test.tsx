@@ -45,7 +45,7 @@ import {
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { TextNode } from '@web/spaces/canvas/nodes/TextNode';
-import { TEXT_BODY_BOX } from '@web/spaces/canvas/nodes/TextNodeEditor';
+import { TEXT_BODY_BOX } from '@web/spaces/canvas/text-body-box';
 import { ownDirection } from '@web/test-utils/own-direction';
 import type { TextNodeView } from '@web/data/yjs/node-view';
 

@@ -18,7 +18,7 @@ import {
   nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
-import { EMPTY_NODE_SIZE, MEDIA_FRAME_PX, PLANNED_BODY_MIN_PX, mediaNodeHeight } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, nodeHeight } from '@web/spaces/canvas/group-geometry';
 import { GAP_PX, NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { gridTileRects } from '@web/spaces/canvas/mini-tool/grid-export';
 import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
@@ -39,17 +39,6 @@ export interface PlacedOutput {
   height: number;
   /** The result's pixel size, when the run plans it; its node is built with it. */
   size?: OutputSize;
-}
-
-/**
- * How tall a node is with this picture in it, drawn at the node's width, and
- * never shorter than its body while it waits for the picture.
- * @param size - The picture's pixels, when known.
- * @returns The node's height in flow coordinates.
- */
-export function nodeHeight(size: OutputSize | undefined): number {
-  if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
-  return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
 }
 
 /**

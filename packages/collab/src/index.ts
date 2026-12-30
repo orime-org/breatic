@@ -46,7 +46,7 @@ import {
 import { getTimelineConfig, loadLocales, onDatabaseWaitTimeout, publishSceneLookSettled } from "@breatic/core";
 import { collabPostgresHint } from "@collab/collab-core-env.js";
 import { getCollabConfig, getReassemblyLimits } from "@collab/config.js";
-import { buildCollabHealthChecks } from "@collab/infra/health-checks.js";
+import { buildCollabHealthChecks, opensInTime } from "@collab/infra/health-checks.js";
 import { createCollabServer } from "@collab/hocuspocus.js";
 import { startTaskListener } from "@collab/services/task-listener.js";
 import { startLifecycleListener } from "@collab/services/lifecycle-listener.js";
@@ -222,40 +222,17 @@ async function main(): Promise<void> {
   /**
    * End-to-end "can collab actually process a document" health probe. Opens a
    * server-side direct connection to a sentinel doc (a non-project name, so
-   * the auth hook skips it), loads it, and tears it down within
-   * a timeout. The infra probes (PG / Redis / listen socket) all stay green when
+   * the auth hook skips it) within a timeout, which loads it, and closes it
+   * again however late it opened. The infra probes (PG / Redis / listen socket) all stay green when
    * the process is alive but has stopped serving connections (throttle-ban /
    * doc-pipeline wedge); this walks the real load-and-process path, so such a
    * wedge makes it hang past the timeout → false → healthz red → LB recycles the
    * process. Resolves false (never throws) so one stuck probe can't crash the
    * health handler.
-   * @returns True when the sentinel round-trip completed within the timeout.
+   * @returns True when the sentinel doc opened within the timeout.
    */
-  const probeDocProcessing = async (): Promise<boolean> => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const connection = await Promise.race([
-        hocuspocus.openDirectConnection(HEALTHZ_PROBE_DOC),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("healthz_probe_timeout")),
-            HEALTHZ_PROBE_TIMEOUT_MS,
-          );
-        }),
-      ]);
-      // The document loaded → the load-and-process pipeline is alive, which is
-      // exactly what this probe verifies. Tear the sentinel connection down
-      // best-effort; a hiccup while UNLOADING it (e.g. the store on
-      // unload_immediately) must NOT flip the probe red — the pipeline already
-      // proved healthy by loading.
-      void connection.disconnect().catch(() => undefined);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  };
+  const probeDocProcessing = (): Promise<boolean> =>
+    opensInTime(() => hocuspocus.openDirectConnection(HEALTHZ_PROBE_DOC), HEALTHZ_PROBE_TIMEOUT_MS);
 
   // Surface a WS listen-bind failure (EADDRINUSE etc.) cleanly instead of
   // letting Node crash on the unhandled `'error'` event; the app entry logs

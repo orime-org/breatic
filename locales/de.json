@@ -782,6 +782,7 @@
       "arrangeGrid": "Raster",
       "arrangeRow": "Zeile",
       "arrangeColumn": "Spalte",
+      "arrangeFlow": "Nach Verbindungslinien",
       "download": "Herunterladen",
       "insertDocument": "In Dokument einfügen"
     },
@@ -839,7 +840,9 @@
       "locked": "Dieses Element ist gesperrt. Entsperre es, um es zu ändern.",
       "handling": "Für dieses Element laufen noch Aufgaben. Öffne die Aufgabenliste.",
       "notYours": "Diese Anmerkung ist nicht von dir.",
-      "remote": "Jemand anderes verschiebt das gerade."
+      "remote": "Jemand anderes verschiebt das gerade.",
+      "lockedStay": "{count, plural, one {# gesperrter Knoten bleibt an seinem Platz. Entsperre ihn, um ihn anzuordnen.} other {# gesperrte Knoten bleiben an ihrem Platz. Entsperre sie, um sie anzuordnen.}}",
+      "remoteStay": "{count, plural, one {# Knoten bleibt an seinem Platz: Jemand anderes verschiebt ihn gerade.} other {# Knoten bleiben an ihrem Platz: Jemand anderes verschiebt sie gerade.}}"
     },
     "annotation": {
       "placeholder": "Anmerkung schreiben · Eingabetaste zum Bestätigen",
@@ -5255,6 +5258,7 @@
     "zoomIn": "Vergrößern",
     "fit": "Einpassen",
     "fitAria": "In Ansicht einpassen",
+    "tidyUp": "Alles anordnen",
     "snap": {
       "on": "Ausrichten am Raster einschalten",
       "off": "Ausrichten am Raster ausschalten",

@@ -10,7 +10,7 @@
  * ask where the nodes end up relative to each other, never for the pixels.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { CanvasProposal, ProposalNode } from '@breatic/shared';
 
 import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
@@ -49,6 +49,8 @@ const flow = (
   edges: edges.map(([fromIndex, toIndex]) => ({ fromIndex, toIndex })),
   rationale: '',
 });
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('where one node lands', () => {
   it('sits centred on the point the user was looking at', () => {
@@ -113,6 +115,7 @@ describe('where a flow lays itself out', () => {
 
   it('keeps a node carrying eleven lines clear of the one under it', () => {
     const long = 'A pour-over kettle, slow and warm.\n'.repeat(11);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(11 * 18 + 24);
     const placed = planFlowLayout(flow([written('Copy', long), empty('Yours')]), AT);
     const [copy, yours] = placed;
     if (!copy || !yours) throw new Error('nothing was placed');
@@ -166,8 +169,8 @@ describe('where a flow lays itself out', () => {
 
 describe('how tall a node is taken to be', () => {
   it('gives an empty node and a generation the standard footprint', () => {
-    expect(estimateHeight(empty('Yours'))).toBe(EMPTY_NODE_SIZE.height);
-    expect(estimateHeight(generates('Result'))).toBe(EMPTY_NODE_SIZE.height);
+    expect(estimateHeight(empty('Yours'))).toBe(194);
+    expect(estimateHeight(generates('Result'))).toBe(194);
   });
 
   it('gives a node holding a picture the height the picture draws at (inner#1315)', () => {
@@ -194,32 +197,18 @@ describe('how tall a node is taken to be', () => {
       materialMedia: { coverUrl: null, width: null, height: null, duration: 3, mimeType: 'audio/mpeg', size: 1 },
     };
 
-    expect(estimateHeight(sound)).toBe(EMPTY_NODE_SIZE.height);
+    expect(estimateHeight(sound)).toBe(194);
   });
 
-  it('cuts a block on each break, not the two an editor writes', () => {
-    // Thirteen short lines: thirteen 20px lines of `text-sm` plus the 12px of
-    // padding `p-3` puts above and below. Counted the way a prompt box counts
-    // them -- two breaks between blocks -- the same words would be twenty-five
-    // lines and the node half again as tall.
-    const thirteen = written('Copy', Array.from({ length: 13 }, () => 'x').join('\n'));
+  it('gives a node carrying words the height the browser lays them out at, each block on its own line', () => {
+    const asked: string[] = [];
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      asked.push(this.textContent ?? '');
+      return 333;
+    });
 
-    expect(estimateHeight(thirteen)).toBe(13 * 20 + 24);
-  });
-
-  it('stops growing where the body starts to clip', () => {
-    const endless = written('Copy', 'a line of words\n'.repeat(200));
-
-    expect(estimateHeight(endless)).toBe(576);
-  });
-
-  it('counts a full-width character as twice a half-width one', () => {
-    // CJK is drawn at the type size and Latin at half of it, so the same
-    // count of characters wraps to twice as many lines.
-    const cjk = written('Copy', '手冲壶'.repeat(200));
-    const latin = written('Copy', 'abc'.repeat(200));
-
-    expect(estimateHeight(cjk)).toBeGreaterThan(estimateHeight(latin));
+    expect(estimateHeight(written('Copy', 'one\ntwo'))).toBe(333 + 2);
+    expect(asked).toEqual(['one\ntwo']);
   });
 });
 

@@ -73,7 +73,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
-      ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
+      ["Moving around the canvas", "panning, zooming, tidying up the whole canvas, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
       ["Source slots", "filling a model's source slots on screen"],
@@ -1219,8 +1219,8 @@ export function renderProductGuide(): string {
       "its lock, its running tasks or its failure message. It comes out selected with the keyboard on it, so the arrow keys move it; " +
       "when it lands out of view the canvas slides over to it, keeping the zoom.",
     `- ${quoted(t("canvas.contextMenu.rename"))} and ${quoted(t("canvas.nodeMenu.lock"))} or ` +
-      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock at its top-right ` +
-      "corner, and a locked note shows one at the bottom right of its bubble; a locked node " +
+      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock after its ` +
+      "name, and a locked note shows one at the bottom right of its bubble; a locked node " +
       `has no ${quoted(t("canvas.contextMenu.rename"))} row; moving, deleting, filling or generating into it ` +
       `shows ${quoted(t("canvas.gate.locked"))} Its generation panel still opens.`,
     `- ${quoted(t("canvas.contextMenu.addToAgent"))}, then ${quoted(t("canvas.contextMenu.deleteNode"))} ` +
@@ -1316,7 +1316,8 @@ export function renderProductGuide(): string {
       `${quoted(t("viewportToolbar.undo"))} and ${quoted(t("viewportToolbar.redo"))} (curved arrows); ` +
       `${quoted(t("viewportToolbar.zoomOut"))} (a minus), the zoom percentage and ` +
       `${quoted(t("viewportToolbar.zoomIn"))} (a plus); ${quoted(t("viewportToolbar.fit"))} (four corner ` +
-      "brackets), which frames every node; " +
+      `brackets), which frames every node; ${quoted(t("viewportToolbar.tidyUp"))} (two boxes joined by a line), ` +
+      "which arranges the whole canvas; " +
       `${quoted(t("viewportToolbar.snap.label"))} (a grid, off at first) and ` +
       `${quoted(t("viewportToolbar.minimap.label"))} (on at first), each a solid square while on. Clicking the ` +
       `percentage (hovering it shows ${quoted(t("viewportToolbar.zoomReset"))}) lists 10%, 25%, 50%, 100%, 150%, ` +
@@ -1324,6 +1325,14 @@ export function renderProductGuide(): string {
       `to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The ${start} menu ` +
       "and this bar slide out of sight while nodes are being picked for a panel. Each space reopens where you " +
       "left it; one never opened before frames all its nodes.",
+    `${quoted(t("viewportToolbar.tidyUp"))} lays the whole canvas out along its connections: each set of ` +
+      "connected nodes from left to right, upstream first, one set under another in the order they stood, and " +
+      "nodes with no connection in rows below them. A group moves as one with its members in place, a note standing on " +
+      "a node goes along with it, and other notes stay. Locked nodes and nodes someone else is dragging stay where " +
+      `they are and nothing is laid over them, and a notice counts them: ${quoted(t("canvas.gate.lockedStay", { count: 1 }))} or ` +
+      `${quoted(t("canvas.gate.remoteStay", { count: 1 }))} The view then frames everything, one Cmd/Ctrl+Z takes it all back, ` +
+      "and pressing it again on a tidy canvas moves nothing. It is dimmed for people who can only view and while " +
+      "the canvas has fewer than two unlocked nodes or groups to arrange.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
       "Right after clicking a node or dragging a box over several, the arrow keys move what is selected a " +
       "little at a time and further with Shift (with snap to grid on, one grid dot at a time, or four with " +
@@ -2148,8 +2157,11 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
       `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
       `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
-      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
-      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "(rows from the top, left to right) from the selection's top-left corner, or " +
+      `${quoted(t("canvas.toolbar.arrangeFlow"))}, left to right along the connections between them as ` +
+      `${quoted(t("viewportToolbar.tidyUp"))} does for the whole canvas; a single selected group lays out ` +
+      "its members inside itself and then fits itself to them. A sticky note standing on a node that moves goes along " +
+      "with it. Locked nodes, the members of a locked group and " +
       "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
       `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
       "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +
