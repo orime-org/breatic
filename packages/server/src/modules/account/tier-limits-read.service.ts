@@ -8,19 +8,10 @@
 
 import { projectAuthService } from "@breatic/core";
 import { assetService, studioAuthService, studioRepo, studioStorageFull, storageLimitReached, reportStorageFull } from "@breatic/domain";
-import { hasRoleAtLeast, type TierLimitReached, type TierLimitsAnswer } from "@breatic/shared";
+import { hasRoleAtLeast, type TierLimitQuestion, type TierLimitReached, type TierLimitsAnswer } from "@breatic/shared";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as tierLimits from "@server/modules/account/tier-limits.service.js";
 import { logLines } from "@server/utils/log-lines.js";
-
-/** Which ceiling is asked about, and where. */
-export type TierLimitQuestion =
-  | { limit: "team_studios" }
-  | { limit: "projects" }
-  | { limit: "studio_members"; studioId: string }
-  | { limit: "project_members"; projectId: string }
-  | { limit: "storage"; projectId: string }
-  | { limit: "storage"; studioId: string };
 
 /**
  * The studio a file would be stored in, once the caller may store one there: a project's editors, whoever may change

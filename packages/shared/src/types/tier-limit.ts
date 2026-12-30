@@ -32,6 +32,19 @@ export type TierLimitRemedy = (typeof TIER_LIMIT_REMEDIES)[number];
 /** One reached ceiling. */
 export type TierLimitReached = z.infer<typeof tierLimitReachedSchema>;
 
+/** What `GET /tier-limits` is asked: a ceiling and where; `projects` asks about every studio the user may create in. */
+export const tierLimitQuestionSchema = z.union([
+  z.object({ limit: z.literal("team_studios") }),
+  z.object({ limit: z.literal("projects") }),
+  z.object({ limit: z.literal("studio_members"), studioId: z.uuid() }),
+  z.object({ limit: z.literal("project_members"), projectId: z.uuid() }),
+  z.object({ limit: z.literal("storage"), projectId: z.uuid() }),
+  z.object({ limit: z.literal("storage"), studioId: z.uuid() }),
+]);
+
+/** Which ceiling is asked about, and where. */
+export type TierLimitQuestion = z.infer<typeof tierLimitQuestionSchema>;
+
 /** What `GET /tier-limits` answers: every reached ceiling asked about, a project ceiling naming its studio. */
 export interface TierLimitsAnswer {
   full: Array<TierLimitReached & { studioId?: string }>;
