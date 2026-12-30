@@ -409,16 +409,6 @@ export default [
               function: 'trial',
               reason: 'Runs undo/redo only on the throwaway copy, never a Space document.',
             },
-            {
-              file: 'src/data/yjs/keeping-undo-manager.ts',
-              function: 'undo',
-              reason: 'The own undo of the canvas\'s and the body\'s managers, reached only through runHistoryStep or gatedHistoryCommand, which ask the size gate first.',
-            },
-            {
-              file: 'src/data/yjs/keeping-undo-manager.ts',
-              function: 'redo',
-              reason: 'The own redo of the canvas\'s and the body\'s managers, reached only through runHistoryStep or gatedHistoryCommand, which ask the size gate first.',
-            },
           ],
         },
       ],
