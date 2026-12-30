@@ -25,6 +25,7 @@ const RELAXED = [
   "seedance-2.5-flash-text-to-video", "seedance-2.5-flash-image-to-video",
   "seedance-2.6-text-to-video", "seedance-2.6-image-to-video",
   "seedance-2.0-fast-text-to-video", "seedance-2.0-fast-image-to-video",
+  "magi-2.5-text-to-video", "magi-2.5-image-to-video", "magi-2.5-reference-to-video",
 ];
 
 it("is a switch, off by default, on the models the gateway can run with looser moderation", () => {
@@ -137,7 +138,8 @@ describe.each(RELAXED)("%s", (name) => {
   it("runs on WaveSpeed and OpenRouter with the switch off alone", async () => {
     const rules = provider.pricingRules(name);
     const bindings = provider.config.models[name]!;
-    expect(bindings.length).toBeGreaterThan(0);
+    // A gateway_only model (MAGI-2.5, inner#2511) is bound to no upstream of ours, whatever the switch.
+    expect(bindings.length === 0, name).toBe(Object.hasOwn(provider.config.gatewayOnly, name));
     for (const { upstream } of bindings) {
       expect(await rejectedInput(rules, upstream, run(true)), upstream).toEqual({ param: "relaxed_moderation", value: true });
       expect(await rejectedInput(rules, upstream, run(false)), upstream).not.toMatchObject({ param: "relaxed_moderation" });
