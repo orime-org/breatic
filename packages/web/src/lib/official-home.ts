@@ -30,6 +30,10 @@ export const SOCIAL_ACCOUNTS = [
   { name: 'GitHub', url: 'https://github.com/orime-org/breatic' },
 ] as const;
 
+/** Joins our Feishu group: the page it opens starts Feishu, or offers its download. */
+export const FEISHU_GROUP_URL =
+  'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=3acs354a-1c69-4665-9b23-4c91a48301e7&qr_code=true';
+
 /**
  * Read a stable release identifier used by the public changelog pages.
  * Prereleases and custom deployment identifiers use the changelog index.

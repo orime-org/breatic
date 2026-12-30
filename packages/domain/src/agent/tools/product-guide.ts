@@ -592,7 +592,8 @@ export function renderProductGuide(): string {
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
       "email to it; under a line, Discord, X, YouTube, Instagram and GitHub each open our account there in a new " +
-      "tab. The Studio page has the same icon beside its bell. Last is a " +
+      `tab, and ${quoted(t("chrome.help.feishuGroup"))} opens a new tab whose page starts Feishu to join our group. ` +
+      "The Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +

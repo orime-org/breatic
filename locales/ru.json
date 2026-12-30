@@ -5810,7 +5810,8 @@
       "trigger": "Справка",
       "manual": "Руководство пользователя",
       "contact": "Обратиться в поддержку",
-      "changelog": "История изменений"
+      "changelog": "История изменений",
+      "feishuGroup": "Группа Feishu"
     }
   },
   "projectJoin": {

@@ -72,7 +72,7 @@ describe('HelpMenu', () => {
     expect(contact.getAttribute('rel')).toContain('noopener');
   });
 
-  it('lists our accounts under the help entries, each opening its page in a new tab', async () => {
+  it('lists our accounts and the Feishu group under the help entries, each opening its page in a new tab', async () => {
     const user = userEvent.setup();
     render(<HelpMenu />);
     await user.click(screen.getByTestId('help-menu-trigger'));
@@ -83,6 +83,7 @@ describe('HelpMenu', () => {
       ['YouTube', 'https://www.youtube.com/@breatic_ai'],
       ['Instagram', 'https://www.instagram.com/breatic_ai'],
       ['GitHub', 'https://github.com/orime-org/breatic'],
+      ['Feishu group', 'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=3acs354a-1c69-4665-9b23-4c91a48301e7&qr_code=true'],
     ]);
     for (const row of rows) {
       expect(row).toHaveAttribute('target', '_blank');

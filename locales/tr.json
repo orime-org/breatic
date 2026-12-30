@@ -5810,7 +5810,8 @@
       "trigger": "Yardım",
       "manual": "Kullanım kılavuzu",
       "contact": "Destekle iletişime geç",
-      "changelog": "Değişiklik günlüğü"
+      "changelog": "Değişiklik günlüğü",
+      "feishuGroup": "Feishu grubu"
     }
   },
   "projectJoin": {

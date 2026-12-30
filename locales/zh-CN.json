@@ -5810,7 +5810,8 @@
       "trigger": "帮助",
       "manual": "用户手册",
       "contact": "联系支持",
-      "changelog": "更新记录"
+      "changelog": "更新记录",
+      "feishuGroup": "飞书群"
     }
   },
   "projectJoin": {

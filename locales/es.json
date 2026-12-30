@@ -5810,7 +5810,8 @@
       "trigger": "Ayuda",
       "manual": "Manual de usuario",
       "contact": "Contactar con soporte",
-      "changelog": "Registro de cambios"
+      "changelog": "Registro de cambios",
+      "feishuGroup": "Grupo de Feishu"
     }
   },
   "projectJoin": {
