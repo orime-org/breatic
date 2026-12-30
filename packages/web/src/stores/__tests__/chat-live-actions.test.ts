@@ -139,6 +139,7 @@ describe('the answer to a card', () => {
     ['409 not success', refused(409, { code: 409, call: { status: 'error', output: null } })],
     ['409 turn_busy', refused(409, { code: 409, reason: 'turn_busy' })],
     ['503 shutting_down', refused(503, { code: 503, reason: 'shutting_down' })],
+    ['503 generation_paused (inner#2522)', refused(503, { code: 503, reason: 'generation_paused' })],
     ['404', refused(404)],
     ['422', refused(422)],
     ['402', refused(402)],

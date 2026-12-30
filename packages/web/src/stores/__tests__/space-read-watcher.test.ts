@@ -415,6 +415,85 @@ describe('an answer the server turns away', () => {
   });
 });
 
+/**
+ * The server's refusal of a read's answer while new generation is paused
+ * before a deploy, as `request.ts` builds it (inner#2522).
+ * @param retryAfterSeconds - What its Retry-After names.
+ * @returns The exception.
+ */
+function generationPaused(retryAfterSeconds = 30): ApiException {
+  return new ApiException({
+    status: 503,
+    message: 'Not taking new generations for now.',
+    fromServer: true,
+    reason: 'generation_paused',
+    details: { code: 503, message: 'Not taking new generations for now.', reason: 'generation_paused' },
+    retryAfterSeconds,
+  });
+}
+
+describe('an answer refused while a deploy is under way (inner#2522, design 3.4)', () => {
+  it('keeps a read refused because new generation is paused, tells nobody, and sends it again once Retry-After has passed', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(generationPaused(30));
+    await openPage();
+    vi.useFakeTimers();
+    try {
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      for (let i = 0; i < 20; i += 1) await vi.advanceTimersByTimeAsync(0);
+      expect(answers()).toHaveLength(1);
+      expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+      expect(told).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(answers()).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      for (let i = 0; i < 20; i += 1) await vi.advanceTimersByTimeAsync(0);
+      expect(answers()).toHaveLength(2);
+      expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+      expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+      expect(told).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  for (const [what, err] of [
+    ['a 503 because the server is shutting down', refused(503, { code: 503, message: 'Restarting.', reason: 'shutting_down' })],
+    ['a network failure', new ApiException({ status: 0, message: 'Network Error', network: true })],
+    ['an entry a gateway could not reach (502)', new ApiException({ status: 502, message: 'Request failed with status code 502' })],
+    ['an entry a gateway timed out on (504)', new ApiException({ status: 504, message: 'Request failed with status code 504' })],
+  ] as const) {
+    it(`forgets the call without giving up on it after ${what}, and the next opening answers it`, async () => {
+      vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(err);
+      running.awaiting_read_ids = ['c-1'];
+      await openPage();
+      await vi.waitFor(() => expect(answers()).toHaveLength(1));
+      await settle(10);
+      expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+
+      close?.();
+      await openPage();
+
+      await vi.waitFor(() => expect(answers()).toHaveLength(2));
+      expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+    });
+  }
+
+  it('still gives up on a read refused for any other reason, as today', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(422, { code: 422, message: 'Too long.' }));
+    running.awaiting_read_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+
+    close?.();
+    await openPage();
+    await settle(20);
+    expect(answers()).toHaveLength(1);
+  });
+});
+
 describe('a read the page gave up on', () => {
   it('is known as given up once a refusal was told, and the listeners hear of it', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
