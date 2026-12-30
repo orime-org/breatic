@@ -116,10 +116,16 @@ describe("paging (C4, inner#1047)", () => {
     const rowsRead = async (filter: { projectId?: string; actorUserId?: string }, minutes: number | null): Promise<number> =>
       db.transaction(async (tx) => {
         const cursor = minutes === null ? null : { createdAt: new Date(Date.now() - minutes * 60_000).toISOString().replace("T", " ").replace("Z", "+00"), id: "turn:x" };
+        // The view also counts what earlier transactions on this connection read and have not reported yet, so only the
+        // difference is this page's.
+        const counted = async (): Promise<number> => {
+          const [stat] = await tx.execute<{ read: string }>("SELECT (seq_tup_read + idx_tup_fetch)::text AS read FROM pg_stat_xact_user_tables WHERE relname = 'credit_ledger'");
+          return Number(stat!.read);
+        };
+        const before = await counted();
         const page = await creditLotRepo.listLedgerByStudio(team.id, 51, cursor, { filter, tx });
         expect(page).toHaveLength(51);
-        const [stat] = await tx.execute<{ read: string }>("SELECT (seq_tup_read + idx_tup_fetch)::text AS read FROM pg_stat_xact_user_tables WHERE relname = 'credit_ledger'");
-        return Number(stat!.read);
+        return (await counted()) - before;
       });
     for (const filter of [{}, { projectId: project }, { actorUserId: other.id }, { projectId: project, actorUserId: other.id }]) {
       const first = await rowsRead(filter, null);
