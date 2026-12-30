@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, lockLimitsForUser, membershipReadingsAt, writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant } from "@breatic/core";
+import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, lockAccountPlan, membershipReadingsAt, writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant } from "@breatic/core";
 import type { MembershipTier } from "@breatic/shared";
 import { waitUntilBlockedOn } from "./lock-probe.js";
 
@@ -57,7 +57,7 @@ describe("ordinary manual membership facts in canonical SQL reads", () => {
     expect(await getEnterpriseMembershipProfile(userId)).toMatchObject({ snapshot: { userId, storedTier: "base", enterprise: null }, reading: { effectiveTier: "team", limits } });
     expect(await getMembershipForUser(userId)).toEqual({ tier: "team", limits, storageLimitBytes: limits.storage_bytes });
     expect(await getLimitsForStudio(studioId)).toEqual(limits);
-    expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(limits);
+    expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(limits);
     expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: limits.storage_bytes, enterprise: false });
     const [raw] = await sql`select membership_tier from users where id=${userId}`;
     expect(raw?.membership_tier).toBe("base");
@@ -124,7 +124,7 @@ describe("ordinary manual membership facts in canonical SQL reads", () => {
     let result: Promise<unknown> | undefined;
     await sql.begin(async (gate) => {
       await gate`select id from users where id=${userId} for update`;
-      result = db.transaction((tx) => lockLimitsForUser(userId, tx));
+      result = db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits));
       await waitUntilBlockedOn(sql, ["users", "for update"]);
       await gate`update ordinary_membership_grants set revoked_at=now(),revision=2 where user_id=${userId}`;
     });

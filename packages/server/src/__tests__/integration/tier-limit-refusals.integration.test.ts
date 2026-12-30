@@ -172,7 +172,7 @@ const WAYS: Record<Limit, { query: (s: Scene) => string; write: (s: Scene, cooki
     write: (_s, cookie) => request(app, cookie, "POST", "/studios", { name: "One more", slug: `tr-${crypto.randomUUID().slice(0, 12)}` }),
   },
   projects: {
-    query: (s) => `limit=projects&studioId=${s.studioId}`,
+    query: () => "limit=projects",
     write: (s, cookie) => request(app, cookie, "POST", "/projects", {
       studioId: s.studioId, name: "One more", slug: `tr-${crypto.randomUUID().slice(0, 12)}`, spaceType: "canvas",
     }),
@@ -329,7 +329,7 @@ describe("GET /tier-limits while there is room", () => {
   });
 });
 
-describe("GET /tier-limits for projects without naming a studio", () => {
+describe("GET /tier-limits for projects", () => {
   it("names each full studio the caller may create in, and no other", async () => {
     const mine = await fullScene();
     const theirs = await fullScene();
@@ -352,7 +352,6 @@ describe("who may ask GET /tier-limits", () => {
   it("refuses a caller the matching write would refuse", async () => {
     const s = await fullScene();
     const stranger = await person();
-    expect((await ask(s.editor.cookie, WAYS.projects.query(s))).status).toBe(403);
     expect((await ask(s.owner.cookie, WAYS.studio_members.query(s))).status).toBe(403);
     expect((await ask(s.editor.cookie, WAYS.project_members.query(s))).status).toBe(403);
     expect((await ask(stranger.cookie, WAYS.storage.query(s))).status).toBe(404);
@@ -366,7 +365,7 @@ describe("who may ask GET /tier-limits", () => {
     expect(await ask(s.admin.cookie, `limit=storage&studioId=${s.studioId}`)).toEqual({ status: 200, full: [facts] });
   });
 
-  it.each(["", "limit=storage", "limit=studio_members", "limit=project_members", "limit=concurrent_editors", "limit=projects&studioId=nope"])(
+  it.each(["", "limit=storage", "limit=studio_members", "limit=project_members", "limit=concurrent_editors"])(
     "refuses the query %j",
     async (query) => {
       const who = await person();
@@ -376,6 +375,22 @@ describe("who may ask GET /tier-limits", () => {
 
   it("needs a session", async () => {
     expect((await app.request("/api/v1/tier-limits?limit=team_studios")).status).toBe(401);
+  });
+});
+
+describe("GET /tier-limits for a full storage", () => {
+  it("tells the paying admin in the bell once, as a refused write does, when somebody else meets it before a write", async () => {
+    const s = await fullScene();
+    for (let press = 0; press < 2; press += 1) await ask(s.editor.cookie, WAYS.storage.query(s));
+    const rows = await sql<{ user_id: string }[]>`select user_id from notifications where type = 'storage.quota_exceeded' and user_id in (${s.admin.id}, ${s.editor.id})`;
+    expect(rows).toEqual([{ user_id: s.admin.id }]);
+  });
+
+  it("tells nobody while there is room", async () => {
+    const s = await fullScene();
+    await sql`update studio_assets set size_bytes = size_bytes - 1 where studio_id = ${s.studioId}`;
+    await ask(s.editor.cookie, WAYS.storage.query(s));
+    expect(await sql`select 1 from notifications where type = 'storage.quota_exceeded' and user_id = ${s.admin.id}`).toHaveLength(0);
   });
 });
 

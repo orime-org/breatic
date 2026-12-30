@@ -9,26 +9,12 @@
  * its own judgement in domain (`studioStorageFull`), which the worker shares.
  */
 
-import { getLimitsForStudio, getLimitsForUser, getMembershipForUser, getStudioStorageQuota, lockLimitsForUser, projectMembersRepo, TierLimitReachedError, type DbTx } from "@breatic/core";
+import { getAccountPlan, getStudioPlan, lockAccountPlan, projectMembersRepo, TierLimitReachedError, type DbTx } from "@breatic/core";
 import { projectRepo, studioRepo, tierLimitRemedy } from "@breatic/domain";
 import { t, type TierLimit, type TierLimitReached } from "@breatic/shared";
 
 /** A reached ceiling on a count, which has a number for everyone. */
 export type CountLimitReached = TierLimitReached & { limit: Exclude<TierLimit, "storage">; max: number };
-
-/**
- * A studio's reached ceiling, as told to the person acting.
- * @param limit - Which ceiling.
- * @param max - Its number.
- * @param studioId - The studio, whose current admin pays.
- * @param userId - Who is acting.
- * @param tx - The enclosing transaction, when there is one.
- * @returns The ceiling.
- * @throws {Error} When the admin's membership cannot be read.
- */
-async function reachedInStudio(limit: CountLimitReached["limit"], max: number, studioId: string, userId: string, tx?: DbTx): Promise<CountLimitReached> {
-  return { limit, max, remedy: tierLimitRemedy(await getStudioStorageQuota(studioId, tx), userId) };
-}
 
 /**
  * Whether an account administers as many team studios as its plan allows.
@@ -38,10 +24,10 @@ async function reachedInStudio(limit: CountLimitReached["limit"], max: number, s
  * @throws {Error} When the membership cannot be read.
  */
 export async function teamStudiosFull(userId: string, tx?: DbTx): Promise<CountLimitReached | null> {
-  const { team_studios: max } = await (tx === undefined ? getLimitsForUser(userId) : lockLimitsForUser(userId, tx));
+  const plan = await (tx === undefined ? getAccountPlan(userId) : lockAccountPlan(userId, tx));
+  const max = plan.limits.team_studios;
   if ((await studioRepo.countTeamStudiosAdministeredBy(userId, tx)) < max) return null;
-  const { tier } = await getMembershipForUser(userId, tx);
-  return { limit: "team_studios", max, remedy: tierLimitRemedy({ adminUserId: userId, enterprise: tier === "enterprise" }, userId) };
+  return { limit: "team_studios", max, remedy: tierLimitRemedy(plan, userId) };
 }
 
 /**
@@ -53,9 +39,10 @@ export async function teamStudiosFull(userId: string, tx?: DbTx): Promise<CountL
  * @throws {Error} When the membership cannot be read.
  */
 export async function projectsFull(studioId: string, userId: string, tx?: DbTx): Promise<CountLimitReached | null> {
-  const { projects_per_studio: max } = await getLimitsForStudio(studioId, tx);
+  const plan = await getStudioPlan(studioId, tx);
+  const max = plan.limits.projects_per_studio;
   if ((await projectRepo.countLiveProjectsInStudio(studioId, tx)) < max) return null;
-  return reachedInStudio("projects", max, studioId, userId, tx);
+  return { limit: "projects", max, remedy: tierLimitRemedy(plan, userId) };
 }
 
 /**
@@ -67,9 +54,10 @@ export async function projectsFull(studioId: string, userId: string, tx?: DbTx):
  * @throws {Error} When the membership cannot be read.
  */
 export async function studioMembersFull(studioId: string, userId: string, tx?: DbTx): Promise<CountLimitReached | null> {
-  const { studio_members: max } = await getLimitsForStudio(studioId, tx);
+  const plan = await getStudioPlan(studioId, tx);
+  const max = plan.limits.studio_members;
   if (((await studioRepo.countMembersByStudioIds([studioId], tx)).get(studioId) ?? 0) < max) return null;
-  return reachedInStudio("studio_members", max, studioId, userId, tx);
+  return { limit: "studio_members", max, remedy: tierLimitRemedy(plan, userId) };
 }
 
 /**
@@ -83,9 +71,10 @@ export async function studioMembersFull(studioId: string, userId: string, tx?: D
  * @throws {Error} When the membership cannot be read.
  */
 export async function projectMembersFull(project: { id: string; studioId: string }, userId: string, tx?: DbTx): Promise<CountLimitReached | null> {
-  const { project_members: max } = await getLimitsForStudio(project.studioId, tx);
+  const plan = await getStudioPlan(project.studioId, tx);
+  const max = plan.limits.project_members;
   if ((await projectMembersRepo.countCollaborators(project.id, tx)) < max) return null;
-  return reachedInStudio("project_members", max, project.studioId, userId, tx);
+  return { limit: "project_members", max, remedy: tierLimitRemedy(plan, userId) };
 }
 
 /** Each counted ceiling's sentence. */

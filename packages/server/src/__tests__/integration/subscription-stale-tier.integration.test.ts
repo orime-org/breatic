@@ -40,7 +40,7 @@ import {
   db,
   getMembershipForUser,
   getLimitsForStudio,
-  lockLimitsForUser,
+  lockAccountPlan,
   getMembershipLimits,
   getSubscriptionStaleAfterDays,
 } from "@breatic/core";
@@ -220,14 +220,14 @@ describe("ceilings stop honouring a subscription nobody has heard from", () => {
   });
 
   it("applies to the locking read as well", async () => {
-    // `lockLimitsForUser` is what the create paths take before counting, so a
+    // `lockAccountPlan` is what the create paths take before counting, so a
     // check that only covered the plain read would leave every one of them
     // still granting the stale ceilings.
     const userId = await makePaidUser("pro");
     try {
       await giveSubscription(userId, "active", daysAgo(staleDays + 3));
       const limits = await db.transaction((tx) =>
-        lockLimitsForUser(userId, tx),
+        lockAccountPlan(userId, tx).then(({ limits }) => limits),
       );
       expect(limits).toEqual(getMembershipLimits("base"));
     } finally {

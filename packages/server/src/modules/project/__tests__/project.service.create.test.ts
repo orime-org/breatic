@@ -72,13 +72,17 @@ vi.mock("@breatic/core", async (importActual: () => Promise<Record<string, unkno
     // A tier with room. The seven ceilings are read as one object, so the whole
     // shape is returned rather than the single field under test — a partial
     // stub would pass here and break the moment another ceiling is read.
-    getLimitsForStudio: vi.fn(async () => ({
-      team_studios: 3,
-      projects_per_studio: 300,
-      concurrent_editors: 20,
-      studio_members: 100,
-      project_members: 40,
-      storage_bytes: 536870912000,
+    getStudioPlan: vi.fn(async () => ({
+      adminUserId: "u-admin",
+      enterprise: false,
+      limits: {
+        team_studios: 3,
+        projects_per_studio: 300,
+        concurrent_editors: 20,
+        studio_members: 100,
+        project_members: 40,
+        storage_bytes: 536870912000,
+      },
     })),
   };
 });

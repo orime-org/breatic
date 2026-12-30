@@ -116,7 +116,7 @@ export async function create(
   spaceType: SpaceType,
   description?: string,
 ): Promise<ProjectEntity & { isFirst: boolean }> {
-  await assertMayCreateIn(userId, studioId);
+  await requireStudioCreateAccess(userId, studioId);
 
   const { project, isFirst } = await db.transaction(async (tx) => {
     await assertStudioHasProjectRoom(studioId, userId, tx);
@@ -195,7 +195,7 @@ function reportProjectCreated(project: ProjectEntity, properties: Record<string,
  * @param userId - Who is adding it
  * @param tx - The enclosing transaction; the lock is meaningless without one
  * @throws {NotFoundError} if no studio row has that id. Neither caller can
- *   reach this today: `create` is already past `assertMayCreateIn`,
+ *   reach this today: `create` is already past `requireStudioCreateAccess`,
  *   whose role lookup inner-joins a live `studios` row, and `duplicate` starts
  *   from a live project, whose `studio_id` is a restrict FK. It is here because
  *   `lockStudio` can answer "no such row" and swallowing that would turn a
@@ -224,7 +224,7 @@ async function assertStudioHasProjectRoom(
  * @param studioId - The studio the project would be created in
  * @throws {ForbiddenError} if the caller is not an admin/maintainer of the studio
  */
-export async function assertMayCreateIn(
+async function requireStudioCreateAccess(
   userId: string,
   studioId: string,
 ): Promise<void> {

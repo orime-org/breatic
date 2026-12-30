@@ -170,7 +170,8 @@ async function checkInvitationCapacity(target: InvitationTarget, invitedBy: stri
  * @param input.invitedBy - The acting inviter.
  * @returns The committed invitation, with duplicate results kept outside rollback.
  * @throws {NotFoundError} When the target or required mail channel is unavailable.
- * @throws {ConflictError} When member or capacity preconditions fail.
+ * @throws {ConflictError} When the recipient is already a member.
+ * @throws {TierLimitReachedError} When the plan has no free seat.
  * @throws {Error} When persistence fails.
  */
 export async function prepareInvitation(input: {

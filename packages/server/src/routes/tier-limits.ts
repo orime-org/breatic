@@ -10,10 +10,10 @@ import { requireAuth, type AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { reachedTierLimits } from "@server/modules/account/tier-limits-read.service.js";
 
-/** Each ceiling and what it is asked about; `projects` with no studio asks about every one the caller may create in. */
+/** Each ceiling and what it is asked about; `projects` asks about every studio the caller may create in. */
 const questionSchema = z.union([
   z.object({ limit: z.literal("team_studios") }),
-  z.object({ limit: z.literal("projects"), studioId: z.uuid().optional() }),
+  z.object({ limit: z.literal("projects") }),
   z.object({ limit: z.literal("studio_members"), studioId: z.uuid() }),
   z.object({ limit: z.literal("project_members"), projectId: z.uuid() }),
   z.object({ limit: z.literal("storage"), projectId: z.uuid() }),
