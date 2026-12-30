@@ -44,6 +44,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  // The pause has its own integration tests (inner#2522); here nothing is paused.
+  generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {} },
   withActorAdmission: h.withActorAdmission,
   projectAuthService: { loadProjectRole: h.loadProjectRole },
   projectsRepo: { findOwnerStudioId: h.findOwnerStudioId },
