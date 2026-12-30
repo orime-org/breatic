@@ -41,10 +41,10 @@ export interface ArrangeSelection {
   stays: ArrangeUnit[];
   /** The lone selected Group whose members are arranged inside it. */
   groupId?: string;
-  /** A unit stayed because a lock froze it. */
-  skippedLocked: boolean;
-  /** A unit stayed because somebody else is moving it. */
-  skippedRemote: boolean;
+  /** How many units stayed because a lock froze them. */
+  lockedCount: number;
+  /** How many units stayed because somebody else is moving them. */
+  heldCount: number;
 }
 
 /**
@@ -113,8 +113,8 @@ export function arrangeUnits(
     units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map((node) => unitOf(node, nodes, under)),
     stays: [...frozen, ...moving].map((node) => unitOf(node, nodes, under)),
     ...(lone && { groupId: lone.id }),
-    skippedLocked: frozen.length > 0,
-    skippedRemote: moving.length > 0,
+    lockedCount: frozen.length,
+    heldCount: moving.length,
   };
 }
 

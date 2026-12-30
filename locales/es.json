@@ -838,7 +838,9 @@
       "locked": "Este elemento está bloqueado. Desbloquéalo para hacer cambios.",
       "handling": "Este elemento aún tiene tareas en curso. Abre su lista de tareas.",
       "notYours": "Esta nota no es tuya.",
-      "remote": "Otra persona está moviendo este elemento."
+      "remote": "Otra persona está moviendo este elemento.",
+      "lockedStay": "{count, plural, one {# nodo bloqueado se queda en su sitio. Desbloquéalo para organizarlo.} many {# de nodos bloqueados se quedan en su sitio. Desbloquéalos para organizarlos.} other {# nodos bloqueados se quedan en su sitio. Desbloquéalos para organizarlos.}}",
+      "remoteStay": "{count, plural, one {# nodo se queda en su sitio: otra persona lo está moviendo.} many {# de nodos se quedan en su sitio: otra persona los está moviendo.} other {# nodos se quedan en su sitio: otra persona los está moviendo.}}"
     },
     "annotation": {
       "placeholder": "Escribe una nota · Enter para confirmar",

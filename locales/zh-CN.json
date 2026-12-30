@@ -838,7 +838,9 @@
       "locked": "此项已锁定，解锁后才能修改。",
       "handling": "此项还有任务在运行。打开它的任务列表。",
       "notYours": "这条批注不是你写的。",
-      "remote": "这项内容正被他人移动。"
+      "remote": "这项内容正被他人移动。",
+      "lockedStay": "{count} 个锁定的节点留在原位，解锁后才能整理。",
+      "remoteStay": "{count} 个节点正被他人移动，留在原位。"
     },
     "annotation": {
       "placeholder": "写批注 · 回车确认",

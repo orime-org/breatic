@@ -22914,6 +22914,7 @@
     "sense": "move: move an object, block, crop area or the playhead",
     "keys": [
       "canvas.gate.remote",
+      "canvas.gate.remoteStay",
       "canvas.shortcuts.group.select",
       "members.follow.stoppedViewport",
       "spaces.document.blockHandle.dragTip",

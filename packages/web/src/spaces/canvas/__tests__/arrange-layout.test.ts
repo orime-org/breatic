@@ -165,14 +165,14 @@ describe('arrangeUnits — what moves', () => {
     expect(arrangeUnits(['a', 'n', 'b'], nodes, new Set(), new Set()).units.map((u) => u.id)).toEqual(['a', 'b']);
   });
 
-  it('keeps a locked unit and a remotely held unit in place and says so', () => {
-    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 0), node('r', 'image', 400, 0), node('b', 'image', 600, 0)];
+  it('keeps a locked unit and a remotely held unit in place and counts them', () => {
+    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 0), node('k', 'image', 300, 0), node('r', 'image', 400, 0), node('b', 'image', 600, 0)];
 
-    const result = arrangeUnits(['a', 'l', 'r', 'b'], nodes, new Set(['l']), new Set(['r']));
+    const result = arrangeUnits(['a', 'l', 'k', 'r', 'b'], nodes, new Set(['l', 'k']), new Set(['r']));
 
     expect(result.units.map((u) => u.id)).toEqual(['a', 'b']);
-    expect(result.skippedLocked).toBe(true);
-    expect(result.skippedRemote).toBe(true);
+    expect(result.lockedCount).toBe(2);
+    expect(result.heldCount).toBe(1);
   });
 
   it('moves nothing in a locked Group: its members are all frozen', () => {
@@ -185,7 +185,7 @@ describe('arrangeUnits — what moves', () => {
     const result = arrangeUnits(['g'], nodes, new Set(['g', 'm1', 'm2']), new Set());
 
     expect(result.units).toEqual([]);
-    expect(result.skippedLocked).toBe(true);
+    expect(result.lockedCount).toBe(2);
   });
 });
 

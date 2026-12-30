@@ -838,7 +838,9 @@
       "locked": "此項目已鎖定，解除鎖定後才能進行變更。",
       "handling": "此項目還有任務在執行。開啟它的任務清單。",
       "notYours": "這則註解不是你寫的。",
-      "remote": "這項內容正被他人移動。"
+      "remote": "這項內容正被他人移動。",
+      "lockedStay": "{count} 個鎖定的節點留在原位，解除鎖定後才能整理。",
+      "remoteStay": "{count} 個節點正被他人移動，留在原位。"
     },
     "annotation": {
       "placeholder": "寫下註解 · Enter 確認",

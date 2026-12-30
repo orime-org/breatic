@@ -258,7 +258,7 @@ describe('Tidy up on the whole canvas', () => {
     tidy();
 
     expect(places()).toEqual({ lock: { x: 1000, y: 0 }, a: { x: 1000 - 360, y: 0 }, b: { x: 1000 + 360, y: 0 } });
-    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['This item is locked — unlock it to make changes.']);
+    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['1 locked node stays where it is. Unlock it to arrange it.']);
   });
 
   it('leaves a node someone else is dragging and a note they are dragging where they are, and says so', () => {
@@ -274,7 +274,7 @@ describe('Tidy up on the whole canvas', () => {
     tidy();
 
     expect(places()).toEqual({ theirs: { x: 1000, y: 0 }, a: { x: 640, y: 0 }, b: { x: 1360, y: 0 }, note: { x: 910, y: 910 } });
-    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['Someone else is moving this.']);
+    expect(vi.mocked(toast.warning).mock.calls.map(([said]) => said)).toEqual(['1 node stays where it is: someone else is moving it.']);
   });
 
   it('carries a locked note along with the node it stands on', () => {

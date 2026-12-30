@@ -838,7 +838,9 @@
       "locked": "Bu öğe kilitli. Değiştirmek için kilidini açın.",
       "handling": "Bu öğenin hâlâ çalışan görevleri var. Görev listesini açın.",
       "notYours": "Bu not size ait değil.",
-      "remote": "Bunu şu anda başka biri taşıyor."
+      "remote": "Bunu şu anda başka biri taşıyor.",
+      "lockedStay": "{count, plural, one {Kilitli # düğüm yerinde kaldı. Düzene sokmak için kilidini açın.} other {Kilitli # düğüm yerinde kaldı. Düzene sokmak için kilitlerini açın.}}",
+      "remoteStay": "{count} düğüm yerinde kaldı: şu anda başka biri taşıyor."
     },
     "annotation": {
       "placeholder": "Not yazın · Onaylamak için Enter",

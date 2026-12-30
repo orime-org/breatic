@@ -838,7 +838,9 @@
       "locked": "This item is locked — unlock it to make changes.",
       "handling": "This item has tasks still running. Open its task list.",
       "notYours": "This annotation is not yours.",
-      "remote": "Someone else is moving this."
+      "remote": "Someone else is moving this.",
+      "lockedStay": "{count, plural, one {# locked node stays where it is. Unlock it to arrange it.} other {# locked nodes stay where they are. Unlock them to arrange them.}}",
+      "remoteStay": "{count, plural, one {# node stays where it is: someone else is moving it.} other {# nodes stay where they are: someone else is moving them.}}"
     },
     "annotation": {
       "placeholder": "Write a note · Enter to confirm",

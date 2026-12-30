@@ -3648,8 +3648,8 @@ function CanvasSpaceInner({
   // Words off screen are measured too, by a placement as by an arrange.
   React.useEffect(() => watchTextBodies(projectId, spaceId, loadTextFonts), [projectId, spaceId]);
 
-  // What an arrange of these nodes moves and where to: a toast for what a lock
-  // or a collaborator keeps in place, then each unit in its new place with the
+  // What an arrange of these nodes moves and where to: a toast counting what a
+  // lock or a collaborator keeps in place, then each unit in its new place with the
   // notes standing on it. Null when fewer than two units can move.
   const planArrangement = React.useCallback((ids: readonly string[], layout: ArrangeLayout): ArrangePlan | null => {
     const settled = buffer.settled();
@@ -3657,8 +3657,8 @@ function CanvasSpaceInner({
     const held = buffer.heldByRemote();
     const locked = lockedNodeIds(settled);
     const picked = arrangeUnits(ids, nodes, locked, held, under);
-    if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
-    else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
+    if (picked.lockedCount > 0) warnNodeGate(t('canvas.gate.lockedStay', { count: picked.lockedCount }));
+    else if (picked.heldCount > 0) warnNodeGate(t('canvas.gate.remoteStay', { count: picked.heldCount }));
     if (picked.units.length < 2) return null;
     const group = nodes.find((node) => node.id === picked.groupId);
     // A member that stays holds the frame around it, so the frame's corner says

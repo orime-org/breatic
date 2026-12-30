@@ -838,7 +838,9 @@
       "locked": "Este item está bloqueado. Desbloqueie-o para fazer alterações.",
       "handling": "Este item ainda tem tarefas em execução. Abra a lista de tarefas dele.",
       "notYours": "Esta anotação não é sua.",
-      "remote": "Outra pessoa está movendo isto."
+      "remote": "Outra pessoa está movendo isto.",
+      "lockedStay": "{count, plural, one {# nó bloqueado fica no lugar. Desbloqueie-o para organizá-lo.} many {# de nós bloqueados ficam no lugar. Desbloqueie-os para organizá-los.} other {# nós bloqueados ficam no lugar. Desbloqueie-os para organizá-los.}}",
+      "remoteStay": "{count, plural, one {# nó fica no lugar: outra pessoa o está movendo.} many {# de nós ficam no lugar: outra pessoa os está movendo.} other {# nós ficam no lugar: outra pessoa os está movendo.}}"
     },
     "annotation": {
       "placeholder": "Escreva uma anotação · Enter para confirmar",

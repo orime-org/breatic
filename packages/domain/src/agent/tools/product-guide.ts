@@ -1326,7 +1326,8 @@ export function renderProductGuide(): string {
       "connected nodes from left to right, upstream first, one set under another in the order they stood, and " +
       "nodes with no connection in rows below them. A group moves as one with its members in place, a note standing on " +
       "a node goes along with it, and other notes stay. Locked nodes and nodes someone else is dragging stay where " +
-      "they are and nothing is laid over them. The view then frames everything, one Cmd/Ctrl+Z takes it all back, " +
+      `they are and nothing is laid over them, and a notice counts them: ${quoted(t("canvas.gate.lockedStay", { count: 1 }))} or ` +
+      `${quoted(t("canvas.gate.remoteStay", { count: 1 }))} The view then frames everything, one Cmd/Ctrl+Z takes it all back, ` +
       "and pressing it again on a tidy canvas moves nothing. It is dimmed for people who can only view and while " +
       "the canvas has fewer than two unlocked nodes or groups to arrange.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
