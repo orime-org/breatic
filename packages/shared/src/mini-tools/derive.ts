@@ -47,7 +47,7 @@ export interface MiniToolSlotValue {
 export interface MiniToolSnapshot {
   readonly params: Readonly<Record<string, unknown>>;
   readonly prompt: string;
-  readonly source: { readonly url: string; readonly duration?: number; readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string } };
+  readonly source: { readonly url: string; readonly duration?: number; readonly width?: number; readonly height?: number; readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string } };
   readonly slots: Readonly<Record<string, MiniToolSlotValue | readonly MiniToolSlotValue[] | undefined>>;
   /**
    * Where what the user drew was uploaded: a mask tool's mask, sent beside
@@ -404,6 +404,7 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
   const durations: Record<string, readonly number[]> = {};
   const sourceLength = knownDurations([snapshot.source]);
   if (sourceLength) durations[spec.sourceParam] = sourceLength;
+  const { width, height } = snapshot.source;
   for (const slot of spec.slots) {
     const filled = snapshot.slots[slot.key];
     if (filled === undefined) continue;
@@ -424,6 +425,7 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
     // The prompt as the worker sends it, so a limit on its length reads what the upstream is sent.
     prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt, snapshot.params)),
     durations,
+    ...(width !== undefined && height !== undefined && { pixels: { [spec.sourceParam]: [width * height] } }),
     sources: toolFilledParams(spec),
   };
 }

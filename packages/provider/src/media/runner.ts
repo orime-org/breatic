@@ -102,6 +102,11 @@ export interface PlanOptions {
    */
   durations: Record<string, number[]>;
   /**
+   * The pixels (width times height) of each frame of the sources whose size is known, by our param name, which an
+   * upstream that bills by the pixels it makes is priced by; one left out is priced at the largest frame it takes.
+   */
+  pixels?: Record<string, number[]>;
+  /**
    * The keys the media steps run on; the deployment's when absent. On an account's keys the run uses only the first
    * upstream the set holds a key for, and its failures are AccountKeyFailure.
    */
@@ -830,11 +835,11 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     const chosen = routeOn(exclusive, given);
     if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
-    const { durations } = planOptions;
+    const { durations, pixels } = planOptions;
     // A source sent without a known length is priced as a lower bound, and ranks after every known price.
     const durationsMissing = Object.keys(input.params).filter((p) => isPresent(input.params[p]) && durations[p] === undefined);
     // The live clones leave out each call an upstream holds, as planSteps does.
-    const run = { params: input.params, prompt: input.prompt, durations, placeholders: [], durationsMissing, known: { sourceKeys: planOptions.sourceKeys, clones: planOptions.clones } };
+    const run = { params: input.params, prompt: input.prompt, durations, ...(pixels && { pixels }), placeholders: [], durationsMissing, known: { sourceKeys: planOptions.sourceKeys, clones: planOptions.clones } };
     const reachable = candidatesOf(config, model, keys);
     assertAccountReaches(model, keys, reachable);
     const candidates = await Promise.all(reachable.map(async (c): Promise<Candidate> => {

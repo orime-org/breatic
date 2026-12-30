@@ -109,7 +109,7 @@ models:
             optional: true
             pricing:
               kind: formula
-              base_price: 300000
+              base_price: 250000
               formula: ""
               discount_rate: 100
         rejects:
@@ -117,8 +117,8 @@ models:
             reason: "WaveSpeed face_limit: minimum 48"
         pricing:
           kind: formula
-          base_price: 120000
-          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 240000 : (texture_quality = "extreme" ? 360000 : 120000)) : 0) + (geometry_quality = "detailed" ? 240000 : 0) + (smart_low_poly ? 120000 : 0) + (generate_parts ? 240000 : 0)}'
+          base_price: 100000
+          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 200000 : (texture_quality = "extreme" ? 300000 : 100000)) : 0) + (geometry_quality = "detailed" ? 200000 : 0) + (smart_low_poly ? 100000 : 0) + (generate_parts ? 200000 : 0)}'
           discount_rate: 100
   tripo-h3.1-i23d:
     rejects:
@@ -192,7 +192,7 @@ models:
             optional: true
             pricing:
               kind: formula
-              base_price: 300000
+              base_price: 250000
               formula: ""
               discount_rate: 100
         rejects:
@@ -200,8 +200,8 @@ models:
             reason: "WaveSpeed face_limit: minimum 48"
         pricing:
           kind: formula
-          base_price: 240000
-          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 240000 : (texture_quality = "extreme" ? 360000 : 120000)) : 0) + (geometry_quality = "detailed" ? 240000 : 0) + (smart_low_poly ? 120000 : 0) + (generate_parts ? 240000 : 0)}'
+          base_price: 200000
+          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 200000 : (texture_quality = "extreme" ? 300000 : 100000)) : 0) + (geometry_quality = "detailed" ? 200000 : 0) + (smart_low_poly ? 100000 : 0) + (generate_parts ? 200000 : 0)}'
           discount_rate: 100
   tripo-h3.1-multiview:
     rejects:
@@ -278,7 +278,7 @@ models:
             optional: true
             pricing:
               kind: formula
-              base_price: 300000
+              base_price: 250000
               formula: ""
               discount_rate: 100
         rejects:
@@ -286,6 +286,6 @@ models:
             reason: "WaveSpeed face_limit: minimum 48"
         pricing:
           kind: formula
-          base_price: 240000
-          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 240000 : (texture_quality = "extreme" ? 360000 : 120000)) : 0) + (geometry_quality = "detailed" ? 240000 : 0) + (smart_low_poly ? 120000 : 0) + (generate_parts ? 240000 : 0)}'
+          base_price: 200000
+          formula: '{"total_price": base_price + (((texture or pbr) and generate_parts != true) ? (texture_quality = "detailed" ? 200000 : (texture_quality = "extreme" ? 300000 : 100000)) : 0) + (geometry_quality = "detailed" ? 200000 : 0) + (smart_low_poly ? 100000 : 0) + (generate_parts ? 200000 : 0)}'
           discount_rate: 100

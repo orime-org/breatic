@@ -417,6 +417,21 @@ describe("miniToolEstimateInput", () => {
     expect(input?.params.video).toBe("https://cdn.example.com/v.mp4");
     expect(input?.params.target_resolution).toBe("4k");
   });
+
+  // inner#2504: an upstream that bills by the pixels it makes needs the source's frame.
+  it("says how many pixels the source's frame has once its size is known, and nothing before", () => {
+    const upscale = miniToolById("video.upscale")!;
+    /**
+     * The pixels of an upscale's source.
+     * @param size - What is known of the source's size.
+     * @returns The estimate input's pixels.
+     */
+    const pixels = (size: { width?: number; height?: number }): unknown =>
+      miniToolEstimateInput(upscale, { params: {}, prompt: "", source: { url: "https://cdn.example.com/v.mp4", ...size }, slots: {} }).pixels;
+    expect(pixels({ width: 1280, height: 720 })).toEqual({ video: [921_600] });
+    expect(pixels({})).toBeUndefined();
+    expect(pixels({ width: 1280 })).toBeUndefined();
+  });
 });
 
 // inner#1302: the three tools the user draws on the node for.
