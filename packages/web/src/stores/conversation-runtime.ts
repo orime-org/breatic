@@ -1428,7 +1428,8 @@ async function updateProfile(projectId: string, conversationId: string, patch: A
  * Upload a cropped picture as an Agent's avatar (inner#2250). The avatar
  * shows a spinner meanwhile; the server points the conversation at the
  * picture when the upload registers, and that Agent is read again to show it.
- * A failure leaves the avatar as it was and says so in a toast.
+ * A failure leaves the avatar as it was and says so in a toast; a full
+ * storage is told by the plan prompt.
  * @param projectId - The project the conversation is in.
  * @param conversationId - The conversation.
  * @param picture - The cropped picture.
