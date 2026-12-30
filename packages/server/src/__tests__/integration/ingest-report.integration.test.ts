@@ -1016,8 +1016,6 @@ describe("a finish this server drove — a completed upload", () => {
     expect(feed[0]!.n).toBe("1");
   });
 
-  // A20: a browser mini-tool's export lands as an upload, and its history row
-  // names the tool so the panel can say what made it.
   it("hands the node a pose image's figures and keeps them on its history row (inner#1827)", async () => {
     const seed = await seedEditor();
     const nodeId = crypto.randomUUID();
@@ -1034,6 +1032,8 @@ describe("a finish this server drove — a completed upload", () => {
     expect(rows[0]!.metadata).toMatchObject({ filename: "shot.png", pose });
   });
 
+  // A20: a browser mini-tool's export lands as an upload, and its history row
+  // names the tool so the panel can say what made it.
   it("names the mini-tool on the history row of an export it made", async () => {
     const seed = await seedEditor();
     const nodeId = crypto.randomUUID();

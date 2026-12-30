@@ -54,7 +54,7 @@ export interface UploadIntoNodeOptions {
  * @param target - The canvas the node is on.
  * @param outcome - How the upload ended.
  * @param file - The file.
- * @param tag - The mini-tool tag the Retry re-sends with.
+ * @param tag - What the file carries (its mini-tool, or the figures of a pose image), which the Retry sends again.
  * @returns Whether the file is kept to send again.
  */
 export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spaceId'>, outcome: UploadFailure, file: File, tag?: NodeUploadTag): boolean {
@@ -80,7 +80,7 @@ export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spa
  * their way; how the upload ends shows on the node.
  * @param target - The node.
  * @param file - The file.
- * @param options - Modality, tool tag, a continuing mark and who hears of a file not kept.
+ * @param options - Modality, what the file carries, a continuing mark and who hears of a file not kept.
  * @returns Once the bytes are on their way or the fill stopped.
  */
 export function uploadIntoNode(target: UploadTarget, file: File, options: UploadIntoNodeOptions = {}): Promise<void> {
@@ -97,7 +97,7 @@ export function uploadIntoNode(target: UploadTarget, file: File, options: Upload
  * operation is registered before the first await so leaving cannot slip in.
  * @param target - The node.
  * @param file - The file.
- * @param options - Modality, tool tag, a continuing mark and who hears of a file not kept.
+ * @param options - Modality, what the file carries, a continuing mark and who hears of a file not kept.
  * @returns The send the leave guard waits on, ending when the bytes are on their way or the fill stopped; undefined when it never started.
  */
 export function startUploadIntoNode(target: UploadTarget, file: File, options: UploadIntoNodeOptions = {}): Promise<void> | undefined {

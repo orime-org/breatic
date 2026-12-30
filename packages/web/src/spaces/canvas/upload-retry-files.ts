@@ -10,8 +10,9 @@
  * at once now. Keyed by node, two failures on one node left only the last
  * File, and either one succeeding cleared the other's.
  *
- * A browser mini-tool's export keeps its tag with the File, so a retry comes
- * back as that tool rather than as a plain upload (inner#888 §7.5).
+ * A browser mini-tool's export keeps its tag with the File, and a pose image
+ * its figures (inner#1827), so a retry comes back as that tool or that pose
+ * rather than as a plain upload (inner#888 §7.5).
  *
  * In-memory only by design — the browser cannot re-read a picked file after a
  * refresh (platform ceiling, plan §6), so a reload drops the stash and the
@@ -47,7 +48,7 @@ function keyOf(projectId: string, spaceId: string, taskId: string): string {
  * @param spaceId - Space the task's node lives in.
  * @param taskId - The failed task.
  * @param file - The original picked/dropped File.
- * @param context - The mini-tool tag the upload carried, if any.
+ * @param context - What the upload carried (its mini-tool, or the figures of a pose image), if anything.
  */
 export function stashRetryFile(
   projectId: string,

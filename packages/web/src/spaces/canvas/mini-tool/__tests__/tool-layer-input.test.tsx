@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('toolLayerOpen', () => {
-  it('counts the pose panel, whose copy and duplicate are its own (inner#1827)', () => {
+  it('counts the pose panel, so the canvas copies no node while its figures are worked on (inner#1827)', () => {
     const store = canvasSessions.of('s');
     store.getState().openPosePanel('n1', { v: 1, w: 1, h: 1, figures: [] });
     expect(toolLayerOpen(store.getState())).toBe(true);

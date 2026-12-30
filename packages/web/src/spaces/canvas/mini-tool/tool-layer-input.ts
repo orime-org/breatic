@@ -30,9 +30,10 @@ const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const MOVED_BY_ARROWS = '.react-flow__node.selected, .react-flow__nodesselection';
 
 /**
- * Whether the pose panel is open, whose copy and duplicate are its own (inner#1827), or a tool whose work is drawn on its node is: the panel of a markup, drawing, expand, grid or crop tool (a frame, cut
+ * Whether a tool whose work is drawn on its node is open: the panel of a markup, drawing, expand, grid or crop tool (a frame, cut
  * lines, objects or strokes). The picture adjust draws only a preview there
- * and keeps its work in the panel's params, as every other tool does.
+ * and keeps its work in the panel's params, as every other tool does. The pose panel counts too (inner#1827): the user
+ * is working on its figures, so the canvas copies, pastes and duplicates no node.
  * @param s - The canvas session.
  * @returns True while such a layer is on a node.
  */
