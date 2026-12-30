@@ -59,6 +59,8 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   // from before the body, which nothing reads.
   content: { byKind: { annotation: 'content', text: 'other' }, otherwise: 'reference' },
   body: 'content',
+  // What a pose image shows, in the words sent with it (inner#1827).
+  pose: 'content',
   // Each mode's template style (inner#2196), handed over beside the prompts.
   templateStyles: 'identity',
   prompt: 'content',

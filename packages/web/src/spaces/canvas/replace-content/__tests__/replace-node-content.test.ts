@@ -11,7 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { canvasPasteSchema, type CanvasNodeFields, type CanvasPasteInput, type NodeResultCell, type NodeType } from '@breatic/shared';
+import { canvasPasteSchema, type CanvasNodeFields, type CanvasPasteInput, type NodeResultCell, type NodeType, type PoseScene } from '@breatic/shared';
 import en from '@locales/en.json';
 
 vi.mock('@web/data/api/canvas', () => ({ canvasApi: { paste: vi.fn() } }));
@@ -216,6 +216,19 @@ describe('replaceNodeContent: media nodes', () => {
 
     expect(dataOf(A)).toMatchObject({ content: B_VID });
     expect(dataOf(A)!.draft).toEqual(draft);
+  });
+
+  it('carries the figures of a pose image B onto A, and drops the ones A had when B has none (inner#1827)', async () => {
+    const pose: PoseScene = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: 'dog', facing: 'right', preset: 'stand', build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+    addNode(PID, SID, fields(A, 'image', { content: A_IMG }));
+    addNode(PID, SID, fields(B, 'image', { content: B_IMG, pose }));
+    await replace();
+    expect(dataOf(A)).toMatchObject({ content: B_IMG, pose });
+    _resetForTests();
+    addNode(PID, SID, fields(A, 'image', { content: A_IMG, pose }));
+    addNode(PID, SID, fields(B, 'image', { content: B_IMG }));
+    await replace();
+    expect(dataOf(A)).not.toHaveProperty('pose');
   });
 
   it('drops the draft A showed when B shows none', async () => {

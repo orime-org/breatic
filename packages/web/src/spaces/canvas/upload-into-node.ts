@@ -5,7 +5,7 @@ import { t } from '@breatic/shared';
 import { assetsApi, canvasApi } from '@web/data/api';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { hashFile } from '@web/data/upload/hash';
-import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
+import type { NodeUploadTag } from '@web/data/upload/ingest-upload';
 import type { UploadFailure } from '@web/data/upload/media-upload';
 import { isNodeLocked, setNodeExtractedText } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -33,8 +33,8 @@ export interface UploadTarget {
 export interface UploadIntoNodeOptions {
   /** The node's modality; the file's own kind when absent. */
   modality?: UploadNodeSpec['nodeType'];
-  /** A browser mini-tool's tag, when its export is what is uploaded. */
-  tag?: MiniToolUploadTag;
+  /** What a file made in the browser carries: its mini-tool, or the figures of a pose image. */
+  tag?: NodeUploadTag;
   /** An upload mark the caller's press already began, which this fill ends. */
   continuing?: string;
   /**
@@ -57,7 +57,7 @@ export interface UploadIntoNodeOptions {
  * @param tag - The mini-tool tag the Retry re-sends with.
  * @returns Whether the file is kept to send again.
  */
-export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spaceId'>, outcome: UploadFailure, file: File, tag?: MiniToolUploadTag): boolean {
+export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spaceId'>, outcome: UploadFailure, file: File, tag?: NodeUploadTag): boolean {
   const { projectId, spaceId } = target;
   const plan = resolveUploadFailure(outcome);
   if (plan.kind === 'reportToServer') {

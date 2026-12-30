@@ -81,8 +81,8 @@ export type PoseScene = z.infer<typeof poseSceneSchema>;
  * A stored pose, or nothing when what is stored is not one: the panel then opens on its first pose, and the picture
  * is an ordinary one to the prompts that name it.
  * @param value - What the node, a history row or an event holds.
- * @returns The scene.
+ * @returns The stored value itself, so a node's data keeps its identity for the memos that read it.
  */
 export function poseSceneOf(value: unknown): PoseScene | undefined {
-  return poseSceneSchema.safeParse(value).data;
+  return poseSceneSchema.safeParse(value).success ? (value as PoseScene) : undefined;
 }

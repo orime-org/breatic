@@ -190,7 +190,7 @@ import {
   type UploadFailure,
 } from '@web/data/upload/media-upload';
 import { hashFile } from '@web/data/upload/hash';
-import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
+import type { MiniToolUploadTag, NodeUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
@@ -4242,7 +4242,7 @@ function CanvasSpaceInner({
       nodeId: string,
       file: File,
       modality: UploadNodeSpec['nodeType'],
-      tag?: MiniToolUploadTag,
+      tag?: NodeUploadTag,
       continuing?: string,
     ): Promise<void> | undefined =>
       startUploadIntoNode({ projectId, spaceId, nodeId }, file, {

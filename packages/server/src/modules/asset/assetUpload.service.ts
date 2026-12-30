@@ -25,7 +25,7 @@ import {
 } from "@breatic/domain";
 import { db, getStreamRedis, logger, projectAssetReferenceService } from "@breatic/core";
 import { canvasSpaceDocName } from "@breatic/shared";
-import type { NodeTaskAction, NodeTaskResult } from "@breatic/shared";
+import type { NodeTaskAction, NodeTaskResult, PoseScene } from "@breatic/shared";
 
 /** A dedup hit: the canonical asset the client should reuse. */
 export interface DedupHit {
@@ -125,6 +125,7 @@ export async function checkUploadDedup(params: {
  * @param params.row.label - The row's label.
  * @param params.nodeId - The node, when this upload has one.
  * @param params.spaceId - The space that node lives in.
+ * @param params.pose - The figures of a pose image (inner#1827).
  * @returns The node announcement, or null when this hit has no node to notify.
  * @throws {Error} When the required references or task facts cannot persist.
  */
@@ -137,6 +138,7 @@ export async function persistDedupHit(params: {
   row: { action: NodeTaskAction; label: string };
   nodeId?: string | undefined;
   spaceId?: string | undefined;
+  pose?: PoseScene | undefined;
 }): Promise<DedupAnnouncement | null> {
   await projectAssetReferenceService.recordProjectAssetReferences({
     projectId: params.projectId,
@@ -162,6 +164,7 @@ export async function persistDedupHit(params: {
     duration: params.hit.durationSeconds,
     mimeType: params.hit.mimeType,
     size: params.hit.sizeBytes,
+    ...(params.pose !== undefined && { pose: params.pose }),
   };
 
   // The row the task points at, so the list can read this hit's result back
@@ -180,7 +183,7 @@ export async function persistDedupHit(params: {
         userId: params.userId,
         content: params.hit.fileUrl,
         ...(coverUrl !== null && { thumbnailUrl: coverUrl }),
-        metadata: params.metadata,
+        metadata: { ...params.metadata, ...(params.pose !== undefined && { pose: params.pose }) },
         media: result,
       }));
       historyEntryId = recorded.entry.id;

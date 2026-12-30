@@ -3405,6 +3405,12 @@ export const uploadGrants = pgTable(
     sceneObjectId: uuid("scene_object_id"),
     scenePart: text("scene_part"),
     sceneStartMap: text("scene_start_map"),
+    /**
+     * The figures of a pose image (0169, inner#1827), handed to its node and
+     * kept on its history row once the picture is stored. Null on every other
+     * upload.
+     */
+    pose: jsonb("pose"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

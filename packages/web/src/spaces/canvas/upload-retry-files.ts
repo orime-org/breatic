@@ -18,13 +18,13 @@
  * user re-picks the file.
  */
 
-import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
+import type { NodeUploadTag } from '@web/data/upload/ingest-upload';
 
 /** What a retry re-sends. */
 export interface RetryUpload {
   file: File;
-  /** Present when a browser mini-tool made the file. */
-  context?: MiniToolUploadTag;
+  /** Present when a browser mini-tool or the pose panel made the file. */
+  context?: NodeUploadTag;
 }
 
 const retryFiles = new Map<string, RetryUpload>();
@@ -54,7 +54,7 @@ export function stashRetryFile(
   spaceId: string,
   taskId: string,
   file: File,
-  context?: MiniToolUploadTag,
+  context?: NodeUploadTag,
 ): void {
   retryFiles.set(
     keyOf(projectId, spaceId, taskId),

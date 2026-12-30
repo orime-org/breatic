@@ -22,6 +22,7 @@ import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
 import { SCENE_ANALYSIS_APPLIED_PREFIX } from '@web/data/yjs/canvas-field-keys';
 import { runHistoryStep } from '@web/data/yjs/history-step';
 import {
+  poseSceneOf,
   usableUrls,
   writeNodeMedia,
   type NodeMediaFields,
@@ -1650,6 +1651,7 @@ export function setNodeExtractedText(
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
  * @param restored.run.draft - The draft the row's result is (inner#2410, inner#2425), written back as the node's draft.
+ * @param restored.run.pose - The figures of a pose image (inner#1827), written back the same way.
  * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
  *   or null when it has none. Left out, the node's link is left as it is.
  */
@@ -1660,7 +1662,7 @@ export function restoreNodeMedia(
   restored: {
     content: string;
     media: NodeMediaFields;
-    run?: { results?: unknown; resultIndex?: unknown; draft?: unknown };
+    run?: { results?: unknown; resultIndex?: unknown; draft?: unknown; pose?: unknown };
     sourceAnimation?: unknown;
   },
 ): void {
@@ -1695,6 +1697,10 @@ export function restoreNodeMedia(
     }
     // The restored row's draft comes back with its content; an upload or a row of no draft takes it away (inner#2410).
     writeDraft(data, restored.run?.draft);
+    // So do its figures, and any other picture takes them away (inner#1827).
+    const pose = poseSceneOf(restored.run?.pose);
+    if (pose === undefined) data.delete('pose');
+    else data.set('pose', pose);
     if (restored.sourceAnimation === null) data.delete('sourceAnimation');
     else if (restored.sourceAnimation !== undefined) data.set('sourceAnimation', restored.sourceAnimation);
   }, CONTENT_WRITE));
@@ -1741,6 +1747,7 @@ export function selectNodeResult(projectId: string, spaceId: string, nodeId: str
     writeNodeMedia(data, cell.result);
     data.set('selectedResult', index);
     writeDraft(data, cell.result.draft);
+    data.delete('pose'); // no run makes a pose image
   }, CONTENT_WRITE));
 }
 
