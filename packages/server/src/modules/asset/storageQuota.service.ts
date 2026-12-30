@@ -6,7 +6,8 @@
  * permission to write bytes, and is either allowed to continue or thrown out
  * of with a 507.
  *
- * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, 3D generation and Motion executions.
+ * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, mini-tools, 3D generation and Motion
+ * executions.
  * A canvas generation and a proposal card's run steps are judged in their admission in domain
  * (`storageFullFor`), which hands the refusal back for its caller to tell the admin through `reportRefusal`.
  *

@@ -996,15 +996,17 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
  * @param start - Existing application's row and queue adapter; only a durable winner calls it.
  * @param hold - The application's credit admission, asked inside the claim.
  * @param accessVersion - The original authenticated access epoch.
+ * @param admitStorage - The application's storage gate, asked for a run not accepted before and outside the claim, so
+ *   that telling the admin outlives the refusal.
  * @returns Original identity and current status.
  * @throws {NotFoundError} When current Project membership is absent.
  * @throws {ForbiddenError} When a viewer or commenter starts work.
  * @throws {ConflictError} When an identity is occupied.
  * @throws {ValidationError} When source, receipt or exact plan is invalid.
- * @throws {Error} When preparation, persistence or startup fails.
+ * @throws {Error} When preparation, persistence or startup fails; whatever the storage gate throws.
  */
 export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, userId: string, start: (accepted: AcceptedMiniToolExecution) => Promise<"pending" | "failed">,
-  hold: MiniToolHold, accessVersion = 0): Promise<MiniToolExecutionAdmission> {
+  hold: MiniToolHold, accessVersion = 0, admitStorage: () => Promise<void> = async () => undefined): Promise<MiniToolExecutionAdmission> {
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
@@ -1014,6 +1016,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   if (previous !== null) return replay(previous, request, userId, fingerprint);
   if (request.tool === "video.retake") retakePrompt(request.draft.params.prompt);
   const prepared = await prepare(request);
+  await admitStorage();
   const claim = await withActorAdmission(userId, (tx, identity) => claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion), accessVersion);
   if (!claim.inserted) {
     const winner = await taskRepo.getMiniToolExecutionTask(request.run_id);

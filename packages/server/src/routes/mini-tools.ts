@@ -4,9 +4,10 @@
 /**
  * `POST /mini-tools` — the one entry every server-run mini-tool shares
  * (inner#888 §6.1). The body is validated against the registry, the run is
- * prepared, and its estimate is held before the task row and the result
- * nodes' rows are written, so a refusal by credits or a spend limit answers
- * 402 and leaves nothing on the nodes (inner#1968). Browser tools never come
+ * prepared, the Studio's storage is checked (507), and its estimate is held
+ * before the task row and the result nodes' rows are written, so a refusal by
+ * credits or a spend limit answers 402; either leaves nothing on the nodes
+ * (inner#1040, inner#1968). Browser tools never come
  * here: their
  * export uploads like any other file.
  */
@@ -24,7 +25,7 @@ import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { runOnce } from "@server/middleware/run-once.js";
 import { idempotencyKeyHeaderSchema } from "@server/routes/schemas.js";
-import { explainHoldRefusal, miniToolPlannedRunService, projectService, reserveForRunIn } from "@server/modules";
+import { assertStorageAllowance, explainHoldRefusal, miniToolPlannedRunService, projectService, reserveForRunIn } from "@server/modules";
 import { prepareRun } from "@server/modules/mini-tool/mini-tool.service.js";
 import { holdRowedRun, startRowedRun } from "@server/modules/task/generation-task.js";
 import { creditsToHold, taskKeyRows } from "@server/modules/task/run-keys.js";
@@ -62,7 +63,7 @@ miniTools.post(
  * @returns `201` with `{ task_id, status }` — `"pending"` once queued,
  * `"failed"` when it failed after its rows opened (the rows hold
  * the cause).
- * @throws {AppError} 402 when credits or a spend limit refuse it, before any row opens; any other failure before a row opened.
+ * @throws {AppError} 507 with no storage left and 402 when credits or a spend limit refuse it, before any row opens; any other failure before a row opened.
  */
 miniTools.post(
   "/",
@@ -77,7 +78,8 @@ miniTools.post(
     try {
       // Its estimate is held with its task row's claim, so a refusal leaves nothing on the nodes (inner#1968).
       const record = await acceptMiniToolExecution(body, user.id, (accepted) => miniToolPlannedRunService.startPlannedMiniToolRun(accepted, user.id),
-        (taskId, credits, tx) => reserveForRunIn(tx, body.project_id, user.id, taskId, credits), c.get("accountIdentity").accessVersion);
+        (taskId, credits, tx) => reserveForRunIn(tx, body.project_id, user.id, taskId, credits), c.get("accountIdentity").accessVersion,
+        () => assertStorageAllowance(body.project_id, "generate", user.id));
       return c.json({ data: { task_id: record.taskId, status: record.status } }, 201);
     } catch (thrown) {
       const err = await explainHoldRefusal(thrown);
@@ -90,6 +92,7 @@ miniTools.post(
 
   await projectService.assertAccess(body.project_id, user.id, "editor");
   const run = await prepareRun(spec, body);
+  await assertStorageAllowance(body.project_id, "generate", user.id);
 
   const taskType = outputTemplateOf(spec).modality;
   // Its estimate is held under the id its task takes before any row opens,
