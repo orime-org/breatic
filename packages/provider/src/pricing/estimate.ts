@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import { dialogueSchema, dialogueTurns } from "@provider/pricing/dialogue.js";
-import { evaluationMessage, holds, priceUsd, type PriceContract } from "@provider/pricing/evaluate.js";
+import { evaluationMessage, holds, pixelFields, type PriceContract, priceUsd } from "@provider/pricing/evaluate.js";
 
 /**
  * How the caller wants its upstream chosen: `default` is by weight for a language model and by price for a media run
@@ -22,6 +22,8 @@ export interface EstimateInput {
   prompt: string;
   /** Clip lengths of the sources whose every clip length is known, by our param name. */
   durations: Record<string, number[]>;
+  /** The pixels (width times height) of each frame of the sources whose every frame size is known, by our param name. */
+  pixels?: Readonly<Record<string, readonly number[]>>;
   /** The required sources not yet picked, each standing in as one placeholder. */
   placeholders: string[];
   /** The sources sent without every clip length known. */
@@ -423,35 +425,45 @@ function boundFields(rule: UpstreamPricing): ReadonlySet<string> {
 }
 
 /**
+ * What was measured of a run's media, under the fields its params go to: the values of params one field takes together
+ * are one list, and a param written under another field name is also read by our own name, unless the binding gives that
+ * name to a field. A formula can then bill one kind of clip in a shared list (OpenRouter bills the reference videos of
+ * `input_references`, not its pictures or voices).
+ * @param measured - The measures of each param, by our name.
+ * @param fieldOf - The field each of our params goes under.
+ * @param taken - The fields the binding writes, whose names our own params never take over.
+ * @returns The measures by field.
+ */
+function byField(measured: Readonly<Record<string, readonly number[]>>, fieldOf: (param: string) => string, taken: ReadonlySet<string>): Record<string, readonly number[]> {
+  const read: Record<string, readonly number[]> = {};
+  for (const [param, values] of Object.entries(measured)) {
+    const field = fieldOf(param);
+    read[field] = [...(read[field] ?? []), ...values];
+  }
+  for (const [param, values] of Object.entries(measured)) {
+    if (fieldOf(param) !== param && !taken.has(param)) read[param] = values;
+  }
+  return read;
+}
+
+/**
  * A run in some field names, as formulas and conditions read it: the params it is sent (a param left out or empty
- * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place. Params one
- * field takes together (OpenRouter's `input_references`) are read as one list of all their entries and clips, as they
- * are sent; a param written under another field name also has its clips under its own name, unless the binding
- * gives that name to a field.
+ * is not) under their fields, clip lengths and frame sizes under the same fields (`byField`); the prompt is the caller's
+ * to place. Params one field takes together (OpenRouter's `input_references`) are read as one list of all their entries,
+ * as they are sent.
  * @param input - The prepared run.
  * @param fieldOf - The field each of our params goes under (an upstream's `fieldNamer`); our own names when left out.
  * @param taken - The fields the binding writes, whose names our own params never take over.
- * @returns The fields and the clip lengths.
+ * @returns The fields, the clip lengths and the frame sizes.
  */
-function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param) => param, taken: ReadonlySet<string> = new Set()): { fields: Record<string, unknown>; durations: Record<string, readonly number[]> } {
+function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param) => param, taken: ReadonlySet<string> = new Set()): Record<"durations" | "pixels", Record<string, readonly number[]>> & { fields: Record<string, unknown> } {
   const fields: Record<string, unknown> = {};
   for (const [param, value] of Object.entries(input.params)) {
     if (!isPresent(value)) continue;
     const field = fieldOf(param);
     fields[field] = field in fields ? [fields[field], value].flat() : value;
   }
-  const durations: Record<string, readonly number[]> = {};
-  for (const [param, clips] of Object.entries(input.durations)) {
-    const field = fieldOf(param);
-    durations[field] = [...(durations[field] ?? []), ...clips];
-  }
-  // A param the binding writes under another field name is also read by our own name, unless the binding gives that
-  // name to a field: a formula can then bill one kind of clip in a shared list (OpenRouter bills the reference videos
-  // of `input_references`, not its pictures or voices).
-  for (const [param, clips] of Object.entries(input.durations)) {
-    if (fieldOf(param) !== param && !taken.has(param)) durations[param] = clips;
-  }
-  return { fields, durations };
+  return { fields, durations: byField(input.durations, fieldOf, taken), pixels: byField(input.pixels ?? {}, fieldOf, taken) };
 }
 
 /**
@@ -461,11 +473,12 @@ function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param
  * @param run - The run in the upstream's field names (`runIn`); its prompt field is set here.
  * @param run.fields - The fields.
  * @param run.durations - The clip lengths.
+ * @param run.pixels - The frame sizes.
  * @returns The estimate.
  * @throws {jsonata.JsonataError} When a formula is not valid JSONata or fails to evaluate (a plain object, not an Error instance).
  * @throws {Error} When a formula gives no finite total_price for this run.
  */
-async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields, durations }: ReturnType<typeof runIn>): Promise<Estimate> {
+async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields, durations, pixels }: ReturnType<typeof runIn>): Promise<Estimate> {
   const fieldOf = fieldNamer(rule);
   const formulas = [rule.pricing.formula, ...rule.steps.map((s) => s.pricing?.formula ?? "")];
   let unknown = input.placeholders.some((p) => reads(formulas, fieldOf(p)))
@@ -496,10 +509,10 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
       clone && (known === undefined
         ? everyRun
         : heldClone(known.clones, rule.upstream, cloneKeyOf(kind, param, input.params, known.sourceKeys)) !== undefined);
-    let usd = skipped(ownClones, "voice", rule.reused_by) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations);
+    let usd = skipped(ownClones, "voice", rule.reused_by) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations, pixels);
     for (const step of rule.steps) {
       if (step.pricing === undefined) continue;
-      if (stepRuns(step, input.params) && !skipped(makesClone(step.kind), step.kind, step.for_param)) usd += await priceUsd(contractOf(step.pricing), fields, durations);
+      if (stepRuns(step, input.params) && !skipped(makesClone(step.kind), step.kind, step.for_param)) usd += await priceUsd(contractOf(step.pricing), fields, durations, pixels);
     }
     return usd;
   };
@@ -515,7 +528,9 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
   // does not know its clones leaves a clone call in doubt.
   const declaredAtMost = rule.pricing.bound === "at_most"
     || rule.steps.some((s) => s.pricing?.bound === "at_most" && stepRuns(s, input.params));
-  return { usd, bound: declaredAtMost || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
+  // A formula states the largest frame there is for one whose size is not known.
+  const unsized = formulas.flatMap(pixelFields).some((field) => !pixels[field]?.length);
+  return { usd, bound: declaredAtMost || unsized || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
 }
 
 /**

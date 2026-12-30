@@ -484,7 +484,10 @@ function OpenMiniToolPanel({
       : { ...sent.slots, [clipList]: ((sent.slots[clipList] ?? []) as readonly MiniToolSlotValue[]).map((clip) => ({ ...clip, ...refOf(clip.url) })) };
     return { params, prompt, source: { ...sent.source, ...refOf(sent.source.url) }, slots: slotsWithRefs };
   }, [params, prompt, sent, inputUrls, inputs, clipList]);
-  const estimateInput = React.useMemo(() => miniToolEstimateInput(spec, snapshot), [spec, snapshot]);
+  const estimateInput = React.useMemo(
+    () => miniToolEstimateInput(spec, { ...snapshot, source: { ...snapshot.source, width: sourceWidth, height: sourceHeight } }),
+    [spec, snapshot, sourceWidth, sourceHeight],
+  );
   // Priced, and asked why no upstream here takes it (#1521), said by the press.
   const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   const mode = creditMode(spec);

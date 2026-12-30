@@ -572,7 +572,7 @@ describe("POST /mini-tools", () => {
     const res = await post({
       tool: "video.upscale",
       node_ids: [NODE_A],
-      source: { url: OURS, duration: 12 },
+      source: { url: OURS, duration: 12, width: 1280, height: 720 },
       prompt: "sharper leaves",
       params: { method: "creative", upscale_factor: 2, creativity: 1 },
     });
@@ -580,6 +580,8 @@ describe("POST /mini-tools", () => {
     const call = mocks.taskService.create.mock.calls[0]!;
     expect(call[6]).toBe("flux-3-video-upscale");
     expect(call[5]).toMatchObject({ prompt: "sharper leaves", upscale_factor: 2, method: "creative" });
+    // The price of an upstream that bills by the pixels made reads the clip's frame (inner#2504).
+    expect(mocks.inputRefusalFor).toHaveBeenLastCalledWith("flux-3-video-upscale", expect.objectContaining({ pixels: { video: [921_600] } }), undefined, undefined);
   });
 
   it("refuses a creative run on a clip the ledger measured past 60 seconds, saying so", async () => {

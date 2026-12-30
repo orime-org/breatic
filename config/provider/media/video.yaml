@@ -35,7 +35,9 @@
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
 # `pricing` is the upstream's contract: base_price in millionths of a USD, a
 # JSONata formula (empty means base_price per call), discount_rate the percentage
-# of the price charged (100 is full price).
+# of the price charged (100 is full price). A formula reads a param's clips by
+# `get_duration(param)`, their seconds, and `get_pixels(param, largest)`, the
+# pixels of their largest frame, or `largest` where no size is known.
 
 models:
   sam3-video-rle:
@@ -2572,10 +2574,38 @@ models:
             reason: WaveSpeed prompt maxLength 12000
           - when: upscale_factor < 1.5
             reason: 'WaveSpeed upscale_factor: "1.5x to 5x"'
+          - when: $exists(prompt) and $not(creativity = 0)
+            reason: 'WaveSpeed FLUX.3 video upscale prompt: "Creative mode (1, the default) ignores it"'
         pricing:
           kind: formula
           base_price: 830000
           formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 60]) * (creativity = 0 ? 590000 : 830000)}'
+          discount_rate: 100
+      # $0.05 a megapixel-second made in creative mode, $0.035 in precise; 3686400 is 2560x1440, the largest frame it
+      # takes, and 13.75 MP the largest it makes (inner#2504).
+      - upstream: openrouter
+        weight: 2
+        model_id: black-forest-labs/flux-video-upscale
+        api: video
+        prompt_field: prompt
+        params:
+          creativity:
+            field: creativity
+          upscale_factor:
+            field: upscale_factor
+          video:
+            field: input_references
+            as: list
+            item_key: video_url.url
+            item_fixed:
+              type: video_url
+        fixed:
+          provider.only:
+            - black-forest-labs
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": $min([get_pixels(video, 3686400) * upscale_factor * upscale_factor, 13750000]) / 1000000 * $min([$max([get_duration(video), 1]), 60]) * (creativity = 0 ? 35000 : base_price)}'
           discount_rate: 100
   p-video-replace:
     upstreams:

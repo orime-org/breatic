@@ -131,6 +131,19 @@ function config(): ProviderConfigInput {
             { upstream: "ws_b", weight: 2, model_id: "sync/lipsync", params: { video: { field: "video" } }, pricing: { ...pricing, base_price: 300_000 } },
           ],
         },
+        // ws_a bills $0.10 per million pixels of the source's frame, ws_b $0.30 a call.
+        enlarge: {
+          upstreams: [
+            {
+              upstream: "ws_a",
+              weight: 1,
+              model_id: "sync/enlarge",
+              params: { video: { field: "clip" } },
+              pricing: { kind: "formula", base_price: 100_000, formula: '{"total_price": get_pixels(video, 4000000) / 1000000 * base_price}', discount_rate: 100 },
+            },
+            { upstream: "ws_b", weight: 2, model_id: "sync/enlarge", params: { video: { field: "clip" } }, pricing: { ...pricing, base_price: 300_000 } },
+          ],
+        },
         "seedance-priced": {
           upstreams: seedance().map((b) => ({ ...b, pricing: { ...pricing, base_price: b.upstream === "ws_a" ? 200_000 : 100_000 } })),
         },
@@ -227,6 +240,16 @@ describe("plan", () => {
     await r.send(stored(planned.ticket), live());
     expect(submits(a.seen)).toHaveLength(0);
     expect(submits(b.seen)).toHaveLength(1);
+  });
+
+  // inner#2504: the frame's size decides where a run billed by the pixels goes; one not known counts as the largest.
+  it.each([[{ video: [2_000_000] }, "ws_a"], [{ video: [3_500_000] }, "ws_b"], [undefined, "ws_b"]] as const)("plans a run billed by its frame of %j pixels on %s", async (pixels, upstream) => {
+    const r = runner();
+    a.answer(() => accepted("p1"));
+    b.answer(() => accepted("p1"));
+    const planned = expectState(await r.plan("enlarge", { prompt: "", params: { video: "https://cdn.example/v.mp4" } }, DEFAULT, { ...options(), ...(pixels && { pixels: { video: [...pixels.video] } }) }), "send");
+    await r.send(stored(planned.ticket), live());
+    expect([submits(a.seen).length, submits(b.seen).length]).toEqual(upstream === "ws_a" ? [1, 0] : [0, 1]);
   });
 
   it("prices a clip-length formula with the clip lengths the caller passes in cheapest mode", async () => {

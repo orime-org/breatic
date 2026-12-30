@@ -143,6 +143,7 @@ describe("a new task", () => {
       sourceKeys: { "https://cdn/a.mp3": "sha-a" },
       clones: [{ upstream: "wavespeed", kind: "voice", sourceKey: "sha-a", upstreamId: "v-1" }],
       durations: { audio: [12.5] },
+      pixels: {},
     });
     expect(store.log).toEqual(["store 1", "mark", "store 2"]);
     expect(store.ticket).toEqual(sent);
@@ -167,6 +168,21 @@ describe("a new task", () => {
     await expect(runMedia({ ...run, input: vi.fn(async () => input) }, deps)).rejects.toBeInstanceOf(StillRunning);
 
     expect(vi.mocked(deps.runner.plan).mock.calls[0]![3].durations).toEqual({ video: [4], clips: [4, 6] });
+  });
+
+  // inner#2504: an upstream that bills by the pixels it makes is ordered by the source's frame.
+  it("plans with the pixels of each source's frame, a list's only when every entry's size is known", async () => {
+    const sizes: Record<string, [number, number] | null> = { "https://cdn/a.mp4": [1280, 720], "https://cdn/b.mp4": [640, 360], "https://cdn/c.mp4": null };
+    const { run, deps } = setup({}, { plan: vi.fn(async () => send(ticket(1, "send"))), send: vi.fn(async () => running(ticket(2, "running"))) });
+    deps.sourceOf = async (url) => ({ sha256: "sha-a", durationSeconds: null, width: sizes[url]?.[0] ?? null, height: sizes[url]?.[1] ?? null });
+    const input = {
+      prompt: "",
+      params: { video: "https://cdn/a.mp4", clips: ["https://cdn/a.mp4", "https://cdn/b.mp4"], mixed: ["https://cdn/a.mp4", "https://cdn/c.mp4"], unknown: "https://cdn/c.mp4" },
+    };
+
+    await expect(runMedia({ ...run, input: vi.fn(async () => input) }, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(vi.mocked(deps.runner.plan).mock.calls[0]![3].pixels).toEqual({ video: [921_600], clips: [921_600, 230_400] });
   });
 
   it("goes back to the queue until the time the running answer names", async () => {

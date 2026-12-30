@@ -63,17 +63,24 @@ export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "dea
 /** What a send made by its own job reads and writes besides provider. */
 export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
 
+/** What a run reads of the asset behind a source: its hash, and its length in seconds and size where it has them. */
+export interface SourceFacts {
+  sha256: string;
+  durationSeconds: number | null;
+  width?: number | null;
+  height?: number | null;
+}
+
 /** What the run reads and writes besides provider. */
 export interface MediaRunDeps {
   runner: MediaRunner;
   tickets: Pick<typeof taskRepo, "getProviderTicket" | "storeTicket" | "markSending">;
   clones: Pick<typeof upstreamCloneRepo, "liveClonesFor" | "recordClone" | "retireClone">;
   /**
-   * The asset behind one of our storage urls: its sha256 and its length in seconds when it has one; null for a url
-   * that is not ours.
+   * The asset behind one of our storage urls; null for a url that is not ours.
    * @param url - A source url.
    */
-  sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null>;
+  sourceOf(url: string): Promise<SourceFacts | null>;
   /**
    * What a task from before the provider layer left behind.
    * @param taskId - The task.
@@ -205,20 +212,20 @@ function sourceUrls(params: Readonly<Record<string, unknown>>): string[] {
 }
 
 /**
- * Each source param's lengths, as the panel's estimate passes them: a list's only when every entry's length is known,
- * so a param left out is priced and checked as one of unknown length.
+ * Each source param's measures (its lengths, or its frames' pixels), as the panel's estimate passes them: a list's only
+ * when every entry's is known, so a param left out is priced and checked as one not measured.
  * @param params - The run's params.
- * @param lengths - The length in seconds of each source url that has one.
- * @returns The lengths by param.
+ * @param measures - The measure of each source url that has one.
+ * @returns The measures by param.
  */
-function durationsOf(params: Readonly<Record<string, unknown>>, lengths: ReadonlyMap<string, number>): Record<string, number[]> {
-  const durations: Record<string, number[]> = {};
+function measuresOf(params: Readonly<Record<string, unknown>>, measures: ReadonlyMap<string, number>): Record<string, number[]> {
+  const byParam: Record<string, number[]> = {};
   for (const [param, value] of Object.entries(params)) {
     const urls = Array.isArray(value) ? value : [value];
-    const known = urls.map((url) => (typeof url === "string" ? lengths.get(url) : undefined));
-    if (known.length > 0 && known.every((seconds) => seconds !== undefined)) durations[param] = known;
+    const known = urls.map((url) => (typeof url === "string" ? measures.get(url) : undefined));
+    if (known.length > 0 && known.every((measure) => measure !== undefined)) byParam[param] = known;
   }
-  return durations;
+  return byParam;
 }
 
 /**
@@ -241,15 +248,17 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
   const input = await run.input(legacy);
   const sourceKeys: Record<string, string> = {};
   const lengths = new Map<string, number>();
+  const pixels = new Map<string, number>();
   for (const url of sourceUrls(input.params)) {
     const source = await deps.sourceOf(url);
     if (source === null) continue;
     sourceKeys[url] = source.sha256;
     if (source.durationSeconds !== null) lengths.set(url, source.durationSeconds);
+    if (source.width && source.height) pixels.set(url, source.width * source.height);
   }
   const shas = [...new Set(Object.values(sourceKeys))];
   const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas, run.cloneOwner);
-  const options = { idempotencyKey: run.idempotencyKey ?? run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
+  const options = { idempotencyKey: run.idempotencyKey ?? run.taskId, sourceKeys, clones, durations: measuresOf(input.params, lengths), pixels: measuresOf(input.params, pixels), ...keyBounds(run) };
   const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
   return left
     ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)
