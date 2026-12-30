@@ -41,6 +41,24 @@ export async function admitAgentAction<T>(identity: AccountIdentity, action: (tx
 }
 
 /**
+ * Count a request that may open Agent runs from before it reads whether new generation is paused until every run it
+ * opens has registered its own `agent` consumer (inner#2522, design 3.4), so a deployment's status never reads zero
+ * between the two.
+ * @param identity - The identity the request was admitted with.
+ * @returns The consumer, for the caller to release once its runs have opened or it opened none.
+ * @throws {AccountAccessError} When the account or identity is no longer usable.
+ * @throws {Error} When the consumer registry cannot be written.
+ */
+export async function holdAgentAdmission(identity: AccountIdentity): Promise<AccountConsumer> {
+  return registerAccountConsumer({
+    ...identity, kind: "agent-admission",
+    // It holds no work of its own to stop: the runs it waits for register and stop their own consumers.
+    stop: () => {},
+    onError: (err) => logger.error({ err, userId: identity.userId }, "agent_admission_consumer_failed"),
+  });
+}
+
+/**
  * Lease one resumable-stream reader without stopping its independently owned producer.
  * @param stream - The original Agent replay/output reader.
  * @param identity - The fixed credential version of this attachment.

@@ -13,7 +13,7 @@ import { newId } from "@breatic/shared";
 import { Hono } from "hono";
 import type { StreamingApi } from "hono/utils/stream";
 import { streamUntilClientLeaves } from "@server/utils/sse-stream.js";
-import { validate, ForbiddenError, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, registerAccountConsumer, type AccountConsumer } from "@breatic/core";
+import { validate, db, ForbiddenError, generationAdmissionRepo, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, registerAccountConsumer, type AccountConsumer } from "@breatic/core";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
@@ -174,6 +174,14 @@ textTools.post(
       });
     } catch (err) {
       if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
+      throw err;
+    }
+    // Registered first, so a deployment's status counts this run from before it reads whether new generation is
+    // paused (inner#2522); refused, it lets the consumer go before the stream opens.
+    try {
+      await db.transaction(async (tx) => generationAdmissionRepo.assertOpen(tx));
+    } catch (err) {
+      await consumer.release();
       throw err;
     }
     const untrack = trackRun(halt);

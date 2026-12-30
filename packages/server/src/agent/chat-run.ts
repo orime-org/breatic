@@ -257,7 +257,8 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     if (taken.length === 0) {
       // A message sent since the head was read is handed to the next run.
       const next = await withActorAdmission(userId, async () => queue.settle(conversationId, runId, { kind: "done" }), start.accessVersion);
-      if (next !== null) startRun({ ...start, runId: next, entrance: { kind: "head" } });
+      // Waited for, as the after-turn hand-over waits: this run's consumer stays until the next one's registers (inner#2522).
+      if (next !== null) await startRun({ ...start, runId: next, entrance: { kind: "head" } }).opened;
       return;
     }
     opening = takenMessageOf(taken[0]!);
