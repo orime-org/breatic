@@ -127,8 +127,8 @@ export function ContentNodeFrame({
             inset matches `NodeHeader`'s own `px-1`. */}
         <DirectionRegion dir='interface'>
           <NodeOccupantTags userIds={occupants} indentPx={4} />
-          <div data-testid='node-label-line' className='flex h-4 flex-wrap justify-end gap-x-1 overflow-y-clip'>
-            <div className={badged ? 'flex h-4 min-w-0 max-w-full grow flex-wrap justify-end gap-x-1 overflow-y-clip' : 'contents'}>
+          <div data-testid='node-label-line' className='flex h-4 flex-wrap gap-x-1 overflow-y-clip'>
+            <div className={badged ? 'flex h-4 min-w-0 max-w-full grow flex-wrap gap-x-1 overflow-y-clip' : 'contents'}>
               <div className={cn('pointer-events-auto me-auto', badged ? 'min-w-0 max-w-max grow basis-24' : 'shrink-0')}>
                 <NodeHeader
                   modality={modality}
