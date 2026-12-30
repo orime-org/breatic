@@ -41,6 +41,8 @@ const boneSchema = z.tuple([z.number().min(-360).max(360), z.number().min(0).max
 const placed = {
   id: z.number().int().min(1),
   facing: z.enum(["front", "back", "left", "right"]),
+  /** Whether its pose is held with right and left swapped. */
+  mirrored: z.boolean().optional(),
   build: within(POSE_BUILD),
   size: within(POSE_SIZE),
   /** The hips' place as a share of the picture; a large figure's hips may lie outside it. */

@@ -19,6 +19,7 @@ function scene(...figures: unknown[]): unknown {
 describe("poseSceneOf", () => {
   it("reads a scene of a person and a horse as it is stored", () => {
     expect(poseSceneOf(scene(person, horse))).toEqual(scene(person, horse));
+    expect(poseSceneOf(scene({ ...person, mirrored: true }))).toEqual(scene({ ...person, mirrored: true }));
   });
 
   it.each([

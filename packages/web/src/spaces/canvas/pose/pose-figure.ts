@@ -214,13 +214,42 @@ function same(a: Bone, b: Bone): boolean {
 }
 
 /**
+ * Bones with the right limbs doing what the left ones did. From the front or back that is the picture mirrored; from
+ * the side both limbs already point the same way.
+ * @param bones - The bones.
+ * @param facing - Where the figure faces.
+ * @returns The bones, swapped.
+ */
+function swapped(bones: Record<string, Bone>, facing: Facing): Record<string, Bone> {
+  const m = isSide(facing) ? 1 : -1;
+  /**
+   * The same bone on the other side of the body.
+   * @param name - The bone.
+   * @returns Its opposite, itself for one in the middle.
+   */
+  const other = (name: string): string => (/^[rl][A-Z]/.test(name) ? (name.startsWith('r') ? 'l' : 'r') + name.slice(1) : name);
+  return Object.fromEntries(Object.entries(bones).map(([name, [angle, share]]): [string, Bone] => [other(name), [angle * m, share]]));
+}
+
+/**
+ * The bones of a figure's pose before the user moved any, seen from a side.
+ * @param f - The figure.
+ * @param facing - The side it is seen from, its own when left out.
+ * @returns Every bone.
+ */
+function posedBones(f: PoseFigure, facing: Facing = f.facing): Record<string, Bone> {
+  const seen = presetBones(f.kind, f.preset, facing);
+  return f.mirrored === true ? swapped(seen, facing) : seen;
+}
+
+/**
  * The bones the user has moved away from the figure's pose.
  * @param f - The figure.
  * @returns Their names.
  */
 export function movedBones(f: PoseFigure): string[] {
   const bones = bonesOf(f);
-  return Object.entries(presetBones(f.kind, f.preset, f.facing)).filter(([name, bone]) => !same(bone, bones[name])).map(([name]) => name);
+  return Object.entries(posedBones(f)).filter(([name, bone]) => !same(bone, bones[name])).map(([name]) => name);
 }
 
 /**
@@ -349,7 +378,7 @@ export function groundOf(f: PoseFigure, frame: Frame): number {
 
 /**
  * A changed figure, moved back onto the ground it stood on. An animal is long, so it also keeps its middle; a person
- * keeps the hips.
+ * keeps the hips. One whose feet are below the picture leaves its hips on the bottom edge, where it can still be seen.
  * @param was - The figure before.
  * @param now - The figure after.
  * @param frame - The picture's size.
@@ -358,7 +387,7 @@ export function groundOf(f: PoseFigure, frame: Frame): number {
 function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame): F {
   return {
     ...now,
-    y: now.y + (groundOf(was, frame) - groundOf(now, frame)) / frame.h,
+    y: Math.min(1, now.y + (groundOf(was, frame) - groundOf(now, frame)) / frame.h),
     x: now.kind === 'person' ? now.x : now.x + (middleOf(was, frame) - middleOf(now, frame)) / frame.w,
   };
 }
@@ -371,7 +400,7 @@ function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame)
  * @returns The figure, on the same ground.
  */
 export function withPreset(f: PoseFigure, preset: Preset, frame: Frame): PoseFigure {
-  return keepGround(f, withBones({ ...f, preset } as PoseFigure, presetBones(f.kind, preset, f.facing)), frame);
+  return keepGround(f, withBones({ ...f, preset, mirrored: false } as PoseFigure, presetBones(f.kind, preset, f.facing)), frame);
 }
 
 /**
@@ -408,7 +437,7 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure moved across the picture, its hips staying inside.
+ * A figure moved across the picture, its hips staying inside, or no farther outside than they were.
  * @param f - The figure.
  * @param dx - Pixels to the right.
  * @param dy - Pixels down.
@@ -416,22 +445,21 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
  * @returns The figure.
  */
 export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame): PoseFigure {
-  return { ...f, x: clamp(f.x + dx / frame.w, 0, 1), y: clamp(f.y + dy / frame.h, 0, 1) };
+  return { ...f, x: clamp(f.x + dx / frame.w, Math.min(0, f.x), Math.max(1, f.x)), y: clamp(f.y + dy / frame.h, Math.min(0, f.y), Math.max(1, f.y)) };
 }
 
 /**
- * A figure turned to another facing: what the user moved keeps its direction, mirrored where the picture mirrors, and
- * the rest takes the pose as seen from the new side.
+ * A figure turned to another facing: what the user moved keeps its direction, mirrored where the picture mirrors, at
+ * the length the new side shows it, and the rest takes the pose as seen from there.
  * @param f - The figure.
  * @param facing - The new facing.
  * @param frame - The picture's size.
  * @returns The figure, on the same ground.
  */
 export function turnFigure(f: PoseFigure, facing: Facing, frame: Frame): PoseFigure {
-  const was = presetBones(f.kind, f.preset, f.facing);
-  const will = presetBones(f.kind, f.preset, facing);
+  const bones = posedBones(f, facing);
   const m = sense(f.facing) * sense(facing);
-  const bones = Object.fromEntries(Object.entries(bonesOf(f)).map(([name, bone]): [string, Bone] => [name, same(bone, was[name]) ? will[name] : [bone[0] * m, bone[1]]]));
+  for (const name of movedBones(f)) bones[name] = [bonesOf(f)[name][0] * m, bones[name][1]];
   return keepGround(f, withBones({ ...f, facing }, bones), frame);
 }
 
@@ -443,13 +471,7 @@ export function turnFigure(f: PoseFigure, facing: Facing, frame: Frame): PoseFig
  */
 export function flipFigure(f: PoseFigure, frame: Frame): PoseFigure {
   if (isSide(f.facing)) return turnFigure(f, f.facing === 'left' ? 'right' : 'left', frame);
-  /**
-   * The same bone on the other side of the body.
-   * @param name - The bone.
-   * @returns Its opposite, itself for one in the middle.
-   */
-  const other = (name: string): string => (/^[rl][A-Z]/.test(name) ? (name.startsWith('r') ? 'l' : 'r') + name.slice(1) : name);
-  return withBones(f, Object.fromEntries(Object.entries(bonesOf(f)).map(([name, bone]): [string, Bone] => [other(name), [-bone[0], bone[1]]])));
+  return withBones({ ...f, mirrored: f.mirrored !== true }, swapped(bonesOf(f), f.facing));
 }
 
 /** A limb of two bones that follows its end: the joint it hangs from, its middle joint, and its bones. */
@@ -507,9 +529,8 @@ export function pullHandle(f: PoseFigure, handle: string, to: Point, frame: Fram
   const a = Math.hypot(j[middle][0] - j[root][0], j[middle][1] - j[root][1]);
   const b = Math.hypot(j[handle][0] - j[middle][0], j[handle][1] - j[middle][1]);
   const wanted = Math.hypot(to[0] - j[root][0], to[1] - j[root][1]);
-  // The ends stay a hair inside a straight or folded limb, where the bend's side is still told.
-  const hair = (a + b) * 1e-5;
-  const reach = clamp(wanted, Math.abs(a - b) + hair, a + b - hair);
+  // Never 0, where a limb folded onto its own root would divide by it.
+  const reach = clamp(wanted, Math.abs(a - b) + (a + b) * 1e-5, a + b);
   const bent = Math.sin(((bones[lower][0] - bones[upper][0]) * Math.PI) / 180);
   // A nearly straight limb says nothing about its bend: elbows then go outward and knees forward.
   const natural = (isSide(f.facing) ? (/Fo|P$/.test(handle) ? -1 : 1) : handle.startsWith('r') ? 1 : -1) * sense(f.facing);
@@ -555,13 +576,17 @@ export function newFigure(kind: PoseKind, x: number, frame: Frame, figures: read
 }
 
 /**
- * A copy of a figure beside it.
+ * A copy of a figure beside it, stepped on across the picture and round again until it hides nobody.
  * @param f - The figure.
  * @param figures - The figures already there.
  * @returns The copy.
  */
 export function copyFigure(f: PoseFigure, figures: readonly PoseFigure[]): PoseFigure {
-  return { ...f, id: nextId(figures), x: Math.min(0.95, f.x + 0.12) };
+  let { x } = f;
+  // The steps fall on 31 places 0.03 apart, more than a picture holds figures, so one is always free.
+  do x += x + 0.12 > 0.97 ? 0.12 - 0.93 : 0.12;
+  while (figures.some((g) => Math.abs(g.x - x) < 0.015 && Math.abs(g.y - f.y) < 0.015));
+  return { ...f, id: nextId(figures), x };
 }
 
 /**

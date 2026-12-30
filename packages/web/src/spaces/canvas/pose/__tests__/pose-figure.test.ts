@@ -15,7 +15,7 @@ import {
   handlesOf,
   isPreset,
   jointsOf,
-  moveFigure,
+  movedBones, moveFigure,
   newFigure,
   posesOf,
   pullHandle,
@@ -100,12 +100,62 @@ describe('dragging a figure', () => {
   });
 });
 
+describe('the handles that turn a part', () => {
+  const turned = figures.chain(({ figure, frame }) => fc.record({
+    figure: fc.constant(figure),
+    frame: fc.constant(frame),
+    handle: fc.constantFrom(...handlesOf(figure).filter((name) => !/(?:Ha|Fo|FP|HP)$/.test(name))),
+    to: fc.tuple(fc.double({ min: -0.5, max: 1.5, noNaN: true }), fc.double({ min: -0.5, max: 1.5, noNaN: true })),
+  }));
+  const ROOTS: Record<string, string> = { neck: 'hip', sh: 'hip', tail: 'hip', nose: 'head', rEl: 'rSh', lEl: 'lSh', rKn: 'rHip', lKn: 'lHip', rFK: 'rFT', lFK: 'lFT', rHK: 'rHT', lHK: 'lHT' };
+
+  it('point at the place they are dragged to', () => {
+    fc.assert(fc.property(turned, ({ figure, frame, handle, to: [x, y] }) => {
+      const root = handle === 'head' ? (figure.kind === 'person' ? 'neck' : 'sh') : ROOTS[handle]!;
+      const from = jointsOf(figure, frame)[root]!;
+      const [dx, dy] = [x * frame.w - from[0], y * frame.h - from[1]];
+      fc.pre(Math.hypot(dx, dy) > 1);
+      const j = jointsOf(pullHandle(figure, handle, [x * frame.w, y * frame.h], frame), frame);
+      const [px, py] = [j[handle]![0] - j[root]![0], j[handle]![1] - j[root]![1]];
+      // Same direction: nothing across it, and forward along it.
+      const reach = Math.hypot(px, py) * Math.hypot(dx, dy);
+      expect(Math.abs(px * dy - py * dx)).toBeLessThan(reach * 1e-6 + 1e-9);
+      expect(px * dx + py * dy).toBeGreaterThanOrEqual(0);
+    }));
+  });
+
+  it('take what hangs from them along: a forearm turns as far as its upper arm', () => {
+    const f = newFigure('person', 0.5, SQUARE, []);
+    const j = jointsOf(f, SQUARE);
+    const now = pullHandle(f, 'rEl', [j.rSh[0] - 200, j.rSh[1]], SQUARE);
+    const by = (name: string): number => Object(now.bones)[name][0] - Object(f.bones)[name][0];
+    expect(Math.abs(by('rUA'))).toBeGreaterThan(30);
+    expect(by('rFA')).toBeCloseTo(by('rUA'), 6);
+  });
+
+  it('bend a straight arm outward when its hand is pushed in', () => {
+    const f = newFigure('person', 0.5, SQUARE, []);
+    const straight = pullHandle(f, 'rHa', [0, jointsOf(f, SQUARE).rSh[1]], SQUARE);
+    const { rSh } = jointsOf(straight, SQUARE);
+    const j = jointsOf(pullHandle(straight, 'rHa', [rSh[0], rSh[1] + 120], SQUARE), SQUARE);
+    expect(j.rEl[0]).toBeLessThan(rSh[0] - 10);
+  });
+});
+
 describe('turning a figure', () => {
-  it('gives back the same figure when it is turned away and back, dragged or not', () => {
-    fc.assert(fc.property(figures, fc.option(drags, { nil: [] }), fc.constantFrom(...FACINGS), ({ figure, frame }, moves, away) => {
-      const f = drag(figure, frame, moves);
-      const back = turnFigure(turnFigure(f, away, frame), f.facing, frame);
-      expectClose(Object.values(back.bones).flat(), Object.values(f.bones).flat(), 1);
+  it('gives back the same figure when it is turned away and back, dragged, flipped or not', () => {
+    fc.assert(fc.property(figures, fc.option(drags, { nil: [] }), fc.constantFrom(...FACINGS), fc.boolean(), ({ figure, frame }, moves, away, flipped) => {
+      const f = drag(flipped ? flipFigure(figure, frame) : figure, frame, moves);
+      const turned = turnFigure(f, away, frame);
+      // A bone dragged to the very angle the pose has on the other side is the pose's own from then on.
+      fc.pre(movedBones(turned).length === movedBones(f).length);
+      const back = turnFigure(turned, f.facing, frame);
+      for (const [name, [angle, share]] of Object.entries(back.bones) as [string, [number, number]][]) {
+        const [wanted, length] = Object(f.bones)[name] as [number, number];
+        // 180 and -180 are one direction, and a hundredth of a degree is drawn alike.
+        expect(Math.abs((((angle - wanted + 180) % 360) + 360) % 360 - 180)).toBeLessThan(0.0101);
+        expect(share).toBeCloseTo(length, 9);
+      }
     }));
   });
 
@@ -126,6 +176,30 @@ describe('turning a figure', () => {
     expect(j.rHa[1]).toBeLessThan(j.rSh[1]);
     expect(flipped.lHa[1]).toBeCloseTo(j.rHa[1], 3);
     expect(flipped.rHa[1]).toBeGreaterThan(flipped.rSh[1]);
+  });
+
+  it('leaves a flipped figure in its pose, turned afterwards too', () => {
+    fc.assert(fc.property(figures, fc.constantFrom(...FACINGS), ({ figure, frame }, facing) => {
+      const flipped = flipFigure(figure, frame);
+      expect(isPreset(flipped)).toBe(true);
+      expect(isPreset(turnFigure(flipped, facing, frame))).toBe(true);
+    }));
+  });
+
+  it('runs on when a flipped runner is turned to the side', () => {
+    const run = withPreset(newFigure('person', 0.5, SQUARE, []), 'run', SQUARE);
+    const plain = jointsOf(turnFigure(run, 'right', SQUARE), SQUARE);
+    const flipped = jointsOf(turnFigure(flipFigure(run, SQUARE), 'right', SQUARE), SQUARE);
+    // The other leg leads, by the same stride.
+    expect(flipped.lFo[0] - flipped.rFo[0]).toBeCloseTo(plain.rFo[0] - plain.lFo[0], 6);
+  });
+
+  it('shows a dragged limb at the length the new side shows it', () => {
+    const sit = withPreset(newFigure('person', 0.5, SQUARE, []), 'sit', SQUARE);
+    const foot = jointsOf(sit, SQUARE).rFo;
+    const thigh = (f: PoseFigure): number => { const j = jointsOf(f, SQUARE); return Math.hypot(j.rKn[0] - j.rHip[0], j.rKn[1] - j.rHip[1]); };
+    const dragged = turnFigure(pullHandle(sit, 'rFo', [foot[0] - 10, foot[1] - 5], SQUARE), 'right', SQUARE);
+    expect(thigh(dragged)).toBeCloseTo(thigh(turnFigure(sit, 'right', SQUARE)), 6);
   });
 });
 
@@ -165,6 +239,22 @@ describe('where a figure stands', () => {
   it('keeps the hips inside the picture while it is moved', () => {
     const f = moveFigure(newFigure('person', 0.5, SQUARE, []), 5000, -5000, SQUARE);
     expect([f.x, f.y]).toEqual([1, 0]);
+  });
+
+  it('stays in sight when it is cut off below and laid down, made smaller or shorter', () => {
+    const low = moveFigure(newFigure('person', 0.5, SQUARE, []), 0, 5000, SQUARE);
+    if (low.kind !== 'person') throw new Error('not a person');
+    for (const f of [withPreset(low, 'lie', SQUARE), scaleFigure(low, 0.15, SQUARE), withHeight(low, 80, SQUARE)]) {
+      expect(boxOf(f, SQUARE).y).toBeLessThan(SQUARE.h - 10);
+    }
+  });
+
+  it('moves a figure whose hips are outside by what it is dragged, no more', () => {
+    const large = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
+    expect(large.y).toBeLessThan(0);
+    const moved = moveFigure(large, 2, 4, SQUARE);
+    expect(moved.x).toBeCloseTo(large.x + 2 / 1024, 9);
+    expect(moved.y).toBeCloseTo(large.y + 4 / 1024, 9);
   });
 });
 
