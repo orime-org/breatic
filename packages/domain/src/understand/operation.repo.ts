@@ -685,3 +685,14 @@ function isTerminalUnderstandOperation(status: UnderstandOperationStatus): boole
   return status === "ready" || status === "partial" || status === "failed" || status === "cancelled" ||
     status === "expired";
 }
+
+/**
+ * Count the long media operations not yet ended, for a deployment's drain (inner#2522).
+ * @returns How many live operations are queued, running or blocked.
+ * @throws {Error} When the count fails.
+ */
+export async function countOpenOperations(): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(mediaUnderstandingOperations)
+    .where(and(isNull(mediaUnderstandingOperations.deletedAt), inArray(mediaUnderstandingOperations.status, ["queued", "running", "blocked"])));
+  return row?.n ?? 0;
+}

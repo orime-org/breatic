@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { z } from "zod";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, withActorAdmission, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, generationAdmissionRepo, withActorAdmission, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { canEditContent, ceilToCreditCent, redactValue, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
 import { canonicalMiniToolValue, fingerprintMiniToolAnalysisInput, hashMiniToolValue, miniToolAnalysisInputSchema, miniToolChargeTo, miniToolPresentationRefSchema, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, miniToolSourceBindingSchema, projectMiniToolAnalysisInput, trackingClips, videoToolSourceRefSchema, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolSourceBinding } from "@breatic/shared/mini-tools";
@@ -411,6 +411,7 @@ export async function accept(
   const taskParams: MiniToolAnalysisTaskParams = { analysis, requestFingerprint, sourceKey, credits: frozen.credits };
   const toolInputId = body.presentationRef.source.toolInputId;
   const inserted = await withActorAdmission(userId, async (tx, identity) => {
+    await generationAdmissionRepo.assertOpen(tx);
     const claimed = await taskRepo.claimAnalysisTask({
       id: body.analysisRunId, userId, admittedAccessVersion: identity.accessVersion, projectId: body.projectId, spaceId: body.spaceId,
       params: taskParams, keyId: frozen.keyId, ...(body.kind === "tracked_mask" ? { model: profile.id } : {}),

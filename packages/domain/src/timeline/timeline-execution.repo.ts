@@ -477,3 +477,13 @@ export async function listAccountCancellationCandidates(userId: string, cutoffVe
     .orderBy(asc(t.id)).limit(limit);
   return rows.map((row) => row.id);
 }
+
+/**
+ * Count the executions not yet ended, for a deployment's drain (inner#2522).
+ * @returns How many live executions are in an open status.
+ * @throws {Error} When the count fails.
+ */
+export async function countOpen(): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(t).where(and(isNull(t.deletedAt), inArray(t.status, [...WEB_ANIMATION_OPEN_STATUSES])));
+  return row?.n ?? 0;
+}

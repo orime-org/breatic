@@ -1309,3 +1309,13 @@ export async function listReleasableRunSteps(limit: number): Promise<string[]> {
     .limit(limit);
   return rows.map((row) => row.id);
 }
+
+/**
+ * Count the tasks not yet ended, waiting run steps included, for a deployment's drain (inner#2522).
+ * @returns How many tasks are pending or running.
+ * @throws {Error} When the count fails.
+ */
+export async function countOpenTasks(): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(tasks).where(inArray(tasks.status, ["pending", "running"]));
+  return row?.n ?? 0;
+}
