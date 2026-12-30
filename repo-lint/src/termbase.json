@@ -22601,8 +22601,11 @@
       "credits.refusal.spendCap",
       "credits.spendCap.member",
       "credits.spendCap.studio",
+      "membership.limit.projectMembers",
       "membership.limit.projects",
+      "membership.limit.remedyContact",
       "membership.limit.remedyUpgrade",
+      "membership.limit.studioMembers",
       "membership.limit.teamStudios",
       "membership.overLimit.storage",
       "membership.overLimit.teamStudios",
@@ -22700,9 +22703,6 @@
       "canvas.miniTool.videoUI.overlapLimit",
       "canvas.task.waitReasonEachLimit",
       "chat.composer.attachFull",
-      "membership.limit.projectMembers",
-      "membership.limit.remedyContact",
-      "membership.limit.studioMembers",
       "membership.quotaValue",
       "server.canvas.too_many_inputs",
       "server.chat.attachments_too_long",
@@ -22782,8 +22782,30 @@
       ]
     },
     "exceptIn": {
+      "zh-CN": [
+        "membership.limit.projectMembers",
+        "membership.limit.remedyContact",
+        "membership.limit.studioMembers"
+      ],
+      "zh-TW": [
+        "membership.limit.projectMembers",
+        "membership.limit.remedyContact",
+        "membership.limit.studioMembers"
+      ],
+      "ja": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
+      ],
+      "ko": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
+      ],
       "ru": [
         "canvas.miniTool.audio.normalize.note"
+      ],
+      "th": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
       ]
     }
   },
