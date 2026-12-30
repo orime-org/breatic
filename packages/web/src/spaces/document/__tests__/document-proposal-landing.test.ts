@@ -16,6 +16,7 @@ import { AnnotationRpcRequestSchema, deriveId, type DocumentProposal } from '@br
 import { assetsApi } from '@web/data/api/assets';
 import { _resetForTests, getDoc } from '@web/data/yjs/manager';
 import { canvasApi } from '@web/data/api/canvas';
+import { ApiException } from '@web/data/api/types';
 import { blockPlainText } from '@web/spaces/document/document-blocks-read';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import {
@@ -489,15 +490,18 @@ describe('our own media in a proposal (review round 4; inner#2171 design §5.2)'
     }
   });
 
-  it('writes nothing and says it failed when paste is refused', async () => {
+  it.each([
+    ['says it failed when paste is refused', new Error('offline'), 'failed'],
+    ['leaves a full storage to the plan prompt', new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }), 'refused'],
+  ])('writes nothing and %s', async (_name, refusal, outcome) => {
     const spy = vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue({ assetUrlPrefix: ours } as never);
-    const paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new Error('offline'));
+    const paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(refusal);
     try {
       const handle = await open('One.');
 
       const result = await landProposal(handle, proposalOn(handle, 0, { body: `![own](${ours}a.png)` }), 'write', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
 
-      expect(result).toEqual({ outcome: 'failed' });
+      expect(result).toEqual({ outcome });
       expect(blocks(handle).map((b) => b.text)).toEqual(['One.']);
     } finally {
       spy.mockRestore();

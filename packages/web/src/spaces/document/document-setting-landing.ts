@@ -58,7 +58,7 @@ export function landSettingCards(
   const refusal = writeRefusal(admission, handle.editor);
   if (refusal !== null) return { outcome: refusal };
   const sized = refusedForSize(handle);
-  if (sized !== null && sized.outcome === 'refused') return { outcome: 'refused', refusal: sized.refusal };
+  if (sized !== null) return sized;
   const { editor, undoManager } = handle;
   const cards = newSettingCards(items, kind, style, source);
   let firstId: string | null = null;

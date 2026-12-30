@@ -29,6 +29,7 @@ vi.mock('@web/data/api/text-tools', async (importOriginal) => ({
 
 import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
+import { ApiException } from '@web/data/api/types';
 import { StreamRefusedError } from '@web/data/stream/sse';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { toast } from '@web/lib/toast';
@@ -1346,6 +1347,19 @@ describe('our media in an answer enter this Project before insert and replace (i
     await streams(call, [`![a cat](${SOURCE})`], true);
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(isDisabled('doc-ai-insert')).toBe(true);
+    expect(isDisabled('doc-ai-replace')).toBe(true);
+  });
+
+  it('leaves a full storage to the plan prompt, insert and replace off all the same', async () => {
+    paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }));
+    const { call } = await polishing();
+
+    await streams(call, [`![a cat](${SOURCE})`], true);
+
+    await waitFor(() => expect(paste).toHaveBeenCalledOnce());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(toastError).not.toHaveBeenCalled();
     expect(isDisabled('doc-ai-insert')).toBe(true);
     expect(isDisabled('doc-ai-replace')).toBe(true);
   });

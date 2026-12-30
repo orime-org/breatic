@@ -23,6 +23,7 @@ import { occurrences, parseDocName, type DocumentProposal } from '@breatic/share
 
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { canvasApi } from '@web/data/api/canvas';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { docNameOf } from '@web/data/yjs/manager';
 import { checkAdd, type SpaceRefusal } from '@web/data/yjs/space-write';
 import { BODY_HEADING_LEVELS } from '@web/spaces/document/document-block-type';
@@ -46,7 +47,7 @@ type LandingResult =
   | ({ outcome: 'applied'; leftOut?: number } & Landed)
   | { outcome: 'mediaOnly'; leftOut: number }
   | { outcome: 'readOnly' | 'changed' | 'blockGone' | 'failed' }
-  | { outcome: 'refused'; refusal: SpaceRefusal };
+  | { outcome: 'refused'; refusal?: SpaceRefusal };
 
 /**
  * Whether the Space can take what a press adds, asked quietly: the press
@@ -54,7 +55,7 @@ type LandingResult =
  * @param handle - The document.
  * @returns The outcome to end with, or null when the write may go.
  */
-export function refusedForSize(handle: Landable): LandingResult | null {
+export function refusedForSize(handle: Landable): { outcome: 'refused'; refusal: SpaceRefusal } | null {
   const name = docNameOf(handle.undoManager.doc);
   if (name === null) return null;
   const result = checkAdd(name, { notify: false });
@@ -530,9 +531,10 @@ export async function landProposal(
   let prepared: Awaited<ReturnType<typeof prepareWrittenBlocks>>;
   try {
     prepared = await prepareWrittenBlocks(proposal.body, name === null ? null : parseDocName(name)?.projectId ?? null);
-  } catch {
-    // Media of ours that could not join this Project are not written (inner#2171 design §10).
-    return { outcome: 'failed' };
+  } catch (err) {
+    // Media of ours that could not join this Project are not written (inner#2171 design §10); a full storage is told
+    // by the plan prompt.
+    return { outcome: isTierLimitRefusal(err) ? 'refused' : 'failed' };
   }
   const ready = currentResult(handle, proposal, action, readAdmission);
   if (ready !== null) return ready;

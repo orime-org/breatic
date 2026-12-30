@@ -63,6 +63,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
 import { toast } from '@web/lib/toast';
 import { canvasApi } from '@web/data/api/canvas';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { cn } from '@web/lib/utils';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { ourSentence } from '@web/data/api/server-message';
@@ -1108,9 +1109,10 @@ function useAnswerMedia({ editor, insertBlockId, result, finished, ourPrefix, pr
       if (!live) return;
       mediaMap.current = map;
       setSettled({ result, media: 'ready' });
-    }, () => {
+    }, (err: unknown) => {
       if (!live) return;
-      toast.error(t('canvas.paste.failed'));
+      // A full storage is told by the plan prompt.
+      if (!isTierLimitRefusal(err)) toast.error(t('canvas.paste.failed'));
       setSettled({ result, media: 'failed' });
     });
     return () => { live = false; };
