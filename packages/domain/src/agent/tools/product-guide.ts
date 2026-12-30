@@ -3308,7 +3308,7 @@ export function renderProductGuide(): string {
     `- ${quoted(t("spaces.readOnlyNotice"))} at the top of a 3D or Timeline space, or ` +
       `${quoted(t("spaces.annotatedReadOnlyNotice"))} at the top of a canvas or document, with ` +
       `${quoted(t("spaces.readOnlyReconnect"))}: the space already has as many open editing connections as the ` +
-      "plan of the studio's admin allows (where the deployment takes payments, their upgrade raises it), and every browser tab that has the " +
+      "plan of the studio's admin allows (where the deployment takes payments, their upgrade raises it, or on an enterprise agreement a change to the agreement), and every browser tab that has the " +
       "space open counts, the user's own included. Closing other tabs on it and reconnecting, which reloads " +
       "the page, can free one.",
     "- Going elsewhere in the site while local Canvas or Document edits have not synced, an upload or file read is unfinished, or a generation, tool run or Motion execution the server has not yet accepted is waiting, asks " +
@@ -3332,12 +3332,12 @@ export function renderProductGuide(): string {
     `- When this chat cannot load, it is covered with ${quoted(t("chat.load.failedTitle"))} or ` +
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
     `- A dialog titled ${quoted(t("membership.limit.storage"))}: the storage of the studio's admin is full, counted across every ` +
-      "studio they administer. It opens instead of the file picker when an image, video or audio node, media for a " +
-      "document, a 3D or Timeline space or an Agent's picture asks for a file. It opens right after dropping or pasting such " +
-      "files, pasting pictures, videos or sounds from another studio, picking such files from the left menu or in this " +
-      "chat, or starting a generation, a tool, an export or a proposal. Text files are still read in, and content the " +
-      "studio already keeps takes no room, so pasting it again works. What is already there keeps working, but nothing new " +
-      "can be uploaded or generated while the storage is full. For the admin the dialog says how much storage they have; for " +
+      "studio they administer. Anything that would store a new picture, video, sound or 3D file is refused with it, uploads " +
+      "and generations alike, until there is room; what is already there keeps working. It opens instead of the file picker " +
+      "when a node, a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
+      "everywhere else; a proposal's step that waited for another says it on its node instead, and a file this chat saves " +
+      "itself says it here. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
+      "already keeps takes no room, so pasting it again works. For the admin the dialog says how much storage they have; for " +
       `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
       `${quoted(t("canvas.generatePanel.errorStorageFull"))} The bell's ` +
       `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing. ` +

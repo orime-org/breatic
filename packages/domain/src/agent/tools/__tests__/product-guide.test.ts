@@ -1182,7 +1182,7 @@ describe("what the guide says about each surface", () => {
     // inner#1968: an active enterprise agreement caps storage too, and only a change to the agreement raises it.
     expect(wrong).toMatch(/on an enterprise agreement, whose storage only a change to the agreement raises/);
     expect(wrong).toMatch(/press Cmd\/Ctrl\+A twice, then Cmd\/Ctrl\+C, to copy it out before signing in again or reloading/);
-    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(where the deployment takes payments, their upgrade raises it\)/);
+    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(where the deployment takes payments, their upgrade raises it, or on an enterprise agreement a change to the agreement\)/);
   });
 
   it("says where to sign out of other devices, and what those devices then show", () => {
@@ -1551,14 +1551,16 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
     }
   });
 
-  it("names every way into a full storage, and what still goes in", () => {
+  it("says a full storage stops whatever would store a file, and what still goes in", () => {
     const storage = passages()[0]?.[1] ?? "";
-    for (const way of ["image, video or audio node", "a document", "3D", "Timeline", "Agent's picture", "dropping or pasting such files", "from another studio", "left menu", "in this chat", "a generation", "a tool", "an export", "a proposal"]) expect(storage).toContain(way);
-    expect(storage).toContain("Text files are still read in");
+    expect(storage).toContain("Anything that would store a new picture, video, sound or 3D file is refused with it, uploads and generations alike");
+    expect(storage).toContain("opens instead of the file picker");
+    expect(storage).toContain("a proposal's step that waited for another says it on its node instead");
+    expect(storage).toContain("Text is still read in, a Word file's too, but the pictures in that file fail");
     expect(storage).toContain("already keeps takes no room");
   });
 
   it("tells an invitation refused for the last seat from one refused for the person", () => {
-    expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open");
+    expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open, pressing the button opens a dialog saying so, and those people stay ticked with nothing under their row");
   });
 });
