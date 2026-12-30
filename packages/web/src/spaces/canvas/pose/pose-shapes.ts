@@ -9,6 +9,7 @@
 
 import type { PoseFigure, PoseScene } from '@breatic/shared';
 
+import { pngOf } from '@web/spaces/canvas/crop/crop-export';
 import { ANIMAL, BODY, along, bonesOf, direction, isSide, jointsOf, sense, unitOf, type Frame, type Joints, type PersonFigure, type Point } from '@web/spaces/canvas/pose/pose-figure';
 
 /** One path: filled, stroked with round ends, or both. */
@@ -411,7 +412,5 @@ export async function posePng(scene: PoseScene): Promise<File> {
     if (shape.fill !== undefined) { ctx.fillStyle = shape.fill; ctx.fill(path); }
     if (shape.stroke !== undefined) { ctx.strokeStyle = shape.stroke; ctx.lineWidth = shape.width ?? 1; ctx.stroke(path); }
   }
-  const blob = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, 'image/png'); });
-  if (!blob) throw new Error('canvas export produced no blob');
-  return new File([blob], `pose-${scene.w}x${scene.h}.png`, { type: 'image/png' });
+  return new File([await pngOf(canvas)], `pose-${scene.w}x${scene.h}.png`, { type: 'image/png' });
 }
