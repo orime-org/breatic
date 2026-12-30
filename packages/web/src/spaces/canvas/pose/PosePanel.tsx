@@ -78,8 +78,8 @@ function IconButton({ id, tip, icon: Icon, onClick, disabled = false, held = fal
  */
 function Setting({ label, value, children }: { label: string; value?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-      <div className='flex justify-between gap-2 text-xs text-muted-foreground'>
+    <div className='flex min-w-0 flex-1 flex-col justify-between gap-1.5'>
+      <div className='flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground'>
         <span className='font-medium'>{label}</span>
         {value === undefined ? null : <span className='tabular-nums'>{value}</span>}
       </div>
@@ -240,7 +240,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
             <SideInput id='pose-height-side' label={t('canvas.emptyImage.height')} value={scene.h} onChange={(h) => commit({ ...kept, h })} />
           </div>
         </div>
-        <div className='flex w-[264px] flex-col gap-3'>
+        <div className='flex w-[288px] flex-col gap-3'>
           <div className='flex flex-wrap gap-1'>
             <Button type='button' variant={null} size={null} data-testid='pose-add-person' aria-disabled={full || undefined} onClick={() => take(addFigure(kept, 'person'))}
               className={cn(CHIP, CHIP_OFF, 'flex flex-auto items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
@@ -294,7 +294,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                     return (
                       <Button key={preset} type='button' variant={null} size={null} data-testid={`pose-preset-${preset}`} aria-pressed={on}
                         onClick={() => { if (!on) commit(withChosen(f)); }}
-                        className={cn('flex min-w-0 flex-col items-center gap-0.5 rounded-content-sm border py-1 text-xs transition-colors',
+                        className={cn('flex min-w-0 flex-col items-center gap-0.5 whitespace-normal rounded-content-sm border py-1 text-center text-xs transition-colors',
                           on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
                         <FigureThumb f={f} width={50} height={36} />
                         {t(`canvas.pose.preset.${preset === 'lie' && selected.kind !== 'person' ? 'lieAnimal' : preset}`)}
