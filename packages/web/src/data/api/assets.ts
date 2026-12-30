@@ -136,7 +136,7 @@ export const assetsApi = {
         client_hash: item.hash,
         node_id: item.nodeId,
       })),
-    }, { ...NO_CLIENT_TIMEOUT, generating: true });
+    }, NO_CLIENT_TIMEOUT);
     const [full] = items.flatMap((item) => (isRefused(item) && item.refused.reason === 'storage' ? [item.refused.full] : []));
     if (full !== undefined) tellTierLimit(full, { doing: 'generate' });
     return items;

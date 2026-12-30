@@ -80,7 +80,6 @@ describe('the Run of a mini-tool', () => {
   it.each([
     ['its result', () => assetsApi.requestUploadTicket({ ...file, source: 'mini_tool', toolName: 't' })],
     ['a picture it needs first', () => assetsApi.requestUploadTicket({ ...file, derived: true, generating: true })],
-    ['a grouped export refused whole', () => assetsApi.requestUploadTicketBatch({ projectId: 'p', spaceId: 's', source: 'mini_tool', toolName: 't', items: [] })],
   ])('says a generation could not run when %s finds the storage full', async (_what, send) => {
     answer(507, refusal(STORAGE));
     await send().catch(() => undefined);

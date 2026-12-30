@@ -32,8 +32,6 @@
 import { assetService, reportStorageFull, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
 
-export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
-
 /**
  * Let a write proceed, or refuse it because the owning account's storage is
  * full.

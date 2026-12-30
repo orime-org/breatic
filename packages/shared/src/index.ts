@@ -1621,7 +1621,7 @@ export { SCENE_FORMAT_VERSION, getSceneRootMap, initializeSceneDocument } from "
 export * from "@shared/credit-amount.js";
 export { CREDIT_ACTIVITIES, type CreditActivity, purchaseRowSchema, creditLotViewSchema, studioLotViewSchema, creditLedgerViewSchema, studioLedgerViewSchema, studioLedgerPageSchema, projectCreditsViewSchema, studioCreditsViewSchema, studioCreditSummarySchema, creditOverviewSchema, creditLotPageSchema, creditLedgerPageSchema, purchasePageSchema } from "@shared/types/credit.js";
 
-export { TIER_LIMIT_REASON, TIER_LIMITS, TIER_LIMIT_REMEDIES, tierLimitReachedSchema } from "@shared/types/tier-limit.js";
+export { TIER_LIMIT_REASON, tierLimitReachedSchema } from "@shared/types/tier-limit.js";
 export type { TierLimit, TierLimitRemedy, TierLimitReached, TierLimitsAnswer } from "@shared/types/tier-limit.js";
 export { projectVisitRequestSchema, projectVisitReceiptSchema, projectVisitOpenedSchema, projectVisitLookupSchema } from "@shared/project-visit-contract.js";
 export type { ProjectVisitRequest, ProjectVisitReceipt, ProjectVisitOpened, ProjectVisitLookup } from "@shared/project-visit-contract.js";

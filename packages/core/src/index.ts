@@ -255,7 +255,6 @@ export {
   getStudioPlan,
   getProjectConcurrentEditorLimit,
   lockAccountPlan,
-  type AccountPlan,
   lockAccountRow,
   runningTaskLimitForStudio,
   changeMembershipTier,

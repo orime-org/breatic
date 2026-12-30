@@ -117,7 +117,6 @@ vi.mock("@breatic/domain", () => ({
 
 vi.mock("@server/modules/asset/assetUpload.service.js", () => ({ checkUploadDedup, persistDedupHit: settleDedupHit, publishDedupHit: vi.fn() }));
 vi.mock("@server/modules/asset/storageQuota.service.js", () => ({
-  INSUFFICIENT_STORAGE: 507,
   assertStudioStorageAllowance,
 }));
 vi.mock("@server/modules/asset/upload-opening.js", () => ({ openUpload }));
