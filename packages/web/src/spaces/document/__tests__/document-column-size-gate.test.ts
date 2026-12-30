@@ -33,6 +33,7 @@ import { pasteTableLines } from '@web/spaces/document/document-table-line-clipbo
 import { snapshotOf } from '@web/spaces/document/document-version-restore';
 import { canvasClipboardOf } from '@web/spaces/document/__tests__/canvas-clipboard-fixture';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
+import { compose } from '@web/features/collab-editor/__tests__/helpers/browser-composition';
 import { pasteFormats } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { enterSize, outcomeOf, type SizeCode } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
@@ -155,16 +156,11 @@ describe('something put in place of what is selected, in a Space that cannot tak
       const insert = (): ReturnType<typeof view.state.tr.insertText> => view.state.tr.insertText('N');
       if (view.someProp('handleTextInput', (handler) => handler(view, from, to, 'N', insert)) !== true) view.dispatch(insert());
     }],
-    ['an input method', (view) => {
-      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-      view.dispatch(view.state.tr.insertText('N'));
-    }],
+    ['an input method', (view) => compose(view).commit('N')],
     ['an input method that is cancelled', async (view) => {
-      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      view.dispatch(view.state.tr.insertText('n').setMeta('composition', 1));
-      view.dispatch(view.state.tr.deleteSelection().setMeta('composition', 1));
-      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      const composition = compose(view);
+      await composition.step('n');
+      await composition.cancel();
     }],
     ['Enter', (view) => { key(view, { key: 'Enter' }); }],
     ['Shift+Enter', (view) => { key(view, { key: 'Enter', shiftKey: true }); }],
