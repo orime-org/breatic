@@ -18,7 +18,7 @@ import { z } from "zod";
 import type { Launch } from "@desktop/main/local-agents/adapter.js";
 import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
 import { under } from "@desktop/main/local-agents/limits.js";
-import { ended, env, GROUP } from "@desktop/main/local-agents/process.js";
+import { ended, env, GROUP, installEnv } from "@desktop/main/local-agents/process.js";
 import { binOf, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
 
 /** The Node.js line that programs published on npm run on. */
@@ -56,7 +56,7 @@ export interface InstallDeps {
  * @returns Once it is done.
  */
 function sh(command: string, args: string[], signal: AbortSignal, extra: NodeJS.ProcessEnv = {}): Promise<void> {
-  return ended(spawn(command, args, { env: { ...env(), ...extra }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), signal);
+  return ended(spawn(command, args, { env: { ...installEnv(), ...extra }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), signal);
 }
 
 /**

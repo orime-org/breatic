@@ -72,6 +72,19 @@ export function env(): NodeJS.ProcessEnv {
 }
 
 /**
+ * The environment what installs a program runs in. On Windows the system's own
+ * tools come first there: Git can put its own before them, and its tar takes
+ * the C: of a path for the name of another computer.
+ * @param platform - The system.
+ * @returns The variables.
+ */
+export function installEnv(platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  const base = env();
+  const root = process.env["SystemRoot"];
+  return platform === "win32" && root ? { ...base, PATH: [join(root, "System32"), base["PATH"]].join(delimiter) } : base;
+}
+
+/**
  * Run a command to its end. It gets no input to wait for, and past its time it
  * is ended outright: an interactive shell takes no notice of being asked to.
  * @param command - The command.

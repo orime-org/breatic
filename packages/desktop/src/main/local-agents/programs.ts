@@ -19,7 +19,7 @@ import type { Launch } from "@desktop/main/local-agents/adapter.js";
 import { install, type Get, type Going } from "@desktop/main/local-agents/install.js";
 import { readJson, writeJson } from "@desktop/main/local-agents/json-file.js";
 import { codexLimits } from "@desktop/main/local-agents/limits.js";
-import { ended, env, filesRunning, GROUP, rpc, run, stopper, type Rpc } from "@desktop/main/local-agents/process.js";
+import { ended, env, filesRunning, GROUP, installEnv, rpc, run, stopper, type Rpc } from "@desktop/main/local-agents/process.js";
 import { readRegistry, REGISTRY_URL, type RegistryProgram } from "@desktop/main/local-agents/registry.js";
 
 /** A step of getting a program ready. */
@@ -479,7 +479,7 @@ export function createPrograms(deps: ProgramsDeps): Programs {
   const take = async (id: string, step: Step, method: string | undefined, by: Going): Promise<void> => {
     if (isMaker(id)) {
       const { command, args } = step === "install" ? makerInstaller(id, deps.platform) : { command: (await makerOnPath(id)) ?? id, args: [...MAKERS[id].signIn] };
-      return ended(spawn(command, args, { cwd: homedir(), env: { ...env(), CODEX_NON_INTERACTIVE: "1" }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), by.signal);
+      return ended(spawn(command, args, { cwd: homedir(), env: { ...installEnv(), CODEX_NON_INTERACTIVE: "1" }, stdio: ["ignore", "pipe", "pipe"], ...GROUP }), by.signal);
     }
     if (step === "install") writeJson(home(id, "installed.json"), await install({ home: deps.home, platform, get: deps.get }, await programOf(id), by));
     else await signIn(id, method, by.signal);

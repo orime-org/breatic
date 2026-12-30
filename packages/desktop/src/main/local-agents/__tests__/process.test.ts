@@ -7,9 +7,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { ended, env, filesRunning, GROUP, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
+import { ended, env, filesRunning, GROUP, installEnv, lines, rpc, RpcError, run, stopper } from "@desktop/main/local-agents/process.js";
 
 /**
  * A Node program that runs a script.
@@ -133,6 +133,16 @@ describe("the environment programs run in", () => {
     vi.stubEnv("PATH", "./src:src:/usr/bin");
     try {
       expect(env()["PATH"]).toMatch(/^\.\/src:src:\/usr\/bin:/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("has the tools of Windows first for what installs: the tar of Git takes C: for another computer", () => {
+    vi.stubEnv("SystemRoot", "/windows");
+    try {
+      expect(installEnv("win32")["PATH"]).toBe([join("/windows", "System32"), env()["PATH"]].join(delimiter));
+      expect(installEnv("darwin")).toEqual(env());
     } finally {
       vi.unstubAllEnvs();
     }
