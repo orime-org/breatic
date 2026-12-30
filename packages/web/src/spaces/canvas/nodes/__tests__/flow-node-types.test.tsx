@@ -820,7 +820,8 @@ describe('the plus on a lone selected node’s handles', () => {
 });
 
 describe('the border of a Group as the canvas zooms (inner#1858)', () => {
-  it.each([[0.32, 3.125], [1, 1], [4, 1]])('at zoom %s it is %s canvas px wide, never under one pixel of the screen', (zoom, width) => {
+  // Whole pixels: the browser cuts a border's fraction off, which would draw 1.8px as 1px.
+  it.each([[0.32, 3], [0.55, 2], [1, 1], [4, 1]])('at zoom %s it is %s canvas px wide, about one pixel of the screen', (zoom, width) => {
     const Group = FLOW_NODE_TYPES.group;
     render(
       <TooltipProvider>
