@@ -649,37 +649,268 @@ describe('10.3 step 1, refusal and toast choice', () => {
     expect(view.state.doc.textContent).not.toContain('hello');
   });
 
-  it.each(EDITORS.flatMap((editor) => (['key', 'mouse', 'cancel or commit'] as const).map((over) => ({ editor, over }))))('$editor.label, a refused composition whose end the browser never sends is over at the next $over', async ({ editor, over }) => {
+  /**
+   * Fires a composition event on the editor.
+   * @param view - The view.
+   * @param type - Which one.
+   */
+  const compositionEvent = (view: EditorView, type: 'start' | 'update' | 'end'): void => {
+    view.dom.dispatchEvent(new CompositionEvent(`composition${type}`, { bubbles: true, data: '' }));
+  };
+
+  /** Lets what a composition event scheduled run. */
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 40));
+
+  /**
+   * One step of a composition over the selection, as ProseMirror reads it off the page.
+   * @param view - The view.
+   * @param typed - The characters so far, '' for a cancel.
+   */
+  const composeStep = (view: EditorView, typed: string): void => {
+    compositionEvent(view, 'update');
+    const { tr } = view.state;
+    view.dispatch((typed === '' ? tr.deleteSelection() : tr.insertText(typed)).setMeta('composition', 1));
+  };
+
+  /**
+   * The text node on the page that holds a word.
+   * @param view - The view.
+   * @param word - The word.
+   * @returns The text node.
+   * @throws {Error} When none does.
+   */
+  const textOnPage = (view: EditorView, word: string): Text => {
+    const walker = document.createTreeWalker(view.dom, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.nodeValue?.includes(word) === true) return node as Text;
+    }
+    throw new Error(`no "${word}" on the page`);
+  };
+
+  it.each(EDITORS)('$label, a refused composition keeps the text it composes in until it ends', async (editor) => {
     const subject = editor.open(['hello world', 'second']);
+    const started = begin(subject, editor.name, 'F');
+    const { view } = subject;
+    caretAfter(view, 'hello');
+    view.focus();
+    // The binding draws the carets once, a task after the editor opens.
+    await settle();
+    compositionEvent(view, 'start');
+    const node = textOnPage(view, 'hello');
+    const before = node.nodeValue ?? '';
+    for (const typed of ['n', 'ni']) {
+      compositionEvent(view, 'update');
+      node.nodeValue = before.replace('hello', `hello${typed}`);
+      document.getSelection()?.collapse(node, 5 + typed.length);
+      await settle();
+      expect([node.isConnected, node.nodeValue]).toEqual([true, before.replace('hello', `hello${typed}`)]);
+    }
+    compositionEvent(view, 'end');
+    await settle();
+    expect(view.dom.textContent).not.toContain('ni');
+    expectRefused(subject, started);
+    expectWarnings(COPY.T_ADD);
+  });
+
+  it.each(EDITORS.flatMap((editor) => ([
+    ['Shift pressed midway', (view: EditorView): void => { view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', keyCode: 16, isComposing: true, bubbles: true })); }],
+    ['a key the input method reads', (view: EditorView): void => { view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true })); }],
+    ['the next syllable starting as one ends', (view: EditorView): void => {
+      view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', bubbles: true }));
+      compositionEvent(view, 'end');
+      compositionEvent(view, 'start');
+    }],
+  ] as const).map(([what, act]) => ({ editor, what, act }))))('$editor.label, a refused composition goes on through $what', async ({ editor, act }) => {
+    const subject = editor.open(['hello world', 'second']);
+    const started = begin(subject, editor.name, 'F');
+    const { view } = subject;
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+    compositionEvent(view, 'start');
+    composeStep(view, 'n');
+    await settle();
+    act(view);
+    await settle();
+    composeStep(view, 'ni');
+    composeStep(view, '');
+    compositionEvent(view, 'end');
+    await settle();
+    expectRefused(subject, started);
+    expectWarnings(COPY.T_ADD);
+  });
+
+  it.each(EDITORS)('$label, a composition refused at a bare caret leaves nothing behind: the next one is told', async (editor) => {
+    const subject = editor.open(['hello world']);
     begin(subject, editor.name, 'F');
     const { view } = subject;
-    /** Types over the word and takes it back, as Chrome sends it: the redraw took the text it composed in, and no end follows. */
-    const compose = async (): Promise<void> => {
-      select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
-      view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      view.dispatch(view.state.tr.insertText('n').setMeta('composition', 1));
-      view.dispatch(view.state.tr.deleteSelection().setMeta('composition', 1));
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    };
-    await compose();
-    view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true }));
-    expect(view.composing).toBe(true);
-    if (over !== 'key') {
-      if (over === 'mouse') document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      else view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true }));
-      await flush();
-      await flush();
-      vi.mocked(toast.warning).mockClear();
-      await compose();
+    for (let round = 0; round < 2; round += 1) {
+      caretAfter(view, 'hello');
+      compositionEvent(view, 'start');
+      composeStep(view, 'n');
+      compositionEvent(view, 'end');
+      await settle();
       expectWarnings(COPY.T_ADD);
-      return;
+      vi.mocked(toast.warning).mockClear();
     }
+  });
+
+  it.each(EDITORS)('$label, room made during a refused composition is for the next one', async (editor) => {
+    const subject = editor.open(['hello world']);
+    const started = begin(subject, editor.name, 'F');
+    const { view } = subject;
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+    compositionEvent(view, 'start');
+    composeStep(view, 'n');
+    enterState(editor.name, 'N');
+    composeStep(view, 'ni');
+    composeStep(view, '');
+    compositionEvent(view, 'end');
+    await settle();
+    expectRefused(subject, started);
+    expectWarnings(COPY.T_ADD);
+    compositionEvent(view, 'start');
+    composeStep(view, 'ni');
+    compositionEvent(view, 'end');
+    await settle();
+    expect(view.state.doc.textContent).toBe('ni world');
+  });
+
+  it.each(EDITORS)('$label, a composition the Space fills up under is refused from there on, told once', async (editor) => {
+    const subject = editor.open(['hello world']);
+    const { view } = subject;
+    caretAfter(view, 'hello');
+    compositionEvent(view, 'start');
+    composeStep(view, 'n');
+    begin(subject, editor.name, 'F');
+    const full = view.state.doc;
+    for (const typed of ['i', 'h']) composeStep(view, typed);
+    compositionEvent(view, 'end');
+    await settle();
+    expect(view.state.doc.eq(full)).toBe(true);
+    expectWarnings(COPY.T_ADD);
+  });
+
+  /**
+   * A co-editor writes at the head of a line of the body.
+   * @param doc - The document.
+   * @param word - A word the line holds.
+   * @param typed - What they write.
+   */
+  const peerTypes = (doc: Y.Doc, word: string, typed: string): void => {
+    remoteChange(doc, (peer) => {
+      const texts: Y.XmlText[] = [];
+      const walk = (at: Y.XmlFragment | Y.XmlElement): void => { at.toArray().forEach((child) => { if (child instanceof Y.XmlText) texts.push(child); else if (child instanceof Y.XmlElement) walk(child); }); };
+      walk(documentBodyFragment(peer));
+      texts.find((text) => text.toString().includes(word))!.insert(0, typed);
+    });
+  };
+
+  it.each([
+    ['at a caret', 'hellon'],
+    ['over the words', 'n'],
+    ['from the step the Space fills up at', 'helloni'],
+  ])('D document body, a refused composition %s goes from the page though a co-editor writes ahead of it', async (_, shown) => {
+    const { view, doc } = openBody([p('first'), p('hello world')]);
+    enterState(DOCUMENT_NAME, shown === 'helloni' ? 'N' : 'F');
+    if (shown === 'n') select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 11));
+    else caretAfter(view, 'hello');
+    view.focus();
+    await settle();
+    compositionEvent(view, 'start');
+    enterState(DOCUMENT_NAME, 'F');
+    if (shown === 'helloni') compositionEvent(view, 'update');
+    const node = textOnPage(view, 'hello');
+    node.nodeValue = shown === 'n' ? 'n' : (node.nodeValue ?? '').replace('hello', shown);
+    document.getSelection()?.collapse(node, shown.length);
+    await settle();
+    const typed = 'a line much longer than the one composed in ';
+    peerTypes(doc, 'first', typed);
+    await settle();
+    // The browser goes on composing where it was: its text and its caret stay.
+    expect(node.isConnected).toBe(true);
+    expect([document.getSelection()?.focusNode, document.getSelection()?.focusOffset]).toEqual([node, shown.length]);
+    compositionEvent(view, 'end');
+    await settle();
+    expect(view.dom.textContent).toBe(`${typed}firsthello world`);
+  });
+
+  it.each(EDITORS)('$label while resyncing, a composition is held and nothing is told', async (editor) => {
+    const subject = editor.open(['hello world']);
+    const started = begin(subject, editor.name, 'Z');
+    const { view } = subject;
+    await settle();
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+    compositionEvent(view, 'start');
+    const node = textOnPage(view, 'hello');
+    node.nodeValue = (node.nodeValue ?? '').replace('hello', 'n');
+    await settle();
+    expect([node.isConnected, node.nodeValue]).toEqual([true, expect.stringMatching(/^n/)]);
+    compositionEvent(view, 'end');
+    await settle();
+    expect(view.dom.textContent).toBe('hello world');
+    expectRefused(subject, started);
+    expectWarnings();
+  });
+
+  it.each(EDITORS)('$label, a composition in a field of its own is that field\'s', (editor) => {
+    const { view } = editor.open(['hello world']);
+    enterState(editor.name, 'F');
+    const field = view.dom.appendChild(document.createElement('input'));
+    field.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    expectWarnings();
+  });
+
+  it('D document body, a refused composition whose line a co-editor changes is let go of', async () => {
+    const body = openBody([p('hello world'), p('second')]);
+    const { view, doc } = body;
+    enterState(DOCUMENT_NAME, 'F');
+    caretAfter(view, 'hello');
+    view.focus();
+    // The binding draws the carets once, a task after the editor opens.
+    await settle();
+    compositionEvent(view, 'start');
+    const node = textOnPage(view, 'hello');
+    compositionEvent(view, 'update');
+    node.nodeValue = (node.nodeValue ?? '').replace('hello', 'hellon');
+    document.getSelection()?.collapse(node, 6);
+    await settle();
+    peerTypes(doc, 'hello', 'PEER ');
+    await settle();
+    expect(view.composing).toBe(false);
+    expect(view.dom.textContent).toBe('PEER hello worldsecond');
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
     press(view, 'Backspace');
     press(view, 'Backspace');
     await flush();
-    expect(view.composing).toBe(false);
-    expect(view.state.doc.textContent).toBe(' worldsecond');
+    expect(view.state.doc.textContent).toBe('PEER  worldsecond');
+  });
+
+  it.each(EDITORS.flatMap((editor) => (['key', 'mouse press', 'composition'] as const).map((over) => ({ editor, over }))))('$editor.label, a refused composition whose end the browser never sends is over at the next $over', async ({ editor, over }) => {
+    const subject = editor.open(['hello world', 'second']);
+    const started = begin(subject, editor.name, 'F');
+    const { view } = subject;
+    await settle();
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+    compositionEvent(view, 'start');
+    const other = view.dom.querySelectorAll('p')[1]!;
+    const node = textOnPage(view, 'hello');
+    node.nodeValue = (node.nodeValue ?? '').replace('hello', 'n');
+    await settle();
+    expect(view.dom.textContent).toContain('n world');
+    if (over === 'key') {
+      press(view, 'Backspace');
+      press(view, 'Backspace');
+      await flush();
+      expect(view.state.doc.textContent).toBe(' worldsecond');
+      return;
+    }
+    if (over === 'mouse press') other.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 1, clientY: 1 }));
+    else compositionEvent(view, 'start');
+    expect(view.dom.textContent).toBe('hello worldsecond');
+    // The press lands on the line it was made on only while that line stands.
+    expect(view.dom.contains(other)).toBe(true);
+    expectRefused(subject, started);
+    if (over === 'composition') expectWarnings(COPY.T_ADD, COPY.T_ADD);
+    else expectWarnings(COPY.T_ADD);
   });
 
   it.each([

@@ -330,13 +330,38 @@ test('an input method on a selected divider writes nothing, during or after (A5)
     selectionStart: 2,
     selectionEnd: 2,
   });
-  expect(await rows(page)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
+  // The browser shows what is being composed; the document takes none of it.
+  expect(await page.evaluate((selector) => {
+    const { state } = (document.querySelector(selector) as unknown as {
+      editor: { state: { doc: { textContent: string }; selection: { node?: { type: { name: string } } } } };
+    }).editor;
+    return [state.doc.textContent, state.selection.node?.type.name];
+  }, EDITOR)).toEqual(['AboveBelow', 'divider']);
 
   await cdp.send('Input.insertText', { text: '你' });
   await page.waitForTimeout(100);
 
   expect(await rows(page)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Below']);
   expect((await band(page)).painted).toBe(true);
+  await cdp.detach();
+});
+
+test('after an input method on a selected divider, another line is written as before (A5)', async () => {
+  await openFreshDocument(page);
+  await sandwich(page);
+  const cdp = await page.context().newCDPSession(page);
+
+  // Cancelled, then left running: either way the next line takes the words.
+  for (const [cancelled, word] of [[true, 'x'], [false, 'y']] as const) {
+    await page.locator(`${DIVIDER} hr`).click();
+    await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 });
+    if (cancelled) await cdp.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 });
+    await page.locator(EDITOR).getByText('Below').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(word);
+  }
+
+  await expect.poll(() => rows(page)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Belowxy']);
   await cdp.detach();
 });
 

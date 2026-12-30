@@ -389,6 +389,28 @@ describe('an input method on a selected divider (A5)', () => {
     expect(dividerSelected(editor)).toBe(true);
   });
 
+  it('keeps the text it composes in until it ends, and lets the body be written after', async () => {
+    const { editor } = open(SANDWICH);
+    select(editor);
+    startComposition(editor);
+    const view = editor.prosemirrorView!;
+    const line = [...view.dom.querySelectorAll('p')].find((node) => node.textContent === 'Above')!;
+    const node = line.firstChild as Text;
+    for (const typed of ['n', 'ni']) {
+      node.nodeValue = `Above${typed}`;
+      document.getSelection()?.collapse(node, node.length);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect([node.isConnected, node.nodeValue]).toEqual([true, `Above${typed}`]);
+    }
+    await endComposition(editor);
+    expect(view.dom.textContent).toBe('AboveBelow');
+    expect(dividerSelected(editor)).toBe(true);
+
+    caretIn(editor, 'Below', 'end');
+    view.dispatch(view.state.tr.insertText('x'));
+    expect(shape(editor)).toEqual(['paragraph:Above', 'divider:', 'paragraph:Belowx']);
+  });
+
   it('leaves a composition in text alone', async () => {
     const { editor } = open(SANDWICH);
     caretIn(editor, 'Above', 'end');
