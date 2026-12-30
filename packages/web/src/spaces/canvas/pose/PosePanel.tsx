@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { POSE_BUILD, POSE_HEIGHT, POSE_MAX_FIGURES, t, type PoseFigure, type PoseScene } from '@breatic/shared';
-import { ArrowUp, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, Redo2, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
+import { MirroredRedo2, MirroredUndo2 } from '@web/components/MirroredIcons';
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { Input } from '@web/components/ui/input';
@@ -19,6 +20,7 @@ import { cn } from '@web/lib/utils';
 import { useCanvasContext, useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { normalizeDimensionInput, sizeForRatio } from '@web/spaces/canvas/empty-image/empty-image-size';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
+import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture';
 import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { FigureThumb } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
@@ -160,26 +162,27 @@ interface PosePanelProps {
  */
 export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit }: PosePanelProps): React.JSX.Element {
   const t = useTranslation();
-  const editPose = useCanvasSession((s) => s.editPose);
+  const commit = useCanvasSession((s) => s.editPose);
   const select = useCanvasSession((s) => s.selectPoseFigure);
   const stepPose = useCanvasSession((s) => s.stepPose);
-  const [live, setLive] = React.useState<PoseScene | null>(null);
+  // The figure under a drag or a slider, shown over the kept picture until it is let go.
+  const [live, setLive] = React.useState<PoseFigure | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [animalsOpen, setAnimalsOpen] = React.useState(false);
   useFollowCanvasViewport(animalsOpen);
 
   const kept = pose.scene;
-  const scene = live ?? kept;
+  const scene = React.useMemo(() => (live === null ? kept : replaceFigure(kept, live)), [kept, live]);
   const selected = scene.figures.find((f) => f.id === pose.selectedId) ?? null;
   const full = isFull(kept);
   const numbers = figureNumbers(scene.figures);
   const ratio = CROP_RATIOS.find((r) => Math.abs(scene.w / scene.h - r.value) < 0.002)?.key;
 
-  const commit = React.useCallback((next: PoseScene, selectedId?: number | null): void => {
+  const keep = React.useCallback((f: PoseFigure): void => {
     setLive(null);
-    editPose(next, selectedId);
-  }, [editPose]);
-  const keep = React.useCallback((next: PoseScene): void => commit(next), [commit]);
+    // A key pressed during the drag may have deleted it.
+    if (kept.figures.some((g) => g.id === f.id)) commit(replaceFigure(kept, f));
+  }, [commit, kept]);
   /**
    * Take a change that may not fit.
    * @param edit - The change, or null when the picture is full.
@@ -196,6 +199,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
   const withChosen = (next: PoseFigure): PoseScene => replaceFigure(kept, next);
   /** The chosen figure as it was before a slider moved it. */
   const base = kept.figures.find((f) => f.id === pose.selectedId) ?? null;
+  const thumbs = React.useMemo(() => (base === null ? [] : posesOf(base.kind).map((preset) => ({ preset, f: withPreset(base, preset, kept) }))), [base, kept]);
 
   /** Draw the picture and hand it over, once at a time. */
   const create = async (): Promise<void> => {
@@ -209,8 +213,8 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
       <div className='flex items-center justify-between'>
         <span className='text-sm font-medium'>{t('canvas.pose.title')}</span>
         <div className='flex items-center gap-1'>
-          <IconButton id='pose-undo' tip={t('canvas.miniTool.draw.undo')} icon={Undo2} disabled={pose.steps.length === 0} onClick={() => stepPose('undo')} />
-          <IconButton id='pose-redo' tip={t('canvas.miniTool.draw.redo')} icon={Redo2} disabled={pose.undone.length === 0} onClick={() => stepPose('redo')} />
+          <IconButton id='pose-undo' tip={t('canvas.miniTool.draw.undo')} icon={MirroredUndo2} disabled={pose.steps.length === 0} onClick={() => stepPose('undo')} />
+          <IconButton id='pose-redo' tip={t('canvas.miniTool.draw.redo')} icon={MirroredRedo2} disabled={pose.undone.length === 0} onClick={() => stepPose('redo')} />
           <IconButton id='pose-exit' tip={t('canvas.emptyImage.exit')} icon={X} onClick={onExit} />
         </div>
       </div>
@@ -237,16 +241,16 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
           </div>
         </div>
         <div className='flex w-[264px] flex-col gap-3'>
-          <div className='flex gap-1'>
+          <div className='flex flex-wrap gap-1'>
             <Button type='button' variant={null} size={null} data-testid='pose-add-person' aria-disabled={full || undefined} onClick={() => take(addFigure(kept, 'person'))}
-              className={cn(CHIP, CHIP_OFF, 'flex flex-1 items-center justify-center gap-1', full && 'opacity-50')}>
+              className={cn(CHIP, CHIP_OFF, 'flex flex-auto items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
               <Plus className='size-3.5' aria-hidden='true' />
               {t('canvas.pose.addPerson')}
             </Button>
             <DropdownMenu open={animalsOpen} onOpenChange={(next) => { if (next && full) warnFull(); else setAnimalsOpen(next); }}>
               <DropdownMenuTrigger asChild>
                 <Button type='button' variant={null} size={null} data-testid='pose-add-animal' aria-disabled={full || undefined}
-                  className={cn(CHIP, CHIP_OFF, 'flex flex-1 items-center justify-center gap-1', full && 'opacity-50')}>
+                  className={cn(CHIP, CHIP_OFF, 'flex flex-auto items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
                   <Plus className='size-3.5' aria-hidden='true' />
                   {t('canvas.pose.addAnimal')}
                   <ChevronDown className='size-3' aria-hidden='true' />
@@ -275,7 +279,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                     <IconButton id={`pose-forward-${f.id}`} tip={t('canvas.pose.forward')} icon={ChevronUp} disabled={i === scene.figures.length - 1} onClick={() => commit(shiftFigure(kept, f.id, 1))} />
                     <IconButton id={`pose-backward-${f.id}`} tip={t('canvas.pose.backward')} icon={ChevronDown} disabled={i === 0} onClick={() => commit(shiftFigure(kept, f.id, -1))} />
                     <IconButton id={`pose-duplicate-${f.id}`} tip={t('spaces.threeD.duplicate')} icon={Copy} held={full} onClick={() => take(copyOf(kept, f.id))} />
-                    <IconButton id={`pose-delete-${f.id}`} tip={t('spaces.threeD.delete')} icon={Trash2} onClick={() => take(removeFigure(kept, f.id))} />
+                    <IconButton id={`pose-delete-${f.id}`} tip={t('spaces.threeD.delete')} icon={Trash2} onClick={() => take(removeFigure(kept, f.id, pose.selectedId))} />
                   </div>
                 )).reverse()}
               </ScrollArea>
@@ -285,14 +289,14 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
             <>
               <Setting label={t('canvas.pose.pose')}>
                 <div className='grid grid-cols-4 gap-1'>
-                  {posesOf(selected.kind).map((preset) => {
+                  {thumbs.map(({ preset, f }) => {
                     const on = selected.preset === preset && isPreset(selected);
                     return (
                       <Button key={preset} type='button' variant={null} size={null} data-testid={`pose-preset-${preset}`} aria-pressed={on}
-                        onClick={() => { if (!on) commit(withChosen(withPreset(base, preset, kept))); }}
+                        onClick={() => { if (!on) commit(withChosen(f)); }}
                         className={cn('flex min-w-0 flex-col items-center gap-0.5 rounded-content-sm border py-1 text-xs transition-colors',
                           on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
-                        <FigureThumb f={withPreset(selected, preset, scene)} width={50} height={36} />
+                        <FigureThumb f={f} width={50} height={36} />
                         {t(`canvas.pose.preset.${preset === 'lie' && selected.kind !== 'person' ? 'lieAnimal' : preset}`)}
                       </Button>
                     );
@@ -321,13 +325,13 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
               <div className='flex gap-3'>
                 {selected.kind === 'person' && base.kind === 'person' ? (
                   <Setting label={t('canvas.pose.height')} value={heightText(selected.height)}>
-                    <Measure id='pose-height' label={t('canvas.pose.height')} value={selected.height} range={POSE_HEIGHT} step={1}
-                      changed={(height) => withChosen(withHeight(base as PersonFigure, height, kept))} onPreview={setLive} onCommit={keep} />
+                    <Measure id='pose-height' label={t('canvas.pose.height')} value={base.height} range={POSE_HEIGHT} step={1}
+                      changed={(height) => withHeight(base as PersonFigure, height, kept)} onPreview={setLive} onCommit={keep} />
                   </Setting>
                 ) : null}
                 <Setting label={t('canvas.pose.build')} value={t(`canvas.pose.builds.${buildName(selected.build)}`)}>
-                  <Measure id='pose-build' label={t('canvas.pose.build')} value={selected.build} range={POSE_BUILD} step={0.02}
-                    changed={(build) => withChosen({ ...base, build })} onPreview={setLive} onCommit={keep} />
+                  <Measure id='pose-build' label={t('canvas.pose.build')} value={base.build} range={POSE_BUILD} step={0.02}
+                    changed={(build) => ({ ...base, build })} onPreview={setLive} onCommit={keep} />
                 </Setting>
               </div>
             </>
@@ -350,22 +354,25 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
  * @param root0 - Component props.
  * @param root0.id - Its test id.
  * @param root0.label - Its name.
- * @param root0.value - The value shown.
+ * @param root0.value - The value kept.
  * @param root0.range - The least and the most.
  * @param root0.range.min - The least.
  * @param root0.range.max - The most.
  * @param root0.step - How far one step goes.
- * @param root0.changed - The picture for a value.
- * @param root0.onPreview - Show a picture without keeping it.
- * @param root0.onCommit - Keep a picture, as one step.
+ * @param root0.changed - The figure for a value.
+ * @param root0.onPreview - Show a changed figure without keeping it; null goes back to the kept one.
+ * @param root0.onCommit - Keep a changed figure, as one step.
  * @returns The slider.
  */
 function Measure({ id, label, value, range, step, changed, onPreview, onCommit }: {
   id: string; label: string; value: number; range: { min: number; max: number }; step: number;
-  changed: (value: number) => PoseScene; onPreview: (scene: PoseScene) => void; onCommit: (scene: PoseScene) => void;
+  changed: (value: number) => PoseFigure; onPreview: (f: PoseFigure | null) => void; onCommit: (f: PoseFigure) => void;
 }): React.JSX.Element {
-  return (
-    <Slider data-testid={id} aria-label={label} value={[value]} min={range.min} max={range.max} step={step}
-      onValueChange={([v]) => onPreview(changed(v))} onValueCommit={([v]) => onCommit(changed(v))} />
-  );
+  const { shown = value, handlers } = useSliderGesture({
+    value,
+    onDraft: (v) => onPreview(changed(v)),
+    onDraftEnd: () => onPreview(null),
+    onCommit: (v) => onCommit(changed(v)),
+  });
+  return <Slider data-testid={id} aria-label={label} value={[shown]} min={range.min} max={range.max} step={step} {...handlers} />;
 }

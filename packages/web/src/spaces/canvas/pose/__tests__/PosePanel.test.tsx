@@ -133,6 +133,64 @@ describe('the figures on the picture', () => {
     expect(steps()).toBe(2);
   });
 
+  it('keeps the corner square inside the picture however large the figure, and sizes it back down', () => {
+    open();
+    const corner = (): [number, number] => ['x', 'y'].map((side) => Number(el('pose-handle-size').getAttribute(side)) + 5) as [number, number];
+    const middle = (): [number, number] => { const at = corner(); const half = 5 * (1024 / 440) - 5; return [at[0] + half, at[1] + half]; };
+    press('pose-preset-lie');
+    drag(el('pose-handle-size'), middle(), [middle()[0], 0]);
+    drag(el('pose-figure-1'), [500, 500], [3000, 500]);
+    const large = figure().size;
+    expect(large).toBeGreaterThan(2);
+    for (const side of middle()) {
+      expect(side).toBeGreaterThanOrEqual(0);
+      expect(side).toBeLessThanOrEqual(1024);
+    }
+    const at = middle();
+    drag(el('pose-handle-size'), at, [at[0], (at[1] + groundOf(figure(), scene())) / 2]);
+    expect(figure().size).toBeCloseTo(large / 2, 6);
+  });
+
+  it('keeps a size typed just before a figure is dragged, and what a key does during the drag', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    open(pair());
+    fireEvent.focus(el('pose-width'));
+    fireEvent.change(el('pose-width'), { target: { value: '800' } });
+    const was = figure();
+    // The browser presses first and takes the focus from the box after.
+    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
+    await act(async () => { fireEvent.blur(el('pose-width')); });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 602.4, clientY: 500 });
+    fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
+    expect(scene().w).toBe(800);
+    expect(figure().x).toBeCloseTo(was.x + 0.1, 6);
+
+    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 480, clientY: 500 });
+    fireEvent.keyDown(document.body, { key: 'd', metaKey: true });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
+    expect(scene().figures.map((f) => f.kind)).toEqual(['person', 'dog']);
+
+    act(() => session().selectPoseFigure(1));
+    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 480, clientY: 500 });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 470, clientY: 500 });
+    const kept = steps();
+    fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
+    expect(scene().figures.map((f) => f.kind)).toEqual(['dog']);
+    expect(steps()).toBe(kept);
+  });
+
+  it('draws the figures from back to front as the picture has them', () => {
+    open(pair());
+    const drawn = (): string[] => screen.getAllByTestId(/^pose-figure-\d+$/).map((g) => g.dataset.testid!);
+    expect(drawn()).toEqual(['pose-figure-1', 'pose-figure-2']);
+    press('pose-backward-2');
+    expect(drawn()).toEqual(['pose-figure-2', 'pose-figure-1']);
+  });
+
   it('forgets a drag the browser takes away', () => {
     open();
     const was = scene();
@@ -168,6 +226,8 @@ describe('the list', () => {
     press('pose-delete-4');
     expect(scene().figures.map((f) => f.id)).toEqual([3, 1, 2]);
     press('pose-row-3');
+    expect(session().pose!.selectedId).toBe(3);
+    press('pose-delete-2');
     expect(session().pose!.selectedId).toBe(3);
   });
 
@@ -234,6 +294,30 @@ describe('the chosen figure', () => {
     expect(steps()).toBe(2);
   });
 
+  it('shows what an undo brings back after a slider was moved, by a key or away and back by the mouse', () => {
+    open();
+    const slider = (): HTMLElement => within(el('pose-height')).getByRole('slider');
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' });
+    fireEvent.keyUp(slider(), { key: 'ArrowRight' });
+    press('pose-undo');
+    expect(slider()).toHaveAttribute('aria-valuenow', '172');
+    expect(el('pose-panel')).toHaveTextContent('172 cm');
+
+    press('pose-preset-sit');
+    const track = el('pose-height');
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 130, 10);
+    track.hasPointerCapture = () => true;
+    fireEvent.pointerDown(track, { button: 0, pointerId: 1, clientX: 92, clientY: 5 });
+    fireEvent.pointerMove(track, { pointerId: 1, clientX: 120, clientY: 5 });
+    expect(figure()).toMatchObject({ height: 172 });
+    expect(slider()).toHaveAttribute('aria-valuenow', '200');
+    fireEvent.pointerMove(track, { pointerId: 1, clientX: 92, clientY: 5 });
+    fireEvent.pointerUp(track, { pointerId: 1, clientX: 92, clientY: 5 });
+    fireEvent.lostPointerCapture(track, { pointerId: 1 });
+    press('pose-undo');
+    expect(el('pose-preset-stand')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('offers an animal its own poses and no gender, age or height', () => {
     open(pair());
     expect(screen.queryByTestId('pose-preset-kneel')).toBeNull();
@@ -241,6 +325,11 @@ describe('the chosen figure', () => {
     expect(el('pose-build')).toBeInTheDocument();
     for (const id of ['pose-gender-male', 'pose-age-child', 'pose-height']) expect(screen.queryByTestId(id)).toBeNull();
   });
+});
+
+it('mirrors the undo and redo arrows in a right-to-left language', () => {
+  open();
+  for (const id of ['pose-undo', 'pose-redo']) expect(el(id).querySelector('svg')).toHaveClass('rtl:-scale-x-100');
 });
 
 describe('the size of the picture', () => {

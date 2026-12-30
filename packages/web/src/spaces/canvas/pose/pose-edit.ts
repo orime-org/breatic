@@ -5,7 +5,7 @@
 
 import { POSE_MAX_FIGURES, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { copyFigure, newFigure, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
+import { copyFigure, middleOf, newFigure, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
 
 /** A changed scene and the figure chosen in it. */
 export interface PoseEdit {
@@ -13,7 +13,7 @@ export interface PoseEdit {
   selectedId: number | null;
 }
 
-/** Where a new figure stands, as shares of the picture's width: the first place nobody stands on. */
+/** Where a new figure may stand, as shares of the picture's width. */
 const PLACES = [0.5, 0.78, 0.22, 0.64, 0.36];
 
 /**
@@ -26,15 +26,16 @@ export function isFull(scene: PoseScene): boolean {
 }
 
 /**
- * A new figure in front of the others.
+ * A new figure in front of the others, at the first place nobody stands on.
  * @param scene - The picture.
  * @param kind - What it is.
  * @returns The picture with it chosen, or null when the picture is full.
  */
 export function addFigure(scene: PoseScene, kind: PoseKind): PoseEdit | null {
   if (isFull(scene)) return null;
-  const x = PLACES.find((place) => scene.figures.every((f) => Math.abs(f.x - place) >= 0.08)) ?? PLACES[0];
-  const f = newFigure(kind, x, scene, scene.figures);
+  const taken = scene.figures.map((f) => middleOf(f, scene));
+  const standing = PLACES.map((x) => newFigure(kind, x, scene, scene.figures));
+  const f = standing.find((g) => taken.every((x) => Math.abs(x - middleOf(g, scene)) >= 0.08 * scene.w)) ?? copyFigure(standing[0], scene.figures);
   return { scene: { ...scene, figures: [...scene.figures, f] }, selectedId: f.id };
 }
 
@@ -55,11 +56,12 @@ export function copyOf(scene: PoseScene, id: number): PoseEdit | null {
  * The picture without a figure.
  * @param scene - The picture.
  * @param id - The figure.
- * @returns The picture with the front figure left chosen.
+ * @param selectedId - The figure chosen now.
+ * @returns The picture, the choice left as it is, or on the front figure when the chosen one went.
  */
-export function removeFigure(scene: PoseScene, id: number): PoseEdit {
+export function removeFigure(scene: PoseScene, id: number, selectedId: number | null): PoseEdit {
   const figures = scene.figures.filter((f) => f.id !== id);
-  return { scene: { ...scene, figures }, selectedId: figures.at(-1)?.id ?? null };
+  return { scene: { ...scene, figures }, selectedId: selectedId === id ? figures.at(-1)?.id ?? null : selectedId };
 }
 
 /**

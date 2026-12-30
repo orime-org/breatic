@@ -26,6 +26,23 @@ describe('the figures of a pose image', () => {
     expect(Math.abs(scene.figures[1]!.x - scene.figures[0]!.x)).toBeGreaterThan(0.08);
   });
 
+  it.each(['person', 'dog', 'cat', 'horse'] as const)('shows every %s added or copied, up to a full picture', (kind) => {
+    let added = freshScene();
+    let copied = freshScene();
+    let last = 1;
+    while (added.figures.length < POSE_MAX_FIGURES) {
+      added = addFigure(added, kind)!.scene;
+      const copy = copyOf(copied, last)!;
+      copied = copy.scene;
+      last = copy.selectedId!;
+    }
+    for (const { figures } of [added, copied]) {
+      const spots = figures.map((f) => [f.x, f.y] as const);
+      spots.forEach(([x, y], i) => spots.slice(i + 1).forEach(([x2, y2]) => expect(Math.max(Math.abs(x - x2), Math.abs(y - y2))).toBeGreaterThan(0.01)));
+      for (const f of figures) expect(f.x).toSatisfy((x: number) => x >= 0 && x <= 1);
+    }
+  });
+
   it('copies right in front of the original', () => {
     const { scene, selectedId } = copyOf(three(), 1)!;
     expect(ids(scene)).toEqual([1, 4, 2, 3]);
@@ -39,10 +56,12 @@ describe('the figures of a pose image', () => {
     expect(copyOf(scene, 1)).toBeNull();
   });
 
-  it('removes a figure and chooses the front one left', () => {
-    expect(removeFigure(three(), 2)).toMatchObject({ selectedId: 3 });
-    expect(ids(removeFigure(three(), 2).scene)).toEqual([1, 3]);
-    expect(removeFigure(freshScene(), 1)).toMatchObject({ scene: { figures: [] }, selectedId: null });
+  it('removes a figure: the chosen one hands the choice to the front one left, any other leaves it', () => {
+    expect(removeFigure(three(), 2, 2)).toMatchObject({ selectedId: 3 });
+    expect(removeFigure(three(), 2, 1)).toMatchObject({ selectedId: 1 });
+    expect(removeFigure(three(), 2, null)).toMatchObject({ selectedId: null });
+    expect(ids(removeFigure(three(), 2, 2).scene)).toEqual([1, 3]);
+    expect(removeFigure(freshScene(), 1, 1)).toMatchObject({ scene: { figures: [] }, selectedId: null });
   });
 
   it('moves a figure one place forward or back, and stops at the ends', () => {

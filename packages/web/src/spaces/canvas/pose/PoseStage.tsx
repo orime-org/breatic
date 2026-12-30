@@ -5,15 +5,18 @@ import type { PoseFigure, PoseScene } from '@breatic/shared';
 import * as React from 'react';
 
 import { DirectionRegion } from '@web/components/DirectionRegion';
-import { boxOf, groundOf, handlesOf, jointsOf, moveFigure, pullHandle, scaleFigure, type Point } from '@web/spaces/canvas/pose/pose-figure';
+import { clamp } from '@web/lib/crop-math';
+import { boxOf, groundOf, handlesOf, jointsOf, moveFigure, pullHandle, scaleFigure, type Frame, type Point } from '@web/spaces/canvas/pose/pose-figure';
 import { FigureArt } from '@web/spaces/canvas/pose/figure-art';
-import { replaceFigure } from '@web/spaces/canvas/pose/pose-edit';
 
 /** The side of the square the picture is fitted in, in pixels. */
 const STAGE = 440;
 
-/** What a drag changes: the scene for wherever the pointer is, always from the scene the drag started on. */
-type Change = (to: Point) => PoseScene;
+/** What a drag makes of the figure pressed, for where the pointer is and where it was pressed. */
+type Change = (to: Point, from: Point, frame: Frame) => PoseFigure;
+
+/** Where the pointer is on the screen. */
+type Pointer = Pick<React.PointerEvent, 'clientX' | 'clientY'>;
 
 interface PoseStageProps {
   /** The figures as they show now, a drag under way included. */
@@ -22,10 +25,10 @@ interface PoseStageProps {
   selected: PoseFigure | null;
   /** Choose a figure, or none. */
   onSelect: (id: number | null) => void;
-  /** Show a scene without keeping it; null goes back to the kept one. */
-  onPreview: (scene: PoseScene | null) => void;
-  /** Keep a scene, as one step. */
-  onCommit: (scene: PoseScene) => void;
+  /** Show a changed figure without keeping it; null goes back to the kept one. */
+  onPreview: (f: PoseFigure | null) => void;
+  /** Keep a changed figure, as one step. */
+  onCommit: (f: PoseFigure) => void;
 }
 
 /**
@@ -35,23 +38,23 @@ interface PoseStageProps {
  * @param root0.scene - The figures as they show now.
  * @param root0.selected - The figure being adjusted, or null.
  * @param root0.onSelect - Choose a figure, or none.
- * @param root0.onPreview - Show a scene without keeping it.
- * @param root0.onCommit - Keep a scene, as one step.
+ * @param root0.onPreview - Show a changed figure without keeping it.
+ * @param root0.onCommit - Keep a changed figure, as one step.
  * @returns The picture.
  */
 export const PoseStage = React.memo(function PoseStage({ scene, selected, onSelect, onPreview, onCommit }: PoseStageProps): React.JSX.Element {
   const svg = React.useRef<SVGSVGElement>(null);
-  const drag = React.useRef<{ change: Change; last: PoseScene | null } | null>(null);
+  const drag = React.useRef<{ change: Change; pressed: Pointer; last: PoseFigure | null } | null>(null);
   const shown = Math.min(STAGE / scene.w, STAGE / scene.h);
   /** One screen pixel, in picture pixels. */
   const px = 1 / shown;
 
   /**
    * Where the pointer is in the picture.
-   * @param e - The pointer event.
+   * @param e - The pointer.
    * @returns The place, in picture pixels.
    */
-  const at = (e: React.PointerEvent): Point => {
+  const at = (e: Pointer): Point => {
     const r = svg.current!.getBoundingClientRect();
     return [((e.clientX - r.left) / r.width) * scene.w, ((e.clientY - r.top) / r.height) * scene.h];
   };
@@ -60,19 +63,20 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
    * Choose what is pressed and follow the pointer until it is let go.
    * @param e - The press.
    * @param f - The figure pressed.
-   * @param change - The figure for wherever the pointer goes, given where it was pressed.
+   * @param change - The figure for wherever the pointer goes.
    */
-  const start = (e: React.PointerEvent, f: PoseFigure, change: (to: Point, from: Point) => PoseFigure): void => {
+  const start = (e: React.PointerEvent, f: PoseFigure, change: Change): void => {
     e.stopPropagation();
     if (e.button !== 0) return;
     onSelect(f.id);
-    const from = at(e);
-    drag.current = { change: (to) => replaceFigure(scene, change(to, from)), last: null };
+    drag.current = { change, pressed: { clientX: e.clientX, clientY: e.clientY }, last: null };
     svg.current!.setPointerCapture(e.pointerId);
   };
 
   const box = selected && boxOf(selected, scene);
   const joints = selected && jointsOf(selected, scene);
+  /** The middle of the size square: the box's corner, held inside the picture however large the figure. */
+  const corner: Point | null = box && [clamp(box.x + box.w, 5 * px, scene.w - 5 * px), clamp(box.y, 5 * px, scene.h - 5 * px)];
 
   return (
     // The picture has a left and a right whatever the language.
@@ -88,7 +92,8 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
         style={{ backgroundColor: 'white' }}
         onPointerMove={(e) => {
           if (drag.current === null) return;
-          drag.current.last = drag.current.change(at(e));
+          // A size typed just before the press is taken only after it, so the place pressed is read in today's picture.
+          drag.current.last = drag.current.change(at(e), at(drag.current.pressed), scene);
           onPreview(drag.current.last);
         }}
         onPointerUp={() => {
@@ -103,25 +108,26 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
       >
         {scene.figures.map((f) => (
           <g key={f.id} data-testid={`pose-figure-${f.id}`} className='cursor-move'
-            onPointerDown={(e) => start(e, f, (to, from) => moveFigure(f, to[0] - from[0], to[1] - from[1], scene))}>
+            onPointerDown={(e) => start(e, f, (to, from, frame) => moveFigure(f, to[0] - from[0], to[1] - from[1], frame))}>
             <FigureArt f={f} frame={scene} />
           </g>
         ))}
-        {selected && box && joints ? (
+        {selected && box && joints && corner ? (
           <g className='stroke-status-selected' strokeWidth={px}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} fill='none' pointerEvents='none' />
             {handlesOf(selected).map((name) => {
               const [x, y] = joints[name === 'head' ? 'crown' : name];
               return (
                 <circle key={name} data-testid={`pose-handle-${name}`} cx={x} cy={y} r={5.5 * px} fill='white' strokeWidth={1.5 * px} className='cursor-grab'
-                  onPointerDown={(e) => start(e, selected, (to) => pullHandle(selected, name, to, scene))} />
+                  onPointerDown={(e) => start(e, selected, (to, _from, frame) => pullHandle(selected, name, to, frame))} />
               );
             })}
-            <rect data-testid='pose-handle-size' x={box.x + box.w - 5 * px} y={box.y - 5 * px} width={10 * px} height={10 * px}
+            <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}
               className='cursor-nesw-resize fill-status-selected' stroke='white'
-              onPointerDown={(e) => start(e, selected, (to) => {
-                const ground = groundOf(selected, scene);
-                return scaleFigure(selected, selected.size * Math.max(0.05, (ground - to[1]) / (ground - box.y)), scene);
+              onPointerDown={(e) => start(e, selected, (to, from, frame) => {
+                // How tall the figure stands where it was pressed; a flat one at the top edge has next to nothing there.
+                const tall = Math.max(groundOf(selected, frame) - from[1], 20 * px);
+                return scaleFigure(selected, selected.size * Math.max(0.05, 1 + (from[1] - to[1]) / tall), frame);
               })} />
           </g>
         ) : null}

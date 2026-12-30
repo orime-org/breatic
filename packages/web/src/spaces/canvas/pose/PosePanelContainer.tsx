@@ -48,7 +48,7 @@ function usePoseKeys(open: boolean): void {
         warnFull();
         return;
       }
-      const edit = remove ? removeFigure(scene, selectedId!) : copyOf(scene, selectedId!)!;
+      const edit = remove ? removeFigure(scene, selectedId!, selectedId) : copyOf(scene, selectedId!)!;
       editPose(edit.scene, edit.selectedId);
     };
     document.addEventListener('keydown', onKeyDown, true);
