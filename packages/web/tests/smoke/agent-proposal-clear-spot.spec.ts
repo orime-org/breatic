@@ -8,8 +8,8 @@
  * The chat answer is served here, so no model is involved: what is under test
  * is the canvas side -- where the nodes land, and where the view ends up.
  * The node in the way is a text of wide letters placed just above the centre:
- * its words draw it far taller than an empty node, and only that height reaches
- * the spot the proposal is aimed at.
+ * its words draw it far taller than an empty node and the task counts beside
+ * one, and only that height reaches the spot the proposal is aimed at.
  */
 
 import { expect, type Locator, type Page } from 'playwright/test';
@@ -23,13 +23,15 @@ import { projectIdOf } from '../helpers/tab-restore';
 import { placeProposal } from '../helpers/proposal';
 
 /**
- * The node geometry, read for the numbers the blocker is placed against. It is
- * pure, so a copy of its own is as good as the one the canvas loaded.
+ * The numbers the blocker is placed against. The modules are pure, so a copy
+ * of their own is as good as the one the canvas loaded.
  */
 const GROUP_GEOMETRY = '/spaces/canvas/group-geometry.ts';
+const OVERLAY_SCALE = '/spaces/canvas/overlay-scale.ts';
+const PLACE_FLOW = '/spaces/canvas/lib/place-flow.ts';
 
 /** Words that draw the text node far taller than an empty one. */
-const WIDE_WORDS = 'WWWW '.repeat(60);
+const WIDE_WORDS = 'WWWW '.repeat(80);
 
 /** How far past the proposal's top edge the blocker's words reach. */
 const OVERLAP = 40;
@@ -224,12 +226,17 @@ test('lands to the right of a node drawn over its spot, and the camera follows a
     y: (paneBox.height / 2 - before.y) / before.zoom,
   };
   const node = await page.evaluate(
-    async (geometryUrl) => ((await import(/* @vite-ignore */ geometryUrl)) as { EMPTY_NODE_SIZE: { width: number; height: number } }).EMPTY_NODE_SIZE,
-    GROUP_GEOMETRY,
+    async ([geometryUrl, scaleUrl, flowUrl]: [string, string, string]) => {
+      const { EMPTY_NODE_SIZE } = (await import(/* @vite-ignore */ geometryUrl)) as { EMPTY_NODE_SIZE: { width: number; height: number } };
+      const { COUNTS_COLUMN_FLOW_DEPTH } = (await import(/* @vite-ignore */ scaleUrl)) as { COUNTS_COLUMN_FLOW_DEPTH: number };
+      const { ROW_GAP_PX } = (await import(/* @vite-ignore */ flowUrl)) as { ROW_GAP_PX: number };
+      return { ...EMPTY_NODE_SIZE, taken: COUNTS_COLUMN_FLOW_DEPTH + ROW_GAP_PX };
+    },
+    [GROUP_GEOMETRY, OVERLAY_SCALE, PLACE_FLOW] as [string, string, string],
   );
   const drawn = (await blocker.boundingBox())!.height / before.zoom;
-  expect(drawn).toBeGreaterThan(node.height + OVERLAP);
-  // Its last lines reach into the proposal's spot, which an empty node there would stand clear of.
+  // Its last lines reach into the proposal's spot, which an empty node there, with the room kept for its counts and the gap, would stand clear of.
+  expect(drawn).toBeGreaterThan(node.taken + OVERLAP);
   const blockerAt = {
     x: centre.x - node.width / 2,
     y: centre.y - node.height / 2 + OVERLAP - drawn,
