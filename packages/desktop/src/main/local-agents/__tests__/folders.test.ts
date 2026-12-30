@@ -12,7 +12,7 @@ import { defaultFolder, emptyFolder, fileInside, isInside, isUsableFolder, takeF
 let base = "";
 let project = "";
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "folders-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "folders-")));
   project = join(base, "Film");
   mkdirSync(project);
   writeFileSync(join(project, "cat.png"), "cat");

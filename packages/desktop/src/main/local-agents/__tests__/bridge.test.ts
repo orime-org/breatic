@@ -92,7 +92,7 @@ const startedWith = (): string[] => readFileSync(join(base, "log"), "utf8").trim
 
 beforeEach(() => {
   vi.clearAllMocks();
-  base = realpathSync(mkdtempSync(join(tmpdir(), "bridge-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "bridge-")));
   home = join(base, "home");
   mkdirSync(home);
   events = [];
@@ -103,7 +103,8 @@ beforeEach(() => {
 afterEach(() => {
   runs.stopAll();
   tools.close();
-  rmSync(base, { recursive: true, force: true });
+  // Windows lets go of a folder only once the program that ran in it has ended.
+  rmSync(base, { recursive: true, force: true, maxRetries: 20 });
 });
 
 describe("who may call", () => {
@@ -320,7 +321,7 @@ describe("a run", () => {
     await begin();
     expect(await heard("failed")).toMatchObject({ reason: "local_signed_out", program: "Other" });
     expect(signedOut).toHaveBeenCalledWith("other", true);
-    rmSync(join(home, "Partner", "Film"), { recursive: true });
+    rmSync(join(home, "Partner", "Film"), { recursive: true, maxRetries: 20 });
     events = [];
     await begin();
     expect(await heard("failed")).toMatchObject({ reason: "local_folder_missing" });

@@ -25,13 +25,14 @@ let base = "";
 let cwd = "";
 let going: Going | undefined;
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "adapters-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "adapters-")));
   cwd = join(base, "film");
   mkdirSync(cwd);
 });
 afterEach(() => {
   going?.stop();
-  rmSync(base, { recursive: true, force: true });
+  // Windows lets go of a folder only once the program that ran in it has ended.
+  rmSync(base, { recursive: true, force: true, maxRetries: 20 });
 });
 
 /** What a run did. */

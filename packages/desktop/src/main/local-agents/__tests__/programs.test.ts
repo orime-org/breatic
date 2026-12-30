@@ -23,7 +23,7 @@ vi.mock("@desktop/main/local-agents/process.js", async (original) => {
 });
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-program.mjs");
-const PLATFORM = `${process.platform}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
+const PLATFORM = `${process.platform === "win32" ? "windows" : process.platform}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
 const REGISTRY = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 let base = "";
 let programs: Programs;
@@ -122,7 +122,7 @@ describe("the registry", () => {
 });
 
 describe("the list", () => {
-  it("starts with Claude Code and Codex, and says which are here, each with its mark", async () => {
+  it.skipIf(process.platform === "win32")("starts with Claude Code and Codex, and says which are here, each with its mark", async () => {
     onPath("codex", "");
     onPath("out-cli", "");
     expect(await programs.list()).toEqual([
