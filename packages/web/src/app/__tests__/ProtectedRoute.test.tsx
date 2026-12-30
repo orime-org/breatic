@@ -209,7 +209,7 @@ describe('ProtectedRoute', () => {
   });
 
 
-  // Both pages stand at the same place in the tree, so the host is told apart by the page (inner#1040 L4).
+  // One host serves every page, so it closes both when the address changes (inner#1040 L4).
   it.each([
     ['a project to a studio', '/studio/alice', '/project/p1'],
     ['one studio to another', '/studio/alice', '/studio/bob'],

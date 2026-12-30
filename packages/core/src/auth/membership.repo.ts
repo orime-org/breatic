@@ -411,11 +411,8 @@ export async function getAccountPlan(userId: string, tx?: DbTx): Promise<Account
 /**
  * How many writable connections one document of this project may hold at once.
  *
- * The collab handshake's entry point (#88). It is the only call point that has
- * to resolve the owning studio ITSELF, because a document name is all collab
- * has: project → studio → that studio's admin → tier. The server's own
- * ceilings (`tier-limits.service.ts`) are asked by callers that already hold
- * the studio.
+ * The collab handshake's entry point (#88). A document name is all collab has,
+ * so it goes project → studio → that studio's admin → tier.
  *
  * It reaches the tier through {@link getLimitsForStudio} rather than joining
  * its own way there. That is not tidiness — those two functions are where the
