@@ -588,10 +588,11 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
       "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
-      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `whose menu has ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
-      "email to it; the Studio page has the same icon beside its bell. Last is a " +
+      "email to it; under a line, Discord, X, YouTube, Instagram and GitHub each open our account there in a new " +
+      "tab. The Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +

@@ -21,6 +21,15 @@ export const TUTORIALS_URL = new URL('tutorials/', OFFICIAL_HOME_URL).href;
 /** The mailbox users write to for help. */
 export const SUPPORT_EMAIL = 'support@breatic.ai';
 
+/** Our accounts elsewhere, in the order a list shows them; the official website's footer links the same ones. */
+export const SOCIAL_ACCOUNTS = [
+  { name: 'Discord', url: 'https://discord.gg/Yeu6A4aejN' },
+  { name: 'X', url: 'https://x.com/breatic_ai' },
+  { name: 'YouTube', url: 'https://www.youtube.com/@breatic_ai' },
+  { name: 'Instagram', url: 'https://www.instagram.com/breatic_ai' },
+  { name: 'GitHub', url: 'https://github.com/orime-org/breatic' },
+] as const;
+
 /**
  * Read a stable release identifier used by the public changelog pages.
  * Prereleases and custom deployment identifiers use the changelog index.

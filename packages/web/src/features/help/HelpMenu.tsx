@@ -3,6 +3,7 @@
 
 import { BookOpen, CircleHelp, ExternalLink, History, Mail } from 'lucide-react';
 import type * as React from 'react';
+import { SiDiscord, SiGithub, SiInstagram, SiX, SiYoutube } from 'react-icons/si';
 
 import { getLocale } from '@breatic/shared';
 
@@ -11,14 +12,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
-import { changelogUrl, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
+import { changelogUrl, SOCIAL_ACCOUNTS, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
+
+const SOCIAL_MARKS = { Discord: SiDiscord, X: SiX, YouTube: SiYoutube, Instagram: SiInstagram, GitHub: SiGithub };
 
 /**
  * The top bar's Help menu, the same in the Studio and Project top bars: the
- * user manual, curated release notes and a message to the support mailbox.
+ * user manual, curated release notes, a message to the support mailbox and,
+ * under a line, our accounts elsewhere.
  * @returns The Help trigger and its menu.
  */
 export function HelpMenu(): React.JSX.Element {
@@ -63,6 +68,19 @@ export function HelpMenu(): React.JSX.Element {
             </span>
           </a>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {SOCIAL_ACCOUNTS.map(({ name, url }) => {
+          const Mark = SOCIAL_MARKS[name];
+          return (
+            <DropdownMenuItem key={name} asChild>
+              <a href={url} target='_blank' rel='noopener noreferrer'>
+                <Mark aria-hidden='true' />
+                {name}
+                <ExternalLink className='ms-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+              </a>
+            </DropdownMenuItem>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );

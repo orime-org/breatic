@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { act } from '@testing-library/react';
@@ -70,6 +70,26 @@ describe('HelpMenu', () => {
     // A mail link in this document would run the project page's leave guard.
     expect(contact).toHaveAttribute('target', '_blank');
     expect(contact.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('lists our accounts under the help entries, each opening its page in a new tab', async () => {
+    const user = userEvent.setup();
+    render(<HelpMenu />);
+    await user.click(screen.getByTestId('help-menu-trigger'));
+    const rows = within(await screen.findByTestId('help-menu')).getAllByRole('menuitem').slice(3);
+    expect(rows.map((row) => [row.textContent, row.getAttribute('href')])).toEqual([
+      ['Discord', 'https://discord.gg/Yeu6A4aejN'],
+      ['X', 'https://x.com/breatic_ai'],
+      ['YouTube', 'https://www.youtube.com/@breatic_ai'],
+      ['Instagram', 'https://www.instagram.com/breatic_ai'],
+      ['GitHub', 'https://github.com/orime-org/breatic'],
+    ]);
+    for (const row of rows) {
+      expect(row).toHaveAttribute('target', '_blank');
+      expect(row).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    // A line parts them from the three help entries.
+    expect(screen.getByRole('separator').nextElementSibling).toBe(rows[0]);
   });
 
   it('has no a11y violations', async () => {

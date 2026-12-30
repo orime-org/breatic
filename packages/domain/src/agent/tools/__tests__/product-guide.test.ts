@@ -204,6 +204,13 @@ describe("what the guide says", () => {
 
   // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
   // Lock and Delete only when the page hands it their handlers, which it does for an Editor and up (inner#2291 A12).
+  it("names every account the question-mark menu lists", () => {
+    const accounts = [...webSource("lib/official-home.ts").split("SOCIAL_ACCOUNTS")[1]?.matchAll(/name: '([^']+)'/g) ?? []].map((match) => match[1]);
+    expect(accounts).toHaveLength(5);
+    const menu = renderProductGuide().split("Next is a question-mark icon")[1]?.split("Last is a bell")[0] ?? "";
+    for (const account of accounts) expect(menu).toMatch(new RegExp(`\\b${account}\\b`));
+  });
+
   it("says a Commenter's or a Viewer's Space drawer menu has only View", () => {
     const quote = (id: string): string => `"${t(id)}"`;
     const drawer = section("Spaces").split(`opens ${quote("spaces.drawer.title")}`)[1]?.split(`opens ${quote("activity.header")}`)[0] ?? "";
