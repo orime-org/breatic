@@ -137,7 +137,7 @@ describe("the shipped provider configuration", () => {
         at: "after",
         for_param: "rig_skeleton",
         optional: true,
-        pricing: { kind: "formula", base_price: 300000, formula: "", discount_rate: 100 },
+        pricing: { kind: "formula", base_price: 250000, formula: "", discount_rate: 100 },
       }]);
     });
 
@@ -173,7 +173,7 @@ describe("the shipped provider configuration", () => {
       const on = await at({ rig_skeleton: true });
       expect(absent).toBeDefined();
       expect(off).toBeCloseTo(absent!, 9);
-      expect(on! - absent!).toBeCloseTo(0.3, 9);
+      expect(on! - absent!).toBeCloseTo(0.25, 9);
     });
   });
 

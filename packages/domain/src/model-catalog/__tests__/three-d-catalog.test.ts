@@ -35,9 +35,9 @@ const FORCES = [
 
 /** Each entry's sources and its default generation price in US cents (Standard texture with PBR). */
 const DEFAULT_RUNS: readonly { name: string; params: Record<string, unknown>; cents: number }[] = [
-  { name: T23D, params: {}, cents: 24 },
-  { name: I23D, params: { image: "i" }, cents: 36 },
-  { name: MULTIVIEW, params: { images: ["a", "b"] }, cents: 36 },
+  { name: T23D, params: {}, cents: 20 },
+  { name: I23D, params: { image: "i" }, cents: 30 },
+  { name: MULTIVIEW, params: { images: ["a", "b"] }, cents: 30 },
 ];
 
 /**
@@ -187,7 +187,7 @@ describe("rigging a generated 3D model (inner#1692)", () => {
       const on = await estimateModelCredits(run.name, { params: { ...run.params, rig_skeleton: true } });
       expect(off, run.name).toEqual({ credits: expect.closeTo(run.cents * multiplier, 6) as number, bound: "exact" });
       expect(unset, run.name).toEqual(off);
-      expect(on, run.name).toEqual({ credits: expect.closeTo((run.cents + 30) * multiplier, 6) as number, bound: "exact" });
+      expect(on, run.name).toEqual({ credits: expect.closeTo((run.cents + 25) * multiplier, 6) as number, bound: "exact" });
     }
   });
 });
