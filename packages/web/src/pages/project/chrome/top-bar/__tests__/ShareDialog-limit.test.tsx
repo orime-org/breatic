@@ -68,10 +68,30 @@ describe('ShareDialog and the collaborator ceiling', () => {
     expect(screen.getByTestId('share-popover')).toBeInTheDocument();
   });
 
+  it('shows neither the form nor the ceiling until the answer is in, on every opening', async () => {
+    let answer!: (full: TierLimitReached[]) => void;
+    vi.mocked(readTierLimits).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    setup();
+    expect(await screen.findByText(PENDING.email)).toBeInTheDocument();
+    expect(screen.queryByTestId('share-invite-input')).toBeNull();
+    expect(screen.queryByTestId('share-send-invite')).toBeNull();
+    await act(async () => answer([]));
+    expect(await screen.findByTestId('share-invite-input')).toHaveFocus();
+    act(() => useUIStore.setState({ shareOpen: false }));
+    await waitFor(() => expect(screen.queryByTestId('share-popover')).toBeNull());
+    act(() => useUIStore.setState({ shareOpen: true }));
+    expect(await screen.findByTestId('share-popover')).toBeInTheDocument();
+    expect(screen.queryByTestId('share-invite-input')).toBeNull();
+    // The caret waits with the popover: on the pending row it would show that row's address.
+    expect(screen.getByTestId('share-popover')).toHaveFocus();
+    await act(async () => answer([FULL]));
+    expect(await screen.findByTestId('share-full')).toBeInTheDocument();
+  });
+
   it('asks about this Project, and shows the form while there is a seat', async () => {
     setup();
     await waitFor(() => expect(readTierLimits).toHaveBeenCalledWith({ limit: 'project_members', projectId: 'p1' }));
-    expect(screen.getByTestId('share-invite-input')).toBeInTheDocument();
+    expect(await screen.findByTestId('share-invite-input')).toBeInTheDocument();
   });
 
   it('keeps the address and says nothing under the form when the last seat went meanwhile', async () => {
@@ -80,7 +100,7 @@ describe('ShareDialog and the collaborator ceiling', () => {
     );
     const user = userEvent.setup();
     setup();
-    await user.type(screen.getByTestId('share-invite-input'), 'new@example.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'new@example.test');
     await user.click(screen.getByTestId('share-send-invite'));
     await waitFor(() => expect(screen.getByTestId('share-send-invite')).not.toHaveAttribute('aria-busy'));
     expect(screen.getByTestId('share-invite-input')).toHaveValue('new@example.test');

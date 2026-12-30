@@ -30,11 +30,11 @@ import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { studiosApi } from '@web/data/api/studios';
 import type { Member } from '@web/data/api/members';
 import { ApiException } from '@web/data/api/types';
-import { isTierLimitRefusal, useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
 import { refetchProjectRoster } from '@web/data/use-project-members';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
-import { useMembershipPanel } from '@web/stores/membership-panel';
+import { stayUnderPlanDialogs } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole, type TierLimitReached } from '@breatic/shared';
@@ -53,14 +53,6 @@ interface ShareDialogProps {
   studioSlug: string;
   /** The Project's current members, as the top bar shows them. */
   members: readonly Member[];
-}
-
-/**
- * Keep the popover, and what is typed in it, while the plan prompt or the membership panel is over it.
- * @param event - Radix's outside press or focus.
- */
-function stayUnderPlanDialogs(event: Event): void {
-  if (useTierLimitPrompt.getState().prompt !== null || useMembershipPanel.getState().open) event.preventDefault();
 }
 
 /**
@@ -89,8 +81,9 @@ function InviteLimit({ reached }: { reached: TierLimitReached }): React.JSX.Elem
  * accounts receive a notification; unregistered recipients receive a
  * registration email and claim the invitation after verifying that address.
  * The Owner can inspect and revoke live pending invitations. Membership starts
- * when the recipient confirms. A Project with no seat left says so in place of
- * the form, and the pending invitations stay (inner#1040).
+ * when the recipient confirms. The form waits until it is known whether a seat
+ * is left; a Project with none says so in its place, and the pending
+ * invitations stay (inner#1040).
  * @param root0 - Share dialog props.
  * @param root0.projectId - Id of the project being shared; the invite call targets it.
  * @param root0.currentUserRole - The acting role read from this Project.
@@ -120,11 +113,13 @@ export function ShareDialog({
     queryFn: () => studiosApi.listMembers(studioSlug),
     enabled: open && isOwner,
   });
-  const seatsKey = React.useMemo(() => ['project', projectId, 'seats'], [projectId]);
+  // Read on every opening. Offline too, where it answers at once that nothing is full: the invitation decides.
   const seats = useQuery({
-    queryKey: seatsKey,
+    queryKey: ['project', projectId, 'seats'],
     queryFn: () => readTierLimits({ limit: 'project_members', projectId }),
     enabled: open && isOwner,
+    staleTime: 0,
+    networkMode: 'always',
   });
   const noSeat = seats.data?.[0];
   const revokeKey = React.useMemo(() => ['project', projectId, 'revoke-invitation'], [projectId]);
@@ -170,8 +165,7 @@ export function ShareDialog({
   // Reset the transient invite state every time the popover opens, so reopening
   // never shows an address, a pick or an error left over from a prior session.
   // The role keeps its last value — it is a harmless preference. The roster and
-  // the pending list are read again, as is whether a seat is left: a member who
-  // left does not tell this page.
+  // the pending list are read again: a member who left does not tell this page.
   React.useEffect(() => {
     if (!open) return;
     setInvite('');
@@ -181,8 +175,7 @@ export function ShareDialog({
     if (!isOwner) return;
     refetchProjectRoster(queryClient, projectId);
     void queryClient.invalidateQueries({ queryKey: invitationsKey });
-    void queryClient.invalidateQueries({ queryKey: seatsKey });
-  }, [open, isOwner, queryClient, projectId, invitationsKey, seatsKey]);
+  }, [open, isOwner, queryClient, projectId, invitationsKey]);
 
   const candidates = React.useMemo(() => buildInviteCandidates({
     studioMembers: studioMembers.data?.members ?? [],
@@ -274,18 +267,21 @@ export function ShareDialog({
         align='end'
         collisionPadding={8}
         className='grid max-h-[var(--radix-popover-content-available-height)] w-max min-w-80 max-w-[calc(100vw-1rem)] grid-rows-[auto_minmax(0,1fr)] p-1'
+        onOpenAutoFocus={focusPopover}
         onInteractOutside={stayUnderPlanDialogs}
         data-testid='share-popover'
       >
         <div>
           <SectionTitle>{t('share.inviteSection')}</SectionTitle>
-          {noSeat !== undefined ? <InviteLimit reached={noSeat} /> : (
+          {seats.isFetching ? <Loading /> : noSeat !== undefined ? <InviteLimit reached={noSeat} /> : (
             <>
               <div className='flex items-center gap-2 px-2 pb-2'>
                 <Input
                 // The box also takes names typed with an input method, which an email field switches off in some browsers.
                   type='text'
                   autoComplete='off'
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- the popover hands focus out as it opens, before the form is there; the user opened it to type an address
+                  autoFocus
                   value={invite}
                   onChange={(e) => {
                     setInvite(e.target.value);
@@ -316,7 +312,7 @@ export function ShareDialog({
           )}
         </div>
         <ScrollArea scrollbars='vertical' className='min-h-0'>
-          {noSeat !== undefined ? null : (
+          {seats.isFetching || noSeat !== undefined ? null : (
             <>
               <StudioMemberList
                 status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
@@ -379,6 +375,16 @@ export function ShareDialog({
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * Focuses the popover itself on opening: the invite input takes the caret when it comes, and until then Radix would
+ * focus the first pending invitation, whose tooltip opens on focus.
+ * @param event - Radix's focus-on-open event, whose current target is the popover.
+ */
+function focusPopover(event: Event): void {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus();
 }
 
 /** The Studio member list and the states it can be in. */
@@ -456,6 +462,15 @@ interface ReadStateProps {
 }
 
 /**
+ * The line a part of the popover shows while it is read.
+ * @returns The line.
+ */
+function Loading(): React.JSX.Element {
+  const t = useTranslation();
+  return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
+}
+
+/**
  * The loading line, or the read error with a retry button; nothing once the data is in.
  * @param props - The read's status, its error and the retry.
  * @param props.status - Whether the read is loading, failed or done.
@@ -467,7 +482,7 @@ interface ReadStateProps {
  */
 function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateProps): React.JSX.Element | null {
   const t = useTranslation();
-  if (status === 'loading') return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
+  if (status === 'loading') return <Loading />;
   if (status === 'ready') return null;
   return (
     <div className='flex items-center gap-2 px-2 pb-2'>

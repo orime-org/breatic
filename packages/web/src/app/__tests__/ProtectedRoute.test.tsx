@@ -3,12 +3,14 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import ProtectedRoute from '@web/app/ProtectedRoute';
 import { LoadingScreenHost } from '@web/components/LoadingScreen';
 import type { PersonalStudioRef } from '@breatic/shared';
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { useCurrentUserStore } from '@web/stores';
 
 // Use the declarative `<MemoryRouter>` + `<Routes>` form rather than
@@ -203,4 +205,33 @@ describe('ProtectedRoute', () => {
     );
   });
 
+
+  // Both pages stand at the same place in the tree, so the host is told apart by the page (inner#1040 L4).
+  it('draws a reached plan ceiling over the page, and going back leaves it behind', async () => {
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Alice', email: 'a@b.com', personalStudio: studio, membershipTier: 'base' }, bootstrapped: true });
+    let back!: () => void;
+    /**
+     * A page that can go back.
+     * @returns Its name.
+     */
+    function Page(): React.ReactElement {
+      const navigate = useNavigate();
+      back = () => void navigate(-1);
+      return <p>{useLocation().pathname}</p>;
+    }
+    const page = <ProtectedRoute><Page /></ProtectedRoute>;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/studio/alice', '/project/p1']} initialIndex={1}>
+          <Routes><Route path='/studio/:slug' element={page} /><Route path='/project/:id' element={page} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    act(() => useTierLimitPrompt.setState({ prompt: { reached: { limit: 'storage', max: null, remedy: 'ask_admin' }, doing: 'upload', everyStudio: false } }));
+    expect(await screen.findByTestId('tier-limit-dialog')).toBeInTheDocument();
+    act(back);
+    expect(screen.getByText('/studio/alice')).toBeInTheDocument();
+    await waitFor(() => expect(useTierLimitPrompt.getState().prompt).toBeNull());
+    expect(screen.queryByTestId('tier-limit-dialog')).not.toBeInTheDocument();
+  });
 });

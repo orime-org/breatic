@@ -3,5 +3,15 @@
 
 import { create } from 'zustand';
 
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+
 /** Whether the membership panel is open: the account menu and a reached ceiling open it, `TierLimitHost` draws it over the page. */
 export const useMembershipPanel = create<{ open: boolean }>(() => ({ open: false }));
+
+/**
+ * Keep a popover, and what is in it, while the plan prompt or the membership panel is over it.
+ * @param event - Radix's outside press or focus.
+ */
+export function stayUnderPlanDialogs(event: Event): void {
+  if (useTierLimitPrompt.getState().prompt !== null || useMembershipPanel.getState().open) event.preventDefault();
+}
