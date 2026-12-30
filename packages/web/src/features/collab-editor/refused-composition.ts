@@ -83,8 +83,16 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
       (options.onSelectedNode === true && view.state.selection instanceof NodeSelection);
   };
 
+  /**
+   * Whether the browser is writing a step. It then leaves its caret by a count
+   * taken before the spot was there, and ProseMirror may read it before `input`
+   * reaches the editor.
+   */
+  let writing = false;
+
   return new Plugin<boolean>({
     key: spotKey,
+    filterTransaction: (tr): boolean => !writing || tr.docChanged || !tr.selectionSet,
     state: {
       init: (): boolean => false,
       apply: (tr, on, before): boolean => {
@@ -95,8 +103,7 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
       },
     },
     props: {
-      // Ahead of the blocks: a co-editor's change leaves it there, and Chrome,
-      // which counts from the editor's start, finds its caret in it again.
+      // Ahead of the blocks: a co-editor's change leaves it there.
       decorations: (state) => spotKey.getState(state) === true
         ? DecorationSet.create(state.doc, [
           Decoration.widget(0, drawSpot, { key: 'composition-spot', raw: true, ignoreSelection: true, side: -1 }),
@@ -117,6 +124,7 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
        * @param on - Which.
        */
       const show = (on: boolean): void => {
+        writing = false;
         view.dispatch(view.state.tr.setMeta(spotKey, on).setMeta('addToHistory', false));
       };
 
@@ -165,7 +173,8 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
       const onWrite = (event: Event): void => {
         if (!shown() || inOwnField(event)) return;
         event.stopImmediatePropagation();
-        if (event.type === 'input') holdCaret();
+        writing = event.type === 'beforeinput';
+        if (!writing) holdCaret();
       };
 
       /**

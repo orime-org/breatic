@@ -6,6 +6,11 @@
  * characters are written on the page where the page's own selection is, over
  * what is selected at the first step. ProseMirror learns of them only by
  * reading the page, so a test sees what a user would.
+ *
+ * As in Chrome, the caret after a step is counted in characters from the
+ * editor's start, by where the composition stood before the page heard of the
+ * step, and the editor's DOM observer runs before the editor's own `input`
+ * listeners (any listener further out, such as React's root, sees to that).
  */
 
 import type { EditorView } from '@tiptap/pm/view';
@@ -60,11 +65,51 @@ function writingPlace(view: EditorView): { node: Text; at: number } {
 }
 
 /**
+ * How many characters stand before a place on the page.
+ * @param view - The view.
+ * @param node - The place's node.
+ * @param at - Its offset there.
+ * @returns The number, from the editor's start.
+ */
+function charactersBefore(view: EditorView, node: Node, at: number): number {
+  const range = document.createRange();
+  range.setStart(view.dom, 0);
+  range.setEnd(node, at);
+  return range.toString().length;
+}
+
+/**
+ * Puts the page's caret after so many characters of the editor's.
+ * @param view - The view.
+ * @param count - How many.
+ */
+function putCaretAfter(view: EditorView, count: number): void {
+  const walker = document.createTreeWalker(view.dom, NodeFilter.SHOW_TEXT);
+  let left = count;
+  for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+    if (left <= node.length) {
+      document.getSelection()!.collapse(node, left);
+      return;
+    }
+    left -= node.length;
+  }
+}
+
+/**
  * Starts a composition at the page's selection.
  * @param view - The view, focused.
  * @returns The composition.
  */
 export function compose(view: EditorView): BrowserComposition {
+  /**
+   * Where the page's selection starts, in characters.
+   * @returns The number.
+   */
+  const caretAt = (): number => {
+    const range = document.getSelection()!.getRangeAt(0);
+    return charactersBefore(view, range.startContainer, range.startOffset);
+  };
+  let before = caretAt();
   compositionEvent(view, 'start');
   let place: { node: Text; at: number } | null = null;
   let written = 0;
@@ -83,9 +128,11 @@ export function compose(view: EditorView): BrowserComposition {
     }
     place.node.replaceData(place.at, written, typed);
     written = typed.length;
-    document.getSelection()!.collapse(place.node, place.at + written);
+    putCaretAfter(view, before + written);
+    await Promise.resolve();
     view.dom.dispatchEvent(new InputEvent('input', init));
     await settle();
+    before = place.node.isConnected ? charactersBefore(view, place.node, place.at) : caretAt();
   };
   /**
    * Writes the last step and ends.
