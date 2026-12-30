@@ -1554,10 +1554,17 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
   it("says a full storage stops whatever would store a file, and what still goes in", () => {
     const storage = passages()[0]?.[1] ?? "";
     expect(storage).toContain("Anything that would store a new picture, video, sound or 3D file is refused with it, uploads and generations alike");
-    expect(storage).toContain("opens instead of the file picker");
+    // A text node's upload and a document's Open file read text in, so they open their picker all the same.
+    expect(storage).toContain("opens instead of the file picker when a picture, video or sound node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file");
     expect(storage).toContain("a proposal's step that waited for another says it on its node instead");
     expect(storage).toContain("Text is still read in, a Word file's too, but the pictures in that file fail");
     expect(storage).toContain("already keeps takes no room");
+  });
+
+  it("says what frees storage and what does not", () => {
+    const fact = passages()[0]?.[1].split("Where the deployment takes payments")[0] ?? "";
+    expect(fact).toContain("Deleting nodes, spaces or projects frees none of it; the admin handing a team studio to someone else does");
+    expect(fact).not.toContain("until there is room");
   });
 
   it("tells an invitation refused for the last seat from one refused for the person", () => {

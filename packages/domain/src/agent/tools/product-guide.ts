@@ -3333,13 +3333,15 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
     `- A dialog titled ${quoted(t("membership.limit.storage"))}: the storage of the studio's admin is full, counted across every ` +
       "studio they administer. Anything that would store a new picture, video, sound or 3D file is refused with it, uploads " +
-      "and generations alike, until there is room; what is already there keeps working. It opens instead of the file picker " +
-      "when a node, a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
+      "and generations alike; what is already there keeps working. Deleting nodes, spaces or projects frees none of it; the " +
+      "admin handing a team studio to someone else does. It opens instead of the file picker when a picture, video or sound " +
+      "node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
       "everywhere else; a proposal's step that waited for another says it on its node instead, and a file this chat saves " +
       "itself says it here. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
       "already keeps takes no room, so pasting it again works. For the admin the dialog says how much storage they have; for " +
       `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
-      `${quoted(t("canvas.generatePanel.errorStorageFull"))} The bell's ` +
+      `${quoted(t("canvas.generatePanel.errorStorageFull"))} ${quoted(t("membership.limit.gotIt"))}, or ` +
+      `${quoted(t("membership.close"))} beside a next step, puts it away. The bell's ` +
       `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing. ` +
       "Where the deployment takes payments, the dialog also gives the next step: the admin gets " +
       `${quoted(t("membership.action.upgrade"))}, which opens their membership over the page with everything on it kept, or ` +

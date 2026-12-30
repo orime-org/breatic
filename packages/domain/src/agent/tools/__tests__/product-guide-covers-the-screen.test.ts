@@ -42,7 +42,12 @@ vi.mock("@breatic/shared", async (importOriginal) => {
 const PACKAGES = resolve(import.meta.dirname, "../../../../..");
 const WEB = join(PACKAGES, "web/src");
 /** The web modules the user's screens start from. */
-const WEB_ENTRIES = [join(WEB, "index.tsx"), join(WEB, "pages/project/ProjectPage.tsx")];
+const WEB_ENTRIES = [
+  join(WEB, "index.tsx"),
+  join(WEB, "pages/project/ProjectPage.tsx"),
+  // Drawn over every signed-in page, and loaded through the route table.
+  join(WEB, "features/membership/TierLimitHost.tsx"),
+];
 /** The route table, which lazily imports every page of the app. */
 const ROUTE_TABLE = join(WEB, "app/route-imports.ts");
 /**
