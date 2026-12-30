@@ -8,7 +8,7 @@
  * middleware converts them to structured JSON responses.
  */
 
-import { formatCredits, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
+import { formatCredits, GENERATION_PAUSED_REASON, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
 import { getGenerationAdmissionConfig } from "@core/config/generation-admission.js";
 
 /** Base application error with an HTTP status code. */
@@ -62,7 +62,7 @@ export class GenerationPausedError extends UnavailableError {
 
   /** Construct the refusal in the request's language, with the configured wait. */
   constructor() {
-    super(t("server.generation.paused"), "generation_paused");
+    super(t("server.generation.paused"), GENERATION_PAUSED_REASON);
     this.name = "GenerationPausedError";
     this.retryAfterSeconds = getGenerationAdmissionConfig().retry_after_seconds;
   }

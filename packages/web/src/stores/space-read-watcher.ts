@@ -37,7 +37,7 @@
  * while the page is closed, offline or hidden is made up only by those list
  * reads.
  */
-import { newId, spaceRequestInputSchema, ASK_AWAITING_DATA_PART } from '@breatic/shared';
+import { newId, spaceRequestInputSchema, ASK_AWAITING_DATA_PART, GENERATION_PAUSED_REASON } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { tabVisible } from '@web/lib/tab-visible';
@@ -116,6 +116,30 @@ let listUnread = false;
 
 /** Told whenever what hasGivenUp answers may have changed. */
 const givenUpListeners = new Set<() => void>();
+
+/**
+ * The `error.reason` a refusal carries, read where the busy-turn check reads it.
+ * @param err - The refusal.
+ * @returns The reason, if any.
+ */
+function reasonOf(err: ApiException): unknown {
+  return err.details?.reason ?? err.reason;
+}
+
+/** How long to wait before answering again when a paused refusal names no Retry-After. */
+const DEFAULT_PAUSED_RETRY_SECONDS = 30;
+
+/**
+ * Whether an answer failed because the server was restarting or out of reach, not because it refused the answer.
+ * @param err - What the send rejected with.
+ * @returns Whether to take the call up again at the next opening.
+ */
+function unreachable(err: unknown): boolean {
+  if (!(err instanceof ApiException)) return false;
+  if (err.network) return true;
+  if (err.status === 503 && reasonOf(err) === 'shutting_down') return true;
+  return !err.fromServer && (err.status === 502 || err.status === 503 || err.status === 504);
+}
 
 /**
  * A read call's key, as the server knows it: by conversation and call id.
@@ -255,6 +279,28 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
       return;
     }
     if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
+    // New generation is paused for a deployment (inner#2522): the turn stays paused at this read, so the page keeps
+    // it and answers again once Retry-After has passed, while the tab is in view; a hidden tab answers on its return.
+    if (err instanceof ApiException && err.status === 503 && reasonOf(err) === GENERATION_PAUSED_REASON) {
+      if (call !== null) {
+        calls.delete(call);
+        givenUpChanged();
+      }
+      const timer = setTimeout(() => {
+        if (opened === page && tabVisible()) void answer(page, conversationId);
+      }, (err.retryAfterSeconds ?? DEFAULT_PAUSED_RETRY_SECONDS) * 1000);
+      page.stop.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      return;
+    }
+    // The server is restarting or could not be reached, as during that deployment: the call is this page's to take
+    // up again at its next opening, as for a busy turn.
+    if (unreachable(err)) {
+      if (call !== null) {
+        calls.delete(call);
+        givenUpChanged();
+      }
+      return;
+    }
     if (call === null) unreadHistories.add(conversationId);
     else calls.set(call, 'gave-up');
     givenUpChanged();
