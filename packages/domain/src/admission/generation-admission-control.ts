@@ -6,7 +6,7 @@
  * itself is core's `generationAdmissionRepo`; the counts come from the repositories that own their tables and from
  * the account consumer registry, and carry no ids, users or content.
  */
-import { countAccountConsumers, generationAdmissionRepo, type PauseAnswer, type ResumeAnswer } from "@breatic/core";
+import { countAccountConsumers, generationAdmissionRepo, listChatAwaitingReads, publishChatAwaitingRead, type PauseAnswer, type ResumeAnswer } from "@breatic/core";
 import { countOpenTasks } from "@domain/task/task.repo.js";
 import { countOpen as countOpenTimelineExecutions } from "@domain/timeline/timeline-execution.repo.js";
 import { countOpenOperations } from "@domain/understand/operation.repo.js";
@@ -42,15 +42,31 @@ export async function pause(operator: string): Promise<PauseAnswer> {
   return generationAdmissionRepo.pause(operator);
 }
 
+/** What a resume came to, and how many Agent turns paused at a read were told again. */
+export interface ResumeWithReads extends ResumeAnswer {
+  /** Waiting reads announced again after the pause closed. */
+  announcedReads: number;
+  /** Waiting reads whose announcement could not be sent, or null when they could not be listed; their pages answer at their next opening. */
+  unannouncedReads: number | null;
+}
+
 /**
- * Resume new generation.
+ * Resume new generation, then announce again every Agent turn paused at a read: a page that answered one while
+ * paused let it go, and answers once it hears of it (design 3.4). Nothing is announced when no pause was open.
  * @param operator - Who resumes.
- * @returns When and by whom the pause closed, or that none was open.
+ * @returns When and by whom the pause closed, or that none was open, with what was announced.
  * @throws {ValidationError} When the operator name is not 1–128 visible characters.
  * @throws {Error} When the resume cannot be written.
  */
-export async function resume(operator: string): Promise<ResumeAnswer> {
-  return generationAdmissionRepo.resume(operator);
+export async function resume(operator: string): Promise<ResumeWithReads> {
+  const answer = await generationAdmissionRepo.resume(operator);
+  if (!answer.wasPaused) return { ...answer, announcedReads: 0, unannouncedReads: 0 };
+  // The pause is already lifted: a failure to announce is reported, not thrown, so the resume is not taken for failed.
+  const waiting = await listChatAwaitingReads().catch(() => null);
+  if (waiting === null) return { ...answer, announcedReads: 0, unannouncedReads: null };
+  const sent = await Promise.allSettled(waiting.map((read) => publishChatAwaitingRead(read)));
+  const announcedReads = sent.filter((result) => result.status === "fulfilled").length;
+  return { ...answer, announcedReads, unannouncedReads: sent.length - announcedReads };
 }
 
 /**

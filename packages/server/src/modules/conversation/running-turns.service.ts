@@ -16,7 +16,7 @@
  * conversation for.
  */
 
-import { env, getAgentConfig, getRedis } from "@breatic/core";
+import { chatAwaitingReadKey, env, getAgentConfig, getRedis } from "@breatic/core";
 import { conversationRepo, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import { awaitingCallIdOf, chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -114,17 +114,6 @@ export async function runningConversationIds(scope: RunningScope): Promise<strin
 }
 
 /**
- * The key one user's conversations paused at a read of Spaces live under, in
- * one project (inner#2258).
- * @param scope - Whose and which project.
- * @returns The Redis key.
- * @throws {never} Never.
- */
-function awaitingKeyOf(scope: RunningScope): string {
-  return `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${scope.userId}:${scope.projectId}`;
-}
-
-/**
  * Note whether a conversation's turn is paused at a read of Spaces, for a
  * page opened later to answer it (inner#2258). A turn that settles waiting at
  * a read marks it; one that settles any other way, and an answer to the read,
@@ -139,7 +128,7 @@ function awaitingKeyOf(scope: RunningScope): string {
  * @throws {Error} When Redis refuses or cannot be reached.
  */
 export async function markAwaitingRead(scope: RunningScope & { conversationId: string }, awaiting: boolean): Promise<void> {
-  const key = awaitingKeyOf(scope);
+  const key = chatAwaitingReadKey(scope.userId, scope.projectId);
   if (awaiting) await getRedis().sadd(key, scope.conversationId);
   else await getRedis().srem(key, scope.conversationId);
 }
@@ -163,7 +152,7 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  * @throws {Error} When Redis or the database refuses or cannot be reached.
  */
 export async function awaitingReadConversationIds(scope: RunningScope): Promise<string[]> {
-  const key = awaitingKeyOf(scope);
+  const key = chatAwaitingReadKey(scope.userId, scope.projectId);
   const redis = getRedis();
   const [listed, live] = await Promise.all([
     redis.smembers(key),

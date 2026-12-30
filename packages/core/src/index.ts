@@ -379,6 +379,7 @@ export * from "@core/credit/enterprise-credit-purchase-contract.js";
 export * as accountActivityRepo from "@core/activity/account-activity.repo.js";
 export * as accountActivityCoverageRepo from "@core/activity/account-activity-coverage.repo.js";
 export * as generationAdmissionRepo from "@core/admission/generation-admission.repo.js";
+export { chatAwaitingReadKey, listChatAwaitingReads, type ChatAwaitingRead } from "@core/infra/chat-awaiting-read.js";
 export type { GenerationPause, PauseAnswer, ResumeAnswer } from "@core/admission/generation-admission.repo.js";
 export * as accountProviderKeysRepo from "@core/byok/account-provider-keys.repo.js";
 export * as accountModelUpstreamsRepo from "@core/byok/account-model-upstreams.repo.js";

@@ -126,18 +126,16 @@ function reasonOf(err: ApiException): unknown {
   return err.details?.reason ?? err.reason;
 }
 
-/** How long to wait before answering again when a paused refusal names no Retry-After. */
-const DEFAULT_PAUSED_RETRY_SECONDS = 30;
-
 /**
- * Whether an answer failed because the server was restarting or out of reach, not because it refused the answer.
+ * Whether an answer failed because new generation is paused, or the server was restarting or out of reach, not
+ * because it refused the answer.
  * @param err - What the send rejected with.
- * @returns Whether to take the call up again at the next opening.
+ * @returns Whether to take the call up again when it is announced or at the next opening.
  */
-function unreachable(err: unknown): boolean {
+function deferred(err: unknown): boolean {
   if (!(err instanceof ApiException)) return false;
   if (err.network) return true;
-  if (err.status === 503 && reasonOf(err) === 'shutting_down') return true;
+  if (err.status === 503 && (reasonOf(err) === GENERATION_PAUSED_REASON || reasonOf(err) === 'shutting_down')) return true;
   return !err.fromServer && (err.status === 502 || err.status === 503 || err.status === 504);
 }
 
@@ -279,22 +277,10 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
       return;
     }
     if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
-    // New generation is paused for a deployment (inner#2522): the turn stays paused at this read, so the page keeps
-    // it and answers again once Retry-After has passed, while the tab is in view; a hidden tab answers on its return.
-    if (err instanceof ApiException && err.status === 503 && reasonOf(err) === GENERATION_PAUSED_REASON) {
-      if (call !== null) {
-        calls.delete(call);
-        givenUpChanged();
-      }
-      const timer = setTimeout(() => {
-        if (opened === page && tabVisible()) void answer(page, conversationId);
-      }, (err.retryAfterSeconds ?? DEFAULT_PAUSED_RETRY_SECONDS) * 1000);
-      page.stop.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-      return;
-    }
-    // The server is restarting or could not be reached, as during that deployment: the call is this page's to take
-    // up again at its next opening, as for a busy turn.
-    if (unreachable(err)) {
+    // New generation is paused for a deployment, or the server is restarting or out of reach during one (inner#2522):
+    // the turn stays paused at this read, so the call is this page's to take up again, as for a busy turn, when the
+    // resume announces it anew or at the watcher's next opening.
+    if (deferred(err)) {
       if (call !== null) {
         calls.delete(call);
         givenUpChanged();
