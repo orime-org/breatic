@@ -10,12 +10,11 @@
 
 import type { HistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import type { CanvasSessionState } from '@web/stores/canvas-session';
-import type { DrawingDraft } from '@web/stores/drawing-draft';
 
 /**
  * Act on an undo or redo: on the drawing while a drawing tool is open, where
  * an empty history or a run under way does nothing; otherwise it is the
- * canvas's to act on.
+ * canvas's to act on. The pose panel's figures are taken the same way (inner#1827).
  * @param session - The canvas session, read when the command arrives.
  * @param action - Undo or redo.
  * @returns `drawing` when it was taken here, `recording` when an unused recording stops it and `using` when one on its way into its node does, `canvas` when the canvas acts on it.
@@ -23,6 +22,10 @@ import type { DrawingDraft } from '@web/stores/drawing-draft';
 export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'recording' | 'using' | 'canvas' {
   // Undoing past the node would take the recording with it.
   if (session.recordingHold !== 'none') return session.recordingHold === 'using' ? 'using' : 'recording';
+  if (session.pose !== null) {
+    session.stepPose(action);
+    return 'drawing';
+  }
   const draft = session.miniTool;
   if (draft?.drawing == null) return 'canvas';
   if (draft.exporting) return 'drawing';
@@ -34,14 +37,14 @@ export function routeHistoryCommand(session: CanvasSessionState, action: History
 /**
  * Whether the view bar's undo and redo can act: on the drawing while a
  * drawing tool is open, on the canvas otherwise.
- * @param drawing - The open tool's drawing, or null without one.
+ * @param drawing - The open tool's drawing or the pose panel's figures, or null without either.
  * @param held - Whether neither may act now: the drawing is being exported, or a recording is held.
  * @param canvasUndo - Whether the canvas has something to undo.
  * @param canvasRedo - Whether the canvas has something to redo.
  * @returns The two availabilities.
  */
 export function historyAvailability(
-  drawing: DrawingDraft | null,
+  drawing: Record<'steps' | 'undone', readonly unknown[]> | null,
   held: boolean,
   canvasUndo: boolean,
   canvasRedo: boolean,

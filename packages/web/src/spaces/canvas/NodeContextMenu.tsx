@@ -13,6 +13,7 @@ import {
   MessageCircle,
   MessageSquarePlus,
   Mic,
+  PersonStanding,
   Pencil,
   RectangleGoggles,
   Replace,
@@ -143,6 +144,8 @@ interface NodeContextMenuProps {
    * does not render, so it never appears on text / audio / video nodes.
    */
   onResetImage?: () => void;
+  /** Open the pose panel; image nodes only (inner#1827). */
+  onPose?: () => void;
   /**
    * Open the node-history panel for this node (#1619, browse + restore past
    * results). Passed for editable content nodes; when absent the item does
@@ -268,6 +271,7 @@ interface NodeContextMenuProps {
  * @param root0.onRecord - Open the record panel; absent leaves the item out.
  * @param root0.onGenerate - Open the Generate panel (content nodes that support it, e.g. image).
  * @param root0.onResetImage - Reset an image node to a fresh blank image (image nodes only).
+ * @param root0.onPose - Open the pose panel (image nodes only).
  * @param root0.onOpenHistory - Open the node-history panel (content nodes only).
  * @param root0.snapshotOffered - Whether this node has a Snapshot item (text nodes only).
  * @param root0.onSnapshot - Keep a copy of what this node says right now; absent disables the item.
@@ -309,6 +313,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onRecord,
   onGenerate,
   onResetImage,
+  onPose,
   onOpenHistory,
   snapshotOffered,
   assetActionsOffered = true,
@@ -400,6 +405,12 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
               >
                 <ImagePlus className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.resetEmpty')}
+              </DropdownMenuItem>
+            ) : null}
+            {onPose ? (
+              <DropdownMenuItem data-testid='node-menu-pose' onSelect={onPose}>
+                <PersonStanding className='me-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.nodeMenu.pose')}
               </DropdownMenuItem>
             ) : null}
             {onOpenHistory ? (
