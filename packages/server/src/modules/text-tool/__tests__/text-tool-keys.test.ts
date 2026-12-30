@@ -31,6 +31,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 // The real watch, whose hand-off is this file's double.
 vi.mock("../../../../../domain/src/credit/generation-lookup.js", () => ({ handOffLookups: h.handOffLookups }));
 vi.mock("@breatic/domain", async () => ({
+  ...(await import("../../../../../domain/src/credit/charge-activity.js")),
   handOffLookups: h.handOffLookups,
   watchModelCalls: (await import("../../../../../domain/src/credit/model-call-watch.js")).watchModelCalls,
   provider: () => ({

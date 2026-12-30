@@ -33,7 +33,7 @@ import {
 import type { ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { onDialogueSide, proposalDialogueText, proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { fixOn, gateWords, nodeLabel, refAsSent, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
-import { checkParams } from "@domain/agent/tools/proposal-params-check.js";
+import { checkForced, checkParams } from "@domain/agent/tools/proposal-params-check.js";
 import { quoted } from "@domain/agent/tools/template-expansion.js";
 import {
   aNode,
@@ -118,6 +118,8 @@ export function takesPromptHere(node: ProposalNode, chosen: ModelInfo): boolean 
 function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel, sentParams?: ReadonlySet<string>): ProposalVerdict {
   const values = checkParams(chosen, node, at, sentParams);
   if (!values.ok) return values;
+  const forced = checkForced(chosen, node, sentParams);
+  if (!forced.ok) return forced;
   // The count control is on the picture, video, music and sound-effect panels only, with these counts (inner#2037); a
   // sound node's speech models make one result, so the model's modality decides. A model whose one request makes
   // several results offers only multiples of them (inner#2370).

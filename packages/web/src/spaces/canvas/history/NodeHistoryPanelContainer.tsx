@@ -197,14 +197,15 @@ function OpenNodeHistoryPanel({
     [history.entries, currentContent, holdsSet],
   );
   // A task row's View names an entry that may sit on a page not loaded yet
-  // (inner#888 §7.7): pages are fetched until it shows up or none are left.
+  // (inner#888 §7.7): pages are fetched until it shows up, none are left,
+  // or one does not arrive.
   const focusLoaded =
     focus !== null && history.entries.some((entry) => entry.id === focus);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = history;
+  const { hasNextPage, isFetching, pageFailed, fetchNextPage } = history;
   React.useEffect(() => {
     if (focus === null || focusLoaded) return;
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-  }, [focus, focusLoaded, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (hasNextPage && !isFetching && !pageFailed) fetchNextPage();
+  }, [focus, focusLoaded, hasNextPage, isFetching, pageFailed, fetchNextPage]);
   const handleRestore = React.useCallback(
     (entry: NodeHistoryEntry): void => {
       if (modality != null) onRestore(nodeId, entry, modality);
@@ -265,7 +266,9 @@ function OpenNodeHistoryPanel({
         isError={isLoadingError}
         onRetry={handleRetry}
         hasNextPage={history.hasNextPage}
+        isFetching={history.isFetching}
         isFetchingNextPage={history.isFetchingNextPage}
+        pageFailed={pageFailed}
         onLoadMore={history.fetchNextPage}
         onRestore={handleRestore}
         onClose={closeActivePanel}

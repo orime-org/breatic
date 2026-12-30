@@ -647,10 +647,10 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Photoreal detail, transparent background"
-    guide: "ByteDance's true-to-life generator with native transparent and semi-transparent backgrounds straight from text, at 1K to 2K."
+    guide: "ByteDance's true-to-life generator with native transparent and semi-transparent backgrounds straight from text, at 1K to 3K."
     usage:
       strengths: "ByteDance states more natural lighting, finer materials and more refined skin textures for true-to-life images. Native transparent and semi-transparent backgrounds: RGBA images generated directly from text, for stickers, icons and product materials."
-      limits: "Resolution presets 1K, 1.5K, 2K. One image per run. Prompts beyond about 300 Chinese characters or 600 English words can lose details."
+      limits: "Resolution presets 1K, 1.5K, 2K, 3K (3840x2160 at 16:9). One image per run. Prompts beyond about 300 Chinese characters or 600 English words can lose details."
       inputs: {}
       prompt: "Coherent natural language: subject, action, environment, then style, colour, lighting; text to appear in double quotes; for transparency, describe the subject and the transparent-background requirement. Chinese, English and 14 more languages (Japanese, Korean, Spanish, French, German and others); under 300 Chinese characters or 600 English words."
       sources:
@@ -669,8 +669,8 @@ models:
       resolution:
         description: "Output resolution"
         default: "1k"
-        values: ["1k", "1.5k", "2k"]
-        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K"}
+        values: ["1k", "1.5k", "2k", "3k"]
+        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K", "3k": "3K"}
         fill: "panel"
       transparency:
         description: "Transparent background"
@@ -1067,10 +1067,10 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Keeps unedited areas, 7 refs + 3 style"
-    guide: "ByteDance's editor for repeated rounds that keep untouched regions intact, up to 10 inputs, with native transparent output at 1K to 2K."
+    guide: "ByteDance's editor for repeated rounds that keep untouched regions intact, up to 10 inputs, with native transparent output at 1K to 3K."
     usage:
       strengths: "Keeps subject features, composition and unchanged regions consistent across multi-turn edits; ByteDance says unedited regions stay intact at the pixel level. Takes up to 10 reference images for combination, replacement or style transfer, and outputs native RGBA from inputs that need no alpha channel."
-      limits: "Up to 10 input images; resolution presets 1K, 1.5K, 2K; one output image per run. For more consistent multi-turn edits ByteDance recommends an RGB input with an opaque background. Prompts over about 300 Chinese characters or 600 English words may lose details."
+      limits: "Up to 10 input images; resolution presets 1K, 1.5K, 2K, 3K (3840x2160 at 16:9); one output image per run. For more consistent multi-turn edits ByteDance recommends an RGB input with an opaque background. Prompts over about 300 Chinese characters or 600 English words may lose details."
       inputs:
         images: "Images to edit or combine; ByteDance advises stating what to take from or change in each, for example the character from one image and the outfit from another. Arrows, boxes or doodles drawn on an image can mark a region."
         style_images: "Style references; ByteDance's style-transfer pattern names which image supplies the style and applies it to the edited image."
@@ -1111,8 +1111,8 @@ models:
       resolution:
         description: "Output resolution"
         default: "1k"
-        values: ["1k", "1.5k", "2k"]
-        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K"}
+        values: ["1k", "1.5k", "2k", "3k"]
+        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K", "3k": "3K"}
         fill: "panel"
       transparency:
         description: "Transparent background"
@@ -1551,10 +1551,10 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Takes a reference image, natural result"
-    guide: "The panorama model that takes a picture of the place: it keeps its objects, colours and light and invents the rest around the camera, at 1K to 2K."
+    guide: "The panorama model that takes a picture of the place: it keeps its objects, colours and light and invents the rest around the camera, at 1K to 3K."
     usage:
       strengths: "ByteDance states more natural lighting, finer materials and more refined skin textures for true-to-life images, and that the model keeps subject features consistent with a reference image."
-      limits: "One panorama per run at 2:1; resolution presets 1K, 1.5K, 2K. Prompts beyond about 300 Chinese characters or 600 English words can lose details. With a reference image the edge behind the camera is repaired in a second pass."
+      limits: "One panorama per run at 2:1; resolution presets 1K, 1.5K, 2K, 3K. Prompts beyond about 300 Chinese characters or 600 English words can lose details. With a reference image the edge behind the camera is repaired in a second pass."
       inputs:
         images: "One ordinary picture of the place; its objects, colours, materials and light carry over, placed ahead of the camera."
       prompt: "Describe the place alone: what stands where around the camera, materials, light and time of day. The projection and the seam are taken care of. Chinese, English and 14 further languages."
@@ -1582,8 +1582,8 @@ models:
       resolution:
         description: "Output resolution"
         default: "2k"
-        values: ["1k", "1.5k", "2k"]
-        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K"}
+        values: ["1k", "1.5k", "2k", "3k"]
+        value_labels: {"1k": "1K", "1.5k": "1.5K", "2k": "2K", "3k": "3K"}
         fill: "panel"
       transparency:
         description: "Transparent background"
@@ -1737,8 +1737,8 @@ models:
       resolution:
         description: "Output resolution"
         default: "1k"
-        values: ["1k", "2k"]
-        value_labels: {"1k": "1K", "2k": "2K"}
+        values: ["1k", "2k", "4k"]
+        value_labels: {"1k": "1K", "2k": "2K", "4k": "4K"}
         fill: "tool"
       complexity:
         description: "How much the model plans the layout before drawing"

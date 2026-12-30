@@ -5,6 +5,7 @@
     "Align image": "对齐图片",
     "Angry": "生气",
     "Auto": "自动",
+    "Balanced": "均衡",
     "BGM": "背景音乐",
     "Back": "正后方",
     "Back left": "左后方",
@@ -25,6 +26,7 @@
     "Edit": "编辑",
     "Edit Sequential": "成组编辑",
     "Elevated": "高位",
+    "Expressive": "富有表现力",
     "Extend": "延长",
     "Eye level": "平视",
     "Face": "脸部",
@@ -95,6 +97,7 @@
     "Shake": "晃动镜头",
     "Soft": "柔光",
     "Song": "歌曲",
+    "Stable": "稳定",
     "Standard": "标准",
     "Static shot": "固定镜头",
     "Stem Separation": "分轨",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "修补 VR 图的接缝"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",
-    "happywan-reference-to-video.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",
-    "happywan-image-to-video.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",
-    "happywan-motion-control.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",
-    "happywan-talking-avatar.prime": "使用 HappyWan Prime 运行，能力相同、完成更快"
+    "happywan-text-to-video.prime": "使用 HappyWan Prime 运行，完成更快，可以生成 4K",
+    "happywan-reference-to-video.prime": "使用 HappyWan Prime 运行，完成更快，可以生成 4K",
+    "happywan-image-to-video.prime": "使用 HappyWan Prime 运行，完成更快，可以生成 4K",
+    "happywan-motion-control.prime": "使用 HappyWan Prime 运行，完成更快，可以生成 4K",
+    "happywan-talking-avatar.prime": "使用 HappyWan Prime 运行，完成更快，可以生成 4K"
   },
   "voices": {
     "Adam": "低沉浑厚的旁白",

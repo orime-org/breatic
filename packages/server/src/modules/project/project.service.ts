@@ -288,7 +288,7 @@ export async function get(projectId: string, userId: string): Promise<ProjectEnt
  *      `NotFoundError`, so existence is never leaked outside the studio.
  * @param projectId - Project UUID being opened
  * @param userId - Authenticated user UUID
- * @returns The project entity, its studio's slug, the caller's stored role, and whether they may rename, restore and leave it
+ * @returns The project entity, its studio's slug, the caller's stored role, and whether they may rename, restore and leave it and see its usage
  * @throws {ForbiddenError} when the caller is in the studio but not on the project
  * @throws {NotFoundError} when the caller is outside the studio, or the project
  *   is missing / soft-deleted
@@ -303,6 +303,7 @@ export async function loadForViewer(
   canManageMeta: boolean;
   canRestore: boolean;
   canLeave: boolean;
+  canViewUsage: boolean;
 }> {
   // The real role, not the write-capped one: an archived project still shows
   // its owner as owner; `project.archivedAt` tells the page it is read-only.
@@ -315,12 +316,12 @@ export async function loadForViewer(
       studioRepo.getById(project.studioId),
     ]);
     if (!studio) throw new NotFoundError(t("server.error.not_found"));
-    const { canManageMeta, canRestore, canLeave } = projectPermissions({
+    const { canManageMeta, canRestore, canLeave, canViewUsage } = projectPermissions({
       studioRole,
       projectRole: access.role,
       archived: access.archived,
     });
-    return { project, studioSlug: studio.slug, myRole: access.role, canManageMeta, canRestore, canLeave };
+    return { project, studioSlug: studio.slug, myRole: access.role, canManageMeta, canRestore, canLeave, canViewUsage };
   }
 
   const project = await projectRepo.getProjectById(projectId);
@@ -473,14 +474,43 @@ interface ManagementFacts {
  *   is not in its studio (existence is hidden from outsiders)
  */
 async function managementFacts(projectId: string, userId: string): Promise<ManagementFacts> {
+  const { studioRole, ...facts } = await rolesOn(projectId, userId);
+  if (studioRole === null) throw new NotFoundError(t("server.error.not_found"));
+  return { ...facts, studioRole };
+}
+
+/**
+ * Read a project and the caller's two roles on it, whether or not they have any.
+ * @param projectId - Project UUID
+ * @param userId - Authenticated user UUID
+ * @returns The project and the roles
+ * @throws {NotFoundError} when the project is missing / deleted
+ */
+async function rolesOn(projectId: string, userId: string): Promise<Omit<ManagementFacts, "studioRole"> & { studioRole: ManagementFacts["studioRole"] | null }> {
   const project = await projectRepo.getProjectById(projectId);
   if (!project) throw new NotFoundError(t("server.error.not_found"));
   const [studioRole, access] = await Promise.all([
     studioAuthService.loadStudioRole(userId, project.studioId),
     projectAuthService.loadProjectAccess(userId, projectId),
   ]);
-  if (studioRole === null) throw new NotFoundError(t("server.error.not_found"));
   return { project, studioRole, projectRole: access?.role ?? null };
+}
+
+/**
+ * Require the caller may see what a project used, archived or not. Its owner
+ * may even from outside the studio.
+ * @param projectId - Project UUID
+ * @param userId - Authenticated user UUID
+ * @returns The project
+ * @throws {NotFoundError} when the project is missing / deleted, or the caller
+ *   is neither in its studio nor on it
+ * @throws {ForbiddenError} when the caller is, but may not see its usage
+ */
+export async function assertMayViewUsage(projectId: string, userId: string): Promise<ProjectEntity> {
+  const { project, studioRole, projectRole } = await rolesOn(projectId, userId);
+  if (studioRole === null && projectRole === null) throw new NotFoundError(t("server.error.not_found"));
+  if (!mayManage({ studioRole, projectRole })) throw new ForbiddenError(t("server.error.forbidden"));
+  return project;
 }
 
 /**

@@ -86,7 +86,7 @@ test('a member whose own limit is 0 is refused Generate with the reset day in lo
     const caps = page.getByTestId('studio-spend-caps');
     const row = caps.locator('tr').filter({ hasText: bName });
     await expect(row).toHaveCount(1, { timeout: 20_000 });
-    await row.getByRole('button', { name: 'Set own limit…' }).click();
+    await row.getByRole('button', { name: 'Set limit…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('0 (no credits)').click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();

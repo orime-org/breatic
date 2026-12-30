@@ -171,7 +171,7 @@ function cutFieldsReplaced(node: SentNode, read: ReadCanvasNode, sung: boolean):
 /**
  * A read generation's params a proposal is checked with: the ones the user
  * sets, without the ones the canvas fills from wired nodes, which the read
- * holds as their addresses.
+ * holds as their addresses, and a draft its runs do not make off (inner#2496).
  * @param read - The node as read.
  * @returns The params.
  * @throws {never} Never.
@@ -181,7 +181,8 @@ function ownParamsRead(read: ReadCanvasNode): Record<string, unknown> {
   if (generation === undefined || read.type === "text") return {};
   const reachable = modelsForMode(read.type as Exclude<ProposalNode["type"], "text">, generation.mode);
   const declared = reachable.available ? (reachable.models.find((m) => m.name === generation.model)?.params ?? {}) : {};
-  return Object.fromEntries(Object.entries(generation.params).filter(([name]) => declared[name]?.filledBySource !== true));
+  const own = Object.fromEntries(Object.entries(generation.params).filter(([name]) => declared[name]?.filledBySource !== true));
+  return read.draftOff === true ? { ...own, draft: false } : own;
 }
 
 /**

@@ -5,6 +5,7 @@
     "Align image": "محاذاة مع الصورة",
     "Angry": "غضب",
     "Auto": "تلقائي",
+    "Balanced": "متوازن",
     "BGM": "موسيقى خلفية",
     "Back": "من الخلف",
     "Back left": "من الخلف يسارًا",
@@ -25,6 +26,7 @@
     "Edit": "تعديل",
     "Edit Sequential": "تعديل كسلسلة",
     "Elevated": "مرتفعة قليلًا",
+    "Expressive": "معبّر",
     "Extend": "تمديد",
     "Eye level": "مستوى العين",
     "Face": "الوجه",
@@ -95,6 +97,7 @@
     "Shake": "اهتزاز الكاميرا",
     "Soft": "ناعمة",
     "Song": "أغنية",
+    "Stable": "مستقر",
     "Standard": "قياسية",
     "Static shot": "لقطة ثابتة",
     "Stem Separation": "فصل المسارات",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "يصلح خط الالتقاء في صورة VR"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها",
-    "happywan-reference-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها",
-    "happywan-image-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها",
-    "happywan-motion-control.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها",
-    "happywan-talking-avatar.prime": "التنفيذ على HappyWan Prime، وهو أسرع مع القدرات نفسها"
+    "happywan-text-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع ويمكنه الإنشاء بدقة 4K",
+    "happywan-reference-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع ويمكنه الإنشاء بدقة 4K",
+    "happywan-image-to-video.prime": "التنفيذ على HappyWan Prime، وهو أسرع ويمكنه الإنشاء بدقة 4K",
+    "happywan-motion-control.prime": "التنفيذ على HappyWan Prime، وهو أسرع ويمكنه الإنشاء بدقة 4K",
+    "happywan-talking-avatar.prime": "التنفيذ على HappyWan Prime، وهو أسرع ويمكنه الإنشاء بدقة 4K"
   },
   "voices": {
     "Adam": "سرد بصوت عميق ورنان",

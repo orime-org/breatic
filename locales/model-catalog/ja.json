@@ -5,6 +5,7 @@
     "Align image": "画像に合わせる",
     "Angry": "怒り",
     "Auto": "自動",
+    "Balanced": "バランス",
     "BGM": "BGM",
     "Back": "後ろ",
     "Back left": "左後ろ",
@@ -25,6 +26,7 @@
     "Edit": "編集",
     "Edit Sequential": "セット編集",
     "Elevated": "やや高め",
+    "Expressive": "表現豊か",
     "Extend": "延長",
     "Eye level": "アイレベル",
     "Face": "顔",
@@ -95,6 +97,7 @@
     "Shake": "シェイク",
     "Soft": "ソフト",
     "Song": "曲",
+    "Stable": "安定",
     "Standard": "標準",
     "Static shot": "固定ショット",
     "Stem Separation": "ステム分離",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "VR 画像の継ぎ目を補修"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",
-    "happywan-reference-to-video.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",
-    "happywan-image-to-video.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",
-    "happywan-motion-control.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",
-    "happywan-talking-avatar.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します"
+    "happywan-text-to-video.prime": "HappyWan Prime で実行します。より速く完了し、4K でも生成できます",
+    "happywan-reference-to-video.prime": "HappyWan Prime で実行します。より速く完了し、4K でも生成できます",
+    "happywan-image-to-video.prime": "HappyWan Prime で実行します。より速く完了し、4K でも生成できます",
+    "happywan-motion-control.prime": "HappyWan Prime で実行します。より速く完了し、4K でも生成できます",
+    "happywan-talking-avatar.prime": "HappyWan Prime で実行します。より速く完了し、4K でも生成できます"
   },
   "voices": {
     "Adam": "深く響くナレーション",

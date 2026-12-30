@@ -27,16 +27,24 @@ describe("formatCredits", () => {
   });
 
   it("rounds a negative amount away from zero, like the charge it records", () => {
-    expect(formatCredits(-3.4512, "en-US")).toBe("-3.46");
-    expect(formatCredits(-0.004, "en-US")).toBe("-0.01");
+    expect(formatCredits(-3.4512, "en-US")).toBe("−3.46");
+    expect(formatCredits(-0.004, "en-US")).toBe("−0.01");
   });
 
   it("writes a fixed number of decimals when a column asks for it, so the points line up (inner#1666)", () => {
     expect(formatCredits(6.3, "en-US", 2)).toBe("6.30");
-    expect(formatCredits(-0.1, "en-US", 2)).toBe("-0.10");
+    expect(formatCredits(-0.1, "en-US", 2)).toBe("−0.10");
     expect(formatCredits(7, "en-US", 2)).toBe("7.00");
     expect(formatCredits(3.451, "en-US", 2)).toBe("3.46");
     expect(formatCredits(1234.5, "de-DE", 2)).toBe("1.234,50");
+  });
+
+  it.each(INTERFACE_LOCALE_CODES)("writes a debt with the minus sign in %s, keeping its direction marks (inner#1624)", (locale) => {
+    const sign = new Intl.NumberFormat(locale).formatToParts(-1).find((part) => part.type === "minusSign")!.value;
+    const shown = formatCredits(-70.05, locale, 2);
+    expect(shown.startsWith(sign.replace("-", "−"))).toBe(true);
+    expect(shown).toContain("−");
+    expect(shown).not.toContain("-");
   });
 
   it("groups digits the way the locale does", () => {
@@ -55,7 +63,7 @@ describe("exact credit display contract (inner#1411)", () => {
   it.each(INTERFACE_LOCALE_CODES)("formats an exact decimal in %s", (locale) => {
     // The digits are the same everywhere; the marks between them are the language's own.
     const marks = Object.fromEntries(new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).formatToParts(-12_345.67).map(({ type, value }) => [type, value]));
-    const written = (english: string): string => english.replace(/[-,.]/g, (mark) => marks[{ "-": "minusSign", ",": "group", ".": "decimal" }[mark]!]!);
+    const written = (english: string): string => english.replace(/[-,.]/g, (mark) => marks[{ "-": "minusSign", ",": "group", ".": "decimal" }[mark]!]!).replace("-", "−");
     expect(formatCredits("9007199254.700000", locale, 2)).toBe(written("9,007,199,254.70"));
     expect(formatCredits("-0.000001", locale, 2)).toBe(written("-0.01"));
     expect(formatCredits("0.000000", locale)).toBe("0");
@@ -77,7 +85,7 @@ describe("exact credit display contract (inner#1411)", () => {
   it("keeps fixed and optional fractional digits on exact decimal inputs", () => {
     expect(formatCredits("47.500000", "en")).toBe("47.5");
     expect(formatCredits("47.500000", "en", 2)).toBe("47.50");
-    expect(formatCredits("-0.100000", "en", 2)).toBe("-0.10");
+    expect(formatCredits("-0.100000", "en", 2)).toBe("−0.10");
     expect(formatCredits("-0.000000", "en", 2)).toBe("0.00");
     expect(formatCredits("1234.500000", "de-DE", 2)).toBe("1.234,50");
   });

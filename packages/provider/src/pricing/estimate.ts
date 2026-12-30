@@ -260,14 +260,19 @@ export const rejectSchema = z.strictObject({
     })
     .refine((l) => (l.max === undefined) !== (l.min === undefined), "a limit has exactly one of max and min")
     .optional(),
+  /**
+   * On a limit relaxed moderation alone sets, our param it is on, or `references` for all its references together, for
+   * the application to tell the user which setting to change or that relaxed moderation is what to turn off.
+   */
+  relaxed: z.string().min(1).optional(),
 });
 
 /** One input limit: the condition a run breaks it on, and the words for it. */
 export type Reject = z.infer<typeof rejectSchema>;
 
 /**
- * One input limit of the model's vendor, as configured: a condition over our param names (the prompt as `prompt`) and
- * the vendor's words, with the page that states it.
+ * One input limit of a model, as configured: a condition over our param names (the prompt as `prompt`), the words for it
+ * (its vendor's, or ours for a run with relaxed moderation on) and the page that states it.
  */
 export const vendorRejectSchema = rejectSchema.extend({ source: z.url() });
 
@@ -284,6 +289,8 @@ export type RejectedInput =
     evaluationError?: string;
     /** What the broken condition limits, when its reject says. */
     limit?: InputLimit;
+    /** The param relaxed moderation does not take as it is set, when its reject says. */
+    relaxed?: string;
     /** How long the prompt the limit read is, in its measure, for a limit counting the whole prompt (not its lines). */
     size?: number;
   };
@@ -526,16 +533,17 @@ export function inForce(reject: Reject, now = Date.now()): boolean {
  * read.
  * @param rejects - The conditions, in order.
  * @param read - The run in the names they read.
- * @returns Each one's reason, or its reason and the evaluator's message when it cannot be evaluated.
+ * @returns What each one tells, or its reason and the evaluator's message when it cannot be evaluated.
  */
 async function allHeld(rejects: readonly Reject[], read: ReturnType<typeof runIn>): Promise<RejectedInput[]> {
   const now = Date.now();
   const held: RejectedInput[] = [];
   for (const reject of rejects) {
     if (!inForce(reject, now)) continue;
-    const { when, reason, limit } = reject;
+    const { when, from: _from, ...told } = reject;
+    const { reason } = told;
     try {
-      if (await holds(when, read.fields, read.durations)) held.push(limit === undefined ? { reason } : { reason, limit });
+      if (await holds(when, read.fields, read.durations)) held.push(told);
     } catch (error) {
       held.push({ reason, evaluationError: evaluationMessage(error) });
     }

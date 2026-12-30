@@ -41,6 +41,7 @@ import {
   encodeTaskFailure,
   extractPromptText,
   outputCountsFor,
+  refusalFacts,
   t,
   type ConsentSnapshot,
   type TaskCreateInput,
@@ -201,10 +202,9 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   if (entry !== undefined) {
     const refused = await inputRefusalFor(entry.name, estimateInput, route, onAccount);
     if (refused !== null) {
-      const limit = "limit" in refused ? refused.limit : undefined;
       return {
         reason: "input_refused",
-        detail: { model: entry.display_name, ...(limit === undefined ? {} : { limit }) },
+        detail: { model: entry.display_name, ...refusalFacts(refused) },
         error: inputRefusalError(refused, entry.display_name),
         log: { reason: "input_refused", refusal: refused },
       };

@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { projectImagesQueryKey } from '@web/data/api/scene';
 import { SceneImagePickerDialog } from '@web/spaces/three-d/SceneImagePickerDialog';
 import { PROJECT, projectImage } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
 
@@ -20,9 +21,9 @@ const ASSETS = `/projects/${PROJECT}/assets`;
 
 /**
  * Render the picker open.
- * @returns Its handlers.
+ * @returns Its handlers and its query cache.
  */
-function renderPicker(): { onPick: ReturnType<typeof vi.fn>; onPickFile: ReturnType<typeof vi.fn>; onOpenChange: ReturnType<typeof vi.fn> } {
+function renderPicker(): { onPick: ReturnType<typeof vi.fn>; onPickFile: ReturnType<typeof vi.fn>; onOpenChange: ReturnType<typeof vi.fn>; client: QueryClient } {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onPick = vi.fn();
   const onPickFile = vi.fn();
@@ -30,7 +31,7 @@ function renderPicker(): { onPick: ReturnType<typeof vi.fn>; onPickFile: ReturnT
   render(<QueryClientProvider client={client}><TooltipProvider>
     <SceneImagePickerDialog projectId={PROJECT} open onOpenChange={onOpenChange} onPick={onPick} onPickFile={onPickFile} />
   </TooltipProvider></QueryClientProvider>);
-  return { onPick, onPickFile, onOpenChange };
+  return { onPick, onPickFile, onOpenChange, client };
 }
 
 /**
@@ -63,6 +64,21 @@ describe('SceneImagePickerDialog (inner#1691 design 7.2)', () => {
     await waitFor(() => expect(listed()).toEqual(['a1', 'a2', 'a3']));
     expect(api.get).toHaveBeenLastCalledWith(ASSETS, expect.objectContaining({ params: { kind: 'image', cursor: 'cursor-2' } }));
     expect(screen.queryByTestId('scene-image-picker-more')).toBeNull();
+  });
+
+  // inner#1045: More used to cancel the re-read an upload had started, and the uploaded picture stayed away.
+  it('waits on More while the list is read again, so a new image is not lost', async () => {
+    api.get.mockResolvedValueOnce({ items: [projectImage('a1')], nextCursor: 'cursor-2' });
+    const user = userEvent.setup();
+    const { client } = renderPicker();
+    await waitFor(() => expect(listed()).toEqual(['a1']));
+    const again = Promise.withResolvers<unknown>();
+    api.get.mockReturnValueOnce(again.promise).mockResolvedValue({ items: [projectImage('a2')], nextCursor: null });
+    act(() => { void client.invalidateQueries({ queryKey: projectImagesQueryKey(PROJECT) }); });
+    await waitFor(() => expect(screen.getByTestId('scene-image-picker-more')).toHaveAttribute('aria-busy', 'true'));
+    await user.click(screen.getByTestId('scene-image-picker-more'));
+    again.resolve({ items: [projectImage('new'), projectImage('a1')], nextCursor: 'cursor-2' });
+    await waitFor(() => expect(listed()).toEqual(['new', 'a1']));
   });
 
   it('hands the chosen image over by its asset, address and name, and closes', async () => {

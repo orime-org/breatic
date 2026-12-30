@@ -1112,7 +1112,7 @@ export async function getSpendableCredits(studioId: string): Promise<CreditDecim
 
 
 
-/** Everything one studio's credits page reads, as of one instant. */
+/** One studio's balance, its lots and the newest lines of its ledger, as of one instant. */
 export interface StudioCreditsSnapshot {
   spendable: CreditDecimal;
   debt: CreditDecimal;
@@ -1125,15 +1125,13 @@ export interface StudioCreditsSnapshot {
 }
 
 /**
- * Read a studio's credits page from a single snapshot.
+ * Read a studio's balance, lots and newest ledger lines from a single snapshot.
  *
- * The page is an arithmetic claim — the lots plus what is owed add up to the
- * figure at the top — and four statements outside a transaction each see
- * their own instant. One generation committing between them leaves a screen
- * whose rows never summed to its total at any point in time.
- *
- * This is what the tab opens with. Scrolling asks for ledger lines on their
- * own, which is one statement and needs no snapshot.
+ * They are an arithmetic claim — the lots, less what is owed and what running
+ * work holds, come to the figure at the top — and separate statements outside
+ * a transaction each see their own instant. One generation committing between
+ * them leaves a screen whose rows never summed to its total at any point in
+ * time.
  * @param studioId - The studio being read.
  * @param limit - How many ledger lines to take.
  * @returns The four figures, all as of the same instant.
@@ -1149,7 +1147,7 @@ export async function readStudioCredits(
         creditLotRepo.readDebt(studioId, tx),
         creditHoldRepo.sumHeldForStudio(studioId, tx),
         creditLotRepo.listLotsByStudio(studioId, tx),
-        creditLotRepo.listLedgerByStudio(studioId, limit, null, tx),
+        creditLotRepo.listLedgerByStudio(studioId, limit, null, { tx }),
       ]);
       return {
         ...serializeCreditPosition(positionFrom(lots, debt, held)),
@@ -1165,8 +1163,8 @@ export async function readStudioCredits(
 /**
  * What a studio owes.
  *
- * The credits page shows it as its own line, and the precheck names the
- * amount when it turns a generation away.
+ * The precheck names the amount when it turns a generation away; the credits
+ * page names the same figure, read by {@link readStudioCredits}.
  * @param studioId - The studio to read.
  * @returns The debt in credits; zero when it owes nothing.
  */

@@ -11,7 +11,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -51,7 +52,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -92,7 +94,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -133,7 +136,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -174,7 +178,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -215,7 +220,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -256,7 +262,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -297,7 +304,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -337,7 +345,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -377,7 +386,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -417,7 +427,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "480p"
+        "resolution": "480p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -457,7 +468,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "1080p"
+        "resolution": "1080p",
+        "dynamic_range": "sdr"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -487,6 +499,93 @@
           ]
         },
         "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "duration": 5,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "prime": true,
+        "resolution": "4k",
+        "dynamic_range": "sdr"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "4K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan-prime"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "duration": 5,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "prime": true,
+        "resolution": "4k",
+        "dynamic_range": "hdr"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "4K",
+        "provider": {
+          "options": {
+            "alibaba": {
+              "dynamic_range": "hdr"
+            }
+          },
+          "only": [
+            "alibaba"
+          ]
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "alibaba/happywan-prime"
       }
     }
   ],

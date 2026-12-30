@@ -215,7 +215,7 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
           <td className='py-2.25 text-muted-foreground'>
             <bdi>{row.projectName ?? '—'}</bdi>
           </td>
-          <td className='py-2.25 text-muted-foreground'>{row.model ?? '—'}</td>
+          <td className='py-2.25 text-muted-foreground'>{row.modelName ?? '—'}</td>
         </>
       )}
       {/* On most lines the figure is what left this account's purchases. On

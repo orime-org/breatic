@@ -13,7 +13,7 @@
 
 import { getStorageAdapter, getUnderstandConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
-  assetRepo, assetService, createUsageRecorder, draftRefOf, keysById, provider, RESULT_STEP, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
+  assetRepo, assetService, CHARGE_DESCRIPTIONS, createUsageRecorder, draftRefOf, keysById, provider, RESULT_STEP, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
 } from "@breatic/domain";
 import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
@@ -281,7 +281,7 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
       keyId,
       onMissingCost: (row) => logger.error({ row, taskId: task.taskId }, "agent_usage_cost_missing"),
     });
-    const watch = watchModelCalls(usage, { model: REWRITE_MODEL, description: "Task: prompt rewrite", keyId }, billed.pending, provider().llm);
+    const watch = watchModelCalls(usage, { model: REWRITE_MODEL, description: CHARGE_DESCRIPTIONS.promptRewrite, keyId }, billed.pending, provider().llm);
     if (billed.ended !== undefined) watch.callEnded(billed.ended);
     await watch.handOff();
     await usage.settle();

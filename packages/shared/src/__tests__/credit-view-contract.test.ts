@@ -35,15 +35,15 @@ const lot = {
   designatedStudioId: STUDIO, designatedStudioName: "Credit demo", designated: true,
   paidCents: null, currency: null, lifecycle: "active", refundAttempts: 0, everSpent: true, everRestored: false, createdAt: AT,
 };
-const studioLot = { id: ID, purchasedCredits: "100.000000", remainingCredits: "80.000000", createdAt: AT, buyerName: "Credit owner" };
+const studioLot = { id: ID, purchasedCredits: "100.000000", remainingCredits: "80.000000", createdAt: AT, buyerName: "Credit owner", buyerAvatarUrl: null };
 const ledger = {
   id: ID, kind: "debt_repayment", actorUserId: null, actorName: null,
   studioId: STUDIO, studioName: "Credit demo", projectId: null, projectName: null,
-  model: null, provider: null, amount: "-20.000000", createdAt: AT,
+  model: null, modelName: null, provider: null, amount: "-20.000000", createdAt: AT,
 };
 const studioLedger = {
-  id: ID, kind: "generation", actorUserId: null, actorName: null,
-  projectId: null, projectName: null, model: null, provider: null,
+  id: ID, kind: "generation", actorUserId: null, actorName: null, actorAvatarUrl: null, activity: "image_generation",
+  projectId: null, projectName: null, model: "gpt-image-2.6", modelName: "GPT Image 2.6", provider: null,
   charged: "20.000000", consumed: "25.000000", owed: "5.000000", createdAt: AT,
 };
 const summary = {

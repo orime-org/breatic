@@ -38,7 +38,7 @@ import {
   provider,
   resolveKeys,
 } from "@breatic/domain";
-import { gradeFailure, ModelStopped, watchModelCalls, type UsageRecorder } from "@breatic/domain";
+import { CHARGE_DESCRIPTIONS, gradeFailure, ModelStopped, watchModelCalls, type UsageRecorder } from "@breatic/domain";
 import { noteFailedCall } from "@breatic/provider";
 import { getAgentConfig, logger, MEMORY_CONTENT_MAX_CHARS, MEMORY_TITLE_MAX_CHARS } from "@breatic/core";
 import { memoryService } from "@server/modules";
@@ -265,7 +265,7 @@ async function bill(input: ConsolidationBill): Promise<void> {
     }
     // A call whose cost is not in hand is looked up and charged later, under
     // a key of its own.
-    await handOffLookups(usage.awaitingLookup(), usage.operation, { description: "Memory consolidation", charge: true, keyId }).catch((err: unknown) =>
+    await handOffLookups(usage.awaitingLookup(), usage.operation, { description: CHARGE_DESCRIPTIONS.memory, charge: true, keyId }).catch((err: unknown) =>
       logger.error({ err, userId, conversationId, watermarkBefore }, "usage_lookup_enqueue_failed"),
     );
     if (amount === 0) return;
@@ -276,7 +276,7 @@ async function bill(input: ConsolidationBill): Promise<void> {
         projectId,
         actorUserId: userId,
         amount,
-        description: "Memory consolidation",
+        description: CHARGE_DESCRIPTIONS.memory,
         model,
         provider: upstream,
       },
@@ -395,7 +395,7 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
       onMissingCost: (row) => logger.error({ row, ...where }, "agent_usage_cost_missing"),
       ...(keyId === null ? {} : { keyId }),
     });
-    const watch = watchModelCalls(usage, { model: config.consolidation_model, description: "Memory consolidation", keyId }, prepared.pendingCosts, provider().llm);
+    const watch = watchModelCalls(usage, { model: config.consolidation_model, description: CHARGE_DESCRIPTIONS.memory, keyId }, prepared.pendingCosts, provider().llm);
     await watch.handOff().catch((err: unknown) => logger.error({ err, ...where }, "usage_lookup_enqueue_failed"));
     await bill({ userId, conversationId, projectId, watermarkBefore, usage, model: config.consolidation_model, upstream: watch.served() ?? "", keyId });
   }

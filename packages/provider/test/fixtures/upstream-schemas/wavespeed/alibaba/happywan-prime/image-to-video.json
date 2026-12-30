@@ -22,6 +22,16 @@
         "default": 5
       }
     ],
+    "dynamic_range": [
+      {
+        "type": "string",
+        "enum": [
+          "sdr",
+          "hdr"
+        ],
+        "default": "sdr"
+      }
+    ],
     "generate_audio": [
       {
         "type": "boolean",

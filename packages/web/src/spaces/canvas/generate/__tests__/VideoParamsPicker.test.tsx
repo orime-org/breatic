@@ -164,7 +164,7 @@ describe('VideoParamsPicker', () => {
     const own = model({ ...FULL.params, dynamic_range: { description: '', label: 'Dynamic range', values: ['sdr', 'hdr'], default: 'sdr', fill: 'panel', value_labels: { sdr: 'SDR', hdr: 'HDR' } } });
     render(<VideoParamsPicker mode='t2v' model={own} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6, dynamic_range: 'hdr' }} onChange={() => {}} />);
     fireEvent.pointerMove(screen.getByTestId('generate-video-params-trigger'), { pointerType: 'mouse' });
-    expect((await screen.findByRole('tooltip')).textContent).toBe('16:9 · 720p · 6s · HDR');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('16:9 · 720p · HDR · 6s');
   });
 
   it('keeps each part together in Arabic, on the pill and on hover (inner#2466)', async () => {
@@ -443,5 +443,54 @@ describe('VideoParamsPicker with a Seedance 2.5 draft on (inner#2410)', () => {
     expect(text).toBe('Draft · 16:9 · 480p · 5s · Generate audio');
     fireEvent.pointerMove(pill, { pointerType: 'mouse' });
     expect((await screen.findByRole('tooltip')).textContent).toBe('Draft · 16:9 · 480p · 5s · Generate audio');
+  });
+});
+
+// inner#2496: HDR decides the resolution, so its row stands right under it, on the pill as in the popover.
+describe('a model with a dynamic range', () => {
+  const HDR_MODEL = model({
+    aspect_ratio: RATIO,
+    resolution: { description: '', values: ['720p', '4k'], default: '720p', value_labels: { '4k': '4K' }, fill: 'panel' },
+    duration: DURATION_LIST,
+    generate_audio: AUDIO,
+    prime: { description: '', label: 'Prime', values: [true, false], default: false, fill: 'panel' },
+    dynamic_range: { description: '', label: 'Dynamic range', values: ['sdr', 'hdr'], default: 'sdr', fill: 'panel', value_labels: { sdr: 'SDR', hdr: 'HDR' } },
+  });
+  const HDR_PARAMS = { aspect_ratio: '16:9', resolution: '4k', duration: 6, generate_audio: true, prime: true, dynamic_range: 'hdr' };
+  const HELD = { resolution: 'HDR is made at 4K', prime: '4K needs Prime' };
+
+  it('draws it once, right under the resolution, and the model\'s other controls last', () => {
+    render(<VideoParamsPicker mode='t2v' model={HDR_MODEL} params={HDR_PARAMS} locked={HELD} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    const order = [
+      screen.getByTestId('generate-video-resolution-option-4k'),
+      screen.getByTestId('generate-param-dynamic_range-option-hdr'),
+      screen.getByTestId('generate-video-duration-option-4'),
+      screen.getByTestId('generate-video-audio-toggle'),
+      screen.getByTestId('generate-param-prime-toggle'),
+    ];
+    for (const [at, after] of order.slice(1).entries()) {
+      expect(order[at].compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING, after.dataset.testid).toBeTruthy();
+    }
+  });
+
+  it('reads the pill in the same order', () => {
+    render(<VideoParamsPicker mode='t2v' model={HDR_MODEL} params={HDR_PARAMS} locked={HELD} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('16:9 · 4K · HDR · 6s · Generate audio · Prime');
+  });
+
+  it('says beside each held setting which rule holds it, the switch as the options do', () => {
+    render(<VideoParamsPicker mode='t2v' model={HDR_MODEL} params={HDR_PARAMS} locked={HELD} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-resolution-option-note')).toHaveTextContent(HELD.resolution);
+    expect(screen.getByTestId('generate-param-prime-toggle-note')).toHaveTextContent(HELD.prime);
+  });
+
+  it('sends a pick of the range under its own name', () => {
+    const onChange = vi.fn();
+    render(<VideoParamsPicker mode='t2v' model={HDR_MODEL} params={HDR_PARAMS} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    fireEvent.click(screen.getByTestId('generate-param-dynamic_range-option-sdr'));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ dynamic_range: 'sdr' });
   });
 });

@@ -5,6 +5,7 @@
     "Align image": "이미지에 맞춤",
     "Angry": "화남",
     "Auto": "자동",
+    "Balanced": "균형",
     "BGM": "배경 음악",
     "Back": "뒤",
     "Back left": "왼쪽 뒤",
@@ -25,6 +26,7 @@
     "Edit": "편집",
     "Edit Sequential": "세트 편집",
     "Elevated": "약간 위",
+    "Expressive": "표현력 있게",
     "Extend": "연장",
     "Eye level": "눈높이",
     "Face": "얼굴",
@@ -95,6 +97,7 @@
     "Shake": "카메라 흔들림",
     "Soft": "부드럽게",
     "Song": "곡",
+    "Stable": "안정적",
     "Standard": "표준",
     "Static shot": "고정 샷",
     "Stem Separation": "스템 분리",
@@ -256,11 +259,11 @@
     "gpt-image-2.6-sunburst-seam-repair": "VR 이미지의 이음새 보정"
   },
   "switchHints": {
-    "happywan-text-to-video.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",
-    "happywan-reference-to-video.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",
-    "happywan-image-to-video.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",
-    "happywan-motion-control.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",
-    "happywan-talking-avatar.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다"
+    "happywan-text-to-video.prime": "HappyWan Prime으로 실행합니다. 더 빨리 완료되고 4K도 생성할 수 있습니다",
+    "happywan-reference-to-video.prime": "HappyWan Prime으로 실행합니다. 더 빨리 완료되고 4K도 생성할 수 있습니다",
+    "happywan-image-to-video.prime": "HappyWan Prime으로 실행합니다. 더 빨리 완료되고 4K도 생성할 수 있습니다",
+    "happywan-motion-control.prime": "HappyWan Prime으로 실행합니다. 더 빨리 완료되고 4K도 생성할 수 있습니다",
+    "happywan-talking-avatar.prime": "HappyWan Prime으로 실행합니다. 더 빨리 완료되고 4K도 생성할 수 있습니다"
   },
   "voices": {
     "Adam": "깊고 울림 있는 내레이션",

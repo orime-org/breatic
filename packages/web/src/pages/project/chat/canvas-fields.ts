@@ -319,6 +319,7 @@ export function fitPartsOf(entry: Entry, descriptors: Readonly<Record<string, Pa
       mode: current.mode,
       model: current.model,
       params: isRecord(current.params) ? keepParams(current.params, descriptors, texts) : current.params,
+      ...(current.forced === undefined ? {} : { forced: current.forced }),
     };
   }
   return { slim, texts, named };

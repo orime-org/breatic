@@ -104,6 +104,8 @@ const declarationSchema = z.object({
   max_bytes: z.number().int().positive().optional(),
   // The largest result the model makes, in pixels, for a param that multiplies the source's size (inner#2441).
   max_result_pixels: z.number().int().positive().optional(),
+  // The largest frame the model takes, as its width and height in pixels (inner#2496).
+  max_frame: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
   // The file containers the model takes, by extension; a source in any other is refused before the run (inner#2441).
   containers: z.array(z.string().min(1)).min(1).optional(),
   // The fewest entries a run takes; the panel keeps adding rows up to it.
@@ -151,6 +153,7 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "max_total_duration",
   "max_bytes",
   "max_result_pixels",
+  "max_frame",
   "containers",
   "min_items",
   "replaces",

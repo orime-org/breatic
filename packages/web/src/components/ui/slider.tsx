@@ -40,7 +40,9 @@ export function Slider({
   const vertical = orientation === 'vertical';
   const start = useReadingSide('left') ?? 'left';
   const min = props.min ?? 0;
-  const span = (props.max ?? 100) - min;
+  // A range of one value has nowhere to slide: dimmed, and drawn over a range Radix can place the thumb on (0 / 0 is NaN).
+  const only = (props.max ?? 100) <= min;
+  const span = only ? 1 : (props.max ?? 100) - min;
   const at = (value: number): number => ((value - min) / span) * 100;
   const shown = (props.value ?? props.defaultValue)?.[0];
   const from = origin === undefined || shown === undefined ? 0 : Math.min(at(origin), at(shown));
@@ -59,6 +61,7 @@ export function Slider({
         className,
       )}
       {...props}
+      {...(only && { disabled: true, max: min + span })}
     >
       <SliderPrimitive.Track
         className={cn(

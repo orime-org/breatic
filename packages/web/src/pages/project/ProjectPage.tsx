@@ -1065,6 +1065,7 @@ function ProjectWorkspace({
               archived={archived}
               canRename={project.canManageMeta}
               canLeave={project.canLeave}
+              canViewUsage={project.canViewUsage}
               credits={credits}
               onRename={(next) => renameMutation.mutate(next)}
               members={members}

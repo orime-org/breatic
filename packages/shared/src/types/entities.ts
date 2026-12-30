@@ -821,6 +821,8 @@ export interface ProjectDetail {
   canRestore: boolean;
   /** Whether the user may leave it — live, and they are an editor, a commenter or a viewer. */
   canLeave: boolean;
+  /** Whether the user may see what it used — they are the studio's admin or its owner, archived or not. */
+  canViewUsage: boolean;
   /** A copy whose documents are not copied yet (inner#1706); the page shows that and opens nothing. */
   copying: boolean;
 }
@@ -866,6 +868,8 @@ export interface ProjectSummary {
   canRestore: boolean;
   /** The card menu: leave the project. */
   canLeave: boolean;
+  /** The card menu, archived cards too: what the project used. */
+  canViewUsage: boolean;
 }
 
 /** How the live projects list can be sorted, the first being the default. */

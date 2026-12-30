@@ -36,7 +36,7 @@ import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic
 import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
 import { failureOutcome, gradeFailure, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
-import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
+import { creditHoldService, creditLotService, taskChargeDescription, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, provider, sceneTaskService } from "@breatic/domain";
 import {
   assetRepo,
@@ -2010,7 +2010,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     actorUserId: userId,
     projectId: projectId ?? null,
     amount: creditsUsed,
-    description: `Task: ${taskType}`,
+    description: taskChargeDescription(taskType),
     model: usedModel,
     provider: servedBy,
     releaseHold: taskId,
@@ -2413,7 +2413,7 @@ export async function billWaitingTask(
     actorUserId: userId,
     projectId: projectId ?? null,
     amount: credits,
-    description: `Task: ${taskType}`,
+    description: taskChargeDescription(taskType),
     model,
     provider: wait.servedBy,
     releaseHold: taskId,
@@ -3421,7 +3421,7 @@ export async function runUnderstand(
   const recordUnpriced = async (): Promise<void> => {
     const lookups = usage.awaitingLookup();
     if (lookups.length === 0) return;
-    await handOffLookups(lookups, usage.operation, { description: "Task: understand", charge: false, keyId: execution?.keyId ?? null })
+    await handOffLookups(lookups, usage.operation, { description: taskChargeDescription("understand"), charge: false, keyId: execution?.keyId ?? null })
       .catch((err: unknown) => logger.error({ err, operationKey: usage.operation.operationKey }, "usage_lookup_enqueue_failed"));
   };
   /**

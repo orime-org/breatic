@@ -405,6 +405,18 @@ export async function findLiveTasksByIds(ids: readonly string[]): Promise<TaskEn
 }
 
 /**
+ * Which of these ids are a mini-tool's tasks, and of what type.
+ * @param ids - Task ids.
+ * @returns The type of each one that is a mini-tool's.
+ * @throws {Error} When the database read fails.
+ */
+export async function listMiniToolTaskTypes(ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.select({ id: tasks.id, taskType: tasks.taskType }).from(tasks).where(and(inArray(tasks.id, [...ids]), eq(tasks.source, "mini_tool")));
+  return new Map(rows.map((row) => [row.id, row.taskType]));
+}
+
+/**
  * Convert a Drizzle row to a TaskEntity.
  * @param row - The raw Drizzle row selected from the `tasks` table.
  * @returns The mapped `TaskEntity`.

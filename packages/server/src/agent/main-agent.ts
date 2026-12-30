@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { parseCreditDecimal, ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
 
 import { createUIMessageStream, stepCountIs, wrapLanguageModel } from "ai";
-import { gradeFailure, ModelStopped, provider, streamTextRetry } from "@breatic/domain";
+import { CHARGE_DESCRIPTIONS, gradeFailure, ModelStopped, provider, streamTextRetry } from "@breatic/domain";
 import { ON_OUR_KEYS, turnKeysOf, type TurnKeys } from "@server/agent/turn-keys.js";
 import type { ModelMessage, Tool, ToolSet, UIMessage, UIMessageChunk, UIMessageStreamWriter } from "ai";
 import type { PreparedCall } from "@breatic/provider";
@@ -965,7 +965,7 @@ export class MainAgent {
       const wants = { thinking: true, cache: agentCfg.prompt_cache_ttl, session: conversationId };
       const route = resumeOn === undefined ? undefined : { mode: "upstream" as const, upstream: resumeOn };
       const prepared = provider().llm.prepare(agentConfig.modelId, wants, route, keys);
-      const watch = watchModelCalls(usage, { model: agentConfig.modelId, description: "Agent chat", keyId }, prepared.pendingCosts, provider().llm);
+      const watch = watchModelCalls(usage, { model: agentConfig.modelId, description: CHARGE_DESCRIPTIONS.agentChat, keyId }, prepared.pendingCosts, provider().llm);
       calls = watch;
 
       let messages = sent.messages;
@@ -1642,7 +1642,7 @@ export class MainAgent {
                   projectId,
                   actorUserId: userId,
                   amount: creditsUsed,
-                  description: "Agent chat",
+                  description: CHARGE_DESCRIPTIONS.agentChat,
                   model: modelId,
                   provider: calls?.served(),
                 },

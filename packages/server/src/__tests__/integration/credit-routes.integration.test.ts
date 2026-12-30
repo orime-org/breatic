@@ -569,6 +569,7 @@ describe("GET /studio/:slug/credits — what a lot carries (inner#1052)", () => 
     const body = (await res.json()) as { data: { lots: Record<string, unknown>[] } };
     expect(body.data.lots).toHaveLength(1);
     expect(Object.keys(body.data.lots[0]!).sort()).toEqual([
+      "buyerAvatarUrl",
       "buyerName",
       "createdAt",
       "id",
@@ -583,6 +584,7 @@ describe("GET /studio/:slug/credits — what a lot carries (inner#1052)", () => 
       remainingCredits: "120.000000",
       createdAt: stored!.created_at.toISOString(),
       buyerName: fx.personalStudioName,
+      buyerAvatarUrl: null,
     });
   });
 });
@@ -718,10 +720,11 @@ describe("坏输入不该 500", () => {
   });
 
   it("结构合法但用不了的游标当第一页，不是 500", async () => {
-    // 游标从网络上来，什么形状都可能。下面五种各卡在解码器的一道校验上：
+    // 游标从网络上来，什么形状都可能。下面五种各对着解码器的一道校验：
     // 时间戳不是字符串、形状对但月份越界、二月三十号（Date.parse 会把它
     // 滚到三月，所以只靠它挡不住）、时区偏移越界、id 不是 uuid。
-    // 每一种到了数据库都是一次失败的查询。
+    // 前四种到了数据库都是一次失败的查询；第五种只有充值记录用不了，
+    // 流水按消费的引用号排，把它当普通游标收下。
     const fx = await seedFixture();
     await seedLot(fx, 100);
     const uuid = crypto.randomUUID();

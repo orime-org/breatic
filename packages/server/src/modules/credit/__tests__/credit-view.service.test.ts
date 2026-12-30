@@ -4,25 +4,46 @@
 /**
  * What the studio credits endpoint reads, per request.
  *
- * The tab opens with four figures that have to agree with each other, and
- * scrolls with one. Which reads happen is the difference between a page that
- * loads once and a page that re-reads an unbounded list on every scroll.
+ * The tab reads its balance and packs here, which have to agree with each
+ * other, and its ledger from an endpoint of its own. A cursor comes only from
+ * a page opened before that endpoint existed, and must not re-read the
+ * unbounded list of packs.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const readStudioCredits = vi.fn();
 const listLedgerByStudio = vi.fn();
+const sumConsumed = vi.fn();
+
+/** The isolation of the transaction open right now, and the one each read ran in. */
+let open: string | undefined;
+const readIn: Record<string, string | undefined> = {};
 
 vi.mock("@breatic/core", async (importOriginal) => {
   const { coreMock } = await import("../../../__tests__/helpers/mock-core.js");
-  return coreMock(importOriginal);
+  return {
+    ...(await coreMock(importOriginal)),
+    db: {
+      transaction: async (body: () => Promise<unknown>, config?: { isolationLevel?: string }) => {
+        open = config?.isolationLevel ?? "default";
+        try {
+          return await body();
+        } finally {
+          open = undefined;
+        }
+      },
+    },
+  };
 });
 
 vi.mock("@breatic/domain", () => ({
+  activityOf: () => null,
+  modelDisplayName: () => null,
+  taskRepo: { listMiniToolTaskTypes: vi.fn(async () => new Map()) },
   assetService: { resolveOwnerStudioId: vi.fn() },
   creditSourceRepo: { readReceiptDetails: vi.fn(async () => new Map()) },
-  creditLotRepo: { listLedgerByStudio },
+  creditLotRepo: { listLedgerByStudio, sumConsumed },
   creditLotService: { readStudioCredits },
 }));
 
@@ -71,11 +92,13 @@ function ledgerRow(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  readStudioCredits.mockResolvedValue({
-    spendable: "100.000000",
-    debt: "0.000000",
-    lots: [],
-    ledger: [],
+  readStudioCredits.mockImplementation(async () => {
+    readIn["balance"] = open;
+    return { spendable: "100.000000", debt: "0.000000", lots: [], ledger: [] };
+  });
+  sumConsumed.mockImplementation(async () => {
+    readIn["last30Days"] = open;
+    return [];
   });
   listLedgerByStudio.mockResolvedValue([]);
 });
@@ -89,7 +112,12 @@ describe("GET a studio's credits", () => {
     expect(listLedgerByStudio).not.toHaveBeenCalled();
   });
 
-  it("reads only the ledger once the client is scrolling", async () => {
+  it("takes the last 30 days from the balance's own snapshot", async () => {
+    await getStudioCredits("s-1");
+    expect(readIn).toEqual({ balance: "repeatable read", last30Days: "repeatable read" });
+  });
+
+  it("reads only the ledger for a cursor", async () => {
     // A continuation asks for one more page of ledger lines. The other three
     // figures are already on the client's screen and the request throws them
     // away — one of them is the studio's whole list of lots, which has no
@@ -102,7 +130,7 @@ describe("GET a studio's credits", () => {
     expect(listLedgerByStudio).toHaveBeenCalledWith("s-1", 21, {
       createdAt: "2026-08-22 10:00:00.123456+00",
       id: "0b8f8a52-9f1c-4f6e-9a52-1c2d3e4f5a6b",
-    });
+    }, { filter: {} });
   });
 
   it("carries the ledger page and its next cursor back out", async () => {
@@ -168,10 +196,11 @@ describe("a lot on a studio's credits page (inner#1052)", () => {
       createdAt: new Date("2026-10-01T08:09:10.123Z"),
       updatedAt: new Date("2026-10-02T00:00:00.000Z"),
       buyerName,
+      buyerAvatarUrl: buyerName === null ? null : "https://cdn.test/alice.png",
     };
   }
 
-  const PAGE_FIELDS = ["buyerName", "createdAt", "id", "purchasedCredits", "remainingCredits", "sourceKind"];
+  const PAGE_FIELDS = ["buyerAvatarUrl", "buyerName", "createdAt", "id", "purchasedCredits", "remainingCredits", "sourceKind"];
 
   it("carries exactly what the page shows: who bought it, when, and what is left of it", async () => {
     readStudioCredits.mockResolvedValue({
@@ -187,6 +216,7 @@ describe("a lot on a studio's credits page (inner#1052)", () => {
       remainingCredits: "37.250000",
       createdAt: "2026-10-01T08:09:10.123Z",
       buyerName: "Alice",
+      buyerAvatarUrl: "https://cdn.test/alice.png",
     });
   });
 

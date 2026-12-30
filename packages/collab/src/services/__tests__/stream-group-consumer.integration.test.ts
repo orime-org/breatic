@@ -486,14 +486,16 @@ describe("startGroupConsumer", () => {
       claimIdleMs: 300,
       claimIntervalMs: 60_000,
     });
-    await new Promise((r) => setTimeout(r, 500));
-    const consumers = (await stream.xinfo("CONSUMERS", keys.streamKey, keys.group)) as unknown[][];
-    const pendingOf = (name: string): number => {
+    const pendingOf = async (name: string): Promise<number> => {
+      const consumers = (await stream.xinfo("CONSUMERS", keys.streamKey, keys.group)) as unknown[][];
       const row = consumers.find((c) => c[1] === name);
       return row ? Number(row[3]) : 0;
     };
-    expect(pendingOf("a")).toBe(10);
-    expect(pendingOf("dead")).toBe(30);
+    // The sweep starts when the machine lets it; once it has, it gets time to take more than it should.
+    await until(async () => (await pendingOf("a")) > 0);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await pendingOf("a")).toBe(10);
+    expect(await pendingOf("dead")).toBe(30);
   });
 
   it("hands over at once when a stop lands during a take-over sweep", async () => {

@@ -263,6 +263,11 @@ describe("a model run refused here (#1521)", () => {
     expect(readTaskFailure(JSON.stringify({ reason: "input_refused", limit: { ...limit, max: 0.5 } }))).toEqual({ reason: "input_refused" });
   });
 
+  it("keeps the setting relaxed moderation refused a run on (inner#2496)", () => {
+    expect(readTaskFailure(encodeTaskFailure("input_refused", { model: "Kling 4.0", relaxed: "resolution" }))).toEqual({ reason: "input_refused", model: "Kling 4.0", relaxed: "resolution" });
+    expect(readTaskFailure(JSON.stringify({ reason: "input_refused", relaxed: 3 }))).toEqual({ reason: "input_refused" });
+  });
+
   it("drops a stored limit or variable list that is not what it claims to be", () => {
     const stored = JSON.stringify({ reason: "input_refused", model: 3, limit: { field: "prompt" }, envVars: ["A", 2] });
     expect(readTaskFailure(stored)).toEqual({ reason: "input_refused" });

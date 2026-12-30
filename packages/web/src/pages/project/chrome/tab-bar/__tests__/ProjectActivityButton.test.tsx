@@ -9,14 +9,16 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  act,
   render as rtlRender,
   screen,
   waitFor,
+  within,
   fireEvent,
   type RenderOptions,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
 
 import { setLocale, t, type ProjectActivityEntry } from '@breatic/shared';
@@ -35,6 +37,7 @@ import {
   expectInertRow,
   expectStandaloneRow,
 } from '@web/test-utils/list-rows';
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import { expectEveryLocaleRenders } from '@web/test-utils/i18n-keys';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -64,7 +67,7 @@ const PID = '11111111-1111-4111-8111-111111111111';
  * @returns The RTL render result.
  */
 function render(ui: React.ReactElement, options?: RenderOptions): ReturnType<typeof rtlRender> {
-  const client = new QueryClient({
+  const client = new AppQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const Wrapper = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
@@ -439,6 +442,20 @@ describe('ProjectActivityButton (activity feed)', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(listMock).toHaveBeenCalledTimes(2);
   });
+});
+
+it('reads the feed once more when a row lands while the panel is still loading it', async () => {
+  let listener: (data: { payload: string }) => void = () => {};
+  const provider = { on: vi.fn((_event: string, next: typeof listener) => { listener = next; }), off: vi.fn() } as unknown as import('@hocuspocus/provider').HocuspocusProvider;
+  let answer: (value: { items: never[]; nextCursor: null }) => void = () => {};
+  listMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  render(<ProjectActivityButton projectId={PID} provider={provider} />);
+  await userEvent.click(screen.getByTestId('project-activity-trigger'));
+  listener({ payload: JSON.stringify({ t: 'activity:new', projectId: PID }) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(listMock).toHaveBeenCalledTimes(1);
+  answer({ items: [], nextCursor: null });
+  await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
 });
 
 describe('entryMessage for a member who left', () => {
@@ -874,5 +891,94 @@ describe('a role change names the role the way the member list does (inner#2384)
     } finally {
       setLocale('en');
     }
+  });
+});
+
+// The next page asked for here used to cancel the re-read a new row had started.
+it('lets a re-read end before the end of the list loads the next page, so a new row is not lost (inner#1045)', async () => {
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+    observe(): void { queueMicrotask(() => this.report([{ isIntersecting: true }])); }
+    disconnect(): void {}
+  });
+  const reads: { cursor: string | undefined; answer: (page: unknown) => void }[] = [];
+  listMock.mockImplementation((_project: string, cursor: string | undefined) => new Promise((resolve) => { reads.push({ cursor, answer: resolve }); }));
+  const client = new AppQueryClient({ defaultOptions: { queries: { retry: false } } });
+  rtlRender(<QueryClientProvider client={client}><TooltipProvider><ProjectActivityButton projectId={PID} /></TooltipProvider></QueryClientProvider>);
+  await userEvent.click(screen.getByTestId('project-activity-trigger'));
+  await waitFor(() => expect(reads).toHaveLength(1));
+  act(() => reads[0]!.answer({ items: [entry({ id: 'old' })], nextCursor: 'c' }));
+  await waitFor(() => expect(reads).toHaveLength(2));
+
+  act(() => { void client.invalidateQueries({ queryKey: ['project-activities', PID] }); });
+  await waitFor(() => expect(reads.length).toBeGreaterThan(2));
+  act(() => reads[2]!.answer({ items: [entry({ id: 'new' }), entry({ id: 'old' })], nextCursor: 'c' }));
+  await waitFor(() => expect(reads.at(-1)!.cursor).toBe('c'));
+  act(() => reads.at(-1)!.answer({ items: [entry({ id: 'older' })], nextCursor: null }));
+  await screen.findByTestId('project-activity-entry-older');
+  expect(screen.getByTestId('project-activity-entry-new')).toBeInTheDocument();
+});
+
+describe('the end of the activity list (inner#1045)', () => {
+  /** Whether the end of the list is in view as it starts being watched. */
+  let inView = true;
+  beforeEach(() => {
+    inView = true;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(): void { queueMicrotask(() => this.report([{ isIntersecting: inView }])); }
+      disconnect(): void {}
+    });
+  });
+
+  /**
+   * Show the button and open its panel.
+   * @returns The user.
+   */
+  async function openPanel(): Promise<ReturnType<typeof userEvent.setup>> {
+    const client = new AppQueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    rtlRender(<QueryClientProvider client={client}><TooltipProvider><ProjectActivityButton projectId={PID} /></TooltipProvider></QueryClientProvider>);
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    return user;
+  }
+
+  it('loads older rows in a panel opened again right after it was closed', async () => {
+    inView = false;
+    listMock.mockImplementation((_project: string, cursor: string | undefined) => Promise.resolve(cursor === undefined
+      ? { items: [entry({ id: 'first' })], nextCursor: 'c' }
+      : { items: [entry({ id: 'older' })], nextCursor: null }));
+    const user = await openPanel();
+    await screen.findByTestId('project-activity-entry-first');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('project-activity-sheet')).toBeNull());
+    inView = true;
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    expect(await screen.findByTestId('project-activity-entry-older')).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once for a page that does not arrive, says so, and asks again on the button', async () => {
+    // Fails after a while, as a request does: only then does the list see the read begin and end.
+    listMock.mockResolvedValueOnce({ items: [entry({ id: 'first' })], nextCursor: 'c' }).mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(new Error('down')), 5); }));
+    const user = await openPanel();
+    const failed = await screen.findByTestId('project-activity-page-error');
+    expect(failed).toHaveTextContent(t('common.nextPageError'));
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 100); }));
+    expect(listMock).toHaveBeenCalledTimes(2);
+    listMock.mockResolvedValue({ items: [entry({ id: 'older' })], nextCursor: null });
+    await user.click(within(failed).getByRole('button', { name: t('pageLoadError.retry') }));
+    expect(await screen.findByTestId('project-activity-entry-older')).toBeInTheDocument();
+    expect(screen.queryByTestId('project-activity-page-error')).toBeNull();
+  });
+
+  it('says a feed that could not be read could not be, not that nothing happened', async () => {
+    listMock.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ items: [entry({ id: 'first' })], nextCursor: null });
+    const user = await openPanel();
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent(t('activity.loadFailed'));
+    expect(screen.queryByText(t('activity.empty'))).toBeNull();
+    await user.click(within(failed).getByRole('button', { name: t('pageLoadError.retry') }));
+    expect(await screen.findByTestId('project-activity-entry-first')).toBeInTheDocument();
   });
 });

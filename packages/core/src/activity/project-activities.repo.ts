@@ -109,12 +109,13 @@ export function encodeActivityCursor(createdAt: string, id: string): string {
  *
  * Both halves are checked here because both reach the database: the
  * timestamp is cast to `timestamptz` and the id is compared against a uuid
- * column, and a value either one cannot read ends the request as a 500.
- * Every page these cursors walk gets the same check by decoding here.
+ * column on most lists, and a value either one cannot read ends the request
+ * as a 500. A list keyed by something else passes its own `idPattern`.
  * @param cursor - Opaque cursor string from the client.
+ * @param idPattern - What the second half may be; a list whose lines are not keyed by a uuid says so.
  * @returns The decoded (createdAt, id) pair, or `null` when malformed.
  */
-export function decodeActivityCursor(cursor: string): ActivityCursor | null {
+export function decodeActivityCursor(cursor: string, idPattern: RegExp = CANONICAL_UUID): ActivityCursor | null {
   try {
     const parsed: unknown = JSON.parse(
       Buffer.from(cursor, "base64url").toString("utf8"),
@@ -125,7 +126,7 @@ export function decodeActivityCursor(cursor: string): ActivityCursor | null {
     if (typeof c !== "string") return null;
     const shape = PG_TIMESTAMPTZ.exec(c);
     if (!shape || !isRealTimestamp(shape)) return null;
-    if (typeof i !== "string" || !CANONICAL_UUID.test(i)) return null;
+    if (typeof i !== "string" || !idPattern.test(i)) return null;
     return { createdAt: c, id: i };
   } catch {
     // Malformed base64 / JSON - treated as "no cursor" by callers.

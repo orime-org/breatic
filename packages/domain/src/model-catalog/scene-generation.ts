@@ -42,7 +42,7 @@ export type SceneGenerationProblem =
   | { kind: "prompt"; model: string; takesPrompt: boolean }
   | { kind: "image_count"; model: string; min: number; max: number; actual: number }
   | { kind: "not_a_setting"; model: string; param: string }
-  | { kind: "violation"; violation: ParamViolation };
+  | { kind: "violation"; violations: readonly [ParamViolation, ...ParamViolation[]] };
 
 /** A 3D generation that holds together. */
 export interface SceneGenerationPlan {
@@ -59,7 +59,7 @@ export interface SceneGenerationPlan {
 /**
  * Check a 3D generation and resolve its settings.
  * @param ask - What the submission or proposal asks for.
- * @returns The resolved run, or the first thing that does not hold.
+ * @returns The resolved run, or the first thing that does not hold; of the settings' rules, every one broken.
  */
 export function planSceneGeneration(ask: SceneGenerationAsk): SceneGenerationPlan | { ok: false; problem: SceneGenerationProblem } {
   const entry = getModelCatalog().three_d.find((candidate) => candidate.name === ask.model);
@@ -84,8 +84,8 @@ export function planSceneGeneration(ask: SceneGenerationAsk): SceneGenerationPla
       return { ok: false, problem: { kind: "not_a_setting", model: entry.name, param } };
     }
   }
-  const [violation] = checkParamCombination(entry, { ...ask.params, ...(ask.prompt ? { prompt: ask.prompt } : {}) });
-  if (violation !== undefined) return { ok: false, problem: { kind: "violation", violation } };
+  const [first, ...rest] = checkParamCombination(entry, { ...ask.params, ...(ask.prompt ? { prompt: ask.prompt } : {}) });
+  if (first !== undefined) return { ok: false, problem: { kind: "violation", violations: [first, ...rest] } };
   return {
     ok: true,
     entry,

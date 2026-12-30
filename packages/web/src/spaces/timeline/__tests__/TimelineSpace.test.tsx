@@ -485,6 +485,18 @@ describe('TimelineSpace registered-video placement', () => {
     expect(within(dialog).getByTestId('timeline-material-local')).toBeInTheDocument();
     expect(within(dialog).getByTestId('timeline-start-frame')).toHaveValue('0');
   });
+  // inner#1045: More used to cancel a re-read under way, and what the re-read was for stayed away.
+  it('waits on More while the list is read again', async () => {
+    vi.mocked(timelineApi.listVideos).mockResolvedValue({ items: [ASSET], nextCursor: 'next' });
+    seedContent();
+    const { client } = showTimeline();
+    const dialog = await openMaterial();
+    const more = await within(dialog).findByRole('button', { name: t('timeline.material.more') });
+    expect(more).not.toHaveAttribute('aria-busy');
+    vi.mocked(timelineApi.listVideos).mockReturnValue(new Promise(() => {}));
+    act(() => { void client.invalidateQueries(); });
+    await waitFor(() => expect(more).toHaveAttribute('aria-busy', 'true'));
+  });
   it('takes the start frame as digits in a plain text field with the numeric keypad', async () => {
     seedContent();
     showTimeline();

@@ -13,7 +13,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, redactText, refusalFacts } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
@@ -141,10 +141,7 @@ function failureMessage(reason: Error, displayName: string): string {
   }
   if (reason instanceof NoUpstreamAvailable && reason.reasons.every((r) => r.kind !== "failed")) {
     const refused = reason.reasons.find((r) => r.kind === "unsupported_input");
-    if (refused !== undefined) {
-      const limit = "limit" in refused ? refused.limit : undefined;
-      return encodeTaskFailure("input_refused", { model: displayName, ...(limit === undefined ? {} : { limit }) });
-    }
+    if (refused !== undefined) return encodeTaskFailure("input_refused", { model: displayName, ...refusalFacts(refused) });
   }
   return encodeTaskFailure("generation_failed", { model: displayName });
 }

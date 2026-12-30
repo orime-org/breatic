@@ -2,416 +2,376 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
-import { parseCreditDecimal, serializeCreditMicro, maxCreditMicro } from '@breatic/shared';
+import { getLocale, parseCreditDecimal, serializeCreditMicro } from '@breatic/shared';
 
-import type { CreditMicro, StudioLedgerView, StudioLotView } from '@breatic/shared';
+import type { CreditDecimal, StudioCreditsView, StudioLedgerView, StudioLotView } from '@breatic/shared';
 
-import { ScrollArea } from '@web/components/ui/scroll-area';
+import { Button } from '@web/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { fetchStudioCredits } from '@web/data/api/credits';
+import { fetchLedgerFilters, fetchStudioCredits, fetchStudioLedger } from '@web/data/api/credits';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { useTranslation } from '@web/i18n/use-translation';
+import { latestRead } from '@web/lib/latest-read';
 import { cn } from '@web/lib/utils';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
+import { STUDIO_CREDITS_ROOT } from '@web/features/credits/account-reads';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
+import { MEMBERSHIP_PANEL_PARAM } from '@web/features/membership/membership-query';
+import { studioTabPath } from '@web/pages/studio/container/studio-tabs';
 import { SpendCapsSection } from '@web/pages/studio/container/tabs/SpendCapsSection';
+import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
+import { LoadFailed } from '@web/ui/LoadFailed';
+import { NextPageFailed } from '@web/ui/NextPageFailed';
+import { CutName, PersonName } from '@web/ui/PersonName';
 
-interface CreditsTabProps {
-  /** The studio being viewed. */
-  slug: string;
+/** What an answer that leaves a figure out stands for. */
+const ZERO = '0.000000' as CreditDecimal;
+
+/** The filter entry that narrows nothing. */
+const ALL = 'all';
+
+/**
+ * An amount with its sign turned: the ledger records what left as negative.
+ * @param value - The amount.
+ * @returns It, the other way round.
+ */
+function negated(value: CreditDecimal): CreditDecimal {
+  return serializeCreditMicro(-parseCreditDecimal(value));
 }
 
 /**
- * One lot this studio holds right now.
- * @param props - The lot.
- * @param props.lot - Who bought it, when, and what is left of it.
- * @returns The row.
+ * The Credits tab, the admin's alone (inner#1680): what this studio can spend,
+ * the packs it comes from, its spend limits, and what the credits went on. The
+ * balance and the ledger are read apart, so narrowing the ledger leaves the
+ * balance as it is.
+ * @param props - The studio being viewed.
+ * @param props.slug - The studio being viewed.
+ * @param props.scroller - The element around the page's `ScrollArea`, whose end loads the ledger's next page.
+ * @returns The Credits tab content.
  */
-const LotRow = React.memo(function LotRow({
-  lot,
-}: {
-  lot: StudioLotView;
-}): React.JSX.Element {
+export function CreditsTab({ slug, scroller }: { slug: string; scroller: HTMLElement | null }): React.JSX.Element {
   const t = useTranslation();
-  return (
-    <li
-      data-testid={`studio-lot-${lot.id}`}
-      className='flex items-baseline gap-3 border-t border-border py-2.5 first:border-t-0 first:pt-0'
-    >
-      <span>
-        <span className='block text-sm'><bdi>{lot.buyerName ?? '—'}</bdi></span>
-        {lot.sourceKind === undefined ? null : (
-          <span className='block text-xs text-muted-foreground'>
-            {creditSourceText({ ...lot, sourceKind: lot.sourceKind }, t)}
-          </span>
-        )}
-        <span className='block text-xs text-muted-foreground'>
-          {formatLocalDay(lot.createdAt)}
-        </span>
-      </span>
-      <span className='ms-auto text-end tabular-nums'>
-        <span className='block text-sm font-semibold'>
-          {formatCreditColumnAmount(lot.remainingCredits)}
-        </span>
-        <span className='block text-xs text-muted-foreground'>
-          {t('studio.container.credits.lotPurchased', {
-            amount: formatCreditAmount(lot.purchasedCredits),
-          })}
-        </span>
-      </span>
-    </li>
-  );
-});
+  const [projectId, setProjectId] = React.useState(ALL);
+  const [actorId, setActorId] = React.useState(ALL);
+  const balance = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'balance'], queryFn: () => fetchStudioCredits(slug), staleTime: 0 });
+  const ledger = useInfiniteQuery({
+    queryKey: [...STUDIO_CREDITS_ROOT, slug, 'ledger', { projectId, actorId }],
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) => fetchStudioLedger(slug, {
+      cursor: pageParam,
+      projectId: projectId === ALL ? undefined : projectId,
+      actorId: actorId === ALL ? undefined : actorId,
+    }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
+  const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData } = ledger;
+  const loadMore = React.useCallback((): void => void fetchNextPage(), [fetchNextPage]);
 
-/**
- * A line of the credits block that is not a lot: what is owed, and the
- * total the block adds up to.
- * @param props - The line.
- * @param props.testId - What a test reaches it by.
- * @param props.label - What this line is.
- * @param props.amount - Its figure.
- * @param props.strong - Whether it is the total, which is set apart by its weight.
- * @returns The row.
- */
-const SummaryRow = React.memo(function SummaryRow({
-  testId,
-  label,
-  note,
-  amount,
-  strong = false,
-}: {
-  testId: string;
-  label: string;
-  /** A smaller line under the label, when the row needs one. */
-  note?: string;
-  amount: string;
-  strong?: boolean;
-}): React.JSX.Element {
-  return (
-    <li
-      data-testid={testId}
-      className={cn(
-        'flex items-baseline gap-3 border-t border-border py-2.5',
-        // The total is set apart by its weight. Every rule in this interface
-        // is one pixel.
-        strong && 'font-bold',
-      )}
-    >
-      <span>
-        <span className='block text-sm'>{label}</span>
-        {note === undefined ? null : <span className='block text-xs text-muted-foreground'>{note}</span>}
-      </span>
-      <span
-        className={cn(
-          'ms-auto text-end text-sm tabular-nums',
-          strong ? 'font-bold' : 'font-semibold',
-        )}
-      >
-        {formatCreditColumnAmount(amount)}
-      </span>
-    </li>
-  );
-});
+  const { data: head, failed: balanceFailed } = latestRead(balance);
+  // Whether credits are charged does not change: known once, it outlasts a balance that could not be read again.
+  const charging = balance.data === undefined ? undefined : balance.data.charging !== false;
+  // A further page that failed says so under the lines instead.
+  const ledgerFailed = ledger.isError && !isFetchNextPageError && !isFetching;
+  const entries = React.useMemo(() => ledger.data?.pages.flatMap((page) => page.items) ?? [], [ledger.data]);
+  const { scrollerRef, sentinelRef } = useScrolledToEnd({
+    enabled: hasNextPage && !isFetching && !ledgerFailed,
+    onReachEnd: loadMore,
+    itemCount: entries.length,
+    // A page that did not arrive waits for the button or a scroll toward the end.
+    failed: isFetchNextPageError,
+  });
+  React.useEffect(() => scrollerRef(scroller), [scrollerRef, scroller]);
 
-/**
- * One event in this studio's ledger.
- *
- * The amount column is what left the pool. A run that used more than the pool
- * could cover says so underneath, in a line that appears only when the two
- * figures differ — no line means the run cost exactly what it was charged.
- *
- * A repayment merges the project and model columns and names itself there: it
- * happened in no project and used no model, so filling those cells would be
- * inventing values.
- * @param props - The entry.
- * @param props.entry - What happened.
- * @returns The table row.
- */
-const LedgerRow = React.memo(function LedgerRow({
-  entry,
-}: {
-  entry: StudioLedgerView;
-}): React.JSX.Element {
-  const t = useTranslation();
-  // What separates the two sentences is whether the studio ended up owing,
-  // which `owed` answers on its own. A charge that reached no lot at all is
-  // still a shortfall — it is the whole bill turned into debt, and reading it
-  // off `charged` would call the moment the debt was created a free run.
-  const note =
-    entry.kind !== 'generation' || entry.charged === entry.consumed
-      ? null
-      : parseCreditDecimal(entry.owed) !== 0n
-        ? t('studio.container.credits.noteShortfall', {
-          consumed: formatCreditAmount(serializeCreditMicro(-parseCreditDecimal(entry.consumed))),
-          owed: formatCreditAmount(serializeCreditMicro(-parseCreditDecimal(entry.owed))),
-        })
-        : t('studio.container.credits.noteUnbilled', {
-          consumed: formatCreditAmount(serializeCreditMicro(-parseCreditDecimal(entry.consumed))),
-        });
   return (
-    <tr data-testid={`studio-ledger-${entry.id}`} className='border-t border-border'>
-      <td className='py-1.5 text-muted-foreground'>{formatLocalDay(entry.createdAt)}</td>
-      <td className='py-1.5'><bdi>{entry.actorName ?? '—'}</bdi></td>
-      {entry.kind === 'debt_repayment' ? (
-        <td
-          data-testid='studio-ledger-event'
-          colSpan={2}
-          className='py-1.5 text-muted-foreground'
-        >
-          {t('studio.container.credits.eventRepayment')}
-        </td>
-      ) : (
+    <div className='mx-auto flex max-w-3xl flex-col gap-6'>
+      {charging === false ? <p className='text-sm text-muted-foreground'>{t('studio.container.credits.notCharging')}</p> : (
         <>
-          <td className='py-1.5 text-muted-foreground'><bdi>{entry.projectName ?? '—'}</bdi></td>
-          <td className='py-1.5 text-muted-foreground'>{entry.model ?? '—'}</td>
+          {balanceFailed ? <LoadFailed framed message={t('studio.container.credits.loadError')} onRetry={() => void balance.refetch()} />
+            : head === undefined ? <><Skeleton className='h-16 w-60' /><Skeleton className='h-40 w-full' /></>
+              : <><Balance slug={slug} head={head} /><Packs lots={head.lots} /></>}
+          <SpendCapsSection slug={slug} />
         </>
       )}
-      <td className='py-1.5 text-end tabular-nums'>
-        {formatCreditColumnAmount(entry.charged)}
-        {note === null ? null : (
-          <span
-            data-testid='studio-ledger-note'
-            className='block text-2xs font-normal text-muted-foreground'
-          >
-            {note}
-          </span>
+      <TabCard
+        title={t('studio.container.credits.activityTitle')}
+        action={<LedgerFilters slug={slug} projectId={projectId} actorId={actorId} onProject={setProjectId} onActor={setActorId} />}
+      >
+        {ledgerFailed ? <LoadFailed message={t('studio.container.credits.activityLoadError')} onRetry={() => void ledger.refetch()} />
+          : entries.length > 0 ? <Ledger entries={entries} charging={charging === true} />
+            // Nothing in hand yet for what is picked, which is not the same as nothing there.
+            : ledger.isPending || isPlaceholderData ? <Skeleton className='h-40 w-full' data-testid='studio-ledger-loading' />
+              : (
+                <p className='text-sm text-muted-foreground'>
+                  {t(projectId === ALL && actorId === ALL ? 'studio.container.credits.activityEmpty' : 'studio.container.credits.activityNoMatch')}
+                </p>
+              )}
+        <div ref={sentinelRef} aria-hidden='true' />
+        {ledgerFailed || entries.length === 0 ? null : (
+          <div className='flex items-center justify-center gap-3 pt-3 text-xs text-muted-foreground'>
+            {isFetchNextPageError && !isFetchingNextPage ? (
+              <NextPageFailed testId='studio-ledger-page-error' onRetry={loadMore} />
+            ) : hasNextPage || isPlaceholderData
+              ? (isFetchingNextPage ? <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' /> : null)
+              : <span data-testid='studio-ledger-end'>{t('studio.container.credits.activityEnd')}</span>}
+          </div>
         )}
+      </TabCard>
+    </div>
+  );
+}
+
+/**
+ * What the studio can spend, what the last 30 days used, and what stands in the way.
+ * @param props - The figures.
+ * @param props.slug - The studio.
+ * @param props.head - What the studio has.
+ * @returns The head of the page.
+ */
+const Balance = React.memo(function Balance({ slug, head }: { slug: string; head: StudioCreditsView }): React.JSX.Element {
+  const t = useTranslation();
+  const spendable = head.spendable ?? ZERO;
+  // What running tasks hold (inner#1611) is taken off: the figure a run is admitted against.
+  const available = head.available ?? spendable;
+  const owed = parseCreditDecimal(head.debt ?? ZERO) > 0n;
+  // What the holds take from the balance: never more than is left, and nothing from a studio that owes.
+  const held = parseCreditDecimal(spendable) - parseCreditDecimal(available);
+  // Zero alone cannot tell "never assigned" from "all spent", and credits that
+  // are only held come back or are charged: each reads differently.
+  const notice = owed ? 'debtPrompt' : parseCreditDecimal(available) > 0n || held > 0n ? null : (head.lots ?? []).length > 0 ? 'depletedPrompt' : 'nonePrompt';
+  return (
+    <>
+      <div className='flex items-start justify-between gap-8'>
+        <div>
+          <p className='text-xs text-muted-foreground'>{t('studio.container.credits.spendableLabel')}</p>
+          <p data-testid='studio-spendable' className='text-3xl font-extrabold tracking-tight tabular-nums'>
+            <span className={cn(parseCreditDecimal(available) < 0n && 'text-status-error')}>{formatCreditAmount(available)}</span>
+            <small className='ms-1 text-sm font-medium text-muted-foreground'>{t('studio.container.credits.unit')}</small>
+          </p>
+          {held > 0n ? (
+            <p data-testid='studio-held' className='mt-1 text-xs text-muted-foreground'>
+              {t('studio.container.credits.heldLine', { remaining: formatCreditAmount(spendable), held: formatCreditAmount(serializeCreditMicro(held)) })}
+            </p>
+          ) : null}
+        </div>
+        <div className='text-end'>
+          <p className='text-xs text-muted-foreground'>{t('studio.container.credits.last30Days')}</p>
+          <p data-testid='studio-last-30-days' className='text-base font-semibold tabular-nums'>{formatCreditAmount(head.consumedLast30Days ?? ZERO)}</p>
+          <Link to={studioTabPath(slug, 'usage')} className='mt-1 inline-block text-xs text-foreground-secondary underline underline-offset-2 hover:text-foreground'>
+            {t('studio.container.credits.seeUsage')}
+          </Link>
+        </div>
+      </div>
+      {notice === null ? null : (
+        <div data-testid='studio-credits-notice' className='flex items-center justify-between gap-4 rounded-content-md border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-sm'>
+          <span>{t(`studio.container.credits.${notice}`, { amount: formatCreditAmount(head.debt ?? ZERO) })}</span>
+          <Button asChild variant='outline' className='shrink-0'><Link replace to={`?${MEMBERSHIP_PANEL_PARAM}=credits`}>{t('studio.container.credits.assign')}</Link></Button>
+        </div>
+      )}
+    </>
+  );
+});
+
+/** Stands for "no packs" without a new array each time. */
+const NO_LOTS: readonly StudioLotView[] = [];
+
+/**
+ * The packs assigned to this studio, the used-up ones folded away.
+ * @param props - The packs.
+ * @param props.lots - Every pack, newest first.
+ * @returns The card.
+ */
+const Packs = React.memo(function Packs({ lots = NO_LOTS }: { lots: readonly StudioLotView[] | undefined }): React.JSX.Element {
+  const t = useTranslation();
+  const [unfolded, setUnfolded] = React.useState(false);
+  const live = lots.filter((lot) => parseCreditDecimal(lot.remainingCredits) > 0n);
+  const used = lots.filter((lot) => parseCreditDecimal(lot.remainingCredits) <= 0n);
+  if (lots.length === 0) {
+    return <TabCard testId='studio-packs' title={t('studio.container.credits.lotsTitle')}><p className='text-sm text-muted-foreground'>{t('studio.container.credits.lotsEmpty')}</p></TabCard>;
+  }
+  return (
+    <TabCard testId='studio-packs' title={t('studio.container.credits.lotsTitle')}>
+      <table className='w-full table-fixed text-start text-sm'>
+        <thead className='text-xs text-muted-foreground'>
+          <tr>
+            <th className='pb-2 font-medium'>{t('studio.container.credits.colSource')}</th>
+            <th className='pb-2 font-medium'>{t('studio.container.credits.colOwner')}</th>
+            <th className='w-28 pb-2 font-medium'>{t('studio.container.credits.colDate')}</th>
+            <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colTotal')}</th>
+            <th className='w-32 pb-2 text-end font-medium'>{t('studio.container.credits.colRemaining')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(unfolded ? [...live, ...used] : live).map((lot) => (
+            <tr key={lot.id} data-testid={`studio-lot-${lot.id}`} className='border-t border-border'>
+              <td className='py-2.5 pe-3'>{lot.sourceKind === undefined ? '—' : creditSourceText({ ...lot, sourceKind: lot.sourceKind }, t)}</td>
+              <td className='pe-3 text-muted-foreground'><PersonName name={lot.buyerName} avatarUrl={lot.buyerAvatarUrl} /></td>
+              <td className='tabular-nums text-muted-foreground'>{formatLocalDay(lot.createdAt)}</td>
+              <td className='text-end tabular-nums text-muted-foreground'>{formatCreditColumnAmount(lot.purchasedCredits)}</td>
+              <td className='text-end font-semibold tabular-nums'>{formatCreditColumnAmount(lot.remainingCredits)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {live.length === 0 && !unfolded ? <p className='border-t border-border pt-2.5 text-sm text-muted-foreground'>{t('studio.container.credits.lotsNoneLeft')}</p> : null}
+      {used.length === 0 ? null : (
+        <Button variant={null} size={null} className='mt-2 gap-1 text-xs font-normal text-muted-foreground hover-enabled:text-foreground' onClick={() => setUnfolded(!unfolded)}>
+          {unfolded ? t('studio.container.credits.lotsHideUsed') : t('studio.container.credits.lotsShowUsed', { count: used.length })}
+          {unfolded ? <ChevronUp className='size-3.5' /> : <ChevronDown className='size-3.5' />}
+        </Button>
+      )}
+    </TabCard>
+  );
+});
+
+/**
+ * The two filters over the ledger, which narrow it together. Opening one whose
+ * list could not be read reads it again.
+ * @param props - What is picked.
+ * @param props.slug - The studio.
+ * @param props.projectId - The Project picked, or all.
+ * @param props.actorId - The person picked, or all.
+ * @param props.onProject - Takes the next Project.
+ * @param props.onActor - Takes the next person.
+ * @returns The filters.
+ */
+const LedgerFilters = React.memo(function LedgerFilters({ slug, projectId, actorId, onProject, onActor }: { slug: string; projectId: string; actorId: string; onProject: (next: string) => void; onActor: (next: string) => void }): React.JSX.Element {
+  const t = useTranslation();
+  const query = useQuery({ queryKey: [...STUDIO_CREDITS_ROOT, slug, 'filters'], queryFn: () => fetchLedgerFilters(slug), staleTime: 0 });
+  // The names stay whatever becomes of a re-read: the entry picked is shown by its name.
+  const { data, isError, refetch } = query;
+  const read = latestRead(query);
+  const locale = getLocale();
+  const projects = React.useMemo(() => [...data?.projects ?? []].sort((a, b) => a.name.localeCompare(b.name, locale)), [data, locale]);
+  const members = React.useMemo(() => [...data?.members ?? []].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', locale)), [data, locale]);
+  const readAgain = React.useCallback((open: boolean): void => {
+    if (open && isError) void refetch();
+  }, [isError, refetch]);
+  const missing = read.data !== undefined ? null : (
+    <p className='px-2 py-1.5 text-sm text-muted-foreground'>{t(read.failed ? 'studio.container.credits.filterLoadError' : 'common.loading')}</p>
+  );
+  return (
+    <>
+      <Select value={projectId} onValueChange={onProject} onOpenChange={readAgain}>
+        <SelectTrigger aria-label={t('studio.container.credits.colProject')} className='h-[var(--btn-default)] w-40'><SelectValue /></SelectTrigger>
+        <SelectContent className='max-w-72'>
+          <SelectItem value={ALL}>{t('studio.container.credits.allProjects')}</SelectItem>
+          {missing}
+          {projects.map((project) => <SelectItem key={project.id} value={project.id}><bdi>{project.name}</bdi></SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={actorId} onValueChange={onActor} onOpenChange={readAgain}>
+        <SelectTrigger aria-label={t('studio.container.credits.spendCap.colMember')} className='h-[var(--btn-default)] w-40'><SelectValue /></SelectTrigger>
+        <SelectContent className='max-w-72'>
+          <SelectItem value={ALL}>{t('studio.container.credits.allMembers')}</SelectItem>
+          {missing}
+          {members.map((member) => <SelectItem key={member.userId} value={member.userId}><bdi>{member.name ?? '—'}</bdi></SelectItem>)}
+        </SelectContent>
+      </Select>
+    </>
+  );
+});
+
+/**
+ * The ledger's lines under the user's own days, newest first.
+ * @param props - The lines.
+ * @param props.entries - What has been read so far.
+ * @param props.charging - Whether this deployment is known to charge credits.
+ * @returns The table.
+ */
+const Ledger = React.memo(function Ledger({ entries, charging }: { entries: readonly StudioLedgerView[]; charging: boolean }): React.JSX.Element {
+  const t = useTranslation();
+  const days = React.useMemo(() => {
+    const out: { day: string; at: string; lines: StudioLedgerView[] }[] = [];
+    for (const entry of entries) {
+      const day = formatLocalDay(entry.createdAt);
+      const last = out.at(-1);
+      if (last?.day === day) last.lines.push(entry);
+      else out.push({ day, at: entry.createdAt, lines: [entry] });
+    }
+    return out;
+  }, [entries]);
+  return (
+    <table className='w-full table-fixed text-start text-sm'>
+      <thead className='text-xs text-muted-foreground'>
+        <tr>
+          <th className='w-20 pb-2 font-medium'>{t('studio.container.credits.colTime')}</th>
+          <th className='w-36 pb-2 font-medium'>{t('studio.container.credits.colWho')}</th>
+          <th className='pb-2 font-medium'>{t('studio.container.credits.colProject')}</th>
+          <th className='pb-2 font-medium'>{t('studio.container.credits.colWhat')}</th>
+          <th className='w-28 pb-2 text-end font-medium'>{t('studio.container.credits.colAmount')}</th>
+        </tr>
+      </thead>
+      {days.map(({ day, at, lines }) => (
+        <tbody key={day}>
+          <tr data-testid='studio-ledger-day' className='border-t border-border'>
+            <th colSpan={5} className='bg-secondary px-2 py-1.5 text-xs font-medium text-muted-foreground'>{dayTitle(at)}</th>
+          </tr>
+          {lines.map((entry) => <LedgerRow key={entry.id} entry={entry} charging={charging} />)}
+        </tbody>
+      ))}
+    </table>
+  );
+});
+
+/**
+ * A day as its lines are headed, with the year when it is not this one.
+ * @param at - A moment in it.
+ * @returns The words.
+ */
+function dayTitle(at: string): string {
+  const day = new Date(at);
+  return day.toLocaleDateString(getLocale(), {
+    ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  });
+}
+
+/**
+ * One line: when, who, in which Project, what was done and what it used. What
+ * went into debt, or was used without being charged, says so underneath.
+ * A repayment used nothing and happened in no Project: it says what it was.
+ * @param props - The line.
+ * @param props.entry - What happened.
+ * @param props.charging - Whether this deployment is known to charge credits; where it does not, no line was charged and none says so.
+ * @returns The table row.
+ */
+const LedgerRow = React.memo(function LedgerRow({ entry, charging }: { entry: StudioLedgerView; charging: boolean }): React.JSX.Element {
+  const t = useTranslation();
+  const repayment = entry.kind === 'debt_repayment';
+  const note = repayment || entry.charged === entry.consumed
+    ? null
+    : parseCreditDecimal(entry.owed) !== 0n
+      ? t('studio.container.credits.noteOwed', { amount: formatCreditAmount(negated(entry.owed)) })
+      : charging ? t('studio.container.credits.noteUncharged') : null;
+  // Work we have no word for is named by its model, and by "other" only without one.
+  const [what, detail] = repayment
+    ? [t('studio.container.credits.eventRepayment'), t('studio.container.credits.spendCap.amount', { amount: formatCreditAmount(negated(entry.charged)) })]
+    : entry.activity === null && entry.modelName !== null
+      ? [entry.modelName, null]
+      : [t(`studio.container.credits.activity.${entry.activity ?? 'other'}`), entry.modelName];
+  return (
+    <tr data-testid={`studio-ledger-${entry.id}`} className='border-t border-border'>
+      <td className='py-2 tabular-nums text-muted-foreground'>{new Date(entry.createdAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</td>
+      <td className='pe-3'><PersonName name={entry.actorName} avatarUrl={entry.actorAvatarUrl} /></td>
+      <td className='pe-3 text-muted-foreground'><span className='flex min-w-0'><CutName name={entry.projectName ?? '—'} /></span></td>
+      <td className='py-2 pe-3'>
+        <span className='block break-words'>{what}</span>
+        {detail === null ? null : <span className='block break-words text-xs text-muted-foreground'>{detail}</span>}
+      </td>
+      <td className='py-2 text-end tabular-nums'>
+        {repayment ? '—' : formatCreditColumnAmount(negated(entry.consumed))}
+        {note === null ? null : <span data-testid='studio-ledger-note' className='block text-2xs text-muted-foreground'>{note}</span>}
       </td>
     </tr>
   );
 });
-
-/**
- * The Credits tab — what this studio can spend, and where its credits went.
- *
- * The admin's page. The pool is the studio's and so is the ledger beside it:
- * everyone generating here spends the same credits, whoever paid for them, and
- * the person on each line is whoever ran the generation.
- *
- * Buying and refunding are account-level and live in the account's credit
- * overlay; this tab reports.
- * @param props - The studio being viewed.
- * @param props.slug - The studio being viewed.
- * @returns The Credits tab content.
- */
-export function CreditsTab({ slug }: CreditsTabProps): React.JSX.Element {
-  const t = useTranslation();
-
-  const query = useInfiniteQuery({
-    queryKey: ['studio-credits', slug],
-    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-      fetchStudioCredits(slug, pageParam),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.ledger.nextCursor ?? undefined,
-  });
-
-  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } =
-    query;
-  // Stable so the scroll watcher's effect does not re-subscribe every render.
-  const loadMore = React.useCallback((): void => {
-    void fetchNextPage();
-  }, [fetchNextPage]);
-
-  const head = query.data?.pages[0];
-  const ledgerRows = React.useMemo(
-    () => query.data?.pages.flatMap((page) => page.ledger.items) ?? [],
-    [query.data],
-  );
-
-  const { scrollerRef, sentinelRef } = useScrolledToEnd({
-    enabled: hasNextPage && !isFetchingNextPage,
-    onReachEnd: loadMore,
-    itemCount: ledgerRows.length,
-    // A page that did not arrive stops the watcher until the user scrolls
-    // again; without it an end already in view asks for the same page back to
-    // back for as long as the failure lasts.
-    //
-    // `isFetchNextPageError`, because a first page that arrived leaves the
-    // query successful: `isError` describes the query as a whole and stays
-    // false for exactly the failure this is here to notice.
-    failed: isFetchNextPageError,
-  });
-
-  if (query.isPending) {
-    return (
-      <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-        <Skeleton className='h-12 w-40' />
-        <Skeleton className='h-32 w-full' />
-      </div>
-    );
-  }
-
-  // Only when there is nothing to show. A page that failed after the first one
-  // arrived leaves the balance, the lots and the rows already read in
-  // hand, and throwing them away loses more than the failure did.
-  if (!head) {
-    return (
-      <div className='mx-auto max-w-3xl'>
-        <p className='text-sm text-muted-foreground'>
-          {t('studio.container.credits.loadError')}
-        </p>
-      </div>
-    );
-  }
-
-  // Five situations, and each one gets its own sentence. Reading them off the
-  // balance alone cannot tell "nothing was ever assigned here" from "it was
-  // all spent" — both are zero, and only one of them is answered by assigning
-  // more.
-  // What running tasks hold until they are charged (inner#1611), and what is
-  // left once they are taken off: the figure a run is admitted against.
-  const available = head.available ?? head.spendable ?? '0.000000';
-  // The part of the balance the holds take. Holds larger than the balance
-  // take all of it, and a studio that owes has none for them to take, so the
-  // rows above the total always add up to it.
-  const heldTaken = serializeCreditMicro(maxCreditMicro(0n as CreditMicro, parseCreditDecimal(head.spendable ?? '0.000000')) - maxCreditMicro(0n as CreditMicro, parseCreditDecimal(available)));
-  const state =
-    parseCreditDecimal(head.debt ?? '0.000000') > 0n
-      ? 'debt'
-      : parseCreditDecimal(available) > 0n
-        ? 'spendable'
-        : parseCreditDecimal(heldTaken) > 0n
-          ? 'held'
-          : (head.lots ?? []).length > 0
-            ? 'depleted'
-            : 'none';
-
-  return (
-    <div className='mx-auto flex max-w-3xl flex-col gap-6'>
-      <div className='flex items-start gap-4'>
-        <div>
-          <p className='text-xs text-muted-foreground'>
-            {t('studio.container.credits.spendableLabel')}
-          </p>
-          <p
-            data-testid='studio-spendable'
-            className='text-3xl font-extrabold leading-[1.1] tracking-[-0.02em] text-foreground'
-          >
-            {formatCreditAmount(available)}
-            <small className='ms-1 align-baseline text-sm font-medium text-muted-foreground'>
-              {t('studio.container.credits.unit')}
-            </small>
-          </p>
-          <p className='mt-[3px] text-xs text-muted-foreground'>
-            {t(`studio.container.credits.${state}Hint`)}
-          </p>
-        </div>
-      </div>
-
-      {/* Spendable and held have no next step to offer; held only waits. */}
-      {state === 'spendable' || state === 'held' ? null : (
-        <p
-          data-testid='studio-credits-unassigned-notice'
-          className='rounded-content-sm border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-sm'
-        >
-          {t(`studio.container.credits.${state}Prompt`)}
-        </p>
-      )}
-
-      <section className='rounded-content-md border border-border p-4'>
-        <h3 className='mb-3 text-sm font-semibold'>
-          {t('studio.container.credits.lotsTitle')}
-        </h3>
-        {/* This block explains the figure above it, so what decides between a
-            list and an empty state is whether there is anything to add up. A
-            studio that owes without ever having been assigned a lot is the one
-            reading most in need of the explanation: the balance is below zero
-            and the only line that accounts for it is the debt. */}
-        {(head.lots ?? []).length === 0 && parseCreditDecimal(head.debt ?? '0.000000') === 0n ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('studio.container.credits.lotsEmpty')}
-          </p>
-        ) : (
-          <ul className='flex flex-col [&>li:first-child]:border-t-0 [&>li:first-child]:pt-0 [&>li:last-child]:pb-0'>
-            {(head.lots ?? []).map((lot) => (
-              <LotRow key={lot.id} lot={lot} />
-            ))}
-            {parseCreditDecimal(head.debt ?? '0.000000') > 0n ? (
-              <SummaryRow
-                testId='studio-lots-debt'
-                label={t('studio.container.credits.lotsDebt')}
-                amount={serializeCreditMicro(-parseCreditDecimal(head.debt ?? '0.000000'))}
-              />
-            ) : null}
-            {parseCreditDecimal(heldTaken) > 0n ? (
-              <SummaryRow
-                testId='studio-lots-held'
-                label={t('studio.container.credits.lotsHeld')}
-                note={t('studio.container.credits.lotsHeldNote')}
-                amount={serializeCreditMicro(-parseCreditDecimal(heldTaken))}
-              />
-            ) : null}
-            <SummaryRow
-              testId='studio-lots-total'
-              label={t('studio.container.credits.lotsTotal')}
-              amount={available}
-              strong
-            />
-          </ul>
-        )}
-      </section>
-
-      <SpendCapsSection slug={slug} />
-
-      <section className='rounded-content-md border border-border p-4'>
-        <h3 className='mb-3 text-sm font-semibold'>
-          {t('studio.container.credits.activityTitle')}
-        </h3>
-        {ledgerRows.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('studio.container.credits.activityEmpty')}
-          </p>
-        ) : (
-          <div ref={scrollerRef}>
-            <ScrollArea scrollbars='vertical' viewportClassName='max-h-80'>
-              <table className='w-full text-start text-sm'>
-                <thead className='text-xs text-muted-foreground'>
-                  <tr>
-                    <th className='sticky top-0 bg-background py-1 font-medium'>
-                      {t('studio.container.credits.colTime')}
-                    </th>
-                    <th className='sticky top-0 bg-background py-1 font-medium'>
-                      {t('studio.container.credits.colWho')}
-                    </th>
-                    <th className='sticky top-0 bg-background py-1 font-medium'>
-                      {t('studio.container.credits.colProject')}
-                    </th>
-                    <th className='sticky top-0 bg-background py-1 font-medium'>
-                      {t('studio.container.credits.colModel')}
-                    </th>
-                    <th className='sticky top-0 bg-background py-1 text-end font-medium'>
-                      {t('studio.container.credits.colAmount')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ledgerRows.map((entry) => (
-                    <LedgerRow key={entry.id} entry={entry} />
-                  ))}
-                </tbody>
-              </table>
-              <div ref={sentinelRef} aria-hidden='true' />
-              <div className='flex items-center justify-center py-2 text-2xs tracking-wider text-muted-foreground'>
-                {isFetchingNextPage ? (
-                  <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' />
-                ) : isFetchNextPageError ? (
-                  <span role='status' data-testid='studio-ledger-page-error'>
-                    {t('studio.container.credits.activityPageError')}
-                  </span>
-                ) : !hasNextPage ? (
-                  <span data-testid='studio-ledger-end'>
-                    · {t('studio.container.credits.activityEnd')} ·
-                  </span>
-                ) : null}
-              </div>
-            </ScrollArea>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}

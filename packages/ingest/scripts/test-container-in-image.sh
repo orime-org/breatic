@@ -43,7 +43,8 @@ filters=("$@")
 [[ "${BUILD:-1}" == 0 ]] || docker build --platform "$platform" -f "$dockerfile" --build-arg VARIANT="$variant" -t "$image" "$root"
 
 # Reap orphaned Chromium helpers after process-group shutdown so exited children do not remain zombies.
-docker run --rm --init --platform "$platform" -v "$root:/repo:ro" -e PNPM_VERSION="$pnpm_version" -e MINI_TOOL_CONTAINER_GL="$([[ "$gl" == 1 ]] && echo 1 || echo)" \
+# The file list comes from git here: a worktree's .git names a directory outside the mount, which git in the container cannot open.
+git -C "$root" ls-files -z --cached --others --exclude-standard | docker run -i --rm --init --platform "$platform" -v "$root:/repo:ro" -e PNPM_VERSION="$pnpm_version" -e MINI_TOOL_CONTAINER_GL="$([[ "$gl" == 1 ]] && echo 1 || echo)" \
   --entrypoint /bin/sh "$image" -c '
   set -eu
   ffmpeg -hide_banner -version | head -1
@@ -53,10 +54,10 @@ docker run --rm --init --platform "$platform" -v "$root:/repo:ro" -e PNPM_VERSIO
     export DISPLAY=:99
     install_flags="--ignore-scripts"
   fi
-  apk add --no-cache npm git tar >/dev/null
-  npm install -g "pnpm@${PNPM_VERSION}" >/dev/null
+  apk add --no-cache npm tar </dev/null >/dev/null
+  npm install -g "pnpm@${PNPM_VERSION}" </dev/null >/dev/null
   mkdir /work
-  cd /repo && git -c safe.directory=/repo ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C /work
+  cd /repo && tar --null -T - -cf - | tar -xf - -C /work
   cd /work
   pnpm install --frozen-lockfile $install_flags --filter @breatic/ingest... >/dev/null
   cd packages/ingest

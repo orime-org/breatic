@@ -17,10 +17,11 @@ import {
   fetchCreditLedger,
   fetchProjectCredits,
   fetchStudioCredits,
+  fetchStudioLedger,
 } from '@web/data/api/credits';
 import { paymentApi } from '@web/data/api/payment';
 
-type Resource = 'overview' | 'lots' | 'ledger' | 'project' | 'studio' | 'history';
+type Resource = 'overview' | 'lots' | 'ledger' | 'project' | 'studio' | 'studio-ledger' | 'history';
 
 /**
  * Read each public credit resource through its existing production wrapper.
@@ -33,7 +34,8 @@ function read(resource: Resource): Promise<unknown> {
     case 'lots': return fetchCreditLots({ lifecycle: 'active', cursor: 'next' });
     case 'ledger': return fetchCreditLedger({ studioId: 'studio-1', cursor: 'next' });
     case 'project': return fetchProjectCredits('project/1');
-    case 'studio': return fetchStudioCredits('studio/1', 'next');
+    case 'studio': return fetchStudioCredits('studio/1');
+    case 'studio-ledger': return fetchStudioLedger('studio/1', { cursor: 'next' });
     case 'history': return paymentApi.history('next');
   }
 }
@@ -57,8 +59,14 @@ const lot = {
 const ledger = {
   id: '00000000-0000-4000-8000-000000000002', kind: 'generation',
   actorUserId: null, actorName: null, studioId: null, studioName: null,
-  projectId: null, projectName: null, model: null, provider: null,
+  projectId: null, projectName: null, model: null, modelName: null, provider: null,
   amount: '-0.010000', createdAt: '2026-10-31T00:00:00.000Z',
+};
+const studioLedger = {
+  id: '00000000-0000-4000-8000-000000000004', kind: 'generation',
+  actorUserId: null, actorName: null, actorAvatarUrl: null, activity: null, projectId: null, projectName: null,
+  model: null, modelName: null, provider: null,
+  charged: '-0.010000', consumed: '-0.010000', owed: '0.000000', createdAt: '2026-10-31T00:00:00.000Z',
 };
 const purchase = {
   rowId: '00000000-0000-4000-8000-000000000003', sourceKind: 'payment',
@@ -73,7 +81,8 @@ const cases: { resource: Resource; path: string; params: Record<string, string>;
   { resource: 'lots', path: '/credits/lots', params: { lifecycle: 'active', cursor: 'next' }, data: { ...page, items: [lot] } },
   { resource: 'ledger', path: '/credits/ledger', params: { studioId: 'studio-1', cursor: 'next' }, data: { ...page, items: [ledger] } },
   { resource: 'project', path: '/projects/project%2F1/credits', params: {}, data: position },
-  { resource: 'studio', path: '/studio/studio%2F1/credits', params: { cursor: 'next' }, data: studio },
+  { resource: 'studio', path: '/studio/studio%2F1/credits', params: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, data: studio },
+  { resource: 'studio-ledger', path: '/studio/studio%2F1/credits/ledger', params: { cursor: 'next' }, data: { ...page, items: [studioLedger] } },
   { resource: 'history', path: '/payment/history', params: { cursor: 'next' }, data: { ...page, items: [purchase] } },
 ];
 
@@ -93,6 +102,7 @@ describe('decimal credit client contracts', () => {
     { resource: 'overview' as const, data: { ...overview, assignedCredits: 18014398509.47 } },
     { resource: 'project' as const, data: { ...position, available: 18014398509.46 } },
     { resource: 'studio' as const, data: { ...studio, debt: 0 } },
+    { resource: 'studio-ledger' as const, data: { ...page, items: [{ ...studioLedger, consumed: -0.01 }] } },
     { resource: 'lots' as const, data: { ...page, items: [{ ...lot, purchasedCredits: 100 }] } },
     { resource: 'ledger' as const, data: { ...page, items: [{ ...ledger, amount: -0.01 }] } },
     { resource: 'history' as const, data: { ...page, items: [{ ...purchase, creditsGranted: 100 }] } },

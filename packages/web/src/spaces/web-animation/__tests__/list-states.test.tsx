@@ -44,17 +44,18 @@ describe('ListLoadError', () => {
 });
 
 describe('LoadMoreButton', () => {
-  const idle = { hasNextPage: true, isFetchingNextPage: false, isFetchNextPageError: false, fetchNextPage: vi.fn(async () => undefined) };
+  const idle = { hasNextPage: true, isFetching: false, isFetchNextPageError: false, fetchNextPage: vi.fn(async () => undefined) };
 
   it('draws nothing without a next page', () => {
     const { container } = render(<LoadMoreButton query={{ ...idle, hasNextPage: false }} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('reads Load more, and waits while the next page is read', () => {
+  // Any read, not only the next page's: asking for a page during a re-read cancels it, and what it was for is lost.
+  it('reads Load more, and waits while the list is read', () => {
     const { rerender } = render(<LoadMoreButton query={idle} />);
     expect(screen.getByRole('button', { name: t('timeline.webAnimation.picker.loadMore') })).not.toHaveAttribute('aria-busy');
-    rerender(<LoadMoreButton query={{ ...idle, isFetchingNextPage: true }} />);
+    rerender(<LoadMoreButton query={{ ...idle, isFetching: true }} />);
     expect(screen.getByRole('button', { name: t('timeline.webAnimation.picker.loadMore') })).toHaveAttribute('aria-busy', 'true');
   });
 

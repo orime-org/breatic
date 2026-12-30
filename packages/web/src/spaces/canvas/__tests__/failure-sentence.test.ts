@@ -121,6 +121,13 @@ describe('a model run refused here', () => {
     expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS 的文字最多 8,000 个字符。');
   });
 
+  it('names the setting relaxed moderation does not take (inner#2496)', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('input_refused', { model: 'Kling 4.0', relaxed: 'resolution' }), t))
+      .toBe('开着宽松审核时，Kling 4.0 不支持现在的分辨率设置。请修改它，或关掉宽松审核。');
+  });
+
   it('says the general sentence when the refusal states no limit', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;

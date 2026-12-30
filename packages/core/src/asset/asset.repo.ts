@@ -641,6 +641,51 @@ export async function usageByStudios(studioIds: string[]): Promise<number> {
 }
 
 /**
+ * The files projects use, each once per project: their media, and the covers
+ * of the videos among it, which have no reference of their own.
+ * @param scope - Which projects, as a condition on `p`.
+ * @returns A subquery of `project_id` and `asset_id`.
+ */
+function filesInProjects(scope: SQL): SQL {
+  const refs = sql`${projectAssetRefs} ref JOIN ${projects} p ON p.id = ref.project_id JOIN ${studioAssets} file ON file.id = ref.asset_id
+    WHERE ref.deleted_at IS NULL AND file.deleted_at IS NULL AND ${scope}`;
+  return sql`(SELECT ref.project_id, ref.asset_id FROM ${refs}
+    UNION SELECT ref.project_id, file.cover_asset_id FROM ${refs} AND file.cover_asset_id IS NOT NULL)`;
+}
+
+/**
+ * What the files of each project weigh. A file two projects use counts in both.
+ * @param scope - All of a studio's projects, or one of them.
+ * @param scope.studioId - The studio, when it is all of its.
+ * @param scope.projectId - The project, when it is one.
+ * @returns The bytes of every project that uses any file.
+ * @throws {Error} When the database query fails.
+ */
+export async function usageByProject(scope: { studioId: string } | { projectId: string }): Promise<Map<string, number>> {
+  const used = filesInProjects("studioId" in scope ? sql`p.studio_id = ${scope.studioId}` : sql`p.id = ${scope.projectId}`);
+  const rows = await db.execute<{ project_id: string; total: string }>(sql`
+    SELECT used.project_id, SUM(file.size_bytes)::text AS total
+    FROM ${used} used JOIN ${studioAssets} file ON file.id = used.asset_id AND file.deleted_at IS NULL
+    GROUP BY used.project_id`);
+  return new Map(rows.map((row) => [row.project_id, Number(row.total)]));
+}
+
+/**
+ * What a studio's files that no project uses weigh: its picture, media removed from every project.
+ * @param studioId - The studio.
+ * @returns The bytes.
+ * @throws {Error} When the database query fails.
+ */
+export async function usageOutsideProjects(studioId: string): Promise<number> {
+  const rows = await db.execute<{ total: string }>(sql`
+    SELECT COALESCE(SUM(file.size_bytes), 0)::text AS total
+    FROM ${studioAssets} file
+    WHERE file.studio_id = ${studioId} AND file.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM ${filesInProjects(sql`p.studio_id = ${studioId}`)} used WHERE used.asset_id = file.id)`);
+  return Number(rows[0]?.total ?? 0);
+}
+
+/**
  * Read any global live reference to an exact key using the caller's optional transaction.
  * @param key - Exact candidate key.
  * @param tx - Optional caller transaction.

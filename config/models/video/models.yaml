@@ -375,9 +375,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s with audio, Prime for speed"
-    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster and alone makes 4K and HDR."
     usage:
-      strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P, 1080P or 4K, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. HappyWan Prime is the fast version, and the only one that outputs 4K, in SDR or 10-bit HDR."
       limits: "Duration is an integer from 2 to 45 s, set only by the duration setting; a length written in the prompt does not change it."
       inputs: {}
       prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Write one shot, or a sequence of shots in order, giving each its subject, action, camera work and sound. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
@@ -407,7 +407,7 @@ models:
         values: [true, false]
         fill: "panel"
       prime:
-        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
+        description: "Run on HappyWan Prime, which finishes faster and can make 4K"
         label: "Prime"
         switches_model: true
         default: false
@@ -416,7 +416,15 @@ models:
       resolution:
         description: "Output resolution"
         default: "720p"
-        values: ["480p", "720p", "1080p"]
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR, which is made at 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
         fill: "panel"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"
@@ -430,6 +438,16 @@ models:
         modes: ["t2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+    # Alibaba's model page: 4K is output by HappyWan Prime alone, and HDR at 4K alone.
+    forces:
+      - id: "hdr_4k"
+        when: { equals: { dynamic_range: "hdr" } }
+        set: { resolution: "4k" }
+        lock: true
+      - id: "prime_4k"
+        when: { equals: { resolution: "4k" } }
+        set: { prime: true }
+        lock: true
 
   - name: "minimax-h3-reference-to-video"
     display_name: "MiniMax H3"
@@ -679,9 +697,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s scenes from images, clips, audio"
-    guide: "Builds a clip of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Builds a clip of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster and alone makes 4K and HDR."
     usage:
-      strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P, 1080P or 4K, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. HappyWan Prime is the fast version, and the only one that outputs 4K, in SDR or 10-bit HDR."
       limits: "At least one reference is required. Up to 50 images, 10 videos and 10 audio clips; video and audio clips are 2 to 45 s each, at most 45 s in total per type. References guide the result and may not be reproduced exactly, and extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
       inputs:
         audios: "Reference audio clips (wav or mp3, 2 to 45 s each, 45 s in total, up to 15 MB each) that guide sound, paired with written instructions."
@@ -745,7 +763,7 @@ models:
         fill: "pool"
         mention: "Video {n}"
       prime:
-        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
+        description: "Run on HappyWan Prime, which finishes faster and can make 4K"
         label: "Prime"
         switches_model: true
         default: false
@@ -754,7 +772,15 @@ models:
       resolution:
         description: "Output resolution"
         default: "720p"
-        values: ["480p", "720p", "1080p"]
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR, which is made at 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
         fill: "panel"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"
@@ -768,6 +794,16 @@ models:
         modes: ["ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+    # Alibaba's model page: 4K is output by HappyWan Prime alone, and HDR at 4K alone.
+    forces:
+      - id: "hdr_4k"
+        when: { equals: { dynamic_range: "hdr" } }
+        set: { resolution: "4k" }
+        lock: true
+      - id: "prime_4k"
+        when: { equals: { resolution: "4k" } }
+        set: { prime: true }
+        lock: true
 
   - name: "muse-video-2-reference-to-video"
     display_name: "Muse Video 2"
@@ -2396,9 +2432,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "2-45s from a still, Prime for speed"
-    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs HappyWan Prime, which finishes faster and alone makes 4K and HDR."
     usage:
-      strengths: "Animates a first frame, or first and last frames, into a clip of up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. The prompt directs gestures, subject motion, camera movement and how the scene develops; with the ratio left automatic, the framing adapts to the input image. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      strengths: "Animates a first frame, or first and last frames, into a clip of up to 45 s at 480P, 720P, 1080P or 4K, with an audio track that can be turned off. The prompt directs gestures, subject motion, camera movement and how the scene develops; with the ratio left automatic, the framing adapts to the input image. HappyWan Prime is the fast version, and the only one that outputs 4K, in SDR or 10-bit HDR."
       limits: "First and last frames cannot be combined with reference images, videos or audio. Frames guide the output, but exact reproduction of every detail is not guaranteed, and images with extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
       inputs:
         image: "First frame of the video (JPEG, JPG, PNG, BMP, WEBP, HEIC, HEIF, TIFF or GIF, of which only the first frame is used; 240 to 8000 px per side, aspect ratio at most 8:1, up to 30 MB); a clear image showing the intended subject and composition works best."
@@ -2442,7 +2478,7 @@ models:
         modes: ["first_last"]
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
+        description: "Run on HappyWan Prime, which finishes faster and can make 4K"
         label: "Prime"
         switches_model: true
         default: false
@@ -2451,7 +2487,15 @@ models:
       resolution:
         description: "Output resolution"
         default: "720p"
-        values: ["480p", "720p", "1080p"]
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR, which is made at 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
         fill: "panel"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"
@@ -2465,6 +2509,16 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+    # Alibaba's model page: 4K is output by HappyWan Prime alone, and HDR at 4K alone.
+    forces:
+      - id: "hdr_4k"
+        when: { equals: { dynamic_range: "hdr" } }
+        set: { resolution: "4k" }
+        lock: true
+      - id: "prime_4k"
+        when: { equals: { resolution: "4k" } }
+        set: { prime: true }
+        lock: true
 
   - name: "seedance-2.5-image-to-video"
     display_name: "Seedance 2.5"
@@ -3210,9 +3264,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Characters copy a driving video"
-    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster and alone makes 4K."
     usage:
-      strengths: "Transfers the motion of a driving video, such as dance, gestures, walking, turns or full-body action, onto a character; the video guides movement, timing and camera framing, and the pictures guide appearance and scene details. Outputs 480p, 720p or 1080p for up to 45 s; with audio generation on it generates synchronized audio, and with it off it keeps the driving video's soundtrack. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      strengths: "Transfers the motion of a driving video, such as dance, gestures, walking, turns or full-body action, onto a character; the video guides movement, timing and camera framing, and the pictures guide appearance and scene details. Outputs 480p, 720p, 1080p or 4K for up to 45 s; with audio generation on it generates synchronized audio, and with it off it keeps the driving video's soundtrack. HappyWan Prime is the fast version, and the only one that outputs 4K."
       limits: "Output duration and aspect ratio follow the driving video; only its first 45 s are used and clips under 2 s are extended to 2 s. Movement, appearance and scene details may vary; heavily occluded limbs are harder to follow, and fast, complex motion is followed best when the performer stays in frame. The result may keep the source audio even when audio generation is on. Animals and objects need a reference picture; a text description works only for human-like characters."
       inputs:
         images: "Character and scene pictures, up to 50. The first is the performing character and guides face and hairstyle: keep the face and clothing clearly visible and the pose and framing close to the driving video's first frame, full body for full-body motion. Later pictures can add outfits, props or locations."
@@ -3240,7 +3294,7 @@ models:
         fill: "pool"
         mention: "Image {n}"
       prime:
-        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
+        description: "Run on HappyWan Prime, which finishes faster and can make 4K"
         label: "Prime"
         switches_model: true
         default: false
@@ -3249,13 +3303,20 @@ models:
       resolution:
         description: "Output resolution"
         default: "720p"
-        values: ["480p", "720p", "1080p"]
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
         fill: "panel"
       video:
         description: "Driving video"
         default: null
         accepts: "video"
         fill: "canvas"
+    # Alibaba's model page: 4K is output by HappyWan Prime alone.
+    forces:
+      - id: "prime_4k"
+        when: { equals: { resolution: "4k" } }
+        set: { prime: true }
+        lock: true
 
   - name: "dreamactor-v2"
     display_name: "ByteDance DreamActor V2"
@@ -3655,9 +3716,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "A portrait talks the audio"
-    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs HappyWan Prime, which finishes faster and alone makes 4K."
     usage:
-      strengths: "Turns one portrait and one speech recording into a talking-avatar video at 480p or 720p, for virtual presenters, product demos, explainers and short social videos. The audio sets the words and pacing, and up to its first 45 s are processed. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      strengths: "Turns one portrait and one speech recording into a talking-avatar video at 480p, 720p, 1080p or 4K, for virtual presenters, product demos, explainers and short social videos. The audio sets the words and pacing, and up to its first 45 s are processed. HappyWan Prime is the fast version, and the only one that outputs 4K."
       limits: "Audio past 45 s is ignored, and recordings under 2 s are extended with silence. The generated voice can differ from the original recording. The output takes a supported aspect ratio close to the portrait's proportions. Works best with one clearly visible speaker, good lighting, a face toward the camera, the mouth visible, and products and hands below the face."
       inputs:
         audio: "A nonempty speech recording, 2 to 45 s recommended, that drives the words and pacing; clean speech with little background noise or music works best."
@@ -3681,7 +3742,7 @@ models:
         accepts: "image"
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
+        description: "Run on HappyWan Prime, which finishes faster and can make 4K"
         label: "Prime"
         switches_model: true
         default: false
@@ -3690,8 +3751,15 @@ models:
       resolution:
         description: "Output resolution"
         default: "720p"
-        values: ["480p", "720p"]
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
         fill: "panel"
+    # Alibaba's model page: 4K is output by HappyWan Prime alone.
+    forces:
+      - id: "prime_4k"
+        when: { equals: { resolution: "4k" } }
+        set: { prime: true }
+        lock: true
 
   - name: "sync-lipsync-3"
     display_name: "Sync Lipsync 3"
@@ -3993,14 +4061,15 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Upscales a short clip, adding detail"
-    guide: "Enlarges a short MP4 clip by 1.5 to 3 times; creative adds detail, optionally guided by a prompt, precise stays with the source."
+    guide: "Enlarges an MP4 clip of up to a minute: up to 5 times while creative adds detail, optionally guided by a prompt, up to 3 times while precise stays with the source."
     usage:
-      strengths: "Black Forest Labs' FLUX.3 video upscaler multiplies the size by 1.5 to 3, keeping the aspect ratio. Creativity 1 enhances detail creatively and can follow a prompt; 0 stays faithful to the source."
-      limits: "Takes MP4 only, up to 20 seconds and 50 MB."
+      strengths: "Black Forest Labs' FLUX.3 video upscaler multiplies the size by 1.5 to 5, keeping the aspect ratio. Creativity 1 enhances detail creatively and can follow a prompt; 0 stays faithful to the source and reaches 3 times."
+      limits: "Takes MP4 only, up to 60 seconds and 50 MB, at most 2560x1440 per frame. An output frame holds at most about 13.75 megapixels, so a 720p source reaches about 3.9 times; a clip above 30 fps comes back at 30 fps or less."
       inputs: {}
       prompt: "Optional: describes the detail to bring out. Empty gives a neutral upscale."
       sources:
         - "https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt"
+        - "https://api.bfl.ai/openapi.json"
     generation_time: 70
     icon: "flux"
     params:
@@ -4014,15 +4083,20 @@ models:
         description: "How many times larger"
         default: 2
         min: 1.5
-        max: 3
-        step: 0.5
+        max: 5
+        step: 0.1
         fill: "tool"
+        bounds:
+          - when: { equals: { creativity: 0 } }
+            max: 3
+        max_result_pixels: 13750000
       video:
         description: "Source video"
         default: null
         accepts: "video"
-        max_total_duration: 20
+        max_total_duration: 60
         max_bytes: 52428800
+        max_frame: [2560, 1440]
         containers: ["mp4"]
         fill: "tool"
 

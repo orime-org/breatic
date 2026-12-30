@@ -550,7 +550,10 @@ export function renderProductGuide(): string {
       `${quoted(t("preferences.themeMode.system"))}; and a star with the credits left in the studio this ` +
       "project belongs to, which everyone generating here draws on, less what generations, readings and tools still running hold " +
       "until they are charged (a grey bar while it loads, a dash when it " +
-      "cannot be loaded); it only shows the balance, and topping up is not done here. The Owner also has a " +
+      "cannot be loaded); topping up is not done here. For the project's Owner and the studio's admin it is a button that " +
+      "opens this project's usage: the storage it takes up, the credits it used over " +
+      `${quoted(t("usage.range30d"))}, ${quoted(t("usage.range90d"))} or ${quoted(t("usage.rangeAll"))} with a chart, and how much each person used; ` +
+      `the same opens from ${quoted(t("studio.container.card.usage"))} in the menu on the project's card on the studio page. The Owner also has a ` +
       "person icon with a plus, which opens " +
       `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
       `${quoted(t("share.role.edit"))}, ${quoted(t("share.role.comment"))} or ${quoted(t("share.role.view"))} beside it, and under it every member of the ` +
@@ -1608,7 +1611,10 @@ export function renderProductGuide(): string {
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
-      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
+      `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
+      `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
+      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
@@ -1940,7 +1946,8 @@ export function renderProductGuide(): string {
       `take ${quoted(t("canvas.generatePanel.param.target_resolution"))} and a clip no longer than ten minutes; ` +
       `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
       `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
-      "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
+      "clip of up to 60 seconds, 50 MB and 2560 by 1440; it enlarges up to 5 times while adding detail and up to 3 times while faithful to " +
+      "the source, and its slider ends sooner on a large clip (3.8 times for 720p, 2.5 for 1080p), at the largest size the model makes; on another clip pressing the upward-arrow button says why. " +
       `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
       `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
       "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +
@@ -3282,9 +3289,10 @@ export function renderProductGuide(): string {
       "until the month resets (on the first of the month, UTC); work already running finishes. Adding credits " +
       "does not lift it, so the message has no button; only the Studio's admin can change the limits. They are " +
       `on the Studio page's ${quoted(t("studio.container.tabs.credits"))} tab, under ${quoted(t("studio.container.credits.spendCap.title"))}: ` +
-      `${quoted(t("studio.container.credits.spendCap.studioMonthly"))} and ${quoted(t("studio.container.credits.spendCap.memberDefault"))}, each ` +
-      `${quoted(t("studio.container.credits.spendCap.notSet"))} or an amount per month, with what the Studio spent this month and ` +
-      "when it resets; below, everyone who can spend there, Studio members and " +
+      `${quoted(t("studio.container.credits.spendCap.studioMonthly"))}, beside what the Studio spent this month, and ` +
+      `${quoted(t("studio.container.credits.spendCap.memberDefault"))}, with when they reset beside the title and ` +
+      `${quoted(t("studio.container.credits.spendCap.edit"))}, which opens a dialog where each is ` +
+      `${quoted(t("studio.container.credits.spendCap.unlimited"))} or an amount per month; below, everyone who can spend there, Studio members and ` +
       `${quoted(t("studio.container.credits.spendCap.relationProjectCollaborator"))} alike, with what they spent and the limit that ` +
       `applies, where ${quoted(t("studio.container.credits.spendCap.override"))} opens a dialog that gives one person a limit of their own (an amount, ` +
       `${quoted(t("studio.container.credits.spendCap.unlimited"))} or ${quoted(t("studio.container.credits.spendCap.zero"))}) or puts them back on the default ` +
