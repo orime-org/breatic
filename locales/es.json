@@ -356,6 +356,10 @@
     "spend_cap": {
       "member": "Alcanzaste tu límite de gasto mensual en este estudio ({limit, select, 1 {1 crédito} other {{limit} créditos}}). Contacta con el administrador del estudio si necesitas más.",
       "studio": "Este estudio alcanzó su límite de gasto mensual. Contacta con el administrador del estudio."
+    },
+    "generation": {
+      "paused": "El sistema se está preparando para una actualización y no acepta nuevas generaciones por ahora. Lo que ya iniciaste terminará con normalidad. Vuelve a intentarlo en unos minutos.",
+      "operator_invalid": "El nombre del operador debe tener entre 1 y 128 caracteres visibles."
     }
   },
   "chat": {

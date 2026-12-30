@@ -37,7 +37,7 @@
 import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
-import { AppError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
+import { AppError, GenerationPausedError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
 import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
@@ -87,6 +87,13 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
             },
           },
           429,
+          { "Retry-After": String(err.retryAfterSeconds) },
+        );
+      }
+      if (err instanceof GenerationPausedError) {
+        return c.json(
+          { error: { code: err.statusCode, message: err.message, reason: err.reason } },
+          503,
           { "Retry-After": String(err.retryAfterSeconds) },
         );
       }

@@ -440,6 +440,34 @@ export async function requestAccountConsumerFreeze(control: AccountFreezeControl
 }
 
 /**
+ * Count every live consumer of the asked kinds across all users and instances (inner#2522). A record lives as long as
+ * its lease, so one whose instance died stops counting when the lease runs out; a stopping one still counts, as its
+ * work is still finishing.
+ * @param kinds - The kinds to count.
+ * @returns How many live records each asked kind has, zero for none.
+ * @throws {Error} When the registry cannot be read.
+ */
+export async function countAccountConsumers(kinds: readonly string[]): Promise<Record<string, number>> {
+  const counts: Record<string, number> = Object.fromEntries(kinds.map((kind) => [kind, 0]));
+  const redis = getStreamRedis();
+  const prefix = `${env.REDIS_KEY_PREFIX}:account-consumer:`;
+  const batch = getAccountAccessConfig().scan_batch;
+  let cursor = "0";
+  do {
+    const [next, keys] = await redis.scan(cursor, "MATCH", `${prefix}*`, "COUNT", batch);
+    cursor = next;
+    if (keys.length === 0) continue;
+    for (const row of await redis.mget(...keys)) {
+      if (row === null) continue;
+      let parsed: ReturnType<typeof recordSchema.safeParse>;
+      try { parsed = recordSchema.safeParse(JSON.parse(row)); } catch { continue; }
+      if (parsed.success && parsed.data.kind in counts) counts[parsed.data.kind]! += 1;
+    }
+  } while (cursor !== "0");
+  return counts;
+}
+
+/**
  * Drain this service boot's consumers and close its dedicated subscriber.
  * @throws {Error} When a stop or dedicated connection cannot close.
  */
