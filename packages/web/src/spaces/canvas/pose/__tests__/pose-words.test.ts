@@ -4,7 +4,9 @@
 import { INTERFACE_LOCALE_CODES, extractPromptText, setLocale, type PoseFigure, type PoseScene } from '@breatic/shared';
 import { describe, expect, it } from 'vitest';
 
-import { FACINGS, jointsOf, newFigure, posesOf, pullHandle, turnFigure, withPreset, type Frame, type PoseKind, type Preset } from '../pose-figure';
+import { FACINGS, flipFigure, jointsOf, newFigure, posesOf, pullHandle, turnFigure, withPreset, type Frame, type PoseKind, type Preset } from '../pose-figure';
+import { referenceNote } from '@web/spaces/canvas/generate/reference-mention';
+import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { poseWords } from '../pose-words';
 
 const FRAME: Frame = { w: 1024, h: 1024 };
@@ -35,8 +37,23 @@ describe('poseWords', () => {
     );
   });
 
-  it('speaks of no person when there are only animals', () => {
-    expect(poseWords(scene(newFigure('horse', 0.5, FRAME, [])), 'P')).not.toContain('real person');
+  it('speaks of animals alone as animals, with no person, arm or clothes', () => {
+    const words = poseWords(scene(newFigure('horse', 0.5, FRAME, [])), 'P');
+    expect(words).not.toMatch(/person|people|arm|sleeve|trouser|clothes|wear/);
+    expect(words).toContain('gray torso, blue right front leg, red left front leg, green right hind leg, purple left hind leg');
+  });
+
+  it('says which colours the front legs of an animal beside a person take', () => {
+    const one = newFigure('person', 0.5, FRAME, []);
+    expect(poseWords(scene(one, newFigure('dog', 0.2, FRAME, [one])), 'P')).toContain('on an animal, the front legs take the arm colors');
+    expect(poseWords(scene(one), 'P')).not.toContain('animal');
+  });
+
+  it.each([['right', 'left'], ['left', 'right']] as const)('says someone lying seen from the side, feet to the %s, looks up', (facing, head) => {
+    const f = turnFigure(posed('person', 'lie'), facing, FRAME);
+    const j = jointsOf(f, FRAME);
+    expect(Math.sign(j.crown[0] - j.rFo[0])).toBe(head === 'left' ? -1 : 1);
+    expect(poseWords(scene(f), 'P')).toContain(`lying down, seen from the side, face up, head on the ${head} of the picture`);
   });
 
   // A name a model believes over the picture: it stays only while it is still true.
@@ -50,12 +67,18 @@ describe('poseWords', () => {
     ['a moved hand of someone sitting', 'person', 'sit', 'rHa', 'sitting on a chair or stool, with the hands and feet'],
     ['a moved foot of someone kneeling', 'person', 'kneel', 'rFo', 'kneeling, with the hands and feet'],
     ['a sitting dog', 'dog', 'sit', undefined, 'a dog, sitting, side view'],
-    ['a moved paw of a lying cat', 'cat', 'lie', 'rFP', 'lying down, with the hands and feet'],
+    ['a moved paw of a lying cat', 'cat', 'lie', 'rFP', 'lying down, with the legs exactly where the picture puts them'],
     ['a moved paw of a running dog', 'dog', 'run', 'lHP', 'in the pose the picture shows'],
-    ['a moved tail of a rearing horse', 'horse', 'rear', 'tail', 'rearing up with the front legs in the air, with the hands and feet'],
+    ['a moved tail of a rearing horse', 'horse', 'rear', 'tail', 'rearing up with the front legs in the air, with the legs exactly where the picture puts them'],
   ])('names the pose of %s', (_name, kind, preset, drag, words) => {
     expect(poseWords(scene(posed(kind, preset, drag)), 'P')).toContain(words);
   });
+
+  it.each([['person', 'wave', 'waving'], ['person', 'walk', 'walking'], ['person', 'run', 'running'], ['person', 'lie', 'lying down'], ['dog', 'run', 'running']] as const)(
+    'names the pose of a %s in %s after it is flipped', (kind, preset, word) => {
+      expect(poseWords(scene(flipFigure(turnFigure(posed(kind, preset), 'front', FRAME), FRAME)), 'P')).toContain(`${word}, facing the camera`);
+    },
+  );
 
   it('says a back shows no face', () => {
     expect(poseWords(scene(turnFigure(newFigure('person', 0.5, FRAME, []), 'back', FRAME)), 'P')).toContain('face not visible');
@@ -75,6 +98,14 @@ describe('poseWords', () => {
       }
     }
     expect(read.size).toBe(INTERFACE_LOCALE_CODES.length * 2);
+  });
+
+  it('sets a name apart in a language written the other way, so the note reads its own way', () => {
+    const row = { sourceNodeName: 'photo.png', pose: scene(newFigure('person', 0.5, FRAME, [])) } as unknown as ReferenceRailItem;
+    setLocale('ar');
+    expect(referenceNote(row)).toMatch(/^\u2068photo\.png\u2069 /);
+    setLocale('en');
+    expect(referenceNote(row)).toMatch(/^photo\.png is a pose diagram/);
   });
 
   it('writes the height in the unit of the interface language', () => {

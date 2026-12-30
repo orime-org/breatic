@@ -1474,12 +1474,13 @@
       },
       "note": "Sent to the model with the picture",
       "words": {
-        "image": "{image} is a pose diagram, there only to show the composition and the poses. {people, select, yes {Each colored figure in it stands for one real person. } other {}}The colors only tell body parts apart (gray torso, blue right arm, red left arm, green right leg, purple left leg) and have nothing to do with skin or clothes, and the white is not the background either; choose the clothes and their colors anew from the prompt and the scene, both sleeves in the same color and both trouser legs in the same color. {several, select, yes {From left to right there are {count}: {figures}} other {It shows {figures}}}. Follow the picture for positions, poses, facing, heights and builds. Where the prompt says who the people are, how old they are or what they wear, follow the prompt.",
+        "image": "{image} is a pose diagram, there only to show the composition and the poses. {people, select, yes {Each colored figure in it stands for one real person. The colors only tell body parts apart (gray torso, blue right arm, red left arm, green right leg, purple left leg{animals, select, yes {; on an animal, the front legs take the arm colors} other {}}) and have nothing to do with skin or clothes, and the white is not the background either; choose the clothes and their colors anew from the prompt and the scene, both sleeves in the same color and both trouser legs in the same color.} other {The colors only tell body parts apart (gray torso, blue right front leg, red left front leg, green right hind leg, purple left hind leg) and have nothing to do with the coat, and the white is not the background either.}} {several, select, yes {From left to right there are {count}: {figures}} other {It shows {figures}}}. Follow the picture for positions, poses, facing, heights and builds.{people, select, yes { Where the prompt says who the people are, how old they are or what they wear, follow the prompt.} other {}}",
         "person": "{who}, about {height} tall{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
         "animal": "{who}{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
         "nth": "number {n}, {figure}",
         "between": "; ",
         "placed": "{pose}, with the hands and feet exactly where the picture puts them",
+        "placedAnimal": "{pose}, with the legs exactly where the picture puts them",
         "drawn": "in the pose the picture shows",
         "who": {
           "femaleChild": "a little girl",
@@ -1511,7 +1512,9 @@
           "front": "facing the camera",
           "back": "with the back to the camera, face not visible",
           "left": "side view, facing left",
-          "right": "side view, facing right"
+          "right": "side view, facing right",
+          "lieLeft": "seen from the side, face up, head on the right of the picture",
+          "lieRight": "seen from the side, face up, head on the left of the picture"
         }
       }
     },

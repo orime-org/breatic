@@ -34,7 +34,7 @@ import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 import type { MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
-import { dialogueText, t, type NodeType } from '@breatic/shared';
+import { dialogueText, getLocale, isolate, t, type NodeType } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 
 /** Options for the {@link ReferenceMention} node. */
@@ -91,7 +91,7 @@ export function referenceFullscreen(row: ReferenceRailItem | undefined): MediaFu
  * @returns The words, or undefined for any other reference.
  */
 export function referenceNote(row: ReferenceRailItem | undefined): string | undefined {
-  return row?.pose && poseWords(row.pose, row.sourceNodeName || t('canvas.generatePanel.reference'));
+  return row?.pose && poseWords(row.pose, isolate(row.sourceNodeName || t('canvas.generatePanel.reference'), getLocale()));
 }
 
 /**

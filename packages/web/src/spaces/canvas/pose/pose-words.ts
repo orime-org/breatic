@@ -56,7 +56,7 @@ function poseText(f: PoseFigure): string {
   if (moved.length === 0) return name(f.preset);
   if (!LOW.has(f.preset) && moved.some((bone) => LEG[person ? 'person' : 'animal'].test(bone))) return t('canvas.pose.words.drawn');
   const waved = f.preset === 'wave' && moved.some((bone) => /^[rl][UF]A$/.test(bone));
-  return t('canvas.pose.words.placed', { pose: name(waved ? 'stand' : f.preset) });
+  return t(person ? 'canvas.pose.words.placed' : 'canvas.pose.words.placedAnimal', { pose: name(waved ? 'stand' : f.preset) });
 }
 
 /**
@@ -65,7 +65,10 @@ function poseText(f: PoseFigure): string {
  * @returns The words.
  */
 function figureText(f: PoseFigure): string {
-  const common = { build: buildName(f.build), pose: poseText(f), facing: t(`canvas.pose.words.facing.${f.facing}`) };
+  // Someone lying on their back and seen from the side looks up, whichever way the side view faces.
+  const lying = f.kind === 'person' && f.preset === 'lie' && (f.facing === 'left' || f.facing === 'right');
+  const facing = lying ? (f.facing === 'left' ? 'lieLeft' : 'lieRight') : f.facing;
+  const common = { build: buildName(f.build), pose: poseText(f), facing: t(`canvas.pose.words.facing.${facing}`) };
   if (f.kind !== 'person') return t('canvas.pose.words.animal', { who: t(`canvas.pose.words.who.${f.kind}`), ...common });
   const age = f.age.charAt(0).toUpperCase() + f.age.slice(1);
   return t('canvas.pose.words.person', { who: t(`canvas.pose.words.who.${f.gender}${age}`), height: heightText(f.height), ...common });
@@ -83,6 +86,7 @@ export function poseWords(scene: PoseScene, image: string): string {
   return t('canvas.pose.words.image', {
     image,
     people: figures.some((f) => f.kind === 'person') ? 'yes' : 'no',
+    animals: figures.some((f) => f.kind !== 'person') ? 'yes' : 'no',
     several: several ? 'yes' : 'no',
     count: figures.length,
     figures: figures.map((f, i) => (several ? t('canvas.pose.words.nth', { n: i + 1, figure: figureText(f) }) : figureText(f))).join(t('canvas.pose.words.between')),

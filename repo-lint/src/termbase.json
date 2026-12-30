@@ -7157,6 +7157,7 @@
       "canvas.pose.facings.left",
       "canvas.pose.flip",
       "canvas.pose.words.facing.left",
+      "canvas.pose.words.facing.lieRight",
       "canvas.pose.words.image",
       "canvas.task.failure.param_too_short",
       "canvas.template.comic-drama-cast-sheet.input.partner.note",
@@ -21433,6 +21434,7 @@
       ]
     },
     "except": [
+      "canvas.pose.words.image",
       "canvas.pose.words.pose.rear"
     ]
   },

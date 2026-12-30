@@ -1474,12 +1474,13 @@
       },
       "note": "Se envía al modelo junto con la imagen",
       "words": {
-        "image": "{image} es un esquema de poses que solo sirve para indicar la composición y las poses. {people, select, yes {Cada figura de colores representa a una persona real. } other {}}Los colores solo distinguen las partes del cuerpo (tronco gris, brazo derecho azul, brazo izquierdo rojo, pierna derecha verde, pierna izquierda violeta) y no tienen que ver con la piel ni la ropa, y el blanco tampoco es el fondo; diseña de nuevo el estilo y los colores de la ropa según el prompt y la escena, con las dos mangas del mismo color y las dos perneras del mismo color. {several, select, yes {De izquierda a derecha hay {count}: {figures}} other {Se ve {figures}}}. Sigue la imagen en las posiciones, las poses, la orientación, las estaturas y las complexiones. Si el prompt dice quiénes son las personas, qué edad tienen o qué llevan puesto, sigue el prompt.",
+        "image": "{image} es un esquema de poses que solo sirve para indicar la composición y las poses. {people, select, yes {Cada figura de colores representa a una persona real. Los colores solo distinguen las partes del cuerpo (tronco gris, brazo derecho azul, brazo izquierdo rojo, pierna derecha verde, pierna izquierda violeta{animals, select, yes {; en un animal, las patas delanteras llevan los colores de los brazos} other {}}) y no tienen que ver con la piel ni la ropa, y el blanco tampoco es el fondo; diseña de nuevo el estilo y los colores de la ropa según el prompt y la escena, con las dos mangas del mismo color y las dos perneras del mismo color.} other {Los colores solo distinguen las partes del cuerpo (tronco gris, pata delantera derecha azul, pata delantera izquierda roja, pata trasera derecha verde, pata trasera izquierda violeta) y no tienen que ver con el pelaje, y el blanco tampoco es el fondo.}} {several, select, yes {De izquierda a derecha hay {count}: {figures}} other {Se ve {figures}}}. Sigue la imagen en las posiciones, las poses, la orientación, las estaturas y las complexiones.{people, select, yes { Si el prompt dice quiénes son las personas, qué edad tienen o qué llevan puesto, sigue el prompt.} other {}}",
         "person": "{who}, de unos {height} de estatura{build, select, slim {, de complexión delgada} sturdy {, de complexión robusta} heavy {, de complexión gruesa} other {}}, {pose}, {facing}",
         "animal": "{who}{build, select, slim {, de complexión delgada} sturdy {, de complexión robusta} heavy {, de complexión gruesa} other {}}, {pose}, {facing}",
         "nth": "número {n}, {figure}",
         "between": "; ",
         "placed": "{pose}, con las manos y los pies exactamente donde los pone la imagen",
+        "placedAnimal": "{pose}, con las patas exactamente donde las pone la imagen",
         "drawn": "en la pose que muestra la imagen",
         "who": {
           "femaleChild": "una niña",
@@ -1511,7 +1512,9 @@
           "front": "de frente a la cámara",
           "back": "de espaldas a la cámara, sin que se vea la cara",
           "left": "de perfil, mirando a la izquierda de la imagen",
-          "right": "de perfil, mirando a la derecha de la imagen"
+          "right": "de perfil, mirando a la derecha de la imagen",
+          "lieLeft": "visto de lado, con la cara hacia arriba y la cabeza a la derecha de la imagen",
+          "lieRight": "visto de lado, con la cara hacia arriba y la cabeza a la izquierda de la imagen"
         }
       }
     },

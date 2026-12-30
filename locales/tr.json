@@ -1474,12 +1474,13 @@
       },
       "note": "Görselle birlikte modele gönderilir",
       "words": {
-        "image": "{image} bir poz şemasıdır ve yalnızca kompozisyonu ve pozları gösterir. {people, select, yes {İçindeki her renkli figür gerçek bir kişiyi temsil eder. } other {}}Renkler yalnızca vücut bölümlerini ayırır (gri gövde, mavi sağ kol, kırmızı sol kol, yeşil sağ bacak, mor sol bacak); ten ya da kıyafetle ilgisi yoktur ve beyaz zemin de arka plan değildir. Kıyafetlerin tarzını ve renklerini prompta ve sahneye göre yeniden tasarla; iki kol aynı renkte, iki paça da aynı renkte olsun. {several, select, yes {Soldan sağa toplam {count}: {figures}} other {Görselde şu var: {figures}}}. Konumlarda, pozlarda, yönlerde, boylarda ve vücut yapılarında görseli izle. Kişilerin kim olduğu, kaç yaşında olduğu ya da ne giydiği promptta yazıyorsa promptu izle.",
+        "image": "{image} bir poz şemasıdır ve yalnızca kompozisyonu ve pozları gösterir. {people, select, yes {İçindeki her renkli figür gerçek bir kişiyi temsil eder. Renkler yalnızca vücut bölümlerini ayırır (gri gövde, mavi sağ kol, kırmızı sol kol, yeşil sağ bacak, mor sol bacak{animals, select, yes {; hayvanlarda ön bacaklar kolların renklerindedir} other {}}); ten ya da kıyafetle ilgisi yoktur ve beyaz zemin de arka plan değildir. Kıyafetlerin tarzını ve renklerini prompta ve sahneye göre yeniden tasarla; iki kol aynı renkte, iki paça da aynı renkte olsun.} other {Renkler yalnızca vücut bölümlerini ayırır (gri gövde, mavi sağ ön bacak, kırmızı sol ön bacak, yeşil sağ arka bacak, mor sol arka bacak); tüylerin rengiyle ilgisi yoktur ve beyaz zemin de arka plan değildir.}} {several, select, yes {Soldan sağa toplam {count}: {figures}} other {Görselde şu var: {figures}}}. Konumlarda, pozlarda, yönlerde, boylarda ve vücut yapılarında görseli izle.{people, select, yes { Kişilerin kim olduğu, kaç yaşında olduğu ya da ne giydiği promptta yazıyorsa promptu izle.} other {}}",
         "person": "{who}, yaklaşık {height} boyunda{build, select, slim {, zayıf yapılı} sturdy {, güçlü yapılı} heavy {, kilolu} other {}}, {pose}, {facing}",
         "animal": "{who}{build, select, slim {, zayıf yapılı} sturdy {, güçlü yapılı} heavy {, kilolu} other {}}, {pose}, {facing}",
         "nth": "{n} numara, {figure}",
         "between": "; ",
         "placed": "{pose}, eller ve ayaklar tam olarak görseldeki yerinde",
+        "placedAnimal": "{pose}, bacaklar tam olarak görseldeki yerinde",
         "drawn": "pozu görseldeki gibi",
         "who": {
           "femaleChild": "küçük bir kız",
@@ -1511,7 +1512,9 @@
           "front": "yüzü kameraya dönük",
           "back": "sırtı kameraya dönük, yüzü görünmüyor",
           "left": "yandan görünüm, görselin soluna dönük",
-          "right": "yandan görünüm, görselin sağına dönük"
+          "right": "yandan görünüm, görselin sağına dönük",
+          "lieLeft": "yandan görünüm, yüzü yukarı dönük, başı görselin sağında",
+          "lieRight": "yandan görünüm, yüzü yukarı dönük, başı görselin solunda"
         }
       }
     },

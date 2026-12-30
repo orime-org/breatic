@@ -119,10 +119,10 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
 /** The pieces of the words a pose image is sent with (inner#1827). */
 const POSE_WORDS: Readonly<Record<string, Excluded>> = Object.fromEntries(
   [
-    "image", "person", "animal", "nth", "between", "placed", "drawn",
+    "image", "person", "animal", "nth", "between", "placed", "placedAnimal", "drawn",
     ...["femaleChild", "femaleTeen", "femaleAdult", "femaleElder", "maleChild", "maleTeen", "maleAdult", "maleElder", "dog", "cat", "horse"].map((who) => `who.${who}`),
     ...["stand", "sit", "walk", "run", "squat", "kneel", "lie", "wave", "sitAnimal", "lieAnimal", "rear"].map((pose) => `pose.${pose}`),
-    ...["front", "back", "left", "right"].map((facing) => `facing.${facing}`),
+    ...["front", "back", "left", "right", "lieLeft", "lieRight"].map((facing) => `facing.${facing}`),
   ].map((piece) => [`canvas.pose.words.${piece}`, { excluded: REASONS.MODEL_WORDS }]),
 );
 
