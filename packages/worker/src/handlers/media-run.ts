@@ -67,8 +67,8 @@ export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
 export interface SourceFacts {
   sha256: string;
   durationSeconds: number | null;
-  width?: number | null;
-  height?: number | null;
+  width: number | null;
+  height: number | null;
 }
 
 /** What the run reads and writes besides provider. */

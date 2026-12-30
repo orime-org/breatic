@@ -104,7 +104,7 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
         retired.push(args);
       },
     },
-    sourceOf: async (url) => (url === "https://cdn/a.mp3" ? { sha256: "sha-a", durationSeconds: 12.5 } : null),
+    sourceOf: async (url) => (url === "https://cdn/a.mp3" ? { sha256: "sha-a", durationSeconds: 12.5, width: null, height: null } : null),
     legacy: async () => legacy,
     pollIntervalMs: 1_000,
   };
@@ -152,7 +152,7 @@ describe("a new task", () => {
   it("plans with each source's length, a list's only when every entry's is known", async () => {
     const lengths: Record<string, number | null> = { "https://cdn/a.mp4": 4, "https://cdn/b.mp4": 6, "https://cdn/c.mp4": null };
     const { run, deps } = setup({}, { plan: vi.fn(async () => send(ticket(1, "send"))), send: vi.fn(async () => running(ticket(2, "running"))) });
-    deps.sourceOf = async (url) => (url in lengths ? { sha256: `sha-${url.slice(-5, -4)}`, durationSeconds: lengths[url]! } : null);
+    deps.sourceOf = async (url) => (url in lengths ? { sha256: `sha-${url.slice(-5, -4)}`, durationSeconds: lengths[url]!, width: null, height: null } : null);
     const input = {
       prompt: "",
       params: {
