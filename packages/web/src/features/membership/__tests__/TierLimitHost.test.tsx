@@ -6,7 +6,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale, type TierLimitReached } from '@breatic/shared';
@@ -18,9 +18,9 @@ import { useMembershipPanel } from '@web/stores/membership-panel';
 
 vi.mock('@web/data/api/account', () => ({ accountApi: { membership: () => new Promise(() => {}) } }));
 
-/** Where the page is, for the parameter the host takes off. */
+/** Where the page is, for the parameter the host takes off, and a way to another page. */
 function Address(): React.JSX.Element {
-  return <output data-testid='address'>{useLocation().search}</output>;
+  return <><output data-testid='address'>{useLocation().search}</output><Link to='/studio/lin?panel=membership'>reminder</Link></>;
 }
 
 /**
@@ -117,6 +117,12 @@ describe('the membership panel', () => {
     draw('/project/p1?panel=membership&x=1');
     expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
     expect(screen.getByTestId('address')).toHaveTextContent('?x=1');
+  });
+
+  it('opens on the page a reminder leads to from another one', async () => {
+    draw();
+    await userEvent.setup().click(screen.getByRole('link', { name: 'reminder' }));
+    expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
   });
 
   it('goes with the page it stands over, so the next one starts without it', () => {

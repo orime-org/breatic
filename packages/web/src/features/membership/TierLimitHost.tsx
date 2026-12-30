@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -41,13 +41,15 @@ export default function TierLimitHost(): React.JSX.Element {
   const t = useTranslation();
   const prompt = useTierLimitPrompt((s) => s.prompt);
   const panelOpen = useMembershipPanel((s) => s.open);
+  const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   useMembershipCheckoutReturn();
-  // Neither outlives the page it stands over, a sign-out from another tab included.
+  // Neither outlives the page it stands over: another address, with one host serving them all, or a sign-out from
+  // another tab.
   React.useEffect(() => () => {
     closePrompt();
     setPanel(false);
-  }, []);
+  }, [pathname]);
 
   const fromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'membership';
   React.useEffect(() => {

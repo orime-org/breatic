@@ -6,12 +6,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { TierLimitReached } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { projectInvitationsApi } from '@web/data/api/project-invitations';
+import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
@@ -35,7 +36,8 @@ const FULL: TierLimitReached = { limit: 'project_members', max: 3, remedy: 'upgr
 
 /** Open the popover as the Project's owner, beside something else on the page. */
 function setup(): void {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // The app's own stale time: a seat read on the last opening must not answer this one.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   useUIStore.setState({ shareOpen: true });
   render(
     <QueryClientProvider client={client}>
@@ -86,6 +88,32 @@ describe('ShareDialog and the collaborator ceiling', () => {
     expect(screen.getByTestId('share-popover')).toHaveFocus();
     await act(async () => answer([FULL]));
     expect(await screen.findByTestId('share-full')).toBeInTheDocument();
+  });
+
+  it('keeps the form and what is typed while the member list is read again', async () => {
+    vi.mocked(studiosApi.listMembers).mockRejectedValueOnce(new Error('unreachable'));
+    const user = userEvent.setup();
+    setup();
+    await user.type(await screen.findByTestId('share-invite-input'), 'new@example.test');
+    vi.mocked(readTierLimits).mockImplementation(() => new Promise(() => undefined));
+    await user.click(await screen.findByTestId('share-candidates-retry'));
+    await waitFor(() => expect(studiosApi.listMembers).toHaveBeenCalledTimes(2));
+    expect(readTierLimits).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('share-invite-input')).toHaveValue('new@example.test');
+  });
+
+  it('shows the form offline, and keeps it when the connection is back', async () => {
+    onlineManager.setOnline(false);
+    try {
+      setup();
+      expect(await screen.findByTestId('share-invite-input')).toBeInTheDocument();
+      vi.mocked(readTierLimits).mockImplementation(() => new Promise(() => undefined));
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(projectInvitationsApi.listPending).toHaveBeenCalled());
+      expect(screen.getByTestId('share-invite-input')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('asks about this Project, and shows the form while there is a seat', async () => {

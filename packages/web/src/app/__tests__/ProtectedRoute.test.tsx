@@ -10,7 +10,10 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import ProtectedRoute from '@web/app/ProtectedRoute';
 import { LoadingScreenHost } from '@web/components/LoadingScreen';
 import type { PersonalStudioRef } from '@breatic/shared';
+// Loaded with this file, so its lazy load inside a test does not run into the time a test waits.
+import '@web/features/membership/TierLimitHost';
 import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+import { useMembershipPanel } from '@web/stores/membership-panel';
 import { useCurrentUserStore } from '@web/stores';
 
 // Use the declarative `<MemoryRouter>` + `<Routes>` form rather than
@@ -23,7 +26,7 @@ function renderAt(
   requirePersonalStudio = true,
 ) {
   return render(
-    <>
+    <QueryClientProvider client={new QueryClient()}>
       <LoadingScreenHost />
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
@@ -42,7 +45,7 @@ function renderAt(
           />
         </Routes>
       </MemoryRouter>
-    </>,
+    </QueryClientProvider>,
   );
 }
 
@@ -207,7 +210,12 @@ describe('ProtectedRoute', () => {
 
 
   // Both pages stand at the same place in the tree, so the host is told apart by the page (inner#1040 L4).
-  it('draws a reached plan ceiling over the page, and going back leaves it behind', async () => {
+  it.each([
+    ['a project to a studio', '/studio/alice', '/project/p1'],
+    ['one studio to another', '/studio/alice', '/studio/bob'],
+    ['one tab of a studio to another', '/studio/alice', '/studio/alice/members'],
+    ['one project to another', '/project/p1', '/project/p2'],
+  ])('draws a reached plan ceiling and the membership over the page, and going back from %s leaves both behind', async (_what, before, here) => {
     useCurrentUserStore.setState({ user: { id: 'u1', name: 'Alice', email: 'a@b.com', personalStudio: studio, membershipTier: 'base' }, bootstrapped: true });
     let back!: () => void;
     /**
@@ -222,16 +230,18 @@ describe('ProtectedRoute', () => {
     const page = <ProtectedRoute><Page /></ProtectedRoute>;
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/studio/alice', '/project/p1']} initialIndex={1}>
-          <Routes><Route path='/studio/:slug' element={page} /><Route path='/project/:id' element={page} /></Routes>
+        <MemoryRouter initialEntries={[before, here]} initialIndex={1}>
+          <Routes><Route path='/studio/:slug/*' element={page} /><Route path='/project/:id' element={page} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     );
     act(() => useTierLimitPrompt.setState({ prompt: { reached: { limit: 'storage', max: null, remedy: 'ask_admin' }, doing: 'upload', everyStudio: false } }));
     expect(await screen.findByTestId('tier-limit-dialog')).toBeInTheDocument();
+    act(() => useMembershipPanel.setState({ open: true }));
     act(back);
-    expect(screen.getByText('/studio/alice')).toBeInTheDocument();
+    expect(screen.getByText(before)).toBeInTheDocument();
     await waitFor(() => expect(useTierLimitPrompt.getState().prompt).toBeNull());
+    expect(useMembershipPanel.getState().open).toBe(false);
     expect(screen.queryByTestId('tier-limit-dialog')).not.toBeInTheDocument();
   });
 });

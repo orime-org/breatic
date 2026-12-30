@@ -112,8 +112,7 @@ export default function ProtectedRoute({
   return (
     <>
       {children}
-      {/* Keyed by the kind of page, since one route element serves them all: what was told on a page goes with it. */}
-      <React.Suspense fallback={null}><TierLimitHost key={location.pathname.split('/')[1]} /></React.Suspense>
+      <React.Suspense fallback={null}><TierLimitHost /></React.Suspense>
     </>
   );
 }

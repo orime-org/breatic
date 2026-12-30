@@ -113,9 +113,11 @@ export function ShareDialog({
     queryFn: () => studiosApi.listMembers(studioSlug),
     enabled: open && isOwner,
   });
-  // Read on every opening. Offline too, where it answers at once that nothing is full: the invitation decides.
+  // Read once on every opening, since the form gives way to it: its key stays out of the Project's, which is read again
+  // under an open form, and it is read offline too, where it answers at once that nothing is full, instead of waiting
+  // for the connection to come back.
   const seats = useQuery({
-    queryKey: ['project', projectId, 'seats'],
+    queryKey: ['project-seats', projectId],
     queryFn: () => readTierLimits({ limit: 'project_members', projectId }),
     enabled: open && isOwner,
     staleTime: 0,
