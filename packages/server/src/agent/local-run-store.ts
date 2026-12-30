@@ -17,8 +17,9 @@
  * | computer | that a computer's client is connected |
  *
  * Each change is one Lua script, so two requests at once cannot both take a
- * batch, answer an ask or end a run. All of a run's keys go
- * `local_run_frames_ttl_ms` after its last frame.
+ * batch, answer an ask or end a run. A run and its frames go
+ * `local_run_frames_ttl_ms` after its last frame, `of` that long after the run
+ * opened.
  */
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";

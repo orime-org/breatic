@@ -4,16 +4,17 @@
 /**
  * Which of a user's conversations have an Agent turn running (#1394).
  *
- * A run goes on in the background on whichever server instance opened it, so
- * other tabs and devices of the same user can only learn of it from Redis.
+ * A run goes on in the background, on whichever server instance opened it or,
+ * for a local Agent, on the user's computer (inner#2487), so other tabs and
+ * devices of the same user can only learn of it from Redis.
  * Each run holds one member of a sorted set keyed by user and project, named
  * `conversation id:run id` and scored by the moment it stops counting; the run
  * holds it from its opening stage, renews it with its hold on the conversation
  * and removes it once settled, whoever is reading (inner#1717). A process that
  * dies stops renewing, and its member runs out within one lease.
  *
- * The lease is `chat_run_lease_ms`, the same span a run holds its
- * conversation for.
+ * The lease is the same span a run holds its conversation for:
+ * `chat_run_lease_ms`, or `local_run_lease_ms` for a local Agent's run.
  */
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";

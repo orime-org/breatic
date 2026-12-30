@@ -300,8 +300,8 @@ export type MessagePart =
   }
   /**
    * What the user answered when a local Agent's program asked for something
-   * outside the Project's folder (inner#2487), kept with what was asked. An
-   * ask nobody answered is not kept.
+   * outside the Project's folder or to run a command (inner#2487), kept with
+   * what was asked. An ask nobody answered is not kept.
    */
   | { type: "local-answer"; askId: string; title: string; option: LocalAskOption }
   /**

@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the programs of local Agents can reach (inner#2487, design 4.6): the
- * network, and of the user's own files only the Project's folder, where every
- * file the user gives is copied to. Without this, a web page or a script an
- * Agent reads could have it send any file of the user's away.
+ * What Claude Code and Codex can reach as local Agents (inner#2487, design
+ * 4.6): the network, the system, the tools with their settings, and of the
+ * user's other files only the Project's folder, where every file the user
+ * gives is copied to. Without this, a web page or a script an Agent reads could
+ * have it send any file of the user's away. On Windows nothing limits what a
+ * command reads. Any other program asks the user instead (`acp.ts`).
  */
 
 import { existsSync, realpathSync } from "node:fs";

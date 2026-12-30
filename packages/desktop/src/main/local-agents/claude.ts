@@ -17,7 +17,7 @@ import { gitSettingsFor, mainCheckout } from "@desktop/main/local-agents/git-set
 import { claudeLimits } from "@desktop/main/local-agents/limits.js";
 import { env, GROUP, lastWords, lines, stopper } from "@desktop/main/local-agents/process.js";
 
-/** What its own tools do; any other goes by its name. */
+/** What its own tools do; any other counts as `other`. */
 const TOOLS: Record<string, LocalToolKind> = {
   Bash: "command", PowerShell: "command", Write: "write", Edit: "write", MultiEdit: "write", NotebookEdit: "write",
   Read: "read", Glob: "read", Grep: "read", LS: "read", WebSearch: "web", WebFetch: "web", TodoWrite: "plan",

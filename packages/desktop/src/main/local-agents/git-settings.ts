@@ -241,8 +241,8 @@ export function mainCheckout(cwd: string): string | undefined {
 }
 
 /**
- * Give a run a copy of the user's git settings. Windows holds the programs to
- * no folder, so they read the user's own there.
+ * Give a run a copy of the user's git settings. On Windows nothing limits what
+ * a command reads, so git reads the user's own there.
  * @param own - The run's folder for its own files.
  * @param named - The file the user's settings of the program name as those of git; none when they name none.
  * @param home - The user's home folder.

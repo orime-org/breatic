@@ -4,7 +4,8 @@
 /**
  * The documents one run of a local Agent works on (inner#2487): each is
  * connected the first time the run needs it and let go when the run ends,
- * since collab takes these connections in only while a run goes on.
+ * since collab lets these connections write without a seat only while a run
+ * goes on.
  */
 
 import type { HocuspocusProvider } from '@hocuspocus/provider';

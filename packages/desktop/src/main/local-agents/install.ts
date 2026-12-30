@@ -4,7 +4,8 @@
 /**
  * Installing the programs of the registry (inner#2487): each from where its
  * maker publishes it, into the client's own data folder, with the Node.js or
- * uv it needs, so nothing on the user's computer has to be there before.
+ * uv it needs, so nothing on the user's computer has to be there before but,
+ * on Linux, `unzip` for the ones that come as a zip file.
  */
 
 import { spawn } from "node:child_process";

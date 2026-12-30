@@ -17,7 +17,7 @@ import { runNamedIn } from '@web/stores/chat-sessions';
 
 /**
  * What a local Agent's program asks before it touches a file outside the
- * Project's folder (inner#2487). It waits until it is answered, from whichever
+ * Project's folder or runs a command (inner#2487). It waits until it is answered, from whichever
  * page answers first; the card goes once the reply says that it was.
  * @param root0 - The component props.
  * @param root0.ask - What it asks.

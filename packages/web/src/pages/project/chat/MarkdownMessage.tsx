@@ -61,8 +61,8 @@ interface MarkdownMessageProps {
    */
   citations?: Record<number, ChatSource>;
   /**
-   * The tool steps that did not finish, in the order the placeholders in
-   * `content` name them (inner#1620).
+   * The tool steps that did not finish and what a local Agent did, in the order
+   * the placeholders in `content` name them (inner#1620).
    */
   stepLines?: Array<ChatFailureLine | ChatLocalStep>;
 }

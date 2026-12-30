@@ -52,7 +52,7 @@ Check: will a user read this sentence? Then it must come from `t()`.
 
 ### SSE streams carry no ownership ids
 
-**SSE is used only by agent chat (`GET /chat/conversations/:id/stream` in `routes/chat.ts`), the client of local Agents (`GET /local-agent/events` in `routes/local-agent.ts`) and the text mini-tool (`routes/text-tools.ts`), and event `data` carries no ownership ids.** Ownership is held by the `conversations` row (`user_id`, `project_id`); per-operation audit goes to the application logger, not onto the wire.
+**SSE is used only by agent chat (`GET /chat/conversations/:id/stream` in `routes/chat.ts`), the client of local Agents (`GET /local-agent/events` in `routes/local-agent.ts`) and the text mini-tool (`routes/text-tools.ts`), and event `data` carries no ownership ids, except the `work` event of `GET /local-agent/events`, which names the conversation and Project of the signed-in user's own Agent that has work.** Ownership is held by the `conversations` row (`user_id`, `project_id`); per-operation audit goes to the application logger, not onto the wire.
 
 **An online Agent's run belongs to its conversation, not to a request: it runs on the server whoever reads, and its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches.** Explicit stop, conversation deletion, account freeze, shutdown or losing the account's lease stops the Agent; a page departure only releases its read. Freeze prevents subsequent Agent steps while already accepted generation and upload work retains its original identity and completion path.
 

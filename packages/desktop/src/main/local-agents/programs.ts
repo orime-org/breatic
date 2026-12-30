@@ -38,7 +38,7 @@ const MAKERS = {
 } as const;
 type Maker = keyof typeof MAKERS;
 
-/** What programs published on npm call their own command, when it is not their id. */
+/** What programs published on npm or as Python packages call their own command, when it is not their id. */
 const COMMANDS: Record<string, string> = {
   "codebuddy-code": "codebuddy", deepagents: "deepagents-acp", "factory-droid": "droid", "github-copilot-cli": "copilot", "grok-build": "grok",
   "kimi-code": "kimi", "minimax-code": "code-acp", qoder: "qodercli", "qwen-code": "qwen", "fast-agent": "fast-agent-acp",

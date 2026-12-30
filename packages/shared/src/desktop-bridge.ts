@@ -39,7 +39,7 @@ export type LocalRunEvent =
   /** It uses a tool of its own: a command, the files it touches, a web address. */
   | { kind: "tool"; id: string; tool: LocalToolKind; detail: string }
   | { kind: "tool_end"; id: string; output: string; failed: boolean }
-  /** It asks to touch something outside the Project's folder, and waits. */
+  /** It asks to touch something outside the Project's folder or to run a command, and waits. */
   | { kind: "ask"; id: string; title: string; options: LocalAskOption[] }
   /** It calls a tool it is lent, and waits. */
   | { kind: "call"; id: string; name: string; input: unknown }

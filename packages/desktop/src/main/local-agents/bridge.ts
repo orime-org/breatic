@@ -3,8 +3,9 @@
 
 /**
  * What the pages may do about local Agents (inner#2487, design 4.9). A page
- * gives ids and never a command, an address or a path; starting programs is for
- * the hidden page that runs local Agents alone.
+ * gives ids and never a command or an address; starting programs is for the
+ * hidden page that runs local Agents alone, and the one path that page gives,
+ * of a file to upload, has to lie in the Project's folder.
  */
 
 import { appendFile, mkdtemp, rm } from "node:fs/promises";

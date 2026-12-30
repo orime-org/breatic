@@ -77,7 +77,8 @@ interface ToolRunLineProps {
  * names is settled by the caller -- the newest one that has not finished.
  *
  * It lives only while the turn runs. Nothing about it is stored, so a reload
- * shows the answer and no trace of how it was assembled.
+ * shows the answer and no trace of how it was assembled; what a local Agent
+ * did has lines of its own in the reply (`LocalStepLine`).
  * @param root0 - The component props.
  * @param root0.call - The call whose sentence is showing.
  * @param root0.local - A local Agent makes it.

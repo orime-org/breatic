@@ -24,7 +24,7 @@ export type LocalComputer = z.infer<typeof localComputerSchema>;
 export const LOCAL_FAILURE_REASONS = ["local_quota", "local_signed_out", "local_folder_missing", "local_no_program", "local_program_failed"] as const;
 export type LocalFailureReason = (typeof LOCAL_FAILURE_REASONS)[number];
 
-/** The frame of a program asking to touch a file outside the Project's folder. */
+/** The frame of a program asking to touch a file outside the Project's folder or to run a command. */
 export const LOCAL_ASK_DATA_PART = "data-local-ask";
 
 /** The frame of the user's answer to it, written by the server. */

@@ -452,8 +452,8 @@ export function toChatMessage(
   options: { streaming?: boolean; failedJustNow?: boolean; local?: boolean } = {},
 ): ChatMessage {
   let content = '';
-  // The prose with each failure line's place held (inner#1620). Failures
-  // since the last prose wait in `open`, so one the same tool recovered from
+  // The prose with each step line's place held (inner#1620). Lines since the
+  // last prose wait in `open`, so a failure the same tool recovered from
   // before the reply went on is dropped; ones placed inside an open code
   // fence wait in `deferred` until it closes.
   let body = '';
@@ -468,7 +468,7 @@ export function toChatMessage(
     if (!force && fenceOpen(body)) return;
     for (const index of deferred.splice(0)) body += `${body === '' ? '' : '\n\n'}${failurePlaceholder(index)}`;
   };
-  /** Place the failures since the last prose, the same line twice in a row once. */
+  /** Place the lines since the last prose, the same one twice in a row once. */
   const placeOpen = (): void => {
     for (const { line } of open) {
       const last = stepLines.at(-1);

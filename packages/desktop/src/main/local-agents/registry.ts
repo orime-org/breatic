@@ -24,7 +24,7 @@ const RegistryProgramSchema = z.object({
 });
 export type RegistryProgram = z.infer<typeof RegistryProgramSchema>;
 
-/** Claude Code and Codex are driven directly; the other two are old names of programs in the list. */
+/** Claude Code and Codex are driven directly; `opencode-v2` is an old id of OpenCode, and `kimi` is the program that Kimi Code replaced. */
 const SKIPPED = new Set(["claude-acp", "codex-acp", "opencode-v2", "kimi"]);
 
 /**

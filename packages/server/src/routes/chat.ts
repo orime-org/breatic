@@ -258,8 +258,10 @@ async function queueSaid(c: Context<{ Variables: AuthVariables }>, conversation:
  * A message joins the conversation's queue (inner#1717). When no run holds
  * the conversation it opens one, and the answer waits for that run's opening
  * stage, so the page finds the message in the history and the run's stream to
- * attach to; otherwise the running run reads it at its next step. The answer
- * is the status and the waiting area as JSON; the run's frames are read from
+ * attach to; otherwise the running run reads it at its next step. A local
+ * Agent's message is left in the queue and its computer is told, which takes
+ * it up from there (inner#2487). The answer is the status and the waiting area
+ * as JSON; the run's frames are read from
  * `GET /chat/conversations/:id/stream`. It never creates a conversation:
  * `POST /chat/open` is the single place a conversation appears on the user's
  * behalf, so an id that no longer resolves is refused here rather than
@@ -415,7 +417,9 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
  * The page shown in the Agent column asks every `next_sync_ms`. A run is opened
  * here for what a run that died, or a run refused for credits, left behind;
  * the credit check runs only when a run would open, so a conversation with
- * nothing waiting is never told it is out of credits.
+ * nothing waiting is never told it is out of credits. For a local Agent it
+ * opens none: it ends a run whose program is gone, and the Agent's computer
+ * takes up what waits (inner#2487).
  * @param c - Hono context with the conversation id and `{ project_id }`
  * While no run holds the conversation and no card waits in it, the page
  * showing it has seen its newest answer, so the user's read mark moves up to
@@ -529,8 +533,9 @@ chat.get("/conversations/:id/stream", validate("param", idParamSchema), async (c
  * `POST /chat/stop` — stop the run that holds the conversation (inner#1717).
  *
  * The user's way to stop a run (deleting the conversation and a shutdown stop
- * it too): published to the run, on whichever instance it runs; the run ends
- * as stopped and every attached page reads the mark.
+ * it too): published to the run, on whichever instance it runs, or, for a local
+ * Agent, passed to its computer (inner#2487); the run ends as stopped and every
+ * attached page reads the mark.
  * @param c - Hono context with `{ conversation_id, project_id }`
  * @returns Whether a run was there to stop.
  */

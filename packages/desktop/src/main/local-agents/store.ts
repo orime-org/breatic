@@ -4,7 +4,8 @@
 /**
  * What this computer keeps about local Agents (inner#2487, design 4.2, 4.7 and
  * 4.8): its own id, the chosen program, the Projects' folders and each Agent's
- * session of its program. None of it goes to the server but the id.
+ * session of its program. Of these the server learns the id and, when a run
+ * fails, the program's name and where the missing folder was.
  */
 
 import { randomUUID } from "node:crypto";

@@ -16,8 +16,8 @@
  * row's ids; a collaborator's editor keeps them while it shows both copies,
  * as BlockNote's `UniqueID` leaves the ids of a remote change alone (patched,
  * as Tiptap's own `UniqueID` does).
- * The two land in one undo step: the undo manager merges changes made within
- * its capture timeout.
+ * The two land in one undo step: the undo manager keeps a step open for all
+ * that one event handler writes (`holdOpen` in `document-undo-blocknote.ts`).
  */
 
 import type { BlockNoteEditor } from '@blocknote/core';

@@ -182,8 +182,8 @@ export interface ChatMessage {
    */
   copyText?: string;
   /**
-   * The prose with a placeholder where each failure line sits, for the
-   * renderer alone (inner#1620). Absent when no step failed; `content` stays
+   * The prose with a placeholder where each of `stepLines` sits, for the
+   * renderer alone (inner#1620). Absent when there is none; `content` stays
    * what the user copies.
    */
   body?: string;
