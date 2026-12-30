@@ -238,7 +238,6 @@ describe('a table\'s own strip stands out past a first-column block\'s (inner#16
     const body = document.createElement('div');
     const root = document.createElement('div');
     root.className = 'bn-block-group';
-    root.className = 'bn-block-group';
     body.appendChild(root);
     root.getBoundingClientRect = (): DOMRect => ({ left: 400 }) as DOMRect;
     const table = document.createElement('div');
