@@ -25,13 +25,13 @@ export const useTierLimitPrompt = create<{ prompt: TierLimitPrompt | null }>(() 
 /** The presses already told, which stay told after their prompt is closed. */
 const told = new Set<string>();
 
-/** The mark of what the running task started, until that task ends. */
+/** The mark of the handler running now, until its synchronous code returns. */
 let current: string | null = null;
 
 /**
- * The mark of the press being handled, so a drop of ten files into a full storage is told once. One press starts all
- * its uploads in one task, which is what they share; their requests leave seconds apart, each when its file is hashed,
- * so each upload takes the mark as it starts and the mark outlives the prompt.
+ * The mark of the press being handled, so a drop of ten files into a full storage is told once. It holds only until
+ * the handler's synchronous code returns, so each upload takes it as it starts, before waiting for anything, and
+ * carries it along: the requests leave seconds apart, each when its file is hashed, and the mark outlives the prompt.
  * @returns The mark.
  */
 export function thisPress(): string {

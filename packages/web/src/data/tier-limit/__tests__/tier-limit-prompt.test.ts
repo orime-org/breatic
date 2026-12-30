@@ -10,6 +10,7 @@ import type { TierLimitReached } from '@breatic/shared';
 
 import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
+import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { apiPost, request } from '@web/data/api/request';
 import { ApiException } from '@web/data/api/types';
 import { isTierLimitRefusal, thisPress, tellTierLimit, useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
@@ -74,6 +75,20 @@ describe('a refused request', () => {
   });
 });
 
+describe('the Run of a mini-tool', () => {
+  const file = { projectId: 'p', filename: 'a.png', contentType: 'image/png', size: 1, hash: 'h' } as const;
+  it.each([
+    ['its result', () => assetsApi.requestUploadTicket({ ...file, source: 'mini_tool', toolName: 't' })],
+    ['a picture it needs first', () => assetsApi.requestUploadTicket({ ...file, derived: true, generating: true })],
+    ['a grouped export refused whole', () => assetsApi.requestUploadTicketBatch({ projectId: 'p', spaceId: 's', source: 'mini_tool', toolName: 't', items: [] })],
+  ])('says a generation could not run when %s finds the storage full', async (_what, send) => {
+    answer(507, refusal(STORAGE));
+    await send().catch(() => undefined);
+    expect(prompt()).toEqual({ reached: STORAGE, doing: 'generate', everyStudio: false });
+    expect(JSON.stringify(sent.map((c) => c.data as unknown))).not.toContain('generating');
+  });
+});
+
 describe('one press', () => {
   it('is told once however many of its requests are refused, even after the prompt was closed', async () => {
     answer(507, refusal(STORAGE));
@@ -89,7 +104,7 @@ describe('one press', () => {
     expect(JSON.stringify(sent.map((c) => c.data as unknown))).not.toContain(press);
   });
 
-  it('shares one mark among what one task starts, and the next task gets its own', async () => {
+  it('shares one mark among what its handler starts before it waits, and nothing after that', async () => {
     const press = thisPress();
     expect(thisPress()).toBe(press);
     await Promise.resolve();
@@ -105,6 +120,16 @@ describe('one press', () => {
     expect(told).toHaveBeenCalledTimes(1);
     await canvasApi.ingestUrl(body).catch(() => undefined);
     expect(told).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('that invites several people into a full Project is told once', async () => {
+    answer(409, refusal({ limit: 'project_members', max: 20, remedy: 'upgrade' }));
+    const told = vi.fn();
+    const stop = useTierLimitPrompt.subscribe(told);
+    await Promise.allSettled(['a@b.test', 'c@d.test'].map((email) => projectInvitationsApi.inviteMember('p', { email, role: 'viewer' })));
+    expect(sent).toHaveLength(2);
+    expect(told).toHaveBeenCalledTimes(1);
     stop();
   });
 
@@ -133,7 +158,7 @@ describe('an answer that carries a refusal', () => {
     expect(prompt()).toBeNull();
     answer(200, { data: { items: [{ refused: { reason: 'storage', full: STORAGE } }, { refused: { reason: 'storage', full: STORAGE } }] } });
     await assetsApi.requestUploadTicketBatch({ ...batch, items: [] });
-    expect(prompt()).toEqual({ reached: STORAGE, doing: 'upload', everyStudio: false });
+    expect(prompt()).toEqual({ reached: STORAGE, doing: 'generate', everyStudio: false });
   });
 });
 

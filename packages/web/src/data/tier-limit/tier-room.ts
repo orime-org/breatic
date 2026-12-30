@@ -8,7 +8,7 @@ import type { TierLimitsAnswer } from '@breatic/shared';
 import { apiGet } from '@web/data/api/request';
 import { tellTierLimit } from '@web/data/tier-limit/tier-limit-prompt';
 
-/** Which ceiling is asked about, and where; `projects` with no studio asks about every one the user may create in. */
+/** Which ceiling is asked about, and where; `projects` asks about every studio the user may create in. */
 export type TierLimitQuestion =
   | { limit: 'team_studios' }
   | { limit: 'projects' }

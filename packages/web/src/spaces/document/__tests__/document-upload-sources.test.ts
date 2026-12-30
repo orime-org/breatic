@@ -67,7 +67,7 @@ describe('a file', () => {
     const file = new File(['x'], 'a.png', { type: 'image/png' });
     const outcome = await run('u1', { kind: 'file', file }, progress);
     expect(outcome).toEqual({ ok: true, handedOff: true });
-    expect(uploadFile).toHaveBeenCalledWith(file, 'u1', expect.any(Function));
+    expect(uploadFile).toHaveBeenCalledWith(file, 'u1', expect.any(Function), expect.any(String));
     expect(progress).toHaveBeenCalledWith(0.5);
   });
 
@@ -81,6 +81,25 @@ describe('a file', () => {
     const { run } = sources({ uploadFile: vi.fn(async () => Promise.reject(new UploadFailedError('transfer'))) });
     const outcome = await run('u1', { kind: 'file', file: new File(['x'], 'a.png', { type: 'image/png' }) }, noProgress);
     expect(failure(outcome)).toEqual({ reason: 'failed', retryable: true });
+  });
+});
+
+describe('one paste', () => {
+  // A Word file's pictures are `data:` addresses, each read in a task of its own (inner#1040, design 4.3).
+  it('shares one press mark whatever its pictures come from, and the next paste has its own', async () => {
+    const marks: (string | undefined)[] = [];
+    const { run } = sources({
+      readAddress: () => new Promise((resolve) => { setTimeout(() => resolve(new Blob(['x'], { type: 'image/png' })), 1); }),
+      uploadFile: async (_file, _uploadId, _onProgress, press) => { marks.push(press); },
+      ingest: async (_url, _uploadId, press) => { marks.push(press); },
+      register: async (_input, press) => { marks.push(press); return {}; },
+    });
+    const pictures = ['data:image/png;base64,eA==', 'data:image/png;base64,eQ==', 'https://imgs.example/x.jpg', `${PREFIX}ours.png`];
+    await Promise.all(pictures.map((url, i) => run(`u${i}`, { kind: 'address', url }, noProgress)));
+    expect(marks).toHaveLength(4);
+    expect(new Set(marks).size).toBe(1);
+    await run('u9', { kind: 'address', url: pictures[0]! }, noProgress);
+    expect(marks[4]).not.toBe(marks[0]);
   });
 });
 
@@ -137,7 +156,7 @@ describe('an https address', () => {
   it('under our own prefix is registered with the paste request and sends nothing to the ingest Worker', async () => {
     const { run, deps } = sources();
     const outcome = await run('u1', { kind: 'address', url: `${PREFIX}mine.png` }, noProgress);
-    expect(deps.register).toHaveBeenCalledExactlyOnceWith({ urls: [`${PREFIX}mine.png`], pairs: [] });
+    expect(deps.register).toHaveBeenCalledExactlyOnceWith({ urls: [`${PREFIX}mine.png`], pairs: [] }, expect.any(String));
     expect(outcome).toEqual({ ok: true, result: { url: `${PREFIX}mine.png?copy` } });
     expect(deps.ingest).not.toHaveBeenCalled();
   });
@@ -183,7 +202,7 @@ describe('addresses of ours', () => {
     expect(deps.register).toHaveBeenCalledExactlyOnceWith({
       urls: [`${PREFIX}a.png`],
       pairs: [{ url: `${PREFIX}v.mp4`, cover: `${PREFIX}v.jpg` }],
-    });
+    }, expect.any(String));
     expect(a).toEqual({ ok: true, result: { url: `${PREFIX}a.png?copy` } });
     expect(b).toEqual({ ok: true, result: { url: `${PREFIX}v.mp4?copy` } });
   });

@@ -383,14 +383,15 @@ export const canvasApi = {
    * write each copy's history (inner#1349). One paste is one request, whatever it names: the server checks the
    * Studio's storage once, before it files anything (inner#2467).
    * @param body - The project, the addresses the copies name, and their history.
+   * @param press - The mark the requests of one press share (`thisPress`), when it sends others.
    * @returns Old address → address in this Studio (null for a cover that could not be filed), and what
    *   this Studio's ledger holds for each address it maps to.
    * @throws {import('@web/data/api/types').ApiException} On a refused request (400 / 403 / 404 / 413 / 429 / 502 / 507), or when the transfer ticket is refused.
    * @throws {Error} When a body over the request limit could not be moved through storage.
    */
-  async paste(body: CanvasPasteInput): Promise<CanvasPasteAnswer> {
+  async paste(body: CanvasPasteInput, press?: string): Promise<CanvasPasteAnswer> {
     // Long text history goes through storage when it is over the request limit (inner#1006).
-    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), NO_CLIENT_TIMEOUT);
+    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), { ...NO_CLIENT_TIMEOUT, press });
   },
 
   listTasks(projectId: string, params: { page?: number; limit?: number } = {}) {

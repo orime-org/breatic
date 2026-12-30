@@ -88,8 +88,10 @@ export type UploadContext = UploadTargetParams & {
   objectId?: string;
   part?: string;
   startMap?: string | null;
-  /** The mark the uploads of one press share (`thisPress`); it stays in the page. */
+  /** The mark the uploads of one press share (`thisPress`), when it was taken before this one started; it stays in the page. */
   press?: string;
+  /** Made by a press that generates rather than uploads, for the words of a full storage; it stays in the page. */
+  generating?: boolean;
 };
 
 /**

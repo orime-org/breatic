@@ -120,8 +120,8 @@ export function isUploadFailureReason(
  * `serverMessage` is present when our server refused the ticket with a
  * sentence of its own and the refusal has no reason of its own (a cover for a
  * Project archived since its crop dialog opened); the caller shows that
- * sentence as written. A full account or a rate limit carries its reason
- * alone, which the caller words itself.
+ * sentence as written. A rate limit carries its reason alone, which the caller
+ * words itself; a full account is told by the plan prompt.
  */
 export interface UploadFailure {
   reason: UploadFailureReason;
@@ -280,7 +280,7 @@ export async function runMediaUpload(
 ): Promise<void> {
   signal?.throwIfAborted();
   // Taken before anything awaits: every upload its press starts takes the same one.
-  const press = thisPress();
+  const press = context.press ?? thisPress();
   let cfg: UploadClientConfig;
   let answer: UploadTicketResponse;
   try {

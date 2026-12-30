@@ -13,11 +13,12 @@ import { uploadMedia } from '@web/data/upload/media-upload';
  * @param where - The project and Space it was made in.
  * @param where.projectId - The project.
  * @param where.spaceId - The Space.
+ * @param where.generating - Whether the press that made it generates (a mini-tool's Run) rather than uploads.
  * @returns Where the image is kept.
  * @throws {UploadFailedError} When the upload does not complete, the reason
  *   naming why so the caller can say whether a retry helps.
  */
-export async function uploadDerivedImage(file: File, where: { projectId: string; spaceId: string }): Promise<string> {
-  const { fileUrl } = await uploadMedia(file, { projectId: where.projectId, spaceId: where.spaceId, derived: true });
+export async function uploadDerivedImage(file: File, where: { projectId: string; spaceId: string; generating: boolean }): Promise<string> {
+  const { fileUrl } = await uploadMedia(file, { projectId: where.projectId, spaceId: where.spaceId, generating: where.generating, derived: true });
   return fileUrl;
 }

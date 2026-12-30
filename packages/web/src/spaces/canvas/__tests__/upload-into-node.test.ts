@@ -95,6 +95,18 @@ describe('uploadIntoNode', () => {
     expect(mark()).toBeUndefined();
   });
 
+  // A file for each of several nodes, dropped at once before this page knows the upload settings (inner#1040).
+  it('gives the files of one press one mark, and the next press its own', async () => {
+    // Each reads the settings in a request of its own, answered in a task of its own.
+    h.fetchUploadConfig.mockImplementation(() => new Promise((resolve) => { setTimeout(() => resolve(CFG), 1); }));
+    await Promise.all([uploadIntoNode(TARGET, FILE), uploadIntoNode(TARGET, FILE)]);
+    await uploadIntoNode(TARGET, FILE);
+    const [a, b, c] = h.requestUploadTicket.mock.calls.map(([params]) => (params as { press?: string }).press);
+    expect(a).toEqual(expect.any(String));
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+  });
+
   it('ends once the bytes are sent even while the server has not registered them yet', async () => {
     h.waitForUploadEnding.mockReturnValue(new Promise(() => undefined));
     await expect(uploadIntoNode(TARGET, FILE)).resolves.toBeUndefined();

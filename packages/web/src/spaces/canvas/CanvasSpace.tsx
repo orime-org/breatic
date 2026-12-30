@@ -4598,7 +4598,7 @@ function CanvasSpaceInner({
         fillUploads,
         exportDrawing,
         exportExpand,
-        uploadImage: (file) => uploadDerivedImage(file, { projectId, spaceId }),
+        uploadImage: (file) => uploadDerivedImage(file, { projectId, spaceId, generating: true }),
         setExporting: (exporting) => sessionStore.getState().setMiniToolExporting(exporting, session),
         stillOpen: () => sessionStore.getState().panelSession === session,
         onBuilt: (built, group) => showMiniToolResults(nodeId, built, group),
