@@ -36,7 +36,7 @@ export function useNewProjectEntry(creatable: readonly StudioOption[], usual: st
       const ids = new Set(reached.map(({ studioId }) => studioId));
       const refusal = here !== undefined
         ? reached.find(({ studioId }) => studioId === here)
-        : creatable.every(({ id }) => ids.has(id)) ? reached.find(({ studioId }) => studioId === usual) ?? reached[0] : undefined;
+        : creatable.length > 0 && creatable.every(({ id }) => ids.has(id)) ? reached.find(({ studioId }) => studioId === usual) ?? reached[0] : undefined;
       if (refusal !== undefined) {
         tellTierLimit(refusal, { everyStudio: here === undefined && creatable.length > 1 });
         return;

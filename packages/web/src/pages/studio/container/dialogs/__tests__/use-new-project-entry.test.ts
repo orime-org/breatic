@@ -78,6 +78,14 @@ describe('useNewProjectEntry', () => {
     expect((await pressed('mine')).open).toBe(true);
   });
 
+  it('opens, and says nothing of a ceiling, while the list of studios has not loaded', async () => {
+    full('mine');
+    const { result } = renderHook(() => useNewProjectEntry([], undefined));
+    await act(async () => { result.current.press(); });
+    await waitFor(() => expect(result.current.open).toBe(true));
+    expect(prompt()).toBeNull();
+  });
+
   it('opens when the read fails', async () => {
     apiGet.mockRejectedValue(new Error('offline'));
     const entry = await pressed();

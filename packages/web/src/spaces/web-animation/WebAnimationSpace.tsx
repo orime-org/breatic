@@ -22,6 +22,7 @@ import { spaceTasksQueryKey } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
 import { refusalSentence, serverMessage } from '@web/data/api/server-message';
 import { timelineApi, type WebAnimationAcceptBody, type WebAnimationAcceptRequest } from '@web/data/api/timeline';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { useProjectSpaceList, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { useSpaceConnection } from '@web/data/yjs/space-connection';
@@ -496,6 +497,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         return;
       }
       if (outcome.kind === 'failed') {
+        if (isTierLimitRefusal(outcome.error)) { onRefused?.(null); return; }
         // A spend limit is told in a toast with its reset day, as at every entry that starts work, and the dialog
         // comes back with its input (inner#1968, design 3.3a).
         const capped = refusalSentence(outcome.error);

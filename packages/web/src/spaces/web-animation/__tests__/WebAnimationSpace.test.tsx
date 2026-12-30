@@ -1756,6 +1756,18 @@ describe('creating a web animation', () => {
     expect(screen.getByTestId('web-animation-execute')).not.toHaveAttribute('aria-busy', 'true');
   });
 
+  it('leaves an export refused for a full storage to the plan prompt (inner#1040)', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    vi.mocked(timelineApi.acceptExecution).mockReset().mockRejectedValue(new ApiException({ status: 507, message: 'Storage is full', reason: 'tier_limit_reached', idempotencyStatus: 'done', fromServer: true }));
+    vi.mocked(toast.error).mockClear();
+    show();
+    const button = await screen.findByTestId('motion-action-export');
+    await userEvent.setup().click(button);
+    await waitFor(() => expect(timelineApi.acceptExecution).toHaveBeenCalledOnce());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-busy', 'true'));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('shows a refusal in the dialog, with no toast, while the Space is on screen', async () => {
     vi.mocked(timelineApi.acceptExecution).mockReset().mockRejectedValue(new ApiException({ status: 422, message: 'Too long', fromServer: true }));
     vi.mocked(toast.error).mockClear();
