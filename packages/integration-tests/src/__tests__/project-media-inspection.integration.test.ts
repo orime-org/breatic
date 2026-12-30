@@ -426,7 +426,7 @@ describe("Detailed canonical Project media acceptance", () => {
       const outcome = await issueUploadTicket(
         { userId: scope.ownerId, accountIdentity: { userId: scope.ownerId, accessVersion: 0 }, studioId: scope.studioId, projectId: scope.projectId },
         { filename, content_type: "video/mp4", size: 8192, client_hash: media.contentHash, space_id: randomUUID() },
-        async () => true,
+        async () => null,
       );
       expect(outcome).toMatchObject({ kind: "alreadyExists", assetId: media.id, fileUrl: media.fileUrl });
       const persisted = await references(scope.projectId);

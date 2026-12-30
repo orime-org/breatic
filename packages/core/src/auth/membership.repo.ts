@@ -360,6 +360,18 @@ export async function lockLimitsForUser(
   tx: DbTx,
 ): Promise<MembershipLimits> {
   await lockAccountRow(userId, tx);
+  return getLimitsForUser(userId, tx);
+}
+
+/**
+ * The ceilings of an account's tier in force, taking no lock: for telling someone where they stand before they act.
+ * @param userId - The account.
+ * @param tx - Optional transaction handle; see {@link getUserMembershipTier}
+ * @returns That tier's seven ceilings
+ * @throws {Error} if no live account has that id, or its stored tier is not
+ *   one this build knows
+ */
+export async function getLimitsForUser(userId: string, tx?: DbTx): Promise<MembershipLimits> {
   const reading = await getMembershipReadingForUser(userId, tx);
   return limitsFor(reading.effectiveTier, reading.subject, reading.limits);
 }

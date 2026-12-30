@@ -333,7 +333,7 @@ describe("restore", () => {
     const { adminId, studioId, projectId } = await seedScene();
     await projectService.archive(projectId, adminId);
     await fillLiveProjects(studioId, adminId, await projectLimit(studioId));
-    await expect(projectService.restore(projectId, adminId)).rejects.toBeInstanceOf(ConflictError);
+    await expect(projectService.restore(projectId, adminId)).rejects.toMatchObject({ statusCode: 409, reason: "tier_limit_reached" });
     expect((await archiveState(projectId)).archived_at).toBeInstanceOf(Date);
   });
 

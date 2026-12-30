@@ -15,7 +15,7 @@
  */
 
 import { AccountAccessError, accountActivityRepo, withActorAdmission, type AccountIdentity } from "@breatic/core";
-import { AppError, env, getNodeTaskConfig, getStorageConfig, logger } from "@breatic/core";
+import { env, getNodeTaskConfig, getStorageConfig, logger, TierLimitReachedError } from "@breatic/core";
 import {
   announceSpaceUploadAsset,
   assetRepo,
@@ -31,11 +31,11 @@ import {
   type SpaceUploadTarget,
   type UploadLanding,
 } from "@breatic/domain";
-import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction } from "@breatic/shared";
+import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction, type TierLimitReached } from "@breatic/shared";
 
 import * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
-import { INSUFFICIENT_STORAGE, assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
+import { assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { openUpload } from "@server/modules/asset/upload-opening.js";
 import { publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
 
@@ -144,7 +144,8 @@ export type TicketOutcome =
       mimeType: string;
       sizeBytes: number;
     }
-  | { kind: "refused"; reason: "too_large" | "storage" }
+  | { kind: "refused"; reason: "too_large" }
+  | { kind: "refused"; reason: "storage"; full: TierLimitReached }
   | {
       /**
        * The grant and task row were opened and are already settled as
@@ -274,7 +275,7 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
  * otherwise open its grant and row and then its upload.
  * @param scope - Where it goes and who asked.
  * @param item - The file.
- * @param admitStorage - Asked once this file needs room; false refuses it.
+ * @param admitStorage - Asked once this file needs room; a reached ceiling refuses it.
  * @returns The outcome.
  * @throws {Error} When the ingest Worker is not configured.
  * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
@@ -285,7 +286,7 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
 export async function issueUploadTicket(
   scope: TicketScope,
   item: TicketItem,
-  admitStorage: () => Promise<boolean>,
+  admitStorage: () => Promise<TierLimitReached | null>,
 ): Promise<TicketOutcome> {
   const prepared = await prepareUpload(scope, item, admitStorage);
   return prepared.kind === "prepared" ? openPrepared(scope, prepared) : prepared;
@@ -296,7 +297,7 @@ export async function issueUploadTicket(
  * allowance, and the grant and task row.
  * @param scope - Where it goes and who asked.
  * @param item - The file.
- * @param admitStorage - Asked once this file needs room; false refuses it.
+ * @param admitStorage - Asked once this file needs room; a reached ceiling refuses it.
  * @param recordUserAction - Whether this file is the batch request's first accepted file.
  * @returns The answer when the file is settled here, otherwise what opening
  *   its upload needs.
@@ -309,7 +310,7 @@ export async function issueUploadTicket(
 async function prepareUpload(
   scope: TicketScope,
   item: TicketItem,
-  admitStorage: () => Promise<boolean>,
+  admitStorage: () => Promise<TierLimitReached | null>,
   recordUserAction = true,
 ): Promise<TicketOutcome | Prepared> {
   const { userId, studioId, projectId } = scope;
@@ -400,7 +401,8 @@ async function prepareUpload(
   }
 
   // Storage gate, after the dedup return: that path consumes nothing.
-  if (!(await admitStorage())) return { kind: "refused", reason: "storage" };
+  const full = await admitStorage();
+  if (full !== null) return { kind: "refused", reason: "storage", full };
 
   // Both settings have to be present before a byte is authorised.
   assertIngestConfigured();
@@ -536,16 +538,16 @@ export async function issueUploadTicketBatch(
   context: TicketBatchContext,
   items: readonly TicketItem[],
 ): Promise<TicketOutcome[]> {
-  let admitted: Promise<boolean> | undefined;
+  let admitted: Promise<TierLimitReached | null> | undefined;
   /**
    * The studio's storage answer, asked once for the whole batch.
-   * @returns Whether a file that needs room may have it.
+   * @returns The ceiling a file that needs room is refused for, or null while there is room.
    */
-  const admit = (): Promise<boolean> =>
-    (admitted ??= assertStudioStorageAllowance(scope.studioId, "upload").then(
-      () => true,
+  const admit = (): Promise<TierLimitReached | null> =>
+    (admitted ??= assertStudioStorageAllowance(scope.studioId, "upload", scope.userId).then(
+      () => null,
       (err: unknown) => {
-        if (err instanceof AppError && err.statusCode === INSUFFICIENT_STORAGE) return false;
+        if (err instanceof TierLimitReachedError) return err.reached;
         throw err;
       },
     ));

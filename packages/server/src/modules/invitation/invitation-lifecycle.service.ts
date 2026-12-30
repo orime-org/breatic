@@ -3,7 +3,7 @@
 
 import { projectRepo, studioRepo, notificationRepo } from "@breatic/domain";
 import { accountActivityRepo } from "@breatic/core";
-import { ConflictError, db, ForbiddenError, getLimitsForStudio, NotFoundError, projectMembersRepo } from "@breatic/core";
+import { ConflictError, db, ForbiddenError, NotFoundError, projectMembersRepo } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import { normalizeEmail, t } from "@breatic/shared";
@@ -12,6 +12,7 @@ import * as usersRepo from "@server/modules/auth/user.repo.js";
 import * as projectInvites from "@server/modules/project-invite/projectInvitations.repo.js";
 import * as studioInvites from "@server/modules/studio/studioInvitations.repo.js";
 import * as notifications from "@server/modules/notification/notification.service.js";
+import { projectMembersFull, studioMembersFull, tierLimitError } from "@server/modules/account/tier-limits.service.js";
 import { emailVerificationEnabled } from "@server/config/auth.js";
 import { getDecisionWindowMs } from "@server/config/limits.js";
 import type { InvitationKind, InvitationRole, RecipientInvitation } from "@server/modules/invitation/invitation.types.js";
@@ -148,20 +149,15 @@ async function checkInvitationRecipient(target: InvitationTarget, user: UserEnti
 /**
  * Check capacity before creating a new invitation under the target lock.
  * @param target - The locked membership target.
+ * @param invitedBy - The acting inviter.
  * @param tx - The enclosing transaction.
  * @returns Once a membership seat is available.
- * @throws {ConflictError} When capacity is exhausted.
+ * @throws {TierLimitReachedError} When capacity is exhausted.
  * @throws {Error} When persistence fails.
  */
-async function checkInvitationCapacity(target: InvitationTarget, tx: DbTx): Promise<void> {
-  const limits = await getLimitsForStudio(target.studioId, tx);
-  const limit = target.kind === "project" ? limits.project_members : limits.studio_members;
-  const count = target.kind === "project"
-    ? await projectMembersRepo.countCollaborators(target.id, tx)
-    : (await studioRepo.countMembersByStudioIds([target.id], tx)).get(target.id) ?? 0;
-  if (count >= limit) throw new ConflictError(t(
-    target.kind === "project" ? "server.project.collaborator_limit_reached" : "server.studio.member_limit_reached", { limit },
-  ));
+async function checkInvitationCapacity(target: InvitationTarget, invitedBy: string, tx: DbTx): Promise<void> {
+  const full = target.kind === "project" ? await projectMembersFull(target, invitedBy, tx) : await studioMembersFull(target.id, invitedBy, tx);
+  if (full !== null) throw tierLimitError(full);
 }
 
 /**
@@ -201,7 +197,7 @@ export async function prepareInvitation(input: {
       if (existing.invitedUserId === null && user?.emailVerified) await claimLocked(target, existing, user, tx);
       return { duplicate: true, invitation: existing, target, invitee: user, inviterName };
     }
-    await checkInvitationCapacity(target, tx);
+    await checkInvitationCapacity(target, input.invitedBy, tx);
     if (!user && !emailVerificationEnabled()) throw new NotFoundError(t(`server.${input.kind}.email_not_registered_no_mail`));
     const expiresAt = new Date(Date.now() + getDecisionWindowMs());
     const common = { invitedBy: input.invitedBy, expiresAt, tx };

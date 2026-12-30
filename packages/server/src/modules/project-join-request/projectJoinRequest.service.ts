@@ -35,11 +35,12 @@
 
 import { projectRepo, studioRepo, notificationRepo } from "@breatic/domain";
 import { accountActivityRepo } from "@breatic/core";
-import { db, projectMembersRepo, ConflictError, NotFoundError, getLimitsForStudio } from "@breatic/core";
+import { db, projectMembersRepo, ConflictError, NotFoundError } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import type { DecisionGrantRole, RequestFailedReason } from "@breatic/shared";
+import { projectMembersFull, tierLimitError, type CountLimitReached } from "@server/modules/account/tier-limits.service.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import * as requestsRepo from "@server/modules/project-join-request/projectJoinRequests.repo.js";
@@ -319,7 +320,8 @@ async function fail(req: OpenRequest, reason: RequestFailedReason, tx: DbTx): Pr
  * @throws {NotFoundError} when there is no such request or its project is gone.
  * @throws {ForbiddenError} when the caller is not the project's current owner.
  * @throws {ConflictError} when it was already handled, has timed out, its
- *   premise no longer holds, or the project has no free seat.
+ *   premise no longer holds.
+ * @throws {TierLimitReachedError} when the project has no free seat.
  */
 export async function approve(input: {
   requestId: string;
@@ -327,14 +329,12 @@ export async function approve(input: {
   role: DecisionGrantRole;
 }): Promise<void> {
   const deciderName = await displayName(input.ownerUserId);
-  const outcome = await db.transaction<Refused | { projectId: string; requesterUserId: string } | { full: number }>(
+  const outcome = await db.transaction<Refused | { projectId: string; requesterUserId: string } | { full: CountLimitReached }>(
     async (tx) => {
       const opened = await openForDecision(tx, input.requestId, input.ownerUserId);
       if (isRefused(opened)) return opened;
-      const { project_members: limit } = await getLimitsForStudio(opened.studioId, tx);
-      if ((await projectMembersRepo.countCollaborators(opened.projectId, tx)) >= limit) {
-        return { full: limit };
-      }
+      const full = await projectMembersFull({ id: opened.projectId, studioId: opened.studioId }, input.ownerUserId, tx);
+      if (full !== null) return { full };
       const wrote = await projectMembersRepo.addUnlessActive(
         opened.projectId,
         opened.requesterUserId,
@@ -369,9 +369,7 @@ export async function approve(input: {
       return { projectId: opened.projectId, requesterUserId: opened.requesterUserId };
     },
   );
-  if ("full" in outcome) {
-    throw new ConflictError(t("server.project.collaborator_limit_reached", { limit: outcome.full }));
-  }
+  if ("full" in outcome) throw tierLimitError(outcome.full);
   if (isRefused(outcome)) throw refusalError(outcome.refusal);
   await recordProjectActivity({
     projectId: outcome.projectId,

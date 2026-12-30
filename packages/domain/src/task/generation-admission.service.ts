@@ -271,12 +271,13 @@ async function hold(input: { projectId: string; userId: string; taskId: string; 
  * The storage gate's refusal, once the run is held: a request that would be refused for credits anyway sends nobody
  * mail about storage.
  * @param projectId - The Project the result would land in.
+ * @param userId - Who runs it.
  * @returns The refusal and who is full, or null when there is room.
  * @throws {Error} When the storage cannot be read.
  */
-async function storageRefusal(projectId: string): Promise<AdmissionRefusal | null> {
+async function storageRefusal(projectId: string, userId: string): Promise<AdmissionRefusal | null> {
   const full = await storageFullFor(projectId);
-  return full === null ? null : { reason: "storage_full", error: storageFullError("generate"), full };
+  return full === null ? null : { reason: "storage_full", error: storageFullError(full, "generate", userId), full };
 }
 
 /** What the worker runs for a generation, as `TaskJobData` reads it. */
@@ -353,7 +354,7 @@ export async function admitGenerationRequest(input: {
   if (refused !== null) return { outcome: "refused", refusal: refused, failures };
   let rows: OpenedTaskRow[] = [];
   try {
-    const full = await storageRefusal(projectId);
+    const full = await storageRefusal(projectId, userId);
     if (full !== null) {
       failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", async () => {})));
       return { outcome: "refused", refusal: full, failures };
@@ -481,7 +482,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
       const refusedHold = await hold({ projectId, userId: task.userId, taskId, credits: judged.credits });
       if (refusedHold !== null) return fail(refusedHold);
     }
-    const full = await storageRefusal(projectId);
+    const full = await storageRefusal(projectId, task.userId);
     if (full !== null) return fail(full);
     const keyRows = judged.keys === null ? { keyId: null, llmKeyId: null } : taskKeyRows(judged.keys);
     await taskRepo.admitRunStep(taskId, { params: judged.runParams, ...keyRows }, tx);

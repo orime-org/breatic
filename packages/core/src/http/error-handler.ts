@@ -37,7 +37,7 @@
 import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
-import { AppError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
+import { AppError, SpendCapReachedError, TierLimitReachedError, TooManyRequestsError } from "@core/app-errors.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
 import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
@@ -98,6 +98,7 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
             ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
             ...(err.reason !== undefined ? { reason: err.reason } : {}),
             ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
+            ...(err instanceof TierLimitReachedError ? err.reached : {}),
           },
         },
         err.statusCode as 400,

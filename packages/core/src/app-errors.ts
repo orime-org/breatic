@@ -8,7 +8,7 @@
  * middleware converts them to structured JSON responses.
  */
 
-import { formatCredits, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
+import { formatCredits, getActiveLocale, t, TIER_LIMIT_REASON, type ProjectCreditsView, type TierLimitReached } from "@breatic/shared";
 
 /** Base application error with an HTTP status code. */
 export class AppError extends Error {
@@ -165,6 +165,24 @@ export class SpendCapReachedError extends AppError {
     this.scope = cap.scope;
     this.limit = cap.limit;
     this.resetsAt = cap.resetsAt;
+  }
+}
+
+/** A write refused because a plan's ceiling is reached (inner#1040): 409 for a count, 507 for storage. */
+export class TierLimitReachedError extends AppError {
+  /** Which ceiling, its number and what the caller can do about it; sent beside the message. */
+  public readonly reached: TierLimitReached;
+
+  /**
+   * Build the refusal.
+   * @param statusCode - 409 for a count, 507 for storage.
+   * @param message - The ceiling in a sentence, in the caller's language.
+   * @param reached - The same ceiling as fields.
+   */
+  constructor(statusCode: 409 | 507, message: string, reached: TierLimitReached) {
+    super(statusCode, message, TIER_LIMIT_REASON);
+    this.name = "TierLimitReachedError";
+    this.reached = reached;
   }
 }
 

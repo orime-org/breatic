@@ -25,7 +25,7 @@ vi.mock("@breatic/shared", async (importOriginal) =>
 import crypto from "node:crypto";
 import postgres from "postgres";
 import type { Hono } from "hono";
-import { initCore, loadLocales } from "@breatic/core";
+import { getMembershipLimits, initCore, loadLocales } from "@breatic/core";
 import { assetRepo, nodeHistoryService, nodeTaskService, runStepService, tasksQueue } from "@breatic/domain";
 import { PAYMENTS_ON, request, seedAccount, type Account } from "./paid-account-fixtures.js";
 
@@ -157,6 +157,24 @@ async function released(taskId: string): Promise<boolean> {
   return (await tasksQueue().getJob(`run-step-${taskId}`)) !== undefined;
 }
 
+/**
+ * Fill the storage a chain's results would land in.
+ * @param chain - Where.
+ */
+async function fillStorage(chain: Chain): Promise<void> {
+  await assetRepo.registerWithDedup({
+    studioId: chain.a.studioId,
+    producedByUserId: chain.a.userId,
+    contentHash: crypto.randomBytes(32).toString("hex"),
+    storageKey: `image/2026-12-05/${crypto.randomUUID()}.png`,
+    fileUrl: `https://cdn.example.test/${crypto.randomUUID()}.png`,
+    sizeBytes: 1e15,
+    mimeType: "image/png",
+    kind: "image",
+    source: "upload",
+  });
+}
+
 describe("POST /canvas/runs", () => {
   it("admits the step with no upstream and leaves the one waiting on it waiting, holding nothing", async () => {
     const chain = await freshChain();
@@ -206,6 +224,20 @@ describe("POST /canvas/runs", () => {
     expect(b.row).toMatchObject({ status: "running", waiting: true });
     // Its end is decided here, so the step waiting on it is released at once, not by the next sweep.
     expect(await released(b.taskId)).toBe(true);
+  });
+
+  it("answers which ceiling refused its first steps when storage is full, once, and nothing for any other cause (inner#1040)", async () => {
+    const full = await freshChain();
+    await fillStorage(full);
+    const refused = await runChain(full);
+    expect(refused.status).toBe(201);
+    expect(((await refused.json()) as { data: { full?: unknown } }).data.full).toEqual({ limit: "storage", max: getMembershipLimits("pro").storage_bytes, remedy: "none" });
+    expect((await stepOn(full.nodeA)).row).toMatchObject({ status: "failed", error: "storage_full" });
+
+    for (const chain of [await freshChain(0), await freshChain()]) {
+      const body = (await (await runChain(chain)).json()) as { data: object };
+      expect(Object.keys(body.data)).toEqual(["steps"]);
+    }
   });
 });
 
@@ -272,17 +304,7 @@ describe("releasing a waiting step", () => {
     const chain = await freshChain();
     await runChain(chain);
     await finishWithResult(chain, chain.nodeA);
-    await assetRepo.registerWithDedup({
-      studioId: chain.a.studioId,
-      producedByUserId: chain.a.userId,
-      contentHash: crypto.randomBytes(32).toString("hex"),
-      storageKey: `image/2026-12-05/${crypto.randomUUID()}.png`,
-      fileUrl: `https://cdn.example.test/${crypto.randomUUID()}.png`,
-      sizeBytes: 1e15,
-      mimeType: "image/png",
-      kind: "image",
-      source: "upload",
-    });
+    await fillStorage(chain);
     const b = await stepOn(chain.nodeB);
     expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({
       outcome: "failed",

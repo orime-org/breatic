@@ -147,7 +147,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
     }
   }
 
-  if (misses.size > 0) await assertStudioStorageAllowance(studioId, "upload");
+  if (misses.size > 0) await assertStudioStorageAllowance(studioId, "upload", input.userId);
   await accountActivityRepo.recordActivity({ userId: input.userId, projectId: input.projectId, kind: "project_action" });
 
   /**

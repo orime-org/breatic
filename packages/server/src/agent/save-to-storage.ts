@@ -84,7 +84,7 @@ export function saveToStorageFor({ projectId, userId, waits, onAccepted, account
     }
     try {
       await assertAccess(projectId, userId, "editor");
-      await assertStorageAllowance(projectId, "upload");
+      await assertStorageAllowance(projectId, "upload", userId);
     } catch (err) {
       // The storage gate logs its own refusal, and an access refusal is the
       // user's standing rather than a fault. Anything else is a fault on

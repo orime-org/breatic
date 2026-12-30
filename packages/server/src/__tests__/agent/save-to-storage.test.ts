@@ -135,7 +135,7 @@ describe("saveToStorageFor", () => {
 
     expect(checkRateLimit).toHaveBeenCalledWith(expect.anything(), [{ key: "ingest-url:u1", max: 30, windowSeconds: 60 }]);
     expect(assertAccess).toHaveBeenCalledWith("p1", "u1", "editor");
-    expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload");
+    expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload", "u1");
     expect(acceptUserLinkFetch).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } });
     expect(noteIngestSideEffects).toHaveBeenCalledWith(KEY, STORED);
     expect(saved).toEqual({ url: STORED.fileUrl, mimeType: "image/jpeg", width: 500, height: 375 });

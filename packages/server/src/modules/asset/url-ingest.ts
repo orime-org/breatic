@@ -80,7 +80,7 @@ export async function startUrlIngest(request: UrlIngestRequest): Promise<OpenedU
 export async function startUrlIngest(request: UrlIngestRequest): Promise<OpenedUpload> {
   const { url, projectId, spaceId, nodeId, documentUploadId, userId } = request;
   await projectService.assertAccess(projectId, userId, "editor");
-  await assertStorageAllowance(projectId, "upload");
+  await assertStorageAllowance(projectId, "upload", userId);
 
   const { upload, ingest } = getStorageConfig();
   const opened = await openUpload(

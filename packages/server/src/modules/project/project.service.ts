@@ -19,9 +19,10 @@
 import { projectRepo, studioRepo } from "@breatic/domain";
 import { projectAuthService, projectAssetReferenceService } from "@breatic/core";
 import { webAnimationGrantRepo as timelineGrantRepo } from "@breatic/domain";
+import { projectsFull, tierLimitError, type CountLimitReached } from "@server/modules/account/tier-limits.service.js";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import { studioAuthService } from "@breatic/domain";
-import { accountActivityRepo, claimFirstMilestone, db, enqueueAdsConversion, getAccountAttribution, getLimitsForStudio, logger, projectEditsRepo, trackServerEvent } from "@breatic/core";
+import { accountActivityRepo, claimFirstMilestone, db, enqueueAdsConversion, getAccountAttribution, logger, projectEditsRepo, trackServerEvent } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { adClickFrom, spaceTypeNameKey, t } from "@breatic/shared";
 import { NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
@@ -104,7 +105,7 @@ export async function assertAccess(
  * @throws {ForbiddenError} if the caller is not an `admin` or `maintainer`
  *   of `studioId` — which is also what a missing or soft-deleted studio
  *   produces, since the role lookup inner-joins a live `studios` row
- * @throws {ConflictError} if the studio already holds as many projects as its
+ * @throws {TierLimitReachedError} if the studio already holds as many projects as its
  *   tier allows
  */
 export async function create(
@@ -115,10 +116,10 @@ export async function create(
   spaceType: SpaceType,
   description?: string,
 ): Promise<ProjectEntity & { isFirst: boolean }> {
-  await requireStudioCreateAccess(userId, studioId);
+  await assertMayCreateIn(userId, studioId);
 
   const { project, isFirst } = await db.transaction(async (tx) => {
-    await assertStudioHasProjectRoom(studioId, tx);
+    await assertStudioHasProjectRoom(studioId, userId, tx);
     const isFirst = await claimFirstMilestone("first-project", userId, tx);
     const created = await projectRepo.createProject(
       tx,
@@ -188,51 +189,27 @@ function reportProjectCreated(project: ProjectEntity, properties: Record<string,
  *
  * Create and duplicate must both call this. `duplicateProject` puts the copy
  * in the source's studio, so a gate on `create` alone leaves the ceiling false
- * while looking enforced. Restore takes the same lock and ceiling through
- * {@link studioProjectRoom}, asking for room only once it knows the project is
- * archived.
+ * while looking enforced. Restore takes the same lock and asks the same
+ * ceiling, only once it knows the project is archived.
  * @param studioId - The studio the new project would land in
+ * @param userId - Who is adding it
  * @param tx - The enclosing transaction; the lock is meaningless without one
  * @throws {NotFoundError} if no studio row has that id. Neither caller can
- *   reach this today: `create` is already past `requireStudioCreateAccess`,
+ *   reach this today: `create` is already past `assertMayCreateIn`,
  *   whose role lookup inner-joins a live `studios` row, and `duplicate` starts
  *   from a live project, whose `studio_id` is a restrict FK. It is here because
  *   `lockStudio` can answer "no such row" and swallowing that would turn a
  *   corrupt state into a wrong ceiling
- * @throws {ConflictError} if the studio is already at its tier's ceiling
+ * @throws {TierLimitReachedError} if the studio is already at its tier's ceiling
  */
 async function assertStudioHasProjectRoom(
   studioId: string,
+  userId: string,
   tx: DbTx,
 ): Promise<void> {
-  const room = await studioProjectRoom(studioId, tx);
-  if (room === null) throw new NotFoundError(t("server.error.not_found"));
-  if (!(await room.hasRoom())) {
-    throw new ConflictError(t("server.project.limit_reached", { limit: room.limit }));
-  }
-}
-
-/** A locked studio's project ceiling, and whether it still has room under it. */
-interface ProjectRoom {
-  limit: number;
-  hasRoom: () => Promise<boolean>;
-}
-
-/**
- * Lock the studio's row and read its project ceiling — the one place every
- * path that adds a live project (create, duplicate, restore) takes both.
- * `hasRoom` counts when called, so a caller can ask it after its own checks.
- * @param studioId - The studio
- * @param tx - The enclosing transaction; the lock is meaningless without one
- * @returns The ceiling and the room check, or null when no studio row has that id
- */
-async function studioProjectRoom(studioId: string, tx: DbTx): Promise<ProjectRoom | null> {
-  if (!(await studioRepo.lockStudio(studioId, tx))) return null;
-  const { projects_per_studio: limit } = await getLimitsForStudio(studioId, tx);
-  return {
-    limit,
-    hasRoom: async () => (await projectRepo.countLiveProjectsInStudio(studioId, tx)) < limit,
-  };
+  if (!(await studioRepo.lockStudio(studioId, tx))) throw new NotFoundError(t("server.error.not_found"));
+  const full = await projectsFull(studioId, userId, tx);
+  if (full !== null) throw tierLimitError(full);
 }
 
 /**
@@ -247,7 +224,7 @@ async function studioProjectRoom(studioId: string, tx: DbTx): Promise<ProjectRoo
  * @param studioId - The studio the project would be created in
  * @throws {ForbiddenError} if the caller is not an admin/maintainer of the studio
  */
-async function requireStudioCreateAccess(
+export async function assertMayCreateIn(
   userId: string,
   studioId: string,
 ): Promise<void> {
@@ -582,7 +559,9 @@ async function writeMeta(
  * @throws {ForbiddenError} if the caller is neither the studio's admin nor the
  *   source's owner
  * @throws {ConflictError} if the source is archived or is itself still being
- *   copied, or its studio already holds as many projects as its tier allows
+ *   copied
+ * @throws {TierLimitReachedError} if its studio already holds as many projects
+ *   as its tier allows
  */
 export async function duplicate(
   sourceId: string,
@@ -597,7 +576,7 @@ export async function duplicate(
     if (!source) throw new NotFoundError(t("server.error.not_found"));
     // A copy has none of its documents until collab has copied them (inner#1706).
     if (source.copying) throw new ConflictError(t("server.error.project_copying"));
-    await assertStudioHasProjectRoom(source.studioId, tx);
+    await assertStudioHasProjectRoom(source.studioId, userId, tx);
     const isFirst = await claimFirstMilestone("first-project", userId, tx);
     const copy = await projectRepo.duplicateProject(tx, userId, source, copyName(source.name));
     await projectAssetReferenceService.copyProjectAssetReferences(sourceId, copy.id, tx);
@@ -655,21 +634,23 @@ export async function archive(projectId: string, userId: string): Promise<void> 
  * @param userId - Authenticated user UUID; must be the studio's admin
  * @throws {NotFoundError} when the project is missing / deleted or hidden from the caller
  * @throws {ForbiddenError} when the caller is not the studio's admin
- * @throws {ConflictError} when the project is not archived, or the studio is
- *   at its project limit
+ * @throws {ConflictError} when the project is not archived
+ * @throws {TierLimitReachedError} when the studio is at its project limit
  */
 export async function restore(projectId: string, userId: string): Promise<void> {
   const { project, ...roles } = await managementFacts(projectId, userId);
   if (!mayArchive(roles)) throw new ForbiddenError(t("server.error.forbidden"));
-  const result = await db.transaction(async (tx) => {
-    const room = await studioProjectRoom(project.studioId, tx);
-    if (room === null) return { outcome: "missing" as const, limit: 0 };
-    const outcome = await projectRepo.restoreProject(projectId, tx, room.hasRoom);
+  let full = null as CountLimitReached | null;
+  const outcome = await db.transaction(async (tx) => {
+    if (!(await studioRepo.lockStudio(project.studioId, tx))) return "missing";
+    const outcome = await projectRepo.restoreProject(projectId, tx, async () => {
+      full = await projectsFull(project.studioId, userId, tx);
+      return full === null;
+    });
     if (outcome === "done") await accountActivityRepo.recordActivity({ userId, projectId, kind: "project_action" }, tx);
-    return { outcome, limit: room.limit };
+    return outcome;
   });
-  const { outcome, limit } = result;
   if (outcome === "missing") throw new NotFoundError(t("server.error.not_found"));
   if (outcome === "unchanged") throw new ConflictError(t("server.project.not_archived"));
-  if (outcome === "full") throw new ConflictError(t("server.project.restore_limit_reached", { limit }));
+  if (full !== null) throw tierLimitError(full, "server.project.restore_limit_reached");
 }

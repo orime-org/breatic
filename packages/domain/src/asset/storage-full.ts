@@ -8,10 +8,11 @@
  * ahead; the size of this write is not looked at. Refusing, and telling the admin, are the caller's.
  */
 
-import { AppError, getStudioStorageQuota } from "@breatic/core";
-import { t } from "@breatic/shared";
+import { getStudioStorageQuota, TierLimitReachedError } from "@breatic/core";
+import { t, type TierLimitReached } from "@breatic/shared";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
 import { usageByStudios } from "@domain/asset/asset.repo.js";
+import { tierLimitRemedy } from "@domain/membership/tier-limit.js";
 import { getPersonalByCreator, listTeamStudioIdsAdministeredBy } from "@domain/studio/studio.repo.js";
 
 /** Whose storage is full, when it is. */
@@ -67,10 +68,26 @@ export type StorageWritePurpose = "upload" | "generate";
 export const INSUFFICIENT_STORAGE = 507;
 
 /**
+ * Full storage as told to the person acting: the total is the paying account's own, so nobody else is told it.
+ * @param full - Whose storage is full.
+ * @param userId - Who is acting.
+ * @returns The reached ceiling.
+ */
+export function storageLimitReached(full: StorageFull, userId: string): TierLimitReached {
+  return { limit: "storage", max: full.adminUserId === userId ? full.storageBytes : null, remedy: tierLimitRemedy(full, userId) };
+}
+
+/**
  * The refusal of a write whose storage is full.
+ * @param full - Whose storage is full.
  * @param purpose - Upload or generate.
+ * @param userId - Who is writing.
  * @returns The 507.
  */
-export function storageFullError(purpose: StorageWritePurpose): AppError {
-  return new AppError(INSUFFICIENT_STORAGE, t(purpose === "upload" ? "server.storage.quota_exceeded_upload" : "server.storage.quota_exceeded_generate"));
+export function storageFullError(full: StorageFull, purpose: StorageWritePurpose, userId: string): TierLimitReachedError {
+  return new TierLimitReachedError(
+    INSUFFICIENT_STORAGE,
+    t(purpose === "upload" ? "server.storage.quota_exceeded_upload" : "server.storage.quota_exceeded_generate"),
+    storageLimitReached(full, userId),
+  );
 }

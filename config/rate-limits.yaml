@@ -82,6 +82,11 @@ upload-complete-user: { max: 1920, window_seconds: 60 }
 # minute is four open Studio tabs' worth from one person.
 studio-page-poll: { max: 120, window_seconds: 60 }
 
+# Whether a plan's ceiling is reached (/tier-limits, inner#1040), asked once
+# each time an entry is pressed (new studio, new project, invite, upload). An
+# account over the budget is let on to the form, which the server still checks.
+tier-limits: { max: 120, window_seconds: 60 }
+
 # Handing us an address instead of bytes (#207). One call writes a grant and a
 # node task row and puts a fetch of an arbitrary address in front of the ingest
 # Worker, so it sits at the ticket rate: the work behind one call is the same
