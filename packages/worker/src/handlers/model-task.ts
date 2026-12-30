@@ -19,7 +19,7 @@ import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@b
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
-import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone, type SourceFacts } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
@@ -217,14 +217,14 @@ async function finalDraftRef(of: unknown): Promise<string> {
 
 /**
  * The asset behind one of our storage urls, whichever studio registered it (a node pasted from another studio keeps
- * the url): its sha256 and its length.
+ * the url): its sha256, its length and its size.
  * @param url - A source url.
- * @returns Its hash and length, or null for a url that is not ours or that no live asset is stored under.
+ * @returns Its hash, length and size, or null for a url that is not ours or that no live asset is stored under.
  */
-export async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
+export async function sourceOf(url: string): Promise<SourceFacts | null> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
   const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
-  return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds };
+  return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds, width: asset.width, height: asset.height };
 }
 
 /**

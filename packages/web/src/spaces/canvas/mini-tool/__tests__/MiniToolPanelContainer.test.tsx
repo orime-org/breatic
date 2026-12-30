@@ -7,7 +7,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ReactFlow } from '@xyflow/react';
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -485,6 +485,37 @@ describe('an enlargement whose most depends on the way picked', () => {
     const slider = screen.getByRole('slider');
     expect(slider).toHaveAttribute('aria-valuemax', max);
     expect(slider).toHaveAttribute('aria-valuenow', shown);
+  });
+
+  // inner#2504: OpenRouter bills by the pixels made, so the credits shown follow the clip's frame.
+  it.each([
+    ['a 1280 by 720 clip', { width: 1280, height: 720 }, '92.16'],
+    ['a 640 by 360 clip', { width: 640, height: 360 }, '23.04'],
+    ['a clip whose size is not known', {}, '≤ 343.75'],
+  ])('shows the credits of %s', async (_label, size, credits) => {
+    const priced = {
+      ...UPSCALE,
+      availability: { upstreams: [{ upstream: 'openrouter', weight: 1, configured: true, envVar: 'OPENROUTER_API_KEY' }] },
+      pricing_rules: {
+        model: UPSCALE.name,
+        upstreams: [{
+          upstream: 'openrouter',
+          fields: { video: 'input_references' },
+          pricing: { kind: 'formula', base_price: 50000, formula: '{"total_price": $min([get_pixels(video, 3686400) * upscale_factor * upscale_factor, 13750000]) / 1000000 * get_duration(video) * base_price}', discount_rate: 100 },
+          steps: [],
+        }],
+      },
+    };
+    const served = { ...CATALOG, video: [priced] } as unknown as ModelCatalog;
+    const list = vi.spyOn(modelsApi, 'list').mockResolvedValue(served);
+    client.setQueryData(modelCatalogQuery().queryKey, served);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative', creativity: 1, upscale_factor: 2 } });
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, ...size } },
+    ] as unknown as CanvasNodeView[], vi.fn(() => Promise.resolve())));
+    await waitFor(() => expect(screen.getByTestId('mini-tool-credit').textContent).toContain(credits));
+    list.mockRestore();
   });
 
   it('says how large a frame the tool takes when a larger clip is run', () => {

@@ -64,6 +64,16 @@ describe("priceUsd — properties", () => {
     }));
   });
 
+  // inner#2504: OpenRouter bills a video upscale by the pixels it makes.
+  it("get_pixels reads the largest frame a field carries, and the formula's own number where none is known", async () => {
+    const contract = { basePrice: 0, formula: "{\"total_price\": get_pixels(video, 3686400) * 2}", discountRate: 100 };
+    await fc.assert(fc.asyncProperty(fc.array(fc.integer({ min: 1, max: 40_000_000 }), { maxLength: 4 }), async (frames) => {
+      const expected = frames.length === 0 ? 3_686_400 : Math.max(...frames);
+      expect(await priceUsd(contract, { video: "u" }, {}, { video: frames })).toBeCloseTo((expected * 2) / 1_000_000, 9);
+    }));
+    expect(await priceUsd(contract, { video: "u" }, {})).toBeCloseTo(7.3728, 9);
+  });
+
   it("a condition held at once on many runs reads each run's own clips", async () => {
     await fc.assert(fc.asyncProperty(fc.array(fc.integer({ min: 0, max: 30 }), { minLength: 2, maxLength: 8 }), async (lengths) => {
       const verdicts = await Promise.all(lengths.map((length) => holds("get_duration(video) > 15", { video: ["u"] }, { video: [length] })));

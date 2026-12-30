@@ -31,6 +31,8 @@ interface PriceCase {
   readonly input: Readonly<Record<string, unknown>>;
   /** Clip lengths in seconds by upstream field, for a formula priced on its sources. */
   readonly durations?: Readonly<Record<string, readonly number[]>>;
+  /** Frame sizes in pixels by upstream field, for a formula priced on them. */
+  readonly pixels?: Readonly<Record<string, readonly number[]>>;
   /** The OpenRouter model whose stated price the run is held to, when a switch sends it to another than the binding's. */
   readonly fact?: string;
   readonly usd: (fact: PriceFact) => number;
@@ -270,6 +272,11 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "happywan-text-to-video": happyWan(false),
   "happywan-image-to-video": happyWan(false),
   "happywan-reference-to-video": happyWan(true),
+  // Billed by the megapixels made, a second at a time (inner#2504).
+  "flux-3-video-upscale": [[1, "creative"], [0, "precise"]].map(([creativity, mode]): PriceCase => ({
+    input: { creativity, upscale_factor: 2 }, durations: { video: [7.5] }, pixels: { video: [1280 * 720] },
+    usd: (f) => 7.5 * 3.6864 * sku(`cents_per_megapixel_second_${mode}`)(f) / 100,
+  })),
   "lyria-3-pro-music": [{ input: {}, usd: (f) => Number((f.pricing as Record<string, string>).request) }],
 };
 
@@ -297,7 +304,7 @@ describe("OpenRouter's prices in the shipped configuration", () => {
       const fact = factOf(binding);
       const { base_price, formula, discount_rate } = binding.pricing as { base_price: number; formula: string; discount_rate: number };
       for (const c of CASES[model] ?? []) {
-        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
+        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {}, c.pixels);
         expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(c.fact === undefined ? fact : factOf({ model_id: c.fact })), 9);
       }
     });

@@ -146,12 +146,12 @@ describe("runModelTask", () => {
     expect(h.resolveOwnerStudioId).not.toHaveBeenCalled();
   });
 
-  it("reads a source's hash and length off its asset, and nothing for a url that is not ours", async () => {
-    h.findLiveByStorageKey.mockResolvedValueOnce({ contentHash: "sha-1", durationSeconds: 7.5 }).mockResolvedValueOnce(null);
+  it("reads a source's hash, length and size off its asset, and nothing for a url that is not ours", async () => {
+    h.findLiveByStorageKey.mockResolvedValueOnce({ contentHash: "sha-1", durationSeconds: 7.5, width: 1280, height: 720 }).mockResolvedValueOnce(null);
     await runModelTask(TASK);
     const deps = h.runMedia.mock.calls[0]![1] as MediaRunDeps;
 
-    expect(await deps.sourceOf("https://assets/k/a.mp3")).toEqual({ sha256: "sha-1", durationSeconds: 7.5 });
+    expect(await deps.sourceOf("https://assets/k/a.mp3")).toEqual({ sha256: "sha-1", durationSeconds: 7.5, width: 1280, height: 720 });
     expect(h.findLiveByStorageKey).toHaveBeenCalledWith("k/a.mp3");
     expect(await deps.sourceOf("https://assets/k/gone.mp3")).toBeNull();
     expect(await deps.sourceOf("https://elsewhere/a.png")).toBeNull();
