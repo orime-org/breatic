@@ -346,9 +346,10 @@ async function drive<B, R>(
     try {
       const result = await spec.send(key, body);
       if (!current()) return RELEASED;
+      // Counted out before `onDone`, whose navigation asks the page's leave guard before it returns.
+      press.phase = 'leaving';
+      useTaskActionsInFlight.setState({ waiting: countWaiting() });
       if (spec.onDone?.(result) === 'leaving') {
-        press.phase = 'leaving';
-        useTaskActionsInFlight.setState({ waiting: countWaiting() });
         watchRestore();
       } else {
         release(intentId, press);
