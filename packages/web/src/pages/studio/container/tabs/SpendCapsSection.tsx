@@ -10,8 +10,9 @@ import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
+import { Progress } from '@web/components/ui/progress';
+import { Skeleton } from '@web/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@web/components/ui/radio-group';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import {
   fetchSpendLimits,
   removeMemberSpendLimit,
@@ -30,9 +31,12 @@ import { shownNumber, typedNumber, type TypedNumber } from '@web/lib/typed-numbe
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
-import { StudioAvatar } from '@web/ui/StudioAvatar';
-
-const KEY = 'studio.container.credits.spendCap';
+import { latestRead } from '@web/lib/latest-read';
+import { cn } from '@web/lib/utils';
+import { TabCard } from '@web/pages/studio/container/tabs/TabCard';
+import { LoadFailed } from '@web/ui/LoadFailed';
+import { NoteBadge } from '@web/ui/NoteBadge';
+import { PersonName } from '@web/ui/PersonName';
 
 /** A limit as the admin edits it: none, or an amount still being typed. */
 type Draft = { kind: 'none' } | { kind: 'amount' } & TypedNumber;
@@ -60,7 +64,7 @@ function valueOf(draft: Draft): number | null | undefined {
 }
 
 /**
- * One limit, with "not set" and an amount per month.
+ * One limit: none, or an amount per month.
  * @param props - The limit.
  * @param props.label - What it limits.
  * @param props.hint - How it applies.
@@ -84,11 +88,11 @@ function CapInput({ label, hint, draft, onChange }: { label: string; hint: strin
       >
         <label htmlFor={`${id}-none`} className='flex items-center gap-1.5 text-sm'>
           <RadioGroupItem id={`${id}-none`} value='none' />
-          {t(`${KEY}.notSet`)}
+          {t('studio.container.credits.spendCap.unlimited')}
         </label>
         <label htmlFor={`${id}-amount`} className='flex items-center gap-1.5 text-sm'>
           <RadioGroupItem id={`${id}-amount`} value='amount' />
-          {t(`${KEY}.perMonth`)}
+          {t('studio.container.credits.spendCap.perMonth')}
           <Input
             value={amount}
             inputMode='decimal'
@@ -112,28 +116,29 @@ function CapInput({ label, hint, draft, onChange }: { label: string; hint: strin
  * @returns The words.
  */
 function limitText(value: string | null, t: ReturnType<typeof useTranslation>): string {
-  if (value === null) return t(`${KEY}.unlimited`);
-  if (Number(value) === 0) return t(`${KEY}.zero`);
-  return t(`${KEY}.amount`, { amount: formatCreditAmount(value) });
+  if (value === null) return t('studio.container.credits.spendCap.unlimited');
+  if (Number(value) === 0) return t('studio.container.credits.spendCap.zero');
+  return t('studio.container.credits.spendCap.amount', { amount: formatCreditAmount(value) });
 }
 
 /**
  * A team Studio's monthly spend limits on its credits tab (inner#1968, design
- * 3.10): the Studio's total and the per-person default, what was spent this
- * month and when it resets, and everyone who can spend here with what they
- * spent and the limit in force. Only the admin reads it; the server's 403 for
- * anyone else, and its 404 for a personal Studio or a deployment that charges
- * no credits, leave the section out.
+ * 3.10): the Studio's total against what was spent this month, the per-person
+ * default, when they reset, and everyone who can spend here or did this month,
+ * with what they spent and the limit in force. The total and the default are
+ * changed in one dialog, a person's own limit in another. Only the admin reads
+ * it; the server's 403 for anyone else, and its 404 for a personal Studio or a
+ * deployment that charges no credits, leave the section out.
  * @param props - The Studio.
  * @param props.slug - The Studio's slug.
  * @returns The section, or nothing for anyone but a team Studio's admin.
  */
 export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element | null {
   const t = useTranslation();
-  const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => spendLimitsQueryKey(slug), [slug]);
-  const query = useQuery({ queryKey, queryFn: () => fetchSpendLimits(slug), retry: false });
-  const view = query.data;
+  const query = useQuery({ queryKey: spendLimitsQueryKey(slug), queryFn: () => fetchSpendLimits(slug), staleTime: 0, retry: false });
+  const [editing, setEditing] = React.useState<SpendLimitMember | 'studio' | null>(null);
+  // While a dialog is open what it was opened on stays: what an admin is typing is not taken away.
+  const { data: view, failed } = editing === null ? latestRead(query) : { data: query.data, failed: false };
   const ids = React.useMemo(() => view?.members.map((member) => member.userId) ?? [], [view]);
   const people = useQuery({
     queryKey: ['users-by-ids', ...ids],
@@ -141,28 +146,131 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
     enabled: ids.length > 0,
     retry: false,
   }).data;
-  const nameOf = React.useMemo(() => new Map((people ?? []).map((person) => [person.id, person.name])), [people]);
-  const avatarOf = React.useMemo(() => new Map((people ?? []).map((person) => [person.id, person.avatarUrl ?? null])), [people]);
+  const personOf = React.useMemo(() => new Map((people ?? []).map((person) => [person.id, person])), [people]);
   const selfId = useCurrentUserStore((state) => state.user?.id);
+  const close = React.useCallback((): void => setEditing(null), []);
+  const { refetch } = query;
+  const [retried, setRetried] = React.useState(false);
+  const retry = React.useCallback((): void => {
+    setRetried(true);
+    void refetch();
+  }, [refetch]);
 
-  const [studioDraft, setStudioDraft] = React.useState<Draft>({ kind: 'none' });
-  const [memberDraft, setMemberDraft] = React.useState<Draft>({ kind: 'none' });
+  if (view === undefined) {
+    // A personal Studio or a deployment that charges no credits (404), or a user who is not its admin (403), has no such section; any other failure says so.
+    const absent = query.error instanceof ApiException && (query.error.status === 403 || query.error.status === 404);
+    if (absent) return null;
+    // Whether there is a section at all is not known before the first answer; after a failure there is one to wait for.
+    if (!failed) return retried ? <Skeleton data-testid='studio-spend-caps-loading' className='h-40 w-full' /> : null;
+    return <LoadFailed framed testId='studio-spend-caps-error' message={t('studio.container.credits.spendCap.loadError')} onRetry={retry} />;
+  }
+  const resetsAt = new Date(view.nextResetAt).toLocaleString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const total = view.studioMonthly;
+  const capped = total !== null && Number(view.studioSpent) >= Number(total);
+
+  return (
+    <TabCard
+      testId='studio-spend-caps'
+      title={t('studio.container.credits.spendCap.title')}
+      note={t('studio.container.credits.spendCap.resetsAt', { time: resetsAt })}
+      action={<Button variant='outline' onClick={() => setEditing('studio')}>{t('studio.container.credits.spendCap.edit')}</Button>}
+    >
+      <div className='mb-4 grid grid-cols-2 gap-6 text-sm'>
+        <div>
+          <p className='text-xs text-muted-foreground'>{t('studio.container.credits.spendCap.studioMonthly')}</p>
+          <p className={cn('mt-0.5 tabular-nums', capped && 'text-status-error')}>
+            {total === null
+              ? t('studio.container.credits.spendCap.spentNoLimit', { spent: formatCreditAmount(view.studioSpent) })
+              : t('studio.container.credits.spendCap.spentOfLimit', { spent: formatCreditAmount(view.studioSpent), limit: formatCreditAmount(total) })}
+          </p>
+          {total === null ? null : (
+            <Progress
+              className='mt-2'
+              value={capped ? 100 : (Number(view.studioSpent) / Number(total)) * 100}
+              indicatorClassName={capped ? 'bg-status-error' : 'bg-muted-foreground'}
+            />
+          )}
+        </div>
+        <div>
+          <p className='text-xs text-muted-foreground'>{t('studio.container.credits.spendCap.memberDefault')}</p>
+          <p className='mt-0.5 tabular-nums'>{limitText(view.memberDefault, t)}</p>
+        </div>
+      </div>
+      <table className='w-full table-fixed text-start text-sm'>
+        <thead className='text-xs text-muted-foreground'>
+          <tr>
+            <th className='pb-2 font-medium'>{t('studio.container.credits.spendCap.colMember')}</th>
+            <th className='w-28 pb-2 text-end font-medium'>{t('studio.container.credits.spendCap.colSpent')}</th>
+            <th className='w-56 pb-2 ps-6 font-medium'>{t('studio.container.credits.spendCap.colEffective')}</th>
+            <th className='w-32 pb-2' />
+          </tr>
+        </thead>
+        <tbody>
+          {view.members.map((member) => {
+            const former = member.relation === 'former';
+            const atCap = !former && member.effective !== null && Number(member.spent) >= Number(member.effective);
+            const person = personOf.get(member.userId);
+            return (
+              <tr key={member.userId} className={cn('border-t border-border', former && 'text-muted-foreground')}>
+                <td className='py-2 pe-3'>
+                  <PersonName name={person?.name ?? null} avatarUrl={person?.avatarUrl ?? null}>
+                    {member.userId === selfId ? <span className='shrink-0 text-xs text-muted-foreground'>{t('members.modal.isMe')}</span> : null}
+                    {member.relation === 'studio_member' ? null : (
+                      <NoteBadge>{t(former ? 'usage.former' : 'studio.container.credits.spendCap.relationProjectCollaborator')}</NoteBadge>
+                    )}
+                  </PersonName>
+                </td>
+                <td className='text-end tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
+                <td className='ps-6'>
+                  {former ? '—' : (
+                    <span className='flex flex-wrap items-center gap-x-1.5 tabular-nums'>
+                      {limitText(member.effective, t)}
+                      {member.override === null ? null : <span className='text-xs text-muted-foreground'>{t('studio.container.credits.spendCap.sourceOverride')}</span>}
+                      {atCap ? <Badge variant='destructive' className='shrink-0 whitespace-nowrap'>{t('studio.container.credits.spendCap.atCap')}</Badge> : null}
+                    </span>
+                  )}
+                </td>
+                <td className='text-end'>
+                  {former ? null : <Button size='compact' variant='outline' onClick={() => setEditing(member)}>{t('studio.container.credits.spendCap.override')}</Button>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {editing === null ? null : editing === 'studio' ? (
+        <StudioLimitsDialog slug={slug} studioMonthly={view.studioMonthly} memberDefault={view.memberDefault} onClose={close} />
+      ) : (
+        <OverrideDialog
+          slug={slug}
+          member={editing}
+          name={personOf.get(editing.userId)?.name ?? '—'}
+          fallback={limitText(view.memberDefault, t)}
+          onClose={close}
+        />
+      )}
+    </TabCard>
+  );
+}
+
+/**
+ * Set the Studio's monthly total and the per-person default.
+ * @param props - The two limits.
+ * @param props.slug - The Studio.
+ * @param props.studioMonthly - Its stored total, or null for none.
+ * @param props.memberDefault - The stored default, or null for none.
+ * @param props.onClose - Closes the dialog.
+ * @returns The dialog.
+ */
+function StudioLimitsDialog({ slug, studioMonthly, memberDefault, onClose }: { slug: string; studioMonthly: string | null; memberDefault: string | null; onClose: () => void }): React.JSX.Element {
+  const t = useTranslation();
+  const queryClient = useQueryClient();
+  const [studioDraft, setStudioDraft] = React.useState<Draft>(() => draftOf(studioMonthly));
+  const [memberDraft, setMemberDraft] = React.useState<Draft>(() => draftOf(memberDefault));
   const [saving, setSaving] = React.useState(false);
-  const [editing, setEditing] = React.useState<SpendLimitMember | null>(null);
-  // The drafts follow the two stored limits only: a person's own limit saved
-  // or removed reads the view again and leaves unsaved drafts as they are.
-  const storedStudio = view?.studioMonthly;
-  const storedMember = view?.memberDefault;
-  const reset = React.useCallback((): void => {
-    if (storedStudio === undefined || storedMember === undefined) return;
-    setStudioDraft(draftOf(storedStudio));
-    setMemberDraft(draftOf(storedMember));
-  }, [storedStudio, storedMember]);
-  React.useEffect(reset, [reset]);
-
-  const saveFailed = t(`${KEY}.saveFailed`);
-  const savedLine = t(`${KEY}.saved`);
-  const invalidLine = t(`${KEY}.invalidAmount`, { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
+  const saveFailed = t('studio.container.credits.spendCap.saveFailed');
+  const savedLine = t('studio.container.credits.spendCap.saved');
+  const invalidLine = t('studio.container.credits.spendCap.invalidAmount', { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
   const studioValue = valueOf(studioDraft);
   const memberValue = valueOf(memberDraft);
   const invalid = studioValue === undefined || memberValue === undefined;
@@ -173,7 +281,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
    * @returns The number, or null.
    */
   const stored = (value: string | null): number | null => (value === null ? null : Number(value));
-  const dirty = view !== undefined && (studioValue !== stored(view.studioMonthly) || memberValue !== stored(view.memberDefault));
+  const dirty = studioValue !== stored(studioMonthly) || memberValue !== stored(memberDefault);
   const save = React.useCallback(async (): Promise<void> => {
     if (studioValue === undefined || memberValue === undefined) {
       toast.warning(invalidLine);
@@ -182,114 +290,30 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
     setSaving(true);
     try {
       await saveSpendLimits(slug, { studioMonthly: studioValue, memberDefault: memberValue });
-      await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: spendLimitsQueryKey(slug) });
       toast.success(savedLine);
+      onClose();
     } catch (err) {
       toast.error(serverMessage(err, saveFailed));
     } finally {
       setSaving(false);
     }
-  }, [slug, studioValue, memberValue, queryClient, queryKey, savedLine, saveFailed, invalidLine]);
-
-
-  if (view === undefined) {
-    // A personal Studio or a deployment that charges no credits (404), or a user who is not its admin (403), has no such section; any other failure says so.
-    const absent = query.error instanceof ApiException && (query.error.status === 403 || query.error.status === 404);
-    if (!query.isError || absent) return null;
-    return (
-      <section className='flex items-center justify-between gap-4 rounded-content-md border border-border p-4' data-testid='studio-spend-caps-error'>
-        <p className='text-sm text-muted-foreground'>{t(`${KEY}.loadError`)}</p>
-        <Button variant='outline' loading={query.isFetching} onClick={() => void query.refetch()}>{t(`${KEY}.retry`)}</Button>
-      </section>
-    );
-  }
-  const resetsAt = new Date(view.nextResetAt).toLocaleString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const studioCapped = view.studioMonthly !== null && Number(view.studioSpent) >= Number(view.studioMonthly);
+  }, [slug, studioValue, memberValue, queryClient, savedLine, saveFailed, invalidLine, onClose]);
 
   return (
-    <section className='flex flex-col gap-4 rounded-content-md border border-border p-4' data-testid='studio-spend-caps'>
-      <h3 className='text-sm font-semibold'>{t(`${KEY}.title`)}</h3>
-      <div className='grid grid-cols-2 gap-6'>
-        <CapInput label={t(`${KEY}.studioMonthly`)} hint={t(`${KEY}.studioMonthlyHint`)} draft={studioDraft} onChange={setStudioDraft} />
-        <CapInput label={t(`${KEY}.memberDefault`)} hint={t(`${KEY}.memberDefaultHint`)} draft={memberDraft} onChange={setMemberDraft} />
-      </div>
-      <div className='flex items-center justify-between gap-4 border-t border-border pt-4'>
-        <div className='flex gap-8 text-sm'>
-          <div>
-            <div className='text-xs text-muted-foreground'>{t(`${KEY}.studioSpent`)}</div>
-            <div className={studioCapped ? 'tabular-nums text-status-error' : 'tabular-nums'}>
-              {view.studioMonthly === null
-                ? t(`${KEY}.amount`, { amount: formatCreditAmount(view.studioSpent) })
-                : t(`${KEY}.spentOfLimit`, { spent: formatCreditAmount(view.studioSpent), limit: formatCreditAmount(view.studioMonthly) })}
-            </div>
-          </div>
-          <div>
-            <div className='text-xs text-muted-foreground'>{t(`${KEY}.resetsAt`)}</div>
-            <div>{resetsAt}</div>
-          </div>
-        </div>
-        <div className='flex gap-2'>
-          <Button variant='outline' disabled={!dirty || saving} onClick={reset}>{t('common.cancel')}</Button>
-          <Button disabled={!dirty} aria-disabled={invalid || undefined} loading={saving} onClick={() => void save()}>
-            {t(`${KEY}.save`)}
-          </Button>
-        </div>
-      </div>
-      <table className='w-full text-start text-sm'>
-        <thead className='whitespace-nowrap text-xs text-muted-foreground'>
-          <tr>
-            <th className='py-1 font-medium'>{t(`${KEY}.colMember`)}</th>
-            <th className='py-1 font-medium'>{t(`${KEY}.colRelation`)}</th>
-            <th className='py-1 text-end font-medium'>{t(`${KEY}.colSpent`)}</th>
-            <th className='py-1 ps-6 font-medium'>{t(`${KEY}.colEffective`)}</th>
-            <th className='py-1' />
-          </tr>
-        </thead>
-        <tbody>
-          {view.members.map((member) => {
-            const former = member.relation === 'former';
-            const atCap = !former && member.effective !== null && Number(member.spent) >= Number(member.effective);
-            return (
-              <tr key={member.userId} className={former ? 'border-t border-border text-muted-foreground' : 'border-t border-border'}>
-                <td className='max-w-40 py-2.5 pe-3'>
-                  <span className='flex min-w-0 items-center gap-2'>
-                    <StudioAvatar name={nameOf.get(member.userId) ?? '—'} type='personal' avatarUrl={avatarOf.get(member.userId) ?? null} size='xs' />
-                    <Tooltip>
-                      <TooltipTrigger asChild><span dir='auto' className='truncate'>{nameOf.get(member.userId) ?? '—'}</span></TooltipTrigger>
-                      <TooltipContent dir='auto' className='max-w-sm break-words'>{nameOf.get(member.userId) ?? '—'}</TooltipContent>
-                    </Tooltip>
-                    {member.userId === selfId ? <span className='shrink-0 text-xs text-muted-foreground'>{t('members.modal.isMe')}</span> : null}
-                  </span>
-                </td>
-                <td className='break-keep'>{t(`${KEY}.${member.relation === 'studio_member' ? 'relationStudioMember' : member.relation === 'project_collaborator' ? 'relationProjectCollaborator' : 'relationFormer'}`)}</td>
-                <td className='text-end tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
-                <td className='ps-6'>
-                  {former ? '—' : (
-                    <span className='flex items-center gap-1.5 whitespace-nowrap'>
-                      <span className='text-xs text-muted-foreground'>{t(`${KEY}.${member.override === null ? 'sourceDefault' : 'sourceOverride'}`)}</span>
-                      <span>{limitText(member.effective, t)}</span>
-                      {atCap ? <Badge variant='destructive' className='shrink-0 whitespace-nowrap'>{t(`${KEY}.atCap`)}</Badge> : null}
-                    </span>
-                  )}
-                </td>
-                <td className='text-end'>
-                  {former ? null : <Button size='compact' variant='outline' onClick={() => setEditing(member)}>{t(`${KEY}.override`)}</Button>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {editing === null ? null : (
-        <OverrideDialog
-          slug={slug}
-          member={editing}
-          name={nameOf.get(editing.userId) ?? '—'}
-          fallback={limitText(view.memberDefault, t)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </section>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>{t('studio.container.credits.spendCap.title')}</DialogTitle></DialogHeader>
+        <DialogBody className='gap-5'>
+          <CapInput label={t('studio.container.credits.spendCap.studioMonthly')} hint={t('studio.container.credits.spendCap.studioMonthlyHint')} draft={studioDraft} onChange={setStudioDraft} />
+          <CapInput label={t('studio.container.credits.spendCap.memberDefault')} hint={t('studio.container.credits.spendCap.memberDefaultHint')} draft={memberDraft} onChange={setMemberDraft} />
+        </DialogBody>
+        <DialogFooter>
+          <Button variant='outline' onClick={onClose}>{t('common.cancel')}</Button>
+          <Button disabled={!dirty} aria-disabled={invalid || undefined} loading={saving} onClick={() => void save()}>{t('studio.container.credits.spendCap.save')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -317,8 +341,8 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
   const [saving, setSaving] = React.useState(false);
   const amount = valueOf({ kind: 'amount', ...typed });
   const credits = mode === 'default' ? null : mode === 'none' ? null : mode === 'zero' ? 0 : amount;
-  const saveFailed = t(`${KEY}.saveFailed`);
-  const invalidLine = t(`${KEY}.invalidAmount`, { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
+  const saveFailed = t('studio.container.credits.spendCap.saveFailed');
+  const invalidLine = t('studio.container.credits.spendCap.invalidAmount', { max: formatCreditAmount(SPEND_LIMIT_MAX_CREDITS) });
   const save = React.useCallback(async (): Promise<void> => {
     if (credits === undefined) {
       toast.warning(invalidLine);
@@ -345,24 +369,24 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{withNames(t, `${KEY}.overrideTitle`, { name })}</DialogTitle>
-          <DialogDescription>{t(`${KEY}.overrideHint`, { fallback })}</DialogDescription>
+          <DialogTitle>{withNames(t, 'studio.container.credits.spendCap.overrideTitle', { name })}</DialogTitle>
+          <DialogDescription>{t('studio.container.credits.spendCap.overrideHint', { fallback })}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <RadioGroup value={mode} onValueChange={(next) => setMode(next as OverrideMode)} className='gap-2'>
             <label htmlFor={`${id}-default`} className='flex items-center gap-1.5 text-sm'>
               <RadioGroupItem id={`${id}-default`} value='default' />
-              {t(`${KEY}.useDefault`, { fallback })}
+              {t('studio.container.credits.spendCap.useDefault', { fallback })}
             </label>
             <label htmlFor={`${id}-amount`} className='flex items-center gap-1.5 text-sm'>
               <RadioGroupItem id={`${id}-amount`} value='amount' />
-              {t(`${KEY}.perMonth`)}
+              {t('studio.container.credits.spendCap.perMonth')}
               <Input
                 value={shownNumber(typed, parseAmount)}
                 inputMode='decimal'
                 autoComplete='off'
                 disabled={mode !== 'amount'}
-                aria-label={t(`${KEY}.perMonth`)}
+                aria-label={t('studio.container.credits.spendCap.perMonth')}
                 onChange={(event) => setTyped(typedNumber(event.target.value))}
                 className='h-7 w-24 text-sm tabular-nums'
               />
@@ -370,17 +394,17 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
             </label>
             <label htmlFor={`${id}-none`} className='flex items-center gap-1.5 text-sm'>
               <RadioGroupItem id={`${id}-none`} value='none' />
-              {t(`${KEY}.unlimited`)}
+              {t('studio.container.credits.spendCap.unlimited')}
             </label>
             <label htmlFor={`${id}-zero`} className='flex items-center gap-1.5 text-sm'>
               <RadioGroupItem id={`${id}-zero`} value='zero' />
-              {t(`${KEY}.zero`)}
+              {t('studio.container.credits.spendCap.zero')}
             </label>
           </RadioGroup>
         </DialogBody>
         <DialogFooter>
           <Button variant='outline' onClick={onClose}>{t('common.cancel')}</Button>
-          <Button aria-disabled={credits === undefined || undefined} loading={saving} onClick={() => void save()}>{t(`${KEY}.save`)}</Button>
+          <Button aria-disabled={credits === undefined || undefined} loading={saving} onClick={() => void save()}>{t('studio.container.credits.spendCap.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

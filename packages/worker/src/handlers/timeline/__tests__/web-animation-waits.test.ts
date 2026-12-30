@@ -72,6 +72,8 @@ vi.mock("@breatic/core", () => {
   };
 });
 vi.mock("@breatic/domain", async () => ({
+  // The real texts a charge is written with.
+  ...(await import("@domain/credit/charge-activity.js")),
   // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   ...(await import("@domain/timeline/timeline-queue.js")),

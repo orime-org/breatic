@@ -7,7 +7,8 @@
  *
  * The studio admin and the project's owner may rename, change the cover and
  * duplicate; only the studio admin may archive and restore. Nobody else may
- * do any of it, editors included. Any member but the owner may leave a live
+ * do any of it, editors included. The two who may rename it also see what it
+ * used, live or archived. Any member but the owner may leave a live
  * project; the owner hands it over first.
  *
  * One rule, read by the studio's project lists and the project page, which
@@ -30,6 +31,8 @@ export interface ProjectPermissions {
   canRestore: boolean;
   /** Leave the project: a live project's editors, commenters and viewers. */
   canLeave: boolean;
+  /** See what the project used, archived or not (inner#1045). */
+  canViewUsage: boolean;
 }
 
 /** The caller's two roles, which is all the rule asks of the caller. */
@@ -67,7 +70,7 @@ export function mayArchive(roles: ProjectRoles): boolean {
 /**
  * Decide what a caller may do to a project.
  * @param facts - The caller's studio role, stored project role, and the archive state
- * @returns The five permissions
+ * @returns The six permissions
  */
 export function projectPermissions(facts: ProjectPermissionFacts): ProjectPermissions {
   const manages = !facts.archived && mayManage(facts);
@@ -77,5 +80,6 @@ export function projectPermissions(facts: ProjectPermissionFacts): ProjectPermis
     canArchive: !facts.archived && mayArchive(facts),
     canRestore: facts.archived && mayArchive(facts),
     canLeave: !facts.archived && isCollaboratorRole(facts.projectRole),
+    canViewUsage: mayManage(facts),
   };
 }

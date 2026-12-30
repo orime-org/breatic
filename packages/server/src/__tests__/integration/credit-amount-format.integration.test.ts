@@ -40,6 +40,7 @@ function readers(fx: PersonalFixture): { path: string; schema: string; paged: bo
     { path: `/api/v1/projects/${fx.projectId}/credits`, schema: "projectCreditsViewSchema", paged: false },
     { path: `/api/v1/studio/${fx.studioSlug}/credits`, schema: "studioCreditsViewSchema", paged: false },
     { path: "/api/v1/payment/history", schema: "purchaseRowSchema", paged: true },
+    { path: `/api/v1/studio/${fx.studioSlug}/credits/ledger`, schema: "studioLedgerViewSchema", paged: true },
   ];
 }
 
@@ -52,7 +53,7 @@ async function read(path: string, cookie: string): Promise<Record<string, unknow
 }
 
 describe("decimal-v1 amount format on the public readers", () => {
-  it.each([0, 1, 2, 3, 4, 5])("P21 rejects a missing amount-format marker on reader %i", async (index) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])("P21 rejects a missing amount-format marker on reader %i", async (index) => {
     const fx = await seedPersonal(suite.sql);
     const cookie = await cookieFor(fx.userId);
     const response = await app.request(readers(fx)[index]!.path, { headers: { cookie } });
@@ -60,7 +61,7 @@ describe("decimal-v1 amount format on the public readers", () => {
     expect(await response.json()).toMatchObject({ error: { reason: "request_shape" } });
   });
 
-  it.each([0, 1, 2, 3, 4, 5])("P21 rejects an unsupported amount format on reader %i", async (index) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])("P21 rejects an unsupported amount format on reader %i", async (index) => {
     const fx = await seedPersonal(suite.sql);
     const cookie = await cookieFor(fx.userId);
     const response = await app.request(`${readers(fx)[index]!.path}?amountFormat=decimal-v2`, { headers: { cookie } });
@@ -68,10 +69,10 @@ describe("decimal-v1 amount format on the public readers", () => {
     expect(await response.json()).toMatchObject({ error: { reason: "request_shape" } });
   });
 
-  it.each([0, 1, 2, 3, 4, 5])("P21 and P22 parse exact decimal data from reader %i", async (index) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])("P21 and P22 parse exact decimal data from reader %i", async (index) => {
     const fx = await seedPersonal(suite.sql);
     const original = applied(await postGrant(suite, fx, grantKey()));
-    if (index === 2) await chargeNow({ projectId: fx.projectId, actorUserId: fx.userId, amount: 0.01, referenceId: randomUUID() });
+    if (index === 2 || index === 6) await chargeNow({ projectId: fx.projectId, actorUserId: fx.userId, amount: 0.01, referenceId: randomUUID() });
     const cookie = await cookieFor(fx.userId);
     const target = readers(fx)[index]!;
     const data = await read(`${target.path}?amountFormat=decimal-v1&limit=1`, cookie);
@@ -82,6 +83,7 @@ describe("decimal-v1 amount format on the public readers", () => {
       if (index === 1) expect(rows[0]).toMatchObject({ id: original.lotId, remainingCredits: "100.000000", purchasedCredits: "100.000000" });
       if (index === 2) expect(rows[0]).toMatchObject({ kind: "generation", amount: "-0.010000" });
       if (index === 5) expect(rows[0]).toMatchObject({ creditsGranted: "100.000000", remainingCredits: "100.000000" });
+      if (index === 6) expect(rows[0]).toMatchObject({ kind: "generation", charged: "-0.010000", consumed: "-0.010000" });
     } else {
       expect(parseView(target.schema, data)).toEqual(data);
       if (index === 0) expect(data).toMatchObject({ assignedCredits: "100.000000", unassignedCredits: "0.000000", underRefundCredits: "0.000000" });
@@ -111,7 +113,7 @@ describe("decimal-v1 amount format on the public readers", () => {
     applied(await postGrant(suite, fx, grantKey(), grantBody(fx, { kind: "gift" })));
     for (let index = 0; index < 2; index++) await chargeNow({ projectId: fx.projectId, actorUserId: fx.userId, amount: 0.01, referenceId: randomUUID() });
     const cookie = await cookieFor(fx.userId);
-    for (const index of [1, 2, 5]) {
+    for (const index of [1, 2, 5, 6]) {
       const target = readers(fx)[index]!;
       const first = await read(`${target.path}?amountFormat=decimal-v1&limit=1`, cookie);
       expect(first.items).toHaveLength(1);

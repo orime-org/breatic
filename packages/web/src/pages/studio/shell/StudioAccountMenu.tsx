@@ -124,7 +124,8 @@ export function StudioAccountMenu(): React.JSX.Element {
   const openByok = React.useCallback((): void => setByokOpen(true), []);
   const openLogoutOthers = React.useCallback((): void => setLogoutOthersOpen(true), []);
   const accountButtonRef = React.useRef<HTMLButtonElement>(null);
-  const [creditsOpen, setCreditsOpen] = React.useState(false);
+  // False, or the section the credits panel opens on; null leaves it to the panel.
+  const [creditsOpen, setCreditsOpen] = React.useState<false | { section: 'assign' | null }>(false);
 
   // The balance beside the Credits entry, read from the overlay's own query:
   // designating a pack or asking for a refund invalidates it, so the next
@@ -164,17 +165,20 @@ export function StudioAccountMenu(): React.JSX.Element {
   // reminder and the automatic charge reminder lead, from the bell and the
   // mail, and what a completed membership change loads the page with
   // (inner#2158, inner#1058).
+  // `?panel=credits` opens the credits panel where packs are assigned: a
+  // studio's credits page leads there when it has none left (inner#1680).
   // The parameter is taken off once read, so a refresh does not reopen it.
-  const openMembershipFromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'membership';
+  const panelFromAddress = params.get(MEMBERSHIP_PANEL_PARAM);
   React.useEffect(() => {
-    if (!openMembershipFromAddress) return;
-    setMembershipOpen(true);
+    if (panelFromAddress === 'membership') setMembershipOpen(true);
+    else if (panelFromAddress === 'credits') setCreditsOpen({ section: 'assign' });
+    else return;
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.delete(MEMBERSHIP_PANEL_PARAM);
       return next;
     }, { replace: true });
-  }, [openMembershipFromAddress, setParams]);
+  }, [panelFromAddress, setParams]);
   const packs = usePaymentTiers(returningFromPayment);
   const back = useCheckoutReturn({
     confirmTimeoutMs: packs.data?.confirmTimeoutMs ?? CONFIRM_WAIT_BACKSTOP_MS,
@@ -183,13 +187,14 @@ export function StudioAccountMenu(): React.JSX.Element {
   // render, so a callback depending on the whole thing is rebuilt every time.
   const { close: closeReturn } = back;
 
-  // Two things open this overlay — the menu entry and coming back from a
-  // payment — and closing it has to put both down, or it reopens on the next
-  // render from whichever is still set.
+  // Two states hold this overlay open — `creditsOpen`, set by the menu entry
+  // and `?panel=credits`, and the return from a payment — and closing it has to
+  // put both down, or it reopens on the next render from whichever is still set.
   const closeCredits = React.useCallback(
     (next: boolean) => {
-      setCreditsOpen(next);
-      if (!next) closeReturn();
+      if (next) return;
+      setCreditsOpen(false);
+      closeReturn();
     },
     [closeReturn],
   );
@@ -235,7 +240,7 @@ export function StudioAccountMenu(): React.JSX.Element {
    * were doing is still underneath when they close it.
    */
   const handleCredits = (): void => {
-    setCreditsOpen(true);
+    setCreditsOpen({ section: null });
   };
 
   /**
@@ -420,9 +425,9 @@ export function StudioAccountMenu(): React.JSX.Element {
       <PromoterDialog open={promoter.dialogOpen} onOpenChange={promoter.setDialogOpen} />
       <CheckoutWaitOverlay open={back.waiting} onSkip={back.land} />
       <CreditsOverlay
-        open={creditsOpen || back.overlayOpen}
+        open={creditsOpen !== false || back.overlayOpen}
         onOpenChange={closeCredits}
-        initialSection={back.initialSection}
+        initialSection={creditsOpen === false ? back.initialSection : creditsOpen.section}
       />
     </>
   );

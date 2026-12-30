@@ -1774,10 +1774,10 @@ export const creditLedger = pgTable(
       .notNull(),
   },
   (table) => [
-    // Newest-first is the only order any of these are read in, and the two
+    // Newest-first is the only order any of these are read in, and the
     // studio indexes are partial because a row with no studio belongs to no
-    // studio's page. Declared exactly as 0061 creates them: this file is what
-    // a reader consults to know what the table has.
+    // studio's page. Declared exactly as their migrations create them: this
+    // file is what a reader consults to know what the table has.
     index("credit_ledger_payer_created_idx").on(
       table.payerUserId,
       desc(table.createdAt),
@@ -1786,13 +1786,20 @@ export const creditLedger = pgTable(
       .on(table.studioId, desc(table.createdAt))
       .where(sql`${table.studioId} IS NOT NULL`),
     index("credit_ledger_lot_idx").on(table.lotId),
-    // The one read that asks by actor: which studios this account has run up
-    // debt in. Partial, because only `debt_incurred` rows can answer it, and
+    // The one read that asks by actor across studios: which studios this
+    // account has run up debt in. Partial, because only `debt_incurred` rows can answer it, and
     // 0064 cleared the payer on exactly those rows so the payer index cannot
     // serve it. Declared as 0065 creates it.
     index("credit_ledger_actor_debt_idx")
       .on(table.actorUserId, table.studioId)
       .where(sql`${table.entryType} = 'debt_incurred'`),
+    // A Project's usage, and a Studio's ledger narrowed to one Project or one person (0168).
+    index("credit_ledger_project_created_idx")
+      .on(table.projectId, desc(table.createdAt))
+      .where(sql`${table.projectId} IS NOT NULL`),
+    index("credit_ledger_studio_actor_created_idx")
+      .on(table.studioId, table.actorUserId, desc(table.createdAt))
+      .where(sql`${table.studioId} IS NOT NULL`),
     index("credit_ledger_payer_studio_created_idx")
       .on(table.payerUserId, table.studioId, desc(table.createdAt))
       .where(sql`${table.studioId} IS NOT NULL`),

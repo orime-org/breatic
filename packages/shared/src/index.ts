@@ -1619,7 +1619,7 @@ export type { SceneVector, SceneRotation, SceneModel, ScenePose, SceneLook, Scen
 export { SCENE_FORMAT_VERSION, getSceneRootMap, initializeSceneDocument } from "@shared/scene-version.js";
 
 export * from "@shared/credit-amount.js";
-export { purchaseRowSchema, creditLotViewSchema, studioLotViewSchema, creditLedgerViewSchema, studioLedgerViewSchema, projectCreditsViewSchema, studioCreditsViewSchema, studioCreditSummarySchema, creditOverviewSchema, creditLotPageSchema, creditLedgerPageSchema, purchasePageSchema } from "@shared/types/credit.js";
+export { CREDIT_ACTIVITIES, type CreditActivity, purchaseRowSchema, creditLotViewSchema, studioLotViewSchema, creditLedgerViewSchema, studioLedgerViewSchema, studioLedgerPageSchema, projectCreditsViewSchema, studioCreditsViewSchema, studioCreditSummarySchema, creditOverviewSchema, creditLotPageSchema, creditLedgerPageSchema, purchasePageSchema } from "@shared/types/credit.js";
 
 export { projectVisitRequestSchema, projectVisitReceiptSchema, projectVisitOpenedSchema, projectVisitLookupSchema } from "@shared/project-visit-contract.js";
 export type { ProjectVisitRequest, ProjectVisitReceipt, ProjectVisitOpened, ProjectVisitLookup } from "@shared/project-visit-contract.js";
@@ -1638,3 +1638,4 @@ export { annotationRights, type AnnotationRights, type RightsInput } from "@shar
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
 export { AGENT_REPLIES_KEY, annotationChipSnapshotSchema, assignmentRecord, assignmentRecordKey, type AnnotationChipSnapshot, type AssignmentMark, type AssignmentReplyKind } from "@shared/annotation-assignment.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";
+export { USAGE_RANGES, studioStorageViewSchema, studioCreditUsageViewSchema, projectStorageViewSchema, projectCreditUsageViewSchema, ledgerFiltersViewSchema, type UsageRange, type UsageBar, type UsageMember, type StudioStorageView, type StudioCreditUsageView, type ProjectStorageView, type ProjectCreditUsageView, type LedgerFiltersView } from "@shared/types/usage.js";

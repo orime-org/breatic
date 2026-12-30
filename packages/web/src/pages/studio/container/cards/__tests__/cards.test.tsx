@@ -24,6 +24,7 @@ const OWNED: ContainerProject = {
   canArchive: false,
   canRestore: false,
   canLeave: false,
+  canViewUsage: false,
   copying: false,
 };
 
@@ -42,6 +43,7 @@ const SHARED_STUDIO: ContainerProject = {
   canArchive: false,
   canRestore: false,
   canLeave: false,
+  canViewUsage: false,
   copying: false,
 };
 

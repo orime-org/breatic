@@ -21,21 +21,21 @@ import type {
 interface StudioTabBarProps {
   /**
    * Which sections are on offer. It decides nothing today: no section is
-   * marked team-only, so both kinds of studio get all six — a personal
+   * marked team-only, so both kinds of studio get the same ones — a personal
    * studio's Members section is read-only rather than absent (decision A,
    * 2026-06-08). The filter behind it is kept for a future section that is
    * genuinely team-only.
    */
   studioType: StudioType;
   /**
-   * The viewer's role here. Credits is the studio's money, so only its admin
-   * is offered that section; the other five are the same for everyone.
+   * The viewer's role here. A section marked `adminOnly` in `STUDIO_TABS` is
+   * offered to the studio's admin alone; the rest are the same for everyone.
    */
   viewerRole: StudioRole;
   /**
    * Per-tab item counts shown as a muted chip after the label (locked mock:
-   * projects / members carry a count; credits / settings do
-   * not). A tab whose key is absent renders no chip.
+   * projects / archived / members carry a count). A tab whose key is absent
+   * renders no chip.
    */
   counts?: Partial<Record<StudioTabKey, number>>;
   /** The section being shown, marked `aria-current="page"`. */
@@ -50,8 +50,8 @@ const LINK_BASE =
 
 /**
  * The studio container's section strip (spec §2.2) — each section a link to
- * its own address. Which ones are on offer depends on the user: Credits is
- * the studio admin's alone, so everyone else sees five.
+ * its own address. Which ones are on offer depends on the user: some are the
+ * studio admin's alone (`adminOnly` in `STUDIO_TABS`).
  *
  * LINKS, NOT A TABLIST, and the difference is not cosmetic. The ARIA tabs
  * widget moves focus with the arrow keys and activates whatever focus lands
@@ -108,7 +108,7 @@ export function StudioTabBar({
             // one that happens to sit later in the compiled sheet wins — which
             // is `border-transparent` and `text-muted-foreground`, the two this
             // is trying to override. The current section then paints exactly
-            // like the five it is meant to be told apart from. twMerge drops
+            // like the ones it is meant to be told apart from. twMerge drops
             // the loser instead of leaving the outcome to file order.
             className={cn(
               LINK_BASE,

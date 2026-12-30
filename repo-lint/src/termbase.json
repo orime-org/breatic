@@ -267,7 +267,8 @@
       "server.mail.credit_arrival.lead_gift",
       "server.mail.credit_arrival.subject",
       "spaces.document.extract.inserted",
-      "spaces.document.versions.legendInsert"
+      "spaces.document.versions.legendInsert",
+      "usage.sharedFilesNote"
     ],
     "accepted": {
       "ru": [
@@ -5155,8 +5156,7 @@
       "server.model.input_limit.unsupported",
       "server.three_d.model_not_offered",
       "server.three_d.view_not_image",
-      "spaces.document.settings.noSuggestion",
-      "studio.container.credits.colModel"
+      "spaces.document.settings.noSuggestion"
     ],
     "approved": {
       "zh-CN": "模型",
@@ -5699,7 +5699,6 @@
       "spaces.document.versions.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
-      "studio.container.credits.loadError",
       "studio.container.imageError.hash_unavailable",
       "studio.recent.loadError"
     ],
@@ -7095,11 +7094,11 @@
       "project.leave.title",
       "server.project.leave_owner",
       "server.studio.leave_last_admin",
-      "studio.container.credits.spendCap.relationFormer",
       "studio.container.settings.dangerHintMember",
       "studio.container.settings.leave",
       "studio.container.settings.leaveDone",
-      "studio.container.settings.leaveTitle"
+      "studio.container.settings.leaveTitle",
+      "usage.former"
     ],
     "approved": {
       "zh-CN": "退出",
@@ -7184,6 +7183,7 @@
       "spaces.document.table.pasteLeft",
       "spaces.threeD.generateDialog.view.left",
       "spaces.threeD.generateDialog.viewsHint",
+      "studio.container.credits.lotsNoneLeft",
       "studio.container.dialog.slugHelperProject",
       "studio.container.dialog.slugPlaceholder",
       "timeline.webAnimation.dialog.promptPlaceholder"
@@ -7235,13 +7235,10 @@
     },
     "exceptIn": {
       "ru": [
-        "studio.container.credits.spendCap.relationFormer"
+        "usage.former"
       ],
       "uk": [
-        "studio.container.credits.spendCap.relationFormer"
-      ],
-      "es": [
-        "studio.container.credits.spendCap.relationFormer"
+        "usage.former"
       ]
     }
   },
@@ -11029,7 +11026,8 @@
     },
     "except": [
       "canvas.understand.preset.video.camera.prompt",
-      "spaces.kind.timelineSub"
+      "spaces.kind.timelineSub",
+      "studio.container.credits.spendCap.edit"
     ],
     "accepted": {
       "ru": [
@@ -11340,6 +11338,7 @@
       "spaces.document.ai.rangeGone",
       "spaces.document.open.empty",
       "spaces.sizeCap.text",
+      "studio.container.credits.activity.text_tool",
       "timeline.edit.addText",
       "timeline.empty",
       "timeline.errors.metadata_unavailable",
@@ -15420,11 +15419,10 @@
       "server.credit.refund_already_spent",
       "server.mail.credit_arrival.unassigned",
       "studio.container.credits.activityEmpty",
+      "studio.container.credits.activityLoadError",
       "studio.container.credits.activityTitle",
-      "studio.container.credits.depletedHint",
       "studio.container.credits.nonePrompt",
       "studio.container.credits.spendCap.colSpent",
-      "studio.container.credits.spendCap.studioSpent",
       "studio.container.credits.spendCap.zero",
       "timeline.webAnimation.usageLabel"
     ],
@@ -15476,6 +15474,7 @@
     "family": "spend",
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
     "except": [
+      "studio.container.credits.spendCap.spentNoLimit",
       "studio.container.credits.spendCap.spentOfLimit"
     ],
     "accepted": {
@@ -17165,7 +17164,8 @@
       "canvas.nodeNamePrefix.UNDERSTAND",
       "canvas.task.failure.understand_unsupported_type",
       "canvas.task.kind.understand",
-      "canvas.understand.title"
+      "canvas.understand.title",
+      "studio.container.credits.activity.understand"
     ],
     "approved": {
       "zh-CN": "理解",
@@ -22379,8 +22379,8 @@
     "family": "page",
     "en": "(?:\\bcomic page\\b)|(?:\\bpages?\\b)",
     "except": [
+      "common.nextPageError",
       "credits.listPageFailed",
-      "studio.container.credits.activityPageError",
       "template-styles:canvas.template.styleSet.film-styles.style.illuminated-manuscript.name"
     ],
     "accepted": {
@@ -22630,7 +22630,6 @@
       "studio.container.credits.spendCap.atCap",
       "studio.container.credits.spendCap.colEffective",
       "studio.container.credits.spendCap.loadError",
-      "studio.container.credits.spendCap.memberDefault",
       "studio.container.credits.spendCap.memberDefaultHint",
       "studio.container.credits.spendCap.override",
       "studio.container.credits.spendCap.overrideTitle",
@@ -22717,6 +22716,7 @@
       "server.studio.team_limit_reached",
       "spaces.document.extract.tooLong",
       "spaces.sizeCap.noticeWarning",
+      "studio.container.credits.notCharging",
       "studio.container.credits.spendCap.spentOfLimit"
     ],
     "compounds": {
@@ -22854,6 +22854,7 @@
       "chat.sources.count",
       "model-catalog:values.Same as source",
       "spaces.webAnimation.titleVideo",
+      "studio.container.credits.colSource",
       "timeline.webAnimation.phase.saving"
     ],
     "family": "source",
@@ -28971,6 +28972,7 @@
     "sense": "Motion: the Space type for web animation (web_animation), as named in the Space picker and in links that open or make work in it",
     "keys": [
       "spaces.kind.webAnimation",
+      "studio.container.credits.activity.motion",
       "timeline.webAnimation.goMake",
       "timeline.webAnimation.openInMotion"
     ],

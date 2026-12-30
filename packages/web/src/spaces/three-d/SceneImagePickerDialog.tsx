@@ -103,7 +103,7 @@ function PickerBody({ projectId, onOpenChange, onPick, onPickFile }: Omit<SceneI
             <span dir='auto' className='w-full truncate leading-normal'>{image.displayName || t('spaces.threeD.picker.unnamed')}</span>
           </Button>)}
         </div>
-        {list.hasNextPage ? <Button type='button' variant='outline' size='compact' className='self-center' data-testid='scene-image-picker-more' loading={list.isFetchingNextPage} onClick={more}>
+        {list.hasNextPage ? <Button type='button' variant='outline' size='compact' className='self-center' data-testid='scene-image-picker-more' loading={list.isFetching} onClick={more}>
           {t('spaces.threeD.picker.more')}</Button> : null}
       </div>}
     </ScrollArea> : <div className='m-4 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-chrome border border-dashed border-border text-sm text-muted-foreground'>

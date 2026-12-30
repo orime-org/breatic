@@ -9,9 +9,9 @@
  * their full precision through the shared serialization boundary.
  */
 
-import { assetService, creditHoldService, creditSourceRepo, creditLotRepo, creditLotService } from "@breatic/domain";
+import { activityOf, assetService, creditHoldService, creditSourceRepo, creditLotRepo, creditLotService, modelDisplayName, taskRepo } from "@breatic/domain";
 import type { LotContext, PayerLedgerRow } from "@breatic/domain";
-import { decodeActivityCursor, NotFoundError, toPage } from "@breatic/core";
+import { db, decodeActivityCursor, env, NotFoundError, toPage } from "@breatic/core";
 import type { ActivityCursor } from "@breatic/core";
 import type {
   CreditLotEntity,
@@ -26,6 +26,7 @@ import type {
 } from "@breatic/shared";
 import { t, parseCreditDecimal, serializeCreditMicro, type CreditDecimal } from "@breatic/shared";
 import { getCreditPageLimits } from "@server/config/limits.js";
+import { consumedLast30Days } from "@server/modules/usage/usage.service.js";
 
 /**
  * Decode a cursor, treating anything unusable as "start from the beginning".
@@ -34,6 +35,18 @@ import { getCreditPageLimits } from "@server/config/limits.js";
  */
 export function readCursor(raw: string | undefined): ActivityCursor | null {
   return raw ? decodeActivityCursor(raw) : null;
+}
+
+/** What a ledger line's key may be: a charge's reference as the column holds it, or a row's uuid. */
+const LEDGER_LINE_KEY = /^[^\0]{1,255}$/;
+
+/**
+ * Decode a ledger page's cursor, whose tie-break is a line's key rather than a uuid.
+ * @param raw - The client's `?cursor`, if any.
+ * @returns The decoded cursor, or null to start from the beginning.
+ */
+function readLedgerCursor(raw: string | undefined): ActivityCursor | null {
+  return raw ? decodeActivityCursor(raw, LEDGER_LINE_KEY) : null;
 }
 
 /**
@@ -85,7 +98,7 @@ function toLotView(lot: CreditLotEntity & LotContext, details: creditSourceRepo.
 
 /**
  * Map a lot to its display shape on a studio's page.
- * @param lot - The stored lot, with the buyer's name joined in.
+ * @param lot - The stored lot, with the buyer's name and picture joined in.
  * @param details - The recorded funding provenance.
  * @returns The view model.
  */
@@ -98,6 +111,7 @@ function toStudioLotView(lot: creditLotRepo.StudioLot, details: creditSourceRepo
     remainingCredits: toDecimal(lot.remainingCredits),
     createdAt: lot.createdAt.toISOString(),
     buyerName: lot.buyerName,
+    buyerAvatarUrl: lot.buyerAvatarUrl,
   };
 }
 
@@ -117,6 +131,7 @@ function toLedgerView(row: PayerLedgerRow): CreditLedgerView {
     projectId: row.projectId,
     projectName: row.projectName,
     model: row.model,
+    modelName: modelDisplayName(row.model),
     provider: row.provider,
     amount: toDecimal(row.amount),
     createdAt: row.createdAt.toISOString(),
@@ -189,7 +204,7 @@ export async function listLedger(
   studioId?: string,
 ): Promise<CreditPage<CreditLedgerView>> {
   const size = pageSize(rawLimit);
-  const cursor = readCursor(rawCursor);
+  const cursor = readLedgerCursor(rawCursor);
   const rows = await creditLotRepo.listLedgerByPayer(
     userId,
     size + 1,
@@ -218,22 +233,42 @@ export async function getProjectCredits(projectId: string): Promise<ProjectCredi
   return creditHoldService.getCreditPosition(studioId);
 }
 
+/** A row whose key is a task's id. */
+const TASK_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * Cut one page of a studio's ledger. A mini-tool's run is written with a
+ * generation's text, so which tasks were a tool's is read beside the rows.
+ * @param rows - One row more than the page holds, when there is more.
+ * @param size - The page size.
+ * @returns The page.
+ */
+async function toStudioLedgerPage(rows: creditLotRepo.StudioLedgerRow[], size: number): Promise<CreditPage<StudioLedgerView>> {
+  const toolTypes = await taskRepo.listMiniToolTaskTypes(rows.map((row) => row.id).filter((id) => TASK_ID.test(id)));
+  return toPage(rows, size, (row) => toStudioLedgerView(row, toolTypes.get(row.id)), (row) => ({ cursorAt: row.cursorAt, id: row.id }));
+}
+
 /**
  * Map one grouped ledger line to its display shape.
  * @param row - The grouped row.
+ * @param miniToolTaskType - The type of its task, when that was a mini-tool's.
  * @returns The view model.
  */
 function toStudioLedgerView(
   row: creditLotRepo.StudioLedgerRow,
+  miniToolTaskType: string | undefined,
 ): StudioLedgerView {
   return {
     id: row.id,
     kind: row.kind,
     actorUserId: row.actorUserId,
     actorName: row.actorName,
+    actorAvatarUrl: row.actorAvatarUrl,
+    activity: activityOf(row.description, miniToolTaskType),
     projectId: row.projectId,
     projectName: row.projectName,
     model: row.model,
+    modelName: modelDisplayName(row.model),
     provider: row.provider,
     charged: toDecimal(row.charged),
     consumed: toDecimal(row.consumed),
@@ -243,69 +278,63 @@ function toStudioLedgerView(
 }
 
 /**
- * Where a studio ledger row sits in the keyset.
- * @param row - The row.
- * @returns Its `created_at` text and id.
+ * One page of a studio's ledger, for its admin: one line per generation, with
+ * whoever ran it. The ledger is the studio's, whoever paid.
+ * @param studioId - The studio being viewed.
+ * @param rawLimit - The client's `?limit`, if any.
+ * @param rawCursor - The client's `?cursor`, if any; one that decodes to nothing reads the first page.
+ * @param filter - Only one project's lines, one person's, or both.
+ * @returns The page.
  */
-function studioLedgerKey(row: creditLotRepo.StudioLedgerRow): {
-  cursorAt: string;
-  id: string;
-} {
-  return { cursorAt: row.cursorAt, id: row.id };
+export async function getStudioLedger(
+  studioId: string,
+  rawLimit?: string,
+  rawCursor?: string,
+  filter: creditLotRepo.StudioLedgerFilter = {},
+): Promise<CreditPage<StudioLedgerView>> {
+  const size = pageSize(rawLimit);
+  return toStudioLedgerPage(await creditLotRepo.listLedgerByStudio(studioId, size + 1, readLedgerCursor(rawCursor), { filter }), size);
 }
 
 /**
- * One studio's credits, as its admin sees them.
+ * What one studio can spend and the packs it comes from, for its admin, in
+ * figures that add up: they are read from one snapshot.
  *
- * The pool is the studio's and so is the ledger: the admin manages this
- * studio's money, and taking the ledger by payer would hide what everyone
- * else's top-ups paid for. The person on each line is whoever ran the
- * generation.
- *
- * The tab opens with four figures that state they add up, so the first page
- * takes them from one snapshot. A continuation asks for ledger lines and
- * nothing else, and reads only those: the other three are on the client's
- * screen already, and one of them is the studio's whole list of lots, which
- * has no limit and grows with every lot the studio is given.
- *
- * Which page it is comes off the decoded cursor, the same value the ledger
- * read below uses. Asking whether the client sent a string instead splits the
- * request in half on the one input where the two disagree: a cursor that
- * arrives but decodes to nothing would take the ledger to its first page
- * while this half treated the request as a continuation and omitted the
- * fields the tab opens with.
+ * The tab reads its ledger through {@link getStudioLedger}. The first page of
+ * it in this answer, and the answer to a cursor (ledger lines alone), serve
+ * pages opened before that endpoint existed. Whether a cursor was sent is
+ * read off its decoded value: one that decodes to nothing gets the figures
+ * and the first page.
  * @param studioId - The studio being viewed.
  * @param rawLimit - The client's `?limit`, if any.
  * @param rawCursor - The client's `?cursor`, if any.
+ * @param timeZone - The user's zone, which decides the last 30 days.
  * @returns The studio's credit view.
  */
 export async function getStudioCredits(
   studioId: string,
   rawLimit?: string,
   rawCursor?: string,
+  timeZone?: string,
 ): Promise<StudioCreditsView> {
   const size = pageSize(rawLimit);
-  const cursor = readCursor(rawCursor);
 
-  if (cursor) {
-    const rows = await creditLotRepo.listLedgerByStudio(
-      studioId,
-      size + 1,
-      cursor,
-    );
-    return {
-      ledger: toPage(rows, size, toStudioLedgerView, studioLedgerKey),
-    };
-  }
+  if (readLedgerCursor(rawCursor)) return { ledger: await getStudioLedger(studioId, rawLimit, rawCursor) };
 
-  const snapshot = await creditLotService.readStudioCredits(studioId, size + 1);
+  // One after the other: inside this transaction the balance's own is a savepoint on the same connection.
+  const { snapshot, consumed } = await db.transaction(async () => ({
+    snapshot: await creditLotService.readStudioCredits(studioId, size + 1),
+    consumed: await consumedLast30Days(studioId, timeZone),
+  }), { isolationLevel: "repeatable read" });
   const details = await creditSourceRepo.readReceiptDetails(snapshot.lots);
   return {
+    charging: env.CHARGING_ENABLED,
+    consumedLast30Days: consumed,
     spendable: snapshot.spendable,
     debt: snapshot.debt,
     held: snapshot.held,
     available: snapshot.available,
     lots: snapshot.lots.map(lot => toStudioLotView(lot, details.get(lot.sourceId))),
-    ledger: toPage(snapshot.ledger, size, toStudioLedgerView, studioLedgerKey),
+    ledger: await toStudioLedgerPage(snapshot.ledger, size),
   };
 }

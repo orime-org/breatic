@@ -8,10 +8,11 @@
 
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ACTIVITY_NEW_SIGNAL, CREDITS_CHANGED_SIGNAL } from '@breatic/shared';
 
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import { useProjectCreditsRefresh } from '@web/pages/project/use-project-credits-refresh';
 
 const PROJECT = 'p-1';
@@ -40,7 +41,7 @@ function providerDouble(): {
   };
 }
 
-let client = new QueryClient();
+let client = new AppQueryClient();
 let invalidate = vi.spyOn(client, 'invalidateQueries');
 
 /**
@@ -58,7 +59,7 @@ function mount(provider: ReturnType<typeof providerDouble>['provider'] | null) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  client = new QueryClient();
+  client = new AppQueryClient();
   invalidate = vi.spyOn(client, 'invalidateQueries');
 });
 
@@ -84,6 +85,24 @@ describe('useProjectCreditsRefresh', () => {
     send({ t: CREDITS_CHANGED_SIGNAL, projectId: PROJECT });
     vi.runAllTimers();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project', PROJECT, 'credits'] });
+    view.unmount();
+  });
+
+  it('reads the figure once more when its first read was still out as the credits moved', async () => {
+    const { provider, send } = providerDouble();
+    const view = mount(provider);
+    const answers: ((value: string) => void)[] = [];
+    const queryKey = ['project', PROJECT, 'credits'];
+    const observer = new QueryObserver(client, { queryKey, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    const stop = observer.subscribe(() => {});
+    send({ t: CREDITS_CHANGED_SIGNAL, projectId: PROJECT });
+    await vi.runAllTimersAsync();
+    answers[0]!('before');
+    await vi.runAllTimersAsync();
+    answers[1]!('after');
+    await vi.runAllTimersAsync();
+    expect(observer.getCurrentResult().data).toBe('after');
+    stop();
     view.unmount();
   });
 

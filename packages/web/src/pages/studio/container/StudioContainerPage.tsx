@@ -35,6 +35,7 @@ import { MembersTab } from '@web/pages/studio/container/tabs/MembersTab';
 import { ArchivedTab } from '@web/pages/studio/container/tabs/ArchivedTab';
 import { ProjectsTab } from '@web/pages/studio/container/tabs/ProjectsTab';
 import { SettingsTab } from '@web/pages/studio/container/tabs/SettingsTab';
+import { UsageTab } from '@web/pages/studio/container/tabs/UsageTab';
 import { WorksTab } from '@web/pages/studio/container/tabs/WorksTab';
 
 /**
@@ -44,8 +45,8 @@ import { WorksTab } from '@web/pages/studio/container/tabs/WorksTab';
  * - **member** (`myStudioRole !== null`): projects / works / members /
  *   settings, the same for personal studios — their Members section
  *   is read-only rather than absent (decision A, 2026-06-08). Works sits at the
- *   3rd position (spec §6.1). The studio's admin also gets Archived, right
- *   after Projects, and Credits, between members and settings.
+ *   3rd position (spec §6.1). The studio's admin also gets the sections marked
+ *   `adminOnly` in `STUDIO_TABS`.
  * - **non-member** (`myStudioRole === null`, decision A: 200 + null): the
  *   header + `NonMemberView` (a "Works" empty state), with NO sections — no
  *   studio data is rendered, so private content cannot leak (spec §6.3).
@@ -82,6 +83,8 @@ export default function StudioContainerPage(): React.JSX.Element {
   // A new sort reads from the top of the list: the toolbar stays on screen
   // while the list scrolls, so it can be changed from anywhere down the list.
   const viewportRef = React.useRef<HTMLDivElement>(null);
+  // What the credits tab's ledger pages on: the page scrolls, not the ledger.
+  const [ledgerScroller, setLedgerScroller] = React.useState<HTMLElement | null>(null);
   const { setSort: setProjectSort } = projectPrefs;
   const { setSort: setArchivedSort } = archivedPrefs;
   const onProjectSortChange = React.useCallback(
@@ -209,18 +212,21 @@ export default function StudioContainerPage(): React.JSX.Element {
             }}
           />
           {/* The list being read pages as its end scrolls into view; only
-              one of the two is on screen, so only it watches the scroller. */}
+              one of the three is on screen, so only it watches the scroller. */}
           <div
             ref={
               tab === 'projects'
                 ? projects.scrollerRef
                 : tab === 'archived'
                   ? archivedProjects.scrollerRef
-                  : undefined
+                  : tab === 'credits'
+                    ? setLedgerScroller
+                    : undefined
             }
             className='min-h-0 flex-1'
           >
-            <ScrollArea className='h-full' viewportRef={viewportRef}>
+            {/* Each section of each studio is its own: it opens at its top and keeps nothing of another studio's. */}
+            <ScrollArea key={`${slug}/${tab}`} className='h-full' viewportRef={viewportRef}>
               <div className={`${CENTER_COLUMN} pt-[18px] pb-12`}>
                 {tab === 'projects' ? (
                   <ProjectsTab
@@ -255,8 +261,9 @@ export default function StudioContainerPage(): React.JSX.Element {
                   />
                 ) : null}
                 {tab === 'credits' ? (
-                  <CreditsTab slug={slug} />
+                  <CreditsTab slug={slug} scroller={ledgerScroller} />
                 ) : null}
+                {tab === 'usage' ? <UsageTab slug={slug} /> : null}
                 {tab === 'settings' ? (
                   <SettingsTab studio={view.studio} members={members} />
                 ) : null}

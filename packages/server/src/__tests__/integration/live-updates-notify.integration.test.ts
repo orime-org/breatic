@@ -387,6 +387,17 @@ describe("credits", () => {
     }
   });
 
+  it("announces usage recorded without a purchase behind it, which moves no other credit table (inner#1045)", async () => {
+    const insert = (type: string, amount: number, studioId: string | null, lotId: string | null = null): Promise<unknown> => pgClient`
+      insert into credit_ledger (studio_id, payer_user_id, actor_user_id, lot_id, entry_type, amount)
+      values (${studioId}, ${fx.userId}, ${fx.userId}, ${lotId}, ${type}, ${amount})`;
+    expect(await observe(() => insert("spend", -1, fx.studioId))).toEqual([{ k: "credits", s: fx.studioId }]);
+    expect(await observe(() => insert("spend", -1, null))).toEqual([]);
+    const lotId = await seedDesignatedLot(pgClient, fx, 5);
+    await drain();
+    expect(await observe(() => insert("spend", -1, fx.studioId, lotId))).toEqual([]);
+  });
+
   it("A-28 stays quiet when credit writes roll back", async () => {
     const lot = await seedDesignatedLot(pgClient, fx, 10);
     await drain();
@@ -476,7 +487,7 @@ describe("the payloads and the triggers themselves", () => {
     expect((got[0] as { u: string }).u).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   });
 
-  it("A-35 installs one function and a trigger on each of the five tables, found by name", async () => {
+  it("A-35 installs a trigger on each of the six tables, found by name", async () => {
     const directory = new URL("../../../../core/src/db/migrations/", import.meta.url);
     const migrations: string[] = [];
     for (const name of await readdir(directory)) {
@@ -484,16 +495,17 @@ describe("the payloads and the triggers themselves", () => {
       const source = await readFile(new URL(name, directory), "utf8");
       if (source.includes(`pg_notify('${LIVE_UPDATES_CHANNEL}'`) || source.includes(`pg_notify(\n      '${LIVE_UPDATES_CHANNEL}'`)) migrations.push(name);
     }
-    expect(migrations, "one migration installs the live-updates triggers").toHaveLength(1);
+    expect(migrations.sort(), "the migrations that install the live-updates triggers").toEqual(["0136_live_update_notify.sql", "0168_usage_reads.sql"]);
     const rows = await pgClient<{ table: string; timing: string }[]>`
       select c.relname as table, pg_get_triggerdef(t.oid) as timing
       from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_proc p on p.oid = t.tgfoid
       where not t.tgisinternal and p.prosrc ilike ${`%${LIVE_UPDATES_CHANNEL}%`}
     `;
     expect(rows.map((r) => r.table).sort()).toEqual(
-      ["credit_holds", "credit_lots", "notifications", "project_transfers", "studio_credit_debts"],
+      ["credit_holds", "credit_ledger", "credit_lots", "notifications", "project_transfers", "studio_credit_debts"],
     );
-    for (const row of rows) expect(row.timing).toMatch(/AFTER INSERT OR UPDATE/);
+    // A ledger row is only ever added.
+    for (const row of rows) expect(row.timing).toMatch(row.table === "credit_ledger" ? /AFTER INSERT ON/ : /AFTER INSERT OR UPDATE/);
   });
 });
 

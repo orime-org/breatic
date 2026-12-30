@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { Activity, AlertCircle, Film, Music, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, type JSX } from 'react';
+import { useCallback, type JSX } from 'react';
 import {
   useInfiniteQuery,
   useQueryClient,
@@ -44,6 +44,9 @@ import { toast } from '@web/lib/toast';
 import { relativeTime } from '@web/pages/project/chrome/tab-bar/relative-time';
 import { useProjectSignal } from '@web/pages/project/use-project-signal';
 import { PreviewImg } from '@web/components/PreviewImg';
+import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
+import { LoadFailed } from '@web/ui/LoadFailed';
+import { NextPageFailed } from '@web/ui/NextPageFailed';
 
 /**
  * Project activity feed surfaced by the Activity icon on the
@@ -295,7 +298,6 @@ export function ProjectActivityButton({
   const isOwner = currentUserRole === 'owner';
   const restoring = usePendingKeys();
   const queryClient = useQueryClient();
-  const sentinelRef = useRef<HTMLLIElement | null>(null);
 
   const feed = useInfiniteQuery({
     queryKey: ['project-activities', projectId],
@@ -313,22 +315,17 @@ export function ProjectActivityButton({
     void queryClient.invalidateQueries({ queryKey: ['project-activities', projectId] });
   });
 
-  // Infinite scroll: fetch the next page when the tail sentinel enters
-  // the list viewport. Depends only on the primitives that matter (not
-  // the whole query object, whose identity changes every render and
-  // would tear down + rebuild the observer on each render).
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !open) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && hasNextPage && !isFetchingNextPage) {
-        void fetchNextPage();
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
+  const entries = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const loadMore = useCallback((): void => void fetchNextPage(), [fetchNextPage]);
+  const { scrollerRef, sentinelRef } = useScrolledToEnd({
+    // Not during any read: asking for a page during a re-read cancels it, and the row it was for is lost.
+    enabled: hasNextPage && !isFetching,
+    onReachEnd: loadMore,
+    itemCount: entries.length,
+    // A page that did not arrive waits for the button or a scroll toward the end.
+    failed: isFetchNextPageError,
+  });
 
   /**
    * Restores a deleted space via `onRestore`, then refreshes the feed (the
@@ -353,8 +350,6 @@ export function ProjectActivityButton({
     }
   };
 
-  const entries = feed.data?.pages.flatMap((p) => p.items) ?? [];
-
   return (
     <Sheet open={open} onOpenChange={setOpen} modal>
       <SheetTrigger asChild>
@@ -375,6 +370,7 @@ export function ProjectActivityButton({
         ships the top-right [X] close button by default.
       */}
       <SheetContent
+        ref={scrollerRef}
         side='right-floating'
         withOverlay
         className='flex w-[315px] flex-col p-0'
@@ -398,9 +394,11 @@ export function ProjectActivityButton({
           >
             {entries.length === 0 ? (
               <li className='px-4 py-3 text-sm text-muted-foreground'>
-                {feed.isLoading
+                {feed.isPending
                   ? t('activity.loading')
-                  : t('activity.empty')}
+                  : feed.isError
+                    ? <LoadFailed message={t('activity.loadFailed')} onRetry={() => void feed.refetch()} />
+                    : t('activity.empty')}
               </li>
             ) : (
               entries.map((m) => {
@@ -554,15 +552,15 @@ export function ProjectActivityButton({
               })
             )}
             {/* Tail sentinel: entering the viewport loads the next page. */}
-            {feed.hasNextPage ? (
+            {hasNextPage ? (
               <li
                 ref={sentinelRef}
                 role='listitem'
-                aria-hidden
                 data-testid='project-activity-load-more'
                 className='px-4 py-2 text-center text-2xs text-muted-foreground'
               >
-                {feed.isFetchingNextPage ? t('activity.loading') : ''}
+                {isFetchingNextPage ? t('activity.loading')
+                  : isFetchNextPageError ? <NextPageFailed testId='project-activity-page-error' onRetry={loadMore} /> : null}
               </li>
             ) : null}
           </ul>

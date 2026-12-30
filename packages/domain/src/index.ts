@@ -24,6 +24,8 @@ export * as creditSourceRepo from "@domain/credit/creditSource.repo.js";
 export * as creditLotService from "@domain/credit/creditLot.service.js";
 export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidation.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
+export { activityOf, CHARGE_DESCRIPTIONS, taskChargeDescription, textToolChargeDescription } from "@domain/credit/charge-activity.js";
+export { modelDisplayName } from "@domain/credit/model-display-name.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as runHoldService from "@domain/credit/run-hold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";

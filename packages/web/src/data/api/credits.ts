@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { CREDIT_AMOUNT_FORMAT, creditLotViewSchema, creditOverviewSchema, creditLotPageSchema, creditLedgerPageSchema, projectCreditsViewSchema, studioCreditsViewSchema } from '@breatic/shared';
+import { CREDIT_AMOUNT_FORMAT, creditLotViewSchema, creditOverviewSchema, creditLotPageSchema, creditLedgerPageSchema, ledgerFiltersViewSchema, projectCreditsViewSchema, studioCreditsViewSchema, studioLedgerPageSchema } from '@breatic/shared';
 
 import type {
   CreditLedgerView,
   CreditLotView,
   CreditOverview,
   CreditPage,
+  LedgerFiltersView,
   ProjectCreditsView,
   StudioCreditsView,
+  StudioLedgerView,
 } from '@breatic/shared';
 
 import { apiGet, apiPatch, apiPost } from '@web/data/api/request';
@@ -94,19 +96,54 @@ export async function fetchProjectCredits(projectId: string): Promise<ProjectCre
   return projectCreditsViewSchema.parse(await apiGet<unknown>(`/projects/${encodeURIComponent(projectId)}/credits`, { params: { amountFormat: CREDIT_AMOUNT_FORMAT } }));
 }
 
+/** Which lines of a studio's ledger to read, and where to resume. */
+export interface StudioLedgerQuery {
+  /** The previous page's `nextCursor`. */
+  cursor?: string | undefined;
+  /** Narrow to one Project; omit for all of them. */
+  projectId?: string | undefined;
+  /** Narrow to one person; omit for everyone. */
+  actorId?: string | undefined;
+}
+
 /**
- * Read one studio's credits.
+ * Read one studio's balance and packs.
  * @param slug - The studio being viewed.
- * @param cursor - The previous page's `nextCursor`, when paging the ledger.
- * @returns The studio's credits and one page of its ledger.
+ * @returns The studio's credits.
  */
-export async function fetchStudioCredits(
-  slug: string,
-  cursor?: string,
-): Promise<StudioCreditsView> {
+export async function fetchStudioCredits(slug: string): Promise<StudioCreditsView> {
   return studioCreditsViewSchema.parse(await apiGet<unknown>(`/studio/${encodeURIComponent(slug)}/credits`, {
-    params: { amountFormat: CREDIT_AMOUNT_FORMAT, ...(cursor ? { cursor } : {}) },
+    params: { amountFormat: CREDIT_AMOUNT_FORMAT, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   }));
+}
+
+/**
+ * Read one page of a studio's ledger.
+ * @param slug - The studio being viewed.
+ * @param query - Which lines of it.
+ * @param query.cursor - The previous page's `nextCursor`.
+ * @param query.projectId - The one Project to list.
+ * @param query.actorId - The one person to list.
+ * @returns The page.
+ */
+export async function fetchStudioLedger(slug: string, { cursor, projectId, actorId }: StudioLedgerQuery = {}): Promise<CreditPage<StudioLedgerView>> {
+  return studioLedgerPageSchema.parse(await apiGet<unknown>(`/studio/${encodeURIComponent(slug)}/credits/ledger`, {
+    params: {
+      amountFormat: CREDIT_AMOUNT_FORMAT,
+      ...(cursor === undefined ? {} : { cursor }),
+      ...(projectId === undefined ? {} : { project_id: projectId }),
+      ...(actorId === undefined ? {} : { actor_id: actorId }),
+    },
+  }));
+}
+
+/**
+ * Read what a studio's ledger can be narrowed to.
+ * @param slug - The studio being viewed.
+ * @returns Its Projects, archived ones included, and everyone who used credits in it.
+ */
+export async function fetchLedgerFilters(slug: string): Promise<LedgerFiltersView> {
+  return ledgerFiltersViewSchema.parse(await apiGet<unknown>(`/studio/${encodeURIComponent(slug)}/credits/filters`));
 }
 
 /**

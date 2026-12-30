@@ -106,7 +106,7 @@ const render = (ui: React.ReactElement, options?: RenderOptions) =>
 
 function setup(
   role: ProjectRole,
-  { archivedAt = null, canRestore = false }: { archivedAt?: string | null; canRestore?: boolean } = {},
+  { archivedAt = null, canRestore = false, canViewUsage = false }: { archivedAt?: string | null; canRestore?: boolean; canViewUsage?: boolean } = {},
 ) {
   getMock.mockResolvedValue({
     id: PID,
@@ -121,6 +121,7 @@ function setup(
     deletedAt: null,
     archivedAt,
     canRestore,
+    canViewUsage,
   });
   membersListMock.mockResolvedValue({ members: [] });
   render(
@@ -153,6 +154,11 @@ describe('ProjectPage — agent-column role gating (B model — hide)', () => {
   it('owner sees the agent column', async () => {
     setup('owner');
     expect(await screen.findByTestId('agent-column')).toBeInTheDocument();
+  });
+
+  it.each([true, false])('makes the credits a way to the Project\'s usage only for whoever may see it: %s (inner#1045)', async (canViewUsage) => {
+    setup('owner', { canViewUsage });
+    await waitFor(() => expect(screen.getByTestId('credits-chip').closest('button') !== null).toBe(canViewUsage));
   });
 
   it('editor sees the agent column', async () => {

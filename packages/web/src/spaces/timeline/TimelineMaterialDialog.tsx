@@ -140,7 +140,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
             {list.isError && <div data-testid='timeline-material-error' className='flex flex-col items-start gap-3 py-4 text-sm'><p>{t('timeline.material.listError', { kind })}</p><Button type='button' data-testid='timeline-material-retry' variant='outline' onClick={retryList} loading={list.isFetching}>{t('timeline.retry')}</Button></div>}
             {!list.isPending && !list.isError && videos.length === 0 && <p className='py-6 text-sm text-muted-foreground'>{t('timeline.material.empty', { kind })}</p>}
             {videos.map((asset) => <ProjectVideoChoice key={asset.assetId} asset={asset} selected={state.selected?.assetId === asset.assetId} disabled={state.busy} onSelect={draft.select} />)}
-            {list.hasNextPage && <Button type='button' variant='outline' onClick={moreVideos} loading={list.isFetchingNextPage}>{t('timeline.material.more')}</Button>}
+            {list.hasNextPage && <Button type='button' variant='outline' onClick={moreVideos} loading={list.isFetching}>{t('timeline.material.more')}</Button>}
           </div> : <div className='flex flex-col items-start gap-3 py-4'>
             {/* One input per kind: a kind change clears the chosen file, so choosing that file again is read. */}
             <Input key={kind} ref={fileInput} data-testid='timeline-file-input' type='file' accept={ACCEPT[kind]} onChange={changeFile} disabled={state.busy} className='hidden' />

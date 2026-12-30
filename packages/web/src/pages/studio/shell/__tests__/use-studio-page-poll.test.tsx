@@ -12,9 +12,10 @@
 
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COPYING_POLL_MAX_IDS, UPLOAD_STATUS_MAX_KEYS, type StudioProjectSort, type UploadStatus } from '@breatic/shared';
+import { AppQueryClient } from '@web/app/providers/app-query-client';
 import type * as StudioPageModule from '@web/data/api/studio-page';
 
 vi.mock('@web/data/api/studio-page', async (importOriginal) => {
@@ -82,7 +83,7 @@ function listInvalidations(): number {
 }
 
 const poll = vi.mocked(studioPageApi.poll);
-let client = new QueryClient();
+let client = new AppQueryClient();
 let invalidate = vi.spyOn(client, 'invalidateQueries');
 let visibility: DocumentVisibilityState = 'visible';
 
@@ -145,7 +146,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   poll.mockReset();
   poll.mockResolvedValue(answerWith());
-  client = new QueryClient();
+  client = new AppQueryClient();
   invalidate = vi.spyOn(client, 'invalidateQueries');
   visibility = 'visible';
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
@@ -155,6 +156,25 @@ beforeEach(() => {
 afterEach(() => {
   for (const stop of watchers.splice(0)) stop();
   vi.useRealTimers();
+});
+
+describe('a pane whose first read is still out', () => {
+  it.each([
+    ['the bell', ['notifications', 'unread', 'u-1']],
+    ['the transfer', ['studio-transfer', 'live', SLUG]],
+  ])('is read once more after the first answer: %s', async (_name, queryKey) => {
+    const answers: ((value: string) => void)[] = [];
+    const observer = new QueryObserver(client, { queryKey, queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+    watchers.push(observer.subscribe(() => {}));
+    const view = mount();
+    await pass(0);
+    answers[0]!('before');
+    await pass(0);
+    answers[1]!('after');
+    await pass(0);
+    expect(observer.getCurrentResult().data).toBe('after');
+    view.unmount();
+  });
 });
 
 describe('the pace', () => {

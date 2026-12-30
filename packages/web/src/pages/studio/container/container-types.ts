@@ -3,8 +3,7 @@
 
 /**
  * View-model types for the studio container (`/studio/{slug}`, spec §2.2):
- * the studio detail, its projects / members, and the credit
- * wallet shown across the 5 tabs. These mirror the DD §5 data model but are
+ * the studio detail and its projects / members. These mirror the DD §5 data model but are
  * shaped for rendering; Phase 2 maps the real API onto them.
  */
 
@@ -47,6 +46,8 @@ export interface ContainerProject {
   canRestore: boolean;
   /** The card menu may offer leaving the project. */
   canLeave: boolean;
+  /** The card menu may offer its usage. */
+  canViewUsage: boolean;
   /** A copy still being copied (inner#1706): it shows the spinner, opens nothing and has no menu. */
   copying: boolean;
 }

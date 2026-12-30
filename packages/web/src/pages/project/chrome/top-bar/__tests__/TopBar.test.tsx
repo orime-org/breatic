@@ -67,6 +67,7 @@ function setup(overrides: Partial<Parameters<typeof TopBar>[0]> = {}) {
         archived={false}
         canRename
         canLeave={false}
+        canViewUsage={false}
         credits={{ status: 'ready', value: '42.000000' }}
         onRename={onRename}
         members={MEMBERS}
@@ -114,6 +115,7 @@ describe('TopBar', () => {
         archived={false}
         canRename
         canLeave={false}
+        canViewUsage={false}
         credits={{ status: 'ready', value: '42.000000' }}
         onRename={onRename}
         studioSlug='lumen'
@@ -144,7 +146,7 @@ describe('TopBar', () => {
 
   it('reads out a negative balance when the studio owes', () => {
     setup({ credits: { status: 'ready', value: '-320.000000' } });
-    expect(screen.getByTestId('credits-chip')).toHaveTextContent('-320');
+    expect(screen.getByTestId('credits-chip')).toHaveTextContent('−320');
   });
 
   it('rounds a fractional balance the way the credits tab does', () => {
@@ -182,6 +184,13 @@ describe('TopBar', () => {
     setup({ credits: { status: 'ready', value: '7.000000' } });
     const chip = screen.getByTestId('credits-chip');
     expect(within(chip).queryByRole('button')).toBeNull();
+    expect(chip.closest('button')).toBeNull();
+  });
+
+  it('opens the Project\'s usage for whoever may see it (inner#1045)', async () => {
+    setup({ canViewUsage: true, credits: { status: 'ready', value: '7.000000' } });
+    await userEvent.click(screen.getByTestId('credits-chip').closest('button')!);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Usage · Demo');
   });
 
   it('title double-click swaps to <input>; typing + Enter commits the new name', async () => {

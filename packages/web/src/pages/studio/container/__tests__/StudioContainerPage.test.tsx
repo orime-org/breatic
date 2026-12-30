@@ -5,15 +5,15 @@ import type * as ProjectsApiModule from '@web/data/api/projects';
 
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import StudioContainerPage from '@web/pages/studio/container/StudioContainerPage';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
-import type { ProjectSummary, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
+import type { CreditDecimal, ProjectSummary, StudioProjectPage, StudioDetail, StudioSummary } from '@breatic/shared';
 
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
@@ -28,12 +28,20 @@ vi.mock('@web/data/api/credits', () => ({
     lots: [],
     ledger: { items: [], nextCursor: null },
   }),
+  fetchStudioLedger: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+  fetchLedgerFilters: vi.fn().mockResolvedValue({ projects: [], members: [] }),
+}));
+
+vi.mock('@web/data/api/usage', () => ({
+  fetchStudioStorage: vi.fn().mockResolvedValue({ studioBytes: 1024, accountBytes: 1024, limitBytes: null, projects: [], unassignedBytes: 0 }),
+  fetchStudioCreditUsage: vi.fn().mockResolvedValue({ consumed: '0.000000', bars: [], projects: [], unassigned: '0.000000', members: [] }),
 }));
 
 vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof ProjectsApiModule>()),
   projectsApi: { create: vi.fn() },
 }));
+import { fetchStudioLedger } from '@web/data/api/credits';
 import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { projectsApi } from '@web/data/api/projects';
@@ -70,8 +78,8 @@ const STRANGER: StudioDetail = {
   bio: null,
   myStudioRole: null,
 };
-// A team studio the viewer is in, but not as its admin. The money sections
-// are the admin's, so this viewer's strip is one shorter than the admin's.
+// A team studio the viewer is in, but not as its admin. Archived, Credits and
+// Usage are the admin's, so this viewer's strip is three shorter.
 const MAINTAINED: StudioDetail = {
   id: 's-maintained',
   slug: 'maintained-studio',
@@ -124,6 +132,7 @@ const PROJECTS: readonly ProjectSummary[] = [
     canArchive: true,
     canRestore: false,
     canLeave: false,
+    canViewUsage: false,
     copying: false,
   },
 ];
@@ -157,9 +166,12 @@ beforeEach(() => {
     myRole: 'owner',
     createdAt: '2026-06-07T00:00:00.000Z',
     updatedAt: '2026-06-07T00:00:00.000Z',
-    deletedAt: null, archivedAt: null, canManageMeta: true, canRestore: false, canLeave: false, copying: false,
+    deletedAt: null, archivedAt: null, canManageMeta: true, canRestore: false, canLeave: false, canViewUsage: false, copying: false,
   });
 });
+
+/** Goes to another address, as a link in the rail would. */
+let navigate: NavigateFunction;
 
 /**
  * Report the current path, so a test can assert that a redirect happened and
@@ -168,6 +180,7 @@ beforeEach(() => {
  */
 function LocationProbe(): React.JSX.Element {
   const location = useLocation();
+  navigate = useNavigate();
   return <div data-testid='location'>{location.pathname}</div>;
 }
 
@@ -211,18 +224,54 @@ describe('StudioContainerPage', () => {
     expect(screen.queryByText('404')).toBeNull();
   });
 
-  it('renders the studio header and all 6 section links an admin gets (shell from the real query)', async () => {
+  it('renders the studio header and all 7 section links an admin gets (shell from the real query)', async () => {
     setup('acme-studio');
     // The top bar moved to the layout route, so the container renders the
     // studio header (name + type badge) + the section strip, not a banner.
-    // The strip carries 6 sections (projects / archived / works / members /
-    // credits / settings).
+    // The strip carries 7 sections (projects / archived / works / members /
+    // credits / usage / settings).
     expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
     expect(screen.getByText('Team')).toBeInTheDocument();
     // Scoped to the section nav: the project cards below are links too, and
     // counting every link on the page would count them.
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
+  });
+
+  it('reads the next page of the credits ledger when the page itself is scrolled to its end', async () => {
+    const watchers: { root: unknown; fire: () => void }[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options?: { root?: unknown }) {
+        watchers.push({ root: options?.root, fire: () => callback([{ isIntersecting: true }]) });
+      }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    vi.mocked(fetchStudioLedger).mockResolvedValueOnce({ items: [], nextCursor: 'next' });
+    setup('acme-studio', false, 'credits');
+    await waitFor(() => expect(watchers.at(-1)?.root).toBeInstanceOf(Element));
+    act(() => watchers.at(-1)!.fire());
+    await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('acme-studio', expect.objectContaining({ cursor: 'next' })));
+  });
+
+  it('shows the Studio\'s usage in its Usage section (inner#1045)', async () => {
+    setup('acme-studio', false, 'usage');
+    expect(await screen.findByTestId('usage-storage')).toBeInTheDocument();
+  });
+
+  it('keeps none of one Studio\'s ledger when another Studio\'s is opened in its place', async () => {
+    // Already known when it is opened again, so the page does not go through its loading state in between.
+    setup('alex');
+    await screen.findByRole('link', { name: 'Credits' });
+    vi.mocked(fetchStudioLedger).mockResolvedValueOnce({ items: [{
+      id: 'e1', kind: 'generation', actorUserId: 'u-1', actorName: 'Mara', actorAvatarUrl: null, activity: 'video_generation', projectId: 'p1', projectName: 'Lantern street',
+      model: 'seedance', modelName: 'Seedance', provider: null, charged: '-3.000000' as CreditDecimal, consumed: '-3.000000' as CreditDecimal, owed: '0.000000' as CreditDecimal, createdAt: '2026-12-01T00:00:00.000Z',
+    }], nextCursor: null }).mockReturnValueOnce(new Promise(() => {}));
+    act(() => void navigate('/studio/acme-studio/credits'));
+    expect(await screen.findByTestId('studio-ledger-e1')).toBeInTheDocument();
+    act(() => void navigate('/studio/alex/credits'));
+    await waitFor(() => expect(fetchStudioLedger).toHaveBeenLastCalledWith('alex', expect.anything()));
+    expect(screen.queryByTestId('studio-ledger-e1')).toBeNull();
   });
 
   it('defaults to the Projects section', async () => {
@@ -239,14 +288,14 @@ describe('StudioContainerPage', () => {
     expect(screen.getByRole('link', { name: 'Credits' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('renders all 6 sections for a personal studio admin (Members read-only there)', async () => {
+  it('renders all 7 sections for a personal studio admin (Members read-only there)', async () => {
     setup('alex');
-    // Personal studios show the same 6 sections; their Members section is
+    // Personal studios show the same 7 sections; their Members section is
     // read-only rather than absent: projects / archived / works / members /
-    // credits / settings.
+    // credits / usage / settings.
     await screen.findByRole('navigation', { name: 'Studio sections' });
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
     expect(screen.getByRole('link', { name: /Members/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Works' })).toBeInTheDocument();
   });
@@ -436,6 +485,15 @@ describe('StudioContainerPage', () => {
     await userEvent.click(within(screen.getByTestId('container-toolbar')).getByRole('button', { name: /Sort/ }));
     await userEvent.click(await screen.findByTestId('container-sort-option-name'));
 
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  it('opens each section at its top, however far down the last one was read', async () => {
+    setup('acme-studio');
+    await screen.findByText('Real Studio Project');
+    (screen.getByTestId('container-toolbar').closest('[data-radix-scroll-area-viewport]') as HTMLElement).scrollTop = 600;
+    await userEvent.click(screen.getByRole('link', { name: 'Credits' }));
+    const viewport = (await screen.findByTestId('studio-spendable')).closest('[data-radix-scroll-area-viewport]') as HTMLElement;
     expect(viewport.scrollTop).toBe(0);
   });
 

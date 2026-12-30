@@ -1547,23 +1547,15 @@ describe("studio 流水：一次生成一行", () => {
     expect(new Set(seen).size).toBe(3);
   });
 
-  it("游标带的 id 是 uuid，读侧的校验过得去", async () => {
-    // 分组键是 reference_id，可能是 `texttool:xxx` 这种不是 uuid 的东西。
-    // 游标里放它会被读侧判为无效、回落到第一页，滚到底就无限重复第一页。
+  it("keys a line by the charge's reference, which need not be a uuid", async () => {
     const fx = await seedFixture();
     await seedLot(fx, 100, fx.studioId);
-    await chargeNow({
-      projectId: fx.projectId,
-      actorUserId: fx.userId,
-      amount: 10,
-      referenceId: `texttool:not-a-uuid-${Date.now()}`,
-    });
+    const referenceId = `texttool:not-a-uuid-${Date.now()}`;
+    await chargeNow({ projectId: fx.projectId, actorUserId: fx.userId, amount: 10, referenceId });
 
     const rows = await creditLotRepo.listLedgerByStudio(fx.studioId, 10, null);
     const generation = rows.find((r) => r.kind === "generation");
-    expect(generation!.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    );
+    expect(generation!.id).toBe(referenceId);
   });
 });
 

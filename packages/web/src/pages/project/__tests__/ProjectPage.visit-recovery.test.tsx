@@ -58,7 +58,7 @@ type Recovery = typeof RECOVERIES[number];
 const project: ProjectDetail = {
   id: PROJECT, name: 'Recovery Project', description: null, thumbnailUrl: null,
   createdAt: '', updatedAt: '', studioId: '00000000-0000-4000-8000-000000000021', studioSlug: 'recovery',
-  createdByUserId: ACCOUNT, myRole: 'owner', deletedAt: null, archivedAt: null, canRestore: false, canManageMeta: true, canLeave: false, copying: false,
+  createdByUserId: ACCOUNT, myRole: 'owner', deletedAt: null, archivedAt: null, canRestore: false, canManageMeta: true, canLeave: false, canViewUsage: false, copying: false,
 };
 
 /** Preserve the actual receipt identity and full precision server instant. @throws {never} Never. */

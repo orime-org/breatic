@@ -21,7 +21,7 @@ import { frontendOriginFor, validate, getSceneConfig, projectAuthService, AppErr
 import { runOnce } from "@server/middleware/run-once.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { z } from "zod";
-import { idempotencyKeyHeaderSchema, projectCreateSchema } from "@server/routes/schemas.js";
+import { idempotencyKeyHeaderSchema, projectCreateSchema, usageQuerySchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { requireRoleOnParam } from "@server/middleware/role.js";
@@ -31,6 +31,7 @@ import {
   projectService,
   recentService,
 } from "@server/modules";
+import * as usageService from "@server/modules/usage/usage.service.js";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
 import { projectNameSchema, t } from "@breatic/shared";
 import type { ProjectDetail, SceneControlsConfig } from "@breatic/shared";
@@ -233,7 +234,7 @@ projects.get("/:id", async (c) => {
   const id = c.req.param("id");
   // A malformed resource key cannot identify a project; never send it to a UUID column.
   if (!z.string().uuid().safeParse(id).success) throw new NotFoundError(t("server.error.not_found"));
-  const { project, studioSlug, myRole, canManageMeta, canRestore, canLeave } = await projectService.loadForViewer(id, user.id);
+  const { project, studioSlug, myRole, canManageMeta, canRestore, canLeave, canViewUsage } = await projectService.loadForViewer(id, user.id);
   const detail: ProjectDetail = {
     id: project.id,
     studioId: project.studioId,
@@ -250,6 +251,7 @@ projects.get("/:id", async (c) => {
     canManageMeta,
     canRestore,
     canLeave,
+    canViewUsage,
     copying: project.copying,
   };
   return c.json({ data: detail });
@@ -275,6 +277,42 @@ projects.get("/:id/credits", validate("query", creditAmountFormatQuerySchema), a
   const projectId = c.req.param("id");
   await projectService.assertAccess(projectId, user.id);
   return c.json({ data: await creditViewService.getProjectCredits(projectId) });
+});
+
+/**
+ * The project whose usage is asked for.
+ * @param id - The id in the path, which may be anything.
+ * @param userId - Who asks.
+ * @returns The project.
+ * @throws {NotFoundError} When there is no such project, or they cannot see it.
+ * @throws {ForbiddenError} When they can see it but not what it used.
+ */
+async function projectWithUsage(id: string, userId: string): ReturnType<typeof projectService.assertMayViewUsage> {
+  if (!z.string().uuid().safeParse(id).success) throw new NotFoundError(t("server.error.not_found"));
+  return projectService.assertMayViewUsage(id, userId);
+}
+
+/**
+ * `GET /projects/:id/usage/storage` — what this project stores. For the
+ * studio's admin and the project's owner, archived or not.
+ * @returns `200` with `{ data: ProjectStorageView }`; `403` for anyone else who
+ *   can see it exists, `404` for everyone who cannot
+ */
+projects.get("/:id/usage/storage", async (c) => {
+  const project = await projectWithUsage(c.req.param("id"), c.get("user").id);
+  return c.json({ data: await usageService.getProjectStorage(project.id) });
+});
+
+/**
+ * `GET /projects/:id/usage/credits` — what this project consumed over a range,
+ * in all and per person, for the same people.
+ * @returns `200` with `{ data: ProjectCreditUsageView }`; `403` and `404` as
+ *   its storage, `422` for a range not offered
+ */
+projects.get("/:id/usage/credits", validate("query", usageQuerySchema), async (c) => {
+  const project = await projectWithUsage(c.req.param("id"), c.get("user").id);
+  const { range, time_zone: timeZone } = c.req.valid("query");
+  return c.json({ data: await usageService.getProjectCreditUsage(project, range, timeZone) });
 });
 
 /**

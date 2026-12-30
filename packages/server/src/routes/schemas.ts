@@ -44,7 +44,7 @@ export {
 // ── Server-only schemas (complex discriminated unions) ───────────────
 
 import { z } from "zod";
-import { creditAmountFormatQuerySchema, SETTING_KINDS, ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, TEXT_TOOL_INSTRUCTIONS_MAX, TEXT_TOOL_LANGUAGES, TEXT_TOOL_TONES } from "@breatic/shared";
+import { USAGE_RANGES, creditAmountFormatQuerySchema, SETTING_KINDS, ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, TEXT_TOOL_INSTRUCTIONS_MAX, TEXT_TOOL_LANGUAGES, TEXT_TOOL_TONES } from "@breatic/shared";
 import { creditLotService } from "@breatic/domain";
 
 // Mini-Tools: Text
@@ -172,6 +172,24 @@ export const creditLotQuerySchema = creditPageQuerySchema.extend({
   lifecycle: z
     .enum(["active", "depleted", "refund_pending", "refunding", "refunded"])
     .optional(),
+});
+
+/** The zone the user's browser reported; one the server does not know reads as UTC. */
+const timeZoneSchema = z.string().max(64).optional();
+
+/** A Studio's credits: its ledger's paging, and the zone its last 30 days are read in. */
+export const studioCreditsQuerySchema = creditPageQuerySchema.extend({ time_zone: timeZoneSchema });
+
+/** A Studio's ledger: its paging, and what narrows it. */
+export const studioLedgerQuerySchema = creditPageQuerySchema.extend({
+  project_id: z.string().uuid().optional(),
+  actor_id: z.string().uuid().optional(),
+});
+
+/** What a Studio or a Project consumed: the span it is read over. */
+export const usageQuerySchema = creditAmountFormatQuerySchema.extend({
+  range: z.enum(USAGE_RANGES).default("30d"),
+  time_zone: timeZoneSchema,
 });
 
 /** The ledger takes the same paging, plus an optional studio filter. */
