@@ -1,6 +1,6 @@
 # @breatic/desktop rules
 
-The Electron client for macOS, Windows and Linux. Its windows show the web app of the one server its build names; how it fits together is in [docs/ARCHITECTURE.md#desktop-client](../../docs/ARCHITECTURE.md#desktop-client).
+The Electron client for macOS, Windows and Linux. Its windows show the web app of the one server its build names, and it starts the programs of local Agents; how it fits together is in [docs/ARCHITECTURE.md#desktop-client](../../docs/ARCHITECTURE.md#desktop-client).
 
 ## The brand comes from the build
 
@@ -11,7 +11,7 @@ The Electron client for macOS, Windows and Linux. Its windows show the web app o
 ## Process boundaries
 
 - **Every window keeps `nodeIntegration: false`, `contextIsolation: true` and `sandbox: true`; the preload exposes only `window.breaticDesktop`, typed in `@breatic/shared`'s `desktop-bridge.ts`.** The windows run a server's pages, not ours.
-- **Every `ipcMain.handle` checks `event.senderFrame` before acting: the app's calls only from the server origin, `unreachable:retry` only from a main frame showing that window's error entry.** Never derive an origin from `senderFrame.url`, and never take a URL from the page.
+- **Every `ipcMain.handle` checks `event.senderFrame` before acting: the app's calls only from the server origin, `unreachable:retry` only from a main frame showing that window's error entry, `agent-host:*` only from the hidden page of local Agents.** Never derive an origin from `senderFrame.url`, and never take a URL from the page.
 - **The preload and the main process are bundled as single CommonJS files (`tsup.config.ts`).** A sandboxed preload cannot load an ES module.
 - **The only workspace dependency is `@breatic/shared`.** Backend packages never enter the client.
 
@@ -23,6 +23,17 @@ The Electron client for macOS, Windows and Linux. Its windows show the web app o
 - **Sentry starts after `app.requestSingleInstanceLock()` and only in the instance that holds it.** A second launch shares the data directory, so a Sentry started there reads the running instance's saved session and reports it as abnormal.
 - **A session takes one `webRequest.onHeadersReceived` listener, and ours guards the main frame against redirects off the server.** Sentry options that install their own (`rendererProfiling`, `captureNativeStacktrace`) stay off.
 - **The can't-reach page cannot load the app's stylesheet (`default-src 'none'`), so `src/unreachable/render.ts` writes out the web app's token values.** Change them together with `packages/web/src/theme/tokens.css`; `src/unreachable/__tests__/render.test.ts` compares the two.
+
+## Local Agents
+
+How a run goes from the server to a program and back is in [docs/ARCHITECTURE.md#local-agents](../../docs/ARCHITECTURE.md#local-agents); the code is `src/main/local-agents/`.
+
+- **A page never names a command or a path: it sends the id of a program, and a folder or a file comes from the system's dialog, a drop or a paste.** A server's page would otherwise start anything on the user's computer. A path a program names is followed through its links and refused outside the Project's folder (`folders.ts`).
+- **`limits.ts` lists only what a program may read, never what it may not.** A list of what to close always misses one, and the one it misses is a login. Check: does the place I am opening also hold a token, key or password? Open the folder beside it only.
+- **Codex's limits match real paths only, so resolve every link before listing a place.** A place listed by its link stays unreadable, with no error that says so.
+- **What a program reads from its environment can be overridden by the user's own settings of that program, so what we rely on is also passed on its command line** (`--settings` for Claude Code, `-c` for Codex).
+- **Look the app's windows up in `appWindows`, never with `BrowserWindow.getAllWindows()`.** The hidden page is a window too, and counting it keeps the app from quitting with its last visible window.
+- **Tests start stand-ins that play back output recorded from the real programs (`src/main/local-agents/__tests__/fixtures/`, `e2e/fixtures/`), so they stay green when a real program changes its protocol.** Run the real one, and record it again, after changing an adapter or raising a minimum version.
 
 ## Packaging
 
