@@ -15,7 +15,7 @@
 
 import { TEMPLATE_GUIDE_KEY, layersOf, promptPlainText, type CanvasProposal, type ProposalNode } from '@breatic/shared';
 
-import { getViewportForBounds, type Viewport } from '@xyflow/react';
+import { getViewportForBounds, type FitViewOptions, type Viewport } from '@xyflow/react';
 
 import type { NodePlacement } from '@web/data/yjs/canvas-space';
 import { CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
@@ -276,7 +276,10 @@ export function footprintOf(
 }
 
 /** Room left around a framed proposal, as `fitView` leaves around the canvas. */
-const FRAME_PADDING = 0.1;
+export const FRAME_PADDING = 0.1;
+
+/** Room around what the camera frames, in the forms xyflow takes. */
+export type Padding = NonNullable<FitViewOptions['padding']>;
 
 /**
  * Where to put the camera to show something just placed or arranged: centred
@@ -287,9 +290,10 @@ const FRAME_PADDING = 0.1;
  * @param pane.width - Its width.
  * @param pane.height - Its height.
  * @param zoom - The closest zoom to show it at.
+ * @param padding - The room to leave around it.
  * @returns The viewport to move to.
  * @throws {never} Never.
  */
-export function frameProposal(bounds: Rect, pane: { width: number; height: number }, zoom: number): Viewport {
-  return getViewportForBounds(bounds, pane.width, pane.height, CANVAS_MIN_ZOOM, zoom, FRAME_PADDING);
+export function frameProposal(bounds: Rect, pane: { width: number; height: number }, zoom: number, padding: Padding = FRAME_PADDING): Viewport {
+  return getViewportForBounds(bounds, pane.width, pane.height, CANVAS_MIN_ZOOM, zoom, padding);
 }

@@ -85,16 +85,19 @@ async function places(): Promise<Record<string, { x: number; y: number }>> {
 }
 
 /**
- * Whether every one of these nodes is drawn wholly inside the canvas.
+ * Whether every one of these nodes is drawn wholly inside the canvas, clear
+ * of the menu at its left and the toolbar at its bottom.
  * @param ids - The nodes.
  * @returns True when they are.
  */
 async function allInView(ids: readonly string[]): Promise<boolean> {
   const pane = (await visibleSpace(page).locator('.react-flow').boundingBox())!;
+  const menu = (await page.getByTestId('left-floating-menu').boundingBox())!;
+  const toolbar = (await page.getByTestId('viewport-toolbar').boundingBox())!;
   for (const id of ids) {
     const node = visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`);
     const box = await node.count() === 1 ? await node.boundingBox() : null;
-    if (box === null || box.x < pane.x || box.y < pane.y || box.x + box.width > pane.x + pane.width || box.y + box.height > pane.y + pane.height) return false;
+    if (box === null || box.x < menu.x + menu.width || box.y < pane.y || box.x + box.width > pane.x + pane.width || box.y + box.height > toolbar.y) return false;
   }
   return true;
 }
@@ -156,6 +159,10 @@ test('Tidy up lays the canvas out along its connections, shows all of it, and on
   // The second press wrote nothing, so one undo takes back the first.
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(places).toEqual(before);
+
+  // Fit frames the canvas in the same room.
+  await page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Fit to viewport', exact: true }).click();
+  await expect.poll(() => allInView(Object.keys(before))).toBe(true);
 });
 
 test('Tidy up leaves each node the room it draws, its row of results included, and a second press moves nothing', async () => {

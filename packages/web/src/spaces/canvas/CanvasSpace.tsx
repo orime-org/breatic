@@ -16,6 +16,7 @@ import {
   type Connection,
   type Edge,
   type EdgeChange,
+  type FitViewOptions,
   type Node,
   type NodeChange,
   type OnConnectEnd,
@@ -84,6 +85,7 @@ import { historyKey } from '@web/spaces/canvas/history/use-node-history';
 import { usePrefetchModelCatalog } from '@web/spaces/canvas/generate/use-prefetch-model-catalog';
 import { docGeometryView } from '@web/spaces/canvas/doc-geometry-view';
 import { batchGroupName, batchLayoutAt } from '@web/spaces/canvas/drop-layout';
+import { chromeBoxes, paddingClearOf } from '@web/spaces/canvas/canvas-chrome';
 import { documentMediaPaste, documentMediaPayload } from '@web/spaces/canvas/document-media-paste';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { writeGroup } from '@web/spaces/canvas/group-write';
@@ -133,7 +135,7 @@ import {
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
-import { footprintOf, frameProposal, occupiedRects, shiftToClearSpot, type MeasuredSize } from '@web/spaces/canvas/lib/place-flow';
+import { FRAME_PADDING, footprintOf, frameProposal, occupiedRects, shiftToClearSpot, type MeasuredSize, type Padding } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -889,6 +891,15 @@ function CanvasSpaceInner({
   const [followingAtMount] = React.useState(() => useFollowStore.getState().targetUserId !== null);
   /** The live ReactFlow store, read for the transform at the moment of a write. */
   const rfStoreApi = useStoreApi();
+  // The room the menu and the toolbar need, for every move that frames the
+  // canvas; read as it is asked for, since both slide away during a pick.
+  const clearPadding = React.useCallback((): Padding => {
+    const container = containerRef.current;
+    return container === null ? FRAME_PADDING : paddingClearOf(chromeBoxes(container), container.getBoundingClientRect());
+  }, []);
+  // xyflow runs the opening fit itself, with the options it holds by then.
+  const [openingFit, setOpeningFit] = React.useState<FitViewOptions>(FIT_VIEW_OPTIONS);
+  React.useLayoutEffect(() => setOpeningFit({ ...FIT_VIEW_OPTIONS, padding: clearPadding() }), [clearPadding]);
   /** Drop the opening fit a canvas with no stored camera still has queued, so it does not frame every node later. */
   const clearOpeningFit = React.useCallback((): void => {
     rfStoreApi.setState({ fitViewQueued: false });
@@ -1090,7 +1101,7 @@ function CanvasSpaceInner({
     const command = pendingViewportCommand;
     if (command === 'zoomIn') zoomIn();
     else if (command === 'zoomOut') zoomOut();
-    else if (command === 'fit') fitView(FIT_VIEW_OPTIONS);
+    else if (command === 'fit') fitView({ ...FIT_VIEW_OPTIONS, padding: clearPadding() });
     else zoomTo(command.zoomTo);
     consumeViewportCommand();
   }, [
@@ -1098,6 +1109,7 @@ function CanvasSpaceInner({
     zoomIn,
     zoomOut,
     fitView,
+    clearPadding,
     zoomTo,
     consumeViewportCommand,
   ]);
@@ -1261,15 +1273,9 @@ function CanvasSpaceInner({
         if (first === undefined || anchor === undefined) return;
         const { transform: [x, y, zoom], width, height } = rfStoreApi.getState();
         const origin = container.getBoundingClientRect();
-        // The project page's menu and toolbar float beside the Space outlets.
-        const stage = container.closest('[data-space-outlet]')?.parentElement;
-        const chrome = [
-          ...(stage?.querySelectorAll<HTMLElement>('[data-canvas-chrome]') ?? []),
-          ...container.querySelectorAll<HTMLElement>('.react-flow__minimap'),
-        ].map((el) => {
-          const box = el.getBoundingClientRect();
-          return { x: box.left - origin.left, y: box.top - origin.top, width: box.width, height: box.height };
-        });
+        const chrome = chromeBoxes(container);
+        const minimap = container.querySelector('.react-flow__minimap')?.getBoundingClientRect();
+        if (minimap) chrome.push({ x: minimap.left - origin.left, y: minimap.top - origin.top, width: minimap.width, height: minimap.height });
         const view = { nodes: [first, ...rest] as [Rect, ...Rect[]], anchor, panel: { width: panel?.width ?? 0, height: panel?.height ?? 0 } };
         const next = viewportToShowPlaced(view, { width, height }, { x, y, zoom }, chrome, CANVAS_MIN_ZOOM);
         if (next === null) return;
@@ -2289,14 +2295,14 @@ function CanvasSpaceInner({
   const frameBuilt = React.useCallback(
     (built: Rect, source: Rect | null): void => {
       const { transform: [x, y, zoom], width, height } = rfStoreApi.getState();
-      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom });
+      const next = viewportForBuilt(built, source, { width, height }, { x, y, zoom }, clearPadding());
       if (next === null) return;
       void setViewport(next, {
         duration: next.zoom === zoom ? FRAME_PAN_MS : PROPOSAL_FRAME_MS,
         interpolate: 'linear',
       });
     },
-    [rfStoreApi, setViewport],
+    [rfStoreApi, setViewport, clearPadding],
   );
   // A collaborator can delete the node being read while the menu stands
   // open. The press still produced a node, so it is still what has to be in
@@ -2860,7 +2866,7 @@ function CanvasSpaceInner({
           // The camera follows what landed: centred on it, zoomed out only as
           // far as it takes to show all of it (inner#1443 A4).
           const zoom = rfStoreApi.getState().transform[2];
-          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
+          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom, clearPadding()), {
             duration: PROPOSAL_FRAME_MS,
             // A straight slide, like the other framings: the default arc zooms
             // out on the way and back in.
@@ -2957,6 +2963,7 @@ function CanvasSpaceInner({
     modelCatalog,
     queryClient,
     t,
+    clearPadding,
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
@@ -3416,8 +3423,8 @@ function CanvasSpaceInner({
     void setViewport(next, { duration: 0 });
   }, [setViewport]);
   const frameCanvas = React.useCallback((): void => {
-    void fitView(FIT_VIEW_OPTIONS);
-  }, [fitView]);
+    void fitView({ ...FIT_VIEW_OPTIONS, padding: clearPadding() });
+  }, [fitView, clearPadding]);
   const isCameraPlaced = React.useCallback((): boolean => storedViewport !== null || cameraPlaced.current, [storedViewport]);
   const onFollowMoveStart = useCanvasFollow({
     awareness,
@@ -3734,11 +3741,11 @@ function CanvasSpaceInner({
     );
     if (bounds === null) return;
     const { width, height } = rfStoreApi.getState();
-    void setViewport(frameProposal(bounds, { width, height }, FIT_VIEW_OPTIONS.maxZoom), {
+    void setViewport(frameProposal(bounds, { width, height }, FIT_VIEW_OPTIONS.maxZoom, clearPadding()), {
       duration: PROPOSAL_FRAME_MS,
       interpolate: 'linear',
     });
-  }, [planArrangement, buffer, writeMoveOps, rfStoreApi, setViewport]);
+  }, [planArrangement, buffer, writeMoveOps, rfStoreApi, setViewport, clearPadding]);
 
   // The button lives in chrome, as undo and redo do: mirror whether it can
   // run, and run what it posts.
@@ -5440,7 +5447,7 @@ function CanvasSpaceInner({
               // Clamp the open / fit-to-window auto-zoom to 10%–100% (#1547) so a
               // sparse space doesn't zoom in to the 800% global ceiling; the manual
               // zoom presets still use the full global range below.
-              fitViewOptions={FIT_VIEW_OPTIONS}
+              fitViewOptions={openingFit}
               onMove={noteCameraPlaced}
               onMoveStart={onFollowMoveStart}
               onMoveEnd={rememberViewport}

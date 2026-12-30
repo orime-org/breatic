@@ -15,7 +15,7 @@
 import type { Viewport } from '@xyflow/react';
 
 import { NODE_PANEL_GAP_PX } from '@web/spaces/canvas/_shared/NodePanelMount';
-import { frameProposal } from '@web/spaces/canvas/lib/place-flow';
+import { frameProposal, type Padding } from '@web/spaces/canvas/lib/place-flow';
 import {
   centerOf,
   groupRectForMembers,
@@ -129,6 +129,7 @@ export function freshNodesBox(built: readonly [Rect, ...Rect[]]): Rect {
  * @param pane.width - Its width.
  * @param pane.height - Its height.
  * @param now - The viewport the user is at.
+ * @param padding - The room to leave around what is shown whole.
  * @returns The viewport to move to, or null to stay.
  * @throws {never} Never.
  */
@@ -137,11 +138,12 @@ export function viewportForBuilt(
   source: Rect | null,
   pane: { width: number; height: number },
   now: Viewport,
+  padding?: Padding,
 ): Viewport | null {
   const { zoom } = now;
   if (zoom <= 0) return null;
   const view = { x: -now.x / zoom, y: -now.y / zoom, width: pane.width / zoom, height: pane.height / zoom };
-  if (built.width > view.width || built.height > view.height) return frameProposal(built, pane, zoom);
+  if (built.width > view.width || built.height > view.height) return frameProposal(built, pane, zoom, padding);
   const at = frameBuiltNode(built, source, view);
   if (at === null) return null;
   return { x: pane.width / 2 - at.x * zoom, y: pane.height / 2 - at.y * zoom, zoom };
