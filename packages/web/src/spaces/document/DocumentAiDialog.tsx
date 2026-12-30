@@ -43,7 +43,7 @@ import { RotateCcw, Sparkles, Square, X } from 'lucide-react';
 import { useSmoothText } from 'use-smooth-text';
 import * as Y from 'yjs';
 
-import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
+import { documentBodyFragment, encodeTaskFailure, newId, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
 
 import { runsRightToLeft } from '@web/lib/reading-direction';
 import { Button } from '@web/components/ui/button';
@@ -1095,16 +1095,20 @@ function useAnswerMedia({ editor, insertBlockId, result, finished, ourPrefix, pr
   const urls = React.useMemo(() => (finished
     ? [...new Set(mediaUrlsOf(aiAnswer(editor, editor.prosemirrorState, result, ourPrefix, insertBlockId).preview))]
     : []), [editor, finished, insertBlockId, ourPrefix, result]);
+  // The finished answer's mark: showing the tab again runs the effect again, and a full storage is told once an answer.
+  const press = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     if (!finished || urls.length === 0) {
+      press.current = undefined;
       mediaMap.current = {};
       return undefined;
     }
     let live = true;
+    press.current ??= newId();
     setSettled({ result, media: 'pending' });
     const registered = projectId === null
       ? Promise.reject(new Error('The body has no Project'))
-      : canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] });
+      : canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] }, press.current);
     registered.then(({ map }) => {
       if (!live) return;
       mediaMap.current = map;
