@@ -132,13 +132,15 @@ describe('pasting a node from outside', () => {
     expect(ingestUrl).not.toHaveBeenCalled();
   });
 
-  it('says storage is full when the server answers 507', async () => {
-    vi.spyOn(canvasApi, 'ingestUrl').mockRejectedValue(new ApiException({ status: 507, message: 'full' }));
+  it('leaves a full storage to the plan prompt', async () => {
+    vi.spyOn(canvasApi, 'ingestUrl').mockRejectedValue(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }));
     const { result } = renderHook(() => useNodeCreation('p1', 's1'));
 
     await result.current.pastePayload(payloadOf([outside]), { dx: 0, dy: 0 });
 
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Studio storage is full. Uploading is unavailable.'));
+    await waitFor(() => expect(canvasApi.ingestUrl).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('says the upload failed for any other refusal', async () => {

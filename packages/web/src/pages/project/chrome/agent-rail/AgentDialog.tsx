@@ -229,7 +229,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
             </Button>
           </DialogFooter>
         </form>
-        <AvatarFilePicker ref={filePicker} onCropped={cropped} />
+        <AvatarFilePicker ref={filePicker} projectId={projectId} onCropped={cropped} />
       </DialogContent>
     </Dialog>
   );

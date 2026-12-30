@@ -21,6 +21,7 @@ import {
   UNSUPPORTED_TYPE_STATUS,
 } from '@web/data/upload/upload-retry';
 import { assetsApi } from '@web/data/api/assets';
+import { thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import { ApiException } from '@web/data/api/types';
 import {
   BytesNotDelivered,
@@ -278,6 +279,8 @@ export async function runMediaUpload(
   signal?: AbortSignal,
 ): Promise<void> {
   signal?.throwIfAborted();
+  // Taken before anything awaits: every upload its press starts takes the same one.
+  const press = thisPress();
   let cfg: UploadClientConfig;
   let answer: UploadTicketResponse;
   try {
@@ -298,6 +301,7 @@ export async function runMediaUpload(
           contentType: file.type,
           size: file.size,
           hash,
+          press,
         }, signal),
       {
         attempts: cfg.clientMaxAttempts,

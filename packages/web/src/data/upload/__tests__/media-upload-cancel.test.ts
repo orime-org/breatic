@@ -136,7 +136,7 @@ describe('runMediaUpload cancellation ownership', () => {
 
     expect(deps.hashFile).toHaveBeenCalledWith(FILE, controller.signal);
     expect(deps.requestTicket).toHaveBeenCalledWith({
-      ...CONTEXT, filename: FILE.name, contentType: FILE.type, size: FILE.size, hash: HASH,
+      ...CONTEXT, filename: FILE.name, contentType: FILE.type, size: FILE.size, hash: HASH, press: expect.any(String),
     }, controller.signal);
     expect(deps.sendToIngest).toHaveBeenCalledWith(FILE, TICKET, CONFIG, expect.any(Function), controller.signal);
     // The wait carries its own stop, raised with the upload's (#1580).

@@ -26,6 +26,8 @@ import {
   type GrantableStudioRole,
 } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import type { PendingInvitationSummary } from '@breatic/shared';
 import { useTranslation } from '@web/i18n/use-translation';
 import { ContainerToolbar } from '@web/pages/studio/container/ContainerToolbar';
@@ -40,6 +42,8 @@ import { StudioAvatar } from '@web/ui/StudioAvatar';
 import { formatLocalDay } from '@web/lib/format-day';
 
 interface MembersTabProps {
+  /** The studio's id, which its member ceiling is asked by. */
+  studioId: string;
   /** The studio's URL handle — the path param for every member mutation. */
   slug: string;
   members: readonly StudioMember[];
@@ -78,6 +82,7 @@ type Confirm = { kind: 'remove'; member: StudioMember } | null;
  * which shows server errors inline.
  * @param props the studio slug, members, pending invitations, and the viewer's
  *   studio role and type.
+ * @param props.studioId the studio's id.
  * @param props.slug the studio's URL handle.
  * @param props.members the studio members.
  * @param props.pendingInvitations in-flight pending invitations (admins only).
@@ -86,6 +91,7 @@ type Confirm = { kind: 'remove'; member: StudioMember } | null;
  * @returns the Members tab content.
  */
 export function MembersTab({
+  studioId,
   slug,
   members,
   pendingInvitations,
@@ -125,11 +131,9 @@ export function MembersTab({
     onError: (err) => {
       // Invite errors stay inline in the dialog (404 email not registered / 409
       // already a member) so the admin can correct the email without retyping.
-      setInviteError(
-        err instanceof ApiException
-          ? err.message
-          : t('studio.container.members.inviteFailed'),
-      );
+      // A full studio is told by the prompt over it.
+      if (isTierLimitRefusal(err)) setInviteError(null);
+      else setInviteError(err instanceof ApiException ? err.message : t('studio.container.members.inviteFailed'));
     },
   });
 
@@ -181,11 +185,13 @@ export function MembersTab({
     null;
 
   /**
-   * Open the invite dialog with a clean inline-error slate.
+   * Open the invite dialog with a clean inline-error slate, while the studio has a seat left.
    */
   const openInvite = (): void => {
-    setInviteError(null);
-    setInviteOpen(true);
+    void withTierRoom({ limit: 'studio_members', studioId }, () => {
+      setInviteError(null);
+      setInviteOpen(true);
+    });
   };
 
   return (

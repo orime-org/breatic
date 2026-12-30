@@ -16,7 +16,7 @@ import { voicesApi } from '@web/data/api/voices';
 import { withNames } from '@web/lib/slotted-text';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
-import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { toastExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { runsOnGoneModel, runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
@@ -243,9 +243,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         return { project_id: projectId, space_id: placed.spaceId, steps };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
-      onFailure: async (err) => {
-        toast.error(await executeFailureMessage(err, t));
-      },
+      onFailure: (err) => toastExecuteFailure(err, t),
     });
   }, [place, runIntent, catalog, queryClient, projectId, proposal, t]);
 

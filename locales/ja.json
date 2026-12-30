@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "そのスラッグはすでに使用されています。別のものを選んでください。",
-      "team_limit_reached": "{limit, plural, =0 {現在のプランではチームスタジオを作成できません。} other {現在のプランで作成できるチームスタジオは最大 # 個です。}}",
+      "team_limit_reached": "{limit, plural, =0 {チームスタジオは作成できません。} other {作成できるチームスタジオは最大 # 個です。}}",
       "email_not_registered": "そのメールアドレスで登録されたアカウントはありません。",
       "already_member": "そのユーザーはすでにメンバーです。",
       "already_invited": "そのユーザーには保留中の招待があります。",
       "cannot_modify_personal": "個人スタジオはメンバーを管理できません。",
       "remove_last_admin": "削除する前に管理者ロールを譲渡してください。",
       "cannot_change_admin_role": "管理者ロールは譲渡によってのみ変更できます。",
-      "member_limit_reached": "{limit, plural, =0 {このスタジオのプランではメンバーを追加できません。} other {このスタジオのプランのメンバーは最大 # 人です。}}",
+      "member_limit_reached": "{limit, plural, =0 {このスタジオにはメンバーを追加できません。} other {このスタジオのメンバーは最大 # 人です。}}",
       "member_limit_reached_for_invitee": "このスタジオのメンバー枠は満員です。管理者に空きを作ってもらってください。",
       "leave_last_admin": "このスタジオから退出する前に管理者ロールを譲渡してください。",
       "transfer_credits_designated": "このスタジオにまだクレジットパックが割り当てられています。アバターメニュー →「クレジット」→「割り当て」で解除してから譲渡してください。",
@@ -80,7 +80,7 @@
       "email_not_registered": "そのメールアドレスで登録されたアカウントはありません。",
       "already_member": "そのユーザーはすでにアクセス権を持っています。",
       "already_invited": "そのユーザーには保留中の招待があります。",
-      "limit_reached": "{limit, plural, =0 {このスタジオのプランではプロジェクトを作成できません。} other {このスタジオのプランで作成できるプロジェクトは最大 # 件です。}}",
+      "limit_reached": "{limit, plural, =0 {このスタジオではプロジェクトを作成できません。} other {このスタジオのプロジェクトは最大 # 件です。}}",
       "already_archived": "このプロジェクトはすでにアーカイブされています。",
       "not_archived": "このプロジェクトはアーカイブされていません。",
       "restore_limit_reached": "{limit, plural, other {このスタジオのプランで持てるプロジェクトは最大 # 件です。ほかのプロジェクトをアーカイブすると復元できます。}}",
@@ -5659,7 +5659,6 @@
         "avatarRemoved": "アバターを削除しました",
         "avatarUploading": "アップロード中…",
         "avatarUploadError": {
-          "storage": "ストレージがいっぱいです。アバターはアップロードされていません。",
           "upload": "アバターを変更できませんでした。もう一度お試しください。"
         },
         "avatarCropTitle": "アバターをトリミング",
@@ -5712,7 +5711,8 @@
         "slugRequired": "スラッグを入力してください。",
         "emailRequired": "メールアドレスを入力してください。",
         "slugUnverified": "今は確認できません。送信時にサーバーが判断します。",
-        "slugLabelOptional": "スラッグ（任意）"
+        "slugLabelOptional": "スラッグ（任意）",
+        "studioFull": "プロジェクトが上限です"
       },
       "toolbar": {
         "sortLabel": "並び替え",
@@ -5746,7 +5746,6 @@
         "upload": "アップロード",
         "uploading": "アップロード中…",
         "error": {
-          "storage": "ストレージがいっぱいです。カバーはアップロードされていません。",
           "upload": "カバーを変更できませんでした。もう一度お試しください。"
         }
       },
@@ -6084,6 +6083,23 @@
       "confirmYearly": "確認して年払いに変更",
       "quoteFailed": "本日の請求額を計算できませんでした。もう一度お試しください。",
       "retry": "再試行"
+    },
+    "limit": {
+      "teamStudios": "チームスタジオ数が上限に達しました",
+      "projects": "プロジェクト数が上限に達しました",
+      "studioMembers": "メンバー枠は満員です",
+      "projectMembers": "コラボレーター枠は満員です",
+      "storage": "ストレージがいっぱいです",
+      "noTeamStudios": "現在のメンバーシップではチームスタジオを作成できません",
+      "noTeamStudiosBody": "メンバーシップをアップグレードすると作成できます。",
+      "remedyUpgrade": "メンバーシップをアップグレードすると上限が増えます。",
+      "remedyAskAdmin": "スタジオの管理者にメンバーシップのアップグレードを依頼してください。",
+      "remedyContact": "上限は契約で定められています。変更をご希望の場合はご連絡ください。",
+      "withRemedy": "{fact}{remedy}",
+      "storageUpload": "あなたが管理するすべてのスタジオの合計で {size} のストレージを使い切っているため、アップロードできません。",
+      "storageGenerate": "あなたが管理するすべてのスタジオの合計で {size} のストレージを使い切っているため、生成できません。",
+      "gotIt": "OK",
+      "everyStudio": "プロジェクトを作成できるスタジオは、すべて上限に達しています。"
     }
   },
   "promoter": {

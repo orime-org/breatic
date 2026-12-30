@@ -18,6 +18,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { timelineApi, timelineMediaQueryKey } from '@web/data/api/timeline';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
 import { withNames } from '@web/lib/slotted-text';
@@ -106,7 +107,9 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
   const chooseProject = React.useCallback((): void => draft.setMode('project'), [draft]);
   const chooseLocal = React.useCallback((): void => draft.setMode('local'), [draft]);
   const chooseKind = React.useCallback((value: string): void => draft.setKind(value as TimelineUploadKind), [draft]);
-  const chooseFile = React.useCallback((): void => fileInput.current?.click(), []);
+  const chooseFile = React.useCallback((): void => {
+    void withTierRoom({ limit: 'storage', projectId }, () => fileInput.current?.click());
+  }, [projectId]);
   const changeFile = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => draft.setFile(event.target.files?.[0] ?? null), [draft]);
   // A start frame is whole and never negative: the plain field keeps digits only, with no native spinner.
   const changeFrame = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => draft.setStartFrame(event.target.value.replace(/[^0-9]/g, '')), [draft]);

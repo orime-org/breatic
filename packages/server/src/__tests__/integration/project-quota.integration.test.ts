@@ -268,7 +268,7 @@ describe("project count per studio — the create path", () => {
     await seedProjects(studio, admin, ceilingFor("base"));
 
     await expect(createProject(admin, studio)).rejects.toMatchObject({
-      message: "This studio's plan allows up to 10 projects.",
+      message: "This studio can have up to 10 projects.",
     });
   });
 
@@ -286,7 +286,7 @@ describe("project count per studio — the create path", () => {
     expect(ceilingFor("pro")).not.toBe(ceilingFor("base"));
 
     await expect(createProject(admin, studio)).rejects.toMatchObject({
-      message: "This studio's plan allows up to 100 projects.",
+      message: "This studio can have up to 100 projects.",
     });
   });
 });
@@ -322,7 +322,7 @@ describe("project count per studio — the duplicate path", () => {
     await seedProjects(studio, admin, ceilingFor("base") - 1);
 
     await expect(projectService.duplicate(source, admin)).rejects.toMatchObject({
-      message: "This studio's plan allows up to 10 projects.",
+      message: "This studio can have up to 10 projects.",
     });
   });
 });

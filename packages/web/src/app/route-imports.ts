@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Every `import()` that names a page chunk, and nothing else.
+ * Every `import()` that names a page chunk or what every signed-in page shares, and nothing else.
  *
  * This module imports nothing statically. That is the whole point: the build
  * writes each page's hashed filename into whichever chunk holds the `import()`
@@ -37,4 +37,5 @@ export const routeImports = {
   forgotPasswordPage: () => import('@web/pages/auth/ForgotPasswordPage'),
   resetPasswordPage: () => import('@web/pages/auth/ResetPasswordPage'),
   notFoundPage: () => import('@web/pages/NotFoundPage'),
+  tierLimitHost: () => import('@web/features/membership/TierLimitHost'),
 };

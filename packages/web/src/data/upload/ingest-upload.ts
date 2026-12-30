@@ -13,6 +13,8 @@
  * with, which only the browser asks for.
  */
 
+import type { TierLimitReached } from '@breatic/shared';
+
 /**
  * What the ticket endpoint hands back when bytes have to move: an upload our
  * server already opened at the Worker (inner#1595), so the page can only send
@@ -86,6 +88,8 @@ export type UploadContext = UploadTargetParams & {
   objectId?: string;
   part?: string;
   startMap?: string | null;
+  /** The mark the uploads of one press share (`thisPress`); it stays in the page. */
+  press?: string;
 };
 
 /**
@@ -163,7 +167,7 @@ export function isOpenFailed(res: UploadTicketResponse): res is OpenFailedAnswer
 
 /** The batch form's other answer: this file was turned down before any bytes moved. */
 export interface UploadRefused {
-  refused: { reason: 'storage' | 'too_large' };
+  refused: { reason: 'too_large' } | { reason: 'storage'; full: TierLimitReached };
 }
 
 /** What the batch form answers for each file, in the order asked. */

@@ -11,6 +11,7 @@ import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { listProjectImages, projectImagesQueryKey } from '@web/data/api/scene';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { SceneViewImage } from '@web/stores/scene-proposals';
 
@@ -70,7 +71,9 @@ function PickerBody({ projectId, onOpenChange, onPick, onPickFile }: Omit<SceneI
   const images = React.useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
   const showProject = React.useCallback((): void => setTab('project'), []);
   const showLocal = React.useCallback((): void => setTab('local'), []);
-  const chooseFile = React.useCallback((): void => fileInput.current?.click(), []);
+  const chooseFile = React.useCallback((): void => {
+    void withTierRoom({ limit: 'storage', projectId }, () => fileInput.current?.click());
+  }, [projectId]);
   const changeFile = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     if (file === undefined) return;

@@ -7,14 +7,17 @@
  *
  * A pick opens the system picker filtered to that kind. Once files are
  * chosen, the admitted ones become pending blocks, put in where the entry
- * says as one undo step, and their uploads start. Closing the picker without
+ * says as one undo step, and their uploads start. With the storage full the
+ * plan prompt opens instead of the picker (inner#1040). Closing the picker without
  * a file, or choosing only files that are refused, leaves the document as it
  * was.
  */
 
 import * as React from 'react';
 
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { uploadAcceptFor } from '@web/spaces/canvas/canvas-upload';
+import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import type { FileUploads, PendingBlock } from '@web/spaces/document/document-uploads';
 import type { MediaBlockType } from '@web/spaces/document/document-media-types';
 
@@ -53,18 +56,24 @@ interface DocumentMediaPickerProps {
  * @returns The provider and the input.
  */
 export function DocumentMediaPicker({ files, children }: DocumentMediaPickerProps): React.JSX.Element {
+  const projectId = useDocumentProjectId();
   const input = React.useRef<HTMLInputElement>(null);
   const pending = React.useRef<MediaPlace | null>(null);
 
   const pick = React.useCallback<MediaPick>((kind, place) => {
-    const element = input.current;
-    if (element === null) return;
-    pending.current = place;
-    element.accept = uploadAcceptFor(kind);
-    // Cleared so picking the same file twice still reports a change.
-    element.value = '';
-    element.click();
-  }, []);
+    /** Open the system picker, filtered to the kind. */
+    const open = (): void => {
+      const element = input.current;
+      if (element === null) return;
+      pending.current = place;
+      element.accept = uploadAcceptFor(kind);
+      // Cleared so picking the same file twice still reports a change.
+      element.value = '';
+      element.click();
+    };
+    if (projectId === null) open();
+    else void withTierRoom({ limit: 'storage', projectId }, open);
+  }, [projectId]);
 
   const onChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>): void => {

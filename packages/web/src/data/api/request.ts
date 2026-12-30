@@ -6,17 +6,22 @@ import axios, {
   type AxiosRequestConfig,
   AxiosError,
 } from 'axios';
-import { getLocale } from '@breatic/shared';
+import { getLocale, TIER_LIMIT_REASON, tierLimitReachedSchema } from '@breatic/shared';
 
 import { ApiException, type ApiEnvelope, type ApiError } from '@web/data/api/types';
 import { API_BASE_PATH } from '@web/data/api/base-path';
 import { checkStaleRelease } from '@web/data/deployment/stale-release';
 import { accountGateOpen } from '@web/data/session/account-switch';
+import { tellTierLimit } from '@web/data/tier-limit/tier-limit-prompt';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** This request is the recheck of the page's account, which the account gate lets through. */
     accountCheck?: boolean;
+    /** The mark every request of one press carries, so a full storage is told once for a drop of many files. */
+    press?: string;
+    /** This request starts a generation, which is what a full storage then stopped. */
+    generating?: boolean;
   }
 }
 
@@ -40,7 +45,8 @@ export const ACCOUNT_SWITCHED_REASON = 'account_switched';
  *   can answer in it.
  * - Request interceptor: hold for a recheck of the page's account, and refuse
  *   locally once the page no longer runs as its own account.
- * - Response interceptor: unwrap backend error envelope into `ApiException`.
+ * - Response interceptor: unwrap backend error envelope into `ApiException`,
+ *   and open the prompt for a refusal at a plan's ceiling.
  * @returns A configured axios instance with the locale and error-normalizing interceptors attached.
  */
 function createClient(): AxiosInstance {
@@ -98,11 +104,26 @@ function createClient(): AxiosInstance {
       // Decided before the caller sees the refusal: an out-of-date page has
       // silenced toasts by the time any catch would show this one.
       await checkStaleRelease(apiErr.reason);
+      tellReachedLimit(apiErr, err);
       throw new ApiException(apiErr);
     },
   );
 
   return instance;
+}
+
+/**
+ * Open the prompt for a write refused at a plan's ceiling (inner#1040). Its caller still gets the refusal, to keep its
+ * form and show nothing more.
+ * @param refusal - The normalized refusal.
+ * @param err - The failed request, whose options say which press sent it and what for.
+ */
+function tellReachedLimit(refusal: ApiError, err: unknown): void {
+  if (refusal.reason !== TIER_LIMIT_REASON) return;
+  const reached = tierLimitReachedSchema.safeParse(refusal.details);
+  if (!reached.success) return;
+  const sent = err instanceof AxiosError ? err.config : undefined;
+  tellTierLimit(reached.data, { press: sent?.press, doing: sent?.generating ? 'generate' : 'upload' });
 }
 
 /**
@@ -167,6 +188,15 @@ function idempotencyStatusOf(err: AxiosError): 'done' | 'in_progress' | undefine
  */
 export function runOnceRequest(key: string): AxiosRequestConfig {
   return { headers: { 'Idempotency-Key': key }, timeout: 0 };
+}
+
+/**
+ * The request options of a run-once press that starts a generation.
+ * @param key - The press's `Idempotency-Key`.
+ * @returns Axios options for the request.
+ */
+export function generationRequest(key: string): AxiosRequestConfig {
+  return { ...runOnceRequest(key), generating: true };
 }
 
 /**

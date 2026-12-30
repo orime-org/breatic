@@ -88,7 +88,7 @@ describe('an https address', () => {
   it('is handed to the ingest Worker for its block, and this page is done with it', async () => {
     const { run, deps } = sources();
     const outcome = await run('u1', { kind: 'address', url: 'https://imgs.example/x.jpg' }, noProgress);
-    expect(deps.ingest).toHaveBeenCalledWith('https://imgs.example/x.jpg', 'u1');
+    expect(deps.ingest).toHaveBeenCalledWith('https://imgs.example/x.jpg', 'u1', expect.any(String));
     expect(outcome).toEqual({ ok: true, handedOff: true });
   });
 
@@ -131,7 +131,7 @@ describe('an https address', () => {
     expect(ingest).toHaveBeenCalledTimes(1);
     release();
     await Promise.all([first, second]);
-    expect(ingest).toHaveBeenNthCalledWith(2, 'https://imgs.example/2.jpg', 'u2');
+    expect(ingest).toHaveBeenNthCalledWith(2, 'https://imgs.example/2.jpg', 'u2', expect.any(String));
   });
 
   it('under our own prefix is registered with the paste request and sends nothing to the ingest Worker', async () => {

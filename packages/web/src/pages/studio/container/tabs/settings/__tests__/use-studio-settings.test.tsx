@@ -496,17 +496,17 @@ describe('useStudioSettings — the avatar is an asset', () => {
     expect(result.current.avatarError).toBeNull();
   });
 
-  it('says the storage is full when the account has no room', async () => {
+  it('leaves a full storage to the plan prompt, and does not call the avatar uploaded', async () => {
     uploadPicture.mockRejectedValue(new UploadFailedError('storage'));
     const { result } = renderHook(() => useStudioSettings(TEAM), { wrapper });
+    const onSuccess = vi.fn();
 
-    result.current.uploadAvatar(new Blob(['x'], { type: 'image/png' }));
+    result.current.uploadAvatar(new Blob(['x'], { type: 'image/png' }), { onSuccess });
 
-    await waitFor(() =>
-      expect(result.current.avatarError).toBe(
-        'Storage is full. The avatar was not uploaded.',
-      ),
-    );
+    await waitFor(() => expect(uploadPicture).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.uploadingAvatar).toBe(false));
+    expect(result.current.avatarError).toBeNull();
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 });
 

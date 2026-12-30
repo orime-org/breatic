@@ -2,28 +2,26 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * 生成失败时用户读到哪一句（#89 补 507 这一支）。
- *
- * 存储满了必须说存储满了。落进 `default` 的话用户读到的是「生成失败」——
- * 一句放之四海而皆准、因而什么都没告诉他的话：他不知道该重试、该等一等、
- * 还是该去升级会员，而这三件事只有第三件有用。
- *
- * 顺带钉住 409 仍然归节点占用。它是本次选 507 而不是 409 的原因：409 早就
- * 有主了，两个含义共用一个状态码，前端这个 switch 分不出来。
+ * Which sentence a refused generation shows. 409 stays with the node being busy, and a full storage, told apart by
+ * its own reason, is left to the plan prompt (inner#1040).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ApiException } from '@web/data/api/types';
-import { executeErrorMessage, executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { executeErrorMessage, executeFailureMessage, toastExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
+
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('@web/lib/toast', () => ({ toast: { error: toastError } }));
 
 /** 把键原样返回，断言的就是「挑中了哪个键」。 */
 const echo = (key: string): string => key;
 
 describe('executeErrorMessage', () => {
-  it('says storage is full on 507', async () => {
-    expect(await executeErrorMessage(new ApiException({ status: 507, message: 'full' }), echo)).toBe(
-      'canvas.generatePanel.errorStorageFull',
-    );
+  it('leaves a full storage to the plan prompt and says any other refusal', async () => {
+    await toastExecuteFailure(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }), echo);
+    expect(toastError).not.toHaveBeenCalled();
+    await toastExecuteFailure(new ApiException({ status: 500, message: 'broke' }), echo);
+    expect(toastError).toHaveBeenCalledExactlyOnceWith('canvas.generatePanel.errorFailed');
   });
 
   it('still falls back for a status it has no sentence for', async () => {

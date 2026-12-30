@@ -43,7 +43,7 @@ const REGISTERED = {
 /** Renders the real Studio member-management surface. */
 function setup(pendingInvitations: ComponentProps<typeof MembersTab>['pendingInvitations'] = [EMAIL, REGISTERED]): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  const content: ReactElement = <MembersTab slug='team-studio' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={pendingInvitations} />;
+  const content: ReactElement = <MembersTab studioId='s1' slug='team-studio' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={pendingInvitations} />;
   return render(<QueryClientProvider client={client}>{content}</QueryClientProvider>);
 }
 

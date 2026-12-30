@@ -6,6 +6,7 @@ import { SceneModelImportDialog } from '@web/spaces/three-d/SceneModelImportDial
 import type { ModelImportController } from '@web/spaces/three-d/model-import-controller';
 
 interface SceneModelImportHostProps {
+  projectId: string;
   controller: ModelImportController;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -18,6 +19,7 @@ interface SceneModelImportHostProps {
 /**
  * The lazily loaded import dialog of one document.
  * @param props - Active view bindings to the document's import owner.
+ * @param props.projectId - The Project whose storage the model goes to.
  * @param props.controller - Input retained by the current document.
  * @param props.open - Whether its dialog is visible.
  * @param props.onOpenChange - Opens or hides the dialog.
@@ -28,6 +30,6 @@ interface SceneModelImportHostProps {
  * @returns The controlled dialog.
  * @throws {never} Import state carries operational failures.
  */
-export default function SceneModelImportHost({ controller, open, onOpenChange, canEdit, archived, maxInputBytes, onStarted }: SceneModelImportHostProps): React.JSX.Element {
-  return <SceneModelImportDialog controller={controller} open={open} onOpenChange={onOpenChange} canEdit={canEdit} archived={archived} maxInputBytes={maxInputBytes} onStarted={onStarted} />;
+export default function SceneModelImportHost({ projectId, controller, open, onOpenChange, canEdit, archived, maxInputBytes, onStarted }: SceneModelImportHostProps): React.JSX.Element {
+  return <SceneModelImportDialog projectId={projectId} controller={controller} open={open} onOpenChange={onOpenChange} canEdit={canEdit} archived={archived} maxInputBytes={maxInputBytes} onStarted={onStarted} />;
 }

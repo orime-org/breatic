@@ -24,6 +24,7 @@ import { ApiException } from '@web/data/api/types';
 import { UploadFailedError } from '@web/data/upload/media-upload';
 import { FILE_FAILURE_REASON } from '@web/data/upload/upload-failure-text';
 import { STORAGE_FULL_STATUS } from '@web/data/upload/upload-retry';
+import { thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import { uploadRetryCanChange } from '@web/spaces/canvas/upload-failure';
 import { routeAddress } from '@web/spaces/document/document-media-address';
 import type {
@@ -38,7 +39,7 @@ export interface UploadSourceDeps {
   /** Hands a block's file to the server; rejects with `UploadFailedError`. */
   uploadFile: (file: File, uploadId: string, onProgress: (share: number) => void) => Promise<void>;
   /** Asks the ingest Worker to fetch an address into a block. */
-  ingest: (url: string, uploadId: string) => Promise<void>;
+  ingest: (url: string, uploadId: string, press: string) => Promise<void>;
   /** Registers addresses of ours into this project's Studio (`/canvas/paste`). */
   register: (input: { urls: string[]; pairs: PastePair[] }) => Promise<Readonly<Record<string, string | null>>>;
   /** Our public prefix, or null when it cannot be read. */
@@ -136,12 +137,13 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
    * Sends one ingest request, waiting out a 429 as often as it comes.
    * @param url - The address.
    * @param uploadId - The block's upload.
+   * @param press - The mark of the press that asked for it.
    * @returns Once the server took it.
    */
-  const ingest = async (url: string, uploadId: string): Promise<void> => {
+  const ingest = async (url: string, uploadId: string, press: string): Promise<void> => {
     for (;;) {
       try {
-        await deps.ingest(url, uploadId);
+        await deps.ingest(url, uploadId, press);
         return;
       } catch (err) {
         if (!(err instanceof ApiException) || err.status !== RATE_LIMITED_STATUS) throw err;
@@ -157,7 +159,9 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
    * @returns How this page's part ended.
    */
   const fetchAddress = async (url: string, uploadId: string): Promise<UploadOutcome> => {
-    const sent = line.then(() => ingest(url, uploadId));
+    // Taken now: by the time its turn comes, the press is over.
+    const press = thisPress();
+    const sent = line.then(() => ingest(url, uploadId, press));
     // The next address goes once this one has been taken, however it ended.
     line = sent.catch(() => undefined);
     try {

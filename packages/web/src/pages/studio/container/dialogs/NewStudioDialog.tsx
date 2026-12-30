@@ -17,6 +17,7 @@ import {
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { ApiException } from '@web/data/api/types';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { useTranslation } from '@web/i18n/use-translation';
 import { SlugField } from '@web/pages/studio/container/dialogs/SlugField';
 import { STUDIO_SLUG_BOUNDS } from '@web/pages/studio/container/dialogs/slug-util';
@@ -96,6 +97,8 @@ export function NewStudioDialog({
     err: unknown,
     submitted: string,
   ): Promise<void> => {
+    // The prompt over this dialog tells it; what was typed stays.
+    if (isTierLimitRefusal(err)) return;
     if (
       await slugFieldShowsConflict(queryClient, err, submitted, () =>
         fieldShows(submitted),

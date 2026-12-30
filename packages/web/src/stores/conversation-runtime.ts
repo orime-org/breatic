@@ -1443,6 +1443,8 @@ async function uploadAvatar(projectId: string, conversationId: string, picture: 
   } catch (err) {
     if (visit.signal.aborted) return;
     patchRow(projectId, conversationId, { uploadingAvatar: false });
+    // A full storage is told by the plan prompt.
+    if (err instanceof UploadFailedError && err.reason === 'storage') return;
     toast.error(
       err instanceof UploadFailedError && err.serverMessage !== undefined
         ? err.serverMessage

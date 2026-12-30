@@ -586,8 +586,11 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.email_not_registered_no_mail"))} A delivery failure says ` +
       `${quoted(t("server.project.invite_mail_failed"))} Other refusals include ` +
       `${quoted(t("server.project.already_member"))} or ` +
-      `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
-      "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
+      `${quoted(t("server.project.already_invited"))} When the project already has as many collaborators as the plan of the ` +
+      `studio's admin allows, ${quoted(t("membership.limit.projectMembers"))} with that number stands in place of the box, the list ` +
+      "and the button, and the outstanding invitations stay below. The admin sees " +
+      `${quoted(t("membership.action.upgrade"))} there, which opens their membership over the page; anyone else is told ` +
+      `${quoted(t("membership.limit.remedyAskAdmin"))} Next is a question-mark icon ` +
       `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
@@ -1457,7 +1460,7 @@ export function renderProductGuide(): string {
     "Once pressed, the run can still be refused by the server with one of these (the star in the top bar " +
       "shows the credit balance):",
     `  - ${quoted(t("canvas.generatePanel.errorCredits"))}`,
-    `  - ${quoted(t("canvas.generatePanel.errorStorageFull"))}`,
+    `  - ${quoted(t("membership.limit.storage"))}, as a dialog (see the When something is wrong section)`,
     `  - ${quoted(t("canvas.generatePanel.errorUnavailable"))}`,
     `  - ${quoted(t("canvas.generatePanel.errorFailed"))}`,
     "  - when a monthly spend limit the Studio's admin set is reached, with no button, since adding credits does " +
@@ -3326,11 +3329,15 @@ export function renderProductGuide(): string {
       `closes; the project's Owner can bring the space back from ${quoted(t("activity.header"))}.`,
     `- When this chat cannot load, it is covered with ${quoted(t("chat.load.failedTitle"))} or ` +
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
-    `- ${quoted(t("canvas.upload.storageFull"))} when uploading or when pasting pictures, videos or sounds ` +
-      "into another studio, or " +
-      `${quoted(t("canvas.generatePanel.errorStorageFull"))} when generating: the storage of the studio's admin ` +
-      "is full, counted across every studio they administer. What is already there keeps working, but nothing " +
-      "new can be uploaded or generated until they upgrade; an admin on an enterprise agreement contacts us to change the agreement. The bell's " +
+    `- A dialog titled ${quoted(t("membership.limit.storage"))}: the storage of the studio's admin is full, counted across every ` +
+      "studio they administer. It opens instead of the file picker when a node, a document, a 3D or Timeline space or an " +
+      "Agent's picture asks for a file, and right after dropping or pasting files, picking them from the left menu or in " +
+      `this chat, or pressing generate. For the admin it says how much storage they have; for anyone else it says ` +
+      `${quoted(t("canvas.upload.storageFull"))} or, for a generation, ${quoted(t("canvas.generatePanel.errorStorageFull"))} ` +
+      "and to ask the admin. The admin gets " +
+      `${quoted(t("membership.action.upgrade"))}, which opens their membership over the page with everything on it kept. ` +
+      "What is already there keeps working, but nothing new can be uploaded or generated until they upgrade; an admin on " +
+      `an enterprise agreement contacts us to change the agreement, through ${quoted(t("membership.contactSales"))}. The bell's ` +
       `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing.`,
     "- Each space has a size limit. As a space nears it, a notice at the top of the space says how much it is " +
       "using and that past the limit no more content can be added. Once it is full the notice says so, and only " +

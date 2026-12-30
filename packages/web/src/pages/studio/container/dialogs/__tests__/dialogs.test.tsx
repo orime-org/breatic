@@ -462,6 +462,21 @@ describe('NewStudioDialog (spec §3.12 + §5.7 — live slug availability)', () 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('keeps what was typed with no form error when the last studio was used meanwhile (inner#1040)', async () => {
+    setAvailability({ state: 'valid' });
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderStudio(<NewStudioDialog open onOpenChange={onOpenChange} />);
+    await user.type(screen.getByLabelText('Name'), 'Nova');
+    await user.type(screen.getByLabelText('Slug'), 'nova-lab');
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const { onError } = mockMutate.mock.calls[0][1];
+    await act(async () => onError(new ApiException({ status: 409, message: 'Too many studios', reason: 'tier_limit_reached' })));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Nova');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('keeps the form error for a taken slug when the dialog was closed before the answer', async () => {
     setAvailability({ state: 'valid' });
     slugTakenOnReask();

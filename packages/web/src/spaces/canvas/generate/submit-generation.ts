@@ -18,7 +18,7 @@ import { toast } from '@web/lib/toast';
 import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 import { getRunning, runOnce, spaceTaskIntent, useRunning } from '@web/stores/task-actions-in-flight';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
-import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { toastExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
 import { relaxedRefusedHere } from '@web/spaces/canvas/generate/gateway-params';
 
 /** The three Generate panels. */
@@ -98,8 +98,6 @@ export function submitGeneration(opts: {
     },
     // Unconditional: a press that failed after the user closed the panel
     // still explains itself.
-    onFailure: async (err) => {
-      toast.error(await executeFailureMessage(err, t));
-    },
+    onFailure: (err) => toastExecuteFailure(err, t),
   });
 }

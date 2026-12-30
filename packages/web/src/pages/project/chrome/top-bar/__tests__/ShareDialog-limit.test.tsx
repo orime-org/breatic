@@ -1,0 +1,101 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/** The Share popover of a Project with no seat left, and an invitation refused after it was open (inner#1040 L1, L8). */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import type { TierLimitReached } from '@breatic/shared';
+
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { projectInvitationsApi } from '@web/data/api/project-invitations';
+import { ApiException } from '@web/data/api/types';
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+import { readTierLimits } from '@web/data/tier-limit/tier-room';
+import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
+import { useMembershipPanel } from '@web/stores/membership-panel';
+import { useUIStore } from '@web/stores';
+
+const PENDING = {
+  invitationId: 'i1', invitedUserId: 'u1', name: 'Recipient', email: 'pending@example.test', avatarUrl: null, role: 'viewer',
+  invitedByName: 'Owner', expiresAt: '2099-01-01T00:00:00.000Z', awaitingSignup: false,
+};
+vi.mock('@web/data/api/project-invitations', () => ({
+  projectInvitationsApi: { inviteMember: vi.fn(), listPending: vi.fn(), revoke: vi.fn() },
+}));
+vi.mock('@web/data/api/studios', () => ({
+  studiosApi: { listMembers: vi.fn().mockResolvedValue({ members: [], pendingInvitations: [] }) },
+}));
+vi.mock('@web/data/tier-limit/tier-room', () => ({ readTierLimits: vi.fn() }));
+
+const FULL: TierLimitReached = { limit: 'project_members', max: 3, remedy: 'upgrade' };
+
+/** Open the popover as the Project's owner, beside something else on the page. */
+function setup(): void {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  useUIStore.setState({ shareOpen: true });
+  render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <ShareDialog projectId='p1' currentUserRole='owner' studioSlug='lumen' members={[]} />
+        <button type='button'>elsewhere</button>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(readTierLimits).mockResolvedValue([]);
+  vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([PENDING] as never);
+  useTierLimitPrompt.setState({ prompt: null });
+  useMembershipPanel.setState({ open: false });
+});
+
+describe('ShareDialog and the collaborator ceiling', () => {
+  it('puts the ceiling and the upgrade in place of the form, and keeps the pending invitations', async () => {
+    vi.mocked(readTierLimits).mockResolvedValue([FULL]);
+    setup();
+    expect(await screen.findByTestId('share-full')).toHaveTextContent('3');
+    expect(screen.queryByTestId('share-invite-input')).toBeNull();
+    expect(screen.queryByTestId('share-send-invite')).toBeNull();
+    expect(await screen.findByText(PENDING.email)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Upgrade' }));
+    expect(useMembershipPanel.getState().open).toBe(true);
+    expect(screen.getByTestId('share-popover')).toBeInTheDocument();
+  });
+
+  it('asks about this Project, and shows the form while there is a seat', async () => {
+    setup();
+    await waitFor(() => expect(readTierLimits).toHaveBeenCalledWith({ limit: 'project_members', projectId: 'p1' }));
+    expect(screen.getByTestId('share-invite-input')).toBeInTheDocument();
+  });
+
+  it('keeps the address and says nothing under the form when the last seat went meanwhile', async () => {
+    vi.mocked(projectInvitationsApi.inviteMember).mockRejectedValue(
+      new ApiException({ status: 409, message: 'Project is full', reason: 'tier_limit_reached' }),
+    );
+    const user = userEvent.setup();
+    setup();
+    await user.type(screen.getByTestId('share-invite-input'), 'new@example.test');
+    await user.click(screen.getByTestId('share-send-invite'));
+    await waitFor(() => expect(screen.getByTestId('share-send-invite')).not.toHaveAttribute('aria-busy'));
+    expect(screen.getByTestId('share-invite-input')).toHaveValue('new@example.test');
+    expect(screen.queryByText('Project is full')).toBeNull();
+  });
+
+  it('stays open under the plan prompt and closes on a press elsewhere once it is gone', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    setup();
+    await screen.findByText(PENDING.email);
+    act(() => useTierLimitPrompt.setState({ prompt: { reached: FULL, doing: 'upload', everyStudio: false } }));
+    await user.click(screen.getByText('elsewhere'));
+    expect(screen.getByTestId('share-popover')).toBeInTheDocument();
+    act(() => useTierLimitPrompt.setState({ prompt: null }));
+    await user.click(screen.getByText('elsewhere'));
+    await waitFor(() => expect(screen.queryByTestId('share-popover')).toBeNull());
+  });
+});

@@ -289,7 +289,7 @@ describe("studio member cap — invite time (the early hint)", () => {
     await expect(
       inviteToStudio(studio.slug, admin.id, invitee.email),
     ).rejects.toMatchObject({
-      message: "This studio's plan allows up to 10 members. Upgrade to add more.",
+      message: "This studio can have up to 10 members.",
     });
   });
 
@@ -306,7 +306,7 @@ describe("studio member cap — invite time (the early hint)", () => {
     await expect(
       inviteToStudio(studio.slug, admin.id, invitee.email),
     ).rejects.toMatchObject({
-      message: "This studio's plan allows 1 member. Upgrade to add more.",
+      message: "This studio can have 1 member.",
     });
   });
 });

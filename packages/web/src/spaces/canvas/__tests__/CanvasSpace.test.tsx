@@ -67,6 +67,10 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
 
 // The upload pipeline's network steps, passed through unless a case stands
 // one in (inner#1367 A10).
+/** Every ceiling has room here, so a picker opens within the press; the ceilings have their own tests. */
+vi.mock('@web/data/tier-limit/tier-room', () => ({
+  withTierRoom: (_question: unknown, open: () => void): void => open(),
+}));
 vi.mock('@web/data/upload/hash', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@web/data/upload/hash')>();
   return { ...actual, hashFile: vi.fn(actual.hashFile) };

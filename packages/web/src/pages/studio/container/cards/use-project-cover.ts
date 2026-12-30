@@ -51,10 +51,7 @@ export function useProjectCover(projectId: string): ProjectCoverUpload {
 
   const message = React.useMemo((): string | null => {
     if (error === null) return null;
-    return pictureErrorMessage(error, t, {
-      storage: 'studio.container.cover.error.storage',
-      upload: 'studio.container.cover.error.upload',
-    });
+    return pictureErrorMessage(error, t, 'studio.container.cover.error.upload');
   }, [error, t]);
 
   const upload = React.useCallback((cover: Blob): void => mutate(cover), [mutate]);

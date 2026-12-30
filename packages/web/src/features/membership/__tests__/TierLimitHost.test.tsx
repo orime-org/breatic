@@ -1,0 +1,136 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/** What a reached ceiling says to each person, and the membership panel one press away (inner#1040 L1, L4 to L7). */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { setLocale, type TierLimitReached } from '@breatic/shared';
+
+import { useTierLimitPrompt, type TierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+import TierLimitHost from '@web/features/membership/TierLimitHost';
+import { useCurrentUserStore } from '@web/stores/current-user';
+import { useMembershipPanel } from '@web/stores/membership-panel';
+
+vi.mock('@web/data/api/account', () => ({ accountApi: { membership: () => new Promise(() => {}) } }));
+
+/** Where the page is, for the parameter the host takes off. */
+function Address(): React.JSX.Element {
+  return <output data-testid='address'>{useLocation().search}</output>;
+}
+
+/**
+ * Draw the host over a page.
+ * @param at - The page's address.
+ * @returns The render result.
+ */
+function draw(at = '/project/p1'): ReturnType<typeof render> {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[at]}>
+        <input aria-label='page form' defaultValue='kept' />
+        <Address />
+        <TierLimitHost />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/**
+ * Reach a ceiling.
+ * @param reached - The ceiling.
+ * @param doing - What the person was about to do.
+ */
+function reach(reached: TierLimitReached, doing: TierLimitPrompt['doing'] = 'upload'): void {
+  act(() => useTierLimitPrompt.setState({ prompt: { reached, doing, everyStudio: false } }));
+}
+
+const GB = 1024 ** 3;
+
+beforeEach(() => {
+  setLocale('zh-CN');
+  useTierLimitPrompt.setState({ prompt: null });
+  useMembershipPanel.setState({ open: false });
+  useCurrentUserStore.setState({ user: { id: 'u1', name: 'Lin', email: 'lin@example.com', membershipTier: 'base', personalStudio: null } as never });
+});
+
+describe('what the prompt says', () => {
+  it.each<[string, TierLimitReached, TierLimitPrompt['doing'], string, string]>([
+    ['a Base member creating a team studio', { limit: 'team_studios', max: 0, remedy: 'upgrade' }, 'upload', '当前会员不能创建团队工作室', '升级会员后就能创建。'],
+    ['a member at the team studio count', { limit: 'team_studios', max: 3, remedy: 'upgrade' }, 'upload', '团队工作室数量已达上限', '你最多可以创建 3 个团队工作室。升级会员可以增加上限。'],
+    ['a maintainer creating a project', { limit: 'projects', max: 20, remedy: 'ask_admin' }, 'upload', '项目数量已达上限', '这个工作室最多可以有 20 个项目。请联系工作室管理员升级会员。'],
+    ['an Enterprise admin inviting a member', { limit: 'studio_members', max: 10, remedy: 'contact' }, 'upload', '成员名额已满', '这个工作室最多可以有 10 位成员。额度由协议约定，联系我们调整。'],
+    ['an owner on a self-hosted deployment', { limit: 'project_members', max: 4, remedy: 'none' }, 'upload', '协作者名额已满', '这个项目最多可以有 4 位协作者。'],
+    ['the payer uploading', { limit: 'storage', max: 100 * GB, remedy: 'upgrade' }, 'upload', '存储已满', '你管理的所有工作室合计已用满 100 GiB 存储，当前无法上传。升级会员可以增加上限。'],
+    ['the payer generating', { limit: 'storage', max: 100 * GB, remedy: 'upgrade' }, 'generate', '存储已满', '你管理的所有工作室合计已用满 100 GiB 存储，当前无法生成。升级会员可以增加上限。'],
+    ['an editor uploading', { limit: 'storage', max: null, remedy: 'ask_admin' }, 'upload', '存储已满', '工作室存储已满，当前无法上传。请联系工作室管理员升级会员。'],
+    ['an editor generating', { limit: 'storage', max: null, remedy: 'none' }, 'generate', '存储已满', '工作室存储已满，当前无法生成。'],
+  ])('%s', async (_who, reached, doing, title, body) => {
+    draw();
+    reach(reached, doing);
+    const dialog = await screen.findByRole('dialog', { name: title });
+    expect(dialog).toHaveAccessibleDescription(body);
+  });
+});
+
+describe('what can be done about it', () => {
+  it('opens the membership panel over the page, whose form is still there afterwards', async () => {
+    const user = userEvent.setup();
+    draw();
+    await user.type(screen.getByLabelText('page form'), ' text');
+    reach({ limit: 'projects', max: 20, remedy: 'upgrade' });
+    await user.click(await screen.findByRole('button', { name: '升级' }));
+    expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
+    expect(screen.queryByTestId('tier-limit-dialog')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('page form')).toHaveValue('kept text');
+  });
+
+  it('offers Enterprise the contact address beside the page, not in it', async () => {
+    draw();
+    reach({ limit: 'projects', max: 20, remedy: 'contact' });
+    const link = await screen.findByRole('link', { name: '联系我们' });
+    expect(link).toHaveAttribute('href', 'mailto:contact@breatic.ai');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('button', { name: '升级' })).not.toBeInTheDocument();
+  });
+
+  it.each(['ask_admin', 'none'] as const)('offers nothing but closing for %s', async (remedy) => {
+    const user = userEvent.setup();
+    draw();
+    reach({ limit: 'projects', max: 20, remedy });
+    await screen.findByTestId('tier-limit-dialog');
+    expect(screen.queryByRole('button', { name: '升级' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('the membership panel', () => {
+  it('opens from the address on any page and takes the parameter off', async () => {
+    draw('/project/p1?panel=membership&x=1');
+    expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('?x=1');
+  });
+
+  it('goes with the page it stands over, so the next one starts without it', () => {
+    const { unmount } = draw();
+    act(() => useMembershipPanel.setState({ open: true }));
+    reach({ limit: 'projects', max: 3, remedy: 'upgrade' });
+    unmount();
+    expect(useMembershipPanel.getState().open).toBe(false);
+    expect(useTierLimitPrompt.getState().prompt).toBeNull();
+  });
+
+  it('leaves the credits parameter to the account menu', () => {
+    draw('/studio?panel=credits');
+    expect(screen.getByTestId('address')).toHaveTextContent('?panel=credits');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

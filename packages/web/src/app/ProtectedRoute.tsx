@@ -4,11 +4,19 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
+import { lazyRoute } from '@web/app/lazy-route';
+import { routeImports } from '@web/app/route-imports';
 import { LoadingScreen } from '@web/components/LoadingScreen';
 import { ResourceLoadError } from '@web/components/ResourceLoadError';
 // The store's own module and not the `@web/stores` barrel — see the same
 // import in `AuthBootstrap` for what the barrel drags into the entry chunk.
 import { useCurrentUserStore } from '@web/stores/current-user';
+
+/**
+ * The plan-ceiling prompt and the membership panel, over whichever page is open (inner#1040). Fetched after the page
+ * and waited for by nothing: until it arrives the page works, and what was told meanwhile shows once it does.
+ */
+const TierLimitHost = lazyRoute(routeImports.tierLimitHost);
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -101,5 +109,10 @@ export default function ProtectedRoute({
     return <Navigate to={`${CHOOSE_SLUG_PATH}?next=${next}`} replace />;
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <React.Suspense fallback={null}><TierLimitHost /></React.Suspense>
+    </>
+  );
 }

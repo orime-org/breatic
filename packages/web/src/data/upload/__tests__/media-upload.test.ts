@@ -183,6 +183,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
       hash: HASH,
       nodeId: 'n1',
       spaceId: 's1',
+      press: expect.any(String),
     }, undefined);
     expect(deps.sendToIngest).toHaveBeenCalledWith(file, TICKET, CFG, undefined, undefined);
     expect(deps.onFailure).not.toHaveBeenCalled();
@@ -372,6 +373,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
       size: file.size,
       hash: HASH,
       purpose: 'studio_avatar',
+      press: expect.any(String),
     }, undefined);
   });
 
@@ -590,6 +592,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
       size: file.size,
       hash: HASH,
       derived: true,
+      press: expect.any(String),
     }, undefined);
   });
 });

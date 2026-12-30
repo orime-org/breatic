@@ -146,7 +146,7 @@ describe("1968 tier limits at the gates", () => {
     await expect(refused).rejects.toMatchObject({
       statusCode: 409,
       name: "TierLimitReachedError",
-      message: "这个工作室的会员等级最多可有 50 位成员。",
+      message: "这个工作室最多可以有 50 位成员。",
     });
     expect(await invitations(s.id)).toBe(before);
   });
@@ -168,7 +168,7 @@ describe("1968 tier limits at the gates", () => {
     const invitee = await user("base");
     await expect(studioInviteService.createInvite(s.slug, admin.id, invitee.email, "guest")).rejects.toMatchObject({
       statusCode: 409,
-      message: "This studio's plan allows up to 10 members.",
+      message: "This studio can have up to 10 members.",
     });
   });
 

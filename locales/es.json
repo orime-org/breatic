@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "Ese alias ya está en uso. Elige otro.",
-      "team_limit_reached": "{limit, plural, =0 {Tu plan no incluye estudios de equipo.} one {Tu plan permite 1 estudio de equipo.} many {Tu plan permite hasta # de estudios de equipo.} other {Tu plan permite hasta # estudios de equipo.}}",
+      "team_limit_reached": "{limit, plural, =0 {No puedes crear estudios de equipo.} one {Puedes tener 1 estudio de equipo.} many {Puedes tener hasta # de estudios de equipo.} other {Puedes tener hasta # estudios de equipo.}}",
       "email_not_registered": "No hay ninguna cuenta registrada con ese correo electrónico.",
       "already_member": "Ese usuario ya es miembro.",
       "already_invited": "Ese usuario ya tiene una invitación pendiente.",
       "cannot_modify_personal": "No se pueden gestionar miembros en un estudio personal.",
       "remove_last_admin": "Transfiere el rol de administrador antes de quitar a este miembro.",
       "cannot_change_admin_role": "El rol de administrador solo cambia si lo transfieres.",
-      "member_limit_reached": "{limit, plural, =0 {El plan de este estudio no permite añadir miembros.} one {El plan de este estudio permite 1 miembro.} many {El plan de este estudio permite hasta # de miembros.} other {El plan de este estudio permite hasta # miembros.}}",
+      "member_limit_reached": "{limit, plural, =0 {No se pueden añadir miembros a este estudio.} one {Este estudio puede tener 1 miembro.} many {Este estudio puede tener hasta # de miembros.} other {Este estudio puede tener hasta # miembros.}}",
       "member_limit_reached_for_invitee": "Este estudio está completo. Pide a su administrador que haga sitio.",
       "leave_last_admin": "Transfiere el rol de administrador antes de abandonar este estudio.",
       "transfer_credits_designated": "Todavía hay un paquete de créditos asignado a este estudio. Quita la asignación en el menú del avatar → Créditos → Asignar y después inicia la transferencia.",
@@ -80,7 +80,7 @@
       "email_not_registered": "No hay ninguna cuenta registrada con ese correo electrónico.",
       "already_member": "Ese usuario ya tiene acceso.",
       "already_invited": "Ese usuario ya tiene una invitación pendiente.",
-      "limit_reached": "{limit, plural, =0 {El plan de este estudio no permite crear proyectos.} one {El plan de este estudio permite 1 proyecto.} many {El plan de este estudio permite hasta # de proyectos.} other {El plan de este estudio permite hasta # proyectos.}}",
+      "limit_reached": "{limit, plural, =0 {Este estudio no puede tener proyectos.} one {Este estudio puede tener 1 proyecto.} many {Este estudio puede tener hasta # de proyectos.} other {Este estudio puede tener hasta # proyectos.}}",
       "already_archived": "Este proyecto ya está archivado.",
       "not_archived": "Este proyecto no está archivado.",
       "restore_limit_reached": "{limit, plural, one {El plan de este estudio permite 1 proyecto. Archiva otro proyecto para restaurar este.} many {El plan de este estudio permite hasta # de proyectos. Archiva otro proyecto para restaurar este.} other {El plan de este estudio permite hasta # proyectos. Archiva otro proyecto para restaurar este.}}",
@@ -5659,7 +5659,6 @@
         "avatarRemoved": "Avatar quitado",
         "avatarUploading": "Subiendo…",
         "avatarUploadError": {
-          "storage": "El almacenamiento está lleno. No se subió el avatar.",
           "upload": "No se pudo cambiar el avatar. Inténtalo de nuevo."
         },
         "avatarCropTitle": "Recorta tu avatar",
@@ -5712,7 +5711,8 @@
         "slugRequired": "Introduce un alias.",
         "emailRequired": "Introduce una dirección de correo electrónico.",
         "slugUnverified": "No se pudo comprobar en este momento. El servidor lo decidirá al enviarlo.",
-        "slugLabelOptional": "Alias (opcional)"
+        "slugLabelOptional": "Alias (opcional)",
+        "studioFull": "Límite de proyectos"
       },
       "toolbar": {
         "sortLabel": "Ordenar",
@@ -5746,7 +5746,6 @@
         "upload": "Subir",
         "uploading": "Subiendo…",
         "error": {
-          "storage": "El almacenamiento está lleno. No se subió la portada.",
           "upload": "No se pudo cambiar la portada. Inténtalo de nuevo."
         }
       },
@@ -6084,6 +6083,23 @@
       "confirmYearly": "Confirmar el cambio a anual",
       "quoteFailed": "No pudimos calcular lo que se cobra hoy. Inténtalo de nuevo.",
       "retry": "Reintentar"
+    },
+    "limit": {
+      "teamStudios": "Límite de estudios de equipo alcanzado",
+      "projects": "Límite de proyectos alcanzado",
+      "studioMembers": "Límite de miembros alcanzado",
+      "projectMembers": "Límite de colaboradores alcanzado",
+      "storage": "El almacenamiento está lleno",
+      "noTeamStudios": "Tu membresía no incluye estudios de equipo",
+      "noTeamStudiosBody": "Mejora tu membresía para crear uno.",
+      "remedyUpgrade": "Mejora tu membresía para ampliar el límite.",
+      "remedyAskAdmin": "Pide al administrador del estudio que mejore su membresía.",
+      "remedyContact": "Tu contrato establece los límites. Contáctanos para cambiarlos.",
+      "withRemedy": "{fact} {remedy}",
+      "storageUpload": "Los estudios que administras han usado los {size} de almacenamiento. No se pueden subir archivos.",
+      "storageGenerate": "Los estudios que administras han usado los {size} de almacenamiento. No se puede generar.",
+      "gotIt": "Entendido",
+      "everyStudio": "Todos los estudios en los que puedes crear proyectos han alcanzado su límite."
     }
   },
   "promoter": {

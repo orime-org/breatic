@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "Este identificador já está em uso. Escolha outro.",
-      "team_limit_reached": "{limit, plural, =0 {Seu plano não inclui estúdios de equipe.} one {Seu plano permite # estúdio de equipe.} many {Seu plano permite até # de estúdios de equipe.} other {Seu plano permite até # estúdios de equipe.}}",
+      "team_limit_reached": "{limit, plural, =0 {Você não pode criar estúdios de equipe.} one {Você pode ter # estúdio de equipe.} many {Você pode ter até # de estúdios de equipe.} other {Você pode ter até # estúdios de equipe.}}",
       "email_not_registered": "Nenhuma conta está cadastrada com este e-mail.",
       "already_member": "Este usuário já é membro.",
       "already_invited": "Este usuário já tem um convite pendente.",
       "cannot_modify_personal": "Não é possível gerenciar membros em um estúdio pessoal.",
       "remove_last_admin": "Transfira a função de administrador antes de remover este membro.",
       "cannot_change_admin_role": "A função de administrador só pode ser alterada por transferência.",
-      "member_limit_reached": "{limit, plural, =0 {O plano deste estúdio não permite adicionar membros.} one {O plano deste estúdio permite # membro.} many {O plano deste estúdio permite até # de membros.} other {O plano deste estúdio permite até # membros.}}",
+      "member_limit_reached": "{limit, plural, =0 {Não é possível adicionar membros a este estúdio.} one {Este estúdio pode ter # membro.} many {Este estúdio pode ter até # de membros.} other {Este estúdio pode ter até # membros.}}",
       "member_limit_reached_for_invitee": "Este estúdio está cheio. Fale com o administrador para liberar uma vaga.",
       "leave_last_admin": "Transfira a função de administrador antes de sair deste estúdio.",
       "transfer_credits_designated": "Ainda há um pacote de créditos atribuído a este estúdio. Remova a atribuição em menu do avatar → Créditos → Atribuir e depois inicie a transferência.",
@@ -80,7 +80,7 @@
       "email_not_registered": "Nenhuma conta está cadastrada com este e-mail.",
       "already_member": "Este usuário já tem acesso.",
       "already_invited": "Este usuário já tem um convite pendente.",
-      "limit_reached": "{limit, plural, =0 {O plano deste estúdio não permite criar projetos.} one {O plano deste estúdio permite # projeto.} many {O plano deste estúdio permite até # de projetos.} other {O plano deste estúdio permite até # projetos.}}",
+      "limit_reached": "{limit, plural, =0 {Este estúdio não pode ter projetos.} one {Este estúdio pode ter # projeto.} many {Este estúdio pode ter até # de projetos.} other {Este estúdio pode ter até # projetos.}}",
       "already_archived": "Este projeto já está arquivado.",
       "not_archived": "Este projeto não está arquivado.",
       "restore_limit_reached": "{limit, plural, one {O plano deste estúdio permite # projeto. Arquive outro projeto para restaurar este.} many {O plano deste estúdio permite até # de projetos. Arquive outro projeto para restaurar este.} other {O plano deste estúdio permite até # projetos. Arquive outro projeto para restaurar este.}}",
@@ -5659,7 +5659,6 @@
         "avatarRemoved": "Avatar removido",
         "avatarUploading": "Fazendo upload…",
         "avatarUploadError": {
-          "storage": "O armazenamento está cheio. Não foi feito o upload do avatar.",
           "upload": "O avatar não foi alterado. Tente novamente."
         },
         "avatarCropTitle": "Recortar seu avatar",
@@ -5712,7 +5711,8 @@
         "slugRequired": "Digite um identificador.",
         "emailRequired": "Digite um endereço de e-mail.",
         "slugUnverified": "Não foi possível verificar agora. O servidor decide quando você enviar.",
-        "slugLabelOptional": "Identificador (opcional)"
+        "slugLabelOptional": "Identificador (opcional)",
+        "studioFull": "Limite de projetos"
       },
       "toolbar": {
         "sortLabel": "Classificar",
@@ -5746,7 +5746,6 @@
         "upload": "Fazer upload",
         "uploading": "Fazendo upload…",
         "error": {
-          "storage": "O armazenamento está cheio. Não foi feito o upload da capa.",
           "upload": "A capa não foi alterada. Tente novamente."
         }
       },
@@ -6084,6 +6083,23 @@
       "confirmYearly": "Confirmar mudança para anual",
       "quoteFailed": "Não foi possível calcular quanto é cobrado hoje. Tente novamente.",
       "retry": "Tentar novamente"
+    },
+    "limit": {
+      "teamStudios": "Limite de estúdios de equipe atingido",
+      "projects": "Limite de projetos atingido",
+      "studioMembers": "Limite de membros atingido",
+      "projectMembers": "Limite de colaboradores atingido",
+      "storage": "O armazenamento está cheio",
+      "noTeamStudios": "Sua assinatura não inclui estúdios de equipe",
+      "noTeamStudiosBody": "Faça upgrade da sua assinatura para criar um.",
+      "remedyUpgrade": "Faça upgrade da sua assinatura para aumentar o limite.",
+      "remedyAskAdmin": "Peça ao administrador do estúdio para fazer upgrade da assinatura.",
+      "remedyContact": "Os limites são definidos pelo seu contrato. Entre em contato conosco para alterá-los.",
+      "withRemedy": "{fact} {remedy}",
+      "storageUpload": "Os estúdios que você administra usaram todos os {size} de armazenamento. Não é possível fazer upload.",
+      "storageGenerate": "Os estúdios que você administra usaram todos os {size} de armazenamento. Não é possível gerar.",
+      "gotIt": "Entendi",
+      "everyStudio": "Todos os estúdios em que você pode criar projetos atingiram o limite."
     }
   },
   "promoter": {

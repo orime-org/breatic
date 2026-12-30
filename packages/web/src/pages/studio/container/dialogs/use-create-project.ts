@@ -8,6 +8,7 @@ import { toast } from '@web/lib/toast';
 
 import { projectsApi, type CreatedProject } from '@web/data/api/projects';
 import { reportConversion } from '@web/data/analytics';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { NewProjectValues } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { defaultCreateStudioId } from '@web/pages/studio/container/dialogs/studio-create';
@@ -90,6 +91,7 @@ export function useCreateProject(
           return undefined;
         },
         onFailure: (err) => {
+          if (isTierLimitRefusal(err)) return;
           const message = err instanceof Error ? err.message : '';
           toast.error(t('studio.container.projects.createError'), {
             description: message || undefined,
