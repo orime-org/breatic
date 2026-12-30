@@ -7,10 +7,11 @@
  * the pick in, or read back what they put in; the Space is asked before the
  * first write, so the empty line and the typed words stay and the user is told
  * once. The line an arrow opens past a table at the body's end is held to the
- * same.
+ * same, and so is a formula deleted with lines indented under it, which come
+ * up into its place.
  */
 
-import { TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
@@ -147,6 +148,27 @@ describe('an arrow past a table at the end of the body', () => {
     expect(view.someProp('handleKeyDown', (handle) => handle(view, event))).toBe(true);
     if (code === 'W') expect((editor.document as unknown as PressedBlock[]).map((block) => block.type)).toEqual(['paragraph', 'docTable', 'paragraph']);
     else {
+      expect(view.state.doc.eq(before.doc)).toBe(true);
+      expect(view.state.selection.eq(before.selection)).toBe(true);
+    }
+    expect(told()).toEqual(refusal(code));
+  });
+});
+
+describe('a formula with a line under it, deleted', () => {
+  it.each((['F', 'O', 'Z', 'W'] as const).flatMap((code) => (['Backspace', 'Delete'] as const).map((key) => [code, key] as const)))('[%s] by %s goes only with room for its lines to come up, and stays selected otherwise', (code, key) => {
+    const { editor } = open(code, ['alpha', { type: 'mathBlock', props: { source: 'x' }, children: [para('under')] }, 'end']);
+    const view = editor.prosemirrorView;
+    let at = -1;
+    view.state.doc.descendants((node, pos) => { if (node.type.name === 'mathBlock') at = pos; });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+    const before = view.state;
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    expect(view.someProp('handleKeyDown', (handle) => handle(view, event))).toBe(true);
+    if (code === 'W') {
+      expect((editor.document as unknown as PressedBlock[]).map((block) => block.type)).toEqual(['paragraph', 'paragraph', 'paragraph']);
+      expect(view.state.selection.$from.parent.textContent).toBe(key === 'Backspace' ? 'alpha' : 'under');
+    } else {
       expect(view.state.doc.eq(before.doc)).toBe(true);
       expect(view.state.selection.eq(before.selection)).toBe(true);
     }
