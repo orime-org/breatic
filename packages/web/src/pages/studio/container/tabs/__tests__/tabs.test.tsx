@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+const withTierLimits = vi.hoisted(() => vi.fn<(question: unknown, next: (full: unknown[]) => void) => void>());
+vi.mock('@web/data/tier-limit/tier-room', async (importOriginal) => ({ ...(await importOriginal<object>()), withTierLimits }));
+
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { ProjectsTab } from '@web/pages/studio/container/tabs/ProjectsTab';
 import { ArchivedTab } from '@web/pages/studio/container/tabs/ArchivedTab';
 import type { StudioProjectList } from '@web/pages/studio/container/use-studio-projects-paging';
@@ -130,6 +134,20 @@ describe('ProjectsTab', () => {
     // A non-member viewing the public shell never sees the create entry.
     withRouter(<ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole={null} />);
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
+  });
+});
+
+describe('ProjectsTab: New project in a Studio with no room (inner#1040 L1)', () => {
+  it('tells the limit though another Studio has room, and opens no form', async () => {
+    const reached = { limit: 'projects', max: 3, remedy: 'ask_admin' };
+    withQuery(
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='maintainer'
+        creatableStudios={[{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }] as never} defaultStudioId='s1' />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'New project' }));
+    act(() => withTierLimits.mock.calls[0]![1]([{ ...reached, studioId: 's1' }]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useTierLimitPrompt.getState()).toEqual({ prompt: { reached, doing: 'upload', everyStudio: false } });
   });
 });
 

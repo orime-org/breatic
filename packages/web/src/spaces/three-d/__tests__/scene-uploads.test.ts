@@ -177,6 +177,17 @@ describe('retrying', () => {
     expect(h.deps.notify).toHaveBeenCalled();
   });
 
+  it('leaves a retry a full storage refuses to the plan prompt, the file kept (inner#1040)', async () => {
+    const h = harness();
+    const run = await opened(h, 't1');
+    run.sinks.onFailure({ reason: 'transfer', taskId: 't1' });
+    const retried = h.store.retry('t1');
+    h.runs.at(-1)!.sinks.onFailure({ reason: 'storage' });
+    await expect(retried).resolves.toEqual({ kind: 'refused', reason: 'storage' });
+    expect(h.store.get('t1')).toMatchObject({ phase: 'retained' });
+    expect(h.deps.notify).not.toHaveBeenCalled();
+  });
+
   it('does nothing for a row this page holds no file for', async () => {
     const h = harness();
     await expect(h.store.retry('nobody')).resolves.toEqual({ kind: 'missing' });

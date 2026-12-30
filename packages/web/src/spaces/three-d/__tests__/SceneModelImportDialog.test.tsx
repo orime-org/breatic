@@ -14,10 +14,9 @@ import type { ModelImportInputs, PreparedModel } from '@web/spaces/three-d/model
 import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 
-/** Every ceiling has room here, so a picker opens within the press; the ceilings have their own tests. */
-vi.mock('@web/data/tier-limit/tier-room', () => ({
-  withTierRoom: (_question: unknown, open: () => void): void => open(),
-}));
+/** Every ceiling has room here, so a picker opens within the press. */
+const withTierRoom = vi.hoisted(() => vi.fn((_question: unknown, open: () => void): void => open()));
+vi.mock('@web/data/tier-limit/tier-room', () => ({ withTierRoom }));
 vi.mock('@web/lib/toast', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@web/lib/toast')>();
   return { ...actual, toast: { ...actual.toast, success: vi.fn() } };
@@ -82,6 +81,20 @@ function idleImport(): { controller: ModelImportController; prepare: ReturnType<
   disposers.push(() => { controller.dispose(); });
   return { controller, prepare };
 }
+
+describe('model import dialog with a full storage (inner#1040 L2)', () => {
+  it.each(['Choose files', 'Choose folder'])('opens %s only once there is room', async (name) => {
+    withTierRoom.mockImplementationOnce(() => undefined);
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    render(<SceneModelImportDialog projectId='p1' open onOpenChange={vi.fn()} controller={idleImport().controller} canEdit maxInputBytes={IMPORT_LIMITS.maxInputBytes} />);
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(withTierRoom).toHaveBeenCalledExactlyOnceWith({ limit: 'storage', projectId: 'p1' }, expect.any(Function));
+    expect(click).not.toHaveBeenCalled();
+    act(() => withTierRoom.mock.calls[0]![1]());
+    expect(click).toHaveBeenCalledOnce();
+    click.mockRestore();
+  });
+});
 
 describe('model import dialog folder drops (inner#1690)', () => {
   it('inspects a dropped folder with its files under the folder path', async () => {
