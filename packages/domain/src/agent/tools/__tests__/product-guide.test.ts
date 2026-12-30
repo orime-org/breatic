@@ -1567,17 +1567,6 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
     expect(fact).not.toContain("until there is room");
   });
 
-  it.each([
-    ["The chat panel", "uploaded the avatar stays as it was", "a full storage is told in a dialog"],
-    ["Generating", "\"Storage is full\"", "as a dialog"],
-    ["Document proposal cards", "A press that does not land says why in a toast that goes after a moment", "a full storage in a dialog"],
-    ["3D spaces", "keeps the dialog open with everything in it and says why in a short message", "a full storage is told in a dialog instead"],
-  ])("points from %s to the dialog a full storage is told in", (heading, refusal, exception) => {
-    const text = section(heading);
-    expect(text).toContain(refusal);
-    expect(text.slice(text.indexOf(refusal))).toMatch(new RegExp(`^[^]{0,400}${exception} \\(see the When something is wrong section\\)`));
-  });
-
   it("tells an invitation refused for the last seat from one refused for the person", () => {
     expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open, pressing the button opens a dialog saying so, and those people stay ticked with nothing under their row");
   });

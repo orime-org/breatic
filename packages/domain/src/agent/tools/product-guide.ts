@@ -761,8 +761,7 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.container.settings.avatarCropConfirm"))} or ${quoted(t("studio.container.dialog.cancel"))}, ` +
       "and a spinner covers the avatar until the picture is in place. A default avatar shows the name's first " +
       "character, or a robot icon while the Agent has no name, on a colour of its own. When a picture cannot be " +
-      "uploaded the avatar stays as it was; a full storage is told in a dialog (see the When something is wrong section), " +
-      `and anything else in a short message that says ${quoted(t("chat.agent.avatar.uploadFailed"))}`,
+      `uploaded the avatar stays as it was and a short message says ${quoted(t("chat.agent.avatar.uploadFailed"))}`,
     `${quoted(t("chat.instructions.title"))} holds the Project's instructions: one plain text per Project that the Agent receives with every message in ` +
       "every conversation of that Project, from every member: standing requirements such as the language to " +
       "reply in, a style to keep or how prompts are written. The Owner and every Editor can change them. The " +
@@ -2379,8 +2378,7 @@ export function renderProductGuide(): string {
       "to its buttons once the user undoes it. With the document closed, a card pressed in this visit keeps " +
       "showing how its press ended; after a reload it shows its buttons, and pressing one opens the document and " +
       "finds the change already there, writing nothing again.",
-    "A press that does not land says why in a toast that goes after a moment, or a full storage in a dialog " +
-      "(see the When something is wrong section), and the card shows its buttons " +
+    "A press that does not land says why in a toast that goes after a moment, and the card shows its buttons " +
       "to press again; nothing changes in the document. When the passage changed or was deleted after the proposal " +
       `the toast says ${quoted(t("chat.documentProposal.changed"))} or ${quoted(t("chat.documentProposal.blockGone"))} ` +
       `When the user can only view the document right now it says ${quoted(t("chat.documentProposal.readOnly"))} ` +
@@ -2602,8 +2600,7 @@ export function renderProductGuide(): string {
       `the prompt is empty (${modeName("t23d")}), no view is filled or a view's upload failed (${modeName("i23d")}). ` +
       `On the answer it closes and the ${quoted(t("spaces.threeD.tasks"))} panel opens on the new row, clearing the panel's filters if they would hide it; a generation that could not start gets its row too, with the reason and ${quoted(t("spaces.threeD.taskList.retry"))}. ` +
       "Closing the dialog while the generation is being submitted lets the submission carry on, and its answer still opens the panel on the new row. " +
-      "A refusal, such as too few credits or a view that is not a picture of this Project, keeps the dialog open with everything in it and says why in a short message; " +
-      "a full storage is told in a dialog instead (see the When something is wrong section). " +
+      "A refusal, such as too few credits or a view that is not a picture of this Project, keeps the dialog open with everything in it and says why in a short message. " +
       `A generation waiting its turn, past the number of tasks one person runs at once, says ${quoted(t("canvas.task.status.waiting"))} on its row, counts no minutes, ` +
       `offers ${quoted(t("common.cancel"))} and says why it waits. Your own task's row says ${quoted(t("canvas.task.waitReasonLimit", { limit: 2 }))} ` +
       `Someone else's says ${quoted(t("canvas.task.waitReasonOtherLimit", { limit: 2 }))} One that has started running cannot be cancelled.`,
@@ -3417,6 +3414,8 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
   description:
     `How the user operates our product, in sections; name the ones you need. ${PREAMBLE} ` +
     `Sections: ${renderIndex()} ` +
+    "Whatever a section says of something that fails or is refused, what a full storage stops is told in " +
+    'a dialog, which "When something is wrong" describes. ' +
     "Read the sections before telling the user how to do something here. " +
     "Describe only what it says. Name a control with words on it by the quoted name it gives, " +
     "which is what the user's screen shows; describe an icon-only control the way it describes it.",
