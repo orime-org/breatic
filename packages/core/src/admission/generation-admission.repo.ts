@@ -80,6 +80,16 @@ export async function assertOpen(tx: DbTx): Promise<void> {
 }
 
 /**
+ * Let new work through only while nothing is paused, for work that writes no row and so opens no transaction of its
+ * own (the text tool); call it after the work's account consumer is registered.
+ * @throws {GenerationPausedError} When a pause is open.
+ * @throws {Error} When the lock or the read fails.
+ */
+export async function assertOpenNow(): Promise<void> {
+  await db.transaction(async (tx) => assertOpen(tx));
+}
+
+/**
  * Pause new generation, or leave an open pause as it is.
  * @param operator - Who pauses, as the deployment names itself.
  * @returns The open pause and whether it was already open.
