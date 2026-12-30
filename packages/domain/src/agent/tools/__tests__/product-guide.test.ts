@@ -105,6 +105,7 @@ function messageCalls(): MessageCall[] {
     sampleNode: "Hero",
     sampleFinal: "Kling 4.5 Preview",
     sampleAgent: "Scout",
+    sampleProgram: "Claude Code",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),

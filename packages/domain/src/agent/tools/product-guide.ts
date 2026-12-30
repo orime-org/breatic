@@ -470,6 +470,7 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  const sampleProgram = "Claude Code";
   // The transition type that is no transition, as its menu names it (inner#2384).
   const cut = quoted(t("canvas.miniTool.videoUI.transitionCut"));
   // The lip-sync tool's duration modes as its pill names them, in its order (inner#2384).
@@ -953,20 +954,21 @@ export function renderProductGuide(): string {
     "One program runs every local Agent on a computer. It is chosen under " +
       `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
       `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
-      "Agent, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
+      "Agent, beside the name of the program in use, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
       `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.update"))} when its version is too old ` +
       `to use, ${quoted(t("localAgents.signIn"))} when nobody is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
       `${quoted(t("localAgents.retry"))} after a failure or once a command it shows has been run in a terminal. The one in ` +
-      `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))}, with a ` +
-      `search box; ${quoted(t("localAgents.untried"))} marks those we have not tried ourselves. Changing the program keeps ` +
+      `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))} ` +
+      `(${quoted(t("localAgents.untried"))}), with a search box. Changing the program keeps ` +
       "every Agent's messages.",
-    "The line at the top of a local Agent's chat names the computer it runs on and its program, and says " +
+    "The line at the top of a local Agent's chat names the computer it runs on, " +
+      `${quoted(t("chat.local.thisComputer"))} when it is the one in use, and says ` +
       `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +
-      "project's folder: click it for " +
+      "project's folder: click it to see where it is, and for " +
       `${quoted(t("chat.local.openFolder"))} and ${quoted(t("chat.local.changeFolder"))}. The Agent reads and writes ` +
       "freely inside that folder. Files outside it are out of its reach until the user gives them: the plus sign of the " +
       "message box copies them into the folder. Some programs ask instead, for a file outside the folder or a command: a card above the message box says " +
-      `${quoted(t("chat.local.ask.heading"))}, with ${quoted(t("chat.local.ask.once"))}, ` +
+      `${quoted(t("chat.local.ask.heading", { name: sampleProgram }))} (or another program), with ${quoted(t("chat.local.ask.once"))}, ` +
       `${quoted(t("chat.local.ask.always"))} where the program supports it, and ${quoted(t("chat.local.ask.deny"))}. The ` +
       "message box shows the program's name where an online Agent has its model picker, on the Agent's own computer; click " +
       `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,

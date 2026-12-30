@@ -1461,7 +1461,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "studio.container.cover.uploading": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "studio.container.cropRegion": { excluded: REASONS.SCREEN_READER, look: /drag the square to choose the part to keep/ },
   "chat.agent.home.localAway": { described: /says "[^"]+" while the desktop app is not running there/ },
-  "chat.agent.home.program": { described: /names the computer it runs on and its program/ },
+  "chat.agent.home.program": { described: /beside the name of the program in use/ },
   "chat.agent.home.noProgram": { described: /One program runs every local Agent on a computer/ },
   "chat.agent.home.folderToMake": { described: /a new folder made along with the Agent/ },
   "chat.agent.home.folderUse": { described: /The Agent reads and writes freely inside that folder/ },
