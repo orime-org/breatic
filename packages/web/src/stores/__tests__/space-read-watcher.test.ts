@@ -433,7 +433,7 @@ function generationPaused(retryAfterSeconds = 30): ApiException {
 }
 
 describe('an answer refused while a deploy is under way (inner#2522, design 3.4)', () => {
-  it('keeps a read refused because new generation is paused, tells nobody, and sends it again once Retry-After has passed', async () => {
+  it('forgets a read refused because new generation is paused, tells nobody and sends nothing on a timer, whatever Retry-After names', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(generationPaused(30));
     await openPage();
     vi.useFakeTimers();
@@ -444,18 +444,46 @@ describe('an answer refused while a deploy is under way (inner#2522, design 3.4)
       expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
       expect(told).toEqual([]);
 
-      await vi.advanceTimersByTimeAsync(29_000);
-      expect(answers()).toHaveLength(1);
-
-      await vi.advanceTimersByTimeAsync(1_000);
+      // The Project page never asks the server again on a timer (root AGENTS.md): well past Retry-After, nothing more.
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
       for (let i = 0; i < 20; i += 1) await vi.advanceTimersByTimeAsync(0);
-      expect(answers()).toHaveLength(2);
-      expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+      expect(answers()).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
       expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
       expect(told).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('answers a read refused because new generation is paused again once resume announces it anew', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(generationPaused(30));
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    await settle(10);
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+    expect(told).toEqual([]);
+  });
+
+  it('answers a read refused because new generation is paused again once the watcher opens again', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(generationPaused(30));
+    running.awaiting_read_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    await settle(10);
+
+    close?.();
+    await openPage();
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+    expect(told).toEqual([]);
   });
 
   for (const [what, err] of [
