@@ -90,6 +90,14 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
    */
   let writing = false;
 
+  /**
+   * Whether a composition in the spot ended and no key came since. Safari sends
+   * the key it ended with after the end; ProseMirror passes over that one for
+   * the compositions it heard start (`prosemirror-view` `input.ts`,
+   * `inOrNearComposition`).
+   */
+  let ended = false;
+
   return new Plugin<boolean>({
     key: spotKey,
     filterTransaction: (tr): boolean => !writing || tr.docChanged || !tr.selectionSet,
@@ -184,7 +192,10 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
        * @param event - The key press.
        */
       const onKeyDown = (event: KeyboardEvent): void => {
-        if (!shown() || inOwnField(event)) return;
+        if (inOwnField(event)) return;
+        const ending = ended && event.keyCode === 229;
+        ended = false;
+        if (!shown() && !ending) return;
         if (event.isComposing || event.keyCode === 229) event.stopImmediatePropagation();
         else if (!MODIFIERS.includes(event.key)) show(false);
       };
@@ -194,7 +205,9 @@ export function refusedCompositionPlugin(options: RefusedCompositionOptions): Pl
        * @param event - The composition's end or a mouse press.
        */
       const onEnd = (event: Event): void => {
-        if (shown() && !inOwnField(event)) show(false);
+        if (!shown() || inOwnField(event)) return;
+        ended = event.type === 'compositionend';
+        show(false);
       };
 
       const listening = new AbortController();

@@ -125,6 +125,16 @@ function expectUnchanged({ view, doc }: Subject, before: Before): void {
 }
 
 /**
+ * Presses the key an input method ended with, as Safari sends it: after the
+ * composition's end, and still the input method's.
+ * @param view - The view.
+ * @param key - Which key.
+ */
+function endingKey(view: EditorView, key: string): void {
+  view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode: 229, bubbles: true, cancelable: true }));
+}
+
+/**
  * A co-editor writes at the head of a line.
  * @param editor - The editor's case.
  * @param doc - The document.
@@ -210,6 +220,25 @@ describe('while the Space takes no more (G-32)', () => {
     expect(view.state.doc.textBetween(view.state.selection.from, view.state.selection.to)).toBe('ello worl');
     expect(before.cap.shape()).toBe('∅');
     expectWarnings(COPY.T_ADD);
+  });
+
+  it.each(EDITORS.flatMap((editor) => (['Backspace', 'Enter'] as const).map((key) => ({ editor, key }))))('$editor.label, the $key Safari ends it with does nothing, and the next one acts', async ({ editor, key }) => {
+    const subject = editor.open(['hello world', 'second']);
+    const { view } = subject;
+    enterState(editor.name, 'F');
+    select(view, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'hello', 5));
+    const before = await begin(subject);
+    const composition = compose(view);
+    await composition.step('n');
+    if (key === 'Backspace') await composition.cancel();
+    else await composition.commit('你');
+    endingKey(view, key);
+    await flush();
+    expectUnchanged(subject, before);
+    expectWarnings(COPY.T_ADD);
+    press(view, 'Backspace');
+    await flush();
+    expect(view.state.doc.textContent).toBe(' worldsecond');
   });
 
   it.each(EDITORS)('$label, what was selected goes with the next Backspace', async (editor) => {
@@ -361,6 +390,15 @@ describe('on a selected node of the document body (A5)', () => {
     await flush();
     expect(nodesOf(body.view.state.doc, type)).toEqual([]);
     expect(paragraphsOf(body)).toEqual(['hello', 'end']);
+  });
+
+  it.each(NODES.flatMap(([what, blocks, type]) => (['Backspace', 'Enter'] as const).map((key) => ({ what, blocks, type, key }))))('$what: the $key Safari ends it with does nothing', async ({ blocks, type, key }) => {
+    const body = openOn([...blocks], type);
+    const before = await begin(body);
+    await compose(body.view).commit(key === 'Enter' ? '你' : '');
+    endingKey(body.view, key);
+    await flush();
+    expectUnchanged(body, before);
   });
 
   it('the first Enter after it opens a line below', async () => {
