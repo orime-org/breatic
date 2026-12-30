@@ -138,8 +138,8 @@ describe.each(RELAXED)("%s", (name) => {
   it("runs on WaveSpeed and OpenRouter with the switch off alone", async () => {
     const rules = provider.pricingRules(name);
     const bindings = provider.config.models[name]!;
-    // MAGI-2.5 runs on the gateway alone, whatever the switch (inner#2511).
-    expect(bindings.length > 0, name).toBe(!name.startsWith("magi-2.5-"));
+    // A gateway_only model (MAGI-2.5, inner#2511) is bound to no upstream of ours, whatever the switch.
+    expect(bindings.length === 0, name).toBe(Object.hasOwn(provider.config.gatewayOnly, name));
     for (const { upstream } of bindings) {
       expect(await rejectedInput(rules, upstream, run(true)), upstream).toEqual({ param: "relaxed_moderation", value: true });
       expect(await rejectedInput(rules, upstream, run(false)), upstream).not.toMatchObject({ param: "relaxed_moderation" });

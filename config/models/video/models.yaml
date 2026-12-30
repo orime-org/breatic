@@ -1230,20 +1230,20 @@ models:
     takes_prompt: true
     max_input_chars: 15000
     tier: "optional"
-    description: "30s from up to 50 images, video, audio"
+    description: "30s from images (up to 50), video, audio"
     guide: "MAGI-2.5 with references: up to 50 images, 10 video clips and 10 audio clips in one 1080p generation of 4-30 seconds with sound."
     usage:
       strengths: "Generates 4-30 seconds of 1080p video with synchronized sound in a single pass from any mix of up to 50 reference images, 10 video clips and 10 audio clips; one kind alone is enough. Sand AI names multimodal referencing, precise editing and autonomous camera planning."
       limits: "Output is 1080p only. Each reference video or audio clip runs 2-30 seconds, and the clips of a kind 30 seconds together. An image is used as a subject or style reference, never as the first frame. Reference videos add to the cost by their length."
       inputs:
-        audios: "Reference audio clips (2-30 seconds each, 30 seconds combined) that provide speech or sound for the new clip; say what each contributes."
-        images: "Reference images for subjects, setting or style. Say which features of each to use, and tell apart subjects sharing one image by position or appearance."
-        style_images: "Images whose visual style the result should take on."
-        videos: "Reference video clips (2-30 seconds each, 30 seconds combined), for example to communicate movement; say what each contributes."
+        audios: "Reference audio clips (mp3 or wav, 2-30 seconds each, 30 seconds combined) that provide speech or sound for the new clip; say what each contributes."
+        images: "Reference images (JPG, PNG or WEBP) for subjects, setting or style. Say which features of each to use, and tell apart subjects sharing one image by position or appearance."
+        style_images: "Images (JPG, PNG or WEBP) whose visual style the result should take on."
+        videos: "Reference video clips (mp4 or mov, 2-30 seconds each, 30 seconds combined), for example to communicate movement; say what each contributes."
       prompt: "Describe subjects, setting, action, camera, dialogue (in quotes), sound effects and ambience, and say what each reference contributes. Match any timeline to the selected duration. Up to 15,000 characters."
       sources:
         - "https://sand.ai/"
-        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation"
     generation_time: 600
     icon: "sandai"
     source_groups:
@@ -2292,13 +2292,13 @@ models:
     description: "Up to 30s with sound and dialogue"
     guide: "MAGI-2.5 from text alone: 4-30 seconds of 1080p with synchronized sound in a single pass."
     usage:
-      strengths: "Generates 4-30 seconds of 1080p video with synchronized sound in a single pass, in six aspect ratios. Sand AI names precise editing and autonomous camera planning."
+      strengths: "Generates 4-30 seconds of 1080p video with synchronized sound in a single pass, in six aspect ratios. Sand AI names autonomous camera planning."
       limits: "Output is 1080p only, 4 to 30 whole seconds."
       inputs: {}
       prompt: "Describe subjects, actions, camera motion, dialogue (in quotes), sound effects and ambience. Match any timeline to the selected duration. Up to 15,000 characters."
       sources:
         - "https://sand.ai/"
-        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation"
     generation_time: 600
     icon: "sandai"
     params:
@@ -3243,12 +3243,12 @@ models:
       strengths: "Animates a starting image into 4-30 seconds of 1080p video with synchronized sound in a single pass; an optional last frame sets the ending."
       limits: "Output is 1080p only. Auto takes the supported ratio closest to the starting image; with a ratio far from the image's shape the video may not follow the image."
       inputs:
-        image: "The starting image the clip animates from; keep its shape close to the chosen aspect ratio."
-        end_image: "Optional image the clip ends on; use subjects and framing compatible with the starting image."
+        image: "The starting image (JPG, PNG or WEBP) the clip animates from; keep its shape close to the chosen aspect ratio."
+        end_image: "Optional image (JPG, PNG or WEBP) the clip ends on; use subjects and framing compatible with the starting image."
       prompt: "Describe the movement, camera, dialogue (in quotes) and sound you want instead of repeating every detail in the image. Up to 15,000 characters."
       sources:
         - "https://sand.ai/"
-        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation"
     generation_time: 600
     icon: "sandai"
     params:
