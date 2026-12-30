@@ -1223,6 +1223,107 @@ models:
         values: [true, false]
         fill: "panel"
 
+  - name: "magi-2.5-reference-to-video"
+    display_name: "MAGI-2.5"
+    variant: "Reference"
+    mode: ["ref"]
+    takes_prompt: true
+    max_input_chars: 15000
+    tier: "optional"
+    description: "30s from up to 50 images, video, audio"
+    guide: "MAGI-2.5 with references: up to 50 images, 10 video clips and 10 audio clips in one 1080p generation of 4-30 seconds with sound."
+    usage:
+      strengths: "Generates 4-30 seconds of 1080p video with synchronized sound in a single pass from any mix of up to 50 reference images, 10 video clips and 10 audio clips; one kind alone is enough. Sand AI names multimodal referencing, precise editing and autonomous camera planning."
+      limits: "Output is 1080p only. Each reference video or audio clip runs 2-30 seconds, and the clips of a kind 30 seconds together. An image is used as a subject or style reference, never as the first frame. Reference videos add to the cost by their length."
+      inputs:
+        audios: "Reference audio clips (2-30 seconds each, 30 seconds combined) that provide speech or sound for the new clip; say what each contributes."
+        images: "Reference images for subjects, setting or style. Say which features of each to use, and tell apart subjects sharing one image by position or appearance."
+        style_images: "Images whose visual style the result should take on."
+        videos: "Reference video clips (2-30 seconds each, 30 seconds combined), for example to communicate movement; say what each contributes."
+      prompt: "Describe subjects, setting, action, camera, dialogue (in quotes), sound effects and ambience, and say what each reference contributes. Match any timeline to the selected duration. Up to 15,000 characters."
+      sources:
+        - "https://sand.ai/"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+    generation_time: 600
+    icon: "sandai"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "audios", "style_images"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 10
+        accepts: "audio"
+        optional: true
+        fill: "pool"
+        mention: "Audio {n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        # The upstream takes 50 images; 3 of them are kept for the style slot.
+        max_items: 47
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "Image {n}"
+      style_images:
+        description: "Style reference images"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "image"
+        fill: "canvas"
+        optional: true
+        joins: "images"
+        prompt_note: "Style references: {list}. Apply their style to the result."
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 10
+        accepts: "video"
+        optional: true
+        fill: "pool"
+        mention: "Video {n}"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
+
   - name: "magi-2-reference-to-video"
     display_name: "MAGI-2"
     variant: "Reference"
@@ -2181,6 +2282,62 @@ models:
         values: [true, false]
         fill: "panel"
 
+  - name: "magi-2.5-text-to-video"
+    display_name: "MAGI-2.5"
+    variant: "Text-to-Video"
+    mode: ["t2v"]
+    takes_prompt: true
+    max_input_chars: 15000
+    tier: "optional"
+    description: "Up to 30s with sound and dialogue"
+    guide: "MAGI-2.5 from text alone: 4-30 seconds of 1080p with synchronized sound in a single pass."
+    usage:
+      strengths: "Generates 4-30 seconds of 1080p video with synchronized sound in a single pass, in six aspect ratios. Sand AI names precise editing and autonomous camera planning."
+      limits: "Output is 1080p only, 4 to 30 whole seconds."
+      inputs: {}
+      prompt: "Describe subjects, actions, camera motion, dialogue (in quotes), sound effects and ambience. Match any timeline to the selected duration. Up to 15,000 characters."
+      sources:
+        - "https://sand.ai/"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+    generation_time: 600
+    icon: "sandai"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
+
   - name: "magi-2-text-to-video"
     display_name: "MAGI-2"
     variant: "Text-to-Video"
@@ -3072,6 +3229,76 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+
+  - name: "magi-2.5-image-to-video"
+    display_name: "MAGI-2.5"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
+    takes_prompt: true
+    max_input_chars: 15000
+    tier: "optional"
+    description: "30s from a frame with sound, end frame"
+    guide: "MAGI-2.5 from a starting image, optionally ending on a last frame: 4-30 seconds of 1080p with synchronized sound."
+    usage:
+      strengths: "Animates a starting image into 4-30 seconds of 1080p video with synchronized sound in a single pass; an optional last frame sets the ending."
+      limits: "Output is 1080p only. Auto takes the supported ratio closest to the starting image; with a ratio far from the image's shape the video may not follow the image."
+      inputs:
+        image: "The starting image the clip animates from; keep its shape close to the chosen aspect ratio."
+        end_image: "Optional image the clip ends on; use subjects and framing compatible with the starting image."
+      prompt: "Describe the movement, camera, dialogue (in quotes) and sound you want instead of repeating every detail in the image. Up to 15,000 characters."
+      sources:
+        - "https://sand.ai/"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5"
+    generation_time: 600
+    icon: "sandai"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "magi-2-image-to-video"
     display_name: "MAGI-2"

@@ -1124,6 +1124,18 @@ models:
           base_price: 94000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
+  # MAGI-2.5 runs on our gateway alone, which serves it through ToAPIs (docs.toapis.com videos/magi-2.5).
+  magi-2.5-text-to-video:
+    gateway_only: true
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: $length(prompt) > 15000
+        limit: { field: prompt, measure: characters, max: 15000 }
+        reason: "MAGI-2.5 prompt: 1-15000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+    upstreams: []
   magi-2-text-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1667,6 +1679,17 @@ models:
           base_price: 94000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
+  magi-2.5-image-to-video:
+    gateway_only: true
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: $length(prompt) > 15000
+        limit: { field: prompt, measure: characters, max: 15000 }
+        reason: "MAGI-2.5 prompt: 1-15000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+    upstreams: []
   magi-2-image-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1821,6 +1844,31 @@ models:
           base_price: 94000
           formula: '{"total_price": ($count(videos) > 0 ? 126000 : base_price) * duration}'
           discount_rate: 100
+  magi-2.5-reference-to-video:
+    gateway_only: true
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: $length(prompt) > 15000
+        limit: { field: prompt, measure: characters, max: 15000 }
+        reason: "MAGI-2.5 prompt: 1-15000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: get_duration(videos, min=2, max=1000000, total=1000000) > get_duration(videos)
+        reason: "MAGI-2.5 reference videos: up to 10, 2-30 seconds each and 30 seconds together"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
+        reason: "MAGI-2.5 reference videos: up to 10, 2-30 seconds each and 30 seconds together"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
+        reason: "MAGI-2.5 reference audios: up to 10, 2-30 seconds each and 30 seconds together"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+      - when: get_duration(audios) > 30
+        limit: { field: audios, measure: seconds, max: 30 }
+        reason: "MAGI-2.5 reference audios: up to 10, 2-30 seconds each and 30 seconds together"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5
+    upstreams: []
   magi-2-reference-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)

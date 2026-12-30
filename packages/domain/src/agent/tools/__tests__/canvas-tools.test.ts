@@ -306,6 +306,8 @@ describe("list_generation_models with params a model does not take (breatic#1361
     for (const model of answer.models) {
       expect(model.price, model.name).toEqual(await estimateModelCredits(model.name, { params: {} }));
       const head = entryHead(rendered, model.name);
+      // A model only our gateway serves has no price here, where no gateway key is set.
+      if (head.includes("Not set up on this deployment")) continue;
       expect(head, model.name).toContain('"duration"');
       expect(head, model.name).not.toContain("at the params given");
     }
