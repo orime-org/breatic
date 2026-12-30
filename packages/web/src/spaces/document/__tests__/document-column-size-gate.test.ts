@@ -29,7 +29,9 @@ import {
   getDocumentEditor,
   type DocumentEditorHandle,
 } from '@web/spaces/document/document-editor-cache';
+import { pasteTableLines } from '@web/spaces/document/document-table-line-clipboard';
 import { snapshotOf } from '@web/spaces/document/document-version-restore';
+import { canvasClipboardOf } from '@web/spaces/document/__tests__/canvas-clipboard-fixture';
 import { columnsBlock, para, shapeOf } from '@web/spaces/document/__tests__/column-fixtures';
 import { pasteFormats } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -209,6 +211,59 @@ describe('something put in place of what is selected, in a Space that cannot tak
       expect([way, said]).toEqual([way, size === 'Z' || (first === '' && way === 'Shift+Enter') ? 0 : 1]);
       reset();
     }
+  });
+});
+
+describe('content of several items pasted into a Space that cannot take an add (inner#2487)', () => {
+  /**
+   * The first table cell of a body.
+   * @param handle - The editor handle.
+   * @returns Its position.
+   */
+  const firstCell = (handle: DocumentEditorHandle): number => {
+    let found = -1;
+    handle.editor.prosemirrorView.state.doc.descendants((node, pos) => { if (found < 0 && node.type.spec['tableRole'] === 'cell') found = pos; });
+    return found;
+  };
+  const canvas = (pieces: string[], url?: string) => (handle: DocumentEditorHandle): void => {
+    const view = handle.editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+    view.focus();
+    pasteFormats(handle.editor as never, { 'text/plain': canvasClipboardOf(pieces, url) });
+  };
+  const line = (html: string) => async (handle: DocumentEditorHandle): Promise<void> => {
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { read: async () => [{ types: ['text/html'], getType: async () => new Blob([html], { type: 'text/html' }) }] } } }) as Navigator);
+    await pasteTableLines(handle.editor as never, firstCell(handle), 'below');
+  };
+  const PASTES: [string, (handle: DocumentEditorHandle) => void | Promise<void>][] = [
+    ['canvas words', canvas(['one', 'two'])],
+    ['a canvas picture and an empty node', canvas(['one', 'P', ''], 'https://x.example/a.png')],
+    ['a row of words', line('<table><tr><td>x</td><td>y</td></tr></table>')],
+    ['a row with pictures', line('<table><tr><td>x<img src="https://x.example/a.png"></td><td>y<img src="file:///a.png"></td></tr></table>')],
+  ];
+
+  it.each((['F', 'O', 'Z'] as const).flatMap((code) => PASTES.map(([what, paste]) => [code, what, paste] as const)))('[%s] refuses %s with one notice, or none while it syncs again', async (code, _what, paste) => {
+    const handle = open(code, [para('lead'), tableBlock({ rows: [{ cells: ['Aaa', 'Bbb'] }] })]);
+    const before = handle.editor.prosemirrorView.state.doc.toString();
+    await paste(handle);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(handle.editor.prosemirrorView.state.doc.toString()).toBe(before);
+    const want = outcomeOf('add', code);
+    expect(vi.mocked(toast.warning).mock.calls.map((call) => call[0])).toEqual(want.written || want.toast === null ? [] : [want.toast]);
+  });
+
+  it('[W] still says what canvas nodes were left out with room left (control)', async () => {
+    const handle = open('W', [para('lead')]);
+    canvas(['P'])(handle);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledOnce();
+  });
+
+  it('[F] says a clipboard with no table holds none (control)', async () => {
+    const handle = open('F', [para('lead'), tableBlock({ rows: [{ cells: ['Aaa', 'Bbb'] }] })]);
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { read: async () => [{ types: ['text/html'], getType: async () => new Blob(['<p>x</p>'], { type: 'text/html' }) }] } } }) as Navigator);
+    expect(await pasteTableLines(handle.editor as never, firstCell(handle), 'below')).toBe('no-table');
+    expect(vi.mocked(toast.warning)).not.toHaveBeenCalled();
   });
 });
 
