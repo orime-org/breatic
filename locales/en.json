@@ -358,7 +358,7 @@
       "studio": "This Studio has reached its monthly spend limit. Contact the Studio admin."
     },
     "generation": {
-      "paused": "The system is getting ready for an upgrade and is not taking new generations right now. Anything you already started will finish. Please try again in a few minutes.",
+      "paused": "Breatic is about to be updated and is not taking new generations for now. Anything you already started will finish. Please try again in a few minutes.",
       "operator_invalid": "The operator name must be 1 to 128 visible characters."
     }
   },

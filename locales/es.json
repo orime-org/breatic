@@ -358,7 +358,7 @@
       "studio": "Este estudio alcanzó su límite de gasto mensual. Contacta con el administrador del estudio."
     },
     "generation": {
-      "paused": "El sistema se está preparando para una actualización y no acepta nuevas generaciones por ahora. Lo que ya iniciaste terminará con normalidad. Vuelve a intentarlo en unos minutos.",
+      "paused": "Breatic está a punto de actualizarse y por ahora no acepta nuevas generaciones. Lo que ya iniciaste terminará con normalidad. Vuelve a intentarlo en unos minutos.",
       "operator_invalid": "El nombre del operador debe tener entre 1 y 128 caracteres visibles."
     }
   },

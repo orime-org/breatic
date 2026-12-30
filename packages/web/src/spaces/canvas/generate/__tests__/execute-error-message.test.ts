@@ -47,7 +47,7 @@ describe('executeErrorMessage', () => {
 
 /** A refusal while new generation is paused before a deploy, as `request.ts` builds it from the server's answer (inner#2522). */
 function paused(fromServer = true): ApiException {
-  const message = 'The system is getting ready for an upgrade and is not taking new generations for now.';
+  const message = 'Breatic is about to be updated and is not taking new generations for now.';
   return new ApiException({
     status: 503,
     message,

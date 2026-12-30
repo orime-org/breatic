@@ -358,7 +358,7 @@
       "studio": "Bu stüdyo aylık harcama limitine ulaştı. Stüdyo yöneticisiyle iletişime geçin."
     },
     "generation": {
-      "paused": "Sistem bir yükseltmeye hazırlanıyor ve şu anda yeni üretim kabul etmiyor. Başlattığınız işler normal şekilde tamamlanacak. Lütfen birkaç dakika sonra tekrar deneyin.",
+      "paused": "Breatic birazdan güncellenecek ve şu anda yeni üretim kabul etmiyor. Başlattığınız işler normal şekilde tamamlanacak. Lütfen birkaç dakika sonra tekrar deneyin.",
       "operator_invalid": "Operatör adı 1 ile 128 arasında görünür karakterden oluşmalıdır."
     }
   },

@@ -358,7 +358,7 @@
       "studio": "Ce studio a atteint sa limite de dépenses mensuelle. Contactez l’administrateur du studio."
     },
     "generation": {
-      "paused": "Le système se prépare à une mise à niveau et n’accepte pas de nouvelles générations pour le moment. Ce que vous avez déjà lancé se terminera normalement. Réessayez dans quelques minutes.",
+      "paused": "Breatic va bientôt être mis à jour et n’accepte pas de nouvelles générations pour le moment. Ce que vous avez déjà lancé se terminera normalement. Réessayez dans quelques minutes.",
       "operator_invalid": "Le nom de l’opérateur doit comporter de 1 à 128 caractères visibles."
     }
   },

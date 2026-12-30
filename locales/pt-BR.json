@@ -358,7 +358,7 @@
       "studio": "Este estúdio atingiu o limite de gastos mensal. Entre em contato com o administrador do estúdio."
     },
     "generation": {
-      "paused": "O sistema está se preparando para uma atualização e não está aceitando novas gerações no momento. O que você já iniciou será concluído normalmente. Tente novamente em alguns minutos.",
+      "paused": "O Breatic está prestes a ser atualizado e não está aceitando novas gerações no momento. O que você já iniciou será concluído normalmente. Tente novamente em alguns minutos.",
       "operator_invalid": "O nome do operador deve ter de 1 a 128 caracteres visíveis."
     }
   },

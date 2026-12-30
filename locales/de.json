@@ -358,7 +358,7 @@
       "studio": "Dieses Studio hat sein monatliches Verbrauchslimit erreicht. Wende dich an den Studio-Admin."
     },
     "generation": {
-      "paused": "Das System bereitet ein Upgrade vor und nimmt gerade keine neuen Generierungen an. Bereits gestartete Aufträge laufen normal zu Ende. Bitte versuche es in ein paar Minuten erneut.",
+      "paused": "Breatic wird gleich aktualisiert und nimmt gerade keine neuen Generierungen an. Bereits gestartete Aufträge laufen normal zu Ende. Bitte versuche es in ein paar Minuten erneut.",
       "operator_invalid": "Der Name des Bedieners muss aus 1 bis 128 sichtbaren Zeichen bestehen."
     }
   },

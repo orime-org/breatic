@@ -7697,6 +7697,7 @@
       "canvas.template.name-as-world-typography.name",
       "model-catalog:descriptions.bria-extract-object",
       "server.chat.selected_nodes_too_many",
+      "server.generation.operator_invalid",
       "studio.container.members.inviteEmailPlaceholder"
     ],
     "exceptIn": {
@@ -21903,7 +21904,8 @@
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.comic-drama-cast-sheet.input.lead.note",
       "canvas.template.short-drama-episode.input.character.name",
-      "canvas.template.short-drama-episode.input.character.note"
+      "canvas.template.short-drama-episode.input.character.note",
+      "server.generation.operator_invalid"
     ],
     "accepted": {
       "ru": [

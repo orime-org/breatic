@@ -180,7 +180,7 @@ describe('submitGeneration', () => {
   it('says the server\'s sentence once and leaves the panel open when new generation is paused (inner#2522)', async () => {
     vi.mocked(toast.error).mockClear();
     vi.mocked(canvasApi.createTask).mockClear();
-    const sentence = 'The system is getting ready for an upgrade and is not taking new generations for now.';
+    const sentence = 'Breatic is about to be updated and is not taking new generations for now.';
     vi.mocked(canvasApi.createTask).mockRejectedValueOnce(new ApiException({
       status: 503,
       message: sentence,
