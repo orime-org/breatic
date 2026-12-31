@@ -7,7 +7,7 @@ import { attachmentSection, t } from '@breatic/shared';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import type { ChatAttachedChip } from '@breatic/shared';
-import { keepAcrossUpdate } from '@web/stores/reload-for-update';
+import { keepAcrossReload } from '@web/stores/reload-for-update';
 
 /** Where one attached item stands. */
 export type TrayStatus = 'uploading' | 'ready' | 'failed';
@@ -68,7 +68,7 @@ interface TrayState {
 }
 
 /**
- * The items an update reload can carry: a reload stops an upload.
+ * The items the next page can take over: a reload stops an upload.
  * @param items - A list.
  * @returns The ready ones.
  */
@@ -77,12 +77,12 @@ function carriable(items: readonly TrayItem[]): TrayItem[] {
 }
 
 /**
- * Register what an update reload carries for attachments and take back what
- * the page before carried. Only ready items cross: a reload stops an upload.
+ * Register what is kept for the next page for attachments and take back what
+ * the page before kept. Only ready items cross: a reload stops an upload.
  * @returns Each conversation's carried items; empty when none.
  */
-function carriedAcrossUpdate(): Record<string, TrayItem[]> {
-  const saved = keepAcrossUpdate('attachments', () => {
+function carriedAcrossReload(): Record<string, TrayItem[]> {
+  const saved = keepAcrossReload('attachments', () => {
     const ready: Record<string, TrayItem[]> = {};
     for (const [conversationId, items] of Object.entries(useStore.getState().byConversation)) {
       const kept = carriable(items);
@@ -101,7 +101,7 @@ function carriedAcrossUpdate(): Record<string, TrayItem[]> {
  * @returns Each conversation's carried lists; empty when none.
  */
 function asideAcrossUpdate(): TrayState['asideByConversation'] {
-  const saved = keepAcrossUpdate('attachmentsAside', () =>
+  const saved = keepAcrossReload('attachmentsAside', () =>
     Object.fromEntries(
       Object.entries(useStore.getState().asideByConversation).map(([conversationId, lists]) => [
         conversationId,
@@ -113,7 +113,7 @@ function asideAcrossUpdate(): TrayState['asideByConversation'] {
 }
 
 const useStore = create<TrayState>(() => ({
-  byConversation: carriedAcrossUpdate(),
+  byConversation: carriedAcrossReload(),
   asideByConversation: asideAcrossUpdate(),
 }));
 

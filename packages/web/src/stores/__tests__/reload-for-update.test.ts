@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a page carries across the reload Update starts, and only that reload.
+ * What a page hands to the next one in its tab, and how Update shows it is working.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
@@ -17,6 +17,9 @@ async function freshModule(): Promise<typeof import('@web/stores/reload-for-upda
   return import('@web/stores/reload-for-update');
 }
 
+/** What this case's modules listen with, taken off after it: a page that is gone hears nothing. */
+let listening: Parameters<typeof window.addEventListener>[];
+
 /** Unload the page the way a reload does. */
 function unload(): void {
   window.dispatchEvent(new Event('pagehide'));
@@ -26,90 +29,62 @@ let consoleError: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   sessionStorage.clear();
+  const add = window.addEventListener.bind(window);
+  listening = [];
+  vi.spyOn(window, 'addEventListener').mockImplementation((...args: Parameters<typeof window.addEventListener>) => {
+    listening.push(args);
+    add(...args);
+  });
   // jsdom has no navigation; reloading only reports that.
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   consoleError.mockRestore();
+  vi.mocked(window.addEventListener).mockRestore();
+  for (const args of listening) window.removeEventListener(...args);
 });
 
-describe('saving across a payment', () => {
-  let letGo: () => void = () => {};
-  // Each case has its own copy of the store, and every copy hears the page unload.
-  afterEach(() => letGo());
-
-  /**
-   * Press a payment whose answer sends the page away, on a fresh page holding one part.
-   * @returns The run-once store the press lives in.
-   */
-  async function pay(): Promise<typeof import('@web/stores/task-actions-in-flight')> {
-    const { keepAcrossUpdate } = await freshModule();
-    const store = await import('@web/stores/task-actions-in-flight');
-    keepAcrossUpdate('a', () => ({ x: 1 }));
-    await store.runOnce('membership', { scope: 'membership', prepare: () => ({}), send: () => Promise.resolve(null), onDone: () => 'leaving' });
-    letGo = store.resetRunOnceForTests;
-    return store;
-  }
-
-  it('writes what every part holds when the page goes to the payment site', async () => {
-    await pay();
-    unload();
-    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({ a: { x: 1 } });
-  });
-
-  it('writes nothing once the user stayed on the page', async () => {
-    const store = await pay();
-    store.resetRunOnceForTests();
-    unload();
-    expect(sessionStorage.getItem(KEY)).toBeNull();
-  });
-
-  it('drops what it wrote when the page itself comes back, holding it all still', async () => {
-    await pay();
-    unload();
-    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    expect(sessionStorage.getItem(KEY)).toBeNull();
-  });
-});
-
-describe('saving across an update', () => {
-  it('writes what every part holds when the page unloads after Update', async () => {
-    const { keepAcrossUpdate, reloadForUpdate } = await freshModule();
-    keepAcrossUpdate('a', () => ({ x: 1 }));
-    keepAcrossUpdate('b', () => ['y']);
-    reloadForUpdate();
+describe('what the page holds as it goes', () => {
+  // The words are kept whatever sends the page away (inner#1040): Update, a payment, a reload by hand.
+  it.each([
+    ['a reload by hand', (): void => undefined],
+    ['Update', (update: () => void): void => update()],
+    ['Update and a press while the next page loads', (update: () => void): void => {
+      update();
+      window.dispatchEvent(new Event('pointerdown'));
+    }],
+  ])('is written for the next page on %s', async (_name, leave) => {
+    const { keepAcrossReload, reloadForUpdate } = await freshModule();
+    keepAcrossReload('a', () => ({ x: 1 }));
+    keepAcrossReload('b', () => ['y']);
+    leave(reloadForUpdate);
     unload();
     expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({ a: { x: 1 }, b: ['y'] });
   });
 
-  it('writes nothing for an unload Update did not start', async () => {
-    const { keepAcrossUpdate } = await freshModule();
-    keepAcrossUpdate('a', () => ({ x: 1 }));
+  it('passes on a part this page never loaded', async () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ a: 1, b: 2 }));
+    const { keepAcrossReload } = await freshModule();
+    keepAcrossReload('a', () => 3);
     unload();
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({ a: 3, b: 2 });
+  });
+
+  it('is dropped when the page itself comes back, holding it all still', async () => {
+    const { keepAcrossReload } = await freshModule();
+    keepAcrossReload('a', () => ({ x: 1 }));
+    unload();
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it.each([
-    ['a key press', (): Event => new KeyboardEvent('keydown', { key: 'F5' })],
-    ['a click', (): Event => new Event('pointerdown')],
-  ])('forgets Update after %s, so a reload the user starts saves nothing', async (_name, input) => {
-    const { keepAcrossUpdate, reloadForUpdate } = await freshModule();
-    keepAcrossUpdate('a', () => ({ x: 1 }));
-    reloadForUpdate();
-    window.dispatchEvent(input());
+  it('leaves what the page before wrote for a page that takes it, when this one held nothing', async () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ a: 1 }));
+    await freshModule();
     unload();
-    expect(sessionStorage.getItem(KEY)).toBeNull();
-  });
-
-  it('arms again on a second Update', async () => {
-    const { keepAcrossUpdate, reloadForUpdate } = await freshModule();
-    keepAcrossUpdate('a', () => 1);
-    reloadForUpdate();
-    window.dispatchEvent(new Event('pointerdown'));
-    reloadForUpdate();
-    unload();
-    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({ a: 1 });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(sessionStorage.getItem(KEY)).toBe(JSON.stringify({ a: 1 }));
   });
 });
 
@@ -138,18 +113,18 @@ describe('the pending update', () => {
   });
 });
 
-describe('restoring after the update', () => {
+describe('restoring on the next page', () => {
   it('hands each part its own value once, and clears the stored copy', async () => {
     sessionStorage.setItem(KEY, JSON.stringify({ a: { x: 1 }, b: ['y'] }));
-    const { keepAcrossUpdate } = await freshModule();
-    expect(keepAcrossUpdate('a', () => null)).toEqual({ x: 1 });
+    const { keepAcrossReload } = await freshModule();
+    expect(keepAcrossReload('a', () => null)).toEqual({ x: 1 });
     expect(sessionStorage.getItem(KEY)).toBeNull();
-    expect(keepAcrossUpdate('b', () => null)).toEqual(['y']);
+    expect(keepAcrossReload('b', () => null)).toEqual(['y']);
   });
 
   it('hands nothing back when nothing was saved or it is not ours', async () => {
     sessionStorage.setItem(KEY, 'not json');
-    const { keepAcrossUpdate } = await freshModule();
-    expect(keepAcrossUpdate('a', () => null)).toBeUndefined();
+    const { keepAcrossReload } = await freshModule();
+    expect(keepAcrossReload('a', () => null)).toBeUndefined();
   });
 });

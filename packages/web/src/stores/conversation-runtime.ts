@@ -35,9 +35,10 @@ import {
 import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { composerHistory } from '@web/stores/composer-history';
+import { useCurrentUserStore } from '@web/stores/current-user';
 import { forgetAllConsolidating } from '@web/stores/consolidating';
 import type { StoredUiMessage } from '@web/data/api/chat';
-import { keepAcrossUpdate } from '@web/stores/reload-for-update';
+import { keepAcrossReload } from '@web/stores/reload-for-update';
 
 /**
  * How far along the turn a conversation is running is, if it is running one.
@@ -334,12 +335,14 @@ function currentVisit(projectId: string): AbortController {
   return started;
 }
 
-/** What an update reload carried for conversations; see {@link carriedAcrossUpdate}. */
+/** What is kept for the next page for conversations; see {@link carriedAcrossReload}. */
 interface CarriedConversations {
   /** The non-empty draft in each conversation's box. */
   drafts: Record<string, string>;
   /** The conversation on screen in each project. */
   current: Record<string, string>;
+  /** Whose they are; the next page of the tab may be another account's. */
+  userId?: string;
 }
 
 /**
@@ -355,31 +358,38 @@ function stringRecord(value: unknown): Record<string, string> {
 }
 
 /**
- * Register what an update reload carries for conversations and take back what
- * the page before carried.
+ * Register what is kept for the next page for conversations and take back what
+ * the page before kept.
  * @returns The carried drafts and open conversations; empty when none.
  */
-function carriedAcrossUpdate(): CarriedConversations {
-  const saved = keepAcrossUpdate('conversations', (): CarriedConversations => {
+function carriedAcrossReload(): CarriedConversations {
+  const saved = keepAcrossReload('conversations', (): CarriedConversations => {
     const { draftByConversation, currentByProject } = useStore.getState();
+    const userId = useCurrentUserStore.getState().user?.id ?? carried.userId;
     return {
       drafts: Object.fromEntries(Object.entries(draftByConversation).filter(([, text]) => text !== '')),
-      current: currentByProject,
+      // A project this page has not opened yet still goes back to where it was.
+      current: { ...(userId === carried.userId ? Object.fromEntries(wantedAfterReload) : {}), ...currentByProject },
+      userId,
     };
   });
   const record = typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {};
-  return { drafts: stringRecord(record.drafts), current: stringRecord(record.current) };
+  return {
+    drafts: stringRecord(record.drafts),
+    current: stringRecord(record.current),
+    ...(typeof record.userId === 'string' ? { userId: record.userId } : {}),
+  };
 }
 
-const carried = carriedAcrossUpdate();
+const carried = carriedAcrossReload();
 
 /**
- * The conversation each project showed before an update reload, to go back to
+ * The conversation each project showed before the reload, to go back to
  * once the open lands. Kept apart from `currentByProject`: the open replaces
  * that with the server's most recently used conversation, and a seeded value
  * would also make `switchTo` think the conversation were already on screen.
  */
-const wantedAfterUpdate = new Map(Object.entries(carried.current));
+const wantedAfterReload = new Map(Object.entries(carried.current));
 
 const useStore = create<ConversationRuntimeState>()(() => ({
   conversations: {},
@@ -516,11 +526,12 @@ async function openAndAdopt(projectId: string): Promise<OpenFailure | undefined>
       // before it, must not replace what the user chose.
       landed = stillAwaited(projectId, nav);
       if (landed) adoptConversation(projectId, opened.current);
-      const wanted = wantedAfterUpdate.get(projectId);
-      wantedAfterUpdate.delete(projectId);
-      // Back to where the user was before the update reload; their draft is
-      // there. A conversation gone since leaves them on the one just opened.
-      if (landed && wanted !== undefined && wanted !== opened.current.conversation.id) {
+      const wanted = wantedAfterReload.get(projectId);
+      wantedAfterReload.delete(projectId);
+      // Back to where the user was before the reload; their draft is there.
+      // Another account's conversation is not theirs to open, and one gone
+      // since leaves them on the one just opened.
+      if (landed && wanted !== undefined && carried.userId === useCurrentUserStore.getState().user?.id && wanted !== opened.current.conversation.id) {
         void switchTo(projectId, wanted);
       }
       // A page already on its way was asked for from the end of the list this

@@ -225,7 +225,7 @@ function release(intentId: string, press: Press): void {
   presses.delete(intentId);
   press.cancel?.();
   publish(intentId, undefined);
-  if (!isLeavingForPayment()) stopWatchingLeaving();
+  if (![...presses.values()].some((other) => other.phase === 'leaving')) stopWatchingLeaving();
 }
 
 /** Let go of every press that was navigating away; that navigation is over. */
@@ -289,14 +289,6 @@ function stopWatchingLeaving(): void {
   window.removeEventListener('keydown', onStayed, true);
   lastLeave = null;
   watchingLeaving = false;
-}
-
-/**
- * Whether the page is on its way to a payment site.
- * @returns True from the answer that sends it there until it is gone or stays after all.
- */
-export function isLeavingForPayment(): boolean {
-  return [...presses.values()].some((press) => press.phase === 'leaving');
 }
 
 /**

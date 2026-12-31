@@ -7,7 +7,7 @@
  * The suite's accounts are on `self_hosted`, whose limits nobody reaches, so the read of the limits is answered here
  * as a full plan would answer it; what the server answers is covered by its integration tests. What only a browser
  * shows is walked: the system file picker staying shut and then opening, the page under the prompt and the
- * membership panel being the one that was there, and what a payment leaves of it. Nothing is paid: the membership and
+ * membership panel being the one that was there, and what a payment and a reload leave of it. Nothing is paid: the membership and
  * its payment site are answered here too.
  */
 import type { AccountMembership, MembershipLimits, SubscriptionQuote } from '@breatic/shared';
@@ -179,7 +179,7 @@ async function pay(page: Page, tier: 'pro' | 'team'): Promise<void> {
   await page.getByTestId('membership-pay').click();
 }
 
-test('a message being typed goes on after the prompt, after the membership, and after a payment', async ({ page }) => {
+test('a message being typed goes on after the prompt, after the membership, after a payment and after a reload', async ({ page }) => {
   await openSmokeProject(page);
   const spaceId = await createSpace(page, 'canvas', `limit ${Date.now()}`);
   const asked: string[] = [];
@@ -231,8 +231,7 @@ test('a message being typed goes on after the prompt, after the membership, and 
     await page.goto(here);
     await expect(box).toHaveText('one two three');
     await page.reload();
-    await expect(box).toBeVisible();
-    await expect(box).not.toContainText('one');
+    await expect(box).toHaveText('one two three');
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     if (!page.url().includes('/project/')) await openSmokeProject(page);

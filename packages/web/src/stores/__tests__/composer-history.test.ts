@@ -3,7 +3,7 @@
 
 /**
  * Where the box stands among the messages sent before (inner#1568): what is
- * out of the box is kept, a send brings the draft back, and an update reload
+ * out of the box is kept, a send brings the draft back, and a reload
  * carries both.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -69,20 +69,14 @@ describe('the box among the messages sent before', () => {
     expect(chatAttachments.settle(C, 'up', { ...chip('up'), data_snapshot: { text: 'y'.repeat(300) } }, LIMITS)).toBe('ready');
   });
 
-  it('takes back what the page before an update reload carried', () => {
+  it('takes back what the page before a reload kept', () => {
     expect(composerHistory.placeOf('c-carried')).toBe('m1');
     expect(composerHistory.sent('c-carried', [])).toBe('carried draft');
   });
 
-  it('carries what is out of the box across an update reload', async () => {
-    const { reloadForUpdate } = await import('@web/stores/reload-for-update');
+  it('keeps what is out of the box across a reload', () => {
     chatAttachments.add(C, [readyItem(chip('mine'))], LIMITS);
     composerHistory.show(C, 'draft', undefined, { id: 'm1', words: 'old', chips: [] });
-    try {
-      reloadForUpdate();
-    } catch {
-      // jsdom does not reload.
-    }
     window.dispatchEvent(new Event('pagehide'));
     const carried = JSON.parse(sessionStorage.getItem('breatic.reloadDrafts') ?? '{}') as Record<string, Record<string, unknown>>;
     expect(carried.composerHistory?.[C]).toEqual({ at: 'm1', kept: { draft: 'draft' } });

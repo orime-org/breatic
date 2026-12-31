@@ -24,7 +24,6 @@ import { ApiException, type ApiError } from '@web/data/api/types';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
 import {
   getRunning,
-  isLeavingForPayment,
   resetRunOnceForTests,
   runOnce,
 } from '@web/stores/task-actions-in-flight';
@@ -417,18 +416,15 @@ describe('runOnce', () => {
   it.each(['pointerdown', 'keydown'])('lets a press go on the next %s when the user was asked about leaving and stayed', async (press) => {
     await leaveForPayment(true);
     expect(getRunning('membership')).toBe('pro');
-    expect(isLeavingForPayment()).toBe(true);
 
     window.dispatchEvent(new Event(press));
     expect(getRunning('membership')).toBeUndefined();
-    expect(isLeavingForPayment()).toBe(false);
   });
 
   it('keeps a press waiting through more presses while the page goes without a question', async () => {
     await leaveForPayment(false);
     window.dispatchEvent(new Event('pointerdown'));
     expect(getRunning('membership')).toBe('pro');
-    expect(isLeavingForPayment()).toBe(true);
   });
 
   // Only a press leaving the page needs to hear about it staying; a listener
