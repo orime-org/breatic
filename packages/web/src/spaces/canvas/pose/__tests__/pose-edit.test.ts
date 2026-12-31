@@ -126,6 +126,19 @@ describe('the figures of a pose image', () => {
     }
   });
 
+  it('copies one larger than the picture and held at a side to where the copy can be seen', () => {
+    const base = freshScene();
+    for (const [kind, preset] of [['person', 'squat'], ['horse', 'rear']] as const) {
+      for (const [facing, out] of [['left', 5000], ['right', -5000]] as const) {
+        const large = withPreset(turnFigure(newFigure(kind, 0.5, base, []), facing, base), preset, base);
+        const held = moveFigure(scaleFigure(large, 4, base), out, 0, base);
+        const { scene } = copyOf({ ...base, figures: [held] }, 1)!;
+        const [one, other] = scene.figures.map((f) => boxOf(f, base).x);
+        expect(Math.abs(one! - other!)).toBeGreaterThan(0.04 * base.w);
+      }
+    }
+  });
+
   it('copies one held at an edge with the place it was put, so both stand alike in any pose', () => {
     const base = freshScene();
     for (const kind of ['person', 'dog'] as const) {

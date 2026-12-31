@@ -693,14 +693,19 @@ export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: r
   const edge = Math.min(half, 0.3);
   const taken = figures.map((g) => middleOf(g, frame) / frame.w);
   /**
-   * How much room a place has.
+   * The figure stood at a place, or as near it as it is held.
    * @param x - The place.
-   * @returns How far the nearest figure is.
+   * @returns The figure.
    */
-  const room = (x: number): number => Math.min(...taken.map((g) => Math.abs(g - x)));
-  const x = wanted.map((place) => clamp(place, inside, 1 - inside)).find((place) => room(place) >= 0.08)
-    ?? Array.from({ length: 65 }, (_, i) => edge + ((1 - 2 * edge) * i) / 64).reduce((best, place) => (room(place) > room(best) ? place : best));
-  return { ...moveFigure(f, x * frame.w - middleOf(f, frame), 0, frame), y: f.y };
+  const stood = (x: number): PoseFigure => ({ ...moveFigure(f, x * frame.w - middleOf(f, frame), 0, frame), y: f.y });
+  /**
+   * How much room a figure has where it stands.
+   * @param g - The figure.
+   * @returns How far the nearest other is.
+   */
+  const room = (g: PoseFigure): number => Math.min(...taken.map((x) => Math.abs(middleOf(g, frame) / frame.w - x)));
+  return wanted.map((place) => stood(clamp(place, inside, 1 - inside))).find((g) => room(g) >= 0.08)
+    ?? Array.from({ length: 65 }, (_, i) => stood(edge + ((1 - 2 * edge) * i) / 64)).reduce((best, g) => (room(g) > room(best) ? g : best));
 }
 
 /**
