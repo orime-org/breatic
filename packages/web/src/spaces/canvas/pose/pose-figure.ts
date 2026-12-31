@@ -693,8 +693,9 @@ export function newFigure(kind: PoseKind, x: number, frame: Frame, figures: read
 export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: readonly PoseFigure[], frame: Frame): PoseFigure {
   const half = boxOf(f, frame).w / 2 / frame.w + 0.02;
   const inside = Math.min(half, 0.5);
-  // One nearly as wide as the picture may stand a little past its edge, or the places would run out.
-  const edge = Math.min(half, 0.3);
+  // One nearly as wide as the picture may stand a little past its edge, or the places would run out. A wider one stands
+  // past it anyway, and may be held near an edge, so it has the whole width.
+  const edge = half > 0.5 ? 0 : Math.min(half, 0.3);
   const taken = figures.map((g) => middleOf(g, frame) / frame.w);
   /**
    * The figure stood at a place, or as near it as it is held.

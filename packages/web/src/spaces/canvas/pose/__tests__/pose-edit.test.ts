@@ -7,7 +7,7 @@ import { POSE_MAX_FIGURES, type PoseScene } from '@breatic/shared';
 import { describe, expect, it } from 'vitest';
 
 import { addFigure, copyOf, drawnAlike, figureNumbers, removeFigure, replaceFigure, resizeScene, shiftFigure } from '@web/spaces/canvas/pose/pose-edit';
-import { FACINGS, boxOf, freshScene, groundOf, handlesOf, jointsOf, middleOf, moveFigure, newFigure, posesOf, pullHandle, scaleFigure, turnFigure, withPreset } from '@web/spaces/canvas/pose/pose-figure';
+import { FACINGS, boxOf, freshScene, groundOf, handlesOf, jointsOf, middleOf, moveFigure, newFigure, posesOf, pullHandle, scaleFigure, turnFigure, withHeight, withPreset } from '@web/spaces/canvas/pose/pose-figure';
 
 const ids = (scene: PoseScene): number[] => scene.figures.map((f) => f.id);
 
@@ -126,17 +126,25 @@ describe('the figures of a pose image', () => {
     }
   });
 
-  it('copies one larger than the picture and held at a side to where the copy can be seen', () => {
+  it('copies one of any height and pose, however large and wherever it is held, to where the copy can be seen', () => {
     const base = freshScene();
-    for (const [kind, preset] of [['person', 'squat'], ['horse', 'rear']] as const) {
-      for (const [facing, out] of [['left', 5000], ['right', -5000]] as const) {
-        const large = withPreset(turnFigure(newFigure(kind, 0.5, base, []), facing, base), preset, base);
-        const held = moveFigure(scaleFigure(large, 4, base), out, 0, base);
-        const { scene } = copyOf({ ...base, figures: [held] }, 1)!;
-        const [one, other] = scene.figures.map((f) => boxOf(f, base).x);
-        expect(Math.abs(one! - other!)).toBeGreaterThan(0.04 * base.w);
+    const near: string[] = [];
+    for (const [kind, height] of [['person', 130], ['person', 172], ['person', 210], ['dog', 0], ['cat', 0], ['horse', 0]] as const) {
+      const f = newFigure(kind, 0.5, base, []);
+      const tall = f.kind === 'person' ? withHeight(f, height, base) : f;
+      for (const preset of posesOf(kind)) {
+        for (const facing of FACINGS) {
+          for (const size of [1, 2.5, 4]) {
+            for (const out of [-5000, 0, 5000]) {
+              const at = moveFigure(scaleFigure(withPreset(turnFigure(tall, facing, base), preset, base), size, base), out, 0, base);
+              const [one, other] = copyOf({ ...base, figures: [at] }, 1)!.scene.figures.map((g) => middleOf(g, base));
+              if (Math.abs(one! - other!) < 0.04 * base.w) near.push(`${kind} ${height} ${preset} ${facing} ${size} ${out}`);
+            }
+          }
+        }
       }
     }
+    expect(near).toEqual([]);
   });
 
   it('copies one held at an edge with the place it was put, so both stand alike in any pose', () => {
