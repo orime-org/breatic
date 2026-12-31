@@ -222,6 +222,30 @@ function alreadyAnswered(c: Context<{ Variables: AuthVariables }>, call: { statu
   return c.json({ error: { code: 409, message: t("server.chat.ask_already_answered"), call: { status: call.status, output: call.output } } }, 409);
 }
 
+/**
+ * Answer where a sent message stands in the queue it joined, or was already in.
+ * @param c - The request.
+ * @param conversationId - The conversation.
+ * @param status - How the queue took it.
+ * @param queue - What waits, as the queue answered.
+ * @returns The 200 answer.
+ */
+async function queueAnswer(c: Context<{ Variables: AuthVariables }>, conversationId: string, status: string, queue: readonly QueueItem[]): Promise<Response> {
+  const { active } = await chatQueue().peek(conversationId);
+  return c.json({ data: { status, pending: pendingOf(queue), running: active !== null } });
+}
+
+/**
+ * Turn the pause's refusal into "no run opened" for a sync, which answers where the conversation stands either way.
+ * @param err - What the admission rejected with.
+ * @returns Null for the pause's refusal.
+ * @throws {unknown} Anything else, as it was.
+ */
+function nullWhenPaused(err: unknown): null {
+  if (err instanceof GenerationPausedError) return null;
+  throw err;
+}
+
 const chat = new Hono<{ Variables: AuthVariables }>();
 
 chat.use("*", requireAuth);
@@ -404,20 +428,14 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
   // A re-send of a message the queue already took is answered as `enqueue` answers it, before anything can refuse it,
   // a paused deployment included (inner#2522).
   if (await chatQueue().seen(conversation.id, item.id)) {
-    const { active } = await chatQueue().peek(conversation.id);
-    return c.json({ data: { status: "duplicate", pending: pendingOf(await chatQueue().pending(conversation.id)), running: active !== null } });
+    return queueAnswer(c, conversation.id, "duplicate", await chatQueue().pending(conversation.id));
   }
-  // Counted from before the pause is read until the run it opens has registered (inner#2522).
-  let admission: AccountConsumer;
-  try {
-    admission = await holdAgentAdmission(identity);
-  } catch (err) {
-    if (err instanceof GenerationPausedError) return pausedFinal(c, err);
-    throw err;
-  }
+  let admission: AccountConsumer | undefined;
   try {
   let queued: Awaited<ReturnType<ReturnType<typeof chatQueue>["enqueue"]>>;
   try {
+    // Counted from before the pause is read until the run it opens has registered (inner#2522).
+    admission = await holdAgentAdmission(identity);
     queued = await admitAgentAction(identity, async (tx) => {
       await generationAdmissionRepo.assertOpen(tx);
       await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
@@ -442,10 +460,9 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     }).opened;
     return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
   }
-  const { active } = await chatQueue().peek(conversation.id);
-  return c.json({ data: { status: queued.status, pending: pendingOf(queued.queue), running: active !== null } });
+  return queueAnswer(c, conversation.id, queued.status, queued.queue);
   } finally {
-    await admission.release();
+    await admission?.release();
   }
 });
 
@@ -505,20 +522,14 @@ chat.post(
       const identity = c.get("accountIdentity");
       // While new generation is paused no run opens here and nothing is registered: what waits stays queued for a sync
       // after the resume (inner#2522).
-      const admission = await holdAgentAdmission(identity).catch((err: unknown) => {
-        if (err instanceof GenerationPausedError) return null;
-        throw err;
-      });
+      const admission = await holdAgentAdmission(identity).catch(nullWhenPaused);
       if (admission !== null) {
       try {
       const claimed = await admitAgentAction(identity, async (tx) => {
         await generationAdmissionRepo.assertOpen(tx);
         await queue.discardBefore(conversation.id, user.id, identity.accessVersion);
         return queue.claim(conversation.id);
-      }).catch((err: unknown) => {
-        if (err instanceof GenerationPausedError) return null;
-        throw err;
-      });
+      }).catch(nullWhenPaused);
       if (claimed?.status === "start") {
         const { running } = await startRun({
           conversationId: conversation.id,
