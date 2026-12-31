@@ -6,9 +6,11 @@
  *
  * The suite's accounts are on `self_hosted`, whose limits nobody reaches, so the read of the limits is answered here
  * as a full plan would answer it; what the server answers is covered by its integration tests. What only a browser
- * shows is walked: the system file picker staying shut and then opening, and the page under the prompt and the
- * membership panel being the one that was there.
+ * shows is walked: the system file picker staying shut and then opening, the page under the prompt and the
+ * membership panel being the one that was there, and what a payment leaves of it. Nothing is paid: the membership and
+ * its payment site are answered here too.
  */
+import type { AccountMembership, MembershipLimits, SubscriptionQuote } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 
 import { seedNode } from '../helpers/mini-tool';
@@ -82,4 +84,186 @@ test('a project with no seat left says so in the Share popover, which stays unde
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(popover.getByTestId('share-full')).toBeVisible();
+});
+
+/** The payment site's origin; `.test` resolves nowhere (RFC 6761). */
+const CASHIER = 'https://cashier.test';
+
+const LIMITS: MembershipLimits = {
+  team_studios: 1,
+  projects_per_studio: 100,
+  concurrent_editors: 6,
+  studio_members: 10,
+  project_members: 12,
+  storage_bytes: 5 * 1024 ** 3,
+  running_tasks_per_user: 5,
+};
+
+/** One picture of one pixel. */
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/**
+ * A price in US cents.
+ * @param priceCents - The amount.
+ * @returns The price.
+ */
+const usd = (priceCents: number): { priceCents: number; currency: string } => ({ priceCents, currency: 'usd' });
+
+/**
+ * The membership panel's answer.
+ * @param tier - The auto-renewing tier held; `base` holds none.
+ * @returns The answer.
+ */
+function membership(tier: 'base' | 'pro' | 'team'): AccountMembership {
+  const held = tier !== 'base';
+  return {
+    tier,
+    limits: LIMITS,
+    usage: { teamStudios: 0, storageBytes: LIMITS.storage_bytes },
+    storageLimitBytes: LIMITS.storage_bytes,
+    catalog: [
+      { tier: 'base', limits: LIMITS, prices: { month: null, year: null } },
+      { tier: 'pro', limits: LIMITS, prices: { month: usd(1999), year: usd(19999) } },
+      { tier: 'team', limits: LIMITS, prices: { month: usd(7999), year: usd(79999) } },
+    ],
+    subscription: {
+      state: held ? 'active' : 'none',
+      tier,
+      period: held ? 'month' : null,
+      currentPeriodEnd: held ? new Date(Date.now() + 20 * 86_400_000).toISOString() : null,
+      cancelAtPeriodEnd: false,
+      payableInvoiceUrl: null,
+    },
+  };
+}
+
+/**
+ * What a purchase or a change is said to cost.
+ * @param change - Whether it changes the plan held.
+ * @returns The quote.
+ */
+function quote(change: boolean): SubscriptionQuote {
+  const texts = { start: 'Start now.', autorenew: 'Renews on its own.', refund: 'Cancel any time.' };
+  const rest = { nextChargeAt: new Date(Date.now() + 20 * 86_400_000).toISOString(), texts, quotedAt: Math.floor(Date.now() / 1000) };
+  return change
+    ? { kind: 'change', from: { tier: 'pro', period: 'month' }, dueNow: { totalCents: 4181, taxCents: 310, dueCents: 4181, belowMinimum: false }, renewal: usd(7999), resumesRenewal: false, ...rest }
+    : { kind: 'start', dueNow: { listCents: 1999, discountedCents: null }, renewal: usd(1999), ...rest };
+}
+
+/**
+ * Refuse every upload for a full storage, and paste a picture into the chat box while typing there.
+ * @param page - The page.
+ */
+async function pasteIntoFullStorage(page: Page): Promise<void> {
+  await page.route('**/api/v1/assets/upload-ticket', (route) => route.fulfill({
+    status: 507,
+    json: { error: { code: 'STORAGE_FULL', message: 'Storage is full', reason: 'tier_limit_reached', limit: 'storage', max: LIMITS.storage_bytes, remedy: 'upgrade' } },
+  }));
+  await page.getByTestId('chat-composer-box').evaluate((box, data) => {
+    const files = new DataTransfer();
+    files.items.add(new File([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], 'shot.png', { type: 'image/png' }));
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: files, bubbles: true, cancelable: true }));
+  }, PIXEL);
+  await expect(page.getByTestId('tier-limit-dialog')).toBeVisible();
+}
+
+/**
+ * Choose a tier in the open panel, agree and pay.
+ * @param page - The page.
+ * @param tier - The tier.
+ */
+async function pay(page: Page, tier: 'pro' | 'team'): Promise<void> {
+  await page.getByTestId(`membership-choose-${tier}`).click();
+  await page.getByTestId('membership-consent-start').click();
+  await page.getByTestId('membership-consent-renew').click();
+  await page.getByTestId('membership-pay').click();
+}
+
+test('a message being typed goes on after the prompt, after the membership, and after a payment', async ({ page }) => {
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'canvas', `limit ${Date.now()}`);
+  const asked: string[] = [];
+  const box = page.getByTestId('chat-composer-box');
+  try {
+    await seedNode(page, { projectId: smokeProjectId(), spaceId }, 'limit-node', 'image', 0);
+    await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership('base') } }));
+    await page.route('**/api/v1/account/subscription/quote', (route) => route.fulfill({ json: { data: quote(false) } }));
+    await page.route('**/api/v1/account/subscription/checkout', (route) => route.fulfill({ json: { data: { url: `${CASHIER}/pay` } } }));
+    await page.route(`${CASHIER}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>cashier</p>' }));
+    const panel = page.getByRole('dialog', { name: 'Membership' });
+
+    await expect(box).toHaveAttribute('contenteditable', 'true');
+    await box.click();
+    await page.keyboard.type('one');
+    await pasteIntoFullStorage(page);
+    await page.getByTestId('tier-limit-dialog').getByRole('button', { name: 'Close' }).first().click();
+    await expect(box).toBeFocused();
+    await page.keyboard.type(' two');
+    await pasteIntoFullStorage(page);
+    await page.getByTestId('tier-limit-upgrade').click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(box).toBeFocused();
+    await page.keyboard.type(' three');
+    await expect(box).toHaveText('one two three');
+
+    // An upload that is still going has the browser ask before the page is left; staying, the panel can be used again.
+    await page.unroute('**/api/v1/assets/upload-ticket');
+    await page.route('**/api/v1/assets/upload-ticket', () => undefined);
+    const chooser = page.waitForEvent('filechooser');
+    await visibleSpace(page).locator('.react-flow__node[data-id="limit-node"]').click({ button: 'right' });
+    await page.getByTestId('node-menu-upload').click();
+    await (await chooser).setFiles({ name: 'shot.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL, 'base64') });
+    await expect(visibleSpace(page).getByTestId('node-upload-skeleton')).toBeVisible();
+    page.once('dialog', (dialog) => { asked.push(dialog.type()); void dialog.dismiss(); });
+    const here = page.url();
+    await page.evaluate(() => window.history.pushState({}, '', `${window.location.pathname}?panel=membership`));
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await expect(panel).toBeVisible();
+    await pay(page, 'pro');
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    page.once('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });
+    // The press that brings the button back pays; Playwright would wait for it to come back first.
+    await page.getByTestId('membership-pay').click({ force: true });
+    await page.waitForURL(`${CASHIER}/**`);
+    expect(asked).toEqual(['beforeunload', 'beforeunload']);
+
+    await page.goto(here);
+    await expect(box).toHaveText('one two three');
+    await page.reload();
+    await expect(box).toBeVisible();
+    await expect(box).not.toContainText('one');
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    if (!page.url().includes('/project/')) await openSmokeProject(page);
+    await deleteSpace(page, spaceId);
+  }
+});
+
+test('a change charged on the saved card shows the new tier over the page as it was', async ({ page }) => {
+  await openSmokeProject(page);
+  let tier: 'pro' | 'team' = 'pro';
+  await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership(tier) } }));
+  await page.route('**/api/v1/account/subscription/quote', (route) => route.fulfill({ json: { data: quote(true) } }));
+  await page.route('**/api/v1/account/subscription/change', (route) => {
+    tier = 'team';
+    return route.fulfill({ json: { data: { status: 'applied', payableInvoiceUrl: null } } });
+  });
+  let loads = 0;
+  page.on('load', () => { loads += 1; });
+
+  const box = page.getByTestId('chat-composer-box');
+  await expect(box).toHaveAttribute('contenteditable', 'true');
+  await box.click();
+  await page.keyboard.type('draft');
+  await pasteIntoFullStorage(page);
+  await page.getByTestId('tier-limit-upgrade').click();
+  await expect(page.getByTestId('current-tier-name')).toHaveText('PRO · Monthly');
+  await pay(page, 'team');
+  await expect(page.getByTestId('current-tier-name')).toHaveText('Team · Monthly');
+  await expect(page.getByTestId('membership-pay')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveText('draft');
+  expect(loads).toBe(0);
 });
