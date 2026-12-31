@@ -45,11 +45,18 @@ describe('the figures of a pose image', () => {
       const f = turnFigure(base.figures[0]!, facing, base);
       for (const handle of handlesOf(f).filter((name) => name === 'head' || name === 'neck')) {
         const at = jointsOf(f, base)[handle === 'head' ? 'crown' : handle]!;
-        expect(drawnAlike(f, pullHandle(f, handle, at, base))).toBe(true);
-        expect(drawnAlike(f, pullHandle(f, handle, [at[0] + 3, at[1]], base))).toBe(false);
+        expect(drawnAlike(f, pullHandle(f, handle, at, base), base)).toBe(true);
+        expect(drawnAlike(f, pullHandle(f, handle, [at[0] + 3, at[1]], base), base)).toBe(false);
       }
-      expect(drawnAlike(f, { ...f, x: f.x + 0.001 })).toBe(false);
+      expect(drawnAlike(f, { ...f, x: f.x + 0.001 }, base)).toBe(false);
     }
+  });
+
+  it('sees no difference in a figure pushed against the edge it is already held at', () => {
+    const base = freshScene();
+    const lying = withPreset(moveFigure(base.figures[0]!, 0, 5000, base), 'lie', base);
+    expect(drawnAlike(lying, moveFigure(lying, 0, 40, base), base)).toBe(true);
+    expect(drawnAlike(lying, moveFigure(lying, 0, -40, base), base)).toBe(false);
   });
 
   it('adds in front, chosen, and beside the ones already there', () => {

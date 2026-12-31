@@ -23,9 +23,11 @@ import {
   pullHandle,
   reframe,
   scaleFigure,
+  stretchFigure,
   turnFigure,
   withAge,
   withHeight,
+  withLook,
   withPreset,
   type Frame,
   type Point,
@@ -238,7 +240,7 @@ describe('turning a figure', () => {
 });
 
 describe('where a figure stands', () => {
-  it('keeps the ground when its pose, facing, age, height or size changes', () => {
+  it('keeps the ground when its pose, facing, age, height, size, gender or build changes', () => {
     fc.assert(fc.property(figures, fc.nat(), fc.integer({ min: 80, max: 210 }), fc.double({ min: 0.15, max: 4, noNaN: true }), ({ figure, frame }, pose, height, size) => {
       const ground = groundOf(figure, frame);
       const presets = posesOf(figure.kind);
@@ -246,7 +248,8 @@ describe('where a figure stands', () => {
         withPreset(figure, presets[pose % presets.length], frame),
         turnFigure(figure, 'back', frame),
         scaleFigure(figure, size, frame),
-        ...(figure.kind === 'person' ? [withAge(figure, 'child', frame), withHeight(figure, height, frame)] : []),
+        withLook(figure, { build: 1.7 }, frame),
+        ...(figure.kind === 'person' ? [withLook(figure, { gender: 'male' }, frame), withAge(figure, 'child', frame), withHeight(figure, height, frame)] : []),
       ];
       for (const f of changed) {
         // One grown past the top edge goes out at its feet.
@@ -308,6 +311,63 @@ describe('where a figure stands', () => {
         for (const g of [scaleFigure(f, f.size / 2, at), withPreset(f, 'lie', at), flipFigure(f, at)]) expect(Math.abs(trunk(g, at)[0] - x) / at.w).toBeLessThan(1e-6);
       }
     }));
+  });
+
+  it('keeps the trunk of an animal at the edge in the picture when its shoulders are pulled out', () => {
+    for (const kind of ['dog', 'cat', 'horse'] as const) {
+      const f = moveFigure(turnFigure(newFigure(kind, 0.5, SQUARE, []), 'right', SQUARE), -5000, 0, SQUARE);
+      expect(trunk(pullHandle(f, 'sh', [-900, jointsOf(f, SQUARE).hip[1]], SQUARE), SQUARE)[0]).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('goes back to where it stood once it fits again, and is moved from where it is drawn', () => {
+    const TALL: Frame = { w: 576, h: 1024 };
+    const f = newFigure('person', 0.5, SQUARE, []);
+    const low = moveFigure(scaleFigure(f, 1.3, SQUARE), 0, 300, SQUARE);
+    if (low.kind !== 'person' || f.kind !== 'person') throw new Error('not a person');
+    const lying = withPreset(low, 'lie', SQUARE);
+    expect(jointsOf(lying, SQUARE).hip[1]).toBeCloseTo(1024, 6);
+    const pairs: [PoseFigure, PoseFigure][] = [
+      [low, withPreset(lying, 'stand', SQUARE)],
+      [low, withAge(withAge(low, 'child', SQUARE), 'adult', SQUARE)],
+      [low, reframe(reframe(low, SQUARE, TALL), TALL, SQUARE)],
+      [f, scaleFigure(scaleFigure(f, 4, SQUARE), 1, SQUARE)],
+    ];
+    for (const [was, now] of pairs) {
+      const [hip, back] = [was, now].map((g) => jointsOf(g, SQUARE).hip);
+      expect(back[0]).toBeCloseTo(hip[0], 6);
+      expect(back[1]).toBeCloseTo(hip[1], 6);
+    }
+    expect(jointsOf(moveFigure(lying, 0, -30, SQUARE), SQUARE).hip[1]).toBeCloseTo(994, 6);
+  });
+
+  it('is sized with its top under the pointer, cut off below or not', () => {
+    for (const kind of KINDS) {
+      for (const down of [0, 0.5, 1]) {
+        const f = newFigure(kind, 0.5, SQUARE, []);
+        const at = moveFigure(f, 0, (1024 - trunk(f, SQUARE)[1]) * down, SQUARE);
+        const { y } = boxOf(at, SQUARE);
+        for (const share of [-0.5, 0, 0.01, 0.3, 0.6]) {
+          const by = share * (trunk(at, SQUARE)[1] - y);
+          expect(boxOf(stretchFigure(at, y, y + by, 20, SQUARE), SQUARE).y).toBeCloseTo(y + by, 6);
+        }
+      }
+    }
+  });
+
+  it('is sized with its top under the pointer while it is held at the bottom edge above its own ground', () => {
+    const low = moveFigure(newFigure('person', 0.5, SQUARE, []), 0, 400, SQUARE);
+    const sat = withPreset(low, 'lie', SQUARE);
+    const { y } = boxOf(sat, SQUARE);
+    for (const by of [-300, -40, -1, 0, 20]) expect(boxOf(stretchFigure(sat, y, y + by, 1, SQUARE), SQUARE).y).toBeCloseTo(y + by, 6);
+  });
+
+  it('is sized without a jump from the top edge, and by no less than the height given for a flat one', () => {
+    const large = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
+    expect(stretchFigure(large, 5, 5, 20, SQUARE).size).toBeCloseTo(3, 6);
+    const flat = moveFigure(withPreset(newFigure('person', 0.5, SQUARE, []), 'lie', SQUARE), 0, -5000, SQUARE);
+    const ground = groundOf(flat, SQUARE);
+    expect(stretchFigure(flat, ground, ground - 10, 20, SQUARE).size).toBeCloseTo(1.5, 6);
   });
 
   it('stays on its ground and in its place in a picture of another shape, and comes back as it was', () => {

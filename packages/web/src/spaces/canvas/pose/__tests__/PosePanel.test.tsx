@@ -142,6 +142,14 @@ describe('the figures on the picture', () => {
     expect(steps()).toBe(2);
   });
 
+  it('keeps the corner square under the pointer for someone cut off below', () => {
+    open();
+    drag(el('pose-figure-1'), [500, 500], [500, 3000]);
+    const { x, y, w } = boxOf(figure(), scene());
+    drag(el('pose-handle-size'), [x + w, y], [x + w, y + 200]);
+    expect(boxOf(figure(), scene()).y).toBeCloseTo(y + 200, 3);
+  });
+
   it('keeps the corner square inside the picture however large the figure, and sizes it back down', () => {
     open();
     const corner = (): [number, number] => ['x', 'y'].map((side) => Number(el('pose-handle-size').getAttribute(side)) + 5) as [number, number];
@@ -346,6 +354,19 @@ describe('the chosen figure', () => {
     expect(figure().build).toBe(1.7);
     expect(el('pose-panel')).toHaveTextContent('Heavy');
     expect(steps()).toBe(2);
+  });
+
+  it('leaves someone lying on their ground when their gender or build changes', () => {
+    open();
+    press('pose-preset-lie');
+    const ground = groundOf(figure(), scene());
+    press('pose-gender-male');
+    expect(groundOf(figure(), scene())).toBeCloseTo(ground, 6);
+    const slider = (id: string): HTMLElement => within(el(id)).getByRole('slider');
+    fireEvent.keyDown(slider('pose-build'), { key: 'End' });
+    fireEvent.keyUp(slider('pose-build'), { key: 'End' });
+    expect(figure().build).toBeGreaterThan(1.5);
+    expect(groundOf(figure(), scene())).toBeCloseTo(ground, 6);
   });
 
   it('shows what an undo brings back after a slider was moved, by a key or away and back by the mouse', () => {

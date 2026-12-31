@@ -5,7 +5,7 @@
 
 import { POSE_MAX_FIGURES, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { bonesOf, copyFigure, newFigure, placeFigure, reframe, same, type Frame, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
+import { bonesOf, copyFigure, held, newFigure, placeFigure, reframe, same, type Frame, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
 
 /** A changed scene and the figure chosen in it. */
 export interface PoseEdit {
@@ -90,10 +90,11 @@ export function replaceFigure(scene: PoseScene, f: PoseFigure): PoseScene {
  * Whether two figures look the same, a rounding error apart.
  * @param a - One figure.
  * @param b - The other.
+ * @param frame - The picture's size.
  * @returns True when they do.
  */
-export function drawnAlike(a: PoseFigure, b: PoseFigure): boolean {
-  const [one, other] = [a, b].map((f) => JSON.stringify({ ...f, bones: null }, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
+export function drawnAlike(a: PoseFigure, b: PoseFigure, frame: Frame): boolean {
+  const [one, other] = [a, b].map((f) => JSON.stringify({ ...held(f, frame), bones: null }, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
   return one === other && Object.entries(bonesOf(a)).every(([name, bone]) => same(bone, bonesOf(b)[name]));
 }
 

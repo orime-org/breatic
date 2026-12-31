@@ -286,6 +286,16 @@ export function unitOf(f: PoseFigure, frame: Frame): number {
  * @returns The joints, in pixels.
  */
 export function jointsOf(f: PoseFigure, frame: Frame): Joints {
+  return ownJoints(held(f, frame), frame);
+}
+
+/**
+ * Where every joint would be without the picture's edges, which is what a figure keeps.
+ * @param f - The figure.
+ * @param frame - The picture's size.
+ * @returns The joints, in pixels.
+ */
+function ownJoints(f: PoseFigure, frame: Frame): Joints {
   const u = unitOf(f, frame);
   const bones = bonesOf(f);
   const hip: Point = [f.x * frame.w, f.y * frame.h];
@@ -378,7 +388,16 @@ export function middleOf(f: PoseFigure, frame: Frame): number {
  * @returns Pixels from the top.
  */
 export function groundOf(f: PoseFigure, frame: Frame): number {
-  return Math.max(...Object.values(jointsOf(f, frame)).map((p) => p[1]));
+  return lowest(jointsOf(f, frame));
+}
+
+/**
+ * The lowest of some joints.
+ * @param joints - The joints.
+ * @returns Pixels from the top.
+ */
+function lowest(joints: Joints): number {
+  return Math.max(...Object.values(joints).map((p) => p[1]));
 }
 
 /**
@@ -390,17 +409,18 @@ export function groundOf(f: PoseFigure, frame: Frame): number {
  */
 function anchorOf(f: PoseFigure, frame: Frame): Point {
   if (f.kind === 'person') return [f.x, f.y];
-  const { hip, sh } = jointsOf(f, frame);
+  const { hip, sh } = ownJoints(f, frame);
   return [(hip[0] + sh[0]) / 2 / frame.w, (hip[1] + sh[1]) / 2 / frame.h];
 }
 
 /**
- * A figure moved back until its anchor is inside the picture, so there is always something of it to see and to press.
+ * A figure at the place it is drawn: moved back until its anchor is inside the picture, so there is always something of
+ * it to see and to press. It keeps its own place, so it goes back there when it fits again.
  * @param f - The figure.
  * @param frame - The picture's size.
  * @returns The figure.
  */
-function held<F extends PoseFigure>(f: F, frame: Frame): F {
+export function held<F extends PoseFigure>(f: F, frame: Frame): F {
   const [x, y] = anchorOf(f, frame);
   return { ...f, x: f.x + clamp(x, 0, 1) - x, y: f.y + clamp(y, 0, 1) - y };
 }
@@ -414,11 +434,11 @@ function held<F extends PoseFigure>(f: F, frame: Frame): F {
  * @returns The figure after, where it stood.
  */
 function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame, before: Frame = frame): F {
-  return held({
+  return {
     ...now,
     x: now.x + anchorOf(was, before)[0] - anchorOf(now, frame)[0],
-    y: now.y + groundOf(was, before) / before.h - groundOf(now, frame) / frame.h,
-  }, frame);
+    y: now.y + lowest(ownJoints(was, before)) / before.h - lowest(ownJoints(now, frame)) / frame.h,
+  };
 }
 
 /**
@@ -466,6 +486,17 @@ export function withHeight(f: PersonFigure, height: number, frame: Frame): Perso
 }
 
 /**
+ * A figure with another build, or a person of another gender.
+ * @param f - The figure.
+ * @param look - What changes.
+ * @param frame - The picture's size.
+ * @returns The figure, on the same ground.
+ */
+export function withLook(f: PoseFigure, look: Partial<Pick<PersonFigure, 'gender' | 'build'>>, frame: Frame): PoseFigure {
+  return keepGround(f, { ...f, ...look } as PoseFigure, frame);
+}
+
+/**
  * A figure drawn larger or smaller.
  * @param f - The figure.
  * @param size - Its new size, held to what a figure can be.
@@ -477,6 +508,26 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
+ * A figure sized until the top of it is where the pointer took it.
+ * @param f - The figure.
+ * @param from - Where the pointer was pressed, in pixels from the top.
+ * @param to - Where it is.
+ * @param least - The least height to size by; a flat figure at the top edge has next to nothing there.
+ * @param frame - The picture's size.
+ * @returns The figure, on the same ground.
+ */
+export function stretchFigure(f: PoseFigure, from: number, to: number, least: number, frame: Frame): PoseFigure {
+  const ground = groundOf(f, frame);
+  const anchor = anchorOf(held(f, frame), frame)[1] * frame.h;
+  // One cut off below shrinks about the place it is held by until its own ground is back, and about that from there.
+  const by = Math.min(
+    (Math.max(0, lowest(ownJoints(f, frame)) - ground) + from - to) / Math.max(ground - from, least),
+    (frame.h - anchor + from - to) / Math.max(anchor - from, least),
+  );
+  return scaleFigure(f, f.size * Math.max(0.05, 1 + by), frame);
+}
+
+/**
  * A figure moved across the picture.
  * @param f - The figure.
  * @param dx - Pixels to the right.
@@ -485,7 +536,8 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
  * @returns The figure.
  */
 export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame): PoseFigure {
-  return held({ ...f, x: f.x + dx / frame.w, y: f.y + dy / frame.h }, frame);
+  const { x, y } = held(f, frame);
+  return held({ ...f, x: x + dx / frame.w, y: y + dy / frame.h }, frame);
 }
 
 /**
@@ -564,7 +616,7 @@ export function pullHandle(f: PoseFigure, handle: string, to: Point, frame: Fram
     const [root, bone, ...rest] = handle !== 'head' ? TURNS[handle] : f.kind === 'person' ? ['neck', 'head'] : ['sh', 'neck', 'head'];
     const by = angleTo(j[root], to) - bones[bone][0];
     for (const name of [bone, ...rest]) point(name, bones[name][0] + by);
-    return held(withBones(f, bones), frame);
+    return withBones(f, bones);
   }
   const [root, middle, upper, lower] = limb;
   const a = Math.hypot(j[middle][0] - j[root][0], j[middle][1] - j[root][1]);
@@ -635,7 +687,7 @@ export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: r
   const room = (x: number): number => Math.min(...taken.map((g) => Math.abs(g - x)));
   const x = wanted.map((place) => clamp(place, inside, 1 - inside)).find((place) => room(place) >= 0.08)
     ?? Array.from({ length: 65 }, (_, i) => edge + ((1 - 2 * edge) * i) / 64).reduce((best, place) => (room(place) > room(best) ? place : best));
-  return held({ ...f, x: f.x + (x - middleOf(f, frame) / frame.w) }, frame);
+  return moveFigure(f, x * frame.w - middleOf(f, frame), 0, frame);
 }
 
 /**

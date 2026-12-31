@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { clamp } from '@web/lib/crop-math';
-import { boxOf, groundOf, handlesOf, jointsOf, moveFigure, pullHandle, scaleFigure, type Frame, type Point } from '@web/spaces/canvas/pose/pose-figure';
+import { boxOf, handlesOf, jointsOf, moveFigure, pullHandle, stretchFigure, type Frame, type Point } from '@web/spaces/canvas/pose/pose-figure';
 import { FigureArt } from '@web/spaces/canvas/pose/figure-art';
 
 /** The side of the square the picture is fitted in, in pixels. */
@@ -134,11 +134,7 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
             })}
             <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}
               className='cursor-nesw-resize fill-status-selected' stroke='white'
-              onPointerDown={(e) => start(e, selected, (to, from, frame) => {
-                // How tall the figure stands where it was pressed; a flat one at the top edge has next to nothing there.
-                const tall = Math.max(groundOf(selected, frame) - from[1], 20 * px);
-                return scaleFigure(selected, selected.size * Math.max(0.05, 1 + (from[1] - to[1]) / tall), frame);
-              })} />
+              onPointerDown={(e) => start(e, selected, (to, from, frame) => stretchFigure(selected, from[1], to[1], 20 * px, frame))} />
           </g>
         ) : null}
       </svg>

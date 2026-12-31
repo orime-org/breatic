@@ -25,7 +25,7 @@ import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { FigureThumb } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
 import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, resizeScene, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
-import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withPreset, type Age, type PersonFigure } from '@web/spaces/canvas/pose/pose-figure';
+import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure } from '@web/spaces/canvas/pose/pose-figure';
 import { buildName, heightText } from '@web/spaces/canvas/pose/pose-words';
 import type { PoseDraft } from '@web/stores/canvas-session';
 
@@ -182,7 +182,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
     setLive(null);
     // A key pressed during the drag may have deleted it, and one let go where it began changed nothing.
     const was = kept.figures.find((g) => g.id === f.id);
-    if (was !== undefined && !drawnAlike(was, f)) commit(replaceFigure(kept, f));
+    if (was !== undefined && !drawnAlike(was, f, kept)) commit(replaceFigure(kept, f));
   }, [commit, kept]);
   /**
    * Take a change that may not fit.
@@ -315,7 +315,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                 <>
                   <Setting label={t('canvas.pose.gender')}>
                     <Pick name='gender' value={selected.gender} items={GENDERS.map((g) => [g, t(`canvas.pose.${g}`)] as const)}
-                      onPick={(gender) => commit(withChosen({ ...base, gender }))} />
+                      onPick={(gender) => commit(withChosen(withLook(base, { gender }, kept)))} />
                   </Setting>
                   <Setting label={t('canvas.pose.age')}>
                     <Pick<Age> name='age' value={selected.age} items={AGES.map((a) => [a, t(`canvas.pose.ages.${a}`)] as const)}
@@ -332,7 +332,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                 ) : null}
                 <Setting label={t('canvas.pose.build')} value={t(`canvas.pose.builds.${buildName(selected.build)}`)}>
                   <Measure key={base.id} id='pose-build' label={t('canvas.pose.build')} value={base.build} range={POSE_BUILD} step={0.02}
-                    changed={(build) => ({ ...base, build })} onPreview={setLive} onCommit={keep} />
+                    changed={(build) => withLook(base, { build }, kept)} onPreview={setLive} onCommit={keep} />
                 </Setting>
               </div>
             </>

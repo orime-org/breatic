@@ -45,7 +45,7 @@ const placed = {
   mirrored: z.boolean().optional(),
   build: within(POSE_BUILD),
   size: within(POSE_SIZE),
-  /** The hips' place as a share of the picture; a large figure's hips may lie outside it. */
+  /** Where the hips were put, as a share of the picture; it may lie outside, and the figure is then drawn held inside. */
   x: z.number().min(-10).max(10),
   y: z.number().min(-10).max(10),
 };
