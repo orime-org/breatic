@@ -39,9 +39,10 @@ export interface DocScopedCache<TValue, TInputs = void> {
   get: (doc: Y.Doc, name: string, inputs: TInputs) => TValue;
   /**
    * The value already built for a document, or undefined when there is none.
-   * Never builds one: for a reader that must not create what it reads.
+   * Never builds one: for a reader that must not create what it reads. Given
+   * the document, one built for a document since replaced counts as none.
    */
-  peek: (name: string) => TValue | undefined;
+  peek: (name: string, doc?: Y.Doc) => TValue | undefined;
   /**
    * Tear down and drop the value for a document. Called when a tab closes, so
    * reopening the Space starts clean. No-op for an unknown name.
@@ -108,8 +109,9 @@ export function createDocScopedCache<TValue, TInputs = void>(
       entries.set(name, { value, doc });
       return value;
     },
-    peek(name: string): TValue | undefined {
-      return entries.get(name)?.value;
+    peek(name: string, doc?: Y.Doc): TValue | undefined {
+      const entry = entries.get(name);
+      return doc === undefined || entry?.doc === doc ? entry?.value : undefined;
     },
     evict,
     has(name: string): boolean {

@@ -15,6 +15,7 @@ import type { ChatAttachedChip } from "@shared/schemas/api.js";
 import type { CreditSourceKind } from "@shared/types/credit.js";
 import type { MembershipTier } from "@shared/types/membership.js";
 import type { ProjectRole } from "@shared/types/role.js";
+import type { AgentRunsOn, LocalAskOption, LocalFailureReason } from "@shared/schemas/local-agent.js";
 import type { AgentProfile } from "@shared/schemas/agent-profile.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@shared/types/task-failure.js";
 import type { TimelineRate } from "@shared/timeline/time.js";
@@ -65,6 +66,12 @@ export interface ConversationEntity extends AgentProfile {
   agentModel: string | null;
   /** Its place in the user's own order within the project, smallest on top (inner#2250). */
   sortOrder: number;
+  /** Where it runs: on our servers, or on one of its user's computers (inner#2487). Never changes. */
+  runsOn: AgentRunsOn;
+  /** The computer a local Agent runs on; null for an online one. */
+  computerId: string | null;
+  /** That computer's name, for the user's other devices. */
+  computerName: string | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -235,7 +242,11 @@ export type MessagePart =
    * text, no reasoning and no tool call, and a row with an empty list is
    * indistinguishable from nothing having happened.
    */
-  | { type: "interrupted"; reason?: "account_access" }
+  | {
+    type: "interrupted";
+    /** Set when it was not the user who stopped it: the account's access ended, or the computer a local Agent works on went away (inner#2487). */
+    reason?: "account_access" | "client_gone";
+  }
   /**
    * The turn could not be finished: the provider refused, or something in the
    * loop threw. Whatever had been written stands, and this says it stopped
@@ -261,16 +272,19 @@ export type MessagePart =
      * (inner#1953): the key was refused, its row is gone, or its upstream could
      * not be reached; the user is told which upstream and whose key, and what to do: change or top up the key, pick
      * another upstream, or run it again later. `content_blocked` is content the model's review refused (inner#2417).
+     * The `local_` reasons are a local run whose program could not go on (inner#2487).
      */
-    reason?: "too_long" | "shutdown" | "content_blocked" | ChatKeyFailureReason;
+    reason?: "too_long" | "shutdown" | "content_blocked" | ChatKeyFailureReason | LocalFailureReason;
     /** The upstream whose key failed, for an account-key reason. */
     upstream?: string;
     /** Why the upstream refused the key, for `account_key_failed`. */
     keyReason?: ChatKeyRefusal;
     /** The account the key belongs to, for an account-key reason. */
     keyOwner?: string;
-    /** The model's own words about the content it refused, for `content_blocked`. */
+    /** The model's own words about the content it refused, for `content_blocked`, or the program's, for a `local_` reason. */
     said?: string;
+    /** The name of the program that ran it, for a `local_` reason. */
+    program?: string;
   }
   /**
    * A message the user sent while this turn ran, taken in at the step
@@ -284,6 +298,12 @@ export type MessagePart =
     sentAt: string;
     parts: Array<{ type: "attachment"; chip: ChatAttachedChip } | { type: "text"; text: string }>;
   }
+  /**
+   * What the user answered when a local Agent's program asked for something
+   * outside the Project's folder or to run a command (inner#2487), kept with
+   * what was asked. An ask nobody answered is not kept.
+   */
+  | { type: "local-answer"; askId: string; title: string; option: LocalAskOption }
   /**
    * The turn reached the ceiling on one call's output and stopped mid-sentence.
    *

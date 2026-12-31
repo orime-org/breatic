@@ -45,6 +45,8 @@ export interface EstimateInput {
   readonly prompt?: string;
   /** Clip lengths in seconds of the sources in each param, keyed like `params`. */
   readonly durations?: Readonly<Record<string, readonly number[]>>;
+  /** The pixels (width times height) of each frame of the sources whose size is known, keyed like `params`. */
+  readonly pixels?: Readonly<Record<string, readonly number[]>>;
   /**
    * Params the caller fills from media it already holds, counted as sources
    * whatever fill the catalog declares them with (a mini-tool's source and
@@ -65,6 +67,8 @@ export interface PreparedRun {
   prompt: string;
   /** Clip lengths of the sources whose every clip length is known, by our param name. */
   durations: Record<string, number[]>;
+  /** The pixels of each frame of the sources whose size is known, by our param name. */
+  pixels?: Readonly<Record<string, readonly number[]>>;
   /** The required sources not yet picked, each standing in as one placeholder. */
   placeholders: string[];
   /** The sources sent without every clip length known. */
@@ -76,7 +80,8 @@ export interface PreparedRun {
  * least that, while something the price reads is not known yet (a source's
  * length, a required source not picked, text not written) -- counting only
  * what every such run pays; at most that, when a call a reused source skips
- * is counted in; or that much per thousand characters, while the text is
+ * is counted in or the price takes the largest case of something not known (a
+ * source's frame size); or that much per thousand characters, while the text is
  * empty and what every run pays follows the text alone.
  */
 export const ESTIMATE_BOUNDS = ["exact", "at_least", "at_most", "per_thousand_chars"] as const;
@@ -150,7 +155,7 @@ export function prepareRunParams(model: PreparableModel, input: EstimateInput): 
       else durationsMissing.push(name);
     }
   }
-  return { params, prompt: prompt === "" ? "" : joined.prompt, durations, placeholders, durationsMissing };
+  return { params, prompt: prompt === "" ? "" : joined.prompt, durations, ...(input.pixels && { pixels: input.pixels }), placeholders, durationsMissing };
 }
 
 /**

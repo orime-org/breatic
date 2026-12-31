@@ -51,6 +51,9 @@ function withoutOpenRouter(): ReturnType<typeof llmConfig> {
   return config;
 }
 
+/** The token prices the repository ships. */
+const SHIPPED = yaml<{ prices: NonNullable<NonNullable<ReturnType<typeof llmConfig>["llm"]>["prices"]>; openrouter_prices: Record<string, { input_cache_miss_per_mtok: number; output_per_mtok: number }> }>("provider/llm.yaml");
+
 describe("costOf", () => {
   it("takes the cost OpenRouter reported", () => {
     const cost = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.costOf({
@@ -270,6 +273,62 @@ describe("costOf by the price table, to the cent (critical path)", () => {
   });
 });
 
+describe("a direct price that rises above an input size (critical path, inner#2525)", () => {
+  const LONG = 272_000;
+  /** GPT 6.3 Astra's prices per million tokens as OpenAI's pricing page states them, at most and above 272,000 input tokens. */
+  const SHORT_PRICE = { miss: 8, hit: 0.4, write: 10, output: 40 };
+  const LONG_PRICE = { miss: 16, hit: 0.8, write: 20, output: 60 };
+
+  /**
+   * What a finished call straight to OpenAI cost.
+   * @param prices - The model's direct prices, the shipped ones by default.
+   * @param tokens - The call's tokens.
+   * @param cacheTtl - The cache lifetime the caller asked for.
+   * @returns The cost.
+   */
+  const astra = (tokens: { miss: number; hit: number; write: number; output: number }, cacheTtl: "5m" | "1h" = "1h", prices = SHIPPED.prices["openai/gpt-6.3-astra"]!): unknown => {
+    const config = llmConfig(fakes);
+    config.llm!.prices!["openai/gpt-6.3-astra"] = prices;
+    const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const input = tokens.miss + tokens.hit + tokens.write;
+    return provider.llm.costOf({
+      model: "openai/gpt-6.3-astra",
+      usage: {
+        inputTokens: input,
+        inputTokenDetails: { noCacheTokens: tokens.miss, cacheReadTokens: tokens.hit, cacheWriteTokens: tokens.write },
+        outputTokens: tokens.output,
+        outputTokenDetails: { textTokens: tokens.output, reasoningTokens: 0 },
+        totalTokens: input + tokens.output,
+      },
+      providerMetadata: { breatic: { upstream: "openai", cacheTtl, sentAt: Date.parse("2026-12-31T12:00:00Z") } },
+    });
+  };
+  const usdAt = (price: typeof SHORT_PRICE, t: { miss: number; hit: number; write: number; output: number }): number =>
+    (t.miss * price.miss + t.hit * price.hit + t.write * price.write + t.output * price.output) / 1_000_000;
+
+  it.each([
+    ["one token under the size", LONG - 1, SHORT_PRICE],
+    ["exactly the size", LONG, SHORT_PRICE],
+    ["one token above it", LONG + 1, LONG_PRICE],
+  ])("prices every token of a call of %s by its whole input, cached and written tokens counted", (_name, input, price) => {
+    const tokens = { miss: input - 200_000 - 1_000, hit: 200_000, write: 1_000, output: 500 };
+    for (const ttl of ["5m", "1h"] as const) {
+      expect((astra(tokens, ttl) as { usd: number }).usd, ttl).toBeCloseTo(usdAt(price, tokens), 12);
+    }
+  });
+
+  it("takes the off-peak factor off the price above the size, and never off the size", () => {
+    const prices = [{
+      input_cache_miss_per_mtok: 8,
+      output_per_mtok: 40,
+      long_context: { above_input_tokens: 1_000, price: { input_cache_miss_per_mtok: 16, output_per_mtok: 60 } },
+      off_peak: { factor: 0.5, peak_utc: [{ days: [0], from: "01:00", to: "02:00" }] },
+    }] as NonNullable<typeof SHIPPED.prices>[string];
+    expect((astra({ miss: 1_000, hit: 0, write: 0, output: 10 }, "1h", prices) as { usd: number }).usd).toBeCloseTo((1_000 * 4 + 10 * 20) / 1_000_000, 12);
+    expect((astra({ miss: 1_001, hit: 0, write: 0, output: 10 }, "1h", prices) as { usd: number }).usd).toBeCloseTo((1_001 * 8 + 10 * 30) / 1_000_000, 12);
+  });
+});
+
 describe("a direct price that changes on a stated date (critical path)", () => {
   const CHANGES_AT = Date.parse("2027-01-01T00:00:00Z");
 
@@ -379,8 +438,6 @@ describe("a direct price that changes on a stated date (critical path)", () => {
 });
 
 describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00-10:00 UTC on weekdays (critical path)", () => {
-  /** The direct and OpenRouter prices llm.yaml ships. */
-  const SHIPPED = yaml<{ prices: NonNullable<NonNullable<ReturnType<typeof llmConfig>["llm"]>["prices"]>; openrouter_prices: Record<string, { input_cache_miss_per_mtok: number; output_per_mtok: number }> }>("provider/llm.yaml");
   /** Each model's peak price per million tokens: cache miss and output, as DeepSeek's pricing page states them. */
   const PEAK: Readonly<Record<string, readonly [number, number]>> = { "deepseek/deepseek-v4-pro": [1.32, 3.96], "deepseek/deepseek-v4.1-flash-1214": [0.3, 1.2] };
   /** Monday 2026-11-09, 00:00 UTC. */

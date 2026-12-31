@@ -6,34 +6,30 @@
  * (inner#1314 design §5.2).
  *
  * The move is two transactions, the put-down and then the take-away. Yjs has
- * no move, and y-prosemirror's `updateYFragment` matches a changed list of
- * children by identity from both ends and rewrites the middle in place by
- * position (`sync-plugin.js` `updateYFragment`); a transaction that only
- * inserts, or only deletes, keeps every untouched column and every block in
- * between on its own Yjs element, so words a collaborator types there stay.
+ * no move, and the first only inserts, or wraps a target that stands in no
+ * group yet, which writes that one anew; the second only deletes. So every
+ * other column and block stays the Yjs element it is, and words a
+ * collaborator types there stay.
  * Putting down first means a group never stands with one column in between:
  * a collaborator's own repair would dissolve it (§5.1), and the put-down
  * would then land in a group that is gone. The copy put down carries the
  * row's ids; a collaborator's editor keeps them while it shows both copies,
  * as BlockNote's `UniqueID` leaves the ids of a remote change alone (patched,
  * as Tiptap's own `UniqueID` does).
- * The two land in one undo step: the undo manager merges changes made within
- * its capture timeout.
+ * The two land in one undo step: the undo manager keeps a step open for all
+ * that one event handler writes (`holdOpen` in `document-undo-blocknote.ts`).
  */
 
 import type { BlockNoteEditor } from '@blocknote/core';
 import { Fragment, Node as PMNode, Slice, type ResolvedPos } from '@tiptap/pm/model';
 import { PluginKey } from '@tiptap/pm/state';
 import { ReplaceAroundStep } from '@tiptap/pm/transform';
-import type * as Y from 'yjs';
-import { ySyncPluginKey } from 'y-prosemirror';
 
-import { docNameOf } from '@web/data/yjs/manager';
-import { checkAdd } from '@web/data/yjs/space-write';
 import { DOC_COLUMN, DOC_COLUMN_LIST, meanWeight, weightsOf } from '@web/spaces/document/document-column-geometry';
 import { liftOnlyColumn } from '@web/spaces/document/document-column-repair';
 import { rangeToLift } from '@web/spaces/document/document-drag-move';
 import { positionOf, rowById, type RowInDocument } from '@web/spaces/document/document-row-by-id';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 
 /**
  * Meta on the put-down of a lone block's move within its group: the id of
@@ -109,9 +105,7 @@ export function dropRowBeside(
   // The move is two transactions; the gate is asked once before the first,
   // so a Space that cannot take the put-down writes neither (design 5.2, as
   // `refusedForSize` asks before a proposal lands).
-  const ydoc = (ySyncPluginKey.getState(view.state) as { doc?: Y.Doc } | undefined)?.doc ?? null;
-  const name = docNameOf(ydoc);
-  if (name !== null && !checkAdd(name).ok) return false;
+  if (!takesAdd(view.state)) return false;
   const fromGroup = columnAround(before.resolve(dragged.from));
   let around = columnAround(before.resolve(target.from));
   const sameGroup = fromGroup !== null && around !== null && fromGroup.groupPos === around.groupPos;

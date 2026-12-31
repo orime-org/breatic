@@ -8,8 +8,15 @@
  * deleted subtree stays an `Item` with `ContentDeleted`, its children become `GC` structs, and the code after reads
  * fields neither has. `patches/yjs@13.6.33.patch` applies the two checks of yjs/yjs#818 to the parent chain, so the item
  * is skipped the way a remote conflict already is. Each case below threw before the patch, at the place its title names.
+ *
+ * The patch also keeps a peer's value a conflict once an undo brought it back (inner#2487): yjs passes over it for having
+ * been restored, and the undo after that writes an older value over it. And an undo of words that came back joined with a
+ * peer's words behind them no longer takes those along. Words that came back in more than one piece are taken back
+ * whole, and whole they come back with what they lay in, where they were. And a value of one's own that was taken back
+ * is no conflict for the value before it.
  */
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -95,5 +102,280 @@ describe('undo over collected redone copies (inner#2321)', () => {
     expect(undoManager.undo()).not.toBeNull();
     expect(undoManager.undo()).toBeNull();
     expect(nodes.toJSON()).toEqual({ n2: { name: 'a' } });
+  });
+});
+
+describe('undo of words with a peer\'s behind them (inner#2487)', () => {
+  it('leaves the peer\'s where both came back together from an earlier undo', () => {
+    const doc = new Y.Doc();
+    const body = doc.getArray<Y.Text>('body');
+    const manager = new Y.UndoManager(body, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+    body.insert(0, [new Y.Text()]);
+    doc.transact(() => { body.get(0).insert(0, 'mine'); }, 'local');
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    peer.getArray<Y.Text>('body').get(0).insert(4, ' theirs');
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer), 'remote');
+    doc.transact(() => { body.delete(0); }, 'local');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('mine theirs');
+    manager.undo();
+    expect(body.get(0).toString()).toBe(' theirs');
+  });
+});
+
+describe('undo of words that came back once already (inner#2487)', () => {
+  /**
+   * A body of one text, whose changes are a step each.
+   * @returns The body, its undo history, and what makes a step.
+   */
+  const written = (): { body: Y.Array<Y.Text>; manager: Y.UndoManager; step: (write: () => void) => void } => {
+    const doc = new Y.Doc();
+    const body = doc.getArray<Y.Text>('body');
+    body.insert(0, [new Y.Text()]);
+    return { body, manager: new Y.UndoManager(body, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
+  };
+
+  /**
+   * A body as a page that opens the document reads it.
+   * @param body - The body.
+   * @returns Its texts.
+   */
+  const reloaded = (body: Y.Array<Y.Text>): string => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(body.doc!));
+    return doc.getArray<Y.Text>('body').toArray().map((text) => text.toString()).join('/');
+  };
+
+  it('takes all of them back where something was written between them since', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).delete(0, 9); });
+    manager.undo();
+    step(() => { body.get(0).insert(6, 'red '); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('quick fox');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('');
+  });
+
+  it('brings all of them back with the text they lay in', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).delete(4, 6); });
+    manager.undo();
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The quick fox');
+  });
+
+  it('brings back whole what was typed ahead of words that came back', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'fox'); });
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).delete(4, 3); });
+    manager.undo();
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The fox');
+  });
+
+  it('puts them where they were, for a peer and after a reload too', () => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'quick fox'); });
+    step(() => { body.get(0).delete(5, 4); });
+    manager.undo();
+    step(() => { body.get(0).insert(6, 'red '); });
+    step(() => { body.delete(0); });
+    manager.undo();
+    expect(body.get(0).toString()).toBe('quick red fox');
+    expect(reloaded(body)).toBe('quick red fox');
+  });
+
+  it.each([
+    ['took the end of the words before them', 18, ''],
+    ['put another word in place of the one before them', 16, 'cat'],
+  ])('puts them where they go had their block never gone, once a peer %s', (_, from, instead) => {
+    const after = (times: number): string => {
+      const doc = new Y.Doc();
+      const blocks = doc.getArray<Y.Text>('blocks');
+      const manager = new Y.UndoManager(blocks, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+      blocks.push([new Y.Text('The quick brown fox jumps')]);
+      doc.transact(() => { blocks.get(0).delete(19, 6); }, 'local');
+      const goAndComeBack = (): void => {
+        doc.transact(() => { blocks.delete(0); }, 'local');
+        manager.undo();
+      };
+      if (times > 0) goAndComeBack();
+      doc.transact(() => {
+        blocks.get(0).delete(from, 19 - from);
+        blocks.get(0).insert(from, instead);
+      }, 'peer');
+      if (times > 1) goAndComeBack();
+      manager.undo();
+      return blocks.get(0).toString();
+    };
+    expect(after(0)).toMatch(/^The quick brown .*jumps/);
+    expect([after(1), after(2)]).toEqual([after(0), after(0)]);
+  });
+
+  it.each([1, 2])('takes only its own words back, where a peer put another in place of one, once their block went and came back %i times', (times) => {
+    const { body, manager, step } = written();
+    step(() => { body.get(0).insert(0, 'The '); });
+    step(() => { body.get(0).insert(4, 'quick brown'); });
+    for (let time = 0; time < times; time += 1) {
+      step(() => { body.delete(0); });
+      manager.undo();
+      if (time > 0) continue;
+      body.doc!.transact(() => {
+        body.get(0).delete(10, 5);
+        body.get(0).insert(10, 'elephant');
+      }, 'peer');
+    }
+    expect(body.get(0).toString()).toBe('The quick elephant');
+    manager.undo();
+    expect(body.get(0).toString()).toBe('The elephant');
+  });
+
+  it('goes through every state one user left, both ways, whatever they did', () => {
+    const at = fc.nat(30);
+    const op = fc.oneof(
+      fc.record({ op: fc.constant('insert' as const), at, length: fc.integer({ min: 1, max: 8 }) }),
+      fc.record({ op: fc.constant('delete' as const), at, length: fc.integer({ min: 1, max: 8 }) }),
+      fc.record({ op: fc.constantFrom('undo' as const, 'undo' as const, 'redo' as const, 'drop' as const), at, length: at }),
+    );
+    fc.assert(fc.property(fc.array(op, { maxLength: 20 }), (ops) => {
+      const { body, manager, step } = written();
+      const now = (): string => body.toArray().map((text) => text.toString()).join('/');
+      let states = [now()];
+      let reached = 0;
+      for (const { op: kind, at: where, length } of ops) {
+        const text = body.length > 0 ? body.get(0) : undefined;
+        if (kind === 'undo' || kind === 'redo') {
+          const to = reached + (kind === 'undo' ? -1 : 1);
+          if (states[to] === undefined) continue;
+          manager[kind]();
+          reached = to;
+          expect(now()).toBe(states[to]);
+          expect(reloaded(body)).toBe(states[to]);
+          continue;
+        }
+        if (!text || (kind === 'delete' && text.length === 0)) continue;
+        const from = where % (kind === 'delete' ? text.length : text.length + 1);
+        step(() => { if (kind === 'insert') text.insert(from, 'abcdefgh'.slice(0, length)); else if (kind === 'delete') text.delete(from, Math.min(length, text.length - from)); else body.delete(0); });
+        states = [...states.slice(0, reached += 1), now()];
+      }
+    }), { numRuns: 3000 });
+  });
+});
+
+describe('undo over values of one\'s own (inner#2487)', () => {
+  /**
+   * A field in an entry, whose changes are a step each.
+   * @returns The entries, their undo history, and what makes a step.
+   */
+  const kept = (): { entries: Y.Map<Y.Map<number>>; manager: Y.UndoManager; step: (write: () => void) => void } => {
+    const doc = new Y.Doc();
+    const entries = doc.getMap<Y.Map<number>>('entries');
+    entries.set('a', new Y.Map<number>());
+    return { entries, manager: new Y.UndoManager(entries, { trackedOrigins: new Set(['local']), captureTimeout: 0 }), step: (write) => { doc.transact(write, 'local'); } };
+  };
+
+  it('brings a value back past those that were set and taken back after it', () => {
+    const { entries, manager, step } = kept();
+    const field = entries.get('a')!;
+    entries.doc!.transact(() => { field.set('x', 1); });
+    step(() => { field.delete('x'); });
+    for (const value of [2, 3]) {
+      step(() => { field.set('x', value); });
+      manager.undo();
+    }
+    manager.undo();
+    expect(field.get('x')).toBe(1);
+  });
+
+  it('goes through every state one user left, both ways, whatever they did', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('set', 'set', 'unset', 'drop', 'make', 'undo', 'undo', 'undo', 'redo', 'redo'), { maxLength: 20 }), (ops) => {
+      const { entries, manager, step } = kept();
+      const now = (): string => JSON.stringify(entries.toJSON());
+      let states = [now()];
+      let reached = 0;
+      ops.forEach((op, at) => {
+        if (op === 'undo' || op === 'redo') {
+          const to = reached + (op === 'undo' ? -1 : 1);
+          if (states[to] === undefined) return;
+          manager[op]();
+          reached = to;
+          expect(now()).toBe(states[to]);
+          return;
+        }
+        const entry = entries.get('a');
+        if (op === 'make' ? entry !== undefined : entry === undefined || (op === 'unset' && !entry.has('x'))) return;
+        step(() => {
+          if (op === 'set') entry!.set('x', at);
+          else if (op === 'unset') entry!.delete('x');
+          else if (op === 'drop') entries.delete('a');
+          else entries.set('a', new Y.Map<number>([['x', at]]));
+        });
+        states = [...states.slice(0, reached += 1), now()];
+      });
+    }), { numRuns: 3000 });
+  });
+});
+
+describe('undo over a peer\'s value (inner#2487)', () => {
+  it('never changes a field that holds one, however it came back', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('own', 'own', 'unset', 'peer', 'undo', 'undo', 'redo'), { maxLength: 16 }), (steps) => {
+      const doc = new Y.Doc();
+      const map = doc.getMap<string>('m');
+      map.set('name', 'first');
+      const peer = new Y.Doc();
+      const sync = (): void => {
+        Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(peer)), 'remote');
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
+      };
+      sync();
+      const manager = new Y.UndoManager(map, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+      steps.forEach((step, at) => {
+        const before = map.get('name');
+        if (step === 'own') doc.transact(() => { map.set('name', `own ${at}`); }, 'local');
+        else if (step === 'unset') doc.transact(() => { map.delete('name'); }, 'local');
+        else if (step === 'peer') peer.getMap('m').set('name', `peer ${at}`);
+        else manager[step]();
+        sync();
+        if (step === 'undo' && before?.startsWith('peer')) expect(map.get('name')).toBe(before);
+        expect(peer.getMap('m').get('name')).toBe(map.get('name'));
+      });
+    }), { numRuns: 2000 });
+  });
+
+  it('never changes a field of a thing that went and came back since', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('own', 'unset', 'peer', 'gone', 'undo', 'undo', 'redo'), { maxLength: 16 }), (steps) => {
+      const doc = new Y.Doc();
+      const nodes = doc.getMap<Y.Map<string>>('nodes');
+      nodes.set('n', new Y.Map<string>([['group', 'first']]));
+      const peer = new Y.Doc();
+      const sync = (): void => {
+        Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc, Y.encodeStateVector(peer)), 'remote');
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
+      };
+      sync();
+      const manager = new Y.UndoManager(nodes, { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+      const group = (): string | undefined => nodes.get('n')?.get('group');
+      steps.forEach((step, at) => {
+        const before = group();
+        const was = nodes.has('n');
+        if (step === 'undo' || step === 'redo') manager[step]();
+        else if (step === 'peer') peer.getMap<Y.Map<string>>('nodes').get('n')?.set('group', `peer ${at}`);
+        else doc.transact(() => {
+          if (step === 'gone') nodes.delete('n');
+          else if (step === 'unset') nodes.get('n')?.delete('group');
+          else nodes.get('n')?.set('group', `own ${at}`);
+        }, 'local');
+        sync();
+        if (step === 'undo' && was && nodes.has('n') && before?.startsWith('peer')) expect(group()).toBe(before);
+      });
+    }), { numRuns: 2000 });
   });
 });

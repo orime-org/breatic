@@ -711,16 +711,18 @@ export function removeFormulaBlock(editor: AnyEditor, view: EditorView, pos: num
   const cell = cellDepthOf($pos);
   const cellStart = cell < 0 ? -1 : $pos.start(cell);
   const children = (editor.getBlock(id) as { children: never[] } | undefined)?.children ?? [];
-  if (children.length > 0) editor.replaceBlocks([id], children);
-  else editor.removeBlocks([id]);
-  const { state } = view;
-  const $at = state.doc.resolve(Math.min(at, state.doc.content.size));
-  let near = Selection.near($at, back ? -1 : 1);
-  if (cellStart >= 0) {
-    const $cell = state.doc.resolve(cellStart);
-    if (near.from < cellStart || near.from > $cell.end()) near = Selection.near($at, back ? 1 : -1);
-  }
-  view.dispatch(state.tr.setSelection(near));
+  // One transaction, so a Space with no room for the lines refuses it and the caret's move together.
+  editor.transact((tr) => {
+    if (children.length > 0) editor.replaceBlocks([id], children);
+    else editor.removeBlocks([id]);
+    const $at = tr.doc.resolve(Math.min(at, tr.doc.content.size));
+    let near = Selection.near($at, back ? -1 : 1);
+    if (cellStart >= 0) {
+      const $cell = tr.doc.resolve(cellStart);
+      if (near.from < cellStart || near.from > $cell.end()) near = Selection.near($at, back ? 1 : -1);
+    }
+    tr.setSelection(near);
+  });
 }
 
 /** A node view as ProseMirror takes it. */

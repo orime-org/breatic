@@ -55,6 +55,11 @@ describe('the waiting area', () => {
     expect(screen.getByTestId('chat-waiting-note').textContent).toBe('You have reached your monthly spend limit in this Studio.');
   });
 
+  it('says a local Agent waits for its client, unless a card waits first (inner#2487)', () => {
+    setup({ away: 'Studio Mac' });
+    expect(screen.getByTestId('chat-waiting-note')).toHaveTextContent('Waiting for the desktop app on “Studio Mac” to come online.');
+  });
+
   it('takes a message back into the box, or deletes it (WB-20, WB-21)', () => {
     const onTakeBack = setup();
     const [first] = screen.getAllByTestId('chat-waiting-item');

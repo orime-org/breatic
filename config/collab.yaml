@@ -247,6 +247,11 @@ document_schema:
 # Temporary (#1362): removed with the conversion once no stored table is left.
 doc_table_migrate_lock_ms: 300000
 
+# How long one instance holds the per-document lock under which it gives table
+# cells that share an id one of their own (inner#2487). The lock is never
+# released, only expires; it has to outlast store_interval_ms by far.
+table_cell_ids_lock_ms: 300000
+
 # How long one instance holds the per-document lock under which it brings a
 # stored Timeline to the current version: pixel-offset clips become frame
 # offsets (#1502), tracks lose their kind and kindless placeholders name video

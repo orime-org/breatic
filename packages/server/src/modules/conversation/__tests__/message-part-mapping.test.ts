@@ -655,3 +655,19 @@ it("keeps an account interruption source across the custom data wire channel", (
   const part = { type: "interrupted", reason: "account_access" } as const;
   expect(toStoredParts(toUiParts([part]))).toEqual([part]);
 });
+
+describe("what the user answered a local Agent's program (inner#2487)", () => {
+  const ASK = { type: "data-local-ask", id: "k1", data: { title: "~/Desktop/a.png", options: ["once", "deny"] } };
+  const ANSWER = { type: "data-local-answer", id: "k1", data: { askId: "k1", option: "once" } };
+
+  it("is stored with what was asked, and read back as one answer", () => {
+    const stored = toStoredParts([ASK, ANSWER] as never);
+    expect(stored).toEqual([{ type: "local-answer", askId: "k1", title: "~/Desktop/a.png", option: "once" }]);
+    expect(toUiParts(stored)).toEqual([{ type: "data-local-answer", data: { askId: "k1", title: "~/Desktop/a.png", option: "once" } }]);
+  });
+
+  it("is not stored while nobody has answered, or for an answer to nothing", () => {
+    expect(toStoredParts([ASK] as never)).toEqual([]);
+    expect(toStoredParts([ANSWER] as never)).toEqual([]);
+  });
+});

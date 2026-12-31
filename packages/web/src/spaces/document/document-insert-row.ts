@@ -26,6 +26,7 @@ import { QUOTED } from '@web/spaces/document/document-list-block';
 import { MATH_BLOCK } from '@web/spaces/document/document-math';
 import { markOwnUndoStep } from '@web/spaces/document/document-undo-step';
 import { DOC_TABLE, DOC_TABLE_CELL, DOC_TABLE_ROW } from '@web/spaces/document/document-table-nodes';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 
 /** How many rows and columns a new table has. */
 export interface TableSize {
@@ -144,7 +145,8 @@ export function insertRowForMenu(
  * @param editor - The editor to write to.
  * @param row - The block the menu was opened on.
  * @param choice - The entry that was picked.
- * @returns The id of a formula block made, whose box opens next.
+ * @returns The id of a formula block made, whose box opens next; none when
+ *   the Space takes no add, which leaves the document as it was.
  * @throws {Error} `Block with ID … not found`, from BlockNote's
  *   `insertBlocks`, when the pressed block is no longer in the document.
  */
@@ -153,6 +155,7 @@ export function insertBelow(
   row: PressedBlock,
   choice: InsertChoice,
 ): string | undefined {
+  if (!takesAdd(editor.prosemirrorState)) return undefined;
   if (choice === DIVIDER) {
     insertRowForMenu(editor, row, [{ type: DIVIDER }]);
   } else if (choice === COLUMNS) {
@@ -241,7 +244,8 @@ export function isEmptyParagraph(row: PressedBlock | undefined): boolean {
  * @param editor - The editor to write to.
  * @param row - The empty paragraph the plus is on, read from the document now.
  * @param choice - The entry that was picked.
- * @returns The id of a formula block made, whose box opens next.
+ * @returns The id of a formula block made, whose box opens next; none when
+ *   the Space takes no add, which leaves the document as it was.
  * @throws {Error} `Block with ID … not found`, from BlockNote, when the row is
  *   no longer in the document.
  */
@@ -250,6 +254,7 @@ export function fillEmptyRow(
   row: PressedBlock,
   choice: InsertChoice,
 ): string | undefined {
+  if (!takesAdd(editor.prosemirrorState)) return undefined;
   if (choice === FORMULA) {
     // `updateBlock` keeps the row's id and its quote.
     editor.updateBlock(row.id, { type: MATH_BLOCK } as never);

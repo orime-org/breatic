@@ -276,3 +276,39 @@ describe('a refusal that may come from an out-of-date page', () => {
     expect(await pending).toBeInstanceOf(StreamRefusedError);
   });
 });
+
+describe('a stream whose server fell silent', () => {
+  /** What the library takes, as far as these cases drive it. */
+  interface Driven {
+    method?: string;
+    signal: AbortSignal;
+    onopen: (response: Response) => Promise<void>;
+    onmessage: (message: { data: string }) => void;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is dropped once the beats stop, and not while they come', async () => {
+    vi.useFakeTimers();
+    let driven!: Driven;
+    fetchEventSourceMock.mockImplementationOnce((_url: string, options: Driven) => {
+      driven = options;
+      // As the library does: an abort settles it like a clean end.
+      return new Promise<void>((resolve) => options.signal.addEventListener('abort', () => resolve()));
+    });
+    const onError = vi.fn();
+    void sseStream({ url: '/local-agent/events', method: 'GET', parseEvent: (d) => d, onEvent: () => undefined, onError, silentMs: 1000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(driven.method).toBe('GET');
+    await driven.onopen(new Response('', { headers: { 'Content-Type': 'text/event-stream' } }));
+    for (let i = 0; i < 5; i += 1) {
+      await vi.advanceTimersByTimeAsync(900);
+      driven.onmessage({ data: '' });
+    }
+    expect(onError).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(onError).toHaveBeenCalledWith(expect.any(StreamDroppedError));
+  });
+});

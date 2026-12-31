@@ -665,6 +665,28 @@ describe('the caret after content, with nested blocks about', () => {
     });
   });
 
+  it.each([
+    ['a picture above an empty heading', [{ type: 'image', props: { url: PIC } }, { type: 'heading', props: { level: 1 } }], ['paragraph:N', 'heading#1:']],
+    ['a picture above an empty checked item', [{ type: 'image', props: { url: PIC } }, { type: 'checkListItem', props: { checked: true } }], ['paragraph:N', 'checkListItem:']],
+    ['a picture above empty code', [{ type: 'image', props: { url: PIC } }, { type: 'codeBlock' }], ['paragraph:N', 'codeBlock:']],
+    ['a picture above a quote', [{ type: 'image', props: { url: PIC } }, { type: 'paragraph', props: { quoted: true }, content: 'q' }], ['paragraph:N', 'paragraph[q]:q']],
+    ['a divider ending a quote', [{ type: 'divider', props: { quoted: true } }, { type: 'paragraph', content: 'v' }], ['paragraph[q]:N', 'paragraph:v']],
+  ])('makes one line pasted over %s a line of its own kind, whatever is behind', async (_what, blocks, left) => {
+    const editor = open([{ type: 'paragraph', content: 'lead' }, ...blocks]);
+    await settled();
+    const view = editor.prosemirrorView;
+    let at = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (at < 0 && ['image', 'divider'].includes(node.type.name)) at = pos;
+      return at < 0;
+    });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+    view.focus();
+    paste(editor, '<p>N</p>', 'N');
+    await settled();
+    expect({ lines: lines(editor), caret: caret(editor) }).toEqual({ lines: ['paragraph:lead', ...left], caret: 'N@1' });
+  });
+
   it('stays after the content\'s last words when a selected picture hands them its children', async () => {
     const editor = open([
       { type: 'paragraph', content: 'lead' },

@@ -8,6 +8,7 @@ import { accountCheckRequest } from '@web/data/api/request';
 import { onAccountMessage } from '@web/data/session/account-channel';
 import { applyAccountEvent, recheckAccount } from '@web/data/session/account-switch';
 import { onSessionEnded, readSessionEnded } from '@web/data/session/session-ended';
+import { getDesktopBridge } from '@web/lib/desktop-bridge';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
 /**
@@ -25,6 +26,13 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 export function AccountWatcher(): null {
   const user = useCurrentUserStore((s) => s.user);
   const userId = user?.id;
+  // Whether anyone is signed in is known only once the boot ping has answered.
+  const known = useCurrentUserStore((s) => s.bootstrapped && !s.bootFailed);
+
+  // The desktop client runs local Agents for whoever is signed in (inner#2487).
+  React.useEffect(() => {
+    if (known) void getDesktopBridge()?.localAgents?.signedIn(userId ?? null);
+  }, [known, userId]);
 
   React.useEffect(() => {
     if (userId === undefined) return;

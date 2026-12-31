@@ -34,6 +34,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { arrowGoesBack } from '@web/lib/reading-direction';
 import { MATH_BLOCK, MATH_INLINE, openFormulaAt, removeFormulaBlock } from '@web/spaces/document/document-math';
+import { makeWay } from '@web/spaces/document/document-table-leave-selection';
 import { markOwnUndoStep } from '@web/spaces/document/document-undo-step';
 
 /** The editor as this file uses it. */
@@ -363,7 +364,7 @@ function besideInput(editor: MathEditor): Plugin {
         compositionstart: (view): boolean => {
           const { from, to, empty } = view.state.selection;
           if (!empty && editor.isEditable && holdsInlineFormula(view.state.doc, from, to)) {
-            view.dispatch(view.state.tr.deleteSelection());
+            view.dispatch(makeWay(view.state.tr));
           }
           return false;
         },

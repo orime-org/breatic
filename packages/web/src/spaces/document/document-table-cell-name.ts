@@ -20,8 +20,8 @@
  * The binding keeps the element's node when the element did not change and
  * builds a new one when it did (a peer typing into the cell), and in both
  * cases records it against the element before it dispatches; the element's
- * item is deleted exactly when a peer deleted the cell, its row, or its
- * table. This is the same index `y-prosemirror` resolves relative positions
+ * item is deleted exactly when a peer deleted or moved the cell, its row, or
+ * its table. This is the same index `y-prosemirror` resolves relative positions
  * through.
  *
  * The element is taken again after every change to the body, from the view's

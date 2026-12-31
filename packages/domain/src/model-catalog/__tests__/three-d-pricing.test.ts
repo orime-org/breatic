@@ -46,35 +46,35 @@ function textured(quality: "standard" | "fast" | "detailed" | "extreme"): Record
 interface PriceCase {
   readonly name: string;
   readonly params: Readonly<Record<string, unknown>>;
-  /** The table's price for text-to-3D; the image entries cost $0.12 more. */
+  /** The table's price for text-to-3D; the image entries cost $0.10 more. */
   readonly t23dUsd: number;
 }
 
 const CASES: readonly PriceCase[] = [
-  { name: "geometry only", params: GEOMETRY_ONLY, t23dUsd: 0.12 },
-  { name: "Standard texture", params: textured("standard"), t23dUsd: 0.24 },
-  { name: "Fast texture", params: textured("fast"), t23dUsd: 0.24 },
-  { name: "Detailed texture", params: textured("detailed"), t23dUsd: 0.36 },
-  { name: "Extreme texture", params: textured("extreme"), t23dUsd: 0.48 },
-  { name: "Standard texture with detailed geometry", params: { ...textured("standard"), geometry_quality: "detailed" }, t23dUsd: 0.48 },
-  { name: "Standard texture with smart low-poly", params: { ...textured("standard"), smart_low_poly: true }, t23dUsd: 0.36 },
-  { name: "parts, priced on geometry only", params: { ...GEOMETRY_ONLY, generate_parts: true }, t23dUsd: 0.36 },
+  { name: "geometry only", params: GEOMETRY_ONLY, t23dUsd: 0.1 },
+  { name: "Standard texture", params: textured("standard"), t23dUsd: 0.2 },
+  { name: "Fast texture", params: textured("fast"), t23dUsd: 0.2 },
+  { name: "Detailed texture", params: textured("detailed"), t23dUsd: 0.3 },
+  { name: "Extreme texture", params: textured("extreme"), t23dUsd: 0.4 },
+  { name: "Standard texture with detailed geometry", params: { ...textured("standard"), geometry_quality: "detailed" }, t23dUsd: 0.4 },
+  { name: "Standard texture with smart low-poly", params: { ...textured("standard"), smart_low_poly: true }, t23dUsd: 0.3 },
+  { name: "parts, priced on geometry only", params: { ...GEOMETRY_ONLY, generate_parts: true }, t23dUsd: 0.3 },
   {
     name: "Extreme texture with detailed geometry and smart low-poly",
     params: { ...textured("extreme"), geometry_quality: "detailed", smart_low_poly: true },
-    t23dUsd: 0.84,
+    t23dUsd: 0.7,
   },
-  { name: "texture off with Extreme quality still set", params: { ...GEOMETRY_ONLY, texture_quality: "extreme" }, t23dUsd: 0.12 },
+  { name: "texture off with Extreme quality still set", params: { ...GEOMETRY_ONLY, texture_quality: "extreme" }, t23dUsd: 0.1 },
 ];
 
 /** What each entry's run carries besides its settings, and what it adds to the table's text-to-3D price. */
 const ENTRIES: ReadonlyArray<{ model: string; sources: Record<string, unknown>; extraUsd: number }> = [
   { model: T23D, sources: {}, extraUsd: 0 },
-  { model: I23D, sources: { image: "https://cdn.example.invalid/front.png" }, extraUsd: 0.12 },
+  { model: I23D, sources: { image: "https://cdn.example.invalid/front.png" }, extraUsd: 0.1 },
   {
     model: MULTIVIEW,
     sources: { images: ["https://cdn.example.invalid/front.png", "https://cdn.example.invalid/left.png"] },
-    extraUsd: 0.12,
+    extraUsd: 0.1,
   },
 ];
 
@@ -105,7 +105,7 @@ describe("Tripo H3.1 pricing", () => {
 
   it("prices text-to-3D at its defaults as Standard texture", async () => {
     expect(await estimateModelCredits(T23D, { params: {}, prompt: "a wooden chair" })).toEqual({
-      credits: expect.closeTo(creditsFor(0.24), 6) as number,
+      credits: expect.closeTo(creditsFor(0.2), 6) as number,
       bound: "exact",
     });
   });

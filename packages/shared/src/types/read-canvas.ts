@@ -108,3 +108,61 @@ export const readCanvasSchema = z.object({
 
 /** A read canvas, as {@link readCanvasSchema} describes it. */
 export type ReadCanvas = z.infer<typeof readCanvasSchema>;
+
+/** What of a canvas proposal's answer says which nodes of the canvas it changes. */
+const proposalAnswer = z.object({
+  spaceId: z.string(),
+  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional(), remove: z.literal(true).optional() })),
+  removeEdges: z.array(z.object({ fromIndex: z.number(), toIndex: z.number() })).optional(),
+});
+
+/**
+ * Canvases as read, without the nodes a canvas proposal changes (inner#2039):
+ * the conversation cannot see whether the user pressed the card, so what it
+ * read of them no longer holds, and the next proposal on one of them has it
+ * read again. A node whose words @ a node it removes, or unwires from it,
+ * changes too: those words lose that @. Their edges stay: a change to a node leaves its edges, and an
+ * edge a card removed is taken as done when the next card removes it.
+ * @param canvases - The canvases as read so far.
+ * @param answer - What the proposal tool answered.
+ * @returns The canvases.
+ * @throws {never} Never.
+ */
+export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown): ReadCanvas[] {
+  const parsed = proposalAnswer.safeParse(answer);
+  if (!parsed.success) return [...canvases];
+  const { spaceId, nodes, removeEdges = [] } = parsed.data;
+  const changed = new Set(nodes.flatMap((node) => (node.before === undefined ? [] : [node.existing])));
+  const removed = new Set(nodes.flatMap((node) => (node.remove === true ? [node.existing] : [])));
+  const unwired = new Set(removeEdges.map(({ fromIndex, toIndex }) => `${nodes[fromIndex]?.existing ?? ""}>${nodes[toIndex]?.existing ?? ""}`));
+  return canvases.map((canvas) =>
+    canvas.spaceId !== spaceId
+      ? canvas
+      : {
+        ...canvas,
+        nodes: canvas.nodes.filter((node) =>
+          !changed.has(node.id) && !Object.keys(node.mentions ?? {}).some((source) => removed.has(source) || unwired.has(`${source}>${node.id}`))),
+      });
+}
+
+/**
+ * Canvases as read so far with newer reads laid over them (inner#2039): each
+ * node as its newest read showed it, and each edge as the newest read of the
+ * node it goes into had it.
+ * @param known - The canvases as read so far.
+ * @param reads - Newer reads, oldest first.
+ * @returns The canvases, one per Space.
+ * @throws {never} Never.
+ */
+export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly ReadCanvas[]): ReadCanvas[] {
+  const last = new Map(known.map((canvas) => [canvas.spaceId, canvas]));
+  for (const read of reads) {
+    const before = last.get(read.spaceId);
+    const shown = new Set(read.nodes.map((node) => node.id));
+    const nodes = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
+    for (const node of read.nodes) nodes.set(node.id, node);
+    const edges = (before?.edges ?? []).filter((edge) => !shown.has(edge.target));
+    last.set(read.spaceId, { spaceId: read.spaceId, spaceName: read.spaceName, nodes: [...nodes.values()], edges: [...edges, ...read.edges] });
+  }
+  return [...last.values()];
+}

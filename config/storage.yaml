@@ -72,7 +72,8 @@ transfer:
   #   plus every listed Space read in one answer, each asked for by
   #   space_request_max_node_ids 36-character node ids with its fixed fields
   #   (id, kind, state, counts, canvas detail): about 1.1 MB.
-  # canvas_paste / node_history_snapshot / document_version_save: a 10 MB document
+  # canvas_paste / node_history_snapshot / document_version_save / local_tool_call
+  #   (what a local Agent has read of the Space it changes): a 10 MB document
   #   (collab.yaml max_document_bytes) whose quotes, backslashes and line
   #   breaks JSON.stringify doubles, with margin.
   route_max_bytes:
@@ -80,6 +81,7 @@ transfer:
     canvas_paste: 25165824
     node_history_snapshot: 25165824
     document_version_save: 25165824
+    local_tool_call: 25165824
   # A finished transfer can be referenced only this long, and only once.
   reference_ttl_seconds: 3600
   # How long one user's in-flight transfer read holds its lock.

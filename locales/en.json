@@ -709,6 +709,74 @@
       "delete": "Delete",
       "listAria": "Messages waiting for the Agent"
     },
+    "local": {
+      "away": "Offline",
+      "thisComputer": "This computer",
+      "folder": "Project folder",
+      "openFolder": "Open the folder",
+      "changeFolder": "Use another folder…",
+      "folderMissing": "The project folder is not there. It may have been moved or deleted.",
+      "folderChosen": "This folder is used from now on",
+      "folderRefused": "This folder can’t be used. Choose one that is not your home folder and does not contain it.",
+      "elsewhere": "Runs on “{name}”",
+      "moveHere": "Move to this computer",
+      "moved": "It runs on this computer from now on, with all of its messages",
+      "waitingAway": "Waiting for the desktop app on “{name}” to come online. It starts by itself then.",
+      "placeholder": "Give it a task, + for files…",
+      "empty": "It can edit this Project and use the files in the project folder.",
+      "giveFailed": "The files could not be copied into the project folder. Please try again.",
+      "working": "Working",
+      "workingOn": "Working on {detail}",
+      "show": "Show",
+      "goneSpace": "a deleted Space",
+      "chooseProgram": "Choose a program",
+      "itsProgram": "The program that runs it",
+      "ask": {
+        "heading": "{name} needs your OK to do this",
+        "once": "Allow once",
+        "always": "Always allow",
+        "deny": "Don’t allow"
+      },
+      "answered": {
+        "once": "You allowed this once: {detail}",
+        "always": "You always allow this: {detail}",
+        "deny": "You did not allow this: {detail}"
+      },
+      "step": {
+        "command": "Ran {detail}",
+        "write": "Wrote {detail}",
+        "read": "Read {detail}",
+        "web": "Looked up {detail}",
+        "plan": "Planned its steps",
+        "other": "Used {detail}",
+        "failed": "Did not work: {detail}",
+        "outside": "Can’t use {detail}, which is outside the project folder. Add it with + and it can.",
+        "watched": "Watched or listened to the media",
+        "watchFailed": "Could not watch or listen to the media",
+        "placed": "Placed {count, plural, one {# node} other {# nodes}} on “{space}”{generating, select, yes { and started generating} other {}}",
+        "edited": "Edited “{space}”{generating, select, yes { and started generating} other {}}",
+        "arranged": "Arranged {count, plural, one {# node} other {# nodes}} on “{space}”",
+        "replied": "Replied to a note in “{space}”",
+        "space": "Created “{space}”",
+        "undone": "Undid its last step in “{space}”",
+        "uploaded": "Uploaded {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} is not signed in. Sign in, then send “continue” and it goes on from here.",
+        "local_quota": "{name} has used up its allowance. Wait until it resets, or switch to another program in the settings, then send “continue” and it goes on from here.",
+        "local_program_failed": "{name} stopped with an error. Send “continue” to try again, or switch to another program first.",
+        "local_no_program": "No program that can run it is chosen on this computer. Choose one, then send “continue” and it goes on from here.",
+        "local_folder_missing": "The project folder is not there. It may have been moved or deleted. Choose the folder again, then send “continue” and it goes on from here.",
+        "client_gone": "The desktop app closed or lost its connection, so this stopped here. Open it, then send “continue” and it goes on."
+      },
+      "remedy": {
+        "local_signed_out": "Sign in",
+        "local_quota": "Switch program",
+        "local_program_failed": "Switch program",
+        "local_no_program": "Choose a program",
+        "local_folder_missing": "Choose the folder"
+      }
+    },
     "agent": {
       "untitled": "Untitled Agent",
       "new": "New Agent",
@@ -720,6 +788,24 @@
         "role": "Role",
         "create": "Create",
         "save": "Save"
+      },
+      "home": {
+        "label": "Where it runs",
+        "online": "Online",
+        "onlineDesc": "Always there; thinking takes credits",
+        "local": "Local",
+        "localAway": "Local, offline",
+        "localDesc": "Runs on your computer, writes code and uses your files; thinking uses your own account, while generating, watching videos and listening to audio take credits",
+        "program": "Runs with {name}",
+        "noProgram": "No program is chosen to run it",
+        "choose": "Choose",
+        "change": "Change",
+        "folderToMake": "This folder is made with the Agent, which can read and write everything in it.",
+        "folderUse": "The Agent can read and write everything in this folder.",
+        "folderShared": "All local Agents of this Project share it. You can change it over their chat.",
+        "folderMissing": "This folder is not there. It may have been moved or deleted. Choose it again to create the Agent.",
+        "folderFailed": "The project folder could not be made. Choose another folder and try again.",
+        "chooseFolder": "Choose a folder"
       },
       "role": {
         "general": "General",
@@ -6205,6 +6291,38 @@
       "audio": "Audio",
       "tts": "Voice-over",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Local Agents",
+    "intro": "Pick a program installed on this computer. Every local Agent on this computer runs with it; thinking uses your own account and takes no credits. Generating, watching videos and listening to audio take credits.",
+    "others": "Other programs",
+    "search": "Search",
+    "noMatch": "Nothing found",
+    "untried": "We haven’t tried these yet",
+    "missing": "Not installed",
+    "outdated": "Installed, too old to use",
+    "installing": "Installing",
+    "installingPercent": "Installing {percent}%",
+    "signedOut": "Installed, not signed in",
+    "signingIn": "Finish signing in in your browser",
+    "ready": "Ready",
+    "readyInUse": "Every local Agent uses it",
+    "needsPackages": "Run this in a terminal, then try again:",
+    "installFailed": "Not installed: {message}",
+    "signInFailed": "Not signed in: {message}",
+    "install": "Install",
+    "update": "Update",
+    "retry": "Try again",
+    "signIn": "Sign in",
+    "use": "Use",
+    "inUse": "In use",
+    "actionFailed": "That did not work. Try again.",
+    "loadFailed": "The programs could not be loaded.",
+    "getClient": {
+      "title": "Local Agents work in the desktop app",
+      "body": "They are run by programs on your computer, such as Claude Code and Codex. Install the Breatic desktop app first.",
+      "action": "Get the desktop app"
     }
   },
   "credits": {

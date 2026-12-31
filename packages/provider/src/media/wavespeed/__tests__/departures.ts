@@ -201,6 +201,10 @@ export const REPRICED: Readonly<Record<string, (run: Run, before: number) => num
     const perSecond: Readonly<Record<string, number>> = { "720p": 0.02, "1080p": 0.04, "2k": 0.06, "4k": 0.08 };
     return Math.max(3, Math.ceil(r.durations?.video?.[0] ?? 0)) * perSecond[String(r.params.target_resolution)]!;
   },
+  // Every part of Tripo H3.1's price table went down by a sixth (read on 2026-12-30).
+  "tripo-h3.1-t23d": (_r, before) => (before * 5) / 6,
+  "tripo-h3.1-i23d": (_r, before) => (before * 5) / 6,
+  "tripo-h3.1-multiview": (_r, before) => (before * 5) / 6,
 };
 
 /**

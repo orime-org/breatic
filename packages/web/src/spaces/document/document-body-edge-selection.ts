@@ -27,6 +27,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { arrowGoesBack } from '@web/lib/reading-direction';
 import { bodyEdgeAt, bodyEdgePos, type BodyEdge } from '@web/spaces/document/document-body-edge-pos';
+import { DOC_COLUMN, holdsOneEmptyParagraph } from '@web/spaces/document/document-column-geometry';
 import { replaceHeld, swapHeld, tableEdgeText } from '@web/spaces/document/document-table-leave-selection';
 import { tableAround } from '@web/spaces/document/document-table-nodes';
 
@@ -225,6 +226,25 @@ class BodyEdgeSelectionClass extends Selection {
    */
   override replaceWith(tr: Transaction, node: Node): void {
     if (!replaceHeld(this, tr, node, bodyEdgeBetween)) super.replaceWith(tr, node);
+  }
+
+  /**
+   * Takes the selection away for what comes in its place, the caret left
+   * where a typed letter lands: a letter put in, then taken out again, so
+   * that no other way in works out a place of its own.
+   * @param tr - The transaction.
+   */
+  makeWay(tr: Transaction): void {
+    tr.insertText('x');
+    const at = tr.selection.head;
+    tr.delete(at - 1, at);
+    // A column left with its empty line only has no id, or the repair would
+    // take it as an emptied one (as `takeAcross` in `document-column-span-selection.ts`).
+    const { $head } = tr.selection;
+    for (let depth = $head.depth; depth > 0; depth -= 1) {
+      const node = $head.node(depth);
+      if (node.type.name === DOC_COLUMN && holdsOneEmptyParagraph(node)) tr.setNodeAttribute($head.before(depth), 'id', null);
+    }
   }
 
   /**

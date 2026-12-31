@@ -25,7 +25,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const { bodyOrTransfer, running } = vi.hoisted(() => ({
   bodyOrTransfer: vi.fn(async (_projectId: string, body: unknown) => body),
-  running: { running_ids: [] as string[], awaiting_ids: [] as string[], unread_ids: [] as string[], awaiting_read_ids: [] as string[] },
+  running: { running_ids: [] as string[], awaiting_ids: [] as string[], unread_ids: [] as string[], awaiting_read_ids: [] as string[], offline_ids: [] as string[] },
 }));
 vi.mock('@web/data/upload/transfer-body', () => ({
   bodyOrTransfer: (projectId: string, body: unknown) => bodyOrTransfer(projectId, body),

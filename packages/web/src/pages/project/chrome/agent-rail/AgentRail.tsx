@@ -27,7 +27,7 @@ import { withNames } from '@web/lib/slotted-text';
 import { usePendingKeys } from '@web/lib/use-pending-keys';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
-import { useAgentMarks } from '@web/pages/project/chat/use-agent-marks';
+import { useAgentMarks, useAgentsAway } from '@web/pages/project/chat/use-agent-marks';
 import { AgentDialog } from '@web/pages/project/chrome/agent-rail/AgentDialog';
 import { AgentRailItem, type AgentMenuAction, type AgentRailActions } from '@web/pages/project/chrome/agent-rail/AgentRailItem';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
@@ -58,9 +58,10 @@ type DialogFor = { mode: 'create' } | { mode: 'edit'; id: string } | null;
  * scrolled into view.
  * @param root0 - The component props.
  * @param root0.projectId - The Project whose Agents these are.
+ * @param root0.projectName - Its name.
  * @returns The rail.
  */
-export function AgentRail({ projectId }: { projectId: string }): React.JSX.Element {
+export function AgentRail({ projectId, projectName }: { projectId: string; projectName: string }): React.JSX.Element {
   const t = useTranslation();
   const rows = useConversationRuntime((s) => s.listByProject[projectId]);
   const currentId = useConversationRuntime((s) => s.currentByProject[projectId]);
@@ -69,6 +70,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   const loadingMore = useConversationRuntime((s) => s.listLoadingMore[projectId] === true);
   const moreFailed = useConversationRuntime((s) => s.listMoreFailed[projectId] === true);
   const marks = useAgentMarks(projectId, true, currentId);
+  const away = useAgentsAway(projectId);
   const [dialog, setDialog] = React.useState<DialogFor>(null);
   const [pickerFor, setPickerFor] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<string | null>(null);
@@ -202,6 +204,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
                     row={row}
                     selected={row.id === currentId}
                     mark={marks.get(row.id)}
+                    away={away.has(row.id)}
                     pickerOpen={pickerFor === row.id}
                     actions={actions}
                   />
@@ -218,6 +221,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
         <AgentDialog
           key={dialog.mode === 'edit' ? dialog.id : 'create'}
           projectId={projectId}
+          projectName={projectName}
           editing={editing}
           color={nextColor}
           onClose={() => setDialog(null)}

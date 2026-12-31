@@ -50,6 +50,7 @@ import {
 } from "@collab/services/project-space-list.js";
 import {
   createLogger,
+  hasLocalRun,
   isTrustedFrontendOrigin,
   readSessionIdentity,
   projectAuthService,
@@ -57,7 +58,7 @@ import {
   sessionId,
 } from "@breatic/core";
 import type { OwnSeat } from "@collab/services/connection-registry.js";
-import { canEditContent, parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
+import { canEditContent, LOCAL_AGENT_COLLAB_TOKEN, parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
 import type { ProjectRole } from "@breatic/shared";
 
 /**
@@ -246,9 +247,10 @@ export function createAuthHook({
       // auth frame - never identifies anyone; the client sends a
       // placeholder like `"__cookie_auth__"` purely to trip Hocuspocus
       // into invoking this hook (an empty token short-circuits
-      // `onAuthenticate` in v3, see ueberdosis/hocuspocus#596). The one
-      // value it acts on is `READ_ONLY_COLLAB_TOKEN`, which can only lower
-      // this connection's own rights (see `readsOnly` below).
+      // `onAuthenticate` in v3, see ueberdosis/hocuspocus#596). It acts on
+      // two values: `READ_ONLY_COLLAB_TOKEN`, which can only lower this
+      // connection's own rights, and `LOCAL_AGENT_COLLAB_TOKEN`, which
+      // spares it a seat while Redis holds a run (see both below).
       const token = readCookie(
         requestHeaders.get("cookie") ?? undefined,
         sessionCookieName(),
@@ -390,9 +392,15 @@ export function createAuthHook({
       // and judged against no seat, so it neither takes one nor makes the
       // seat script demote the same person's editing tab.
       const readsOnly = presentedToken === READ_ONLY_COLLAB_TOKEN;
+      // The page a local Agent works through (inner#2487) is its user's own
+      // hand: it writes and takes no seat, so their open tab is never demoted
+      // for it. The token alone gives nothing; the run is what is looked up.
+      const isLocalAgent =
+        presentedToken === LOCAL_AGENT_COLLAB_TOKEN &&
+        (await hasLocalRun({ userId, projectId: parsed.projectId }));
       let atCapacity = false;
       let seatCap: number | null = null;
-      if (canEditContent(role) && !readsOnly && parsed.kind !== "meta") {
+      if (canEditContent(role) && !readsOnly && !isLocalAgent && parsed.kind !== "meta") {
         // Resolving the ceiling is the one step here that can fail on OUR
         // data rather than on anything the user did: a tier value outside
         // the enum after a hand-written UPDATE, a missing account, a

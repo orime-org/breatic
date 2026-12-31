@@ -38,7 +38,7 @@ The business core shared by server and worker. These rules apply when you change
 
 ### Tools and generation templates
 
-**The agent works with tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and a proposal lands on the canvas only when the user presses Place or Run on its card.
+**The agent works with tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and an online Agent's proposal lands on the canvas only when the user presses Place or Run on its card; a local Agent's lands once the server has checked it.
 
 **A skill is a way of working the agent reads on demand: one agentskills.io `SKILL.md` per directory under the repository's `skills/`, read with `get_skill` (`agent/skills/skill-loader.ts`).** A creation flow is reference craft the agent weighs against the user's situation: how a kind of piece is usually made and why, what only the user knows, which templates fit each part and where the work goes wrong; what a template takes and draws stays in the template's own definition (read with `get_generation_template`); a method gives the craft of one kind of step, and the template craft is read from `skills/writing-prompts/references/`. A skill says its own way of working only: what to ask, how many takes and when to offer stay in the system prompt's co-creation rules, and `cocreation-inventory.test.ts` holds its text to them.
 
@@ -58,7 +58,7 @@ Check: is the sentence I am writing about one tool or template? Then it belongs 
 
 ### One place assembles the agent
 
-**Model, picture capability and tools are resolved once per turn by async `buildAgentConfig` in `agent/agent-config.ts`; a consolidation only rebuilds its memory instructions through `instructionsForAgentMemory`.** A second assembly point lets model capability, tools and message preparation disagree.
+**An online Agent's model, picture capability and tools are resolved once per turn by async `buildAgentConfig` in `agent/agent-config.ts`; a consolidation only rebuilds its memory instructions through `instructionsForAgentMemory`.** A second assembly point lets model capability, tools and message preparation disagree.
 
 ### Picture requests are projected once
 

@@ -105,9 +105,11 @@ y-prosemirror hands the pre-edit selection over on `stack-item-popped`, which yj
 
 **A remote caret that is a direct child of `.ProseMirror` is taken out of flow (`.ProseMirror > .collaboration-carets__caret { position: absolute }` in `index.css`).** At the very start of the document the caret widget sits before the first block, and an inline element there creates an anonymous line box that pushes everything down by an empty line. The child combinator leaves carets inside paragraphs alone.
 
-### A move between siblings is two transactions
+### A move names what it moved
 
-**A change that takes a block away from one place among its siblings and puts it in another goes out as two transactions, each touching one place: one that puts the block down (inserting it, or wrapping the target where it stands) and one that only deletes the original (`spaces/document/document-column-drop.ts`).** y-prosemirror's `updateYFragment` pairs a changed list of children by identity from both ends only and rewrites the middle in place by position, so one transaction that both inserts and deletes rewrites every sibling between the two places and drops the words a collaborator is typing in them. The undo manager's capture timeout merges the two into one undo step.
+**A transaction that moves blocks, table rows or table cells past others under the same parent sets the meta `moved` to the ids it moved (`moveRowTo`, `moveRowsFromKeyboard`, `moveLineAt`).** `patches/y-prosemirror@1.3.7.patch` matches children by id and writes what moved anew (Yjs has no move). Two orders alone do not say which of two neighbours moved past the other, so without the meta it guesses, and words a collaborator types at that moment in the one that never moved can be lost. A drop beside a row (`spaces/document/document-column-drop.ts`) needs no meta: it is one transaction that only inserts, or wraps a target that stands in no group yet (which writes the target anew), and one that only deletes, merged into one undo step because the undo manager keeps a step open for all that one event handler writes (`holdOpen` in `spaces/document/document-undo-blocknote.ts`).
+
+**A transaction that replaces a whole line and puts some of its words in another block says which words with `tellLaidWords` (`putInLine`, `writeOver`).** Undo learns from the transaction's position mapping which words went to another block (`spaces/document/moved-words.ts`), and a mapping has everything in a replaced range gone. Without it, undoing after a collaborator typed in those words leaves them in the document twice.
 
 ### BlockNote keeps a collaborator's ids
 

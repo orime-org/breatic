@@ -22,6 +22,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
+import type { Node } from '@tiptap/pm/model';
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 
@@ -30,6 +31,8 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { documentFallbackExtension } from '@web/spaces/document/document-unsupported-blocknote';
 
+import { columnsBlock } from './column-fixtures';
+import { tableBlock } from './table-fixtures';
 import { textblocks } from './textblocks';
 
 const mounted: ReturnType<typeof buildDocumentEditor>[] = [];
@@ -64,11 +67,12 @@ function open(
 /**
  * Presses Enter through the keymap, the way a keyboard reaches it.
  * @param editor - The editor to press Enter in.
+ * @param shiftKey - Whether Shift is held.
  * @returns Whether a handler claimed the key.
  */
-function pressEnter(editor: ReturnType<typeof buildDocumentEditor>): boolean {
+function pressEnter(editor: ReturnType<typeof buildDocumentEditor>, shiftKey = false): boolean {
   const view = editor.prosemirrorView!;
-  const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+  const event = new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true });
   return (
     view.someProp('handleKeyDown', (handler) => handler(view, event)) ?? false
   );
@@ -357,6 +361,167 @@ describe('Enter on a selection that spans blocks', () => {
     expect(top[1]?.children).toHaveLength(0);
     expect(top[2]?.children).toHaveLength(0);
     expect(editor.prosemirrorState.doc.textContent).toBe('parentkidtail');
+  });
+
+  it('breaks the line where the selection was, from a column into a line below the columns', () => {
+    const editor = open([columnsBlock(['Bbbb', 'Cccc'], ['Dddd']), { type: 'paragraph', content: 'zz Eeee' }]);
+    const view = editor.prosemirrorView!;
+    const at = (words: string): number => {
+      let found = -1;
+      view.state.doc.descendants((node, pos) => { if (node.text?.includes(words)) found = pos + node.text.indexOf(words); });
+      return found;
+    };
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at('Bbbb'), at('Eeee'))));
+
+    pressEnter(editor);
+
+    expect(textsOf(editor).slice(-2)).toEqual(['', 'Eeee']);
+  });
+
+  const p = (content: string): Record<string, unknown> => ({ type: 'paragraph', content });
+  const image = { type: 'image', props: { url: 'https://cdn.example/a.png' } };
+  const columns = columnsBlock(['left words'], ['right words']);
+
+  /** How a line reads, a line break in it as `/`. */
+  const wordsOf = (line: Node): string => line.textBetween(0, line.content.size, '', (leaf) => (leaf.type.name === 'hardBreak' ? '/' : ''));
+
+  /** Every line: how it reads, with what it is where it is no paragraph. */
+  const linesOf = (editor: ReturnType<typeof buildDocumentEditor>): string[] => {
+    const lines: string[] = [];
+    editor.prosemirrorState.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') lines.push('|');
+      if (node.type.spec.group === 'blockContent' || node.isTextblock) lines.push(`${node.type.name === 'paragraph' ? '' : `${node.type.name}:`}${wordsOf(node)}`);
+    });
+    return lines;
+  };
+
+  it.each<[string, Record<string, unknown>[], [line: number, at: number], [line: number, at: number], string[]]>([
+    ['whole columns under an image', [p('top'), image, columns, p('z')], [1, 0], [2, 11], ['top', 'image:', '', '', 'z']],
+    ['whole columns above an image', [p('top'), columns, image, p('z')], [1, 0], [2, 11], ['top', '', '', 'image:', 'z']],
+    ['whole columns above a divider', [p('top'), columns, { type: 'divider' }, p('z')], [1, 0], [2, 11], ['top', '', '', 'divider:', 'z']],
+    ['part of two columns', [p('top'), columns, p('z')], [1, 4], [2, 5], ['top', '|', 'left', '', '|', ' words', 'z']],
+    ['an empty line and part of the next', [p('top'), p(''), p('hello world')], [1, 0], [2, 5], ['top', '', ' world']],
+    ['an empty line and part of one further on', [p(''), p('mid'), p('hello world')], [0, 0], [2, 5], ['', ' world']],
+    ['part of a paragraph and of code', [p('hello'), { type: 'codeBlock', content: 'x = 1' }], [0, 2], [1, 1], ['he', ' = 1']],
+    ['part of two headings', [{ type: 'heading', content: 'abcd' }, { type: 'heading', content: 'efgh' }], [0, 0], [1, 2], ['heading:', 'heading:gh']],
+  ])('breaks the line in place of %s, whichever way they were selected', (_what, blocks, first, last, left) => {
+    for (const back of [false, true]) {
+      const editor = open(blocks);
+      const view = editor.prosemirrorView!;
+      const starts: number[] = [];
+      view.state.doc.descendants((node, pos) => { if (node.isTextblock) starts.push(pos + 1); });
+      const [from, to] = [first, last].map(([line, at]) => starts[line]! + at) as [number, number];
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
+
+      pressEnter(editor);
+
+      expect(linesOf(editor)).toEqual(left);
+      expect(() => { editor.prosemirrorState.doc.check(); }).not.toThrow();
+    }
+  });
+
+  const three = columnsBlock(['Aaa'], ['Bbb'], ['Ccc']);
+  const code = { type: 'codeBlock', content: 'let a = 1\nlet b = 2' };
+  const divider = { type: 'divider' };
+  const pair = columnsBlock(['Aaa'], ['Bbb']);
+  const cells = (...row: unknown[]): Record<string, unknown> => tableBlock({ rows: [{ cells: row }] } as never);
+
+  /** Every line as it reads, a line break in it as `/`, once a key was pressed over a selection and N typed. */
+  const typedAfter = (blocks: Record<string, unknown>[], first: [string, number], last: [string, number], back: boolean, press: (editor: ReturnType<typeof buildDocumentEditor>) => void): string[] => {
+    const editor = open(blocks);
+    const view = editor.prosemirrorView!;
+    const [from, to] = [first, last].map(([words, by]) => {
+      let at = -1;
+      view.state.doc.descendants((node, pos) => { if (at < 0 && node.text?.includes(words)) at = pos + node.text.indexOf(words) + by; });
+      return at;
+    }) as [number, number];
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, back ? to : from, back ? from : to)));
+    press(editor);
+    expect(view.state.selection.empty).toBe(true);
+    view.dispatch(view.state.tr.insertText('N'));
+    view.state.doc.check();
+    const lines: string[] = [];
+    view.state.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') lines.push('|');
+      if (node.type.name === 'image') lines.push('image');
+      if (node.isTextblock) lines.push(wordsOf(node));
+    });
+    return lines;
+  };
+
+  it.each<[string, Record<string, unknown>[], [string, number], [string, number], enter: string[], shiftEnter: string[], backspace: string[]]>([
+    ['a whole column and part of the next', [three, p('z')], ['Bbb', 0], ['Ccc', 1], ['|', 'Aaa', '|', '', 'Ncc', 'z'], ['|', 'Aaa', '|', '/Ncc', 'z'], ['|', 'Aaa', '|', 'Ncc', 'z']],
+    ['the first column and part of the next, under code', [code, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['let a = 1\nlet b = 2', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', '/Nbb', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', 'Nbb', '|', 'Ccc', 'z']],
+    ['the first column and part of the next, under a list', [{ type: 'bulletListItem', content: 'item' }, three, p('z')], ['Aaa', 0], ['Bbb', 1], ['item', '|', '', 'Nbb', '|', 'Ccc', 'z'], ['item', '|', '/Nbb', '|', 'Ccc', 'z'], ['item', '|', 'Nbb', '|', 'Ccc', 'z']],
+    ['the last column and part of the line below', [three, p('zed')], ['Ccc', 0], ['zed', 1], ['|', 'Aaa', '|', 'Bbb', '', 'Ned'], ['|', 'Aaa', '|', 'Bbb', '/Ned'], ['|', 'Aaa', '|', 'Bbb', 'Ned']],
+    ['the first columns whole, under code', [code, three, p('z')], ['Aaa', 0], ['Bbb', 3], ['let a = 1\nlet b = 2', '|', '', 'N', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', '|', '/N', '|', 'Ccc', 'z'], ['let a = 1\nlet b = 2', 'NCcc', 'z']],
+    ['the first columns whole, under a divider', [divider, three, p('z')], ['Aaa', 0], ['Bbb', 3], ['|', '', 'N', '|', 'Ccc', 'z'], ['|', '/N', '|', 'Ccc', 'z'], ['NCcc', 'z']],
+    ['the last columns whole', [p('top'), three, p('z')], ['Bbb', 0], ['Ccc', 3], ['top', '|', 'Aaa', '|', '', 'N', 'z'], ['top', '|', 'Aaa', '|', '/N', 'z'], ['top', 'AaaN', 'z']],
+    ['the last column whole, beside code', [columnsBlock({ blocks: [code] }, ['Bbb']), p('z')], ['Bbb', 0], ['Bbb', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', 'z']],
+    ['the last columns whole, beside code', [columnsBlock({ blocks: [code] }, ['Bbb'], ['Ccc']), p('z')], ['Bbb', 0], ['Ccc', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', 'z']],
+    ['all columns, under code', [code, three, p('z')], ['Aaa', 0], ['Ccc', 3], ['let a = 1\nlet b = 2', '', 'N', 'z'], ['let a = 1\nlet b = 2', '/N', 'z'], ['let a = 1\nlet b = 2', 'N', 'z']],
+    ['all columns, between code and a divider', [code, three, divider, p('z')], ['Aaa', 0], ['Ccc', 3], ['let a = 1\nlet b = 2', '', 'N', 'z'], ['let a = 1\nlet b = 2', '/N', 'z'], ['let a = 1\nlet b = 2', 'N', 'z']],
+    ['all words of a list item', [{ type: 'bulletListItem', content: 'item' }, p('z')], ['item', 0], ['item', 4], ['', 'N', 'z'], ['/N', 'z'], ['N', 'z']],
+    ['part of two columns', [three, p('z')], ['Aaa', 1], ['Bbb', 1], ['|', 'A', 'N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'A/N', '|', 'bb', '|', 'Ccc', 'z'], ['|', 'AN', '|', 'bb', '|', 'Ccc', 'z']],
+    ['part of a paragraph and of code', [p('hello'), code, p('z')], ['hello', 2], ['let a', 9], ['he', 'N\nlet b = 2', 'z'], ['he/N\nlet b = 2', 'z'], ['heN\nlet b = 2', 'z']],
+    ['part of two paragraphs', [p('hello'), p('world')], ['hello', 2], ['world', 2], ['he', 'Nrld'], ['he/Nrld'], ['heNrld']],
+    ['words of one paragraph', [p('hello world')], ['hello', 2], ['hello', 7], ['he', 'Norld'], ['he/Norld'], ['heNorld']],
+    ['a whole paragraph and part of code', [p('hello'), code, p('z')], ['hello', 0], ['let a', 5], ['', 'N = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a whole column and part of code', [pair, code, p('z')], ['Bbb', 0], ['let a', 5], ['Aaa', '\nN = 1\nlet b = 2', 'z'], ['Aaa', '\nN = 1\nlet b = 2', 'z'], ['Aaa', 'N = 1\nlet b = 2', 'z']],
+    ['all columns and part of code', [pair, code, p('z')], ['Aaa', 0], ['let a', 5], ['\nN = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a table and part of code', [cells('Tttt', 'Uuuu'), code, p('z')], ['Tttt', 0], ['let a', 5], ['\nN = 1\nlet b = 2', 'z'], ['\nN = 1\nlet b = 2', 'z'], ['N = 1\nlet b = 2', 'z']],
+    ['a table that begins with code and part of a line', [cells({ blocks: [code] }, 'Uuuu'), p('hello'), p('z')], ['let a', 1], ['hello', 2], ['', 'Nllo', 'z'], ['/Nllo', 'z'], ['Nllo', 'z']],
+    ['a whole column and the line below', [pair, p('zed'), p('z')], ['Bbb', 0], ['zed', 3], ['|', 'Aaa', '|', '', 'N', 'z'], ['|', 'Aaa', '|', '/N', 'z'], ['AaaN', 'z']],
+    ['a whole column and a line of the next', [columnsBlock(['Aaa'], ['Bbb', 'qq']), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', '', 'N', '|', 'qq', 'z'], ['|', '/N', '|', 'qq', 'z'], ['Nqq', 'z']],
+    ['a whole column and the table below', [pair, cells('Tttt', 'Uuuu'), p('z')], ['Bbb', 0], ['Uuuu', 4], ['|', 'Aaa', '|', '', 'N', 'z'], ['|', 'Aaa', '|', '/N', 'z'], ['AaaN', 'z']],
+    ['a whole column and the columns below', [pair, columnsBlock(['Ccc'], ['Ddd']), p('z')], ['Bbb', 0], ['Ddd', 3], ['|', 'Aaa', '|', '', 'N', 'z'], ['|', 'Aaa', '|', '/N', 'z'], ['AaaN', 'z']],
+    ['all columns and the line below', [pair, p('zed'), p('z')], ['Aaa', 0], ['zed', 3], ['', 'N', 'z'], ['/N', 'z'], ['N', 'z']],
+    ['a table and a whole column, under code', [code, cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 3], ['let a = 1\nlet b = 2', '', 'N', 'Bbb', 'z'], ['let a = 1\nlet b = 2', '/N', 'Bbb', 'z'], ['let a = 1\nlet b = 2', 'N', 'Bbb', 'z']],
+    ['a table and part of a column, under code', [code, cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 1], ['let a = 1\nlet b = 2', '', 'N', '|', 'aa', '|', 'Bbb', 'z'], ['let a = 1\nlet b = 2', '/N', '|', 'aa', '|', 'Bbb', 'z'], ['let a = 1\nlet b = 2', 'N', '|', 'aa', '|', 'Bbb', 'z']],
+    ['a table and a whole column, ahead of an image', [cells('Tttt', 'Uuuu'), columnsBlock(['Aaa'], { blocks: [image] }, ['Ccc']), p('z')], ['Tttt', 0], ['Aaa', 3], ['', 'N', '|', 'image', '|', 'Ccc', 'z'], ['/N', '|', 'image', '|', 'Ccc', 'z'], ['N', '|', 'image', '|', 'Ccc', 'z']],
+    ['a table and a line, under a line', [p('top'), cells('Tttt', 'Uuuu'), p('hello'), p('z')], ['Tttt', 0], ['hello', 5], ['top', '', 'N', 'z'], ['top', '/N', 'z'], ['top', 'N', 'z']],
+    ['a table and a whole column, under a line', [p('top'), cells('Tttt', 'Uuuu'), pair, p('z')], ['Tttt', 0], ['Aaa', 3], ['top', '', 'N', 'Bbb', 'z'], ['top', '/N', 'Bbb', 'z'], ['topN', 'Bbb', 'z']],
+    ['all lines of a column, between images', [columnsBlock({ blocks: [image] }, ['Aaa', 'Bbb'], { blocks: [image] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'image', '|', '', 'N', '|', 'image', 'z'], ['|', 'image', '|', '/N', '|', 'image', 'z'], ['|', 'image', '|', 'N', '|', 'image', 'z']],
+    ['all lines of a column, between code', [columnsBlock({ blocks: [code] }, ['Aaa', 'Bbb'], { blocks: [code] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'let a = 1\nlet b = 2', '|', '', 'N', '|', 'let a = 1\nlet b = 2', 'z'], ['|', 'let a = 1\nlet b = 2', '|', '/N', '|', 'let a = 1\nlet b = 2', 'z'], ['|', 'let a = 1\nlet b = 2', '|', 'N', '|', 'let a = 1\nlet b = 2', 'z']],
+    ['all lines of a column, between words', [columnsBlock(['Xxx'], ['Aaa', 'Bbb'], ['Yyy']), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'Xxx', '|', '', 'N', '|', 'Yyy', 'z'], ['|', 'Xxx', '|', '/N', '|', 'Yyy', 'z'], ['|', 'XxxN', '|', 'Yyy', 'z']],
+    ['all lines of a column in a cell, beside an image', [cells({ blocks: [columnsBlock({ blocks: [image] }, ['Aaa', 'Bbb'])] }), p('z')], ['Aaa', 0], ['Bbb', 3], ['|', 'image', '|', '', 'N', 'z'], ['|', 'image', '|', '/N', 'z'], ['|', 'image', '|', 'N', 'z']],
+  ])('puts the caret for Enter, Shift+Enter and Backspace over %s', (_what, blocks, first, last, enter, shiftEnter, backspace) => {
+    for (const back of [false, true]) {
+      expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor); })).toEqual(enter);
+      expect(typedAfter(blocks, first, last, back, (editor) => { pressEnter(editor, true); })).toEqual(shiftEnter);
+      expect(typedAfter(blocks, first, last, back, (editor) => {
+        const view = editor.prosemirrorView!;
+        const event = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true });
+        if (view.someProp('handleKeyDown', (handler) => handler(view, event)) !== true) view.dispatch(view.state.tr.deleteSelection());
+      })).toEqual(backspace);
+    }
+  });
+
+  it.each<[string, Record<string, unknown>[], string[]]>([
+    ['a line', [code, p('world')], ['let a = 1\nlet b = 2', 'N', 'world']],
+    ['the next column', [columnsBlock({ blocks: [code] }, ['world']), p('z')], ['|', 'let a = 1\nlet b = 2', 'N', '|', 'world', 'z']],
+    ['columns', [code, columnsBlock(['world'], ['Bbb']), p('z')], ['let a = 1\nlet b = 2', 'N', '|', 'world', '|', 'Bbb', 'z']],
+    ['a table', [code, tableBlock({ rows: [{ cells: ['world', 'cell'] }] }), p('z')], ['let a = 1\nlet b = 2', 'N', 'world', 'cell', 'z']],
+  ])('opens a line under code for Shift+Enter over words from the code into %s, taking none away', (_what, blocks, left) => {
+    for (const back of [false, true]) {
+      expect(typedAfter(blocks, ['let a', 5], ['world', 2], back, (editor) => { pressEnter(editor, true); })).toEqual(left);
+    }
+  });
+
+  it.each<[string, Record<string, unknown>[], string, string[]]>([
+    ['a list item', [{ type: 'numberedListItem', content: 'item' }, p('z')], 'item', ['numberedListItem:/', 'z']],
+    ['a paragraph under another', [{ ...p('top'), children: [p('item'), p('next')] }, p('z')], 'item', ['top', '/', 'next', 'z']],
+  ])('breaks the line where all words of %s were for Shift+Enter, which stays what it was', (_what, blocks, words, left) => {
+    const editor = open(blocks);
+    const view = editor.prosemirrorView!;
+    const depths = (): number[] => { const found: number[] = []; view.state.doc.descendants((node, pos) => { if (node.isTextblock) found.push(view.state.doc.resolve(pos).depth); }); return found; };
+    const before = depths();
+    let at = 0;
+    view.state.doc.descendants((node, pos) => { if (node.text === words) at = pos; });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at, at + words.length)));
+    pressEnter(editor, true);
+    expect(linesOf(editor)).toEqual(left);
+    expect(depths()).toEqual(before);
   });
 
   it('opens a block at the end when the whole document is selected', () => {

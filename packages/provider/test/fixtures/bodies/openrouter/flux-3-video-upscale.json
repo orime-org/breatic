@@ -1,0 +1,143 @@
+{
+  "model": "flux-3-video-upscale",
+  "upstream": "openrouter",
+  "model_id": "black-forest-labs/flux-video-upscale",
+  "runs": [
+    {
+      "params": {
+        "creativity": 1,
+        "upscale_factor": 2,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "creativity": 1,
+        "upscale_factor": 2,
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "black-forest-labs"
+          ]
+        },
+        "model": "black-forest-labs/flux-video-upscale"
+      }
+    },
+    {
+      "params": {
+        "creativity": 0,
+        "upscale_factor": 2,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "creativity": 0,
+        "upscale_factor": 2,
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "black-forest-labs"
+          ]
+        },
+        "model": "black-forest-labs/flux-video-upscale"
+      }
+    },
+    {
+      "params": {
+        "creativity": 1,
+        "upscale_factor": 1.5,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "creativity": 1,
+        "upscale_factor": 1.5,
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "black-forest-labs"
+          ]
+        },
+        "model": "black-forest-labs/flux-video-upscale"
+      }
+    },
+    {
+      "params": {
+        "creativity": 1,
+        "upscale_factor": 5,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "creativity": 1,
+        "upscale_factor": 5,
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "black-forest-labs"
+          ]
+        },
+        "model": "black-forest-labs/flux-video-upscale"
+      }
+    },
+    {
+      "params": {
+        "creativity": 1,
+        "upscale_factor": 3,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "creativity": 1,
+        "upscale_factor": 3,
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "black-forest-labs"
+          ]
+        },
+        "model": "black-forest-labs/flux-video-upscale"
+      }
+    }
+  ],
+  "steps": []
+}

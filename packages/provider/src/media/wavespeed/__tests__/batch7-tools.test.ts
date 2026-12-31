@@ -48,7 +48,6 @@ describe("batch 7 tool bindings", () => {
     ["bria-increase-resolution", "bria/increase-resolution"],
     ["video-restorer", "wavespeed-ai/video-restorer"],
     ["flashvsr", "wavespeed-ai/flashvsr"],
-    ["flux-3-video-upscale", "black-forest-labs/flux-3/video-upscale"],
     ["p-video-replace", "pruna-ai/p-video/replace"],
   ])("binds %s on WaveSpeed only, at %s", (model, endpoint) => {
     const upstreams = shipped().media.models[model]?.upstreams ?? [];

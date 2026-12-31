@@ -36,7 +36,7 @@ import {
   updateBlockTr,
 } from '@blocknote/core';
 import { AllSelection, NodeSelection } from '@tiptap/pm/state';
-import type { Selection, Transaction } from '@tiptap/pm/state';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
 
 /** The block type this file rebuilds. */
 export const ORDERED_LIST = 'numberedListItem';
@@ -46,7 +46,7 @@ export const QUOTED = 'quoted';
 
 /** What the editor object offers the handlers below. */
 export interface ListEditor {
-  readonly prosemirrorState: { readonly selection: Selection };
+  readonly prosemirrorState: EditorState;
   transact: <T>(run: (tr: Transaction) => T) => T;
 }
 
@@ -128,7 +128,7 @@ export function handleListEnter(
   // asking which block a whole-document selection is in reaches position 0,
   // which is in no block — BlockNote warns, once per list extension, and this
   // handler was about to hand the key back anyway.
-  const { selection } = editor.prosemirrorState as { selection: Selection };
+  const { selection } = editor.prosemirrorState;
   if (selection instanceof AllSelection || selection instanceof NodeSelection) {
     return false;
   }

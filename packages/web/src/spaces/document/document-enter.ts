@@ -41,8 +41,10 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { compositionEnd, type CompositionEnd } from '@web/lib/composition-end';
 import { holdsWholeCell } from '@web/spaces/document/document-cell-content-selection';
 import { BodyEdgeSelection } from '@web/spaces/document/document-body-edge-selection';
-import { heldTables } from '@web/spaces/document/document-table-leave-selection';
+import { ColumnSpanSelection } from '@web/spaces/document/document-column-span-selection';
+import { heldTables, makeWay } from '@web/spaces/document/document-table-leave-selection';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import {
   QUOTED,
   splitCarryingQuote,
@@ -136,20 +138,25 @@ function handleQuotedEnter(editor: ListEditor): boolean {
  * before it that read as a shorthand, `##` or `-`, would turn the line into a
  * heading or a list item and open no line.
  *
- * At the start of a line, on an empty one and on the blocks answering Enter
- * themselves the input rules have nothing to read, so those stay the
- * library's.
+ * A line whose words all went splits into another of its kind here too, as the
+ * library's Enter over a range does: at an empty line that Enter opens a
+ * paragraph, and an empty list item leaves the list. At the start of a line and
+ * on the blocks answering Enter themselves the input rules have nothing to
+ * read, so those stay the library's.
  * @param editor - The editor Enter was pressed in.
  * @returns Whether the line was split here.
  */
 function splitAfterRange(editor: ListEditor): boolean {
   return editor.transact((tr) => {
     const { $from, from } = tr.selection;
-    if (!tr.selection.empty || $from.parentOffset === 0) return false;
+    if (!tr.selection.empty) return false;
     const info = getBlockInfoNearPos(tr, from);
-    if (!info.hasContent || OWN_ENTER_TYPES.some((type) => type === info.content.node.type.name)) return false;
+    if (!info.hasContent) return false;
+    const { type, childCount } = info.content.node;
+    const emptied = childCount === 0 && type.spec.code !== true;
+    if (!emptied && ($from.parentOffset === 0 || OWN_ENTER_TYPES.some((name) => name === type.name))) return false;
     tr.scrollIntoView();
-    return splitCarryingQuote(tr, from, false, false);
+    return splitCarryingQuote(tr, from, emptied, emptied);
   });
 }
 
@@ -261,6 +268,18 @@ function handleWholeBlockEnter(editor: ListEditor): boolean {
   return true;
 }
 
+/**
+ * Turns words selected from their end to their start around. The handlers of
+ * the blocks and the library read the block a selection was begun in, where
+ * the break falls on the one it opens in.
+ * @param editor - The editor a key was pressed in.
+ */
+function selectForward(editor: ListEditor): void {
+  const { selection } = editor.prosemirrorState;
+  const { anchor, head } = selection;
+  if (selection instanceof TextSelection && anchor > head) editor.transact((tr) => tr.setSelection(TextSelection.create(tr.doc, head, anchor)));
+}
+
 /** The key of the plugin that watches for a composition ending. */
 const imeKey = new PluginKey('document-enter-ime');
 
@@ -331,6 +350,7 @@ export const documentEnterExtension = createExtension(() => {
         if (ended.justEnded()) {
           return true;
         }
+        selectForward(editor);
         // Over selected cells, and in a stored table's cell, Enter is
         // `document-table-keys`'s, which runs after this. In a cell of a
         // table whose cells hold blocks it is the body's own, below.
@@ -341,19 +361,22 @@ export const documentEnterExtension = createExtension(() => {
           return false;
         }
         // A range reaching past an end of the body, one taking a table whole
-        // (inner#1619 T14), or one covering a cell's every block (which would
-        // otherwise take the cell out of its row), goes through its own
-        // replace; what is left is a
-        // caret in text, which takes the ordinary Enter below, the quote of
-        // the line it is on included. Left to the library, the split is placed
+        // (inner#1619 T14), one running across columns, or one covering a
+        // cell's every block (which would otherwise take the cell out of its
+        // row), goes through its own replace; what is left is a caret in
+        // text, which takes the ordinary Enter below, the quote of the line
+        // it is on included. Left to the library, the split is placed
         // at the range's start, which can be the edge, outside any line
         // (#124, A6), or in the table it took away.
         const tookRange =
           editor.prosemirrorState.selection instanceof BodyEdgeSelection ||
+          editor.prosemirrorState.selection instanceof ColumnSpanSelection ||
           heldTables(editor.prosemirrorState.selection) !== null ||
           holdsWholeCell(editor.prosemirrorState.selection);
         if (tookRange) {
-          editor.transact((tr) => tr.deleteSelection());
+          // The range and the split are two transactions, as a drag's are (`dropAsPaste`).
+          if (!takesAdd(editor.prosemirrorState)) return true;
+          editor.transact((tr) => makeWay(tr));
         }
         const { selection } = editor.prosemirrorState;
         if (selection instanceof AllSelection) {
@@ -367,7 +390,9 @@ export const documentEnterExtension = createExtension(() => {
         if (selection instanceof NodeSelection && !selection.node.isInline) {
           return handleWholeBlockEnter(editor);
         }
-        return handleQuotedEnter(editor) || (tookRange && splitAfterRange(editor));
+        // The range's own split first: it carries the whole line, its quote
+        // included, where the quote's Enter opens a plain quoted line.
+        return (tookRange && splitAfterRange(editor)) || handleQuotedEnter(editor);
       },
       // A line break belongs inside a line. A whole selected block has none to
       // break, and neither has the end of a selection reaching past the first or
@@ -377,7 +402,21 @@ export const documentEnterExtension = createExtension(() => {
       // Left to the library, it nests an empty child holding a hard break
       // under the block and leaves the selection where it was.
       'Shift-Enter': ({ editor }: { editor: ListEditor }) => {
+        selectForward(editor);
         const { selection } = editor.prosemirrorState;
+        // The library puts the break at the selection's head and leaves what
+        // is selected. Were that taken away first, it would find an empty list
+        // item or indented line, which it turns into a plain one. Over code it
+        // opens a line under it, but for code in a table that goes whole.
+        if (selection instanceof TextSelection && !selection.empty && (!selection.$from.parent.type.spec.code || (heldTables(selection)?.from ?? null) !== null)) {
+          editor.transact((tr) => {
+            makeWay(tr);
+            // A selection that ended in code leaves the caret in what is left of it.
+            if (tr.selection.$from.parent.type.spec.code) tr.insertText('\n').scrollIntoView();
+            else if (tr.selection instanceof TextSelection) tr.replaceSelectionWith(tr.doc.type.schema.nodes['hardBreak']!.create()).scrollIntoView();
+          });
+          return true;
+        }
         return (
           (selection instanceof NodeSelection && !selection.node.isInline) ||
           selection instanceof BodyEdgeSelection

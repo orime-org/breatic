@@ -83,6 +83,7 @@ const agentConfigSchema = z.object({
       { id: "minimax/minimax-m4", name: "MiniMax M4" },
       { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
       { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
+      { id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" },
     ]),
   consolidation_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1214"),
   /**
@@ -148,6 +149,14 @@ const agentConfigSchema = z.object({
   chat_run_lease_ms: z.number().int().positive().default(60_000),
   /** How often a running turn renews that lease, in milliseconds (inner#1717). */
   chat_run_renew_ms: z.number().int().positive().default(20_000),
+  /** How long a local Agent's run holds its conversation without a word from its client, in milliseconds (inner#2487). */
+  local_run_lease_ms: z.number().int().positive().default(300_000),
+  /** How long a local run's frames are kept after the last one arrived, in milliseconds (inner#2487). */
+  local_run_frames_ttl_ms: z.number().int().positive().default(604_800_000),
+  /** How long a computer counts as online after its client's last sign of life, in milliseconds (inner#2487). */
+  local_computer_presence_ms: z.number().int().positive().default(15_000),
+  /** How many characters of what was said so far a program with no session is told (inner#2487). */
+  local_history_max_chars: z.number().int().positive().default(16_000),
   /** How often the shown conversation's page syncs with the server, in milliseconds (inner#1717). */
   chat_sync_interval_ms: z.number().int().positive().default(3000),
   /**

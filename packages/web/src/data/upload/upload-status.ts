@@ -7,12 +7,14 @@
  * Finishing an upload answers 202 and runs on the server as a job. An upload is waited for from the moment its ticket
  * names its key, before any byte moves, so an ending that comes before the finish request returns still finds its
  * waiter. The table asks the server nothing and keeps no timer: whatever wakes the page hands it an ending through
- * {@link settleUploadEnding}, the Project page from the `upload:ended` message and the Studio page from its one poll,
- * which reads the waiting keys from {@link waitingUploadKeys}. A wait belongs to the page that started it and ends
- * with it, through the signal it was given.
+ * {@link settleUploadEnding}, the Project page and the page a local Agent works in from the `upload:ended` message
+ * ({@link hearUploadEndings}) and the Studio page from its one poll, which reads the waiting keys from
+ * {@link waitingUploadKeys}. A wait belongs to the page that started it and ends with it, through the signal it was
+ * given.
  */
 
-import type { UploadStatus } from '@breatic/shared';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
+import { UPLOAD_ENDED_SIGNAL, type UploadStatus } from '@breatic/shared';
 
 /** How one upload ended, as the server told it: any status but still finishing. */
 export type UploadEnding = Exclude<UploadStatus, { state: 'finishing' }>;
@@ -72,6 +74,33 @@ export function settleUploadEnding(status: UploadStatus): void {
   if (observers === undefined) return;
   waiting.delete(status.key);
   for (const observer of observers) observer.settle(status);
+}
+
+/**
+ * Hand on each upload's ending as collab tells it on a Project's meta document.
+ * @param provider - The document's connection.
+ * @returns Stops hearing.
+ */
+export function hearUploadEndings(provider: Pick<HocuspocusProvider, 'on' | 'off'>): () => void {
+  /**
+   * Take one message.
+   * @param data - The stateless message wrapper.
+   * @param data.payload - Raw stateless string payload.
+   */
+  const onStateless = (data: { payload: string }): void => {
+    let message: { t?: unknown; status?: unknown } | null;
+    try {
+      message = JSON.parse(data.payload) as typeof message;
+    } catch {
+      // Non-JSON stateless traffic (e.g. space RPC responses) — not ours.
+      return;
+    }
+    if (message?.t === UPLOAD_ENDED_SIGNAL && typeof message.status === 'object' && message.status !== null) settleUploadEnding(message.status as UploadStatus);
+  };
+  provider.on('stateless', onStateless);
+  return () => {
+    provider.off('stateless', onStateless);
+  };
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   insertMediaOnRow,
   type InsertChoice,
 } from '@web/spaces/document/document-insert-row';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 
 /** Where the trigger and query sit: the row, how far into its text, and what was typed. */
 export interface SlashTyped {
@@ -132,9 +133,11 @@ function rowIsEmpty(doc: PMNode, blockId: string): boolean {
  * @param editor - The editor.
  * @param record - Where the trigger and query were typed.
  * @param choice - The pick.
- * @returns The id of a formula block made, whose box opens next.
+ * @returns The id of a formula block made, whose box opens next; none when
+ *   the Space takes no add, which leaves the typed text where it is.
  */
 export function pickInSlashMenu(editor: HandleEditor, record: SlashTyped, choice: InsertChoice): string | undefined {
+  if (!takesAdd(editor.prosemirrorState)) return undefined;
   // Two writes: the insert helpers read the row back from the editor, which
   // a write still open does not show them. The caller runs both as one undo
   // step (design 5.6).

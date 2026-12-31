@@ -28,6 +28,7 @@ import { PASTED_MEDIA_KEY, type PastedMediaJudge } from '@web/spaces/document/do
 import { readTransfer, transferOf } from '@web/spaces/document/document-paste-read';
 import { judgedTable } from '@web/spaces/document/document-put';
 import { withoutRowIds } from '@web/spaces/document/document-comment-paste';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { readClipboard, type ClipboardText } from '@web/lib/read-clipboard';
 import { cellAt, deleteColumnAt, deleteRowAt, insertLinesOf } from '@web/spaces/document/document-table-run';
 import { holdPendingCell } from '@web/spaces/document/document-table-target';
@@ -49,7 +50,7 @@ export type CopyOutcome = 'copied' | 'merged' | 'failed';
 export type CutOutcome = 'cut' | 'merged' | 'failed' | 'gone';
 
 /** How a paste ended. */
-export type PasteOutcome = 'pasted' | 'merged' | 'no-table' | 'unreadable' | 'gone';
+export type PasteOutcome = 'pasted' | 'merged' | 'no-table' | 'unreadable' | 'gone' | 'refused';
 
 /**
  * The editor's view.
@@ -218,20 +219,26 @@ export async function cutTableLine(editor: LineEditor, cellPos: number, scope: L
  * @param editor - The editor.
  * @param pasted - How pasted media are judged.
  * @param text - The clipboard.
- * @returns The table and how many media reading left out, or null.
+ * @returns The table and how many media reading left out, `no-table`, or
+ *   `refused` when the Space takes no add, which it has told.
  */
-function clipboardTable(editor: LineEditor, pasted: PastedMediaJudge, text: ClipboardText): { table: PMNode; lost: number } | null {
-  const schema = viewOf(editor).state.schema;
+function clipboardTable(editor: LineEditor, pasted: PastedMediaJudge, text: ClipboardText): { table: PMNode; lost: number } | 'no-table' | 'refused' {
+  const { state } = viewOf(editor);
+  const { schema } = state;
   for (const [type, value] of [['text/html', text.html], ['text/plain', text.plain]] as const) {
     if (value === '') continue;
     const read = readTransfer(editor, transferOf(type, value), pasted.lands);
+    if (judgedTable(read, (props) => props, schema) === null) continue;
+    // Asked before any medium is judged, as a paste asks (`document-put.ts`):
+    // refused, none is told as left out too.
+    if (!takesAdd(state)) return 'refused';
     const judged = judgedTable(read, pasted.judge, schema);
     // Block ids the HTML carries go, as a paste's do (`onTarget` in
     // `document-put.ts`), so the editor gives the new blocks ids of their own.
     const table = judged === null ? null : withoutRowIds(new Slice(Fragment.from(judged), 0, 0)).content.firstChild;
     if (table !== null) return { table, lost: read.lost };
   }
-  return null;
+  return 'no-table';
 }
 
 /**
@@ -258,7 +265,7 @@ export async function pasteTableLines(editor: LineEditor, cellPos: number, side:
     if (now === null) return 'gone';
     if (!canDragFrom(view.state.doc, now, rows ? 'row' : 'column')) return 'merged';
     const found = clipboardTable(editor, pasted, text);
-    if (found === null) return 'no-table';
+    if (typeof found === 'string') return found;
     insertLinesOf(editor, now, side, found.table);
     pasted.leaveOut(found.lost);
     return 'pasted';

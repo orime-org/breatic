@@ -35,10 +35,12 @@ import {
   MEMORY_TOOL_NAMES as REAL_MEMORY_TOOL_NAMES,
   UNDERSTAND_MEDIA as REAL_UNDERSTAND_MEDIA,
   WEB_FETCH as REAL_WEB_FETCH,
+  GET_CANVAS_CAPABILITIES as REAL_GET_CANVAS_CAPABILITIES,
+  GET_MODEL_USAGE as REAL_GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE as REAL_GET_PRODUCT_GUIDE,
+  GET_SKILL as REAL_GET_SKILL,
 } from "../../../../domain/src/agent/tools/tool-names.js";
 import { STOPPED_BY_USER as REAL_STOPPED_BY_USER } from "../../../../domain/src/agent/tools/failure.js";
-// The shape a stored reply keeps a read document in, which the history replay parses with.
-import { readDocumentSchema as REAL_READ_DOCUMENT_SCHEMA } from "../../../../domain/src/agent/tools/read-document.js";
 // Pure rules about an address a caller hands over, which the routes read off
 // the barrel since they moved there (inner#1315); real, so a route checks an
 // address the way it does in production.
@@ -879,7 +881,6 @@ export const domainMock = async () => ({
   GET_GENERATION_TEMPLATE: REAL_GET_GENERATION_TEMPLATE,
   // Read by the turn when it hands the document proposal the open document (inner#1509).
   PROPOSE_DOCUMENT_EDIT: REAL_PROPOSE_DOCUMENT_EDIT,
-  readDocumentSchema: REAL_READ_DOCUMENT_SCHEMA,
   // Read by the turn when it hands the 3D generation proposal the project (inner#1691).
   PROPOSE_SCENE_GENERATION: REAL_PROPOSE_SCENE_GENERATION,
   // Read by the turn when it hands the save its context (inner#1315).
@@ -892,6 +893,11 @@ export const domainMock = async () => ({
   RECORD_TOOL_NAMES: REAL_RECORD_TOOL_NAMES,
   // Read by the turn when it hands the memory tools the turn's memory (#1363).
   MEMORY_TOOL_NAMES: REAL_MEMORY_TOOL_NAMES,
+  // Read by the list of tools a local Agent is lent (inner#2487).
+  GET_CANVAS_CAPABILITIES: REAL_GET_CANVAS_CAPABILITIES,
+  GET_MODEL_USAGE: REAL_GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE: REAL_GET_PRODUCT_GUIDE,
+  GET_SKILL: REAL_GET_SKILL,
   extFromUrl: REAL_EXT_FROM_URL,
   labelForUrl: REAL_LABEL_FOR_URL,
   userUrlSchema: REAL_USER_URL_SCHEMA,

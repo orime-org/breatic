@@ -38,7 +38,8 @@ import { citationPlugin } from '@web/pages/project/chat/citation-plugin';
 import { CodeBlock } from '@web/pages/project/chat/CodeBlock';
 import { footnoteScopePlugin } from '@web/pages/project/chat/footnote-scope-plugin';
 import { CitationMark } from '@web/pages/project/chat/CitationMark';
-import type { ChatFailureLine, ChatSource } from '@web/pages/project/chat/types';
+import { LocalStepLine } from '@web/pages/project/chat/LocalSteps';
+import type { ChatFailureLine, ChatLocalStep, ChatSource } from '@web/pages/project/chat/types';
 import { PLACEHOLDER_MARK, toolFailurePlugin } from '@web/pages/project/chat/tool-failure-plugin';
 import { ToolFailureLine } from '@web/pages/project/chat/TurnEnding';
 
@@ -60,10 +61,10 @@ interface MarkdownMessageProps {
    */
   citations?: Record<number, ChatSource>;
   /**
-   * The tool steps that did not finish, in the order the placeholders in
-   * `content` name them (inner#1620).
+   * The tool steps that did not finish and what a local Agent did, in the order
+   * the placeholders in `content` name them (inner#1620).
    */
-  failureLines?: ChatFailureLine[];
+  stepLines?: Array<ChatFailureLine | ChatLocalStep>;
 }
 
 /**
@@ -270,7 +271,7 @@ const COMPONENTS = {
  * @param root0.size - Which step of the type scale the prose is drawn at.
  * @param root0.softBreaks - Whether a single newline is a line the user sees.
  * @param root0.citations - What a `[N]` the model wrote points at.
- * @param root0.failureLines - The tool steps that did not finish.
+ * @param root0.stepLines - The tool steps that did not finish, and what a local Agent did.
  * @returns The rendered prose.
  */
 export const MarkdownMessage = memo(function MarkdownMessage({
@@ -279,7 +280,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
   size = 'sm',
   softBreaks = false,
   citations,
-  failureLines,
+  stepLines,
 }: MarkdownMessageProps): ReactElement {
   const t = useTranslation();
   // Unique per rendered message, so the footnote ids below are too.
@@ -331,8 +332,8 @@ export const MarkdownMessage = memo(function MarkdownMessage({
   // across a marker collapses. Same reason `COMPONENTS` above is module level.
   const latest = useRef(citations);
   latest.current = citations;
-  const failures = useRef(failureLines);
-  failures.current = failureLines;
+  const lines = useRef(stepLines);
+  lines.current = stepLines;
   const components = useMemo<Components>(
     () => ({
       ...COMPONENTS,
@@ -343,10 +344,11 @@ export const MarkdownMessage = memo(function MarkdownMessage({
         if (cited === undefined) return null;
         return <CitationMark source={cited} index={Number(index)} />;
       },
-      // The element `toolFailurePlugin` puts where a step did not finish.
+      // The element `toolFailurePlugin` puts where a step's line goes.
       'tool-failure': ({ index }: { index?: string }): ReactElement | null => {
-        const line = failures.current?.[Number(index)];
-        return line === undefined ? null : <ToolFailureLine line={line} />;
+        const line = lines.current?.[Number(index)];
+        if (line === undefined) return null;
+        return 'mark' in line ? <LocalStepLine step={line} /> : <ToolFailureLine line={line} />;
       },
     }),
     [],
