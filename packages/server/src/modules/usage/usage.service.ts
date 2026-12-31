@@ -17,7 +17,7 @@ import {
   type CreditDecimal, type LedgerFiltersView, type ProjectCreditUsageView, type ProjectStorageView, type StudioCreditUsageView,
   type StudioStorageView, type UsageMember, type UsageRange,
 } from "@breatic/shared";
-import { barsOf, windowOf } from "@server/modules/usage/usage-window.js";
+import { barsOf, windowOf, zoneOf } from "@server/modules/usage/usage-window.js";
 
 /** What a sum by one split came to. */
 type Parts = Awaited<ReturnType<typeof creditLotRepo.sumConsumed>>;
@@ -32,13 +32,24 @@ function totalOf(parts: Parts): CreditDecimal {
 }
 
 /**
+ * The days a range covers on the user's own calendar, ending today.
+ * @param range - The range.
+ * @param timeZone - The zone the browser reported, if any.
+ * @returns The window.
+ */
+async function currentWindow(range: UsageRange, timeZone: string | undefined): Promise<creditLotRepo.UsageWindow> {
+  const zone = zoneOf(timeZone);
+  return windowOf(range, zone, await creditLotRepo.todayIn(zone));
+}
+
+/**
  * What was consumed over a range, in all and bar by bar.
  * @param scope - The Studio or the Project.
  * @param range - The range.
  * @param window - The span it covers.
  * @returns The total and the bars.
  */
-async function creditsOf(scope: Parameters<typeof creditLotRepo.sumConsumed>[0], range: UsageRange, window: ReturnType<typeof windowOf>): Promise<Pick<ProjectCreditUsageView, "consumed" | "bars">> {
+async function creditsOf(scope: Parameters<typeof creditLotRepo.sumConsumed>[0], range: UsageRange, window: creditLotRepo.UsageWindow): Promise<Pick<ProjectCreditUsageView, "consumed" | "bars">> {
   const parts = await creditLotRepo.sumConsumed(scope, window, range === "all" ? "month" : "day");
   return { consumed: totalOf(parts), bars: barsOf(range, window, parts) };
 }
@@ -103,7 +114,7 @@ export async function getStudioStorage(studioId: string): Promise<StudioStorageV
  * @returns The view.
  */
 export async function getStudioCreditUsage(studioId: string, range: UsageRange, timeZone?: string): Promise<StudioCreditUsageView> {
-  const window = windowOf(range, timeZone);
+  const window = await currentWindow(range, timeZone);
   const scope = { studioId };
   return db.transaction(async () => {
     const [projects, credits, byProject, byActor] = await Promise.all([
@@ -141,7 +152,7 @@ export async function getProjectStorage(projectId: string): Promise<ProjectStora
  * @returns The view.
  */
 export async function getProjectCreditUsage(project: { id: string; studioId: string }, range: UsageRange, timeZone?: string): Promise<ProjectCreditUsageView> {
-  const window = windowOf(range, timeZone);
+  const window = await currentWindow(range, timeZone);
   const scope = { projectId: project.id };
   return db.transaction(async () => {
     const [credits, byActor] = await Promise.all([creditsOf(scope, range, window), creditLotRepo.sumConsumed(scope, window, "actor")]);
@@ -156,7 +167,7 @@ export async function getProjectCreditUsage(project: { id: string; studioId: str
  * @returns The total.
  */
 export async function consumedLast30Days(studioId: string, timeZone?: string): Promise<CreditDecimal> {
-  return totalOf(await creditLotRepo.sumConsumed({ studioId }, windowOf("30d", timeZone), "day"));
+  return totalOf(await creditLotRepo.sumConsumed({ studioId }, await currentWindow("30d", timeZone), "day"));
 }
 
 /**

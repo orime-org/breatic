@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "已停止",
-      "truncated": "已达长度上限",
+      "truncated": "这次没写完，发送“继续”可以接着写",
       "waiting": "正在回复",
       "consolidating": "正在整理这段对话的记忆…",
       "blocked": "等你回答",
@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "本地智能体在桌面版里用",
       "body": "它由你电脑上的 Claude Code、Codex 等程序运行，要先安装 Breatic 桌面版。",
-      "action": "下载桌面版"
+      "action": "下载桌面版",
+      "comingSoon": "桌面版即将推出"
     }
   },
   "credits": {

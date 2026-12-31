@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Detenido",
-      "truncated": "Cortado por el límite de longitud",
+      "truncated": "La respuesta no está terminada. Envía «continúa» para seguir",
       "waiting": "Respondiendo",
       "consolidating": "Ordenando la memoria de esta conversación…",
       "blocked": "Esperando tu respuesta",
@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "Los agentes locales funcionan en la aplicación de escritorio",
       "body": "Los ejecutan programas de tu ordenador, como Claude Code y Codex. Instala primero la aplicación de escritorio de Breatic.",
-      "action": "Obtener la aplicación de escritorio"
+      "action": "Obtener la aplicación de escritorio",
+      "comingSoon": "Aplicación de escritorio próximamente"
     }
   },
   "credits": {

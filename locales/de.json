@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Gestoppt",
-      "truncated": "Am Längenlimit abgeschnitten",
+      "truncated": "Die Antwort ist nicht fertig. Sende „Weiter“, um sie fortzusetzen",
       "waiting": "Antwortet",
       "consolidating": "Das Gedächtnis dieses Chats wird aufgeräumt…",
       "blocked": "Wartet auf deine Antwort",
@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "Lokale Agenten gibt es in der Desktop-App",
       "body": "Sie werden von Programmen auf deinem Computer ausgeführt, zum Beispiel Claude Code und Codex. Installiere zuerst die Breatic Desktop-App.",
-      "action": "Desktop-App herunterladen"
+      "action": "Desktop-App herunterladen",
+      "comingSoon": "Desktop-App kommt bald"
     }
   },
   "credits": {

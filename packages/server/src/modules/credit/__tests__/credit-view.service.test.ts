@@ -43,7 +43,7 @@ vi.mock("@breatic/domain", () => ({
   taskRepo: { listMiniToolTaskTypes: vi.fn(async () => new Map()) },
   assetService: { resolveOwnerStudioId: vi.fn() },
   creditSourceRepo: { readReceiptDetails: vi.fn(async () => new Map()) },
-  creditLotRepo: { listLedgerByStudio, sumConsumed },
+  creditLotRepo: { listLedgerByStudio, sumConsumed, todayIn: vi.fn(async () => "2026-08-22") },
   creditLotService: { readStudioCredits },
 }));
 

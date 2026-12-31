@@ -1696,6 +1696,18 @@ export interface UsageWindow {
 }
 
 /**
+ * Today on the calendar of a zone, by the same zone table {@link sumConsumed}
+ * puts each run on a day with: Node's own can be older or newer, and where the
+ * two disagree on the hour, a today of its own leaves out the runs just made.
+ * @param timeZone - The zone, one PostgreSQL knows.
+ * @returns The day, as `YYYY-MM-DD`.
+ */
+export async function todayIn(timeZone: string): Promise<string> {
+  const rows = await db.execute<{ today: string }>(sql`SELECT (now() AT TIME ZONE ${timeZone})::date::text AS today`);
+  return rows[0]!.today;
+}
+
+/**
  * What a studio or a project consumed over a window, split one way. Every
  * split reads the same rows, so the parts of any two add up to the same total.
  * @param scope - A studio's id or a project's.
