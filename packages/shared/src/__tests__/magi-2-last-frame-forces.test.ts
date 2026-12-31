@@ -12,13 +12,15 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { missingSources, type SourcedModel } from "@shared/missing-sources.js";
-import { applyForcesInMode, checkParamCombination, gateHolds, resolveParams, type ResolvableModel } from "@shared/param-resolution.js";
+import { sanitizeModelCatalog, type ModelEntry } from "@shared/index.js";
+import { missingSources } from "@shared/missing-sources.js";
+import { applyForcesInMode, checkParamCombination, gateHolds, resolveParams } from "@shared/param-resolution.js";
 
 const FRAME = "https://a.example/a.png";
 const file = resolve(import.meta.dirname, "../../../../config/models/video/models.yaml");
-const model = (parse(readFileSync(file, "utf-8")) as { models: Array<ResolvableModel & SourcedModel & { name: string }> }).models
-  .find((m) => m.name === "magi-2-image-to-video")!;
+const entry = (parse(readFileSync(file, "utf-8")) as { models: ModelEntry[] }).models.find((m) => m.name === "magi-2-image-to-video")!;
+// As the browser reads it, off the wire.
+const model = sanitizeModelCatalog({ image: [], video: [entry], audio: [], tts: [], three_d: [] }).video[0]!;
 
 describe("a condition on an input being filled", () => {
   it("holds once the input carries something", () => {
