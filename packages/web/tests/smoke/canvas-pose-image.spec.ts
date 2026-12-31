@@ -172,6 +172,31 @@ test('figures posed in the panel become the node\'s picture and are there again 
   expect((await documentNodes(c)).find((n) => n.id === id)!.data.pose).toEqual(first.pose);
 });
 
+test('the panel keeps its size whoever is chosen, and its buttons share their rows evenly', async ({ page }) => {
+  const id = await pictureNode(0.4, 0.1);
+  await openPose(id);
+  const box = async (testId: string): Promise<{ x: number; y: number; width: number; height: number }> => (await page.getByTestId(testId).boundingBox())!;
+  const panel = await box('pose-panel');
+  const create = await box('pose-create');
+  for (const [one, other] of [['pose-add-person', 'pose-add-animal'], ['pose-gender-female', 'pose-gender-male'], ['pose-age-child', 'pose-age-elder']]) {
+    expect((await box(one!)).width, other).toBeCloseTo((await box(other!)).width, 0);
+  }
+
+  await page.getByTestId('pose-add-animal').click();
+  const picture = page.getByTestId('pose-add-dog').locator('svg');
+  await expect(picture).toHaveCSS('width', '28px');
+  await expect(picture).toHaveCSS('height', '22px');
+  await page.getByTestId('pose-add-dog').click();
+  await expect(page.getByTestId('pose-age-child')).toHaveCount(0);
+  const now = await box('pose-panel');
+  expect([Math.round(now.width), Math.round(now.height)]).toEqual([Math.round(panel.width), Math.round(panel.height)]);
+  expect((await box('pose-create')).y).toBeCloseTo(create.y, 0);
+  // A setting's name is right above its buttons; the height left over is below them all.
+  const facing = await box('pose-facing-front');
+  const name = (await page.getByTestId('pose-panel').getByText('Facing', { exact: true }).boundingBox())!;
+  expect(facing.y - name.y - name.height).toBeLessThan(10);
+});
+
 test('a prompt that mentions a pose image says what its figures are doing', async ({ page }) => {
   const source = await pictureNode(0.15, 0.1);
   await openPose(source);

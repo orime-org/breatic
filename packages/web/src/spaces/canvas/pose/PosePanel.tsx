@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { POSE_BUILD, POSE_HEIGHT, POSE_MAX_FIGURES, t, type PoseFigure, type PoseScene } from '@breatic/shared';
-import { ArrowUp, ChevronDown, ChevronUp, Copy, FlipHorizontal2, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp, CopyPlus, FlipHorizontal2, Plus, Trash2, X, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { MirroredRedo2, MirroredUndo2 } from '@web/components/MirroredIcons';
@@ -19,10 +19,11 @@ import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { useCanvasContext, useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { normalizeDimensionInput, sizeForRatio } from '@web/spaces/canvas/empty-image/empty-image-size';
+import { labelWidth } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture';
 import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
-import { FigureThumb } from '@web/spaces/canvas/pose/figure-art';
+import { FigureThumb, roomFor } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
 import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, resizeScene, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
 import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure, type Preset } from '@web/spaces/canvas/pose/pose-figure';
@@ -92,7 +93,7 @@ function IconButton({ id, tip, icon: Icon, onClick, disabled = false, held = fal
  */
 function Setting({ label, value, children }: { label: string; value?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className='flex min-w-0 flex-1 flex-col justify-between gap-1.5'>
+    <div className='flex min-w-0 flex-col justify-between gap-1.5'>
       <div className='flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground'>
         <span className='font-medium'>{label}</span>
         {value === undefined ? null : <span className='tabular-nums'>{value}</span>}
@@ -102,8 +103,12 @@ function Setting({ label, value, children }: { label: string; value?: string; ch
   );
 }
 
+/** The widest name a quarter of a row holds, and half a row beside the icons of the two that add someone, in Latin characters. */
+const QUARTER_LABEL = 8;
+const ADD_LABEL = 14;
+
 /**
- * One of a few values, all in view.
+ * One of two or four values, all in view and equally wide: four take two rows where a name is long.
  * @param root0 - Component props.
  * @param root0.name - The setting, for test ids.
  * @param root0.items - The values and their names.
@@ -115,10 +120,10 @@ function Pick<T extends string>({ name, items, value, onPick }: {
   name: string; items: readonly (readonly [value: T, label: string])[]; value: T; onPick: (value: T) => void;
 }): React.JSX.Element {
   return (
-    <div className='flex flex-1 flex-wrap gap-1'>
+    <div className={cn('grid flex-1 gap-1', items.length === 4 && items.every(([, label]) => labelWidth(label) <= QUARTER_LABEL) ? 'grid-cols-4' : 'grid-cols-2')}>
       {items.map(([item, label]) => (
         <Button key={item} type='button' variant={null} size={null} data-testid={`pose-${name}-${item}`} aria-pressed={item === value}
-          onClick={() => { if (item !== value) onPick(item); }} className={cn(CHIP, 'flex-auto whitespace-nowrap', item === value ? CHIP_ON : CHIP_OFF)}>
+          onClick={() => { if (item !== value) onPick(item); }} className={cn(CHIP, 'whitespace-nowrap px-1', item === value ? CHIP_ON : CHIP_OFF)}>
           {label}
         </Button>
       ))}
@@ -215,6 +220,9 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
   /** The chosen figure as it was before a slider moved it. */
   const base = kept.figures.find((f) => f.id === pose.selectedId) ?? null;
   const thumbs = React.useMemo(() => (base === null ? [] : posesOf(base.kind).map((preset) => ({ preset, f: withPreset(base, preset, kept) }))), [base, kept]);
+  // A person's poses tell apart by how high they reach. A rearing horse is so much taller that its other poses would be too small to read.
+  const room = React.useMemo(() => (base?.kind === 'person' ? roomFor(thumbs.map(({ f }) => f)) : undefined), [base, thumbs]);
+  const adds = [t('canvas.pose.addPerson'), t('canvas.pose.addAnimal')];
 
   /** Draw the picture and hand it over, once at a time. */
   const create = async (): Promise<void> => {
@@ -255,26 +263,26 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
             <SideInput id='pose-height-side' label={t('canvas.emptyImage.height')} value={scene.h} onChange={(h) => commit(resizeScene(kept, { h }))} />
           </div>
         </div>
-        <div className='flex w-[288px] flex-col gap-3'>
-          <div className='flex flex-wrap gap-1'>
+        <div className='flex w-[304px] flex-col gap-3'>
+          <div className={cn('grid gap-1', adds.every((label) => labelWidth(label) <= ADD_LABEL) ? 'grid-cols-2' : 'grid-cols-1')}>
             <Button type='button' variant={null} size={null} data-testid='pose-add-person' aria-disabled={full || undefined} onClick={() => take(addFigure(kept, 'person'))}
-              className={cn(CHIP, CHIP_OFF, 'flex flex-auto items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
+              className={cn(CHIP, CHIP_OFF, 'flex items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
               <Plus className='size-3.5' aria-hidden='true' />
-              {t('canvas.pose.addPerson')}
+              {adds[0]}
             </Button>
             <DropdownMenu open={animalsOpen} onOpenChange={(next) => { if (next && full) warnFull(); else setAnimalsOpen(next); }}>
               <DropdownMenuTrigger asChild>
                 <Button type='button' variant={null} size={null} data-testid='pose-add-animal' aria-disabled={full || undefined}
-                  className={cn(CHIP, CHIP_OFF, 'flex flex-auto items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
+                  className={cn(CHIP, CHIP_OFF, 'flex items-center justify-center gap-1 whitespace-nowrap', full && 'opacity-50')}>
                   <Plus className='size-3.5' aria-hidden='true' />
-                  {t('canvas.pose.addAnimal')}
+                  {adds[1]}
                   <ChevronDown className='size-3' aria-hidden='true' />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' avoidCollisions={false}>
                 {PORTRAITS.map(({ kind, f }) => (
-                  <DropdownMenuItem key={kind} data-testid={`pose-add-${kind}`} onSelect={() => take(addFigure(kept, kind))}>
-                    <span className='me-2 flex'><FigureThumb f={f} width={28} height={22} /></span>
+                  <DropdownMenuItem key={kind} data-testid={`pose-add-${kind}`} onSelect={() => take(addFigure(kept, kind))} className='[&_svg]:h-[22px] [&_svg]:w-7'>
+                    <FigureThumb f={f} width={28} height={22} />
                     {t(`canvas.pose.kinds.${kind}`)}
                   </DropdownMenuItem>
                 ))}
@@ -293,14 +301,14 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                     </Button>
                     <IconButton id={`pose-forward-${f.id}`} tip={t('canvas.pose.forward')} icon={ChevronUp} disabled={i === scene.figures.length - 1} onClick={() => commit(shiftFigure(kept, f.id, 1))} />
                     <IconButton id={`pose-backward-${f.id}`} tip={t('canvas.pose.backward')} icon={ChevronDown} disabled={i === 0} onClick={() => commit(shiftFigure(kept, f.id, -1))} />
-                    <IconButton id={`pose-duplicate-${f.id}`} tip={t('spaces.threeD.duplicate')} icon={Copy} held={full} onClick={() => take(copyOf(kept, f.id))} />
+                    <IconButton id={`pose-duplicate-${f.id}`} tip={t('spaces.threeD.duplicate')} icon={CopyPlus} held={full} onClick={() => take(copyOf(kept, f.id))} />
                     <IconButton id={`pose-delete-${f.id}`} tip={t('spaces.threeD.delete')} icon={Trash2} onClick={() => take(removeFigure(kept, f.id, pose.selectedId))} />
                   </div>
                 )).reverse()}
               </ScrollArea>
             )}
           </div>
-          {selected === null || base === null ? <div className={cn(EMPTY, 'flex-1')}>{t('canvas.pose.choose')}</div> : (
+          {selected === null || base === null ? <div className={cn(EMPTY, 'flex-1')}>{kept.figures.length === 0 ? null : t('canvas.pose.choose')}</div> : (
             <>
               <Setting label={t('canvas.pose.pose')}>
                 <div className='grid grid-cols-4 gap-1'>
@@ -311,7 +319,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                         onClick={() => { if (!on) commit(withChosen(f)); }}
                         className={cn('flex min-w-0 flex-col items-center gap-0.5 whitespace-normal rounded-content-sm border py-1 text-center text-xs transition-colors',
                           on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
-                        <FigureThumb f={f} width={50} height={36} />
+                        <FigureThumb f={f} width={50} height={36} room={room} />
                         {t(poseKey(preset, selected.kind))}
                       </Button>
                     );
@@ -337,7 +345,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                   </Setting>
                 </>
               ) : null}
-              <div className='flex gap-3'>
+              <div className='grid auto-cols-fr grid-flow-col gap-3'>
                 {selected.kind === 'person' && base.kind === 'person' ? (
                   <Setting label={t('canvas.pose.height')} value={heightText(selected.height)}>
                     <Measure key={base.id} id='pose-height' label={t('canvas.pose.height')} value={base.height} range={POSE_HEIGHT} step={1}

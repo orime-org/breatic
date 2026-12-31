@@ -30,18 +30,30 @@ export const FigureArt = React.memo(function FigureArt({ f, frame }: { f: PoseFi
 const THUMB_FRAME: Frame = { w: 1000, h: 1000 };
 
 /**
- * A small picture of one figure, fitted to its box.
+ * The room figures take when small pictures of them share one scale.
+ * @param figures - The figures.
+ * @returns The widest and the tallest of them.
+ */
+export function roomFor(figures: readonly PoseFigure[]): Frame {
+  const boxes = figures.map((f) => boxOf(f, THUMB_FRAME));
+  return { w: Math.max(...boxes.map((b) => b.w)), h: Math.max(...boxes.map((b) => b.h)) };
+}
+
+/**
+ * A small picture of one figure, fitted to its box, or drawn to one scale with others and standing on one ground.
  * @param root0 - Component props.
  * @param root0.f - The figure.
  * @param root0.width - The box's width in pixels.
  * @param root0.height - The box's height in pixels.
+ * @param root0.room - The room of the figures it shares a scale with; its own when left out.
  * @returns The picture.
  */
-export const FigureThumb = React.memo(function FigureThumb({ f, width, height }: { f: PoseFigure; width: number; height: number }): React.JSX.Element {
+export const FigureThumb = React.memo(function FigureThumb({ f, width, height, room }: { f: PoseFigure; width: number; height: number; room?: Frame }): React.JSX.Element {
   const box = boxOf(f, THUMB_FRAME);
-  const pad = Math.max(box.w, box.h) * 0.04;
+  const { w, h } = room ?? box;
+  const pad = Math.max(w, h) * 0.04;
   return (
-    <svg width={width} height={height} viewBox={`${box.x - pad} ${box.y - pad} ${box.w + pad * 2} ${box.h + pad * 2}`} aria-hidden='true' className='shrink-0'>
+    <svg width={width} height={height} viewBox={`${box.x + (box.w - w) / 2 - pad} ${box.y + box.h - h - pad} ${w + pad * 2} ${h + pad * 2}`} aria-hidden='true' className='shrink-0'>
       <FigureArt f={f} frame={THUMB_FRAME} />
     </svg>
   );

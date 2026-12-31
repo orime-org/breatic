@@ -14,11 +14,12 @@ vi.mock('@web/components/ui/tooltip', () => ({
   TooltipContent: () => null,
 }));
 
-import { POSE_MAX_FIGURES, setLocale, type PoseFigure, type PoseScene } from '@breatic/shared';
+import { POSE_MAX_FIGURES, setLocale, t, type PoseFigure, type PoseScene } from '@breatic/shared';
 
 import { toast } from '@web/lib/toast';
 import { stubPrototype } from '@web/test-utils/stub-prototype';
 import { boxOf, freshScene, groundOf, jointsOf, newFigure } from '@web/spaces/canvas/pose/pose-figure';
+import { PART_COLORS } from '@web/spaces/canvas/pose/pose-shapes';
 import { PosePanelContainer } from '@web/spaces/canvas/pose/PosePanelContainer';
 import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 import { useUIStore } from '@web/stores/ui';
@@ -153,7 +154,7 @@ describe('the figures on the picture', () => {
   it('keeps the corner square inside the picture however large the figure, and sizes it back down', () => {
     open();
     const corner = (): [number, number] => ['x', 'y'].map((side) => Number(el('pose-handle-size').getAttribute(side)) + 5) as [number, number];
-    const middle = (): [number, number] => { const at = corner(); const half = 5 * (1024 / 440) - 5; return [at[0] + half, at[1] + half]; };
+    const middle = (): [number, number] => { const at = corner(); const half = 5 * (1024 / 504) - 5; return [at[0] + half, at[1] + half]; };
     press('pose-preset-lie');
     drag(el('pose-handle-size'), middle(), [middle()[0], 0]);
     drag(el('pose-figure-1'), [500, 500], [3000, 500]);
@@ -179,7 +180,7 @@ describe('the figures on the picture', () => {
     fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 602.4, clientY: 500 });
     fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
     expect(scene().w).toBe(800);
-    expect(figure().x).toBeCloseTo(was.x + 0.1, 6);
+    expect(figure().x).toBeCloseTo(was.x + 102.4 / 800, 6);
 
     fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
     fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 480, clientY: 500 });
@@ -313,6 +314,7 @@ describe('the list', () => {
     open();
     press('pose-delete-1');
     expect(el('pose-panel')).toHaveTextContent('No people or animals yet');
+    expect(el('pose-panel')).not.toHaveTextContent('Click a person or animal to adjust it');
     expect(el('pose-create')).toBeDisabled();
   });
 });
@@ -379,7 +381,7 @@ describe('the chosen figure', () => {
     expect(figure().size).toBe(0.15);
     const [x, y] = square();
     // Lower than the square, which stays 5 screen pixels inside the picture.
-    expect(y).toBeGreaterThan(1024 - (5 * 1024) / 440);
+    expect(y).toBeGreaterThan(1024 - (5 * 1024) / 504);
     drag(el('pose-handle-size'), [x, y], [x, y - 100]);
     expect(square()[1]).toBeCloseTo(y - 100, 3);
   });
@@ -486,6 +488,119 @@ describe('the chosen figure', () => {
     expect(el('pose-preset-lie')).toBeInTheDocument();
     expect(el('pose-build')).toBeInTheDocument();
     for (const id of ['pose-gender-male', 'pose-age-child', 'pose-height']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+});
+
+/** One screen pixel, in pixels of a picture 1024 on its longer side. */
+const PX = 1024 / 504;
+const attribute = (id: string, name: string): number => Number(el(id).getAttribute(name));
+
+describe('the dots on the chosen figure', () => {
+  it('can be pressed within 24 pixels, the nearest one answering', () => {
+    open(pair());
+    for (const name of ['lFK', 'rFK', 'tail']) expect(attribute(`pose-grab-${name}`, 'r') * 2).toBeCloseTo(24 * PX, 6);
+    expect(attribute('pose-grab-size', 'width')).toBeCloseTo(24 * PX, 6);
+    const was = figure(1);
+    if (was.kind === 'person') throw new Error('expected the dog');
+    expect(was.facing).toBe('left');
+    const [near, far] = [jointsOf(was, scene()).lFK!, jointsOf(was, scene()).rFK!];
+    expect(Math.hypot(near[0] - far[0], near[1] - far[1])).toBeLessThan(12 * PX);
+    // Where the two overlap, whichever of them is on top.
+    for (const [name, joint, other] of [['lFK', far, 'lF1'], ['rFK', near, 'rF1']] as const) {
+      drag(el(`pose-grab-${name}`), joint, [joint[0] - 60, joint[1]]);
+      expect(figure(1).bones).toHaveProperty(other, was.bones[other]);
+      expect(steps()).toBe(1);
+      press('pose-undo');
+    }
+  });
+
+  it('move by as much as the pointer does, pressed in the middle or beside it', () => {
+    open();
+    const hand = jointsOf(figure(), scene()).rHa!;
+    drag(el('pose-grab-rHa'), hand, [hand[0] - 90, hand[1] - 120]);
+    const middle = figure().bones;
+    press('pose-undo');
+    drag(el('pose-grab-rHa'), [hand[0] - 14, hand[1] + 9], [hand[0] - 104, hand[1] - 111]);
+    expect(figure().bones).toEqual(middle);
+  });
+
+  it('are as large as ever on a figure of an ordinary size and smaller on a tiny one, which its body still moves', () => {
+    const base = freshScene();
+    open({ ...base, figures: [...base.figures, { ...newFigure('person', 0.8, base, base.figures), size: 0.15 }] });
+    press('pose-row-1');
+    expect(attribute('pose-handle-head', 'r')).toBeCloseTo(5.5 * PX, 6);
+    press('pose-row-2');
+    expect(attribute('pose-handle-head', 'r')).toBeLessThan(3 * PX);
+    const j = jointsOf(figure(1), scene());
+    for (const name of ['neck', 'rEl', 'lEl', 'rHa', 'lHa', 'rKn', 'lKn']) {
+      expect(Math.hypot(j[name]![0] - j.hip![0], j[name]![1] - j.hip![1])).toBeGreaterThan(attribute(`pose-grab-${name}`, 'r'));
+    }
+  });
+
+  it('take the colour of the limb they move, and stay white on the head and the trunk', () => {
+    open(pair());
+    const fill = (name: string): string | null => el(`pose-handle-${name}`).nextElementSibling?.getAttribute('fill') ?? null;
+    expect([fill('rFK'), fill('lFP'), fill('rHK'), fill('lHP')]).toEqual([PART_COLORS.rFA, PART_COLORS.lFA, PART_COLORS.rS, PART_COLORS.lS]);
+    for (const name of ['head', 'sh', 'tail']) expect(fill(name)).toBeNull();
+    press('pose-row-1');
+    expect([fill('rEl'), fill('lHa'), fill('rKn'), fill('lFo')]).toEqual([PART_COLORS.rFA, PART_COLORS.lFA, PART_COLORS.rS, PART_COLORS.lS]);
+  });
+
+  it('show beside a tall picture too, and pull a hand back in from there', () => {
+    open();
+    press('pose-ratio-9:16');
+    const { w, h } = scene();
+    const side = (1024 - w) / 2;
+    expect([w, h]).toEqual([576, 1024]);
+    press('pose-preset-wave');
+    drag(el('pose-figure-1'), [side + 288, 500], [side + 50, 500]);
+    const hand = jointsOf(figure(), scene()).rHa!;
+    expect(hand[0]).toBeLessThan(0);
+    // The hand is cut off with the picture; its dot is not.
+    expect(el('pose-handle-rHa').closest('svg')).toHaveAttribute('viewBox', `${-side} 0 1024 1024`);
+    expect(el('pose-figure-1').closest('svg')).toHaveAttribute('width', '576');
+    drag(el('pose-handle-rHa'), [side + hand[0], hand[1]], [side + 60, hand[1]]);
+    expect(jointsOf(figure(), scene()).rHa![0]).toBeCloseTo(60, 3);
+  });
+
+  it('keep the corner square on the figure\'s own corner over the empty band above a wide picture', () => {
+    open();
+    press('pose-ratio-16:9');
+    const top = (1024 - 576) / 2;
+    const { x, y, w } = boxOf(figure(), scene());
+    drag(el('pose-handle-size'), [x + w, top + y], [x + w, top - 60]);
+    const box = boxOf(figure(), scene());
+    expect(box.y).toBeCloseTo(-60, 3);
+    expect(attribute('pose-grab-size', 'y') + 12 * PX).toBeCloseTo(-60, 3);
+    drag(el('pose-handle-size'), [box.x + box.w, top - 60], [box.x + box.w, top - 20]);
+    expect(boxOf(figure(), scene()).y).toBeCloseTo(-20, 3);
+  });
+});
+
+describe('the buttons', () => {
+  it('draw a person\'s poses to one scale on one ground, and an animal\'s each as large as it fits', () => {
+    open(pair());
+    const views = (): number[][] => screen.getAllByTestId(/^pose-preset-/).map((b) => b.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number));
+    expect(new Set(views().map((v) => v[3]!.toFixed(3))).size).toBeGreaterThan(1);
+    press('pose-row-1');
+    expect(new Set(views().map((v) => `${v[2]!.toFixed(3)} ${v[3]!.toFixed(3)}`)).size).toBe(1);
+  });
+
+  it('share a row evenly, in two rows where the words are long', () => {
+    open();
+    const row = (id: string): HTMLElement => el(id).parentElement!;
+    expect(row('pose-add-person')).toHaveClass('grid-cols-2');
+    for (const id of ['pose-age-adult', 'pose-facing-front']) expect(row(id)).toHaveClass('grid-cols-4');
+    act(() => setLocale('ru'));
+    expect(row('pose-age-adult')).toHaveClass('grid-cols-2');
+    expect(row('pose-add-person')).toHaveClass('grid-cols-1');
+    expect(row('pose-gender-male')).toHaveClass('grid-cols-2');
+  });
+
+  it('call a pose what the 3D Space calls it, and show a duplicate as the canvas menus do', () => {
+    open();
+    for (const pose of ['stand', 'sit', 'lie', 'walk', 'wave'] as const) expect(el(`pose-preset-${pose}`)).toHaveTextContent(t(`spaces.threeD.pose.${pose}`));
+    expect(el('pose-duplicate-1').querySelector('.lucide-copy-plus')).not.toBeNull();
   });
 });
 
