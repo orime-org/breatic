@@ -16,7 +16,7 @@ import type { Studio } from '@breatic/shared';
  * refreshes the rail's studio list (`['studios', 'user']` — the same key
  * `StudioLayout` reads) and navigates into the new studio so its card appears
  * and it opens. Errors are left to the caller (the dialog surfaces a taken-slug
- * / limit / rate-limit message inline) — the mutation does not toast.
+ * / rate-limit message inline) — the mutation does not toast.
  * @returns the React Query mutation; call `.mutate(body, { onError })` on submit.
  */
 export function useCreateStudio(): UseMutationResult<
