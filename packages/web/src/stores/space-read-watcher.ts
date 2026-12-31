@@ -29,7 +29,11 @@
  * failed while a rerun waits, which tells its own failure. A 409 because the
  * turn is busy (it was resumed elsewhere, and says so again if it pauses
  * again, when the call is taken up anew) or because another page answered
- * first is said to nobody. Any other failure of a conversation's answer is told to a panel
+ * first is said to nobody. So is an answer refused because new generation is
+ * paused or the server is shutting down, or one that never reached our server
+ * (network, a gateway's 502/503/504): the call is taken up again when the read
+ * is announced anew or at the watcher's next opening (inner#2522). Any other
+ * failure of a conversation's answer is told to a panel
  * showing that conversation and is not sent again: the page has given up on
  * that read, and the reply's reading line says so (design 5.5). A list of the
  * waiting conversations that could not be read tells nobody, as no read may
@@ -86,7 +90,8 @@ let opened: Opened | null = null;
  * at most once: a pause is told about from several places (the message, and
  * the list read at every opening, on the tab's return to view and after the
  * back/forward cache), and a
- * refused answer is not sent again (design 5.2). It lives as long as the page,
+ * answer our server refused for any reason other than a busy turn or a pause is
+ * not sent again (design 5.2). It lives as long as the page,
  * past the watcher closing and opening again when the meta connection drops
  * and comes back.
  */

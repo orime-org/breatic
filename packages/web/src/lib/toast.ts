@@ -59,6 +59,18 @@ function withDedupId(
 }
 
 /**
+ * Give the generation-paused refusal its own longer stay. The server writes it from the same catalogs in the page's
+ * language, so it reads exactly as this key does here, whichever entry raised it.
+ * @param message - The toast's message.
+ * @param options - The caller's options.
+ * @returns The options, with the longer duration for that refusal unless the caller set one.
+ */
+function withPausedDuration(message: ToastMessage, options?: ToastOptions): ToastOptions {
+  if (options?.duration !== undefined || message !== t('server.generation.paused')) return options;
+  return { ...options, duration: GENERATION_PAUSED_MS };
+}
+
+/**
  * The application's SINGLE toast entry point (mandate: `packages/web/AGENTS.md#toasts-have-one-entry`).
  * Every notice MUST route through here — the `breatic/single-toast-entry` CI guard
  * forbids importing `toast` straight from 'sonner' anywhere but this file and
@@ -74,18 +86,6 @@ function withDedupId(
  * `loading` / `promise` / `dismiss` / `custom` pass through unchanged — they
  * carry their own id / lifecycle semantics and are not content-typed notices.
  */
-/**
- * Give the generation-paused refusal its own longer stay. The server writes it from the same catalogs in the page's
- * language, so it reads exactly as this key does here, whichever entry raised it.
- * @param message - The toast's message.
- * @param options - The caller's options.
- * @returns The options, with the longer duration for that refusal unless the caller set one.
- */
-function withPausedDuration(message: ToastMessage, options?: ToastOptions): ToastOptions {
-  if (options?.duration !== undefined || message !== t('server.generation.paused')) return options;
-  return { ...options, duration: GENERATION_PAUSED_MS };
-}
-
 export const toast = {
   error: (message: ToastMessage, options?: ToastOptions): ToastId =>
     muted ? '' : sonnerToast.error(message, withDedupId('error', message, withPausedDuration(message, options))),
