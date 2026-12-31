@@ -679,10 +679,8 @@ describe('uploadMedia — a ticket refused with the server\'s own sentence', () 
     expect((failure as UploadFailedError).serverMessage).toBe('This Project is archived');
   });
 
-  // A refusal whose status names its own reason is told in the caller's
-  // sentence for that reason (a full account, uploading too often), which
-  // names the picture and what to do; the server's sentence rides along only
-  // on the catch-all, where nothing else says why.
+  // A refusal whose status names its own reason carries no server sentence:
+  // the caller words a rate limit, and the plan prompt tells a full account.
   it.each([
     [507, 'storage', 'Storage is full', 'server.storage.full'],
     [429, 'rateLimited', 'Too many uploads, try again later', 'server.rate_limited'],
