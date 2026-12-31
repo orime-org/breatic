@@ -3,7 +3,7 @@
 
 import { Hono } from "hono";
 import { z } from "zod";
-import { ConflictError, createQueue, currentConsent, defaultJobOpts, logger, validate } from "@breatic/core";
+import { ConflictError, createQueue, currentConsent, defaultJobOpts, GenerationPausedError, logger, validate } from "@breatic/core";
 import { miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
 import { MINI_TOOL_ANALYSIS_JOB, miniToolAnalysisRequestSchema } from "@breatic/shared/mini-tools";
 import { requireAuth, type AuthVariables } from "@server/middleware/auth.js";
@@ -73,6 +73,8 @@ analyses.post(
       }, (taskId, credits, tx) => reserveForRunIn(tx, body.projectId, user.id, taskId, credits), c.get("accountIdentity").accessVersion);
       return c.json({ data: record }, 201);
     } catch (thrown) {
+      // A paused deployment's refusal is intended and answered as it is (inner#2522).
+      if (thrown instanceof GenerationPausedError) throw thrown;
       const err = await explainHoldRefusal(thrown);
       logger.error({
         err,

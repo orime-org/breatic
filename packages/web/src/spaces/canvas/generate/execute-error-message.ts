@@ -10,6 +10,7 @@
  */
 
 import { assetsApi, requestBodyLimitOf } from '@web/data/api/assets';
+import { GENERATION_PAUSED_REASON } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { refusalSentence } from '@web/data/api/server-message';
 import { formatBytes } from '@web/lib/format-bytes';
@@ -50,6 +51,8 @@ export async function tooLargeMessage(): Promise<{ key: string; params?: { limit
 export async function executeErrorMessage(err: unknown, translate: Translate): Promise<string> {
   const refused = refusalSentence(err);
   if (refused !== null) return refused;
+  // A deployment paused new generation (inner#2522): our server says so, and that what was accepted goes on.
+  if (err instanceof ApiException && err.status === 503 && err.reason === GENERATION_PAUSED_REASON && err.fromServer) return err.message;
   switch (err instanceof ApiException ? err.status : undefined) {
     case 402:
       return translate('canvas.generatePanel.errorCredits');

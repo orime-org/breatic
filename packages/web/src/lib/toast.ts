@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { t } from '@breatic/shared';
 import { toast as sonnerToast } from 'sonner';
 
 import { plainWords } from '@web/lib/slotted-text';
@@ -8,6 +9,9 @@ import { plainWords } from '@web/lib/slotted-text';
 type ToastMessage = Parameters<typeof sonnerToast.error>[0];
 type ToastOptions = Parameters<typeof sonnerToast.error>[1];
 type ToastId = ReturnType<typeof sonnerToast.error>;
+
+/** How long the refusal while new generation is paused stays (inner#2522): its two lines take longer to read than the 3-second default allows. */
+const GENERATION_PAUSED_MS = 8000;
 
 /** Set once the page must reload; see {@link muteToasts}. */
 let muted = false;
@@ -55,6 +59,18 @@ function withDedupId(
 }
 
 /**
+ * Give the generation-paused refusal its own longer stay. The server writes it from the same catalogs in the page's
+ * language, so it reads exactly as this key does here, whichever entry raised it.
+ * @param message - The toast's message.
+ * @param options - The caller's options.
+ * @returns The options, with the longer duration for that refusal unless the caller set one.
+ */
+function withPausedDuration(message: ToastMessage, options?: ToastOptions): ToastOptions {
+  if (options?.duration !== undefined || message !== t('server.generation.paused')) return options;
+  return { ...options, duration: GENERATION_PAUSED_MS };
+}
+
+/**
  * The application's SINGLE toast entry point (mandate: `packages/web/AGENTS.md#toasts-have-one-entry`).
  * Every notice MUST route through here — the `breatic/single-toast-entry` CI guard
  * forbids importing `toast` straight from 'sonner' anywhere but this file and
@@ -72,7 +88,7 @@ function withDedupId(
  */
 export const toast = {
   error: (message: ToastMessage, options?: ToastOptions): ToastId =>
-    muted ? '' : sonnerToast.error(message, withDedupId('error', message, options)),
+    muted ? '' : sonnerToast.error(message, withDedupId('error', message, withPausedDuration(message, options))),
   warning: (message: ToastMessage, options?: ToastOptions): ToastId =>
     muted ? '' : sonnerToast.warning(message, withDedupId('warning', message, options)),
   success: (message: ToastMessage, options?: ToastOptions): ToastId =>

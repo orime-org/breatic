@@ -356,6 +356,10 @@
     "spend_cap": {
       "member": "Bu stüdyodaki aylık harcama limitinize ulaştınız ({limit, select, 1 {1 kredi} other {{limit} kredi}}). Daha fazlası gerekiyorsa stüdyo yöneticisiyle iletişime geçin.",
       "studio": "Bu stüdyo aylık harcama limitine ulaştı. Stüdyo yöneticisiyle iletişime geçin."
+    },
+    "generation": {
+      "paused": "Breatic birazdan güncellenecek ve şu anda yeni üretim kabul etmiyor. Başlattığınız işler normal şekilde tamamlanacak. Lütfen birkaç dakika sonra tekrar deneyin.",
+      "operator_invalid": "Operatör adı 1 ile 128 arasında görünür karakterden oluşmalıdır."
     }
   },
   "chat": {
