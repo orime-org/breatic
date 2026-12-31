@@ -308,7 +308,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                 <div className='flex items-center gap-1'>
                   <Pick name='facing' value={selected.facing} items={FACINGS.map((f) => [f, t(`canvas.pose.facings.${f}`)] as const)}
                     onPick={(facing) => commit(withChosen(turnFigure(base, facing, kept)))} />
-                  <IconButton id='pose-flip' tip={t('canvas.pose.flip')} icon={FlipHorizontal2} onClick={() => commit(withChosen(flipFigure(base, kept)))} />
+                  <IconButton id='pose-flip' tip={t('canvas.pose.flip')} icon={FlipHorizontal2} onClick={() => keep(flipFigure(base, kept))} />
                 </div>
               </Setting>
               {selected.kind === 'person' && base.kind === 'person' ? (

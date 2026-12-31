@@ -15,6 +15,7 @@ import {
   groundOf,
   handlesOf,
   isPreset,
+  isSide,
   jointsOf,
   movedBones,
   moveFigure,
@@ -59,6 +60,19 @@ const figures = fc.tuple(fc.constantFrom(...KINDS), fc.nat(), fc.constantFrom(..
   const f = withPreset(newFigure(kind, 0.5, frame, []), presets[pose % presets.length], frame);
   return { frame, figure: turnFigure(f, facing, frame) };
 });
+/** Every kind in every pose, seen from every side, flipped and not. */
+const EVERY: PoseFigure[] = KINDS.flatMap((kind) => posesOf(kind).flatMap((preset) => FACINGS.flatMap((facing) => {
+  const f = withPreset(turnFigure(newFigure(kind, 0.5, SQUARE, []), facing, SQUARE), preset, SQUARE);
+  return [f, flipFigure(f, SQUARE)];
+})));
+/** The joint a handle's part turns about, and the handle's own. */
+function ends(f: PoseFigure, handle: string): [root: string, end: string] {
+  if (handle === 'head') return [f.kind === 'person' ? 'neck' : 'sh', 'crown'];
+  if (handle === 'nose') return ['head', 'nose'];
+  if (!/^[rl][A-Z]/.test(handle)) return ['hip', handle];
+  const root = f.kind !== 'person' ? `${handle[1]}T` : /Ha|El/.test(handle) ? 'Sh' : 'Hip';
+  return [handle[0] + root, handle];
+}
 /** A few handles dragged one after another to anywhere in or around the picture. */
 const drags = fc.array(fc.tuple(fc.nat(), fc.double({ min: -0.5, max: 1.5, noNaN: true }), fc.double({ min: -0.5, max: 1.5, noNaN: true })), { minLength: 1, maxLength: 6 });
 function drag(f: PoseFigure, frame: Frame, moves: [number, number, number][]): PoseFigure {
@@ -158,8 +172,7 @@ describe('turning a figure', () => {
     fc.assert(fc.property(figures, fc.option(drags, { nil: [] }), fc.constantFrom(...FACINGS), fc.boolean(), ({ figure, frame }, moves, away, flipped) => {
       const f = drag(flipped ? flipFigure(figure, frame) : figure, frame, moves);
       const turned = turnFigure(f, away, frame);
-      // A bone dragged to the very angle the pose has on the other side is the pose's own from then on.
-      fc.pre(movedBones(turned).length === movedBones(f).length);
+      expect(movedBones(turned)).toEqual(movedBones(f));
       const back = turnFigure(turned, f.facing, frame);
       for (const [name, [angle, share]] of Object.entries(back.bones) as [string, [number, number]][]) {
         const [wanted, length] = Object(f.bones)[name] as [number, number];
@@ -215,6 +228,29 @@ describe('turning a figure', () => {
       const off = (a: number, b: number): number => Math.cos(((a - b) * Math.PI) / 180);
       from.forEach((angle, i) => expect(off(to[i], angle)).toBeCloseTo(off(now[i], was[i]), 3));
     }));
+  });
+
+  it('is as high at every joint after a flip and a turn as after the turn, right and left swapped', () => {
+    const other = (name: string): string => name.replace(/^[rl](?=[A-Z])/, (s) => (s === 'r' ? 'l' : 'r'));
+    const wrong: string[] = [];
+    for (const f of EVERY.filter((g) => !isSide(g.facing))) {
+      for (const handle of handlesOf(f)) {
+        const [x, y] = jointsOf(f, SQUARE)[ends(f, handle)[1]];
+        const pulled = pullHandle(f, handle, [x + 60, y - 80], SQUARE);
+        const [flipped, plain] = [flipFigure(pulled, SQUARE), pulled].map((g) => jointsOf(turnFigure(g, 'right', SQUARE), SQUARE));
+        if (Object.keys(plain).some((name) => Math.abs(flipped[name][1] - plain[other(name)][1]) > 1e-6)) wrong.push(`${f.kind} ${f.preset} ${f.facing} ${handle}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('is no other figure when a flip would draw the same', () => {
+    const wrong = EVERY.filter((f) => {
+      const [was, now] = [f, flipFigure(f, SQUARE)];
+      const [a, b] = [was, now].map((g) => jointsOf(g, SQUARE));
+      return was !== now && was.facing === now.facing && Object.keys(a).every((name) => Math.hypot(a[name][0] - b[name][0], a[name][1] - b[name][1]) < 1e-6);
+    });
+    expect(wrong).toEqual([]);
   });
 
   it('keeps a nudged body whole when it is turned to the side', () => {

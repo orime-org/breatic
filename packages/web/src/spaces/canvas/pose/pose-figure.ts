@@ -551,20 +551,29 @@ export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame):
 export function turnFigure(f: PoseFigure, facing: Facing, frame: Frame): PoseFigure {
   const posed = posedBones(f);
   const bones = posedBones(f, facing);
-  const m = sense(f.facing) * sense(facing);
+  /**
+   * Which way a side draws this figure's pose; a flipped front or back view is mirrored once more.
+   * @param seen - The side.
+   * @returns 1 as written, -1 mirrored.
+   */
+  const drawn = (seen: Facing): number => (f.mirrored === true && !isSide(seen) ? -1 : 1) * sense(seen);
+  const m = drawn(f.facing) * drawn(facing);
   for (const name of movedBones(f)) bones[name] = [wrap(bones[name][0] + (bonesOf(f)[name][0] - posed[name][0]) * m), bones[name][1]];
   return keepGround(f, withBones({ ...f, facing }, bones), frame);
 }
 
 /**
- * A figure mirrored: a side view faces the other side, and a front or back view swaps its right limbs with its left.
+ * A figure mirrored: a side view faces the other side, and a front or back view swaps its right limbs with its left. One
+ * that looks the same mirrored stays as it is.
  * @param f - The figure.
  * @param frame - The picture's size.
  * @returns The figure, on the same ground.
  */
 export function flipFigure(f: PoseFigure, frame: Frame): PoseFigure {
   if (isSide(f.facing)) return turnFigure(f, f.facing === 'left' ? 'right' : 'left', frame);
-  return keepGround(f, withBones({ ...f, mirrored: f.mirrored !== true }, swapped(bonesOf(f), f.facing)), frame);
+  const bones = swapped(bonesOf(f), f.facing);
+  if (Object.entries(bones).every(([name, bone]) => same(bone, bonesOf(f)[name]))) return f;
+  return keepGround(f, withBones({ ...f, mirrored: f.mirrored !== true }, bones), frame);
 }
 
 /** A limb of two bones that follows its end: the joint it hangs from, its middle joint, and its bones. */
