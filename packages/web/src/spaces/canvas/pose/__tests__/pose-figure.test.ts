@@ -356,6 +356,33 @@ describe('where a figure stands', () => {
     }
   });
 
+  it('leaves the joint a pulled part turns about where it is drawn, held at an edge or not', () => {
+    const wrong: string[] = [];
+    for (const f of EVERY) {
+      for (const [dx, dy] of [[0, 0], [5000, 0], [-5000, 0], [0, 5000], [0, -5000]]) {
+        const at = withPreset(moveFigure(f, dx, dy, SQUARE), posesOf(f.kind).at(-1)!, SQUARE);
+        const joints = jointsOf(at, SQUARE);
+        // An animal pulled by its shoulders may take its trunk out, and is then held back by it.
+        for (const handle of handlesOf(at).filter((name) => name !== 'sh')) {
+          const [root, end] = ends(at, handle);
+          const now = jointsOf(pullHandle(at, handle, [joints[end][0] + 30, joints[end][1] - 30], SQUARE), SQUARE);
+          if (Math.hypot(now[root][0] - joints[root][0], now[root][1] - joints[root][1]) > 1e-6) wrong.push(`${f.kind} ${f.facing} ${handle} ${dx} ${dy}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('keeps the hips of an animal held at the bottom edge when its shoulders are pulled up', () => {
+    for (const kind of ['dog', 'cat', 'horse'] as const) {
+      const f = withPreset(moveFigure(newFigure(kind, 0.5, SQUARE, []), 0, 5000, SQUARE), 'lie', SQUARE);
+      const { hip, sh } = jointsOf(f, SQUARE);
+      const now = jointsOf(pullHandle(f, 'sh', [sh[0], sh[1] - 150], SQUARE), SQUARE);
+      expect(now.hip[1]).toBeCloseTo(hip[1], 6);
+      expect(now.sh[1]).toBeLessThan(sh[1] - 100);
+    }
+  });
+
   it('goes back to where it stood once it fits again, and is moved from where it is drawn', () => {
     const TALL: Frame = { w: 576, h: 1024 };
     const f = newFigure('person', 0.5, SQUARE, []);

@@ -625,7 +625,8 @@ export function pullHandle(f: PoseFigure, handle: string, to: Point, frame: Fram
     const [root, bone, ...rest] = handle !== 'head' ? TURNS[handle] : f.kind === 'person' ? ['neck', 'head'] : ['sh', 'neck', 'head'];
     const by = angleTo(j[root], to) - bones[bone][0];
     for (const name of [bone, ...rest]) point(name, bones[name][0] + by);
-    return withBones(f, bones);
+    // An animal is held by its trunk, so one pulled there is taken from where it is drawn.
+    return withBones(handle === 'sh' ? held(f, frame) : f, bones);
   }
   const [root, middle, upper, lower] = limb;
   const a = Math.hypot(j[middle][0] - j[root][0], j[middle][1] - j[root][1]);
@@ -675,7 +676,7 @@ export function newFigure(kind: PoseKind, x: number, frame: Frame, figures: read
 
 /**
  * A figure stood where the others leave room: whole inside the picture at the first wanted place nobody is at, or else
- * where the nearest of them is farthest away.
+ * where the nearest of them is farthest away. Only its place across the picture changes.
  * @param f - The figure.
  * @param wanted - Where its middle may stand, as shares of the picture's width.
  * @param figures - The figures already there.
@@ -696,7 +697,7 @@ export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: r
   const room = (x: number): number => Math.min(...taken.map((g) => Math.abs(g - x)));
   const x = wanted.map((place) => clamp(place, inside, 1 - inside)).find((place) => room(place) >= 0.08)
     ?? Array.from({ length: 65 }, (_, i) => edge + ((1 - 2 * edge) * i) / 64).reduce((best, place) => (room(place) > room(best) ? place : best));
-  return moveFigure(f, x * frame.w - middleOf(f, frame), 0, frame);
+  return { ...moveFigure(f, x * frame.w - middleOf(f, frame), 0, frame), y: f.y };
 }
 
 /**

@@ -117,6 +117,18 @@ describe('the figures of a pose image', () => {
     }
   });
 
+  it('copies one held at an edge with the place it was put, so both stand alike in any pose', () => {
+    const base = freshScene();
+    for (const kind of ['person', 'dog'] as const) {
+      const low = moveFigure(newFigure(kind, 0.5, base, []), 0, 300, base);
+      const { scene } = copyOf({ ...base, figures: [withPreset(low, 'lie', base)] }, 1)!;
+      for (const preset of posesOf(kind)) {
+        const [one, other] = scene.figures.map((f) => groundOf(withPreset(f, preset, base), base));
+        expect(other).toBeCloseTo(one!, 6);
+      }
+    }
+  });
+
   it('copies right in front of the original', () => {
     const { scene, selectedId } = copyOf(three(), 1)!;
     expect(ids(scene)).toEqual([1, 4, 2, 3]);
