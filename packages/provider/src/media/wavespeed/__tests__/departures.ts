@@ -179,11 +179,11 @@ export const REPRICED: Readonly<Record<string, (run: Run, before: number) => num
   // https://wavespeed.ai/models/google/nano-banana-2/edit: 0.5k $0.045, 1k $0.07, 2k $0.105, 4k $0.14, at 10% off.
   "nano-banana-2-relight": (r) => nanoBananaEdit(r),
   "nano-banana-2-quick-edit": (r) => nanoBananaEdit(r),
-  // https://wavespeed.ai/models/bytedance/seedance-2.5/talking-avatar: per audio second, 480p $0.22, 720p $0.44,
+  // https://wavespeed.ai/models/bytedance/seedance-2.5/talking-avatar: per audio second, 480p $0.18, 720p $0.36,
   // "rounded up to whole seconds, with a 4-second minimum and a 120-second maximum", at 10% off.
   "seedance-2.5-talking-avatar": (r) => {
     const seconds = Math.max(4, Math.min(Math.ceil(r.durations?.audio?.[0] ?? 0), 120));
-    return seconds * (r.params.resolution === "480p" ? 0.22 : 0.44) * TEN_PERCENT_OFF;
+    return seconds * (r.params.resolution === "480p" ? 0.18 : 0.36) * TEN_PERCENT_OFF;
   },
   // inner#2440: Wan 3.0 went from 5% off to 10%, its video edit from full price to 10% off.
   "wan-3.0-text-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,
