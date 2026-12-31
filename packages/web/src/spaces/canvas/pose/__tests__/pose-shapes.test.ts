@@ -4,7 +4,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { FACINGS, jointsOf, newFigure, posesOf, turnFigure, withAge, withPreset, type Frame, type PersonFigure } from '../pose-figure';
+import { FACINGS, jointsOf, newFigure, posesOf, turnFigure, withPreset, type Frame, type PersonFigure } from '../pose-figure';
 import { PART_COLORS, figureShapes, type Shape } from '../pose-shapes';
 
 const FRAME: Frame = { w: 1024, h: 1024 };
@@ -32,7 +32,7 @@ describe('figureShapes', () => {
 
   it('draws gender, age and build, and every pose of every kind, each its own way', () => {
     const base = person as PersonFigure;
-    const looks = [base, { ...base, gender: 'male' as const }, { ...base, build: 1.7 }, ...(['child', 'teen', 'elder'] as const).map((age) => ({ ...withAge(base, age, FRAME), height: base.height }))];
+    const looks = [base, { ...base, gender: 'male' as const }, { ...base, build: 1.7 }, ...(['child', 'teen', 'elder'] as const).map((age) => ({ ...base, age }))];
     const drawn = (f: PersonFigure): string => JSON.stringify(figureShapes(f, FRAME));
     expect(new Set(looks.map(drawn)).size).toBe(looks.length);
     for (const kind of ['person', 'dog', 'cat', 'horse'] as const) {
