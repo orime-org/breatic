@@ -248,13 +248,13 @@ export function movedBones(f: PoseFigure): string[] {
 }
 
 /**
- * How far someone lying seen from the side has raised a bone, toward the ceiling and on toward the feet.
+ * How far a bone has been turned away from the figure's pose, either way.
  * @param f - The person.
  * @param bone - The bone.
- * @returns Degrees; below 0 for one lowered.
+ * @returns Degrees, 180 at most.
  */
-export function raisedBy(f: PersonFigure, bone: 'torso' | 'head'): number {
-  return -sense(f.facing) * wrap(f.bones[bone][0] - posedBones(f)[bone][0]);
+export function turnedBy(f: PersonFigure, bone: 'torso' | 'head'): number {
+  return Math.abs(wrap(f.bones[bone][0] - posedBones(f)[bone][0]));
 }
 
 /**

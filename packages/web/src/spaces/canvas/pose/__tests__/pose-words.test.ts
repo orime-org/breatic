@@ -77,8 +77,23 @@ describe('poseWords', () => {
     }
     // Bent so far forward that the trunk lies along the legs.
     const { hip } = jointsOf(f, FRAME);
-    const folded = pullHandle(f, 'neck', [hip[0] + (facing === 'right' ? 300 : -300), hip[1] - 60], FRAME);
-    expect(poseWords(scene(folded), 'P')).toContain(`side view, facing ${facing}`);
+    for (const by of [-60, 0, 6, 60]) {
+      const folded = pullHandle(f, 'neck', [hip[0] + (facing === 'right' ? 440 : -440), hip[1] + by], FRAME);
+      expect(poseWords(scene(folded), 'P')).toContain(`side view, facing ${facing}`);
+    }
+  });
+
+  it.each(['left', 'right'] as const)('says face up of someone lying, facing %s, until the head or the trunk is raised past 45 degrees', (facing) => {
+    const f = turnFigure(posed('person', 'lie'), facing, FRAME);
+    const j = jointsOf(f, FRAME);
+    for (const [handle, joint, root] of [['head', 'crown', 'neck'], ['neck', 'neck', 'hip']] as const) {
+      for (const [degrees, words] of [[44, 'face up'], [46, 'side view']] as const) {
+        const by = ((facing === 'right' ? degrees : -degrees) * Math.PI) / 180;
+        const [x, y] = [j[joint][0] - j[root][0], j[joint][1] - j[root][1]];
+        const raised = pullHandle(f, handle, [j[root][0] + x * Math.cos(by) - y * Math.sin(by), j[root][1] + x * Math.sin(by) + y * Math.cos(by)], FRAME);
+        expect(poseWords(scene(raised), 'P')).toContain(words);
+      }
+    }
   });
 
   it('describes someone lying without agreeing with a gender', () => {

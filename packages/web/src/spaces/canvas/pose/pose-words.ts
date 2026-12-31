@@ -9,7 +9,7 @@
 
 import { getLocale, t, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { isSide, middleOf, movedBones, raisedBy } from '@web/spaces/canvas/pose/pose-figure';
+import { isSide, middleOf, movedBones, turnedBy } from '@web/spaces/canvas/pose/pose-figure';
 
 /** How heavy a figure looks. */
 export type BuildName = 'slim' | 'ordinary' | 'sturdy' | 'heavy';
@@ -68,7 +68,7 @@ function poseText(f: PoseFigure): string {
  */
 function figureText(f: PoseFigure): string {
   // Someone lying on their back and seen from the side looks up, whichever way the side view faces, until they sit up.
-  const lying = f.kind === 'person' && f.preset === 'lie' && isSide(f.facing) && raisedBy(f, 'torso') <= 45 && raisedBy(f, 'head') <= 45;
+  const lying = f.kind === 'person' && f.preset === 'lie' && isSide(f.facing) && turnedBy(f, 'torso') <= 45 && turnedBy(f, 'head') <= 45;
   const facing = lying ? (f.facing === 'left' ? 'lieLeft' : 'lieRight') : f.facing;
   const common = { build: buildName(f.build), pose: poseText(f), facing: t(`canvas.pose.words.facing.${facing}`) };
   if (f.kind !== 'person') return t('canvas.pose.words.animal', { who: t(`canvas.pose.words.who.${f.kind}`), ...common });
