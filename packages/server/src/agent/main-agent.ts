@@ -27,13 +27,13 @@ import {
   pictureMiddleware,
   PROPOSE_CANVAS_ACTION,
 } from "@breatic/domain";
-import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
+import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import { getAgentConfig, getStorageAdapter } from "@breatic/core";
 import { assetService, creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
 import { runAfterReply } from "@server/utils/after-reply.js";
-import { acceptedAgentUploadSchema, type AcceptedAgentUpload } from "@breatic/shared";
+import { acceptedAgentUploadSchema, type AcceptedAgentUpload, type ReadDocument } from "@breatic/shared";
 import { ACCOUNT_FROZEN_STOP, guardAgentTools } from "@server/agent/account-run-access.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
@@ -44,7 +44,7 @@ import { readPagesFor } from "@server/agent/read-pages.js";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
 import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ReadCanvas, ToolFailure } from "@breatic/shared";
-import { FAILURE_LINES, toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
+import { FAILURE_LINES, wireLineOf, withCanvasReads, withoutProposed, wordsForTitle } from "@breatic/shared";
 import { continuationMessageForModel } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -57,13 +57,13 @@ import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted,
 import { logger } from "@breatic/core";
 import { noteFailedCall, readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { failureFrame } from "@server/agent/failure-frame.js";
-import { canvasReadsOfChips, endedRefused, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed, withoutRefusedTurns } from "@server/agent/history-replay.js";
+import { canvasReadsOfChips, endedRefused, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withoutRefusedTurns } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
 import { measureMessages } from "@server/agent/payload-size.js";
 import { withModelOutputs } from "@server/agent/stored-model-output.js";
-import { endingOf, endingWithNothingRun } from "@server/agent/tool-ending.js";
+import { endingOf, endingWithNothingRun, logToolFailure } from "@server/agent/tool-ending.js";
 import { askResultForModel, SECOND_QUESTION_TURNED_AWAY, turnedAwayForModel } from "@server/agent/ask-result.js";
 import type { CardResult, TurnedAwayCall } from "@server/agent/ask-result.js";
 import { picturePreparerFor } from "@server/agent/prepare-pictures.js";
@@ -94,13 +94,23 @@ type Opening =
     };
 
 /**
- * What a stream returns when the user sent something during its last step and
- * the same reply goes on with another stream (inner#1717).
+ * What a stream returns when the same reply goes on with another stream: the
+ * user sent something during its last step (inner#1717), or that step was cut
+ * at the output limit (inner#2166).
  */
 const CARRY_ON = Symbol("carry on");
 
 /** What a waiting card is settled with when the user writes a message instead. */
 const REPLIED_IN_CHAT: CardResult = { repliedInChat: true };
+
+/**
+ * What the model is told when its answer was cut at the output limit and the
+ * turn goes on by itself (inner#2166).
+ */
+const CUT_AT_THE_LIMIT =
+  "[This is not from the user: your answer reached the output limit and was cut off there. Go on from exactly where " +
+  "its words stop, without repeating them or mentioning this. A tool call it broke off in was not made: make it again, " +
+  "in smaller parts if it can be split. If no words were written yet, the thinking used up the limit: think briefly and answer.]";
 
 /**
  * What a client is told when the turn's own code fails.
@@ -522,6 +532,8 @@ export class MainAgent {
     let reportedRequest: { hash: string; messages: number } | undefined;
     // Folds set off by the provider turning a call away, this turn.
     let overflowFolds = 0;
+    // Calls cut at the output limit that the turn went on after by itself.
+    let lengthContinuations = 0;
     // A fold of this turn could not start or failed. The turn folds no more:
     // its window and the consolidation model are the same, so a second try
     // pays again for the same answer (design 6.4).
@@ -972,9 +984,9 @@ export class MainAgent {
       for (;;) {
         const outcome = await streamOnce(writer, { messages, prepared, watch, studioId });
         if (outcome === undefined) return;
-        // What the user sent during the last step: the same reply goes on from
-        // the request that step sent, as the SDK goes on to its next step, so
-        // the request keeps the prefix it had.
+        // What the user sent during the last step, or a step cut at the output
+        // limit: the same reply goes on from the request that step sent, as the
+        // SDK goes on to its next step, so the request keeps the prefix it had.
         if (outcome === CARRY_ON) {
           messages = [...lastRequest, ...steps.at(-1)!, ...takenAt(steps.length)];
           continue;
@@ -1025,9 +1037,10 @@ export class MainAgent {
      * @param run.prepared - The model, as provider prepared it for the turn.
      * @param run.watch - The turn's recorder of model calls.
      * @param run.studioId - The studio whose material a proposal may name.
-     * @returns The overflow that cut this stream short, CARRY_ON when what the
-     *   user sent during its last step is read in one more stream of the same
-     *   reply, or undefined when the stream ended the turn.
+     * @returns The overflow that cut this stream short, CARRY_ON when one more
+     *   stream of the same reply reads what the user sent during its last step
+     *   or goes on from an answer cut at the output limit, or undefined when
+     *   the stream ended the turn.
      */
     const streamOnce = async (
       writer: UIMessageStreamWriter,
@@ -1043,6 +1056,8 @@ export class MainAgent {
       // under the step ceiling, so what the user sent meanwhile is read in
       // one more stream of the same reply instead of waiting for the next run.
       let mayCarryOn = false;
+      // Whether its last step was cut at the output limit with the turn free to go on from there.
+      let cutShort = false;
       // `failed` and `turnedAway` are set from the stream's own error callback,
       // which has run for every error chunk by the time the user sees the
       // stream end, and before the stream's end callback. A reply the content
@@ -1249,27 +1264,7 @@ export class MainAgent {
             if (howToolEnded.has(toolCall.toolCallId)) return;
             const ending = toolEndingOf(toolOutput.error);
             howToolEnded.set(toolCall.toolCallId, ending);
-            // The turn carries on and the model is told why; the error the
-            // tool caught, and what caused it, are kept only in this log.
-            // A call turned away to steer the model, or one the user
-            // stopped, is not a failure. A failure the tool described is one
-            // it saw coming, and the user was told: a warning. A throw it
-            // did not describe is a fault in our own code: an error.
-            if (ending.kind === "tool_failed") {
-              const details = {
-                err: toolOutput.error,
-                toolName: toolCall.toolName,
-                toolCallId: toolCall.toolCallId,
-                userId,
-                conversationId,
-                projectId,
-                forModel: ending.forModel,
-              };
-              // A model call under it says whose fault it is (inner#2417).
-              const { level, ...why } = gradeFailure(toolOutput.error);
-              const described = toolFailureOf(toolOutput.error) !== undefined;
-              logger[described && why.cause === undefined ? "warn" : level]({ ...details, ...why }, "agent_tool_failed");
-            }
+            logToolFailure(toolOutput.error, ending, { toolName: toolCall.toolName, toolCallId: toolCall.toolCallId, userId, conversationId, projectId });
             return;
           }
           whatToolAnswered.set(toolCall.toolCallId, toolOutput.output);
@@ -1331,6 +1326,14 @@ export class MainAgent {
             return;
           }
           if (finishReason === "length") {
+            // The user is told only when the turn cannot go on by itself.
+            if (
+              seen.failed !== true && toolCalls.length === 0 &&
+              lengthContinuations < agentCfg.length_continuations_per_turn && steps.length < agentCfg.max_tool_iterations
+            ) {
+              cutShort = true;
+              return;
+            }
             writer.write({ type: TRUNCATED_DATA_PART, data: {} });
           }
           // The stream carries no error for a reply the content filter ended,
@@ -1388,6 +1391,8 @@ export class MainAgent {
         .getReader();
       let finished: UIMessageChunk | undefined;
       let failed: UIMessageChunk | undefined;
+      // Calls whose arguments have started and not finished arriving.
+      const openCalls = new Set<string>();
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1399,6 +1404,8 @@ export class MainAgent {
           finished = value;
           continue;
         }
+        if (value.type === "tool-input-start") openCalls.add(value.toolCallId);
+        else if (value.type === "tool-input-available" || value.type === "tool-input-error") openCalls.delete(value.toolCallId);
         if (value.type === "reasoning-start") openThinkingId = value.id;
         else if (value.type === "reasoning-end") openThinkingId = undefined;
         else if (value.type === "finish-step" && openThinkingId !== undefined) {
@@ -1412,6 +1419,22 @@ export class MainAgent {
         writer.write(value);
       }
       if (seen.turnedAway !== undefined) return seen.turnedAway;
+      if (cutShort && failed === undefined && signal?.aborted !== true) {
+        lengthContinuations += 1;
+        // A provider can leave the thought or the call it was cut inside open.
+        closeThinking();
+        for (const toolCallId of openCalls) {
+          const ending = endingWithNothingRun(false);
+          howToolEnded.set(toolCallId, ending);
+          writer.write({ type: "tool-output-error", toolCallId, errorText: wireLineOf(ending) });
+        }
+        // Without its thinking: a thought cut short carries no signature, and a provider that signs them refuses it.
+        const said = stripThinking(steps.at(-1)!);
+        steps[steps.length - 1] = [...said, { role: "user", content: CUT_AT_THE_LIMIT }];
+        const { messageStart, ...sentAs } = generationSteps.at(-1)!;
+        generationSteps[generationSteps.length - 1] = { ...sentAs, messageStart, messageEnd: messageStart + said.length };
+        return CARRY_ON;
+      }
       if (mayCarryOn && failed === undefined && signal?.aborted !== true) {
         const got = await hooks.drain!();
         if (got.length > 0) {

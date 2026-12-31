@@ -39,6 +39,7 @@ import { formulaMarkdownToHTML } from '@web/spaces/document/document-math-markdo
 import { LEGACY_CELL_LINE } from '@web/spaces/document/document-table-legacy';
 import { blocksMarkdown, type BlockLike } from '@web/spaces/document/document-table-markdown';
 import { blockInTableCell, cellDepthOf, DOC_TABLE } from '@web/spaces/document/document-table-nodes';
+import { tellLaidWords } from '@web/spaces/document/moved-words';
 
 /** How a write ended. */
 export type AiWriteResult =
@@ -961,6 +962,13 @@ function writeOver(tr: Transaction, span: Span, preview: readonly WrittenBlock[]
     ...middle.map((item) => ({ ...item, depth: item.depth + level })),
     ...stretch.filter((item) => item.pos > span.last),
   ], schema));
+  if (span.kind !== 'words' || span.after === null) return;
+  const { line, words } = span.after;
+  const end = span.last + 2 + line.content.size;
+  const laid = middle[middle.length - 1]!.node.firstChild!;
+  tr.doc.nodesBetween(from, tr.mapping.map(to), (node, pos) => {
+    if (node === laid) tellLaidWords(tr, end - words.size, end, pos + 1 + laid.content.size - words.size);
+  });
 }
 
 /**

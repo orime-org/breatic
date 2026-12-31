@@ -116,8 +116,8 @@ describe("the shipped provider configuration", () => {
   it("prices every model a full deployment reaches directly: the agent's", () => {
     const keys = Object.fromEntries(Object.values(shipped().upstreams).map((u) => [u.key_env, "k"]));
     const provider = createProvider({ config: shipped(), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
-    const agent = yaml<{ default_model: string; consolidation_model: string }>("agent.yaml");
-    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model])).not.toThrow();
+    const agent = yaml<{ chat_models: { id: string }[]; consolidation_model: string }>("agent.yaml");
+    expect(() => provider.llm.assertModelsPriced([...agent.chat_models.map((m) => m.id), agent.consolidation_model])).not.toThrow();
   });
 
   it("states OpenRouter's unit price beside each direct price, for cheapest calls to rank both", () => {
@@ -137,7 +137,7 @@ describe("the shipped provider configuration", () => {
         at: "after",
         for_param: "rig_skeleton",
         optional: true,
-        pricing: { kind: "formula", base_price: 300000, formula: "", discount_rate: 100 },
+        pricing: { kind: "formula", base_price: 250000, formula: "", discount_rate: 100 },
       }]);
     });
 
@@ -173,7 +173,7 @@ describe("the shipped provider configuration", () => {
       const on = await at({ rig_skeleton: true });
       expect(absent).toBeDefined();
       expect(off).toBeCloseTo(absent!, 9);
-      expect(on! - absent!).toBeCloseTo(0.3, 9);
+      expect(on! - absent!).toBeCloseTo(0.25, 9);
     });
   });
 

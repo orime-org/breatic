@@ -4,7 +4,7 @@
 /**
  * "BYOK settings" in the account menu (inner#1953).
  *
- * It sits in the account group, right after account settings and before the promoter program, and opens the BYOK
+ * It sits in the account group, right after account settings and before local Agents and the promoter program, and opens the BYOK
  * dialog over the page the user is on, the way the promoter program does: no navigation.
  */
 
@@ -123,7 +123,8 @@ describe('StudioAccountMenu — BYOK settings (inner#1953)', () => {
     const settings = labels.findIndex((label) => label.startsWith('Account settings'));
     expect(settings).toBeGreaterThanOrEqual(0);
     expect(labels[settings + 1]).toBe('BYOK settings');
-    expect(labels[settings + 2]).toBe('Promoter program');
+    expect(labels[settings + 2]).toBe('Local Agents');
+    expect(labels[settings + 3]).toBe('Promoter program');
   });
 
   it('opens the BYOK dialog over the current page instead of navigating', async () => {

@@ -224,7 +224,11 @@ export {
   REQUEST_SPACE_CONTENT,
   PROPOSE_CANVAS_ACTION,
   LIST_GENERATION_MODELS,
+  GET_CANVAS_CAPABILITIES,
   GET_GENERATION_TEMPLATE,
+  GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE,
+  GET_SKILL,
   PROPOSE_DOCUMENT_EDIT,
   PROPOSE_SCENE_GENERATION,
   SAVE_IMAGE,
@@ -232,7 +236,6 @@ export {
   RECORD_TOOL_NAMES,
   MEMORY_TOOL_NAMES,
 } from "@domain/agent/tools/index.js";
-export { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 export { STOPPED_BY_USER } from "@domain/agent/tools/failure.js";
 export { SaveRefused, type SavedMaterial, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 export { makeWebTools, publisherOf } from "@domain/agent/tools/web-tools.js";
@@ -296,6 +299,7 @@ export {
   type AgentRequestProjection,
   type ProjectedAgentRequest,
 } from "@domain/agent/project-agent-request.js";
+export { cutText, messageText } from "@domain/agent/tools/conversation-text.js";
 export { instructionsText } from "@domain/agent/instructions.js";
 export { finalizeTurn } from "@domain/agent/turn-finalizer.js";
 export type { TurnSteps, TurnStepFailure } from "@domain/agent/turn-finalizer.js";

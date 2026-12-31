@@ -19,8 +19,8 @@
 import { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadsDataSchema, type AcceptedAgentUpload } from "@breatic/shared";
 import { getToolName, isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
-import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
-import type { ChatAttachedChip, ChatKeyRefusal, MessageData, MessagePart, StoredMessageMetadata, ToolFailure } from "@breatic/shared";
+import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, LOCAL_ANSWER_DATA_PART, LOCAL_ASK_DATA_PART, LOCAL_FAILURE_REASONS, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
+import type { ChatAttachedChip, ChatKeyRefusal, LocalAnswer, LocalAsk, MessageData, MessagePart, StoredMessageMetadata, ToolFailure } from "@breatic/shared";
 import { NOTHING_OF_IT_RAN } from "@server/agent/tool-ending.js";
 
 /** What one message's parts look like on the wire. */
@@ -120,7 +120,13 @@ function storedUserMessage(data: unknown): MessagePart | undefined {
 }
 
 /** The failure reasons a stored reply keeps; any other failure is stored as an ordinary one. */
-const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", "content_blocked", ...ACCOUNT_KEY_FAILURE_KINDS]);
+const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", "content_blocked", ...ACCOUNT_KEY_FAILURE_KINDS, ...LOCAL_FAILURE_REASONS]);
+
+/** The failure reasons whose own words, the model's or the program's, are kept with them. */
+const SAID_WITH: ReadonlySet<string> = new Set(["content_blocked", ...LOCAL_FAILURE_REASONS]);
+
+/** Why a reply was interrupted, when it was not the user who stopped it. */
+const INTERRUPTIONS: ReadonlySet<unknown> = new Set(["account_access", "client_gone"]);
 
 /** Why an upstream refused the payer's own key, as a stored failure keeps it (inner#1953). */
 const KEY_REFUSALS: ReadonlySet<string> = new Set(ACCOUNT_KEY_FAILURE_REASONS);
@@ -133,11 +139,17 @@ const KEY_REFUSALS: ReadonlySet<string> = new Set(ACCOUNT_KEY_FAILURE_REASONS);
  * @returns The stored part.
  */
 function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> {
-  const { reason, upstream, keyReason, keyOwner, said } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown };
+  const { reason, upstream, keyReason, keyOwner, said, program } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown; program?: unknown };
   if (typeof reason !== "string" || !STORED_FAILURE_REASONS.has(reason)) return { type: "failed" };
   const kept = { type: "failed", reason } as Extract<MessagePart, { type: "failed" }>;
   if (reason === "too_long" || reason === "shutdown") return kept;
-  if (reason === "content_blocked") return { ...kept, ...(typeof said === "string" && said !== "" ? { said } : {}) };
+  if (SAID_WITH.has(reason)) {
+    return {
+      ...kept,
+      ...(typeof said === "string" && said !== "" ? { said } : {}),
+      ...(typeof program === "string" && program !== "" ? { program } : {}),
+    };
+  }
   return {
     ...kept,
     ...(typeof upstream === "string" && upstream !== "" ? { upstream } : {}),
@@ -154,6 +166,7 @@ function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> 
 export function toStoredParts(parts: UiParts): MessagePart[] {
   const stored: MessagePart[] = [];
   const accepted = new Map<string, AcceptedAgentUpload[]>();
+  const asked = new Map<string, string>();
   for (const part of parts) {
     if (isToolUIPart(part)) {
       stored.push(storedTool(part));
@@ -167,12 +180,22 @@ export function toStoredParts(parts: UiParts): MessagePart[] {
     else if (part.type === "reasoning") stored.push({ type: "reasoning", text: part.text });
     else if (part.type === INTERRUPTED_DATA_PART) {
       const reason = (part as { data?: { reason?: unknown } }).data?.reason;
-      stored.push(reason === "account_access" ? { type: "interrupted", reason } : { type: "interrupted" });
+      stored.push({ type: "interrupted", ...(INTERRUPTIONS.has(reason) ? { reason: reason as "account_access" | "client_gone" } : {}) });
     }
     else if (part.type === FAILED_DATA_PART) stored.push(storedFailure((part as { data?: unknown }).data));
     else if (part.type === USER_MESSAGE_DATA_PART) {
       const said = storedUserMessage((part as { data?: unknown }).data);
       if (said !== undefined) stored.push(said);
+    }
+    // Both frames were checked when the run's server took them in (`agent/local-run.ts`).
+    else if (part.type === LOCAL_ASK_DATA_PART) {
+      const { id = "", data } = part as { id?: string; data: LocalAsk };
+      asked.set(id, data.title);
+    }
+    else if (part.type === LOCAL_ANSWER_DATA_PART) {
+      const { askId, option } = (part as { data: LocalAnswer }).data;
+      const title = asked.get(askId);
+      if (title !== undefined) stored.push({ type: "local-answer", askId, title, option });
     }
     else if (part.type === TRUNCATED_DATA_PART) stored.push({ type: "truncated" });
     else if (part.type === THINKING_TIME) {
@@ -239,10 +262,14 @@ function underUserKey(failure: ToolFailure): ToolFailure {
 function toUiPart(part: MessagePart): UiPart {
   if (part.type === "text") return { type: "text", text: part.text };
   if (part.type === "reasoning") return { type: "reasoning", text: part.text };
-  if (part.type === "interrupted") return { type: INTERRUPTED_DATA_PART, data: part.reason === "account_access" ? { reason: part.reason } : {} };
+  if (part.type === "interrupted") return { type: INTERRUPTED_DATA_PART, data: part.reason === undefined ? {} : { reason: part.reason } };
   if (part.type === "failed") {
     const { type: _failed, ...data } = part;
     return { type: FAILED_DATA_PART, data };
+  }
+  if (part.type === "local-answer") {
+    const { type: _answered, ...data } = part;
+    return { type: LOCAL_ANSWER_DATA_PART, data };
   }
   if (part.type === "truncated") return { type: TRUNCATED_DATA_PART, data: {} };
   if (part.type === "blocked") return { type: BLOCKED_DATA_PART, data: {} };

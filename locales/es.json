@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Detenido",
-      "truncated": "Cortado por el límite de longitud",
+      "truncated": "La respuesta no está terminada. Envía «continúa» para seguir",
       "waiting": "Respondiendo",
       "consolidating": "Ordenando la memoria de esta conversación…",
       "blocked": "Esperando tu respuesta",
@@ -705,6 +705,74 @@
       "delete": "Eliminar",
       "listAria": "Mensajes en espera del agente"
     },
+    "local": {
+      "away": "Sin conexión",
+      "thisComputer": "Este ordenador",
+      "folder": "Carpeta del proyecto",
+      "openFolder": "Abrir la carpeta",
+      "changeFolder": "Usar otra carpeta…",
+      "folderMissing": "No se encuentra la carpeta del proyecto. Puede que se haya movido o eliminado.",
+      "folderChosen": "A partir de ahora se usa esta carpeta",
+      "folderRefused": "No se puede usar esta carpeta. Elige una que no sea tu carpeta personal ni la contenga.",
+      "elsewhere": "Se ejecuta en “{name}”",
+      "moveHere": "Mover aquí",
+      "moved": "A partir de ahora se ejecuta en este ordenador, con todos sus mensajes",
+      "waitingAway": "Esperando a que la aplicación de escritorio de “{name}” se conecte. Empezará solo en ese momento.",
+      "placeholder": "Pídele algo, + para archivos…",
+      "empty": "Puede editar este proyecto y usar los archivos de la carpeta del proyecto.",
+      "giveFailed": "No se pudieron copiar los archivos a la carpeta del proyecto. Inténtalo de nuevo.",
+      "working": "Trabajando",
+      "workingOn": "Trabajando en {detail}",
+      "show": "Ver",
+      "goneSpace": "un espacio eliminado",
+      "chooseProgram": "Elegir programa",
+      "itsProgram": "El programa que lo ejecuta",
+      "ask": {
+        "heading": "{name} necesita tu permiso para hacer esto",
+        "once": "Permitir una vez",
+        "always": "Permitir siempre",
+        "deny": "No permitir"
+      },
+      "answered": {
+        "once": "Permitido una vez: {detail}",
+        "always": "Permitido siempre: {detail}",
+        "deny": "No permitido: {detail}"
+      },
+      "step": {
+        "command": "Ejecutó {detail}",
+        "write": "Escribió {detail}",
+        "read": "Leyó {detail}",
+        "web": "Consultó {detail}",
+        "plan": "Planificó los pasos",
+        "other": "Usó {detail}",
+        "failed": "No funcionó: {detail}",
+        "outside": "No puede usar {detail} porque está fuera de la carpeta del proyecto. Añádelo con + y podrá usarlo.",
+        "watched": "Vio o escuchó el contenido multimedia",
+        "watchFailed": "No pudo ver o escuchar el contenido multimedia",
+        "placed": "Colocó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”{generating, select, yes { y empezó a generar} other {}}",
+        "edited": "Editó “{space}”{generating, select, yes { y empezó a generar} other {}}",
+        "arranged": "Organizó {count, plural, one {# nodo} many {# de nodos} other {# nodos}} en “{space}”",
+        "replied": "Respondió a una nota en “{space}”",
+        "space": "Creó “{space}”",
+        "undone": "Deshizo su último paso en “{space}”",
+        "uploaded": "Subió {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} no tiene la sesión iniciada. Inicia sesión y envía “continúa” para seguir desde aquí.",
+        "local_quota": "{name} ha agotado su cuota. Espera a que se restablezca o cambia de programa en la configuración y envía “continúa” para seguir desde aquí.",
+        "local_program_failed": "{name} se detuvo por un error. Envía “continúa” para volver a intentarlo o cambia antes de programa.",
+        "local_no_program": "No hay ningún programa disponible elegido en este ordenador. Elige uno y envía “continúa” para seguir desde aquí.",
+        "local_folder_missing": "No se encuentra la carpeta del proyecto. Puede que se haya movido o eliminado. Vuelve a elegir la carpeta y envía “continúa” para seguir desde aquí.",
+        "client_gone": "La aplicación de escritorio se cerró o perdió la conexión, así que el trabajo se detuvo aquí. Ábrela y envía “continúa” para seguir."
+      },
+      "remedy": {
+        "local_signed_out": "Iniciar sesión",
+        "local_quota": "Cambiar de programa",
+        "local_program_failed": "Cambiar de programa",
+        "local_no_program": "Elegir programa",
+        "local_folder_missing": "Elegir la carpeta"
+      }
+    },
     "agent": {
       "untitled": "Sin nombre",
       "new": "Nuevo agente",
@@ -716,6 +784,24 @@
         "role": "Rol",
         "create": "Crear",
         "save": "Guardar"
+      },
+      "home": {
+        "label": "Dónde se ejecuta",
+        "online": "En línea",
+        "onlineDesc": "Siempre disponible; pensar consume créditos",
+        "local": "Local",
+        "localAway": "Local, sin conexión",
+        "localDesc": "Se ejecuta en tu ordenador, escribe código y usa tus archivos; para pensar usa tu propia cuenta; generar, ver vídeos y escuchar audio consume créditos",
+        "program": "Se ejecuta con {name}",
+        "noProgram": "No se ha elegido ningún programa para ejecutarlo",
+        "choose": "Elegir",
+        "change": "Cambiar",
+        "folderToMake": "Esta carpeta se crea junto con el agente, que puede leer y escribir todo lo que contiene.",
+        "folderUse": "El agente puede leer y escribir todo lo que contiene esta carpeta.",
+        "folderShared": "Todos los agentes locales de este proyecto la comparten. Puedes cambiarla en la parte superior de su chat.",
+        "folderMissing": "No se encuentra esta carpeta. Puede que se haya movido o eliminado. Vuelve a elegirla para crear el agente.",
+        "folderFailed": "No se pudo crear la carpeta del proyecto. Elige otra carpeta e inténtalo de nuevo.",
+        "chooseFolder": "Elegir carpeta"
       },
       "role": {
         "general": "General",
@@ -6297,6 +6383,39 @@
       "audio": "Audio",
       "tts": "Voz en off",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Agentes locales",
+    "intro": "Elige un programa instalado en este ordenador. Todos los agentes locales de este ordenador se ejecutan con él; para pensar usan tu propia cuenta y no consumen créditos. Generar, ver vídeos y escuchar audio sí consume créditos.",
+    "others": "Otros programas",
+    "search": "Buscar",
+    "noMatch": "Sin resultados",
+    "untried": "Aún no los hemos probado",
+    "missing": "No instalado",
+    "outdated": "Instalado, demasiado antiguo para usarlo",
+    "installing": "Instalando",
+    "installingPercent": "Instalando {percent} %",
+    "signedOut": "Instalado, sin iniciar sesión",
+    "signingIn": "Termina de iniciar sesión en el navegador",
+    "ready": "Listo",
+    "readyInUse": "Todos los agentes locales lo usan",
+    "needsPackages": "Ejecuta este comando en un terminal y vuelve a intentarlo:",
+    "installFailed": "No se instaló: {message}",
+    "signInFailed": "No se inició sesión: {message}",
+    "install": "Instalar",
+    "update": "Actualizar",
+    "retry": "Reintentar",
+    "signIn": "Iniciar sesión",
+    "use": "Usar",
+    "inUse": "En uso",
+    "actionFailed": "No funcionó. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar los programas.",
+    "getClient": {
+      "title": "Los agentes locales funcionan en la aplicación de escritorio",
+      "body": "Los ejecutan programas de tu ordenador, como Claude Code y Codex. Instala primero la aplicación de escritorio de Breatic.",
+      "action": "Obtener la aplicación de escritorio",
+      "comingSoon": "Aplicación de escritorio próximamente"
     }
   },
   "credits": {

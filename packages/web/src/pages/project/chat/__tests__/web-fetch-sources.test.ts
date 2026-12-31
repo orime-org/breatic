@@ -315,7 +315,7 @@ describe('a failed web_fetch step in the reply', () => {
   it('names the step by its own key, with the cause', () => {
     const message = toChatMessage(reply([failedFetch('f')]));
 
-    expect(message.failureLines).toEqual([
+    expect(message.stepLines).toEqual([
       { step: { key: 'chat.tool.step.webFetch' }, reason: FAILURE_LINES.pagesUnreadable, count: 1 },
     ]);
   });

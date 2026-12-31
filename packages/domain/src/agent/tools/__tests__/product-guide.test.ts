@@ -13,8 +13,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { describe, it, expect, beforeAll } from "vitest";
-import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, loadLocales, runWithLocale } from "@breatic/core";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, initCore, loadLocales, runWithLocale } from "@breatic/core";
 import { INTERFACE_LOCALE_CODES, CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, POSE_MAX_FIGURES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
@@ -106,6 +106,7 @@ function messageCalls(): MessageCall[] {
     sampleNode: "Hero",
     sampleFinal: "Kling 4.5 Preview",
     sampleAgent: "Scout",
+    sampleProgram: "Claude Code",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
@@ -175,6 +176,7 @@ describe("what the guide says", () => {
       "## The top bar",
       "## Spaces",
       "## The chat panel",
+      "## Local Agents",
       "## Making nodes",
       "## Filling a node",
       "## Node menus",
@@ -1539,5 +1541,20 @@ describe("the arrows in the chat box in the guide (inner#1568)", () => {
     expect(text).toContain(`up to the last ${String(getAgentConfig().composer_history_max_messages)}`);
     expect(text).toContain("the up arrow key");
     expect(text).toContain("the down arrow key");
+  });
+});
+
+describe("where a local Agent can be made, as the deployment stands", () => {
+  afterEach(() => initCore(process.env));
+
+  it("says the desktop app is coming while its download is not offered", () => {
+    expect(section("Local Agents")).toContain(t("localAgents.getClient.comingSoon"));
+    expect(section("Local Agents")).not.toContain(t("localAgents.getClient.action"));
+  });
+
+  it("says where to get the desktop app once it is", () => {
+    initCore({ ...process.env, DESKTOP_DOWNLOAD_URL: "https://example.com/download/" });
+    expect(section("Local Agents")).toContain(t("localAgents.getClient.action"));
+    expect(section("Local Agents")).not.toContain(t("localAgents.getClient.comingSoon"));
   });
 });

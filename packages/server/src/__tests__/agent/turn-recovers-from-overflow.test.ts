@@ -249,6 +249,8 @@ describe("a second step over the window after a tool ran (A3)", () => {
 
   it("marks a truncated answer once", async () => {
     h2Turn();
+    // One mark, whichever stream was cut: here the turn may not go on by itself.
+    world.config.length_continuations_per_turn = 0;
     world.script = [
       callsFetch("c1", 311, 50),
       { reject: h2() },

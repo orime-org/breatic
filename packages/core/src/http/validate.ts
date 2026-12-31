@@ -20,8 +20,7 @@
 
 import { zValidator } from "@hono/zod-validator";
 import { ValidationError } from "@core/app-errors.js";
-import { holdsOnlyStorableText } from "@core/util/storable-text.js";
-import { REQUEST_SHAPE_PARAMS, t } from "@breatic/shared";
+import { holdsOnlyStorableText, REQUEST_SHAPE_PARAMS, t } from "@breatic/shared";
 
 /**
  * `zValidator` is an overloaded function, and TypeScript does not give an

@@ -41,6 +41,8 @@ export interface ComposerEditorInput {
   attachments: ReadonlyArray<TrayItem>;
   /** Nothing goes in while the turn is being sent or the panel is moving. */
   readOnly: boolean;
+  /** What the empty box says. */
+  placeholder: string;
   /** The box's accessible name. */
   ariaLabel: string;
   /** Called with the draft after each edit. */
@@ -98,7 +100,7 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
       immediatelyRender: true,
       extensions: [
         ...composerExtensions({
-          placeholder: () => t('chat.composer.placeholder'),
+          placeholder: () => live.current.placeholder,
           attachments: () => live.current.attachments,
           labelOf,
           onEnter: () => live.current.onEnter(),

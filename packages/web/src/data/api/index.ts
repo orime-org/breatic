@@ -30,6 +30,7 @@ export {
   type ConversationOnTheWire,
   type ConversationRead,
 } from '@web/data/api/chat';
+export { localAgentApi, type LocalRunEnding, type LocalToolAnswer, type LocalToolCall } from '@web/data/api/local-agent';
 export { canvasApi, type CanvasTask } from '@web/data/api/canvas';
 export { miniToolsApi } from '@web/data/api/mini-tools';
 export { textToolsApi, type TextStreamEvent } from '@web/data/api/text-tools';

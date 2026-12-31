@@ -168,7 +168,7 @@ export {
 } from "@shared/types/canvas-proposal.js";
 
 export type { ReadCanvas, ReadCanvasNode, ReadGeneration, ReadRecord } from "@shared/types/read-canvas.js";
-export { readCanvasSchema, readRecordOf } from "@shared/types/read-canvas.js";
+export { readCanvasSchema, readRecordOf, withCanvasReads, withoutProposed } from "@shared/types/read-canvas.js";
 
 export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";

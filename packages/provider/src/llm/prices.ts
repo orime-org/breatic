@@ -37,8 +37,19 @@ export function priceAt(entries: PriceEntries | undefined, at: number): LlmPrice
     || (!offPeak.holidays.includes(moment.toISOString().slice(0, 10))
       && offPeak.peak_utc.some((w) => w.days.includes(moment.getUTCDay()) && time >= w.from && time < w.to));
   const factor = peak ? 1 : offPeak.factor;
-  // Every number of a price is a per-million-token price, so each is scaled, a field added later included.
-  return Object.fromEntries(Object.entries(entry).flatMap(([field, usd]) => (typeof usd === "number" ? [[field, usd * factor]] : []))) as LlmPrice;
+  const { long_context: long } = entry;
+  return { ...scaled(entry, factor), ...(long !== undefined && { long_context: { ...long, price: scaled(long.price, factor) } }) };
+}
+
+/**
+ * A price's own per-million-token prices times a factor. Every number directly on a price is one, so each is scaled, a
+ * field added later included.
+ * @param price - The price.
+ * @param factor - The factor.
+ * @returns The scaled prices, every other field left out.
+ */
+function scaled(price: LlmPrice, factor: number): Omit<LlmPrice, "long_context"> {
+  return Object.fromEntries(Object.entries(price).flatMap(([field, usd]) => (typeof usd === "number" ? [[field, usd * factor]] : []))) as Omit<LlmPrice, "long_context">;
 }
 
 /** The tokens a call is priced by: input counts every input token, the cached and the cache-written among them. */
@@ -51,13 +62,15 @@ export interface PricedTokens {
 
 /**
  * What a call cost at a price: uncached input at the miss price, cached input at the hit price (else the miss price),
- * written input at the write price of its lifetime (else the miss price), output at the output price.
- * @param price - The price in effect.
+ * written input at the write price of its lifetime (else the miss price), output at the output price; every token at the
+ * long-context price when the call's whole input is above the size it names.
+ * @param listed - The price in effect.
  * @param tokens - The call's tokens.
  * @param cacheTtl - The lifetime the call cached for, when it did; a five-minute write otherwise.
  * @returns The cost in USD.
  */
-export function tokenUsd(price: LlmPrice, tokens: PricedTokens, cacheTtl?: unknown): number {
+export function tokenUsd(listed: LlmPrice, tokens: PricedTokens, cacheTtl?: unknown): number {
+  const price = listed.long_context !== undefined && tokens.input > listed.long_context.above_input_tokens ? listed.long_context.price : listed;
   const writePrice = (cacheTtl === "1h" ? price.input_cache_write_1h_per_mtok : price.input_cache_write_5m_per_mtok) ?? price.input_cache_miss_per_mtok;
   return ((tokens.input - tokens.cachedInput - tokens.written) * price.input_cache_miss_per_mtok
     + tokens.cachedInput * (price.input_cache_hit_per_mtok ?? price.input_cache_miss_per_mtok)

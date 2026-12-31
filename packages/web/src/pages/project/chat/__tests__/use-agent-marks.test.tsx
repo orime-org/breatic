@@ -43,7 +43,7 @@ vi.mock('@web/data/api/chat', () => ({
 
 import type { ChatAgentStatusAnswer } from '@breatic/shared';
 import { useAgentMarks, type AgentMark } from '@web/pages/project/chat/use-agent-marks';
-import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
+import { clearRunningTurns, noteReadAdvanced, noteTurnAsking, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
 
 /**
  * A server answer naming these conversations as running.
@@ -52,7 +52,7 @@ import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled }
  * @returns The answer.
  */
 function ran(ids: string[], more: Partial<ChatAgentStatusAnswer> = {}): ChatAgentStatusAnswer {
-  return { running_ids: ids, awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], ...more };
+  return { running_ids: ids, awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], offline_ids: [], ...more };
 }
 
 /** A promise the case settles when it chooses. */
@@ -362,6 +362,21 @@ describe('turns of this page', () => {
     expect(marked().has('c-9')).toBe(true);
   });
 
+  it('marks a turn of this page that asks the user something as waiting, until it is answered', async () => {
+    running.mockResolvedValue(ran([]));
+    const { marked } = mount(true, 'c-9');
+    await flush();
+    act(() => noteTurnRunning('c-9'));
+    act(() => noteTurnAsking('c-9', true));
+    expect(marked().get('c-9')).toBe('awaiting');
+    act(() => noteTurnAsking('c-9', false));
+    expect(marked().get('c-9')).toBe('running');
+    act(() => noteTurnAsking('c-9', true));
+    act(() => noteTurnSettled('c-9'));
+    await flush();
+    expect(marked().has('c-9')).toBe(false);
+  });
+
   it('asks again the moment a turn of this page ends, after this open already has its answer', async () => {
     running.mockResolvedValueOnce(ran(['c-1']));
     const { marked } = mount(true);
@@ -410,7 +425,7 @@ describe('turns of this page', () => {
 
 describe('the three marks (inner#2250)', () => {
   it('gives each Agent one mark: running before waiting, waiting before a new result', async () => {
-    running.mockResolvedValueOnce(ran(['c-1'], { awaiting_ids: ['c-1', 'c-2'], unread_ids: ['c-1', 'c-2', 'c-3'], awaiting_read_ids: [] }));
+    running.mockResolvedValueOnce(ran(['c-1'], { awaiting_ids: ['c-1', 'c-2'], unread_ids: ['c-1', 'c-2', 'c-3'], awaiting_read_ids: [], offline_ids: [] }));
     const { marked } = mount(true);
     await flush();
 
@@ -418,7 +433,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('does not mark a new result on the Agent on screen', async () => {
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [], offline_ids: [] }));
     const { marked } = mount(true, 'c-1');
     await flush();
 
@@ -427,7 +442,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('drops the new result of an Agent the user looked at since the answer, until a later answer says otherwise', async () => {
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [], offline_ids: [] }));
     const { marked, show } = mount(true, 'c-1');
     await flush();
     expect(marked().get('c-2')).toBe('unread');
@@ -437,7 +452,7 @@ describe('the three marks (inner#2250)', () => {
     expect(marked().get('c-2')).toBeUndefined();
 
     // A finished turn after the look is a new result again.
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [], offline_ids: [] }));
     await wait(5);
     await windowFocus();
     expect(marked().get('c-2')).toBe('unread');
@@ -456,7 +471,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('does not poll while only waiting and new results are named', async () => {
-    running.mockResolvedValue(ran([], { awaiting_ids: ['c-1'], unread_ids: ['c-2'], awaiting_read_ids: [] }));
+    running.mockResolvedValue(ran([], { awaiting_ids: ['c-1'], unread_ids: ['c-2'], awaiting_read_ids: [], offline_ids: [] }));
     mount(true);
     await flush();
 

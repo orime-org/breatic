@@ -633,17 +633,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [
-    { input: tripo({ texture: false, pbr: false }), usd: 0.12 },
-    { input: tripo({}), usd: 0.24 },
-    { input: tripo({ texture_quality: "extreme", geometry_quality: "detailed" }), usd: 0.72 },
+    { input: tripo({ texture: false, pbr: false }), usd: 0.1 },
+    { input: tripo({}), usd: 0.2 },
+    { input: tripo({ texture_quality: "extreme", geometry_quality: "detailed" }), usd: 0.6 },
   ],
   "tripo3d/h3.1/image-to-3d": [
-    { input: tripo({ texture: false, pbr: false }), usd: 0.24 },
-    { input: tripo({ texture_quality: "detailed", smart_low_poly: true }), usd: 0.6 },
+    { input: tripo({ texture: false, pbr: false }), usd: 0.2 },
+    { input: tripo({ texture_quality: "detailed", smart_low_poly: true }), usd: 0.5 },
   ],
   "tripo3d/h3.1/multiview-to-3d": [
-    { input: tripo({}), usd: 0.36 },
-    { input: tripo({ texture: false, pbr: false, generate_parts: true }), usd: 0.48 },
+    { input: tripo({}), usd: 0.3 },
+    { input: tripo({ texture: false, pbr: false, generate_parts: true }), usd: 0.4 },
   ],
 };
 

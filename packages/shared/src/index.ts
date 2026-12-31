@@ -325,6 +325,8 @@ export {
   GENERATION_SETTINGS,
   readCanvasSchema,
   readRecordOf,
+  withCanvasReads,
+  withoutProposed,
   proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
@@ -389,9 +391,18 @@ export {
   isDesktopAppScheme,
   parseDesktopSignInReturn,
   type BrowserSignInResult,
+  type DesktopAgentHost,
+  type DesktopAgentProgram,
   type DesktopBridge,
   type DesktopDownload,
   type DesktopDownloadList,
+  type DesktopLocalAgents,
+  type DesktopProgramState,
+  type DesktopProject,
+  type DesktopProjectFolder,
+  type LocalRunEvent,
+  type LocalRunStart,
+  type LocalToolKind,
 } from "@shared/desktop-bridge.js";
 
 // ── API Schemas ─────────────────────────────────────────────────────
@@ -565,7 +576,9 @@ export type { DocKind, ParsedDocName } from "@shared/yjs-doc-names.js";
 export { COLLAB_DOCUMENT_TOO_LARGE_REASON, COLLAB_REAUTH_REASONS, isReauthCloseReason } from "@shared/collab-close-reasons.js";
 export { DOC_SIZE_ACK_PARAM, DOC_SIZE_EVENT_BYTES, DocSizeSeenSchema, DocSizeStatusSchema } from "@shared/doc-size.js";
 export type { DocSizeSeen, DocSizeStatus } from "@shared/doc-size.js";
-export { READ_ONLY_COLLAB_TOKEN } from "@shared/collab-read-only-token.js";
+export { LOCAL_AGENT_COLLAB_TOKEN, READ_ONLY_COLLAB_TOKEN } from "@shared/collab-tokens.js";
+export { readDocumentSchema, type ReadDocument } from "@shared/types/read-document.js";
+export { localToolCallSchema } from "@shared/schemas/local-tool-call.js";
 export { FOLLOWING_TABLE, followingDeclarationSchema, followingEntrySchema } from "@shared/following-table.js";
 export type { FollowingDeclaration, FollowingEntry } from "@shared/following-table.js";
 export { COLLAB_CHUNK_ACK, COLLAB_FRAME_MAX_BYTES, collabChunkHeaderSchema, sendInChunks } from "@shared/collab-frame-chunks.js";
@@ -864,6 +877,8 @@ export {
 // How many beats in a row may go missing before the agent chat stream is
 // called dead. How often they arrive is `config/agent.yaml`'s, served to the
 // browser at `GET /chat/stream-config`.
+export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
+export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";
 export { applyForces, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
@@ -990,6 +1005,9 @@ export { reasonOf } from "@shared/http/reason.js";
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
 export { isReachableAddress } from "@shared/http/reachable-address.js";
+// Text the database can store, which what programs and models write is made into.
+export { asStorable, holdsOnlyStorableText, isStorableText, storableText } from "@shared/storable-text.js";
+
 export {
   clearRegisteredSecrets,
   redactErrorInPlace,
@@ -1639,4 +1657,34 @@ export { annotationRights, type AnnotationRights, type RightsInput } from "@shar
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
 export { AGENT_REPLIES_KEY, annotationChipSnapshotSchema, assignmentRecord, assignmentRecordKey, type AnnotationChipSnapshot, type AssignmentMark, type AssignmentReplyKind } from "@shared/annotation-assignment.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";
+export {
+  AGENT_RUNS_ON,
+  LOCAL_ANSWER_DATA_PART,
+  LOCAL_ASK_DATA_PART,
+  LOCAL_ASK_OPTIONS,
+  LOCAL_FAILURE_REASONS,
+  localAskSchema,
+  localComputerBodySchema,
+  localComputerSchema,
+  localEventsQuerySchema,
+  localPresenceSchema,
+  localRunAnswerSchema,
+  localRunFinishSchema,
+  localRunFramesSchema,
+  localRunMessagesSchema,
+  localRunTakeSchema,
+} from "@shared/schemas/local-agent.js";
+export type {
+  AgentRunsOn,
+  LocalAgentEvent,
+  LocalAnswer,
+  LocalAsk,
+  LocalAskOption,
+  LocalComputer,
+  LocalFailureReason,
+  LocalLentTool,
+  LocalRunMessage,
+  LocalRunState,
+  LocalRunTaken,
+} from "@shared/schemas/local-agent.js";
 export { USAGE_RANGES, studioStorageViewSchema, studioCreditUsageViewSchema, projectStorageViewSchema, projectCreditUsageViewSchema, ledgerFiltersViewSchema, type UsageRange, type UsageBar, type UsageMember, type StudioStorageView, type StudioCreditUsageView, type ProjectStorageView, type ProjectCreditUsageView, type LedgerFiltersView } from "@shared/types/usage.js";

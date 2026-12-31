@@ -114,7 +114,7 @@ describe('asking what each Agent is doing (#1394, inner#2250)', () => {
   });
 
   it('names the project the way the server reads it and hands back the three groups', async () => {
-    const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'], awaiting_read_ids: [] };
+    const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'], awaiting_read_ids: [], offline_ids: [] };
     apiGet.mockImplementationOnce(async () => groups as unknown as { conversations: never[]; hasMore: boolean });
 
     const answer = await chatApi.agentStatus('p-1');
@@ -144,6 +144,13 @@ describe('creating, changing and moving an Agent (inner#2250)', () => {
       role: { template: 'director', prompt: 'Lead with intent.' },
     });
     expect(apiPost.mock.calls[1]![1]).toEqual({ project_id: 'p-1' });
+  });
+
+  it('names the computer of a local Agent (inner#2487)', async () => {
+    const computer = { id: '6b0f2c1e-6a3e-4a55-9b6e-0f6f0b0f6a01', name: 'Studio Mac' };
+    await chatApi.createConversation('p-1', 'key-1', { computer });
+
+    expect(apiPost.mock.calls[0]![1]).toEqual({ project_id: 'p-1', runs_on: 'local', computer });
   });
 
   it('sends a null emoji to put the default avatar back, and nothing it was not given', async () => {

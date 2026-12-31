@@ -17,9 +17,12 @@
 # and each later one from its from (a UTC time), so an announced change is
 # written ahead; off_peak multiplies every price by its factor outside the
 # peak_utc windows (UTC weekdays, 0 is Sunday, and times) and on its holidays
-# (UTC dates). A call is priced at the moment the request that served it was
-# sent. openrouter_prices are OpenRouter's token prices for the
-# same models, as pnpm provider:prices writes them, so a cheapest call can rank
+# (UTC dates); long_context is the price of every token of a call whose input,
+# cached tokens counted, is above above_input_tokens. OpenAI caches for 30
+# minutes at one write price, so both write prices of its models state it.
+# A call is priced at the moment the request that served it was sent.
+# openrouter_prices are OpenRouter's token prices for the same models, as
+# pnpm provider:prices writes them, so a cheapest call can rank
 # OpenRouter beside the direct upstream; both read only the endpoints of the
 # quantizations openrouter_quantizations lists, unknown only for a model none
 # of whose endpoints states a level, or of a pinned model's backends at any level. openrouter_states_quantization lists the
@@ -187,6 +190,20 @@ prices:
       input_cache_write_5m_per_mtok: 2.5
       input_cache_write_1h_per_mtok: 4
       output_per_mtok: 10
+  openai/gpt-6.3-astra:
+    - input_cache_hit_per_mtok: 0.4
+      input_cache_miss_per_mtok: 8
+      input_cache_write_5m_per_mtok: 10
+      input_cache_write_1h_per_mtok: 10
+      output_per_mtok: 40
+      long_context:
+        above_input_tokens: 272000
+        price:
+          input_cache_hit_per_mtok: 0.8
+          input_cache_miss_per_mtok: 16
+          input_cache_write_5m_per_mtok: 20
+          input_cache_write_1h_per_mtok: 20
+          output_per_mtok: 60
 gemini_inline_max_bytes: 20000000
 gemini_file_poll_ms: 5000
 openrouter_quantizations:
@@ -202,8 +219,8 @@ openrouter_prices:
     input_cache_miss_per_mtok: 0.9
     output_per_mtok: 1.7
   deepseek/deepseek-v4.1-flash-1214:
-    input_cache_miss_per_mtok: 0.15
-    output_per_mtok: 0.6
+    input_cache_miss_per_mtok: 0.3
+    output_per_mtok: 1.2
   anthropic/claude-opus-5.6:
     input_cache_miss_per_mtok: 4
     output_per_mtok: 20
@@ -213,7 +230,10 @@ openrouter_prices:
   anthropic/claude-sonnet-5.6:
     input_cache_miss_per_mtok: 2
     output_per_mtok: 10
+  openai/gpt-6.3-astra:
+    input_cache_miss_per_mtok: 8
+    output_per_mtok: 40
 openrouter_states_quantization:
   - deepseek/deepseek-v4-pro
   - deepseek/deepseek-v4.1-flash-1214
-openrouter_prices_at: 2026-12-26T03:48:26.130Z
+openrouter_prices_at: 2026-12-31T02:03:47.091Z

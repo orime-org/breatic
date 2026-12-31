@@ -16,6 +16,7 @@ import { cellAround, CellSelection } from '@tiptap/pm/tables';
 import { toast } from '@web/lib/toast';
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 import { tableClipped } from '@web/spaces/document/document-table-copy';
+import { columnsBlock } from './column-fixtures';
 import { tableBlock } from './table-fixtures';
 
 import { OURS, TABLE, TWO_CELLS, caretIn, firstCell, open, paste, pasteFormats, positionOf, select, settled, unmountAll, type Editor } from './paste-harness';
@@ -1452,6 +1453,77 @@ describe('a drag within the body, put as its paste at the drop point (design §5
     await settled();
     const landed = blocks().find((block) => block.id === tailId);
     expect(landed?.type).toBe('heading');
+  });
+
+  /**
+   * The body's lines, each table and each column ahead of what it holds.
+   * @param editor - The editor.
+   * @returns The lines.
+   */
+  function layout(editor: Editor): string[] {
+    const found: string[] = [];
+    editor.prosemirrorView.state.doc.descendants((node) => {
+      if (node.type.name === 'docColumn') found.push('|');
+      if (node.type.name === 'docTable') found.push('table');
+      if (node.isTextblock) found.push(node.textContent);
+      return true;
+    });
+    return found;
+  }
+
+  const [two, three] = [columnsBlock(['Aaa'], ['Bbb']), columnsBlock(['Aaa'], ['Bbb'], ['Ccc'])];
+  const landing = para('landing words');
+  const nestedFirst = columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj']);
+  const picture = { type: 'image', props: { url: `${OURS}p.png` } };
+
+  it.each<[string, unknown[], [string, string], [string, number], string[]]>([
+    ['all columns to the end of the last line', [para('top'), two, landing], ['Aaa', 'Bbb'], ['landing words', 13], ['top', 'landing words', '|', 'Aaa', '|', 'Bbb', '']],
+    ['all columns into a line below', [para('top'), two, landing], ['Aaa', 'Bbb'], ['landing words', 8], ['top', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
+    ['all columns into a line above', [landing, two, para('end')], ['Aaa', 'Bbb'], ['landing words', 8], ['landing ', '|', 'Aaa', '|', 'Bbb', 'words', 'end']],
+    ['the last two of three columns to the end of the last line', [para('top'), three, landing], ['Bbb', 'Ccc'], ['landing words', 13], ['top', 'Aaa', 'landing words', '|', 'Bbb', '|', 'Ccc', '']],
+    ['the columns beside code', [columnsBlock({ blocks: [{ type: 'codeBlock', content: 'let a' }] }, ['Bbb'], ['Ccc']), landing], ['Bbb', 'Ccc'], ['landing words', 8], ['let a', 'landing ', '|', 'Bbb', '|', 'Ccc', 'words']],
+    ['all columns into code', [{ type: 'codeBlock', content: 'let a' }, three, para('end')], ['Aaa', 'Ccc'], ['let a', 5], ['let aAaa\nBbb\nCcc', 'end']],
+    ['columns starting with a table into code', [{ type: 'codeBlock', content: 'let a' }, columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), para('Aaa')] }, ['Bbb', 'Ccc']), para('end')], ['Tttt', 'Ccc'], ['let a', 5], ['let aTttt\tUuuu\nAaa\nBbb\nCcc', 'end']],
+    ['columns ending with a table into code', [{ type: 'codeBlock', content: 'let a' }, columnsBlock(['Aaa', 'Bbb'], { blocks: [para('Ccc'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] })] }), para('end')], ['Aaa', 'Uuuu'], ['let a', 5], ['let aAaa\nBbb\nCcc\nTttt\tUuuu', 'end']],
+    ['two columns in a cell into another cell', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), para('end')], ['Aaa', 'Bbb'], ['Ggg', 3], ['table', 'Ggg', '|', 'Aaa', '|', 'Bbb', '', 'Ccc', 'end']],
+    ['two columns in a cell into a line', [tableBlock({ rows: [{ cells: ['Ggg', { blocks: [three] }] }] }), landing], ['Aaa', 'Bbb'], ['landing words', 8], ['table', 'Ggg', 'Ccc', 'landing ', '|', 'Aaa', '|', 'Bbb', 'words']],
+    ['columns from an item nested in the first', [columnsBlock({ blocks: [{ type: 'bulletListItem', content: 'Ddd', children: [{ type: 'bulletListItem', content: 'Ggg' }] }] }, ['Jjj'], ['Mmm']), landing], ['Ggg', 'Mmm'], ['landing words', 8], ['Ddd', '', 'landing ', '|', 'Ggg', '|', 'Jjj', '|', 'Mmm', 'words']],
+    ['columns in a cell, from an item nested in the first', [tableBlock({ rows: [{ cells: [{ blocks: [nestedFirst, para('Word')] }, 'Ooo'] }] }), landing], ['Ggg', 'Jjj'], ['landing words', 8], ['table', 'Ddd', '', 'Word', 'Ooo', 'landing ', '|', 'Ggg', '|', 'Jjj', 'words']],
+    ['columns in a cell and the line under them, from an item nested in the first', [tableBlock({ rows: [{ cells: [{ blocks: [nestedFirst, para('Word')] }, 'Ooo'] }] }), landing], ['Ggg', 'Word'], ['landing words', 8], ['table', 'Ddd', '', 'Ooo', 'landing ', '|', 'Ggg', '|', 'Jjj', 'Wordwords']],
+    ['columns that hold a picture alone into code', [{ type: 'codeBlock', content: 'let a' }, columnsBlock(['Aaa'], { blocks: [picture] }, ['Bbb']), para('end')], ['Aaa', 'Bbb'], ['let a', 5], ['let aAaa\nBbb', 'end']],
+    ['a group of pictures between lines into code', [{ type: 'codeBlock', content: 'let a' }, para('Aaa'), columnsBlock({ blocks: [picture] }, { blocks: [picture] }), para('Bbb'), para('end')], ['Aaa', 'Bbb'], ['let a', 5], ['let aAaa\nBbb', '', 'end']],
+    ['a table into a line below', [para('top'), tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), landing], ['Tttt', 'Uuuu'], ['landing words', 8], ['top', 'landing ', 'table', 'Tttt', 'Uuuu', 'words']],
+  ])('moves %s to where it is dropped, leaving nothing behind, and one undo takes it back', async (_what, blocks, [first, last], at, left) => {
+    const { editor, manager } = await openReady(blocks as Parameters<typeof open>[0]);
+    const before = layout(editor);
+    manager.clear();
+    // However long the move takes between taking away and putting down.
+    manager.captureTimeout = 0;
+    dragWithin(editor, positionOf(editor, first, 0), positionOf(editor, last, last.length), positionOf(editor, ...at));
+    await settled();
+    expect(layout(editor)).toEqual(left);
+    manager.undo();
+    expect(layout(editor)).toEqual(before);
+  });
+
+  it.each([['another group', 'Xxx'], ['a line under a list item', 'Nnn']])('changes nothing when columns that hold a table are dropped into %s', async (_where, words) => {
+    const { editor } = await openReady([
+      columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt'] }] })] }, ['Bbb'], ['Ccc']),
+      columnsBlock(['Xxx'], ['Yyy']),
+      { type: 'bulletListItem', content: 'item', children: [para('Nnn')] },
+    ] as Parameters<typeof open>[0]);
+    const before = editor.prosemirrorView.state.doc.toJSON();
+    dragWithin(editor, positionOf(editor, 'Tttt', 0), positionOf(editor, 'Ccc', 3), positionOf(editor, words, 3));
+    await settled();
+    expect(editor.prosemirrorView.state.doc.toJSON()).toEqual(before);
+  });
+
+  it('changes nothing when words across the cells of a table in a column are dropped into that table', async () => {
+    const { editor } = await openReady([columnsBlock({ blocks: [tableBlock({ rows: [{ cells: ['Tttt', 'Uuuu'] }] }), para('Aaa')] }, ['Bbb'])]);
+    const before = editor.prosemirrorView.state.doc.toJSON();
+    dragWithin(editor, positionOf(editor, 'Tttt', 2), positionOf(editor, 'Uuuu', 2), positionOf(editor, 'Tttt', 0));
+    await settled();
+    expect(editor.prosemirrorView.state.doc.toJSON()).toEqual(before);
   });
 
   it('changes nothing when dropped onto the dragged content itself', async () => {

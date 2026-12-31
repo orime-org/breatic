@@ -75,9 +75,10 @@ describe("the model this build talks to", () => {
 });
 
 describe("the models the user can pick (inner#2335)", () => {
-  it("lists MiniMax M4 in the shipped config exactly as the schema default does", () => {
+  it("lists MiniMax M4 and GPT 6.3 Astra in the shipped config exactly as the schema default does", () => {
     const shipped = shippedConfig().chat_models;
     expect(shipped).toContainEqual({ id: "minimax/minimax-m4", name: "MiniMax M4" });
+    expect(shipped).toContainEqual({ id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" });
     expect(shipped).toEqual(defaults().chat_models);
   });
 });
@@ -254,16 +255,19 @@ describe("the memory keep line", () => {
 });
 
 describe("the fold trigger line (inner#1879)", () => {
-  it("ships a trigger of 750,000, a keep line of 300,000 and an output ceiling of 16,384", () => {
+  it("ships a trigger of 750,000, a keep line of 300,000 and an output ceiling of 128,000", () => {
     const config = shippedConfig();
 
     expect(config.fold_trigger_tokens).toBe(750_000);
     expect(config.memory_keep_tokens).toBe(300_000);
-    expect(config.max_output_tokens).toBe(16_384);
+    expect(config.max_output_tokens).toBe(128_000);
+    expect(config.length_continuations_per_turn).toBe(3);
   });
 
-  it("defaults the trigger to the shipped figure", () => {
+  it("defaults to the shipped figures", () => {
     expect(defaults().fold_trigger_tokens).toBe(750_000);
+    expect(defaults().max_output_tokens).toBe(128_000);
+    expect(defaults().length_continuations_per_turn).toBe(3);
   });
 
   it("refuses a keep line at or above the trigger, which would fold again on the next call", () => {

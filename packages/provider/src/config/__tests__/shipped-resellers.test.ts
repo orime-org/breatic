@@ -142,7 +142,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "rife-interpolation": {},
   "video-restorer": {},
   "flashvsr": {},
-  "flux-3-video-upscale": {},
+  "flux-3-video-upscale": { openrouter: "black-forest-labs/flux-video-upscale" },
   "p-video-replace": {},
   "seed-audio-1.5-video-dubbing": {},
 };
@@ -309,7 +309,9 @@ describe("the limits a reseller states beyond its schema", () => {
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["flux-3-video-upscale", "wavespeed", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5x to 5x"],
-    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A } }, { prompt: "x".repeat(12000), params: { video: URL_A } }, "12000"],
+    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A, creativity: 0 } }, { prompt: "x".repeat(12000), params: { video: URL_A, creativity: 0 } }, "12000"],
+    // inner#2504: a prompt adds detail only where the upstream reads it.
+    ["flux-3-video-upscale", "wavespeed", { prompt: "sharper leaves", params: { video: URL_A, creativity: 1 } }, { prompt: "sharper leaves", params: { video: URL_A, creativity: 0 } }, "ignores"],
     ["lyria-3-pro-music", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
     // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.

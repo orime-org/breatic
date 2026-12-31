@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useSortable } from '@dnd-kit/sortable';
-import { Ellipsis, Loader2, Pencil, Smile, Trash2 } from 'lucide-react';
+import { Ellipsis, Laptop, Loader2, Pencil, Smile, Trash2 } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
@@ -43,6 +43,8 @@ interface AgentRailItemProps {
   row: ConversationOnTheWire;
   selected: boolean;
   mark: AgentMark | undefined;
+  /** It is local and its computer is not connected. */
+  away: boolean;
   /** The avatar picker is open on this Agent. */
   pickerOpen: boolean;
   actions: AgentRailActions;
@@ -74,6 +76,28 @@ function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
 }
 
 /**
+ * The badge of an Agent that runs on one of the user's computers (inner#2487).
+ * The corners at the end are the status mark's and the "more" button's.
+ * @param root0 - The component props.
+ * @param root0.away - Whether that computer is not connected.
+ * @returns The badge.
+ */
+function LocalBadge({ away }: { away: boolean }): React.JSX.Element {
+  return (
+    <span
+      data-testid='local-badge'
+      data-away={away ? 'true' : undefined}
+      className={cn(
+        'pointer-events-none absolute -bottom-0.5 inset-s-0 flex size-4 items-center justify-center rounded-full border border-border bg-background',
+        away && 'text-muted-foreground',
+      )}
+    >
+      <Laptop aria-hidden className='size-2.5' />
+    </span>
+  );
+}
+
+/**
  * One Agent on the rail (inner#2250): its avatar, which switches to it and is
  * dragged to reorder; its name, status and role on hover; its menu on a right
  * click or from the "more" button beside it; and the avatar picker anchored
@@ -82,11 +106,12 @@ function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
  * @param root0.row - The Agent.
  * @param root0.selected - It is the one on screen.
  * @param root0.mark - What it is doing, if anything.
+ * @param root0.away - It is local and its computer is not connected.
  * @param root0.pickerOpen - Its avatar picker is open.
  * @param root0.actions - What the rail does for it.
  * @returns The row.
  */
-function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentRailItemProps): React.JSX.Element {
+function AgentRailItemInner({ row, selected, mark, away, pickerOpen, actions }: AgentRailItemProps): React.JSX.Element {
   const t = useTranslation();
   // `attributes` is left out, as on the Space tabs: the drag is the pointer's
   // only, and its keyboard role and description would describe a gesture the
@@ -133,6 +158,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
       </Item>
     </>
   );
+  const local = row.runsOn === 'local';
   const emoji = row.avatar.kind === 'emoji' ? row.avatar.emoji : undefined;
 
   return (
@@ -184,10 +210,12 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                   <span className='font-medium'><bdi>{row.title ?? t('chat.agent.untitled')}</bdi></span>
                   {mark === undefined ? null : <span data-testid='tip-status'>{t(MARK_TEXT_KEY[mark])}</span>}
                   <span className='opacity-70'>{t(ROLE_NAME_KEY[row.role.template])}</span>
+                  {local ? <span className='opacity-70'>{away ? t('chat.agent.home.localAway') : t('chat.agent.home.local')}</span> : null}
                 </TooltipContent>
               </Tooltip>
               <ContextMenuContent onCloseAutoFocus={afterMenu}>{rows(ContextMenuItem, ContextMenuSeparator)}</ContextMenuContent>
             </ContextMenu>
+            {local ? <LocalBadge away={away} /> : null}
             {mark === undefined ? null : <StatusMark mark={mark} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

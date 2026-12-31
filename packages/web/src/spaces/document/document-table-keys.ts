@@ -57,6 +57,7 @@ interface KeysEditor {
   readonly prosemirrorView: EditorView;
   removeBlocks: BlockNoteEditor<never, never, never>['removeBlocks'];
   insertBlocks: BlockNoteEditor<never, never, never>['insertBlocks'];
+  transact: BlockNoteEditor<never, never, never>['transact'];
   setTextCursorPosition: BlockNoteEditor<never, never, never>['setTextCursorPosition'];
   canNestBlock: BlockNoteEditor<never, never, never>['canNestBlock'];
   nestBlock: BlockNoteEditor<never, never, never>['nestBlock'];
@@ -330,10 +331,13 @@ function leaveEdgeTable(editor: KeysEditor, dir: EdgeArrow): boolean {
   // Past the table that way, anything a selection can stand on — a block
   // nested under the table, a divider — means the body goes on.
   if (Selection.findFrom(view.state.doc.resolve(exit.edge), before ? -1 : 1) !== null) return false;
-  const [opened] = editor.insertBlocks([{ type: 'paragraph' }] as never, exit.blockId, before ? 'before' : 'after');
-  if (opened === undefined) return false;
-  editor.setTextCursorPosition(opened, 'start');
-  return true;
+  // One transaction, so a Space with no room refuses the line and the caret's move together.
+  return editor.transact(() => {
+    const [opened] = editor.insertBlocks([{ type: 'paragraph' }] as never, exit.blockId, before ? 'before' : 'after');
+    if (opened === undefined) return false;
+    editor.setTextCursorPosition(opened, 'start');
+    return true;
+  });
 }
 
 /**
@@ -503,18 +507,9 @@ export const documentTableKeysExtension = createExtension(() => ({
   keyboardShortcuts: {
     Tab: ({ editor }: { editor: KeysEditor }) => tabForward(editor),
     'Shift-Tab': ({ editor }: { editor: KeysEditor }) => tabBack(editor),
-    // Enter over a selection holding a whole table is `document-enter`'s,
-    // which takes it away first. Over a text selection holding one, Shift+Enter
-    // takes it away through its own replace and then breaks the line at the
-    // caret it leaves (over a body-edge selection the key is `document-enter`'s,
-    // which does nothing): the body's
-    // leaves the range and breaks at its head (BlockNote `handleEnter(true)`),
-    // which here can be in a cell.
+    // Over a selection holding a whole table both are `document-enter`'s.
     Enter: ({ editor }: { editor: KeysEditor }) => breakLine(editor.prosemirrorView),
-    'Shift-Enter': ({ editor }: { editor: KeysEditor }) => {
-      takeAwayHeldTables(editor.prosemirrorView);
-      return breakLine(editor.prosemirrorView);
-    },
+    'Shift-Enter': ({ editor }: { editor: KeysEditor }) => breakLine(editor.prosemirrorView),
     // Over a selection holding a whole table, through the selection's own
     // replace (inner#1619 T14): the body's deletes the range by position.
     Backspace: ({ editor }: { editor: KeysEditor }) =>

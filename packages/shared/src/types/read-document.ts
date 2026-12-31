@@ -4,12 +4,11 @@
 /**
  * A document as one read in a conversation showed it (inner#2258): what a
  * document proposal is checked against, and what a stored reply keeps beside
- * what the model read. Its own module, free of the `ai` SDK, so the history
- * replay and the test doubles can read it without loading the tools.
+ * what the model read.
  */
 import { z } from "zod";
 
-import { chatDocumentBlockSchema } from "@breatic/shared";
+import { chatDocumentBlockSchema } from "@shared/schemas/api.js";
 
 /**
  * A document as one read in this conversation showed it, which a proposal can

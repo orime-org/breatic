@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Durduruldu",
-      "truncated": "Uzunluk limitinde kesildi",
+      "truncated": "Yanıt tamamlanmadı. Sürdürmek için “devam et” yazıp gönderin",
       "waiting": "Yanıtlıyor",
       "consolidating": "Bu sohbetin hafızası düzenleniyor…",
       "blocked": "Yanıtınız bekleniyor",
@@ -705,6 +705,74 @@
       "delete": "Sil",
       "listAria": "Ajanın okumasını bekleyen mesajlar"
     },
+    "local": {
+      "away": "Çevrimdışı",
+      "thisComputer": "Bu bilgisayar",
+      "folder": "Proje klasörü",
+      "openFolder": "Klasörü aç",
+      "changeFolder": "Başka bir klasör kullan…",
+      "folderMissing": "Proje klasörü bulunamadı. Taşınmış veya silinmiş olabilir.",
+      "folderChosen": "Artık bu klasör kullanılacak",
+      "folderRefused": "Bu klasör kullanılamaz. Ana klasörünüz veya onu içeren bir klasör dışında bir klasör seçin.",
+      "elsewhere": "\"{name}\" üzerinde çalışıyor",
+      "moveHere": "Buraya taşı",
+      "moved": "Artık bu bilgisayarda çalışıyor, tüm mesajları da geldi",
+      "waitingAway": "\"{name}\" üzerindeki masaüstü uygulamasının çevrimiçi olması bekleniyor. Ardından kendiliğinden başlar.",
+      "placeholder": "Bir iş verin, dosya için +…",
+      "empty": "Bu projeyi düzenleyebilir ve proje klasöründeki dosyaları kullanabilir.",
+      "giveFailed": "Dosyalar proje klasörüne kopyalanamadı. Yeniden deneyin.",
+      "working": "Çalışıyor",
+      "workingOn": "Çalışıyor: {detail}",
+      "show": "Göster",
+      "goneSpace": "silinmiş bir alan",
+      "chooseProgram": "Program seç",
+      "itsProgram": "Onu çalıştıran program",
+      "ask": {
+        "heading": "{name} bunun için izninizi istiyor",
+        "once": "Bir kez izin ver",
+        "always": "Her zaman izin ver",
+        "deny": "İzin verme"
+      },
+      "answered": {
+        "once": "Bir kez izin verildi: {detail}",
+        "always": "Her zaman izin verildi: {detail}",
+        "deny": "İzin verilmedi: {detail}"
+      },
+      "step": {
+        "command": "Çalıştırıldı: {detail}",
+        "write": "Yazıldı: {detail}",
+        "read": "Okundu: {detail}",
+        "web": "Araştırıldı: {detail}",
+        "plan": "Adımlar planlandı",
+        "other": "Kullanıldı: {detail}",
+        "failed": "Başarısız oldu: {detail}",
+        "outside": "{detail} kullanılamıyor çünkü proje klasörünün dışında. + ile ekleyin, o zaman kullanabilir.",
+        "watched": "Medya izlendi veya dinlendi",
+        "watchFailed": "Medya izlenemedi veya dinlenemedi",
+        "placed": "\"{space}\" alanına {count} düğüm yerleştirildi{generating, select, yes { ve üretim başladı} other {}}",
+        "edited": "\"{space}\" düzenlendi{generating, select, yes { ve üretim başladı} other {}}",
+        "arranged": "\"{space}\" alanında {count} düğüm yeniden yerleştirildi",
+        "replied": "\"{space}\" alanındaki bir nota yanıt verildi",
+        "space": "\"{space}\" oluşturuldu",
+        "undone": "\"{space}\" alanındaki son adım geri alındı",
+        "uploaded": "Yüklendi: {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} oturumu açık değil. Oturum açın, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "local_quota": "{name} kullanım kotası doldu. Kotanın sıfırlanmasını bekleyin veya ayarlardan başka bir programa geçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "local_program_failed": "{name} bir hata nedeniyle durdu. Yeniden denemek için \"devam et\" yazıp gönderin; isterseniz önce başka bir programa geçin.",
+        "local_no_program": "Bu bilgisayarda kullanılabilecek bir program seçilmedi. Bir program seçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "local_folder_missing": "Proje klasörü bulunamadı. Taşınmış veya silinmiş olabilir. Klasörü yeniden seçin, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",
+        "client_gone": "Masaüstü uygulaması kapandı veya bağlantısı koptu, bu yüzden iş burada durdu. Uygulamayı açın, ardından sürdürmek için \"devam et\" yazıp gönderin."
+      },
+      "remedy": {
+        "local_signed_out": "Oturum aç",
+        "local_quota": "Program değiştir",
+        "local_program_failed": "Program değiştir",
+        "local_no_program": "Program seç",
+        "local_folder_missing": "Klasörü seç"
+      }
+    },
     "agent": {
       "untitled": "Adsız ajan",
       "new": "Yeni ajan",
@@ -716,6 +784,24 @@
         "role": "Rol",
         "create": "Oluştur",
         "save": "Kaydet"
+      },
+      "home": {
+        "label": "Nerede çalışır",
+        "online": "Çevrimiçi",
+        "onlineDesc": "Her zaman hazır; düşünmek kredi harcar",
+        "local": "Yerel",
+        "localAway": "Yerel, çevrimdışı",
+        "localDesc": "Bilgisayarınızda çalışır, kod yazar ve dosyalarınızı kullanır; düşünmek için kendi hesabınızı kullanır; üretmek, video izlemek ve ses dinlemek kredi harcar",
+        "program": "{name} ile çalışır",
+        "noProgram": "Çalıştıracak program seçilmedi",
+        "choose": "Seç",
+        "change": "Değiştir",
+        "folderToMake": "Bu klasör ajanla birlikte oluşturulur; ajan içindeki her şeyi okuyup yazabilir.",
+        "folderUse": "Ajan bu klasördeki her şeyi okuyup yazabilir.",
+        "folderShared": "Bu projenin tüm yerel ajanları bu klasörü ortak kullanır. Sohbetlerinin üst kısmından değiştirebilirsiniz.",
+        "folderMissing": "Bu klasör bulunamadı. Taşınmış veya silinmiş olabilir. Ajanı oluşturmak için klasörü yeniden seçin.",
+        "folderFailed": "Proje klasörü oluşturulamadı. Başka bir klasör seçip yeniden deneyin.",
+        "chooseFolder": "Klasör seç"
       },
       "role": {
         "general": "Genel",
@@ -6297,6 +6383,39 @@
       "audio": "Ses",
       "tts": "Dış ses",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Yerel ajanlar",
+    "intro": "Bu bilgisayarda yüklü bir program seçin. Bu bilgisayardaki tüm yerel ajanlar onunla çalışır; düşünmek için kendi hesabınızı kullanır ve kredi harcamaz. Üretmek, video izlemek ve ses dinlemek kredi harcar.",
+    "others": "Diğer programlar",
+    "search": "Ara",
+    "noMatch": "Sonuç bulunamadı",
+    "untried": "Bunları henüz denemedik",
+    "missing": "Yüklü değil",
+    "outdated": "Yüklü, kullanılamayacak kadar eski",
+    "installing": "Yükleniyor",
+    "installingPercent": "Yükleniyor: %{percent}",
+    "signedOut": "Yüklü, oturum açılmadı",
+    "signingIn": "Oturum açmayı tarayıcınızda tamamlayın",
+    "ready": "Hazır",
+    "readyInUse": "Tüm yerel ajanlar bunu kullanıyor",
+    "needsPackages": "Bu komutu bir terminalde çalıştırın, ardından yeniden deneyin:",
+    "installFailed": "Yüklenemedi: {message}",
+    "signInFailed": "Oturum açılamadı: {message}",
+    "install": "Yükle",
+    "update": "Güncelle",
+    "retry": "Yeniden dene",
+    "signIn": "Oturum aç",
+    "use": "Kullan",
+    "inUse": "Kullanılıyor",
+    "actionFailed": "Olmadı. Yeniden deneyin.",
+    "loadFailed": "Programlar yüklenemedi.",
+    "getClient": {
+      "title": "Yerel ajanlar masaüstü uygulamasında çalışır",
+      "body": "Claude Code ve Codex gibi bilgisayarınızdaki programlarla çalışırlar. Önce Breatic masaüstü uygulamasını yükleyin.",
+      "action": "Masaüstü uygulamasını edinin",
+      "comingSoon": "Masaüstü uygulaması yakında"
     }
   },
   "credits": {

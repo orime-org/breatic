@@ -21,17 +21,22 @@
  * Deleting is the selection's own replace, `replaceHeld`, shared by
  * `TableSpanSelection` and the body-edge selection: each table it takes
  * becomes an empty line (`swapHeld`), and the selection then goes as the
- * body's own does. Cut, a drag's move, Enter (`document-enter.ts`) and a
- * paste reach it through the selection's replace, and a typed key through
+ * body's own does. Cut, a drag's move, Enter, Shift+Enter over a selection
+ * that ends in text (`document-enter.ts`; over one to the body's edge it does
+ * nothing) and a paste reach it through the selection's replace, and a typed
+ * key through
  * `tr.insertText`; a pasted link marks the selection, as in the body. These
  * take it away first through `takeAwayHeldTables`, which leaves the caret
- * where the body's deletes do: Backspace, Delete, the word and line deletes,
- * Shift+Enter over a `TableSpanSelection` (`document-table-keys.ts`; over a
- * body-edge selection `document-enter.ts` claims the key and does nothing),
- * an input method's composition and
- * the browser's own deletes (`beforeinput`). A pasted table and text the
- * browser inserts with no key turn the held tables into empty lines first
- * (`swapHeldTables`) and then go over what is left as in the body.
+ * where the body's deletes do: Backspace, Delete, the word and line deletes
+ * (`document-table-keys.ts`) and the browser's own deletes (`beforeinput`). A
+ * pasted table turns the held tables into empty lines first
+ * (`swapHeldTables`) and then goes over what is left as in the body.
+ *
+ * What the browser would put in itself is taken here for every selection the
+ * body has its own replace for, across columns (`document-column-span-selection.ts`)
+ * and to an edge of the body (`document-body-edge-selection.ts`) too: an input
+ * method's composition finds the selection gone (`makeWay`), and text that
+ * comes with no key goes in as a typed letter does (`typeWithNoKey`).
  */
 
 import { createExtension } from '@blocknote/core';
@@ -198,8 +203,8 @@ interface SwapsTables {
 /**
  * Turns the tables the editor's selection takes whole into empty lines and
  * leaves the selection over what is left, for an input the body then handles
- * as its own: a pasted table, text the browser inserts, a paste over ends in
- * code blocks (`putContent` in `document-put.ts`).
+ * as its own: a pasted table, a paste over ends in code blocks (`putContent`
+ * in `document-put.ts`).
  * @param view - The editor view.
  */
 export function swapHeldTables(view: EditorView): void {
@@ -291,6 +296,25 @@ export function tableAtLeavingHead(state: EditorState): TableAt | null {
   return heldTables(state.selection) === null ? null : tableAround(state.selection.$head);
 }
 
+/** The selection across columns and the one reaching an edge of the body, which leave a place for what comes in; this module cannot import those. */
+interface MakesWay {
+  makeWay(tr: Transaction): void;
+}
+
+/**
+ * Takes a transaction's selection away for what comes in its place, the caret
+ * left where that goes: over whole columns the one the selection starts in
+ * stays, and at an edge of the body a line where a letter would land, both of
+ * which a delete would take.
+ * @param tr - The transaction.
+ * @returns The transaction.
+ */
+export function makeWay(tr: Transaction): Transaction {
+  if (!('makeWay' in tr.selection)) return tr.deleteSelection();
+  (tr.selection as unknown as MakesWay).makeWay(tr);
+  return tr;
+}
+
 /**
  * Takes away a selection that takes tables whole, through the selection's own
  * replace, the caret left where the body's own deletes leave it. For one
@@ -301,13 +325,35 @@ export function tableAtLeavingHead(state: EditorState): TableAt | null {
  * @returns Whether there was one to take away.
  */
 export function takeAwayHeldTables(view: EditorView): boolean {
-  const { selection } = view.state;
+  const { selection, doc, tr } = view.state;
   if (heldTables(selection) === null) return false;
-  const tr = view.state.tr.deleteSelection();
-  if (bodyEdgeAt(selection.$from.doc, selection.from) === 'start') {
-    tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from, -1))));
-  }
+  tr.deleteSelection();
+  if (bodyEdgeAt(doc, selection.from) === 'start') tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from, -1))));
   view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Puts text the browser would insert with no key or composition (an emoji
+ * picker) where a typed letter goes, as prosemirror-view's `keypress` does:
+ * over a selection inside one line the browser inserts it, over any other it
+ * replaces the selection, and a selected node takes none (BlockNote's
+ * `NodeSelectionKeyboard`).
+ * @param view - The editor view.
+ * @param text - The text.
+ * @returns False when it is the browser's to insert.
+ */
+function typeWithNoKey(view: EditorView, text: string | null): boolean {
+  const { selection } = view.state;
+  const { from, to, $from, $to } = selection;
+  if (text === null || text === '' || view.composing || (selection instanceof TextSelection && $from.sameParent($to))) return false;
+  if (selection instanceof NodeSelection) return true;
+  /**
+   * The text over the selection.
+   * @returns The transaction.
+   */
+  const insert = (): Transaction => view.state.tr.insertText(text).scrollIntoView();
+  if (view.someProp('handleTextInput', (handle) => handle(view, from, to, text, insert)) !== true) view.dispatch(insert());
   return true;
 }
 
@@ -372,17 +418,13 @@ export const documentTableLeaveSelectionExtension = createExtension(() => ({
         },
         handleDOMEvents: {
           compositionstart: (view) => {
-            takeAwayHeldTables(view);
+            const { selection, tr } = view.state;
+            if (heldTables(selection) !== null || 'makeWay' in selection) view.dispatch(makeWay(tr).scrollIntoView());
             return false;
           },
           beforeinput: (view, event) => {
-            // Text the browser inserts with no key or composition (an emoji
-            // picker) goes over what is left, as in the body.
-            if (event.inputType === 'insertText') {
-              swapHeldTables(view);
-              return false;
-            }
-            if (!event.inputType.startsWith('delete') || !takeAwayHeldTables(view)) return false;
+            const taken = event.inputType === 'insertText' ? typeWithNoKey(view, event.data) : event.inputType.startsWith('delete') && takeAwayHeldTables(view);
+            if (!taken) return false;
             event.preventDefault();
             return true;
           },

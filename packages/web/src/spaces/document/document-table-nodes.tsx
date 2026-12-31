@@ -42,9 +42,12 @@ import { ySyncPluginKey } from 'y-prosemirror';
 
 import { createRoot, type Root } from 'react-dom/client';
 
+import { newId } from '@breatic/shared';
+
 import { DocumentTableScroller } from '@web/spaces/document/DocumentTableScroller';
 import { heldTables } from '@web/spaces/document/document-table-leave-selection';
 import { DOC_COLUMN } from '@web/spaces/document/document-column-geometry';
+import { fromYjs } from '@web/spaces/document/document-yjs-origin';
 
 /** The narrowest a column can be dragged. */
 const CELL_MIN_WIDTH = 35;
@@ -443,6 +446,37 @@ const unfoldCellTables = new Plugin({
 });
 
 /**
+ * Gives a cell that has the id of one before it in its table one of its own.
+ * prosemirror-tables makes a cell out of another with all its attributes, the
+ * id too: splitting a merged one, or pasting across it. Only the user's own
+ * change is looked at: what comes through Yjs, everybody has already.
+ */
+const ownCellIds = new Plugin({
+  key: new PluginKey('doc-table-own-cell-ids'),
+  appendTransaction: (transactions, old, state) => {
+    if (!transactions.some((tr) => tr.docChanged && !fromYjs(tr))) return null;
+    const before = new Set<PMNode>();
+    old.doc.descendants((node) => {
+      if (node.type.name === DOC_TABLE) before.add(node);
+    });
+    const tr = state.tr;
+    state.doc.descendants((table, tablePos) => {
+      if (table.type.name !== DOC_TABLE) return true;
+      const ids = new Set<unknown>();
+      if (!before.has(table)) {
+        table.forEach((row, rowOffset) => row.forEach((cell, offset) => {
+          const id: unknown = cell.attrs['id'];
+          if (id !== null && ids.has(id)) tr.setNodeAttribute(tablePos + 1 + rowOffset + 1 + offset, 'id', newId());
+          ids.add(id);
+        }));
+      }
+      return false;
+    });
+    return tr.docChanged ? tr : null;
+  },
+});
+
+/**
  * Whether a step adds content: a cell, for the table plugin's repairs.
  * @param step - The step.
  * @returns True when it does.
@@ -768,6 +802,7 @@ const DocTableEditing = Extension.create({
       View: null,
     }),
     unfoldCellTables,
+    ownCellIds,
     holdSettingCards,
     squareBeforeCellPaste,
     tableEditing(),

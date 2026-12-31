@@ -115,6 +115,8 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
     source: {
       url: body.source.url,
       ...(body.source.duration !== undefined && { duration: body.source.duration }),
+      ...(body.source.width !== undefined && { width: body.source.width }),
+      ...(body.source.height !== undefined && { height: body.source.height }),
     },
     slots: body.slots,
     ...(body.drawing !== undefined && { drawing: body.drawing }),

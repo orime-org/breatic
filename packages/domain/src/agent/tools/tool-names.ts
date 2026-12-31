@@ -97,6 +97,13 @@ export const PROPOSE_SCENE_GENERATION = "propose_scene_generation";
  */
 export const SAVE_IMAGE = "save_image";
 
+/**
+ * Puts a file of the Project's folder in the Project (inner#2487). Only a
+ * local Agent has it, and the page on its computer runs it; named here
+ * because the canvas tool's description points the program at it.
+ */
+export const UPLOAD_FILE = "upload_file";
+
 /** Understands one ordered batch of images, video or audio. */
 export const UNDERSTAND_MEDIA = "understand_media";
 

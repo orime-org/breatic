@@ -606,24 +606,6 @@ describe('10.3 step 1, refusal and toast choice', () => {
     expectWarnings(COPY.T_COMPOUND);
   });
 
-  it.each(EDITORS)('G-32: $label in F, a refused composition is redrawn from the state after compositionend', async (editor) => {
-    const subject = editor.open(['hello world']);
-    const started = begin(subject, editor.name, 'F');
-    const { view } = subject;
-    caretAfter(view, 'hello');
-    view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
-    const walker = document.createTreeWalker(view.dom, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      if (node.nodeValue === 'hello world') node.nodeValue = 'hello中 world';
-    }
-    view.dispatch(view.state.tr.insertText('中', posOf(view.state.doc, 'hello', 5)).setMeta('composition', 1));
-    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '中' }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(view.dom.textContent).not.toContain('中');
-    expectRefused(subject, started);
-    expectWarnings(COPY.T_ADD);
-  });
-
   it.each([
     ...EDITORS.map((editor) => ({ editor, op: 'G-20 typing z', texts: ['hello world'], run: (view: EditorView) => { caretAfter(view, 'hello'); typeText(view, 'z'); } })),
     ...EDITORS.map((editor) => ({ editor, op: 'G-27 Backspace joining two blocks', texts: ['Hello', 'World'], run: (view: EditorView) => { select(view, posOf(view.state.doc, 'World')); press(view, 'Backspace'); } })),

@@ -138,6 +138,8 @@ import {
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
 import { FRAME_PADDING, footprintOf, frameProposal, occupiedRects, shiftToClearSpot, type MeasuredSize, type Padding } from '@web/spaces/canvas/lib/place-flow';
+import { withOwnMaterial } from '@web/spaces/canvas/own-material';
+import { writeMove } from '@web/spaces/canvas/move-nodes';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -2924,19 +2926,14 @@ function CanvasSpaceInner({
      * @param models - The model catalog, when there is one.
      */
     const land = (models: ModelCatalog | undefined): void => {
-      const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
-      if (materials.length === 0) {
+      if (posted.nodes.every((node) => node.material === undefined)) {
         place(posted, models);
         return;
       }
-      void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map, media }) => {
+      void withOwnMaterial(projectId, posted).then((proposal) => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }
-        place({ ...posted, nodes: posted.nodes.map((node) => {
-          const copy = node.material === undefined ? undefined : map[node.material];
-          // The ledger may have read the file since the proposal was written.
-          return typeof copy === 'string' ? { ...node, material: copy, materialMedia: media[copy] ?? node.materialMedia } : node;
-        }) }, models);
+        place(proposal, models);
       }, () => {
         // The card says the proposal failed, once.
         settle('failed');
@@ -3504,17 +3501,7 @@ function CanvasSpaceInner({
         projectId,
         spaceId,
         { kind: 'edit', joinStep, onStep: (landed) => { step = landed; } },
-        () => {
-          for (const r of ops.reparents) {
-            setNodeParent(projectId, spaceId, r.id, r.parentId, r.position);
-          }
-          for (const p of ops.positions) {
-            setNodePosition(projectId, spaceId, p.id, p.position, p.parentId);
-          }
-          for (const e of ops.expansions) {
-            resizeGroup(projectId, spaceId, e.groupId, e.position, e.width, e.height);
-          }
-        },
+        () => writeMove(projectId, spaceId, ops),
       );
       if (!written.ok) redrawFromDocument();
       return step;

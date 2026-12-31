@@ -411,6 +411,19 @@ describe('two people on one table (A17)', () => {
     expect(table!.flat().sort()).toEqual(['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']);
   });
 
+  it.each([['row'], ['column']] as const)('keeps what the other side types in a cell while a %s is dragged past it', (line) => {
+    const p = pair();
+
+    moveToGap(p.ours, cellOf(p.ours, 'a1'), line, 3);
+    const { state } = p.theirs.prosemirrorView!;
+    p.theirs.prosemirrorView!.dispatch(state.tr.insertText('typed ', cellOf(p.theirs, 'b2') + 3));
+    p.sync();
+
+    const [table] = converged(p);
+    expect(table!.flat().sort()).toEqual(['a1', 'a2', 'a3', 'b1', 'b3', 'c1', 'c2', 'c3', 'typed b2'].sort());
+    expect(table![line === 'row' ? 0 : 1]![line === 'row' ? 1 : 0]).toBe('typed b2');
+  });
+
   it('sends a dragged column width to the other side', () => {
     const p = pair();
     const view = p.ours.prosemirrorView!;

@@ -138,6 +138,7 @@ describe('route table', () => {
         '/*',
         '/choose-slug',
         '/decision',
+        '/desktop/agent-host',
         '/desktop/sign-in',
         '/forgot-password',
         '/login',

@@ -65,6 +65,11 @@ describe("electron-builder configuration", () => {
     });
   });
 
+  // inner#2487: without these two, Claude Code refuses to run a local Agent on Linux.
+  it("has the Debian package bring what holds a local Agent to its folder, beside what Electron needs", async () => {
+    expect((await configFor({})).deb?.depends).toEqual(expect.arrayContaining(["bubblewrap", "socat", "libgtk-3-0", "libnss3", "xdg-utils"]));
+  });
+
   it("builds the zip macOS updates need beside the dmg", async () => {
     expect((await configFor({})).mac?.target).toEqual([{ target: "dmg", arch: ["arm64", "x64"] }, { target: "zip", arch: ["arm64", "x64"] }]);
   });

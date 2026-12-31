@@ -269,7 +269,7 @@ index 932ef9a3a13c489c4290c289ca3043c30cab0210..25203ee850096e929943dda8dc0dc5af
  						class: "bn-suggestion-decorator",
  						"data-decoration-id": t.decorationId
 diff --git a/dist/src-DSFx1Cz4.js b/dist/src-DSFx1Cz4.js
-index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..9caa7022dff896224fdbebaa7c6c6f54889a8cd8 100644
+index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..1ad6573946a7d588ded2f600f3f060db551302da 100644
 --- a/dist/src-DSFx1Cz4.js
 +++ b/dist/src-DSFx1Cz4.js
 @@ -1,7 +1,7 @@
@@ -315,7 +315,77 @@ index 1bb1a6d9bc7818bd205c4a1905a42c87ff2cfec3..9caa7022dff896224fdbebaa7c6c6f54
  				return n.dataTransfer.setData("blocknote/html", r), n.dataTransfer.setData("text/html", i), n.dataTransfer.setData("text/plain", a), !0;
  			}
  		} } })];
-@@ -4180,4 +4182,5 @@ function ts(e, ...t) {
+@@ -2609,15 +2611,26 @@ var mo = st(({ editor: e, options: t }) => {
+ function _o(e, t) {
+ 	return e.contentKind === "inline" && t.contentKind === "inline" ? t.content.node.content : void 0;
+ }
++/**
++* breatic (inner#2487): puts a block's words behind those of the one ahead by
++* taking away what is between them. Written anew, they are other words to Yjs
++* and to the undo. The blocks nested in it come out to where it is first.
++*/
++function joinWords(e, t, n) {
++	if (n.children) {
++		let t = e.doc.resolve(n.children.childrenStart).blockRange(e.doc.resolve(n.children.childrenEnd));
++		if (!t) throw Error("Children of a block are expected to form a block range");
++		e.lift(t, e.doc.resolve(n.block.beforePos).depth);
++	}
++	e.clearIncompatible(n.content.beforePos, t.content.node.type), e.delete(t.contentEnd, n.contentStart);
++}
+ function vo(e, t, n, r) {
+ 	if (!n.children) return !1;
+ 	let i = _o(n, r);
+ 	if (i === void 0 || i.size > 0 && !n.content.node.type.validContent(n.content.node.content.append(i))) return !1;
+ 	if (t) {
+-		let a = e.tr;
+-		n.children.node.childCount === 1 && !r.children ? a.delete(n.children.beforePos, n.children.afterPos) : a.replaceWith(r.block.beforePos, r.block.afterPos, r.children?.node.content ?? A.empty);
+-		let o = n.contentEnd;
+-		i.size > 0 && a.insert(o, i), a.setSelection(yt.near(a.doc.resolve(o), -1)), t(a.scrollIntoView());
++		let i = e.tr;
++		joinWords(i, n, r), i.setSelection(yt.near(i.doc.resolve(n.contentEnd), -1)), t(i.scrollIntoView());
+ 	}
+ 	return !0;
+ }
+@@ -2679,10 +2692,10 @@ function Co(e, t, n) {
+ 	pn(e, r), e.setSelection(P.near(e.doc.resolve(e.mapping.slice(o).map(a) + 1)));
+ }
+ function wo(e, t, n, r = n.block) {
+-	return e.insertContentAt(n.block.afterPos, n.children?.node.content || A.empty).deleteRange({
++	return _o(t, n) !== void 0 ? e.command(({ tr: e, dispatch: r }) => (r && joinWords(e, t, n), !0)).setTextSelection(t.contentEnd).scrollIntoView().run() : e.insertContentAt(n.block.afterPos, n.children?.node.content || A.empty).deleteRange({
+ 		from: r.beforePos,
+ 		to: r.afterPos
+-	}).insertContentAt(t.contentEnd, _o(t, n) ?? null).setTextSelection(t.contentEnd).scrollIntoView().run();
++	}).setTextSelection(t.contentEnd).scrollIntoView().run();
+ }
+ var To = L.create({
+ 	priority: 50,
+@@ -2904,10 +2917,9 @@ var To = L.create({
+ 				let i = c(e);
+ 				if (!i.hasContent || n(i.block.node, e.doc).enter !== "into-children" || !e.selection.empty || e.selection.from < i.contentStart || e.selection.from > i.contentEnd) return !1;
+ 				if (r) {
+-					let n = i.content.node.cut(e.selection.from - i.contentStart), r = e.schema.nodes.blockContainer.create(void 0, e.schema.nodes.paragraph.create(void 0, n.content));
+-					t.delete(e.selection.from, i.contentEnd);
+-					let a = u(t.doc, i.block.beforePos).children, o = a ? a.childrenStart : t.mapping.map(i.content.afterPos);
+-					t.insert(o, a ? r : e.schema.nodes.blockGroup.create(void 0, r)).setSelection(new P(t.doc.resolve(o + (a ? 2 : 3)))).scrollIntoView();
++					// breatic (inner#2487): the words stay where they are, and a block is laid around them, so that Yjs and the undo know them.
++					let n = e.selection.from, { nodes: r } = e.schema, a = A.from([i.content.node.type.create(i.content.node.attrs), r.blockGroup.create(void 0, r.blockContainer.create(void 0, r.paragraph.create()))]);
++					t.step(new pt(n, i.children ? i.children.childrenStart : i.content.afterPos, n, i.contentEnd, new j(a, 1, i.children ? 1 : 0), 4)).setSelection(new P(t.doc.resolve(n + 4))).scrollIntoView();
+ 				}
+ 				return !0;
+ 			}),
+@@ -2915,9 +2927,9 @@ var To = L.create({
+ 				let r = c(e);
+ 				if (!r.hasContent) return !1;
+ 				let i = e.selection.$anchor.parentOffset === 0;
+-				if (!r.isContentEmpty) {
++				if (!r.isContentEmpty || !e.selection.empty) {
+ 					let a = n(r.block.node, e.doc), o = i || a.splitKeepsType;
+-					return t().deleteSelection().command(bo(e.selection.from, o, i, a.splitKeepsChildren)).scrollIntoView().run(), !0;
++					return t().deleteSelection().command((e) => bo(e.tr.selection.from, o, i, a.splitKeepsChildren)(e)).scrollIntoView().run(), !0;
+ 				}
+ 				return !1;
+ 			})
+@@ -4180,4 +4192,5 @@ function ts(e, ...t) {
  	}
  	return n;
  }

@@ -48,8 +48,8 @@
             "strength": [
               {
                 "type": "number",
-                "minimum": -2,
-                "maximum": 2,
+                "minimum": 0,
+                "maximum": 1,
                 "default": 1
               }
             ],

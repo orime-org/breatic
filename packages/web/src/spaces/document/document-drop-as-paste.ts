@@ -19,7 +19,8 @@
  *
  * A drop onto the dragged content itself changes nothing, as in CKEditor 5
  * and Lexical, and so does a drag its paste would put nothing of (line breaks
- * alone, empty lines): nothing is taken away for it.
+ * alone, empty lines): nothing is taken away for it. Nor is anything taken
+ * away in a Space that cannot take what is put down.
  */
 
 import type { Slice } from '@tiptap/pm/model';
@@ -31,9 +32,12 @@ import { t } from '@breatic/shared';
 
 import { toast } from '@web/lib/toast';
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
+import { dragColumnSpan } from '@web/spaces/document/document-column-span-selection';
 import { landingAsDrop, landingSlice, withoutRowIdsIn } from '@web/spaces/document/document-comment-paste';
 import { readClipboardSlice, rowsOf } from '@web/spaces/document/document-paste-slice';
 import { replaceStoredHeld, storedTableRange } from '@web/spaces/document/document-table-copy';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
+import { tellDrag } from '@web/spaces/document/moved-words';
 import { holdsContent, putContent, refusedInCell, selectPlaced, type Placed } from '@web/spaces/document/document-put';
 
 /** A stored (legacy) table's type, as a set to search the dragged content for. */
@@ -70,7 +74,8 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   const removes = moved && (node !== undefined || !selection.empty);
   const tr = view.state.tr;
   if (removes && node !== undefined) node.replace(tr);
-  else if (removes && !replaceStoredHeld(selection, tr)) tr.deleteSelection();
+  else if (removes && !replaceStoredHeld(selection, tr) && !dragColumnSpan(selection, tr)) tr.deleteSelection();
+  if (removes) tellDrag(tr);
   // The drag's own content as ProseMirror took it at dragstart, through the
   // copy transforms (`document-table-copy.ts`); the slice it hands over has
   // also been through the paste transforms against the selection the drag
@@ -92,9 +97,16 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
     toast.warning(t('spaces.document.columns.unavailable'));
     return true;
   }
+  // Taking the content away and putting it down are two transactions; the gate
+  // is asked before the first, so a Space that cannot take the put-down keeps
+  // the content where it is (as `dropRowBeside` asks).
+  if (!takesAdd(view.state)) return true;
+  // What the plugins add to the move goes with it: the repair of the columns
+  // it empties (`document-column-repair.ts`) moves the drop point too.
+  const moves = removes ? view.state.applyTransaction(tr).transactions : [];
   if (removes) view.dispatch(tr);
   const taken = view.state.doc;
-  const point = tr.mapping.map(at);
+  const point = moves.reduce((pos, { mapping }) => mapping.map(pos), at);
   // BlockNote's own paste fixes read their target from the selection and stand
   // aside while a drag is in flight (`transformPasted.ts`); the placement puts
   // the selection at the drop point first, so the drag is taken off the view
@@ -104,7 +116,9 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
   /** Gives the dragged content back where the move took it from. */
   const giveBack = (): void => {
     const back = view.state.tr;
-    for (let i = tr.steps.length - 1; i >= 0; i -= 1) back.step(tr.steps[i]!.invert(tr.docs[i]!));
+    for (const { steps, docs } of [...moves].reverse()) {
+      for (let i = steps.length - 1; i >= 0; i -= 1) back.step(steps[i]!.invert(docs[i]!));
+    }
     view.dispatch(back.setSelection(selection.getBookmark().resolve(back.doc)));
   };
   let placed: Placed | null;
@@ -125,7 +139,9 @@ export function dropAsPaste(editor: Editor, view: EditorView, event: DragEvent, 
     giveBack();
     return true;
   }
-  if (placed !== null) selectPlaced(view, placed);
+  if (placed !== null) {
+    selectPlaced(view, placed);
+  }
   return true;
 }
 

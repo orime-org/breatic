@@ -513,6 +513,24 @@ describe('H-22 3D: historyStep when full', () => {
   });
 });
 
+describe('a field the user set back before (inner#2487)', () => {
+  it('is judged as written when the step writes it again, as the real step does', () => {
+    const doc = getDoc(NAME);
+    const map = doc.getMap<number>('m');
+    map.set('locked', 1);
+    const manager = new Y.UndoManager(map, { trackedOrigins: new Set([TRACKED]), captureTimeout: 0 });
+    tracked(doc, () => { map.delete('locked'); });
+    tracked(doc, () => { map.set('locked', 2); });
+    manager.undo();
+    manager.redo();
+    manager.undo();
+    enterSize(NAME, P_FULL);
+
+    expect(trialKind(manager, 'undo')).toBe('add');
+    expect(realKind(manager, 'undo')).toBe('add');
+  });
+});
+
 describe('H-19 (round 6) timeline and 3D undo go through runHistoryStep', () => {
   it.each([
     ['full', P_FULL, COPY_V2_EN.T_ADD],

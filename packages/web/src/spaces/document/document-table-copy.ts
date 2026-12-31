@@ -16,6 +16,8 @@
  * - words in one cell copy as the cell's blocks, without the table;
  * - a selection that takes a table whole copies that table whole
  *   (`heldRange`), from the table's edge;
+ * - a selection across columns that starts at a nested line copies with that
+ *   line at the top of its column (`columnLed`);
  * - any other selection that holds a table copies as BlockNote copies it,
  *   with the plain text people read (`blocksPlainText`).
  *
@@ -46,6 +48,7 @@ import { blocksPlainText } from '@web/spaces/document/document-table-markdown';
 import { bodyEdgeBetween } from '@web/spaces/document/document-body-edge-selection';
 import { heldRange, replaceHeld, type HeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { bodyDepthBetween } from '@web/spaces/document/document-body-carrier';
+import { DOC_COLUMN } from '@web/spaces/document/document-column-geometry';
 import { DOC_TABLE, tableAround, type TableAt } from '@web/spaces/document/document-table-nodes';
 
 /** The editor, as far as copying reads it. */
@@ -67,9 +70,11 @@ export interface Clipped {
 function oneCellDepth(selection: Selection): number {
   const { $from, $to } = selection;
   // The innermost cell or column (inner#1314): a column in a cell is a body
-  // of its own inside the cell's.
-  const depth = bodyDepthBetween($from, $from);
-  return depth > 0 && $to.depth >= depth && $to.node(depth) === $from.node(depth) ? depth : -1;
+  // of its own inside the cell's, and columns selected there lie in the cell.
+  // Words from one cell of a table to another are in none.
+  const depth = bodyDepthBetween($from, $to);
+  const role = $from.node($from.sharedDepth($to.pos)).type.spec['tableRole'];
+  return depth > 0 && role !== 'table' && role !== 'row' ? depth : -1;
 }
 
 /**
@@ -145,8 +150,8 @@ function inCellBlocks(view: EditorView, depth: number): ClippedBlocks {
   // The cell's blocks go back into a block group, as the body's own copy
   // starts, so each end opens as deep as the same lines copied in the body.
   const group = view.state.schema.nodes['blockGroup'].create(null, content);
-  const slice = new Slice(Fragment.from(group), Math.max(0, whole.openStart - depth) + 1, Math.max(0, whole.openEnd - depth) + 1);
-  return { blocks: fragmentToBlocks(content as never) as never[], slice };
+  const slice = columnLed(new Slice(Fragment.from(group), Math.max(0, whole.openStart - depth) + 1, Math.max(0, whole.openEnd - depth) + 1));
+  return { blocks: fragmentToBlocks(slice.content.firstChild!.content as never) as never[], slice };
 }
 
 /**
@@ -234,8 +239,38 @@ export function wholeTablesRange(selection: Selection): { from: number; to: numb
 }
 
 /**
+ * A range that starts in a column at a nested line, with that line taken out
+ * of the parents cut away, which keep nothing but their block groups: a
+ * column holds whole blocks. In the body a paste takes them out
+ * (`lifted` in `document-paste-slice.ts`).
+ * @param slice - The range.
+ * @returns It with its first column led by a block of its own, or the same when it is.
+ */
+function columnLed(slice: Slice): Slice {
+  let lifts = 0;
+  /**
+   * Leads the first of some nodes by a block of its own.
+   * @param content - The nodes.
+   * @param inColumn - Whether they lie in a column.
+   * @returns Them, so led.
+   */
+  const led = (content: Fragment, inColumn: boolean): Fragment => {
+    const first = content.firstChild;
+    if (first === null || first.isTextblock || first.isLeaf) return content;
+    if (inColumn && first.type.name === 'blockContainer' && first.firstChild?.type.name === 'blockGroup') {
+      lifts += 1;
+      return led(first.firstChild.content.append(content.cut(first.nodeSize)), true);
+    }
+    return content.replaceChild(0, first.copy(led(first.content, inColumn || first.type.name === DOC_COLUMN)));
+  };
+  const content = led(slice.content, false);
+  return lifts === 0 ? slice : new Slice(content, slice.openStart - 2 * lifts, slice.openEnd);
+}
+
+/**
  * The blocks a copy of the selection carries, where it is not BlockNote's to
- * write: selected cells, words in one cell, or a range holding a table.
+ * write: selected cells, words in one cell, a range holding a table, or one
+ * starting at a nested line of a column.
  * @param view - The editor view.
  * @returns The blocks, or null to leave the copy to BlockNote.
  */
@@ -253,17 +288,19 @@ export function tableClippedBlocks(view: EditorView): ClippedBlocks | null {
   // against the one-cell branch below changes nothing.
   const held = wholeTablesRange(selection);
   if (held !== null) {
-    const slice = view.state.doc.slice(held.from, held.to);
+    const slice = columnLed(view.state.doc.slice(held.from, held.to));
     // The blocks are read with the nodes around the range: when both ends
     // share a block, the table nested under it, the range opens inside that
     // block and its own words sit outside any block of their own.
-    const whole = view.state.doc.slice(held.from, held.to, true);
+    const whole = columnLed(view.state.doc.slice(held.from, held.to, true));
     return { blocks: fragmentToBlocks(whole.content as never) as never[], slice };
   }
   const depth = oneCellDepth(selection);
   if (depth > 0) return inCellBlocks(view, depth);
-  if (!holdsTable(selection)) return null;
-  return { blocks: fragmentToBlocks(selection.content().content as never) as never[], slice: null };
+  const own = selection.content();
+  const led = columnLed(own);
+  if (led === own && !holdsTable(selection)) return null;
+  return { blocks: fragmentToBlocks(led.content as never) as never[], slice: led === own ? null : led };
 }
 
 /** What BlockNote's own copy says in its HTML that it is one, read where a paste finds the HTML alone. */

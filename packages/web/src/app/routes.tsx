@@ -33,6 +33,7 @@ const LoginPage = lazyRoute(routeImports.loginPage);
 const RegisterPage = lazyRoute(routeImports.registerPage);
 const RecoveryCodePage = lazyRoute(routeImports.recoveryCodePage);
 const SlugSetupPage = lazyRoute(routeImports.slugSetupPage);
+const AgentHostPage = lazyRoute(routeImports.agentHostPage);
 const DesktopSignInPage = lazyRoute(routeImports.desktopSignInPage);
 const ForgotPasswordPage = lazyRoute(routeImports.forgotPasswordPage);
 const ResetPasswordPage = lazyRoute(routeImports.resetPasswordPage);
@@ -156,6 +157,16 @@ export const baseRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute>
         <DesktopSignInPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // The page the desktop client keeps open, unseen, to run local Agents (inner#2487).
+    // A new account picks its slug in the window it sees, so this one does not wait on that.
+    path: '/desktop/agent-host',
+    element: (
+      <ProtectedRoute requirePersonalStudio={false}>
+        <AgentHostPage />
       </ProtectedRoute>
     ),
   },

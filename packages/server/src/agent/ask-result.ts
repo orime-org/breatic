@@ -15,7 +15,7 @@
  */
 import type { ModelMessage } from "ai";
 import { ASK_USER } from "@breatic/domain";
-import type { AskUserResult, SharedSpace } from "@breatic/shared";
+import { summariesOf, type AskUserResult, type SharedSpace, type SharedSpaceSummary } from "@breatic/shared";
 
 /**
  * What a Space request ends with: the Spaces as read, or a message written
@@ -25,9 +25,6 @@ export type SpaceRequestResult = { spaces: SharedSpace[] } | { repliedInChat: tr
 
 /** What any call that waits for the user ends with. */
 export type CardResult = AskUserResult | SpaceRequestResult;
-
-/** What the stored part keeps of one read Space: what names it and how its read went, no content. */
-export type SharedSpaceSummary = Pick<SharedSpace, "id" | "state"> & Partial<Pick<SharedSpace, "name" | "kind" | "part">>;
 
 /** What the card draws of a waiting call's result. */
 export type CardOutput = Exclude<CardResult, { spaces: SharedSpace[] }> | { spaces: SharedSpaceSummary[] };
@@ -81,22 +78,6 @@ export function turnedAwayForModel(calls: readonly TurnedAwayCall[]): ModelMessa
 }
 
 /**
- * The Spaces as the model reads them: a read document's blocks (inner#2258)
- * and a read canvas's node record (inner#2039) ride beside the content for a
- * proposal to be checked against, and the model, which reads the content, is
- * not sent them a second time.
- * @param spaces - The Spaces as the page read them.
- * @returns The same Spaces without their blocks or canvas record.
- */
-export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
-  return spaces.map((space) => {
-    if (space.state !== "read") return space;
-    const { blocks: _blocks, canvas: _canvas, ...read } = space;
-    return read;
-  });
-}
-
-/**
  * What the card draws of a waiting call's result, and what the browser is
  * told it ended with. A shared Space keeps only what names it and how its read
  * went: the content goes to the model alone, never back to the page or into
@@ -106,13 +87,5 @@ export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
  */
 export function cardOutputOf(result: CardResult): CardOutput {
   if (!("spaces" in result)) return result;
-  return {
-    spaces: result.spaces.map(({ id, name, kind, part, state }) => ({
-      id,
-      ...(name === undefined ? {} : { name }),
-      ...(kind === undefined ? {} : { kind }),
-      ...(part === undefined ? {} : { part }),
-      state,
-    })),
-  };
+  return { spaces: summariesOf(result.spaces) };
 }

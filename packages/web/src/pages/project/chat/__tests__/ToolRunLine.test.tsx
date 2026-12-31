@@ -99,6 +99,15 @@ describe('the line while the arguments of web_fetch are still arriving', () => {
   });
 });
 
+describe('the line of a local Agent', () => {
+  it('has a turning ring ahead of its words, where its steps have their marks', () => {
+    render(<ToolRunLine local call={{ id: 'c1', name: 'local_command', args: { detail: 'pnpm build' }, status: 'pending' }} />);
+    const line = screen.getByTestId('tool-run-line');
+    expect(line.firstElementChild).toHaveClass('animate-spin', 'shrink-0');
+    expect(line.querySelector('.chat-waiting-dot')).toBeNull();
+  });
+});
+
 describe('the line while web_search runs', () => {
   it('says what it searches for', () => {
     render(<ToolRunLine call={running('web_search', { query: 'cyberpunk city' }, 'chat.tool.searching')} />);

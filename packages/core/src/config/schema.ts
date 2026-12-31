@@ -362,6 +362,9 @@ export const coreConfigSchema = z.object({
       .refine(isDesktopAppScheme, "DESKTOP_APP_SCHEME must be a reverse domain name such as ai.breatic.desktop"),
   ),
   DESKTOP_APP_NAME: z.preprocess(blankToUndefined, z.string().trim().min(1).max(64).default("Breatic")),
+  // Where users download it (inner#2163). Blank = it cannot be downloaded yet,
+  // and a browser greys local Agents out.
+  DESKTOP_DOWNLOAD_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).nullable().default(null)),
 
   // ── Payment ──────────────────────────────────────
   // The old name of CHARGING_ENABLED, still read when CHARGING_ENABLED is unset

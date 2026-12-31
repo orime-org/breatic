@@ -9,12 +9,10 @@ import {
   CHAT_AWAITING_READ_SIGNAL,
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
-  UPLOAD_ENDED_SIGNAL,
   VIDEO_PRESENTATION_CHANGED_SIGNAL,
-  type UploadStatus,
 } from '@breatic/shared';
 
-import { settleUploadEnding } from '@web/data/upload/upload-status';
+import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { useProjectSignal } from '@web/pages/project/use-project-signal';
 import { announceAudioPeaksReady } from '@web/spaces/canvas/mini-tool/audio-peaks-ready';
 import { videoPresentationQueryKey } from '@web/spaces/canvas/video-presentation/video-presentation-query';
@@ -44,10 +42,12 @@ export function useProjectLiveUpdates(
   useProjectSignal(provider, null, NOTIFICATIONS_CHANGED_SIGNAL, readBell);
   useProjectSignal(provider, projectId, PROJECT_TRANSFER_CHANGED_SIGNAL, readTransfer);
 
+  useEffect(() => (provider ? hearUploadEndings(provider) : undefined), [provider]);
+
   useEffect(() => {
     if (!provider) return;
     /**
-     * Hand each upload's ending, each ready waveform, each presentation change and each paused read on at once, one
+     * Hand each ready waveform, each presentation change and each paused read on at once, one
      * message at a time.
      * @param data - The stateless message wrapper.
      * @param data.payload - Raw stateless string payload.
@@ -60,10 +60,8 @@ export function useProjectLiveUpdates(
         // Non-JSON stateless traffic (e.g. space RPC responses) — not ours.
         return;
       }
-      const message = (parsed ?? {}) as { t?: unknown; status?: unknown; url?: unknown; projectId?: unknown; conversationId?: unknown };
-      if (message.t === UPLOAD_ENDED_SIGNAL && typeof message.status === 'object' && message.status !== null) {
-        settleUploadEnding(message.status as UploadStatus);
-      } else if (message.t === ASSET_PEAKS_READY_SIGNAL && typeof message.url === 'string') {
+      const message = (parsed ?? {}) as { t?: unknown; url?: unknown; projectId?: unknown; conversationId?: unknown };
+      if (message.t === ASSET_PEAKS_READY_SIGNAL && typeof message.url === 'string') {
         announceAudioPeaksReady(message.url);
       } else if (message.t === VIDEO_PRESENTATION_CHANGED_SIGNAL && message.projectId === projectId && typeof message.url === 'string') {
         void queryClient.invalidateQueries({ queryKey: videoPresentationQueryKey(projectId, message.url) });

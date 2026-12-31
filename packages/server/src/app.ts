@@ -20,6 +20,7 @@ import { requestBodyLimit } from "@server/middleware/request-body-limit.js";
 import { errorHandler } from "@server/middleware/error-handler.js";
 import { authRoute } from "@server/routes/auth.js";
 import { chatRoute } from "@server/routes/chat.js";
+import { localAgentRoute } from "@server/routes/local-agent.js";
 import { canvasRoute } from "@server/routes/canvas.js";
 import { documentsRoute } from "@server/routes/documents.js";
 import { miniToolsRoute } from "@server/routes/mini-tools.js";
@@ -88,6 +89,7 @@ export function createApp(): Hono {
   // clean. See `packages/server/src/index.ts` `startHealthServer`.
   app.route("/api/v1/auth", authRoute);
   app.route("/api/v1/chat", chatRoute);
+  app.route("/api/v1/local-agent", localAgentRoute);
   app.route("/api/v1/canvas", canvasRoute);
   app.route("/api/v1/mini-tools/analyses", miniToolAnalysesRoute);
   app.route("/api/v1/documents", documentsRoute);

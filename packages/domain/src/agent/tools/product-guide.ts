@@ -19,7 +19,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, getSceneConfig } from "@breatic/core";
+import { env, getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
   AGENT_ROLE_PROMPT_MAX_CHARS,
@@ -63,6 +63,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
+      ["Local Agents", "Agents that Claude Code, Codex and other programs run on the user's own computer: making one, choosing the program, its folder and what it may touch"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
   },
@@ -473,6 +474,7 @@ export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
   const poseCap = POSE_MAX_FIGURES;
+  const sampleProgram = "Claude Code";
   // The transition type that is no transition, as its menu names it (inner#2384).
   const cut = quoted(t("canvas.miniTool.videoUI.transitionCut"));
   // The lip-sync tool's duration modes as its pill names them, in its order (inner#2384).
@@ -735,7 +737,7 @@ export function renderProductGuide(): string {
       `A small mark at the bottom ${end} of an avatar says what that Agent is doing, whether on this page or in ` +
       "another tab or on another device: a spinning green circle while it works " +
       `(${quoted(t("chat.agent.status.running"))} on hover), an orange dot while it waits for the user to ` +
-      `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
+      `answer a questionnaire, a Space request or a local Agent's question (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       `goes once the user opens that Agent. At the top of the chat, ${start} to ${end}: the Agent's small avatar; its ` +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
@@ -942,6 +944,62 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.conversation.deleteConfirm"))}; deleting the Agent on screen moves to the one below it, or ` +
       "the one above when it was the last, and deleting the only one starts a fresh Agent. More avatars load as " +
       `the column is scrolled to its end; if they cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
+    "",
+    "## Local Agents",
+    `The dialog that makes an Agent asks ${quoted(t("chat.agent.home.label"))}: ${quoted(t("chat.agent.home.online"))} ` +
+      `(${quoted(t("chat.agent.home.onlineDesc"))}) or ${quoted(t("chat.agent.home.local"))} ` +
+      `(${quoted(t("chat.agent.home.localDesc"))}). A local Agent has the same roles, chat history and ways to work in ` +
+      "the project's spaces as an online one. It is run by a program on the user's own computer, such as Claude Code or " +
+      "Codex, so it also writes code and uses files there. Its thinking runs on the user's account with that program and " +
+      "takes no credits; what it generates, and the videos and sounds it watches or listens to, take credits as usual. A " +
+      "local Agent can only be made in the desktop app" +
+      (env.DESKTOP_DOWNLOAD_URL === null
+        ? ", which cannot be downloaded yet: in a browser the choice is greyed out and says " +
+          `${quoted(t("localAgents.getClient.comingSoon"))}, and so does the button under ` +
+          `${quoted(t("localAgents.getClient.title"))} in the ${quoted(t("localAgents.heading"))} settings. `
+        : `; in a browser the choice shows ${quoted(t("localAgents.getClient.title"))} with ` +
+          `${quoted(t("localAgents.getClient.action"))}, which opens its download page. `) +
+      "In the desktop app " +
+      `${quoted(t("chat.agent.home.local"))} is already picked once a program is chosen on this computer. There the ` +
+      `dialog also names the ${quoted(t("chat.local.folder"))} on this computer, where the project's local Agents work: a ` +
+      "new folder made along with the Agent, or one of the user's own picked there with " +
+      `${quoted(t("chat.agent.home.chooseFolder"))}. Once the project has a local Agent on the computer, the dialog only ` +
+      "names the folder, since they all share it. When it was moved or deleted, it has to be picked again before an Agent " +
+      "can be made. A local Agent's avatar carries a small laptop.",
+    "One program runs every local Agent on a computer. It is chosen under " +
+      `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
+      `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
+      "Agent, beside the name of the program in use, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
+      `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.update"))} when its version is too old ` +
+      `to use, ${quoted(t("localAgents.signIn"))} when nobody is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
+      `${quoted(t("localAgents.retry"))} after a failure or once a command it shows has been run in a terminal. The one in ` +
+      `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))} ` +
+      `(${quoted(t("localAgents.untried"))}), with a search box. Changing the program keeps ` +
+      "every Agent's messages.",
+    "The line at the top of a local Agent's chat names the computer it runs on, " +
+      `${quoted(t("chat.local.thisComputer"))} when it is the one in use, and says ` +
+      `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +
+      "project's folder: click it to see where it is, and for " +
+      `${quoted(t("chat.local.openFolder"))} and ${quoted(t("chat.local.changeFolder"))}. The Agent reads and writes ` +
+      "freely inside that folder. Files outside it are out of its reach until the user gives them: the plus sign of the " +
+      "message box copies them into the folder. Some programs ask instead, for a file outside the folder or a command: a card above the message box says " +
+      `${quoted(t("chat.local.ask.heading", { name: sampleProgram }))} (or another program), with ${quoted(t("chat.local.ask.once"))}, ` +
+      `${quoted(t("chat.local.ask.always"))} where the program supports it, and ${quoted(t("chat.local.ask.deny"))}. The ` +
+      "message box shows the program's name where an online Agent has its model picker, on the Agent's own computer; click " +
+      `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,
+    "While it works, its reply lists each step it takes, such as a command it ran, a file it wrote or nodes it placed; a " +
+      `step that changed a space has ${quoted(t("chat.local.show"))}, which goes to it. What it places and edits appears ` +
+      "in the space at once, without a card to accept. Undo in the user's own page does not take it back: ask the Agent to " +
+      "undo its last step. A message sent while its computer is away waits there, can be taken back, and starts by itself " +
+      "when the desktop app comes online. When it stops on its own, a card says why, such as nobody being signed in to the program, its " +
+      "allowance being used up, the folder missing or no program being chosen, and, where one press mends it, the button for it: " +
+      `${quoted(t("chat.local.remedy.local_signed_out"))}, ${quoted(t("chat.local.remedy.local_quota"))} or ` +
+      `${quoted(t("chat.local.remedy.local_folder_missing"))}. After such a stop nothing starts by itself: the Agent goes on, with ` +
+      "the messages that wait, once the user sends it another message. When it stopped because the desktop app quit or lost its " +
+      "network, the messages that wait start by themselves once the app is back; what it was doing is not taken up again until the user asks.",
+    "A local Agent stays with the computer it was made on. Its messages can be read anywhere, and in the desktop app on " +
+      `another computer ${quoted(t("chat.local.moveHere"))} above the message box moves it there with all of its messages; ` +
+      "the files in the old computer's folder stay where they are.",
     "",
     "## Making nodes",
     "- Right-click an empty spot on the canvas (inside a group's box you get the group's menu instead) and pick " +
