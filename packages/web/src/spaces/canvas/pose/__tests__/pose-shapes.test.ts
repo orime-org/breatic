@@ -30,6 +30,25 @@ describe('figureShapes', () => {
     expect(PART_COLORS).toMatchObject({ torso: '#8d99ae', rUA: '#1d6fd1', lUA: '#d1341d', rT: '#157a4a', lT: '#7b2cbf' });
   });
 
+  it('shows the end of a sitting or lying animal\'s tail beside what is drawn over it', () => {
+    for (const kind of ['dog', 'cat', 'horse'] as const) {
+      for (const pose of posesOf(kind).filter((name) => name === 'sit' || name === 'lie')) {
+        for (const facing of ['front', 'back'] as const) {
+          const f = withPreset(turnFigure(newFigure(kind, 0.5, FRAME, []), facing, FRAME), pose, FRAME);
+          const { tail } = jointsOf(f, FRAME);
+          const shapes = figureShapes(f, FRAME);
+          const over = shapes.slice(shapes.findIndex((shape) => shape.stroke === PART_COLORS.tail) + 1);
+          for (const { d, width = 0 } of over) {
+            const n = d.match(/-?[\d.]+/g)!.map(Number);
+            // Along the line between the shape's first two places, which is all of a limb.
+            const gaps = Array.from({ length: 21 }, (_, i) => Math.hypot(n[0]! + ((n[2]! - n[0]!) * i) / 20 - tail![0], n[1]! + ((n[3]! - n[1]!) * i) / 20 - tail![1]));
+            expect(Math.min(...gaps)).toBeGreaterThan(width / 2);
+          }
+        }
+      }
+    }
+  });
+
   it('draws gender, age and build, and every pose of every kind, each its own way', () => {
     const base = person as PersonFigure;
     const looks = [base, { ...base, gender: 'male' as const }, { ...base, build: 1.7 }, ...(['child', 'teen', 'elder'] as const).map((age) => ({ ...base, age }))];

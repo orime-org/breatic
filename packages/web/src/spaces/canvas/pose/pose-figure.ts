@@ -65,12 +65,12 @@ const PERSON_POSES: Record<PersonFigure['preset'], [front: Drawn, side: Drawn]> 
   lie: [{ torso: -90, head: -90, rUA: 82, rFA: 88, lUA: 98, lFA: 92, rT: 92, rS: 90, lT: 88, lS: 90 }, { torso: -90, head: -90, rUA: 84, rFA: 90, lUA: 84, lFA: 90, rT: 90, rS: 90, lT: 96, lS: 86 }],
   wave: [{ ...STAND_FRONT, rUA: -112, rFA: -172 }, { ...STAND_SIDE, rUA: 128, rFA: 168 }],
 };
-const ANIMAL_FRONT: Drawn = { body: [0, 0.1], neck: 180, head: 0, tail: [178, 0.8], rF1: 0, rF2: 0, lF1: 0, lF2: 0, rH1: -4, rH2: 2, lH1: 4, lH2: -2 };
+const ANIMAL_FRONT: Drawn = { body: [0, 0.1], neck: 180, head: 0, tail: [180, 0.8], rF1: 0, rF2: 0, lF1: 0, lF2: 0, rH1: -4, rH2: 2, lH1: 4, lH2: -2 };
 const ANIMAL_SIDE: Drawn = { body: 90, neck: 140, head: 86, tail: -122, rF1: 3, rF2: -3, lF1: 12, lF2: 4, rH1: 14, rH2: -14, lH1: 2, lH2: -22 };
 const ANIMAL_POSES: Record<Exclude<PoseFigure, PersonFigure>['preset'], [front: Drawn, side: Drawn]> = {
   stand: [ANIMAL_FRONT, ANIMAL_SIDE],
   sit: [
-    { ...ANIMAL_FRONT, body: [180, 0.62], rH1: [-68, 0.75], rH2: [16, 0.45], lH1: [68, 0.75], lH2: [-16, 0.45], tail: [70, 0.5] },
+    { ...ANIMAL_FRONT, body: [180, 0.62], rH1: [-68, 0.75], rH2: [16, 0.45], lH1: [68, 0.75], lH2: [-16, 0.45], tail: [110, 0.75] },
     { ...ANIMAL_SIDE, body: 142, neck: 152, head: 88, tail: -84, rF1: 4, rF2: 0, lF1: 12, lF2: 6, rH1: 80, rH2: -74, lH1: 72, lH2: -66 },
   ],
   walk: [
@@ -86,7 +86,7 @@ const ANIMAL_POSES: Record<Exclude<PoseFigure, PersonFigure>['preset'], [front: 
     { ...ANIMAL_SIDE, body: 146, neck: 150, head: 82, tail: -36, rF1: 84, rF2: 14, lF1: 100, lF2: 34, rH1: 14, rH2: -16, lH1: 0, lH2: -24 },
   ],
   lie: [
-    { ...ANIMAL_FRONT, body: [180, 0.08], rF1: [-20, 0.35], rF2: [0, 0.4], lF1: [20, 0.35], lF2: [0, 0.4], rH1: [-74, 0.6], rH2: [0, 0.3], lH1: [74, 0.6], lH2: [0, 0.3], tail: [80, 0.5] },
+    { ...ANIMAL_FRONT, body: [180, 0.08], rF1: [-20, 0.35], rF2: [0, 0.4], lF1: [20, 0.35], lF2: [0, 0.4], rH1: [-74, 0.6], rH2: [0, 0.3], lH1: [74, 0.6], lH2: [0, 0.3], tail: [110, 0.75] },
     { ...ANIMAL_SIDE, body: 100, neck: 150, head: 88, tail: -78, rF1: -38, rF2: 90, lF1: -30, lF2: 90, rH1: 76, rH2: -80, lH1: 70, lH2: -74 },
   ],
 };
