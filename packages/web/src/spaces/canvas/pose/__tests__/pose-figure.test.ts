@@ -462,6 +462,16 @@ describe('where a figure stands', () => {
     expect(stretchFigure(flat, -10 * px, px, SQUARE).size).toBeCloseTo(1.5, 6);
   });
 
+  it('is sized by its own corner while that shows in the empty band above a wide picture', () => {
+    const WIDE: Frame = { w: 1024, h: 576 };
+    const px = 1024 / 504;
+    const large = scaleFigure(newFigure('person', 0.5, WIDE, []), 1.3, WIDE);
+    const { y } = boxOf(large, WIDE);
+    expect(y).toBeLessThan(-20);
+    expect(boxOf(stretchFigure(large, 15, px, WIDE, -224), WIDE).y).toBeCloseTo(y + 15, 6);
+    expect(boxOf(stretchFigure(large, 15, px, WIDE), WIDE).y).not.toBeCloseTo(y + 15, 0);
+  });
+
   it('stays on its ground and in its place in a picture of another shape, and comes back as it was', () => {
     const TALL: Frame = { w: 576, h: 1024 };
     for (const other of [SQUARE, { w: 1024, h: 576 }]) {

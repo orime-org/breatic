@@ -27,6 +27,17 @@ export const PART_COLORS = {
   rT: '#157a4a', rS: '#6fd6a3', lT: '#7b2cbf', lS: '#c79bee', // design-value: allow
   tail: '#e07a1f', ear: '#b98520', // design-value: allow
 } as const;
+/** The part each joint of a limb moves, by the joint's name without its side. */
+const LIMB: Record<string, string> = { El: 'FA', Ha: 'FA', FK: 'FA', FP: 'FA', Kn: 'S', Fo: 'S', HK: 'S', HP: 'S' };
+
+/**
+ * The colour of the limb a joint moves.
+ * @param joint - The joint's name.
+ * @returns Its lower part's colour, or undefined for a joint of the head or the trunk.
+ */
+export function limbColor(joint: string): string | undefined {
+  return (PART_COLORS as Record<string, string>)[joint[0] + LIMB[joint.slice(1)]!];
+}
 const INK = '#222222'; // design-value: allow
 const MUZZLE = '#ffdf94'; // design-value: allow
 const HAIR = { young: '#5b4636', youngParting: '#3f3026', elder: '#b4b8c0', elderParting: '#8f949e' } as const; // design-value: allow

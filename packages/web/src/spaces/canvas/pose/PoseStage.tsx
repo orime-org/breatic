@@ -8,9 +8,10 @@ import { DirectionRegion } from '@web/components/DirectionRegion';
 import { clamp } from '@web/lib/crop-math';
 import { boxOf, handlesOf, jointsOf, moveFigure, pullHandle, stretchFigure, type Frame, type Point } from '@web/spaces/canvas/pose/pose-figure';
 import { FigureArt } from '@web/spaces/canvas/pose/figure-art';
+import { limbColor } from '@web/spaces/canvas/pose/pose-shapes';
 
-/** The side of the square the picture is fitted in, in pixels. */
-const STAGE = 440;
+/** The side of the square the picture is fitted in, in pixels: as tall, with the size under it, as a person's settings. */
+const STAGE = 504;
 
 /** What a drag makes of the figure pressed, for where the pointer is and where it was pressed. */
 type Change = (to: Point, from: Point, frame: Frame) => PoseFigure;
@@ -45,9 +46,12 @@ interface PoseStageProps {
 export const PoseStage = React.memo(function PoseStage({ scene, selected, onSelect, onPreview, onCommit }: PoseStageProps): React.JSX.Element {
   const svg = React.useRef<SVGSVGElement>(null);
   const drag = React.useRef<{ f: PoseFigure; change: Change; pressed: Pointer; last: PoseFigure | null } | null>(null);
-  const shown = Math.min(STAGE / scene.w, STAGE / scene.h);
+  /** The square, in picture pixels, and how much of it is empty to the left of the picture and above it. */
+  const side = Math.max(scene.w, scene.h);
+  const left = (side - scene.w) / 2;
+  const top = (side - scene.h) / 2;
   /** One screen pixel, in picture pixels. */
-  const px = 1 / shown;
+  const px = side / STAGE;
 
   /**
    * Where the pointer is in the picture.
@@ -56,7 +60,7 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
    */
   const at = (e: Pointer): Point => {
     const r = svg.current!.getBoundingClientRect();
-    return [((e.clientX - r.left) / r.width) * scene.w, ((e.clientY - r.top) / r.height) * scene.h];
+    return [((e.clientX - r.left) / r.width) * side - left, ((e.clientY - r.top) / r.height) * side - top];
   };
 
   /**
@@ -75,24 +79,51 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
   };
 
   const box = selected && boxOf(selected, scene);
+  /** The middle of the size square: the box's corner, held in view however large the figure. */
+  const corner: Point | null = box && [clamp(box.x + box.w, 5 * px - left, side - left - 5 * px), clamp(box.y, 5 * px - top, side - top - 5 * px)];
   const joints = selected && jointsOf(selected, scene);
-  /** The middle of the size square: the box's corner, held inside the picture however large the figure. */
-  const corner: Point | null = box && [clamp(box.x + box.w, 5 * px, scene.w - 5 * px), clamp(box.y, 5 * px, scene.h - 5 * px)];
+  const dots = selected && joints ? handlesOf(selected).map((name) => ({ name, joint: name === 'head' ? 'crown' : name, color: limbColor(name) })) : [];
+  /** How large the dots are: they shrink with a figure under 120 screen pixels, which they would hide. */
+  const near = box ? clamp(Math.max(box.w, box.h) / px / 120, 0.45, 1) : 1;
+
+  /**
+   * Take hold of the dot or the corner square nearest to the pointer; what can be pressed is larger than what shows,
+   * and overlaps where two are close.
+   * @param e - The press.
+   * @param f - The chosen figure.
+   */
+  const grab = (e: React.PointerEvent, f: PoseFigure): void => {
+    const [x, y] = at(e);
+    /**
+     * How far a place is from the pointer.
+     * @param place - The place.
+     * @returns Pixels of the picture.
+     */
+    const away = (place: Point): number => Math.hypot(place[0] - x, place[1] - y);
+    const { name, joint } = dots.reduce((a, b) => (away(joints![b.joint]) < away(joints![a.joint]) ? b : a));
+    if (away(corner!) < away(joints![joint])) start(e, f, (to, from, frame) => stretchFigure(f, to[1] - from[1], px, frame, -top));
+    else {
+      start(e, f, (to, from, frame) => {
+        // The joint goes as far as the pointer, wherever beside it the press was.
+        const [jx, jy] = jointsOf(f, frame)[joint];
+        return pullHandle(f, name, [jx + to[0] - from[0], jy + to[1] - from[1]], frame);
+      });
+    }
+  };
 
   return (
     // The picture has a left and a right whatever the language.
-    <DirectionRegion dir='ltr' className='flex items-center justify-center overflow-hidden rounded-content-sm bg-canvas' style={{ width: STAGE, height: STAGE }}
+    <DirectionRegion dir='ltr' className='overflow-hidden rounded-content-sm bg-canvas' style={{ width: STAGE, height: STAGE }}
       // A slider's key still held is let go first, while the figure it moves is the chosen one.
       onPointerDownCapture={() => (document.activeElement as HTMLElement | null)?.blur()}
       onPointerDown={() => onSelect(null)}>
       <svg
         ref={svg}
         data-testid='pose-stage'
-        width={scene.w * shown}
-        height={scene.h * shown}
-        viewBox={`0 0 ${scene.w} ${scene.h}`}
-        className='touch-none'
-        style={{ backgroundColor: 'white' }}
+        width={STAGE}
+        height={STAGE}
+        viewBox={`${-left} ${-top} ${side} ${side}`}
+        className='block touch-none'
         onPointerMove={(e) => {
           if (drag.current === null) return;
           const { f, change, pressed } = drag.current;
@@ -111,31 +142,38 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
           onPreview(null);
         }}
       >
-        {scene.figures.map((f) => (
-          <g key={f.id} data-testid={`pose-figure-${f.id}`} className='cursor-move'
-            onPointerDown={(e) => start(e, f, (to, from, frame) => moveFigure(f, to[0] - from[0], to[1] - from[1], frame))}>
-            <FigureArt f={f} frame={scene} />
-          </g>
-        ))}
+        {/* The picture cuts its figures off at its edges, as the stored one will. */}
+        <svg width={scene.w} height={scene.h}>
+          <rect width={scene.w} height={scene.h} fill='white' />
+          {scene.figures.map((f) => (
+            <g key={f.id} data-testid={`pose-figure-${f.id}`} className='cursor-move'
+              onPointerDown={(e) => start(e, f, (to, from, frame) => moveFigure(f, to[0] - from[0], to[1] - from[1], frame))}>
+              <FigureArt f={f} frame={scene} />
+            </g>
+          ))}
+        </svg>
         {selected && box && joints && corner ? (
-          <g className='stroke-status-selected' strokeWidth={px}>
-            <rect x={box.x} y={box.y} width={box.w} height={box.h} fill='none' pointerEvents='none' />
-            {handlesOf(selected).map((name) => {
-              const joint = name === 'head' ? 'crown' : name;
-              const [x, y] = joints[joint];
-              return (
-                <circle key={name} data-testid={`pose-handle-${name}`} cx={x} cy={y} r={5.5 * px} fill='white' strokeWidth={1.5 * px} className='cursor-grab'
-                  onPointerDown={(e) => start(e, selected, (to, from, frame) => {
-                    // The joint goes as far as the pointer, wherever on the handle it was pressed.
-                    const [jx, jy] = jointsOf(selected, frame)[joint];
-                    return pullHandle(selected, name, [jx + to[0] - from[0], jy + to[1] - from[1]], frame);
-                  })} />
-              );
-            })}
-            <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}
-              className='cursor-nesw-resize fill-status-selected' stroke='white'
-              onPointerDown={(e) => start(e, selected, (to, from, frame) => stretchFigure(selected, to[1] - from[1], px, frame))} />
-          </g>
+          <>
+            <rect x={box.x} y={box.y} width={box.w} height={box.h} fill='none' pointerEvents='none' className='stroke-status-selected' strokeWidth={px} />
+            <g className='cursor-grab' onPointerDown={(e) => grab(e, selected)}>
+              <rect data-testid='pose-grab-size' x={corner[0] - 12 * near * px} y={corner[1] - 12 * near * px} width={24 * near * px} height={24 * near * px}
+                fill='transparent' className='cursor-nesw-resize' />
+              {dots.map(({ name, joint }) => (
+                <circle key={name} data-testid={`pose-grab-${name}`} cx={joints[joint][0]} cy={joints[joint][1]} r={12 * near * px} fill='transparent' />
+              ))}
+              {dots.map(({ name, joint, color }) => {
+                const [x, y] = joints[joint];
+                return (
+                  <g key={name}>
+                    <circle data-testid={`pose-handle-${name}`} cx={x} cy={y} r={5.5 * near * px} fill='white' className='stroke-status-selected' strokeWidth={1.5 * px} />
+                    {color === undefined ? null : <circle cx={x} cy={y} r={3.6 * near * px} fill={color} />}
+                  </g>
+                );
+              })}
+              <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}
+                className='cursor-nesw-resize fill-status-selected' stroke='white' strokeWidth={px} />
+            </g>
+          </>
         ) : null}
       </svg>
     </DirectionRegion>

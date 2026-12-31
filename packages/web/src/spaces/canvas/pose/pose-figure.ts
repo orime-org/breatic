@@ -508,18 +508,19 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure sized by its corner square, which keeps its top under the pointer. The square of one whose top is above the
- * picture waits just inside; the figure is then sized in proportion to the height under the square, so it starts
- * without a jump and its top catches up.
+ * A figure sized by its corner square, which keeps its top under the pointer. The square of one whose top is out of
+ * view waits just inside; the figure is then sized in proportion to the height under the square, so it starts without a
+ * jump and its top catches up.
  * @param f - The figure.
  * @param dy - How far the square was dragged down, in pixels of the picture.
  * @param px - One screen pixel, in pixels of the picture.
  * @param frame - The picture's size.
+ * @param top - The upper edge of what is in view: the picture's own, or above it where a wide one leaves a band.
  * @returns The figure, on the same ground.
  */
-export function stretchFigure(f: PoseFigure, dy: number, px: number, frame: Frame): PoseFigure {
+export function stretchFigure(f: PoseFigure, dy: number, px: number, frame: Frame, top = 0): PoseFigure {
   const { y } = boxOf(f, frame);
-  const from = y < 0 ? 5 * px : y;
+  const from = y < top ? top + 5 * px : y;
   const ground = groundOf(f, frame);
   const anchor = anchorOf(held(f, frame), frame)[1] * frame.h;
   /**
