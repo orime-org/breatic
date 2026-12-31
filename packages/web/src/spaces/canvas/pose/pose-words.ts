@@ -9,7 +9,7 @@
 
 import { getLocale, t, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { middleOf, movedBones } from '@web/spaces/canvas/pose/pose-figure';
+import { isSide, middleOf, movedBones, raisedBy } from '@web/spaces/canvas/pose/pose-figure';
 
 /** How heavy a figure looks. */
 export type BuildName = 'slim' | 'ordinary' | 'sturdy' | 'heavy';
@@ -34,7 +34,7 @@ export function heightText(height: number): string {
   return new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'centimeter' }).format(height);
 }
 
-/** Low poses look like a short standing figure from the front, so they keep their name whatever was moved. */
+/** Low poses look like a short standing figure from the front, so they keep their name whichever limb was moved. */
 const LOW: ReadonlySet<string> = new Set(['sit', 'squat', 'kneel', 'lie']);
 const LEG = { person: /^[rl][TS]$/, animal: /^[rl][FH][12]$/ };
 
@@ -67,9 +67,8 @@ function poseText(f: PoseFigure): string {
  * @returns The words.
  */
 function figureText(f: PoseFigure): string {
-  // Someone lying on their back and seen from the side looks up, whichever way the side view faces.
-  const lying = f.kind === 'person' && f.preset === 'lie' && (f.facing === 'left' || f.facing === 'right')
-    && !movedBones(f).some((bone) => bone === 'torso' || bone === 'head');
+  // Someone lying on their back and seen from the side looks up, whichever way the side view faces, until they sit up.
+  const lying = f.kind === 'person' && f.preset === 'lie' && isSide(f.facing) && raisedBy(f, 'torso') <= 45 && raisedBy(f, 'head') <= 45;
   const facing = lying ? (f.facing === 'left' ? 'lieLeft' : 'lieRight') : f.facing;
   const common = { build: buildName(f.build), pose: poseText(f), facing: t(`canvas.pose.words.facing.${facing}`) };
   if (f.kind !== 'person') return t('canvas.pose.words.animal', { who: t(`canvas.pose.words.who.${f.kind}`), ...common });

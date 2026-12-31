@@ -66,6 +66,21 @@ describe('poseWords', () => {
     expect(poseWords(scene(pullHandle(f, 'head', [head[0], head[1] - 300], FRAME)), 'P')).toContain('lying down, with the hands and feet exactly where the picture puts them, side view, facing right');
   });
 
+  it.each(['left', 'right'] as const)('still says face up of someone lying, facing %s, whose head or trunk was only nudged', (facing) => {
+    const f = turnFigure(posed('person', 'lie'), facing, FRAME);
+    const head = facing === 'right' ? 'left' : 'right';
+    for (const [handle, joint] of [['head', 'crown'], ['neck', 'neck']] as const) {
+      for (const by of [-12, 12, -40]) {
+        const [x, y] = jointsOf(f, FRAME)[joint];
+        expect(poseWords(scene(pullHandle(f, handle, [x, y + by], FRAME)), 'P')).toContain(`seen from the side, face up, head on the ${head} of the picture`);
+      }
+    }
+    // Bent so far forward that the trunk lies along the legs.
+    const { hip } = jointsOf(f, FRAME);
+    const folded = pullHandle(f, 'neck', [hip[0] + (facing === 'right' ? 300 : -300), hip[1] - 60], FRAME);
+    expect(poseWords(scene(folded), 'P')).toContain(`side view, facing ${facing}`);
+  });
+
   it('describes someone lying without agreeing with a gender', () => {
     for (const [locale, words] of [['es', 'en vista lateral'], ['pt-BR', 'em vista lateral']] as const) {
       setLocale(locale);
