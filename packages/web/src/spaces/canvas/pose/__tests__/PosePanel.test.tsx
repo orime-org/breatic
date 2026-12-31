@@ -65,6 +65,15 @@ function drag(target: HTMLElement, from: readonly [number, number], to: readonly
   fireEvent.pointerUp(el('pose-stage'), at(to));
 }
 
+/** Drag what is pressed away and back to the very place it was pressed. */
+function awayAndBack(target: HTMLElement, from: readonly [number, number]): void {
+  const at = (x: number): object => ({ clientX: x, clientY: from[1], button: 0, pointerId: 1 });
+  fireEvent.pointerDown(target, at(from[0]));
+  fireEvent.pointerMove(el('pose-stage'), at(from[0] + 40));
+  fireEvent.pointerMove(el('pose-stage'), at(from[0]));
+  fireEvent.pointerUp(el('pose-stage'), at(from[0]));
+}
+
 /** The distance between two joints, in picture pixels. */
 function length(f: PoseFigure, a: string, b: string): number {
   const j = jointsOf(f, scene());
@@ -154,12 +163,11 @@ describe('the figures on the picture', () => {
   it('keeps a size typed just before a figure is dragged, and what a key does during the drag', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     open(pair());
-    fireEvent.focus(el('pose-width'));
+    act(() => el('pose-width').focus());
     fireEvent.change(el('pose-width'), { target: { value: '800' } });
     const was = figure();
-    // The browser presses first and takes the focus from the box after.
-    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
-    await act(async () => { fireEvent.blur(el('pose-width')); });
+    await act(async () => { fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 }); });
+    expect(el('pose-width')).not.toHaveFocus();
     fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 602.4, clientY: 500 });
     fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
     expect(scene().w).toBe(800);
@@ -225,11 +233,27 @@ describe('the figures on the picture', () => {
     drag(el('pose-figure-1'), [500, 500], [500, 500]);
     // Pressed a little beside the middle of the handle, as a hand does.
     drag(el('pose-handle-rHa'), [x + 3, y - 2], [x + 3, y - 2]);
+    for (const [handle, joint] of [['head', 'crown'], ['neck', 'neck']] as const) {
+      const [jx, jy] = jointsOf(figure(), scene())[joint]!;
+      awayAndBack(el(`pose-handle-${handle}`), [jx, jy]);
+      // Pulled straight up, it cannot go anywhere.
+      drag(el(`pose-handle-${handle}`), [jx, jy], [jx, jy - 40]);
+    }
     expect(steps()).toBe(0);
     expect(el('pose-redo')).toBeEnabled();
     drag(el('pose-figure-1'), [500, 500], [9000, 500]);
     drag(el('pose-figure-1'), [500, 500], [9000, 500]);
     expect(steps()).toBe(1);
+  });
+
+  it.each([['lie', 'rFo'], ['lie', 'lFo'], ['run', 'lFo']])('leaves someone in the pose %s when a foot, %s, is pulled away and put back', (pose, foot) => {
+    open();
+    press(`pose-preset-${pose}`);
+    const was = figure();
+    awayAndBack(el(`pose-handle-${foot}`), jointsOf(was, scene())[foot]!);
+    expect(steps()).toBe(1);
+    expect(figure()).toEqual(was);
+    expect(el(`pose-preset-${pose}`)).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -412,8 +436,13 @@ it('mirrors the undo and redo arrows in a right-to-left language', () => {
 describe('the size of the picture', () => {
   it('takes a ratio or a typed size, which reads as a ratio when it is one', async () => {
     open();
+    const feet = (): number => groundOf(figure(), scene()) / scene().h;
+    const ground = feet();
+    press('pose-ratio-9:16');
+    expect(feet()).toBeCloseTo(ground, 6);
     press('pose-ratio-16:9');
     expect(scene()).toMatchObject({ w: 1024, h: 576 });
+    expect(feet()).toBeCloseTo(ground, 6);
     expect(el('pose-ratio-16:9')).toHaveAttribute('aria-pressed', 'true');
     expect(el('pose-width')).toHaveValue('1024');
     fireEvent.focus(el('pose-width'));
@@ -422,9 +451,18 @@ describe('the size of the picture', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     await act(async () => { fireEvent.blur(el('pose-width')); });
     expect(scene()).toMatchObject({ w: 4096, h: 576 });
+    expect(feet()).toBeCloseTo(ground, 6);
     expect(el('pose-width')).toHaveValue('4096');
     press('pose-undo');
     expect(el('pose-width')).toHaveValue('1024');
+    // A side that becomes the shorter one also changes how large the figures are.
+    for (const [box, side] of [['pose-width', '300'], ['pose-height-side', '200']] as const) {
+      fireEvent.focus(el(box));
+      fireEvent.change(el(box), { target: { value: side } });
+      await act(async () => { fireEvent.blur(el(box)); });
+      expect(feet()).toBeCloseTo(ground, 6);
+    }
+    expect(scene()).toMatchObject({ w: 300, h: 200 });
   });
 });
 

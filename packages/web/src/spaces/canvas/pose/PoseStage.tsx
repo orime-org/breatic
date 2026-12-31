@@ -44,7 +44,7 @@ interface PoseStageProps {
  */
 export const PoseStage = React.memo(function PoseStage({ scene, selected, onSelect, onPreview, onCommit }: PoseStageProps): React.JSX.Element {
   const svg = React.useRef<SVGSVGElement>(null);
-  const drag = React.useRef<{ change: Change; pressed: Pointer; last: PoseFigure | null } | null>(null);
+  const drag = React.useRef<{ f: PoseFigure; change: Change; pressed: Pointer; last: PoseFigure | null } | null>(null);
   const shown = Math.min(STAGE / scene.w, STAGE / scene.h);
   /** One screen pixel, in picture pixels. */
   const px = 1 / shown;
@@ -70,7 +70,7 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
     // On a Mac, Control and a click opens the browser's menu, and the release never comes.
     if (e.button !== 0 || e.ctrlKey) return;
     onSelect(f.id);
-    drag.current = { change, pressed: { clientX: e.clientX, clientY: e.clientY }, last: null };
+    drag.current = { f, change, pressed: { clientX: e.clientX, clientY: e.clientY }, last: null };
     svg.current!.setPointerCapture(e.pointerId);
   };
 
@@ -95,8 +95,9 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
         style={{ backgroundColor: 'white' }}
         onPointerMove={(e) => {
           if (drag.current === null) return;
-          // A size typed just before the press is taken only after it, so the place pressed is read in today's picture.
-          drag.current.last = drag.current.change(at(e), at(drag.current.pressed), scene);
+          const { f, change, pressed } = drag.current;
+          // Back where it was pressed is the figure as it was: a nearly straight limb would bend its natural way.
+          drag.current.last = e.clientX === pressed.clientX && e.clientY === pressed.clientY ? f : change(at(e), at(pressed), scene);
           onPreview(drag.current.last);
         }}
         onPointerUp={() => {
