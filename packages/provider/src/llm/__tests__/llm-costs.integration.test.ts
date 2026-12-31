@@ -438,7 +438,6 @@ describe("a direct price that changes on a stated date (critical path)", () => {
 });
 
 describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00-10:00 UTC on weekdays (critical path)", () => {
-  /** The direct and OpenRouter prices llm.yaml ships. */
   /** Each model's peak price per million tokens: cache miss and output, as DeepSeek's pricing page states them. */
   const PEAK: Readonly<Record<string, readonly [number, number]>> = { "deepseek/deepseek-v4-pro": [1.32, 3.96], "deepseek/deepseek-v4.1-flash-1214": [0.3, 1.2] };
   /** Monday 2026-11-09, 00:00 UTC. */

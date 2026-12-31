@@ -7,8 +7,9 @@
  * request body is the only way to tell "asked for" from "meant to ask for".
  */
 
-import { generateText } from "ai";
+import { generateText, tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { NoUpstreamAvailable } from "../../errors.js";
 import type { CallWants, SystemParts } from "../api.js";
 import { llmProvider, posted, startFakes, stopFakes, type LlmFakes } from "./llm-harness.js";
@@ -210,6 +211,33 @@ describe("what each route sends for thinking", () => {
     await stopFakes(fakes);
     fakes = await startFakes();
     expect((await call({ OPENROUTER_API_KEY: "or" }, "anthropic/claude-opus-5.6", OFF)).body.reasoning).toBeUndefined();
+  });
+});
+
+describe("a conversation straight to OpenAI (inner#2525)", () => {
+  // OpenAI keeps a response 30 days, and none for an organization with Zero Data Retention, so a turn that named
+  // earlier items by id would be refused once they are gone.
+  it.each([true, false])("sends every earlier reasoning, tool call and reply whole and stores nothing, thinking %s", async (thinking) => {
+    const output = [
+      { type: "reasoning", id: "rs_1", summary: [], encrypted_content: "SEALED" },
+      { type: "message", id: "msg_1", role: "assistant", status: "completed", content: [{ type: "output_text", text: "looking", annotations: [] }] },
+      { type: "function_call", id: "fc_1", call_id: "call_1", name: "look", arguments: "{}", status: "completed" },
+    ];
+    fakes.openai.answer(() => ({
+      status: 200,
+      body: { id: "resp_1", object: "response", created_at: 1, model: "gpt-6.3-astra", status: "completed", output, usage: { input_tokens: 5, output_tokens: 5 } },
+    }));
+    const prepared = llmProvider(fakes, { OPENAI_API_KEY: "k" }).llm.prepare("openai/gpt-6.3-astra", { thinking, cache: "1h" });
+    const tools = { look: tool({ inputSchema: z.object({}), execute: () => "a cat" }) };
+    const asked = { role: "user" as const, content: "what is it?" };
+    const first = await generateText({ model: prepared.model, tools, messages: [asked], ...prepared.options });
+    await generateText({ model: prepared.model, tools, messages: [asked, ...first.response.messages, { role: "user", content: "sure?" }], ...prepared.options });
+
+    const [one, two] = fakes.openai.seen.map((s) => s.body as { store?: unknown; input: Record<string, unknown>[] });
+    expect([one!.store, two!.store]).toEqual([false, false]);
+    expect(two!.input.map((item) => item["type"] ?? item["role"])).toEqual(["user", "reasoning", "assistant", "function_call", "function_call_output", "user"]);
+    expect(two!.input[1]).toMatchObject({ encrypted_content: "SEALED" });
+    expect(two!.input[2]).toMatchObject({ content: [{ type: "output_text", text: "looking" }] });
   });
 });
 
