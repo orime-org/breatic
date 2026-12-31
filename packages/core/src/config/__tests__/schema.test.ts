@@ -605,6 +605,21 @@ describe("parseConfig — desktop sign-in return", () => {
   });
 });
 
+describe("parseConfig — desktop app download", () => {
+  it("is not offered while the address is unset or blank", () => {
+    expect(parseConfig(baseEnv()).DESKTOP_DOWNLOAD_URL).toBeNull();
+    expect(parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: "  " })).DESKTOP_DOWNLOAD_URL).toBeNull();
+  });
+
+  it("is offered at the address the deployment gives", () => {
+    expect(parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: " https://example.com/download/ " })).DESKTOP_DOWNLOAD_URL).toBe("https://example.com/download/");
+  });
+
+  it.each(["example.com/download", "javascript:alert(1)", "ftp://example.com/app"])("refuses to start with what a page cannot link to: %s", (value) => {
+    expect(() => parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: value }))).toThrow(/DESKTOP_DOWNLOAD_URL/);
+  });
+});
+
 describe("parseConfig — charging and selling switches", () => {
   const SELLING = {
     CHARGING_ENABLED: "true",

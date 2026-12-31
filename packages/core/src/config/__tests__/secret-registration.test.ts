@@ -101,6 +101,7 @@ const NOT_SECRET: Record<string, string> = {
   DEBUG: "a switch",
   DESKTOP_APP_NAME: "a name",
   DESKTOP_APP_SCHEME: "a URL scheme",
+  DESKTOP_DOWNLOAD_URL: "an address",
   EMAIL_BACKEND: "a backend name",
   ENV: "the deployment name",
   GOOGLE_ADS_CONVERSION_ACTIONS: "conversion action ids",

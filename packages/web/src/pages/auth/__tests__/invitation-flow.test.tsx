@@ -30,7 +30,7 @@ vi.mock('@web/data/api/auth', async (importOriginal) => {
     authApi: {
       ...actual.authApi,
       invitation: preview,
-      options: vi.fn(async () => ({ emailVerification: true, referralEnabled: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' })),
+      options: vi.fn(async () => ({ emailVerification: true, referralEnabled: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null })),
       register: vi.fn(),
       verifySignupCode: vi.fn(),
       resendSignupCode: vi.fn(),

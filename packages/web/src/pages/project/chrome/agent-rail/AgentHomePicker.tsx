@@ -9,9 +9,8 @@ import { Button } from '@web/components/ui/button';
 import { Label } from '@web/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@web/components/ui/radio-group';
 import { GetClientCard } from '@web/features/local-agents/GetClientCard';
-import { getLocalAgents, useChosenProgram, useProjectFolder, useThisComputer } from '@web/features/local-agents/local-agents-query';
+import { getLocalAgents, useChosenProgram, useDesktopDownloadUrl, useProjectFolder, useThisComputer } from '@web/features/local-agents/local-agents-query';
 import { useTranslation } from '@web/i18n/use-translation';
-import { DOWNLOAD_URL } from '@web/lib/official-home';
 import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { chooseProjectFolder } from '@web/pages/project/chat/choose-project-folder';
@@ -34,8 +33,8 @@ interface AgentHomePickerProps {
 /**
  * Where a new Agent runs (inner#2487, design 5): online, or on this computer.
  * Under a local one stand the program that will run it and the folder it works
- * in, or, in a browser, the way to the client; while the client cannot be
- * downloaded yet, a browser greys the local one out.
+ * in, or, in a browser, the way to the client; while the deployment has no
+ * client to download, a browser greys the local one out.
  * @param root0 - The component props.
  * @param root0.local - Whether it runs on this computer.
  * @param root0.project - The Project, whose folder on this computer it works in.
@@ -46,12 +45,13 @@ interface AgentHomePickerProps {
 export function AgentHomePicker({ local, project, onChange, onSettings }: AgentHomePickerProps): React.JSX.Element {
   const t = useTranslation();
   const program = useChosenProgram().data;
+  const downloadUrl = useDesktopDownloadUrl();
   return (
     <div className='flex flex-col gap-2'>
       <Label>{t('chat.agent.home.label')}</Label>
       <RadioGroup value={local ? 'local' : 'online'} onValueChange={(next) => onChange(next === 'local')} className='grid grid-cols-2 gap-2'>
         {HOMES.map(({ home, icon: Icon, titleKey, descKey }) => {
-          const coming = home === 'local' && DOWNLOAD_URL === null && getLocalAgents() === null;
+          const coming = home === 'local' && downloadUrl === null && getLocalAgents() === null;
           return (
             <Label
               key={home}

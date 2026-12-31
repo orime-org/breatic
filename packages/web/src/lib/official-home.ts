@@ -18,14 +18,6 @@ export const PROMOTER_TERMS_URL = new URL('promoter-terms/', OFFICIAL_HOME_URL).
 /** The user manual, on the official website. */
 export const TUTORIALS_URL = new URL('tutorials/', OFFICIAL_HOME_URL).href;
 
-/**
- * Where the desktop client is downloaded, on the official website (inner#2487):
- * null while there is nothing to download, and a browser then greys local
- * Agents out. Once the page is up this is `new URL('download/', OFFICIAL_HOME_URL).href`,
- * and the Agent's product guide and `docs/USAGE*.md` say so with it (inner#2163).
- */
-export const DOWNLOAD_URL: string | null = null;
-
 /** The mailbox users write to for help. */
 export const SUPPORT_EMAIL = 'support@breatic.ai';
 

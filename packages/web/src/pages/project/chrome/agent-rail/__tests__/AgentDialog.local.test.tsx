@@ -8,17 +8,24 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-/** Where the desktop app is downloaded, which nothing is until it is released. */
-const download = vi.hoisted(() => ({ url: null as string | null }));
-vi.mock('@web/lib/official-home', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  get DOWNLOAD_URL() { return download.url; },
-}));
-
+import { authApi } from '@web/data/api/auth';
 import type { ConversationOnTheWire } from '@web/data/api/chat';
 import { AgentDialog } from '@web/pages/project/chrome/agent-rail/AgentDialog';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
 import { installLocalAgents, THIS_COMPUTER, uninstallLocalAgents, type FakeLocalAgents } from '@web/test-utils/local-agents-bridge';
+
+const options = vi.spyOn(authApi, 'options');
+
+/** Where a deployment that offers the desktop app has it. */
+const DOWNLOAD_URL = 'https://example.test/download/';
+
+/**
+ * Say where this deployment offers the desktop app.
+ * @param desktopDownloadUrl - The address, or null while it offers none.
+ */
+function offerDownload(desktopDownloadUrl: string | null): void {
+  options.mockResolvedValue({ emailVerification: false, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl });
+}
 
 const startNew = vi.spyOn(conversationRuntime, 'startNew');
 const onClose = vi.fn();
@@ -40,10 +47,10 @@ const create = (): HTMLElement => screen.getByTestId('dialog-submit');
 beforeEach(() => {
   startNew.mockReset().mockResolvedValue(true);
   onClose.mockReset();
+  offerDownload(null);
 });
 afterEach(() => {
   uninstallLocalAgents();
-  download.url = null;
   useConversationRuntime.setState({ listByProject: {} });
 });
 
@@ -89,7 +96,7 @@ describe('where a new Agent runs', () => {
     await waitFor(() => expect(create()).toBeEnabled());
   });
 
-  it('is greyed out in a browser until the desktop app can be downloaded, and says so', async () => {
+  it('is greyed out in a browser while the deployment does not offer the desktop app, and says so', async () => {
     open();
     expect(screen.getByTestId('home-local')).toHaveTextContent('Desktop app coming soon');
     expect(screen.getByTestId('home-local-radio')).toBeDisabled();
@@ -98,11 +105,12 @@ describe('where a new Agent runs', () => {
     expect(create()).toBeEnabled();
   });
 
-  it('offers the client in a browser once it can be downloaded, where a local one cannot be made', async () => {
-    download.url = 'https://example.test/download/';
+  it('offers the client in a browser once the deployment does, where a local one cannot be made', async () => {
+    offerDownload(DOWNLOAD_URL);
     open();
+    await waitFor(() => expect(screen.getByTestId('home-local-radio')).toBeEnabled());
     await userEvent.click(screen.getByTestId('home-local'));
-    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', download.url);
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
     expect(create()).toBeDisabled();
     await userEvent.click(screen.getByTestId('home-online'));
     expect(create()).toBeEnabled();
