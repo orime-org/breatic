@@ -508,21 +508,24 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure sized until the top of it is where the pointer took it.
+ * A figure sized until the top of it is where it was dragged. One whose top is above the picture is held by a place
+ * lower down, which it is sized by in proportion, so it starts without a jump and its top catches up.
  * @param f - The figure.
- * @param from - Where the pointer was pressed, in pixels from the top.
- * @param to - Where it is.
- * @param least - The least height to size by; a flat figure at the top edge has next to nothing there.
+ * @param from - The top of it, or the place it is held by, in pixels from the top of the picture.
+ * @param to - Where that was dragged.
+ * @param least - The least height to size one held lower down by, which may have next to nothing under that place.
  * @param frame - The picture's size.
  * @returns The figure, on the same ground.
  */
 export function stretchFigure(f: PoseFigure, from: number, to: number, least: number, frame: Frame): PoseFigure {
+  const { y } = boxOf(f, frame);
   const ground = groundOf(f, frame);
   const anchor = anchorOf(held(f, frame), frame)[1] * frame.h;
-  // One cut off below shrinks about the place it is held by until its own ground is back, and about that from there.
+  // One held at the bottom edge is sized about the place it is held by, until it is large enough to stand on its own
+  // ground again.
   const by = Math.min(
-    (Math.max(0, lowest(ownJoints(f, frame)) - ground) + from - to) / Math.max(ground - from, least),
-    (frame.h - anchor + from - to) / Math.max(anchor - from, least),
+    (Math.max(0, lowest(ownJoints(f, frame)) - ground) + from - to) / Math.max(ground - from, Math.min(least, ground - y)),
+    (frame.h - anchor + from - to) / Math.max(anchor - from, Math.min(least, anchor - y)),
   );
   return scaleFigure(f, f.size * Math.max(0.05, 1 + by), frame);
 }

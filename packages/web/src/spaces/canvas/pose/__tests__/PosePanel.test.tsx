@@ -344,6 +344,30 @@ describe('the chosen figure', () => {
     expect(el('pose-preset-stand')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('takes no step for a flip that draws the same, and one for a flip that does not', () => {
+    open();
+    press('pose-gender-male');
+    press('pose-undo');
+    press('pose-flip');
+    expect(steps()).toBe(0);
+    expect(el('pose-redo')).toBeEnabled();
+    press('pose-preset-wave');
+    press('pose-flip');
+    expect(steps()).toBe(2);
+  });
+
+  it('keeps the corner square under the pointer for someone small lying down, pressed off its middle', () => {
+    open();
+    press('pose-preset-lie');
+    press('pose-facing-right');
+    const square = (): [number, number] => { const { x, y, w } = boxOf(figure(), scene()); return [x + w, y]; };
+    drag(el('pose-handle-size'), square(), [square()[0], square()[1] + 60]);
+    const [x, y] = square();
+    expect(figure().size).toBeLessThan(0.5);
+    drag(el('pose-handle-size'), [x, y - 8], [x, y - 48]);
+    expect(square()[1]).toBeCloseTo(y - 40, 3);
+  });
+
   it('changes height and build by their sliders and reads them out', () => {
     open();
     const slider = (id: string): HTMLElement => within(el(id)).getByRole('slider');

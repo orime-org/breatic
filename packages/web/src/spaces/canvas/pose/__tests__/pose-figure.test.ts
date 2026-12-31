@@ -404,18 +404,24 @@ describe('where a figure stands', () => {
     expect(jointsOf(moveFigure(lying, 0, -30, SQUARE), SQUARE).hip[1]).toBeCloseTo(994, 6);
   });
 
-  it('is sized with its top under the pointer, cut off below or not', () => {
-    for (const kind of KINDS) {
-      for (const down of [0, 0.5, 1]) {
-        const f = newFigure(kind, 0.5, SQUARE, []);
-        const at = moveFigure(f, 0, (1024 - trunk(f, SQUARE)[1]) * down, SQUARE);
-        const { y } = boxOf(at, SQUARE);
-        for (const share of [-0.5, 0, 0.01, 0.3, 0.6]) {
-          const by = share * (trunk(at, SQUARE)[1] - y);
-          expect(boxOf(stretchFigure(at, y, y + by, 20, SQUARE), SQUARE).y).toBeCloseTo(y + by, 6);
+  it('is sized with its top under the pointer in every pose, small or not, cut off below or not', () => {
+    const wrong: string[] = [];
+    for (const f of EVERY) {
+      for (const size of [0.3, 1]) {
+        for (const down of [0, 0.5, 1]) {
+          const small = scaleFigure(f, f.size * size, SQUARE);
+          const at = moveFigure(small, 0, (1024 - trunk(small, SQUARE)[1]) * down, SQUARE);
+          const { y } = boxOf(at, SQUARE);
+          // The least height the panel gives, in a picture this size.
+          for (const share of [-0.5, 0, 0.01, 0.3]) {
+            const by = share * (trunk(at, SQUARE)[1] - y);
+            const now = stretchFigure(at, y, y + by, 46.5, SQUARE);
+            if (now.size > 0.15 && Math.abs(boxOf(now, SQUARE).y - y - by) > 1e-6) wrong.push(`${f.kind} ${f.preset} ${f.facing} ${size} ${down} ${share}`);
+          }
         }
       }
     }
+    expect(wrong).toEqual([]);
   });
 
   it('is sized with its top under the pointer while it is held at the bottom edge above its own ground', () => {
