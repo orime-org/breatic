@@ -87,14 +87,17 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
-  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
-  // and `magi-2.test.ts`.
+  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082), and MAGI-2.5 (inner#2512); their bodies are checked in
+  // `kling-v4.0-flash.test.ts` and `magi-2.test.ts`.
   "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
   "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
   "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
   "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
   "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
   "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
+  "magi-2.5-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
+  "magi-2.5-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
+  "magi-2.5-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
   // Seed Audio 1.5, added after the freeze (inner#2082); its bodies are checked in `seed-audio-1.5.test.ts`.
   "seed-audio-1.5": ["duration", "speed"],
   "seed-audio-1.5-video-to-audio": ["video", "audios"],

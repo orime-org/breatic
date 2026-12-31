@@ -175,3 +175,12 @@ it.each(["seedance-2.5-text-to-video", "kling-v4.5-preview-text-to-video"])("tak
   expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toBeUndefined();
   expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p", draft: true } })).toContain("draft_480p");
 });
+
+// inner#2512: MAGI-2 ends on a last frame at 1080p alone.
+it("refuses a lower MAGI-2 resolution in the mode that ends on a frame, naming what holds it", async () => {
+  const model = "magi-2-image-to-video";
+  expect(await refusalOf(await canvasOf({ type: "video", mode: "i2v", model }), "video", { params: { resolution: "540p" } })).not.toContain("last_frame_1080p");
+  const said = await refusalOf(await canvasOf({ type: "video", mode: "first_last", model }), "video", { params: { resolution: "540p" } });
+  expect(said).toContain("last_frame_1080p");
+  expect(said).toContain('"end_image" is filled');
+});

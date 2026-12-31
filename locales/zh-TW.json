@@ -1417,6 +1417,7 @@
       "force": {
         "draft_480p": "樣片固定 480p",
         "hdr_4k": "HDR 固定 4K",
+        "last_frame_1080p": "尾幀固定 1080p",
         "prime_4k": "4K 需要 Prime"
       }
     },

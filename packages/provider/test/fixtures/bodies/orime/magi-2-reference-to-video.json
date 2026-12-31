@@ -7,10 +7,12 @@
       "params": {
         "aspect_ratio": "16:9",
         "duration": 5,
+        "resolution": "1080p",
         "generate_audio": true,
         "images": [
           "https://example.com/images.png"
-        ]
+        ],
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -19,10 +21,12 @@
           "prompt": "a red fox running through fresh snow at dawn",
           "aspect_ratio": "16:9",
           "duration": 5,
+          "resolution": "1080p",
           "generate_audio": true,
           "images": [
             "https://example.com/images.png"
-          ]
+          ],
+          "relaxed_moderation": false
         }
       }
     }

@@ -1440,6 +1440,7 @@
       "force": {
         "draft_480p": "Durch „Entwurf“ auf 480p festgelegt",
         "hdr_4k": "Durch HDR auf 4K festgelegt",
+        "last_frame_1080p": "Durch den Endframe auf 1080p festgelegt",
         "prime_4k": "4K braucht Prime"
       }
     },

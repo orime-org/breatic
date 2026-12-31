@@ -8279,6 +8279,7 @@
       "canvas.generatePanel.errorNoEndFrame",
       "canvas.generatePanel.errorNoFirstFrame",
       "canvas.generatePanel.firstFrame",
+      "canvas.generatePanel.force.last_frame_1080p",
       "canvas.generatePanel.mode.first_last",
       "canvas.generatePanel.param.fps",
       "canvas.generatePanel.removeEndFrame",

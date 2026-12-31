@@ -1126,9 +1126,7 @@ models:
           base_price: 94000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
-  # MAGI-2.5 runs on our gateway alone, which serves it through ToAPIs (docs.toapis.com videos/magi-2.5/generation).
   magi-2.5-text-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1137,12 +1135,41 @@ models:
         limit: { field: prompt, measure: characters, max: 15000 }
         reason: "MAGI-2.5 prompt: 1-15000 characters"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+        drops:
+          relaxed_moderation:
+            - false
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-text-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
         source: https://wavespeed.ai/models/sand-ai/magi-2/text-to-video
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1156,6 +1183,12 @@ models:
           generate_audio:
             field: generate_audio
         drops:
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         rejects:
           - when: $length(prompt) > 15000
@@ -1682,7 +1715,6 @@ models:
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
   magi-2.5-image-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1691,12 +1723,49 @@ models:
         limit: { field: prompt, measure: characters, max: 15000 }
         reason: "MAGI-2.5 prompt: 1-15000 characters"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          relaxed_moderation:
+            - false
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-image-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
         source: https://wavespeed.ai/models/sand-ai/magi-2/image-to-video
+      - when: resolution in ["540p", "720p"] and $exists(end_image)
+        reason: "MAGI-2 last frame: at 1080p alone"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1715,6 +1784,12 @@ models:
           end_image:
             field: last_image
         drops:
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         rejects:
           - when: $length(prompt) > 15000
@@ -1847,7 +1922,6 @@ models:
           formula: '{"total_price": ($count(videos) > 0 ? 126000 : base_price) * duration}'
           discount_rate: 100
   magi-2.5-reference-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1870,7 +1944,38 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "MAGI-2.5 reference audios: up to 10, 2-30 seconds each and 30 seconds together"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          audios:
+            field: audios
+          images:
+            field: images
+          videos:
+            field: videos
+        drops:
+          style_images: "*"
+          relaxed_moderation:
+            - false
+          shots: "*"
+        mentions:
+          audios: "@audio_{n}"
+          images: "@image_{n}"
+          videos: "@video_{n}"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-reference-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1890,6 +1995,15 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "MAGI-2 reference audios: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
         source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1910,6 +2024,12 @@ models:
             field: videos
         drops:
           style_images: "*"
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         mentions:
           audios: Audio {n}
