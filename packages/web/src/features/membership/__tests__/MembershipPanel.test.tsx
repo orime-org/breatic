@@ -922,10 +922,10 @@ describe('MembershipPanel', () => {
     for (const c of cases) {
       membershipMock.mockResolvedValue(answer({ tier: c.tier, limits: c.limits }));
       const view = setup();
-      expect(await screen.findByTestId(c.testId)).toHaveAttribute(
-        'href',
-        'mailto:contact@breatic.ai',
-      );
+      const contact = await screen.findByTestId(c.testId);
+      expect(contact).toHaveAttribute('href', 'mailto:contact@breatic.ai');
+      // Beside the page: in it, the Project page would ask the user to leave (inner#1040).
+      expect(contact).toHaveAttribute('target', '_blank');
       view.unmount();
     }
   });

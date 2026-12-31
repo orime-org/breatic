@@ -74,7 +74,7 @@ export function RelaxedModerationDialog({ projectId, studio }: { projectId: stri
             {t('canvas.generatePanel.relaxedModeration.copy')}
           </Button>
           <Button asChild className='gap-1.5'>
-            <a href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
+            <a href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} target='_blank' rel='noopener noreferrer'>
               <Mail className='h-3.5 w-3.5' />
               {t('canvas.generatePanel.relaxedModeration.write')}
             </a>

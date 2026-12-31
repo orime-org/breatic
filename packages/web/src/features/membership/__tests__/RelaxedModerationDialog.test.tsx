@@ -75,7 +75,10 @@ describe('the relaxed moderation application', () => {
 
   it('opens the email in the user\'s mail app, filled in', () => {
     draw('self');
-    const href = screen.getByRole('link', { name: 'Write email' }).getAttribute('href') ?? '';
+    const link = screen.getByRole('link', { name: 'Write email' });
+    // Beside the page: in it, the Project page would ask the user to leave (inner#1040).
+    expect(link).toHaveAttribute('target', '_blank');
+    const href = link.getAttribute('href') ?? '';
     const mail = new URL(href);
     expect(mail.protocol + mail.pathname).toBe('mailto:contact@breatic.ai');
     expect(mail.searchParams.get('subject')).toBe('Applying for Breatic Enterprise (Relaxed Moderation)');
