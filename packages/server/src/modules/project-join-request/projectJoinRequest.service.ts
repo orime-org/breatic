@@ -319,7 +319,7 @@ async function fail(req: OpenRequest, reason: RequestFailedReason, tx: DbTx): Pr
  * @param input.role - The role to grant.
  * @throws {NotFoundError} when there is no such request or its project is gone.
  * @throws {ForbiddenError} when the caller is not the project's current owner.
- * @throws {ConflictError} when it was already handled, has timed out, its
+ * @throws {ConflictError} when it was already handled, has timed out, or its
  *   premise no longer holds.
  * @throws {TierLimitReachedError} when the project has no free seat.
  */
