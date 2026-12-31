@@ -203,6 +203,10 @@ test('a prompt that mentions a pose image says what its figures are doing', asyn
   await editor.locator('[data-reference-mention]').hover();
   const note = page.getByTestId('hover-preview-note');
   await expect(note).toContainText('kneeling');
+  // Whole lines of 16 pixels: none is cut in half where it scrolls.
+  const words = await note.locator('[data-radix-scroll-area-viewport]').evaluate((el) => el.clientHeight);
+  expect(words).toBeGreaterThan(120);
+  expect(words % 16).toBe(0);
   await expect(note).toContainText('back');
   await page.mouse.move(5, 5);
 
@@ -214,8 +218,8 @@ test('a prompt that mentions a pose image says what its figures are doing', asyn
   await page.getByTestId('generate-execute').click();
   await expect.poll(() => sent, { timeout: 20_000 }).toBeDefined();
   expect(sent!.params.images).toEqual([content]);
-  const [words, typed] = sent!.params.prompt.split('\n\n');
-  expect(words).toContain('{{ref:images:1}}');
-  expect(words).toContain('kneeling');
+  const [said, typed] = sent!.params.prompt.split('\n\n');
+  expect(said).toContain('{{ref:images:1}}');
+  expect(said).toContain('kneeling');
   expect(typed.trim()).toBe('a knight at dawn as {{ref:images:1}}');
 });

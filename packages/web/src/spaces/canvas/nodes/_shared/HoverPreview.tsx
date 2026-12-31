@@ -299,7 +299,8 @@ export function HoverPreview({
             {shownNote ? (
               <div data-testid='hover-preview-note' className='flex w-[220px] flex-col gap-1 px-1 pt-2 pb-1 text-xs'>
                 <span className='text-muted-foreground'>{t('canvas.pose.note')}</span>
-                <ScrollArea viewportClassName='max-h-[120px]'>
+                {/* Thirteen whole lines, about as tall as a text's preview. */}
+                <ScrollArea viewportClassName='max-h-[208px]'>
                   <div className='pe-2'>
                     <p dir='auto'>{shownNote}</p>
                   </div>
