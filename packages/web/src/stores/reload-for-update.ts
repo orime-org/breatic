@@ -27,7 +27,10 @@ function setArmed(next: boolean): void {
   for (const listener of listeners) listener();
 }
 
-/** Reload for a new release; what the user has not sent is kept, as on every reload ({@link keepAcrossReload}). */
+/**
+ * Reload into a new release or the account now signed in, the pressed button busy until the page goes. What the user
+ * has not sent is kept, as on every reload ({@link keepAcrossReload}).
+ */
 export function reloadForUpdate(): void {
   setArmed(true);
   window.location.reload();

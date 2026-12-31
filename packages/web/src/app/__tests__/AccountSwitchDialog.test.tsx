@@ -18,11 +18,6 @@ import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const account = vi.hoisted(() => ({ state: { kind: 'matching' } as AccountState }));
 vi.mock('@web/data/session/account-switch', () => ({ useAccountState: () => account.state }));
-const reloadForUpdate = vi.hoisted(() => vi.fn());
-vi.mock('@web/stores/reload-for-update', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@web/stores/reload-for-update')>()),
-  reloadForUpdate,
-}));
 
 import { AccountSwitchDialog } from '@web/app/AccountSwitchDialog';
 
@@ -31,7 +26,6 @@ const reload = vi.fn();
 
 beforeEach(() => {
   account.state = { kind: 'matching' };
-  reloadForUpdate.mockReset();
   reload.mockReset();
   vi.stubGlobal('location', { ...window.location, reload });
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -58,7 +52,6 @@ describe('the dialog of a page that left its account', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(reload).toHaveBeenCalledOnce();
-    expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 
   it.each(['en', 'ar'])('sets the address of the account now signed in apart in its sentence in %s (inner#2466)', (locale) => {
@@ -69,7 +62,7 @@ describe('the dialog of a page that left its account', () => {
     expectPartsApart(screen.getByRole('alertdialog'), t('app.accountSwitch.switched.description', { email }), [email]);
   });
 
-  it('says the account signed in again, and refreshes carrying the unsent Agent draft', async () => {
+  it('says the account signed in again, and refreshes', async () => {
     account.state = { kind: 'reSignedIn' };
     render(<AccountSwitchDialog />);
     const dialog = screen.getByRole('alertdialog');
@@ -78,8 +71,7 @@ describe('the dialog of a page that left its account', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(reloadForUpdate).toHaveBeenCalledOnce();
-    expect(reload).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('says the page is signed out, and sends it to sign in again', async () => {
@@ -92,13 +84,12 @@ describe('the dialog of a page that left its account', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
     expect(reload).toHaveBeenCalledOnce();
-    expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 
-  it('can be pressed again after the browser\'s leave prompt kept the page', async () => {
-    account.state = { kind: 'switched', email: 'b@example.test' };
+  it.each([{ kind: 'switched', email: 'b@example.test' }, { kind: 'reSignedIn' }, { kind: 'ended' }] as const)('keeps its button busy for $kind, and can be pressed again after the browser\'s leave prompt kept the page', async (state) => {
+    account.state = state;
     render(<AccountSwitchDialog />);
-    const button = screen.getByRole('button', { name: 'Refresh' });
+    const button = screen.getByRole('button');
     await userEvent.click(button);
     expect(button).toHaveAttribute('aria-busy', 'true');
     await userEvent.click(button);

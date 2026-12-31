@@ -100,7 +100,7 @@ function carriedAcrossReload(): Record<string, TrayItem[]> {
  * The same for the lists out of the box.
  * @returns Each conversation's carried lists; empty when none.
  */
-function asideAcrossUpdate(): TrayState['asideByConversation'] {
+function asideAcrossReload(): TrayState['asideByConversation'] {
   const saved = keepAcrossReload('attachmentsAside', () =>
     Object.fromEntries(
       Object.entries(useStore.getState().asideByConversation).map(([conversationId, lists]) => [
@@ -114,7 +114,7 @@ function asideAcrossUpdate(): TrayState['asideByConversation'] {
 
 const useStore = create<TrayState>(() => ({
   byConversation: carriedAcrossReload(),
-  asideByConversation: asideAcrossUpdate(),
+  asideByConversation: asideAcrossReload(),
 }));
 
 /** Nothing attached; one array, so whoever reads it keeps its identity. */
