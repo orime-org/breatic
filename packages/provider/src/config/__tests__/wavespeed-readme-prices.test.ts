@@ -331,10 +331,10 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", video: "v" }, durations: { video: [45] }, usd: 9 },
   ],
   "bytedance/seedance-2.5/talking-avatar": [
-    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 4.4 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [2] }, usd: 1.76 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [200] }, usd: 52.8 },
+    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 1.8 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 3.6 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [2] }, usd: 1.44 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [200] }, usd: 43.2 },
   ],
   "bytedance/seedream-v4.5/edit": [{ input: { images: ["i"] }, usd: 0.04 }],
   "bytedance/seedream-v5.5": [
