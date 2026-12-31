@@ -82,14 +82,27 @@ type ConsumerRecord = z.infer<typeof recordSchema>;
 /** The consumer kinds a deployment drain counts (inner#2522); registering and counting both name them from here. */
 export const ACCOUNT_CONSUMER_KIND = { agent: "agent", agentAdmission: "agent-admission", text: "text" } as const;
 
+const DRAINED = new Set<string>(Object.values(ACCOUNT_CONSUMER_KIND));
+
 /**
- * The sorted set of one kind's live consumers, each scored by its lease expiry in wall-clock milliseconds, so one
+ * The sorted set of one drained kind's live consumers, each scored by its lease expiry on the Redis clock, so one
  * transaction counts every kind at a single instant.
  * @param kind - The consumer kind.
  * @returns Its Redis key.
  */
 function liveKey(kind: string): string {
   return `${env.REDIS_KEY_PREFIX}:account-consumer-live:${kind}`;
+}
+
+/**
+ * Read the Redis server's clock, the one clock every instance and the counting process share.
+ * @param redis - The stream Redis connection.
+ * @returns Its time in milliseconds.
+ * @throws {Error} When Redis cannot be read.
+ */
+async function redisNow(redis: ReturnType<typeof getStreamRedis>): Promise<number> {
+  const [seconds, micros] = await redis.time();
+  return Number(seconds) * 1000 + Math.floor(Number(micros) / 1000);
 }
 type FreezeAck = z.infer<typeof ackSchema>;
 
@@ -150,7 +163,8 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     if (entry.released) return;
     entry.active = false;
     clearInterval(entry.timer);
-    await redis.multi().del(entry.key).zrem(liveKey(entry.record.kind), entry.record.consumerId).exec();
+    if (DRAINED.has(entry.record.kind)) await redis.multi().del(entry.key).zrem(liveKey(entry.record.kind), entry.record.consumerId).exec();
+    else await redis.del(entry.key);
     entry.released = true;
     entries.delete(entry.record.consumerId);
   }
@@ -237,12 +251,16 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   }
 
   /**
-   * Write the record and its place in its kind's live set together, both lasting one lease from now.
+   * Write the record, and for a drained kind its place in the kind's live set with it, both lasting one lease.
    * @param entry - The consumer whose lease is written.
    * @throws {Error} When the registry cannot be written.
    */
   async function lease(entry: Entry): Promise<void> {
-    const now = clocks.wall();
+    if (!DRAINED.has(entry.record.kind)) {
+      await redis.set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms);
+      return;
+    }
+    const now = await redisNow(redis);
     const live = liveKey(entry.record.kind);
     const answers = await redis.multi()
       .set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms)
@@ -475,13 +493,14 @@ export async function requestAccountConsumerFreeze(control: AccountFreezeControl
  * are read in one transaction, so a hand-over that registers the next consumer before releasing the last is never
  * seen as zero. A consumer counts until its lease runs out, so one whose instance died stops counting then; a
  * stopping one still counts, as its work is still finishing.
- * @param kinds - The kinds to count.
+ * @param kinds - The kinds to count, from `ACCOUNT_CONSUMER_KIND`; any other kind keeps no live set and counts zero.
  * @returns How many live consumers each asked kind has, zero for none.
  * @throws {Error} When the registry cannot be read.
  */
 export async function countAccountConsumers(kinds: readonly string[]): Promise<Record<string, number>> {
-  const now = Date.now();
-  const read = getStreamRedis().multi();
+  const redis = getStreamRedis();
+  const now = await redisNow(redis);
+  const read = redis.multi();
   for (const kind of kinds) read.zcount(liveKey(kind), `(${now}`, "+inf");
   const answers = await read.exec();
   if (answers === null) throw new Error("Account consumer count was aborted");

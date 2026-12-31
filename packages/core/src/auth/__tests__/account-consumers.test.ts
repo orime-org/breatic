@@ -56,7 +56,9 @@ function multi(): Record<string, unknown> {
 }
 
 const redis = {
-  multi,
+  multi: vi.fn(multi),
+  // The Redis server clock; under fake timers it follows the system time the test sets.
+  time: vi.fn(async () => { const ms = Date.now(); return [String(Math.floor(ms / 1000)), String((ms % 1000) * 1000)]; }),
   set: mocks.set,
   get: vi.fn(async (key: string) => values.get(key) ?? null),
   mget: vi.fn(async (...keys: string[]) => keys.map((key) => values.get(key) ?? null)),
@@ -297,6 +299,21 @@ describe("counting live consumers by kind (inner#2522)", () => {
     await runtime("one").register({ userId, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() });
     expect(await countAccountConsumers(["agent"])).toEqual({ agent: 1 });
     vi.setSystemTime(mocks.wall + 15000);
+    expect(await countAccountConsumers(["agent"])).toEqual({ agent: 0 });
+  });
+
+  it("keeps no live set for a kind the drain does not count, so its registry writes stay one SET and one DEL", async () => {
+    const handle = await runtime("one").register({ userId, accessVersion: 0, kind: "http", stop: vi.fn(), onError: vi.fn() });
+    await handle.release();
+    expect([...zsets.keys()]).toEqual([]);
+    expect(redis.multi).not.toHaveBeenCalled();
+  });
+
+  it("scores and counts on the Redis clock, whatever the instance's own wall clock says", async () => {
+    mocks.wall = Date.now() + 60_000;
+    await runtime("one").register({ userId, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() });
+    expect(await countAccountConsumers(["agent"])).toEqual({ agent: 1 });
+    vi.setSystemTime(Date.now() + 15_000);
     expect(await countAccountConsumers(["agent"])).toEqual({ agent: 0 });
   });
 
