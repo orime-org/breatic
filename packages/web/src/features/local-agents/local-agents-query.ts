@@ -11,6 +11,8 @@ import * as React from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { DesktopAgentProgram, DesktopLocalAgents, DesktopProgramState, DesktopProject, DesktopProjectFolder, LocalComputer } from '@breatic/shared';
 
+import { authApi } from '@web/data/api/auth';
+import { AUTH_OPTIONS_QUERY_KEY } from '@web/features/referral/use-signup-referral';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
 
 /**
@@ -19,6 +21,15 @@ import { getDesktopBridge } from '@web/lib/desktop-bridge';
  */
 export function getLocalAgents(): DesktopLocalAgents | null {
   return getDesktopBridge()?.localAgents ?? null;
+}
+
+/**
+ * Where this deployment has the desktop app to download (inner#2163).
+ * @returns The address, or null while there is none, and until the server says.
+ */
+export function useDesktopDownloadUrl(): string | null {
+  const options = useQuery({ queryKey: AUTH_OPTIONS_QUERY_KEY, queryFn: () => authApi.options(), retry: false });
+  return options.data?.desktopDownloadUrl ?? null;
 }
 
 /**

@@ -29,7 +29,7 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('offers the reset email and nothing else when email is enabled (A8)', async () => {
-    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null });
     setup();
     expect(await screen.findByRole('button', { name: 'Email me a reset link' })).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
   });
 
   it('offers the recovery code and nothing else when email is disabled (A10)', async () => {
-    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: false, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: false, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null });
     setup();
     expect(await screen.findByRole('button', { name: /recovery code/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Email me a reset link' })).not.toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
   });
 
   it('marks the send button busy while the reset link is being sent, then shows the sent card', async () => {
-    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null });
     let answer!: (value: { message: string }) => void;
     vi.mocked(authApi.forgotPassword).mockReturnValueOnce(
       new Promise((resolve) => { answer = resolve; }),
@@ -83,7 +83,7 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
   it.each(['en', 'ar'])('sets the address apart in the sentence saying where the link went in %s (inner#2466)', async (locale) => {
     setLocale(locale);
     const email = '0501234567@gmail.com';
-    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null });
     vi.mocked(authApi.forgotPassword).mockResolvedValueOnce({ message: 'sent' });
     const user = userEvent.setup();
     setup();
@@ -94,7 +94,7 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
   });
 
   it('clears the busy mark on the send button after a failed send', async () => {
-    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl: null });
     let fail!: (reason: unknown) => void;
     vi.mocked(authApi.forgotPassword).mockReturnValueOnce(
       new Promise((_, reject) => { fail = reject; }),

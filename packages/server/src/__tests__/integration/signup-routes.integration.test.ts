@@ -116,8 +116,19 @@ describe("GET /auth/options", () => {
         googleSignIn: expect.any(Boolean),
         desktopAppScheme: "ai.breatic.desktop",
         desktopAppName: "Breatic",
+        desktopDownloadUrl: null,
       },
     });
+  });
+});
+
+describe("GET /auth/options desktopDownloadUrl", () => {
+  afterEach(() => initCore({ ...process.env, EMAIL_BACKEND: "console" }));
+
+  it("says where the deployment offers the desktop app", async () => {
+    initCore({ ...process.env, EMAIL_BACKEND: "console", DESKTOP_DOWNLOAD_URL: "https://example.com/download/" });
+    const res = await app.request("/api/v1/auth/options");
+    expect(await res.json()).toMatchObject({ data: { desktopDownloadUrl: "https://example.com/download/" } });
   });
 });
 

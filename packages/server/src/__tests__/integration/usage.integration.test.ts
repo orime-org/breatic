@@ -48,6 +48,14 @@ const micro = (amount: string): bigint => {
 };
 const total = (amounts: string[]): bigint => amounts.reduce((sum, amount) => sum + micro(amount), 0n);
 const localDay = (at: Date, timeZone: string): string => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(at);
+/** The local day of each moment as PostgreSQL has it: a zone's rules in Node's own table can be older or newer. */
+const localDays = async (moments: Date[], timeZone: string): Promise<(at: Date) => string> => {
+  const days = new Map(await Promise.all(moments.map(async (at) => {
+    const [row] = await sql<{ day: string }[]>`SELECT (${at}::timestamptz AT TIME ZONE ${timeZone})::date::text AS day`;
+    return [at.getTime(), row!.day] as const;
+  })));
+  return (at) => days.get(at.getTime())!;
+};
 const studioStorage = async (team: Team): Promise<StudioStorage> => {
   const { status, data } = await read<StudioStorage>(app, team.admin, `/studio/${team.slug}/usage/storage`);
   expect(status).toBe(200);
@@ -196,7 +204,8 @@ describe("credits (U2 to U6)", () => {
 
       const { data } = await studioCredits(team, { range, time_zone: zone });
       const first = data.bars[0]?.start;
-      const used = rows.filter((row) => row.type !== "debt_repayment" && first !== undefined && localDay(row.at, zone) >= first);
+      const dayOf = await localDays(rows.map((row) => row.at), zone);
+      const used = rows.filter((row) => row.type !== "debt_repayment" && first !== undefined && dayOf(row.at) >= first);
       const expected = -total(used.map((row) => row.amount));
       if (range !== "all") expect(data.bars).toHaveLength(range === "30d" ? 30 : 13);
       expect(micro(data.consumed)).toBe(expected);
@@ -204,13 +213,13 @@ describe("credits (U2 to U6)", () => {
       expect(total([...data.projects.map((p) => p.consumed), data.unassigned])).toBe(expected);
       expect(total(data.members.map((m) => m.consumed))).toBe(expected);
       for (const bar of data.bars) {
-        expect(micro(bar.consumed), bar.start).toBe(-total(used.filter((row) => localDay(row.at, zone) >= bar.start && localDay(row.at, zone) <= bar.end).map((row) => row.amount)));
+        expect(micro(bar.consumed), bar.start).toBe(-total(used.filter((row) => dayOf(row.at) >= bar.start && dayOf(row.at) <= bar.end).map((row) => row.amount)));
       }
 
       let ledger = 0n;
       for (let cursor: string | null = ""; cursor !== null;) {
         const page: { data: { ledger: { items: { consumed: string; createdAt: string }[]; nextCursor: string | null } } } = await read(app, team.admin, `/studio/${team.slug}/credits`, { limit: "7", ...(cursor && { cursor }) });
-        ledger -= total(page.data.ledger.items.filter((row) => first !== undefined && localDay(new Date(row.createdAt), zone) >= first).map((row) => row.consumed));
+        ledger -= total(page.data.ledger.items.filter((row) => first !== undefined && dayOf(new Date(row.createdAt)) >= first).map((row) => row.consumed));
         cursor = page.data.ledger.nextCursor;
       }
       expect(ledger).toBe(expected);

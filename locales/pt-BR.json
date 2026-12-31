@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Resposta parada",
-      "truncated": "Cortada no limite de tamanho",
+      "truncated": "A resposta não foi concluída. Envie “continuar” para prosseguir",
       "waiting": "Respondendo",
       "consolidating": "Organizando a memória desta conversa…",
       "blocked": "Aguardando sua resposta",
@@ -6319,7 +6319,8 @@
     "getClient": {
       "title": "Os agentes locais funcionam no aplicativo para desktop",
       "body": "Eles são executados por programas do seu computador, como Claude Code e Codex. Instale primeiro o aplicativo do Breatic para desktop.",
-      "action": "Baixar o aplicativo para desktop"
+      "action": "Baixar o aplicativo para desktop",
+      "comingSoon": "Aplicativo para desktop em breve"
     }
   },
   "credits": {

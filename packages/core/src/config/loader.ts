@@ -180,9 +180,16 @@ const agentConfigSchema = z.object({
    * The ceiling on one model call's answer, in tokens.
    *
    * Per call rather than per turn: `stopWhen: stepCountIs(...)` lets one turn
-   * make many, and each of them is bounded by this.
+   * make many, and each of them is bounded by this. A model's thinking and
+   * its reply share it, so a low figure is spent before a word is written
+   * (inner#2166); it must not be above what any of `chat_models` allows.
    */
-  max_output_tokens: z.number().int().positive().default(16384),
+  max_output_tokens: z.number().int().positive().default(128000),
+  /**
+   * How many times one turn goes on by itself after a call was cut at
+   * `max_output_tokens`. Past it the user is told the reply is unfinished.
+   */
+  length_continuations_per_turn: z.number().int().min(0).default(3),
   /**
    * How long the words of one turn's question may be, in characters.
    *

@@ -147,8 +147,14 @@ consolidation_answer_attempts: 3
 consolidation_max_operations: 50
 
 # The ceiling on one model call's answer, in tokens. Per call, not per turn:
-# a turn can make many calls and each of them is bounded by this.
-max_output_tokens: 16384
+# a turn can make many calls and each of them is bounded by this. A model's
+# thinking and its reply share it, so a low figure is spent before a word is
+# written. Not above what any model in chat_models allows (Claude: 128,000).
+max_output_tokens: 128000
+
+# How many times one turn goes on by itself after a call was cut at the line
+# above. Past it the user is told the reply is unfinished.
+length_continuations_per_turn: 3
 
 # How long the words of one turn's question may be, in characters.
 #

@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Durduruldu",
-      "truncated": "Uzunluk limitinde kesildi",
+      "truncated": "Yanıt tamamlanmadı. Sürdürmek için “devam et” yazıp gönderin",
       "waiting": "Yanıtlıyor",
       "consolidating": "Bu sohbetin hafızası düzenleniyor…",
       "blocked": "Yanıtınız bekleniyor",
@@ -6319,7 +6319,8 @@
     "getClient": {
       "title": "Yerel ajanlar masaüstü uygulamasında çalışır",
       "body": "Claude Code ve Codex gibi bilgisayarınızdaki programlarla çalışırlar. Önce Breatic masaüstü uygulamasını yükleyin.",
-      "action": "Masaüstü uygulamasını edinin"
+      "action": "Masaüstü uygulamasını edinin",
+      "comingSoon": "Masaüstü uygulaması yakında"
     }
   },
   "credits": {
