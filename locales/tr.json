@@ -1437,16 +1437,11 @@
       "height": "Boy",
       "build": "Yapı",
       "preset": {
-        "stand": "Ayakta",
-        "sit": "Oturma",
-        "walk": "Yürüme",
-        "run": "Koşma",
-        "squat": "Çömelme",
-        "kneel": "Diz çökme",
-        "lie": "Uzanma",
-        "wave": "El sallama",
-        "rear": "Şahlanma",
-        "lieAnimal": "Yatma"
+        "run": "Koşan",
+        "squat": "Çömelen",
+        "kneel": "Diz çöken",
+        "rear": "Şahlanan",
+        "lieAnimal": "Yatan"
       },
       "facings": {
         "front": "Ön",

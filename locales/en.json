@@ -1437,16 +1437,11 @@
       "height": "Height",
       "build": "Build",
       "preset": {
-        "stand": "Stand",
-        "sit": "Sit",
-        "walk": "Walk",
         "run": "Run",
         "squat": "Squat",
         "kneel": "Kneel",
-        "lie": "Lie",
-        "wave": "Wave",
         "rear": "Rear up",
-        "lieAnimal": "Lie"
+        "lieAnimal": "Lie down"
       },
       "facings": {
         "front": "Front",

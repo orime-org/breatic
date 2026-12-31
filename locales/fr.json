@@ -1437,14 +1437,9 @@
       "height": "Taille",
       "build": "Corpulence",
       "preset": {
-        "stand": "Debout",
-        "sit": "Assis",
-        "walk": "Marche",
         "run": "Course",
         "squat": "Accroupi",
         "kneel": "À genoux",
-        "lie": "Allongé",
-        "wave": "Salut",
         "rear": "Cabré",
         "lieAnimal": "Couché"
       },

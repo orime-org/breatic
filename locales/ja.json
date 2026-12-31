@@ -1437,14 +1437,9 @@
       "height": "身長",
       "build": "体型",
       "preset": {
-        "stand": "立つ",
-        "sit": "座る",
-        "walk": "歩く",
         "run": "走る",
         "squat": "しゃがむ",
         "kneel": "ひざまずく",
-        "lie": "寝る",
-        "wave": "手を振る",
         "rear": "前足を上げる",
         "lieAnimal": "伏せる"
       },

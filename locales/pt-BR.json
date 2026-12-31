@@ -1437,16 +1437,11 @@
       "height": "Altura",
       "build": "Porte",
       "preset": {
-        "stand": "Em pé",
-        "sit": "Sentar",
-        "walk": "Andar",
-        "run": "Correr",
-        "squat": "Agachar",
-        "kneel": "Ajoelhar",
-        "lie": "Deitar",
-        "wave": "Acenar",
-        "rear": "Empinar",
-        "lieAnimal": "Deitar"
+        "run": "Correndo",
+        "squat": "Agachado",
+        "kneel": "De joelhos",
+        "rear": "Empinando",
+        "lieAnimal": "Deitado"
       },
       "facings": {
         "front": "Frente",

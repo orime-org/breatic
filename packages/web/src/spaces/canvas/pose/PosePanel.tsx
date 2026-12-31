@@ -25,7 +25,7 @@ import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { FigureThumb } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
 import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, resizeScene, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
-import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure } from '@web/spaces/canvas/pose/pose-figure';
+import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure, type Preset } from '@web/spaces/canvas/pose/pose-figure';
 import { buildName, heightText } from '@web/spaces/canvas/pose/pose-words';
 import type { PoseDraft } from '@web/stores/canvas-session';
 
@@ -38,6 +38,20 @@ const CHIP = 'rounded-content-sm border border-border px-2 py-1 text-xs tabular-
 const CHIP_ON = 'bg-accent-strong text-accent-foreground';
 const CHIP_OFF = 'text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground';
 const EMPTY = 'flex items-center justify-center text-center text-xs text-muted-foreground';
+
+/** The poses the 3D Space has as well, which go by one name in both. */
+const SHARED_POSES = new Set<Preset>(['stand', 'sit', 'walk', 'lie', 'wave']);
+
+/**
+ * The message that names a pose.
+ * @param preset - The pose.
+ * @param kind - Who takes it.
+ * @returns Its key.
+ */
+function poseKey(preset: Preset, kind: PoseFigure['kind']): string {
+  if (preset === 'lie' && kind !== 'person') return 'canvas.pose.preset.lieAnimal';
+  return SHARED_POSES.has(preset) ? `spaces.threeD.pose.${preset}` : `canvas.pose.preset.${preset}`;
+}
 
 /** Say how many figures one picture holds. */
 export function warnFull(): void {
@@ -298,7 +312,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                         className={cn('flex min-w-0 flex-col items-center gap-0.5 whitespace-normal rounded-content-sm border py-1 text-center text-xs transition-colors',
                           on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
                         <FigureThumb f={f} width={50} height={36} />
-                        {t(`canvas.pose.preset.${preset === 'lie' && selected.kind !== 'person' ? 'lieAnimal' : preset}`)}
+                        {t(poseKey(preset, selected.kind))}
                       </Button>
                     );
                   })}

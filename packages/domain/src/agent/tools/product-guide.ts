@@ -1293,8 +1293,8 @@ export function renderProductGuide(): string {
       `it says ${quoted(t("canvas.pose.empty"))} when there is nobody. A row's buttons name themselves on hover: ${quoted(t("canvas.pose.forward"))}, ${quoted(t("canvas.pose.backward"))}, ` +
       `${quoted(t("spaces.threeD.duplicate"))} and ${quoted(t("spaces.threeD.delete"))}. Past the most one picture holds, adding says ${quoted(t("canvas.pose.full", { max: poseCap }))}.`,
     `- Below the list are the settings of the chosen one; with none chosen it says ${quoted(t("canvas.pose.choose"))}. ${quoted(t("canvas.pose.pose"))} has ready poses to start ` +
-      `from: ${quoted(t("canvas.pose.preset.stand"))}, ${quoted(t("canvas.pose.preset.sit"))}, ${quoted(t("canvas.pose.preset.walk"))}, ${quoted(t("canvas.pose.preset.run"))}, ` +
-      `${quoted(t("canvas.pose.preset.squat"))}, ${quoted(t("canvas.pose.preset.kneel"))}, ${quoted(t("canvas.pose.preset.lie"))} and ${quoted(t("canvas.pose.preset.wave"))} for a person; a dog or a cat has ` +
+      `from: ${quoted(t("spaces.threeD.pose.stand"))}, ${quoted(t("spaces.threeD.pose.sit"))}, ${quoted(t("spaces.threeD.pose.walk"))}, ${quoted(t("canvas.pose.preset.run"))}, ` +
+      `${quoted(t("canvas.pose.preset.squat"))}, ${quoted(t("canvas.pose.preset.kneel"))}, ${quoted(t("spaces.threeD.pose.lie"))} and ${quoted(t("spaces.threeD.pose.wave"))} for a person; a dog or a cat has ` +
       `the first four and ${quoted(t("canvas.pose.preset.lieAnimal"))}, and a horse has the same with ${quoted(t("canvas.pose.preset.rear"))} in place of sitting. ` +
       `${quoted(t("canvas.pose.facing"))} is ${quoted(t("canvas.pose.facings.front"))}, ${quoted(t("canvas.pose.facings.back"))}, ${quoted(t("canvas.pose.facings.left"))} or ${quoted(t("canvas.pose.facings.right"))}, ` +
       `and the button beside it, ${quoted(t("canvas.pose.flip"))} on hover, mirrors the pose. A person also has ${quoted(t("canvas.pose.gender"))} (${quoted(t("canvas.pose.female"))} or ` +

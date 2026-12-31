@@ -1437,14 +1437,9 @@
       "height": "키",
       "build": "체형",
       "preset": {
-        "stand": "서기",
-        "sit": "앉기",
-        "walk": "걷기",
         "run": "달리기",
         "squat": "쪼그려 앉기",
         "kneel": "무릎 꿇기",
-        "lie": "눕기",
-        "wave": "손 흔들기",
         "rear": "앞발 들기",
         "lieAnimal": "엎드리기"
       },

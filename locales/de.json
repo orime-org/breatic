@@ -1437,14 +1437,9 @@
       "height": "Körpergröße",
       "build": "Körperbau",
       "preset": {
-        "stand": "Stehen",
-        "sit": "Sitzen",
-        "walk": "Gehen",
         "run": "Rennen",
         "squat": "Hocken",
         "kneel": "Knien",
-        "lie": "Liegen",
-        "wave": "Winken",
         "rear": "Aufbäumen",
         "lieAnimal": "Liegen"
       },

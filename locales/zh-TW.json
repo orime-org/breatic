@@ -1437,16 +1437,11 @@
       "height": "身高",
       "build": "體型",
       "preset": {
-        "stand": "站",
-        "sit": "坐",
-        "walk": "走",
-        "run": "跑",
-        "squat": "蹲",
-        "kneel": "跪",
-        "lie": "躺",
-        "wave": "揮手",
+        "run": "奔跑",
+        "squat": "蹲下",
+        "kneel": "跪下",
         "rear": "揚蹄",
-        "lieAnimal": "臥"
+        "lieAnimal": "臥下"
       },
       "facings": {
         "front": "正面",

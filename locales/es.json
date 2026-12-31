@@ -1437,16 +1437,11 @@
       "height": "Estatura",
       "build": "Complexión",
       "preset": {
-        "stand": "De pie",
-        "sit": "Sentarse",
-        "walk": "Caminar",
-        "run": "Correr",
-        "squat": "Cuclillas",
-        "kneel": "Rodillas",
-        "lie": "Tumbarse",
-        "wave": "Saludar",
-        "rear": "Encabritarse",
-        "lieAnimal": "Echarse"
+        "run": "Corriendo",
+        "squat": "En cuclillas",
+        "kneel": "De rodillas",
+        "rear": "Encabritada",
+        "lieAnimal": "Echada"
       },
       "facings": {
         "front": "Frente",
