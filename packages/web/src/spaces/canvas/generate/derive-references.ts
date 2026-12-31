@@ -150,7 +150,7 @@ export function deriveReferences(
         (a.createdAt ?? 0) - (b.createdAt ?? 0) || ordinalCompare(a.id, b.id),
     );
   const rail: ReferenceRailItem[] = [];
-  // A sound takes a picture for its scene and draws nobody.
+  // A sound takes a picture to hear, not to draw, so nobody's pose matters to it.
   const draws = byId.get(nodeId)?.type !== 'audio';
   for (const edge of incoming) {
     const source = byId.get(edge.source);

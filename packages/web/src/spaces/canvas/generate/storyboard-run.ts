@@ -8,8 +8,9 @@
  * Off Multi-shot the main prompt goes out and nothing else. On it every
  * shot is written into one prompt that goes out in place of the main one,
  * and those same shots are what the execute gate judges. The shots' words are read
- * straight off their fragments (`fragment-prompt.ts`), so what is judged and
- * what is sent are the same string.
+ * straight off their fragments (`fragment-prompt.ts`), so each shot is judged as
+ * it is sent; what a mentioned pose image means goes ahead of all the shots and
+ * is not judged (inner#1827).
  */
 
 import { storyboardPrompt, type ExecuteGateInput, type StoryboardSpec } from '@breatic/shared';
@@ -43,7 +44,7 @@ export function totalOf(spec: StoryboardSpec | undefined, params: Readonly<Recor
 
 /** What the shots add to a run. */
 export interface StoryboardRun {
-  /** The prompt sent in place of the main one: the shots written out; undefined off Multi-shot, where the main prompt goes out. */
+  /** The prompt sent in place of the main one: the shots written out, after what each pose image they mention means; undefined off Multi-shot, where the main prompt goes out. */
   readonly writtenPrompt: string | undefined;
   /** The shots for the execute gate, on Multi-shot only. */
   readonly gate: ExecuteGateInput['storyboard'];

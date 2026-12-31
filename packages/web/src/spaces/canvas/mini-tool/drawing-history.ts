@@ -36,7 +36,8 @@ export function routeHistoryCommand(session: CanvasSessionState, action: History
 
 /**
  * Whether the view bar's undo and redo can act: on the drawing while a
- * drawing tool is open, on the canvas otherwise.
+ * drawing tool is open, on the figures while the pose panel is, on the canvas
+ * otherwise.
  * @param drawing - The open tool's drawing or the pose panel's figures, or null without either.
  * @param held - Whether neither may act now: the drawing is being exported, or a recording is held.
  * @param canvasUndo - Whether the canvas has something to undo.

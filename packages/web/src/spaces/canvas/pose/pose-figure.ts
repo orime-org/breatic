@@ -270,7 +270,8 @@ export function isPreset(f: PoseFigure): boolean {
 export type Joints = Record<string, Point>;
 
 /**
- * How many pixels a whole 170 cm person of this figure's size and height takes.
+ * How many pixels the height takes that a figure's parts are shares of: a person's own height, and for an animal that of
+ * a 170 cm person drawn at the animal's size.
  * @param f - The figure.
  * @param frame - The picture's size.
  * @returns Pixels.
@@ -643,7 +644,7 @@ export function pullHandle(f: PoseFigure, handle: string, to: Point, frame: Fram
   // Never 0, where a limb folded onto its own root would divide by it.
   const reach = clamp(wanted, Math.abs(a - b) + (a + b) * 1e-5, a + b);
   const bent = Math.sin(((bones[lower][0] - bones[upper][0]) * Math.PI) / 180);
-  // A nearly straight limb says nothing about its bend: elbows then go outward and knees forward.
+  // A nearly straight limb says nothing about its bend: from the front or back elbows and knees then go outward, from the side elbows go backward and knees forward.
   const natural = (isSide(f.facing) ? (/Fo|P$/.test(handle) ? -1 : 1) : handle.startsWith('r') ? 1 : -1) * sense(f.facing);
   const side = Math.abs(bent) > 0.18 ? Math.sign(bent) : natural;
   /**
