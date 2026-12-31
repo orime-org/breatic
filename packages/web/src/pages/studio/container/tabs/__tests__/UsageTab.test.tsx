@@ -3,6 +3,7 @@
 
 /** A Studio's usage page (inner#1045, acceptance U1–U6, U9 and U10). */
 
+import type * as UsageApiModule from '@web/data/api/usage';
 import type { CreditDecimal, StudioCreditUsageView, StudioStorageView } from '@breatic/shared';
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -18,7 +19,8 @@ import { ownDirection } from '@web/test-utils/own-direction';
 
 const fetchStorage = vi.fn();
 const fetchCredits = vi.fn();
-vi.mock('@web/data/api/usage', () => ({
+vi.mock('@web/data/api/usage', async (importOriginal) => ({
+  ...(await importOriginal<typeof UsageApiModule>()),
   fetchStudioStorage: (...args: unknown[]) => fetchStorage(...args),
   fetchStudioCreditUsage: (...args: unknown[]) => fetchCredits(...args),
 }));
