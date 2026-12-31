@@ -24,7 +24,7 @@ describe('poseWords', () => {
   it('says what the picture is, who is in it and what the prompt decides', () => {
     const words = poseWords(scene(newFigure('person', 0.5, FRAME, [])), 'Picture 1');
     expect(words).toMatch(/^Picture 1 is a pose diagram/);
-    expect(words).toContain('Each colored figure in it stands for one real person.');
+    expect(words).toContain('Each colored human figure in it stands for one real person.');
     expect(words).toContain('It shows an adult woman, about 172 cm tall, standing, facing the camera.');
     expect(words).toMatch(/follow the prompt\.$/);
   });
@@ -56,6 +56,23 @@ describe('poseWords', () => {
     expect(poseWords(scene(f), 'P')).toContain(`lying down, seen from the side, face up, head on the ${head} of the picture`);
   });
 
+  it('says neither lying nor face up of someone sat up from lying down, nor face up of one whose head was turned', () => {
+    const f = turnFigure(posed('person', 'lie'), 'right', FRAME);
+    const { hip, head } = jointsOf(f, FRAME);
+    const up = pullHandle(f, 'neck', [hip[0], hip[1] - 300], FRAME);
+    for (const sat of [up, { ...up, bones: { ...up.bones, head: f.bones.head } } as PoseFigure]) {
+      expect(poseWords(scene(sat), 'P')).toContain('in the pose the picture shows, side view, facing right');
+    }
+    expect(poseWords(scene(pullHandle(f, 'head', [head[0], head[1] - 300], FRAME)), 'P')).toContain('lying down, with the hands and feet exactly where the picture puts them, side view, facing right');
+  });
+
+  it('describes someone lying without agreeing with a gender', () => {
+    for (const [locale, words] of [['es', 'en vista lateral'], ['pt-BR', 'em vista lateral']] as const) {
+      setLocale(locale);
+      for (const facing of ['left', 'right'] as const) expect(poseWords(scene(turnFigure(posed('person', 'lie'), facing, FRAME)), 'P')).toContain(words);
+    }
+  });
+
   // A name a model believes over the picture: it stays only while it is still true.
   it.each<[string, PoseKind, Preset, string | undefined, string]>([
     ['an untouched pose', 'person', 'run', undefined, 'running, facing'],
@@ -69,6 +86,7 @@ describe('poseWords', () => {
     ['a sitting dog', 'dog', 'sit', undefined, 'a dog, sitting, side view'],
     ['a moved paw of a lying cat', 'cat', 'lie', 'rFP', 'lying down, with the legs exactly where the picture puts them'],
     ['a moved paw of a running dog', 'dog', 'run', 'lHP', 'in the pose the picture shows'],
+    ['a lying dog pulled up by its shoulders', 'dog', 'lie', 'sh', 'a dog, in the pose the picture shows'],
     ['a moved tail of a rearing horse', 'horse', 'rear', 'tail', 'rearing up with the front legs in the air, with the legs exactly where the picture puts them'],
   ])('names the pose of %s', (_name, kind, preset, drag, words) => {
     expect(poseWords(scene(posed(kind, preset, drag)), 'P')).toContain(words);

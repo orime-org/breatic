@@ -54,7 +54,9 @@ function poseText(f: PoseFigure): string {
   const name = (preset: string): string => t(`canvas.pose.words.pose.${!person && (preset === 'sit' || preset === 'lie') ? `${preset}Animal` : preset}`);
   const moved = movedBones(f);
   if (moved.length === 0) return name(f.preset);
-  if (!LOW.has(f.preset) && moved.some((bone) => LEG[person ? 'person' : 'animal'].test(bone))) return t('canvas.pose.words.drawn');
+  // Someone sat up from lying down no longer lies, nor does an animal whose body was pulled up or down.
+  const raised = moved.includes('body') || (f.preset === 'lie' && moved.includes('torso'));
+  if (raised || (!LOW.has(f.preset) && moved.some((bone) => LEG[person ? 'person' : 'animal'].test(bone)))) return t('canvas.pose.words.drawn');
   const waved = f.preset === 'wave' && moved.some((bone) => /^[rl][UF]A$/.test(bone));
   return t(person ? 'canvas.pose.words.placed' : 'canvas.pose.words.placedAnimal', { pose: name(waved ? 'stand' : f.preset) });
 }
@@ -66,7 +68,8 @@ function poseText(f: PoseFigure): string {
  */
 function figureText(f: PoseFigure): string {
   // Someone lying on their back and seen from the side looks up, whichever way the side view faces.
-  const lying = f.kind === 'person' && f.preset === 'lie' && (f.facing === 'left' || f.facing === 'right');
+  const lying = f.kind === 'person' && f.preset === 'lie' && (f.facing === 'left' || f.facing === 'right')
+    && !movedBones(f).some((bone) => bone === 'torso' || bone === 'head');
   const facing = lying ? (f.facing === 'left' ? 'lieLeft' : 'lieRight') : f.facing;
   const common = { build: buildName(f.build), pose: poseText(f), facing: t(`canvas.pose.words.facing.${facing}`) };
   if (f.kind !== 'person') return t('canvas.pose.words.animal', { who: t(`canvas.pose.words.who.${f.kind}`), ...common });

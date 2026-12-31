@@ -1474,7 +1474,7 @@
       },
       "note": "Enviado ao modelo junto com a imagem",
       "words": {
-        "image": "{image} é um esquema de poses que serve apenas para indicar a composição e as poses. {people, select, yes {Cada figura colorida representa uma pessoa real. As cores só diferenciam as partes do corpo (tronco cinza, braço direito azul, braço esquerdo vermelho, perna direita verde, perna esquerda roxa{animals, select, yes {; em um animal, as patas dianteiras têm as cores dos braços} other {}}) e não têm relação com a pele nem com as roupas, e o branco também não é o fundo; crie de novo o estilo e as cores das roupas de acordo com o prompt e a cena, com as duas mangas da mesma cor e as duas pernas da calça da mesma cor.} other {As cores só diferenciam as partes do corpo (tronco cinza, pata dianteira direita azul, pata dianteira esquerda vermelha, pata traseira direita verde, pata traseira esquerda roxa) e não têm relação com a pelagem, e o branco também não é o fundo.}} {several, select, yes {Da esquerda para a direita há {count}: {figures}} other {A imagem mostra {figures}}}. Siga a imagem nas posições, poses, direções, alturas e portes.{people, select, yes { Se o prompt disser quem são as pessoas, que idade têm ou o que vestem, siga o prompt.} other {}}",
+        "image": "{image} é um esquema de poses que serve apenas para indicar a composição e as poses. {people, select, yes {Cada figura humana colorida representa uma pessoa real. As cores só diferenciam as partes do corpo (tronco cinza, braço direito azul, braço esquerdo vermelho, perna direita verde, perna esquerda roxa{animals, select, yes {; em um animal, as patas dianteiras têm as cores dos braços} other {}}) e não têm relação com a pele nem com as roupas, e o branco também não é o fundo; crie de novo o estilo e as cores das roupas de acordo com o prompt e a cena, com as duas mangas da mesma cor e as duas pernas da calça da mesma cor.} other {As cores só diferenciam as partes do corpo (tronco cinza, pata dianteira direita azul, pata dianteira esquerda vermelha, pata traseira direita verde, pata traseira esquerda roxa) e não têm relação com a pelagem, e o branco também não é o fundo.}} {several, select, yes {Da esquerda para a direita há {count}: {figures}} other {A imagem mostra {figures}}}. Siga a imagem nas posições, poses, direções, alturas e portes.{people, select, yes { Se o prompt disser quem são as pessoas, que idade têm ou o que vestem, siga o prompt.} other {}}",
         "person": "{who}, com cerca de {height} de altura{build, select, slim {, de porte magro} sturdy {, de porte robusto} heavy {, de porte gordo} other {}}, {pose}, {facing}",
         "animal": "{who}{build, select, slim {, de porte magro} sturdy {, de porte robusto} heavy {, de porte gordo} other {}}, {pose}, {facing}",
         "nth": "número {n}, {figure}",
@@ -1513,8 +1513,8 @@
           "back": "de costas para a câmera, sem mostrar o rosto",
           "left": "de perfil, olhando para a esquerda da imagem",
           "right": "de perfil, olhando para a direita da imagem",
-          "lieLeft": "vista de lado, com o rosto para cima e a cabeça à direita da imagem",
-          "lieRight": "vista de lado, com o rosto para cima e a cabeça à esquerda da imagem"
+          "lieLeft": "em vista lateral, com o rosto para cima e a cabeça à direita da imagem",
+          "lieRight": "em vista lateral, com o rosto para cima e a cabeça à esquerda da imagem"
         }
       }
     },
