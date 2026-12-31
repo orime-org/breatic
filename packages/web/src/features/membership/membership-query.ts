@@ -31,8 +31,7 @@ export function membershipQueryKey(
 /**
  * The address parameter that opens the membership panel on any signed-in page,
  * as `?panel=membership` (inner#2158, inner#1058): the prepaid expiry reminder
- * and the automatic charge reminder, in the bell and in the mail, lead there,
- * and a completed membership change loads the page anew with it. As
+ * and the automatic charge reminder, in the bell and in the mail, lead there. As
  * `?panel=credits` it opens the credits panel where packs are assigned
  * (inner#1680).
  */

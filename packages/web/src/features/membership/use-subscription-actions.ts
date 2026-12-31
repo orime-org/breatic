@@ -34,7 +34,7 @@ import {
 } from '@web/data/api/subscription';
 import { usePageRestored } from '@web/lib/use-page-restored';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
-import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_PANEL_PARAM, MEMBERSHIP_QUERY_ROOT, rereadMembership, wentThrough } from '@web/features/membership/membership-query';
+import { isRefusal, isUnknownOutcome, membershipQueryKey, MEMBERSHIP_QUERY_ROOT, rereadMembership, wentThrough } from '@web/features/membership/membership-query';
 
 /** The run-once intent of a checkout or a plan change; one per page at a time. */
 const MEMBERSHIP_INTENT = 'membership';
@@ -72,9 +72,9 @@ export interface SubscriptionActions {
  *
  * How much gets re-read differs, because how much changed differs. Choosing a
  * tier moves the tier itself, which the top bar renders out of the session
- * payload, so that one reloads the page and comes back to the open panel. Cancelling and resuming move no tier
+ * payload, so the account is re-read with the panel. Cancelling and resuming move no tier
  * at all — they only set a flag on the subscription — so they re-read this
- * panel's own query and leave the user where they were.
+ * panel's own query. The page under the panel stays as it is either way (inner#1040).
  * @param subscription - The account's subscription, or null when this
  *   deployment sells none.
  * @param closeConfirming - Closes the open confirmation.
@@ -104,12 +104,17 @@ export function useSubscriptionActions(
   // Cancelling and resuming do not move the tier — `cancelling` still earns
   // the tier it was paid for, and the server sends nothing but
   // `cancel_at_period_end` — so there is nothing outside this panel to
-  // refresh. Reloading the whole page for them closed the panel the user
-  // was standing in, threw away whatever page was underneath it, and left no
-  // sign that anything had happened.
+  // refresh.
   const refreshPanel = React.useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_ROOT });
   }, [queryClient]);
+
+  // Reads again what is worked out from the membership once that has been read:
+  // an open confirmation's quote and the referral view.
+  const rereadDerived = React.useCallback((): void => {
+    const read = hashKey(membershipQueryKey(userId));
+    void queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_ROOT, predicate: (query) => query.queryHash !== read });
+  }, [queryClient, userId]);
 
   // Every one of these can fail without anything being broken: two tabs open
   // on this panel and one of them subscribes first makes the other one's
@@ -133,11 +138,9 @@ export function useSubscriptionActions(
       // Only another amount can be confirmed again; any other reason has been said, and stands.
       if (!(isRefusal(err) && err.reason === QUOTE_EXPIRED_REASON)) closeConfirming();
       await reread;
-      // Only then what is worked out from it: an open confirmation's quote and the referral view.
-      const read = hashKey(membershipQueryKey(userId));
-      void queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_ROOT, predicate: (query) => query.queryHash !== read });
+      rereadDerived();
     },
-    [t, queryClient, userId, closeConfirming],
+    [t, queryClient, userId, closeConfirming, rereadDerived],
   );
 
   // Back from the payment page as it was left: a purchase is confirmed anew,
@@ -187,28 +190,21 @@ export function useSubscriptionActions(
             window.location.assign(answer.url);
             return 'leaving';
           }
-          const here = new URL(window.location.href);
-          if (here.pathname !== pressedOn) {
-            // The buyer went to another page meanwhile, which stays as it is.
-            // A payment still to be made is finished from the panel.
-            if (answer.status === 'applied') toast.success(t('membership.changeDone'));
-            else toast.info(t('membership.notice.upgradePending'));
-            closeConfirming();
-            void rereadMembership(queryClient, userId);
-            return undefined;
-          }
+          // The panel waits on until it shows what the account holds now.
+          closeConfirming();
+          setPending({ kind: 'choose', offer });
+          void rereadMembership(queryClient, userId).then(rereadDerived).finally(() => setPending(null));
           // The difference was not charged, so Stripe is holding the change
           // until it is. Sending them straight to the invoice is the whole of
-          // "there is a way to finish paying".
-          if (answer.payableInvoiceUrl) {
+          // "there is a way to finish paying". A buyer who went to another page
+          // meanwhile, or stays on this one, finishes it from the panel.
+          if (answer.payableInvoiceUrl && new URL(window.location.href).pathname === pressedOn) {
             window.location.assign(answer.payableInvoiceUrl);
             return 'leaving';
           }
-          // Loaded anew with the panel open, so the new tier is what the buyer
-          // sees next, in place of the page that showed the old one.
-          here.searchParams.set(MEMBERSHIP_PANEL_PARAM, 'membership');
-          window.location.replace(here.toString());
-          return 'leaving';
+          if (answer.status === 'applied') toast.success(t('membership.changeDone'));
+          else toast.info(t('membership.notice.upgradePending'));
+          return undefined;
         },
         onFailure: async (err) => {
           setPending({ kind: 'choose', offer });
@@ -217,7 +213,7 @@ export function useSubscriptionActions(
         },
       });
     },
-    [ownPending, subscription, failed, closeConfirming, queryClient, userId, t],
+    [ownPending, subscription, failed, closeConfirming, rereadDerived, queryClient, userId, t],
   );
 
   // Cancel and resume run here; they wait while a checkout is out, which is
