@@ -116,8 +116,8 @@ describe("the shipped provider configuration", () => {
   it("prices every model a full deployment reaches directly: the agent's", () => {
     const keys = Object.fromEntries(Object.values(shipped().upstreams).map((u) => [u.key_env, "k"]));
     const provider = createProvider({ config: shipped(), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
-    const agent = yaml<{ default_model: string; consolidation_model: string }>("agent.yaml");
-    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model])).not.toThrow();
+    const agent = yaml<{ chat_models: { id: string }[]; consolidation_model: string }>("agent.yaml");
+    expect(() => provider.llm.assertModelsPriced([...agent.chat_models.map((m) => m.id), agent.consolidation_model])).not.toThrow();
   });
 
   it("states OpenRouter's unit price beside each direct price, for cheapest calls to rank both", () => {
