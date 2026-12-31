@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { ToolSet } from "ai";
-import { logger, registerAccountConsumer, withActorAdmission, type AccountConsumer, type AccountIdentity, type DbTx } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, logger, registerAccountConsumer, withActorAdmission, type AccountConsumer, type AccountIdentity, type DbTx } from "@breatic/core";
 
 /** The local abort reason that ends Agent continuation while accepted uploads settle. */
 export const ACCOUNT_FROZEN_STOP = Symbol("account-frozen-stop");
@@ -45,17 +45,24 @@ export async function admitAgentAction<T>(identity: AccountIdentity, action: (tx
  * opens has registered its own `agent` consumer (inner#2522, design 3.4), so a deployment's status never reads zero
  * between the two.
  * @param identity - The identity the request was admitted with.
- * @returns The consumer, for the caller to release once its runs have opened or it opened none.
+ * @returns The consumer, for the caller to release once its runs have opened or it opened none; its release never
+ * fails the request, since a record left behind ends with its lease.
  * @throws {AccountAccessError} When the account or identity is no longer usable.
  * @throws {Error} When the consumer registry cannot be written.
  */
 export async function holdAgentAdmission(identity: AccountIdentity): Promise<AccountConsumer> {
-  return registerAccountConsumer({
-    ...identity, kind: "agent-admission",
+  const consumer = await registerAccountConsumer({
+    ...identity, kind: ACCOUNT_CONSUMER_KIND.agentAdmission,
     // It holds no work of its own to stop: the runs it waits for register and stop their own consumers.
     stop: () => {},
     onError: (err) => logger.error({ err, userId: identity.userId }, "agent_admission_consumer_failed"),
   });
+  return {
+    isActive: () => consumer.isActive(),
+    release: () => consumer.release().catch((err: unknown) => {
+      logger.error({ err, userId: identity.userId }, "agent_admission_release_failed");
+    }),
+  };
 }
 
 /**

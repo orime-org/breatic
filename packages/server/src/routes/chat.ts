@@ -9,7 +9,7 @@
  * which replays the run's resumable stream (inner#1717).
  */
 
-import { accountActivityRepo, validate, AppError, GenerationPausedError, generationAdmissionRepo, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
+import { accountActivityRepo, appErrorBody, validate, AppError, GenerationPausedError, generationAdmissionRepo, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError, type AccountConsumer } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { admitAgentAction, guardAgentOutput, holdAgentAdmission } from "@server/agent/account-run-access.js";
@@ -203,7 +203,7 @@ function shuttingDown(c: Context<{ Variables: AuthVariables }>): Response {
  */
 function pausedFinal(c: Context<{ Variables: AuthVariables }>, err: GenerationPausedError): Response {
   return c.json(
-    { error: { code: err.statusCode, message: err.message, reason: err.reason } },
+    appErrorBody(err),
     503,
     { "Retry-After": String(err.retryAfterSeconds), "Idempotency-Status": "done" },
   );
@@ -294,10 +294,13 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     // waits for the run to write its failed ending before the pools close.
     return heldThroughShutdown(ctx, async () => {
       if (isShuttingDown()) return shuttingDown(c);
-      // Counted from before the pause is read until every run this answer opens has registered (inner#2522).
-      const admission = await holdAgentAdmission(identity);
+      let admission: AccountConsumer | undefined;
       const openings: Array<Promise<unknown>> = [];
       try {
+      // Refused before anything is registered while a pause is open; otherwise counted from before the pause is read
+      // until every run this answer opens has registered (inner#2522).
+      if (await generationAdmissionRepo.readPause() !== null) throw new GenerationPausedError();
+      admission = await holdAgentAdmission(identity);
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
       const runId = randomUUID();
@@ -366,12 +369,13 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       }).opened;
       return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
       } catch (err) {
-        // A questionnaire's answer is the user's press and final; a Space read the page sends itself waits for Retry-After.
+        // A questionnaire's answer is the user's press and final; a Space read the page sends itself is answered again
+        // when the resume announces it.
         if (err instanceof GenerationPausedError && answer !== undefined) return pausedFinal(c, err);
         throw err;
       } finally {
         await Promise.allSettled(openings);
-        await admission.release();
+        await admission?.release();
       }
     });
   }
@@ -389,7 +393,9 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     acceptLanguage: getActiveLocale(),
     accessVersion: identity.accessVersion,
   };
-  // Counted from before the pause is read until the run it opens has registered (inner#2522).
+  // Refused before anything is registered while a pause is open; otherwise counted from before the pause is read until
+  // the run it opens has registered (inner#2522).
+  if (await generationAdmissionRepo.readPause() !== null) return pausedFinal(c, new GenerationPausedError());
   const admission = await holdAgentAdmission(identity);
   try {
   let queued: Awaited<ReturnType<ReturnType<typeof chatQueue>["enqueue"]>>;
@@ -479,7 +485,9 @@ chat.post(
         });
       }
       const identity = c.get("accountIdentity");
-      // While new generation is paused no run opens here: what waits stays queued for a sync after the resume (inner#2522).
+      // While new generation is paused no run opens here and nothing is registered: what waits stays queued for a sync
+      // after the resume (inner#2522).
+      if (await generationAdmissionRepo.readPause() === null) {
       const admission = await holdAgentAdmission(identity);
       try {
       const claimed = await admitAgentAction(identity, async (tx) => {
@@ -504,6 +512,7 @@ chat.post(
       }
       } finally {
         await admission.release();
+      }
       }
     }
     const now = await queue.peek(conversation.id);

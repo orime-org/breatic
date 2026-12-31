@@ -7,7 +7,7 @@ const logged = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn(),
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   // The pause has its own integration tests (inner#2522); here nothing is paused.
-  generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {} },
+  generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {}, readPause: async () => null },
   logger: logged,
   // The route is rate limited (inner#1860); whether a request is throttled is
   // not this file's subject, so every request is admitted.

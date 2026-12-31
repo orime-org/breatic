@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@breatic/core", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   // The pause has its own integration tests (inner#2522); here nothing is paused.
-  generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {} },
+  generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {}, readPause: async () => null },
   logger: { error: vi.fn(), info: h.info, warn: vi.fn(), debug: vi.fn() },
   checkRateLimit: async () => ({ allowed: true }),
   getRedis: () => ({}),

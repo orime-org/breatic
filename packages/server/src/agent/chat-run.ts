@@ -17,7 +17,7 @@
  * shutdown waits for it before closing the pools it needs.
  */
 import { FAILED_DATA_PART } from "@breatic/shared";
-import { AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
@@ -142,7 +142,7 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   let consumer: AccountConsumer | undefined;
   try {
     consumer = await registerAccountConsumer({
-      userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
+      userId: start.userId, accessVersion: start.accessVersion, kind: ACCOUNT_CONSUMER_KIND.agent,
       stop: async (cause) => { stop.abort(cause === "access_ended" ? ACCOUNT_FROZEN_STOP : new ShutdownAbort()); await finished; },
       onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
     });

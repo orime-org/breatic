@@ -13,7 +13,7 @@ import { newId } from "@breatic/shared";
 import { Hono } from "hono";
 import type { StreamingApi } from "hono/utils/stream";
 import { streamUntilClientLeaves } from "@server/utils/sse-stream.js";
-import { validate, ForbiddenError, generationAdmissionRepo, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, registerAccountConsumer, type AccountConsumer } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, validate, ForbiddenError, GenerationPausedError, generationAdmissionRepo, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, registerAccountConsumer, type AccountConsumer } from "@breatic/core";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
@@ -166,10 +166,12 @@ textTools.post(
     const halt = new AbortController();
     let drained!: () => void;
     const done = new Promise<void>((resolve) => { drained = resolve; });
+    // Refused before registering while a pause is open, so refused presses add nothing to a deployment's status.
+    if (await generationAdmissionRepo.readPause() !== null) throw new GenerationPausedError();
     let consumer: AccountConsumer;
     try {
       consumer = await registerAccountConsumer({
-        ...c.get("accountIdentity"), kind: "text", onError: report,
+        ...c.get("accountIdentity"), kind: ACCOUNT_CONSUMER_KIND.text, onError: report,
         stop: async (): Promise<void> => { halt.abort(); await done; },
       });
     } catch (err) {
@@ -181,7 +183,7 @@ textTools.post(
     try {
       await generationAdmissionRepo.assertOpenNow();
     } catch (err) {
-      await consumer.release();
+      await consumer.release().catch(report);
       throw err;
     }
     const untrack = trackRun(halt);
