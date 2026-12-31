@@ -825,7 +825,8 @@ export function renderProductGuide(): string {
       "as a small " +
       "chip in the box above the text, with a type and a name and a spinner while it uploads; hovering it " +
       "previews it and its X removes it. A " +
-      "chip that could not be uploaded or read shows a red mark and says why; it has to be removed with its X before " +
+      `chip that could not be uploaded or read shows a red mark and says why, or only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))} for ` +
+      "anything else that stopped the upload, a lost connection or a full storage among them; it has to be removed with its X before " +
       "the message can go. Something that cannot be attached at all -- too many items, a file too large or of a " +
       `kind that is not taken, or ${quoted(t("chat.composer.attachTooLong"))} -- is said in a short message at ` +
       "the top of the screen that goes away by itself. When a message cannot be sent at that moment, such a " +
@@ -3336,8 +3337,9 @@ export function renderProductGuide(): string {
       "and generations alike; what is already there keeps working. Deleting nodes or spaces, or archiving projects, frees none of it; the " +
       "admin handing a team studio to someone else does. It opens instead of the file picker when a picture, video or sound " +
       "node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
-      "everywhere else; a proposal's step that waited for another says it on its node instead, and a file this chat saves " +
-      "itself says it here. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
+      `everywhere else, as when they add a file to the chat box, whose chip then says only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))}. ` +
+      "It does not open in two cases: a proposal's step that waited for another says it on its node, and a picture the Agent " +
+      "saves says it in a red line in the Agent's reply. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
       "already keeps takes no room, so pasting it again works. For the admin the dialog says how much storage they have; for " +
       `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
       `${quoted(t("canvas.generatePanel.errorStorageFull"))} ${quoted(t("membership.limit.gotIt"))}, or ` +
@@ -3415,7 +3417,8 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
     `How the user operates our product, in sections; name the ones you need. ${PREAMBLE} ` +
     `Sections: ${renderIndex()} ` +
     "Whatever a section says of something that fails or is refused, what a full storage stops is told in " +
-    'a dialog, which "When something is wrong" describes. ' +
+    'a dialog, which "When something is wrong" describes, ' +
+    "except a picture the Agent saves (a red line in its reply) and a proposal's step that waited for another (on its node). " +
     "Read the sections before telling the user how to do something here. " +
     "Describe only what it says. Name a control with words on it by the quoted name it gives, " +
     "which is what the user's screen shows; describe an icon-only control the way it describes it.",

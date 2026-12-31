@@ -1556,7 +1556,13 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
     expect(storage).toContain("Anything that would store a new picture, video, sound or 3D file is refused with it, uploads and generations alike");
     // A text node's upload and a document's Open file read text in, so they open their picker all the same.
     expect(storage).toContain("opens instead of the file picker when a picture, video or sound node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file");
-    expect(storage).toContain("a proposal's step that waited for another says it on its node instead");
+    expect(storage).toContain("right after the user acts everywhere else, as when they add a file to the chat box, whose chip then says only \"Upload failed\".");
+    expect(storage).toContain(
+      "It does not open in two cases: a proposal's step that waited for another says it on its node, and a picture the Agent saves says it in a red line in the Agent's reply.",
+    );
+    expect(section("The chat panel").replace(/\s+/g, " ")).toContain(
+      'shows a red mark and says why, or only "Upload failed" for anything else that stopped the upload, a lost connection or a full storage among them;',
+    );
     expect(storage).toContain("Text is still read in, a Word file's too, but the pictures in that file fail");
     expect(storage).toContain("already keeps takes no room");
   });

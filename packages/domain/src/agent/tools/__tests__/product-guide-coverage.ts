@@ -1508,7 +1508,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.composer.attachTooLarge": { described: /is said in a short message at\s+the top of the screen/ },
   "chat.composer.attachUnavailable": { described: /is said in a short message at\s+the top of the screen/ },
   "chat.composer.attachUnsupported": { described: /is said in a short message at\s+the top of the screen/ },
-  "chat.composer.attachmentFailed": { described: /could not be uploaded or read shows a red mark and says why/ },
   "chat.composer.attachmentUploading": { excluded: REASONS.SCREEN_READER, look: /a spinner while it uploads/ },
   "chat.composer.chipsAria": { excluded: REASONS.SCREEN_READER, look: /Each attachment shows as a small chip/ },
   "chat.composer.inputAria": { excluded: REASONS.SCREEN_READER, look: /The empty box reads/ },

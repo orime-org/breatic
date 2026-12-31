@@ -302,9 +302,9 @@ describe("the index in the tool's description", () => {
 describe("what holds in every section (inner#1040)", () => {
   it("tells beside the index how a full storage is told, so a section read alone does not mislead", () => {
     expect(described()).toContain(
-      'Whatever a section says of something that fails or is refused, what a full storage stops is told in a dialog, which "When something is wrong" describes.',
+      'Whatever a section says of something that fails or is refused, what a full storage stops is told in a dialog, which "When something is wrong" describes, ' +
+        "except a picture the Agent saves (a red line in its reply) and a proposal's step that waited for another (on its node).",
     );
-    expect(sections().filter(({ name, text }) => name !== "When something is wrong" && text.includes("full storage")).map(({ name }) => name)).toEqual([]);
   });
 });
 
