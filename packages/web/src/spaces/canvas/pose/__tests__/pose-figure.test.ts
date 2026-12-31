@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FACINGS,
+  bonesOf,
   boxOf,
   copyFigure,
   flipFigure,
@@ -201,6 +202,30 @@ describe('turning a figure', () => {
     const flipped = jointsOf(turnFigure(flipFigure(run, SQUARE), 'right', SQUARE), SQUARE);
     // The other leg leads, by the same stride.
     expect(flipped.lFo[0] - flipped.rFo[0]).toBeCloseTo(plain.rFo[0] - plain.lFo[0], 6);
+  });
+
+  it('is as far from its pose after a turn as it was before', () => {
+    const angles = (f: PoseFigure): number[] => Object.values(bonesOf(f)).map(([angle]) => angle);
+    fc.assert(fc.property(figures, fc.boolean(), drags, fc.constantFrom(...FACINGS), ({ figure, frame }, flipped, moves, facing) => {
+      const f = flipped ? flipFigure(figure, frame) : figure;
+      const pulled = drag(f, frame, moves);
+      const [from, to, was, now] = [f, pulled, turnFigure(f, facing, frame), turnFigure(pulled, facing, frame)].map(angles);
+      const off = (a: number, b: number): number => Math.cos(((a - b) * Math.PI) / 180);
+      from.forEach((angle, i) => expect(off(to[i], angle)).toBeCloseTo(off(now[i], was[i]), 3));
+    }));
+  });
+
+  it('keeps a nudged body whole when it is turned to the side', () => {
+    const lying = flipFigure(withPreset(newFigure('person', 0.5, SQUARE, []), 'lie', SQUARE), SQUARE);
+    const [x, y] = jointsOf(lying, SQUARE).neck;
+    const person = jointsOf(turnFigure(pullHandle(lying, 'neck', [x, y - 12], SQUARE), 'right', SQUARE), SQUARE);
+    expect(person.crown[0]).toBeLessThan(person.hip[0]);
+    expect(person.rFo[0]).toBeGreaterThan(person.hip[0]);
+    const front = turnFigure(newFigure('dog', 0.5, SQUARE, []), 'front', SQUARE);
+    const { sh } = jointsOf(front, SQUARE);
+    const dog = jointsOf(turnFigure(pullHandle(front, 'sh', [sh[0] + 5, sh[1]], SQUARE), 'right', SQUARE), SQUARE);
+    expect(dog.rFP[1]).toBeGreaterThan(dog.sh[1] + 200);
+    expect(dog.rHP[1]).toBeGreaterThan(dog.hip[1] + 200);
   });
 
   it('shows a dragged limb at the length the new side shows it', () => {

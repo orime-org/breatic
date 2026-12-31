@@ -489,17 +489,18 @@ export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame):
 }
 
 /**
- * A figure turned to another facing: what the user moved keeps its direction, mirrored where the picture mirrors, at
- * the length the new side shows it, and the rest takes the pose as seen from there.
+ * A figure turned to another facing: it takes the pose as seen from there, and what the user moved is as far from it as
+ * before, mirrored where the picture mirrors.
  * @param f - The figure.
  * @param facing - The new facing.
  * @param frame - The picture's size.
  * @returns The figure, on the same ground.
  */
 export function turnFigure(f: PoseFigure, facing: Facing, frame: Frame): PoseFigure {
+  const posed = posedBones(f);
   const bones = posedBones(f, facing);
   const m = sense(f.facing) * sense(facing);
-  for (const name of movedBones(f)) bones[name] = [bonesOf(f)[name][0] * m, bones[name][1]];
+  for (const name of movedBones(f)) bones[name] = [wrap(bones[name][0] + (bonesOf(f)[name][0] - posed[name][0]) * m), bones[name][1]];
   return keepGround(f, withBones({ ...f, facing }, bones), frame);
 }
 
