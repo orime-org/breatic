@@ -949,8 +949,9 @@ export function renderProductGuide(): string {
       "the project's spaces as an online one. It is run by a program on the user's own computer, such as Claude Code or " +
       "Codex, so it also writes code and uses files there. Its thinking runs on the user's account with that program and " +
       "takes no credits; what it generates, and the videos and sounds it watches or listens to, take credits as usual. A " +
-      "local Agent can only be made in the desktop app; in a browser the choice shows " +
-      `${quoted(t("localAgents.getClient.title"))} with ${quoted(t("localAgents.getClient.action"))}. In the desktop app ` +
+      "local Agent can only be made in the desktop app, which cannot be downloaded yet: in a browser the choice is greyed " +
+      `out and says ${quoted(t("localAgents.getClient.comingSoon"))}, and so does the button under ` +
+      `${quoted(t("localAgents.getClient.title"))} in the ${quoted(t("localAgents.heading"))} settings. In the desktop app ` +
       `${quoted(t("chat.agent.home.local"))} is already picked once a program is chosen on this computer. There the ` +
       `dialog also names the ${quoted(t("chat.local.folder"))} on this computer, where the project's local Agents work: a ` +
       "new folder made along with the Agent, or one of the user's own picked there with " +

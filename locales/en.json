@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "Local Agents work in the desktop app",
       "body": "They are run by programs on your computer, such as Claude Code and Codex. Install the Breatic desktop app first.",
-      "action": "Get the desktop app"
+      "action": "Get the desktop app",
+      "comingSoon": "Desktop app coming soon"
     }
   },
   "credits": {

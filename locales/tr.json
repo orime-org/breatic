@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "Yerel ajanlar masaüstü uygulamasında çalışır",
       "body": "Claude Code ve Codex gibi bilgisayarınızdaki programlarla çalışırlar. Önce Breatic masaüstü uygulamasını yükleyin.",
-      "action": "Masaüstü uygulamasını edinin"
+      "action": "Masaüstü uygulamasını edinin",
+      "comingSoon": "Masaüstü uygulaması yakında"
     }
   },
   "credits": {

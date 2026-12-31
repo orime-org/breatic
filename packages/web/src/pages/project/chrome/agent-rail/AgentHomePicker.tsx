@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@web/components/ui/radio-group';
 import { GetClientCard } from '@web/features/local-agents/GetClientCard';
 import { getLocalAgents, useChosenProgram, useProjectFolder, useThisComputer } from '@web/features/local-agents/local-agents-query';
 import { useTranslation } from '@web/i18n/use-translation';
+import { DOWNLOAD_URL } from '@web/lib/official-home';
 import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { chooseProjectFolder } from '@web/pages/project/chat/choose-project-folder';
@@ -33,7 +34,8 @@ interface AgentHomePickerProps {
 /**
  * Where a new Agent runs (inner#2487, design 5): online, or on this computer.
  * Under a local one stand the program that will run it and the folder it works
- * in, or, in a browser, the way to the client.
+ * in, or, in a browser, the way to the client; while the client cannot be
+ * downloaded yet, a browser greys the local one out.
  * @param root0 - The component props.
  * @param root0.local - Whether it runs on this computer.
  * @param root0.project - The Project, whose folder on this computer it works in.
@@ -48,24 +50,28 @@ export function AgentHomePicker({ local, project, onChange, onSettings }: AgentH
     <div className='flex flex-col gap-2'>
       <Label>{t('chat.agent.home.label')}</Label>
       <RadioGroup value={local ? 'local' : 'online'} onValueChange={(next) => onChange(next === 'local')} className='grid grid-cols-2 gap-2'>
-        {HOMES.map(({ home, icon: Icon, titleKey, descKey }) => (
-          <Label
-            key={home}
-            className={cn(
-              'flex cursor-pointer items-start gap-2 rounded-chrome border px-3 py-2 transition-colors',
-              (home === 'local') === local ? 'border-active-border' : 'border-border hover:bg-accent',
-            )}
-          >
-            <RadioGroupItem value={home} data-testid={`home-${home}-radio`} className='mt-0.5' />
-            <span data-testid={`home-${home}`} className='flex min-w-0 flex-col gap-0.5'>
-              <span className='flex items-center gap-1.5 text-sm font-medium'>
-                <Icon className='size-4' />
-                {t(titleKey)}
+        {HOMES.map(({ home, icon: Icon, titleKey, descKey }) => {
+          const coming = home === 'local' && DOWNLOAD_URL === null && getLocalAgents() === null;
+          return (
+            <Label
+              key={home}
+              className={cn(
+                'flex items-start gap-2 rounded-chrome border px-3 py-2 transition-colors',
+                coming ? 'cursor-not-allowed' : 'cursor-pointer',
+                (home === 'local') === local ? 'border-active-border' : cn('border-border', !coming && 'hover:bg-accent'),
+              )}
+            >
+              <RadioGroupItem value={home} disabled={coming} data-testid={`home-${home}-radio`} className='mt-0.5' />
+              <span data-testid={`home-${home}`} className='flex min-w-0 flex-col gap-0.5'>
+                <span className={cn('flex items-center gap-1.5 text-sm font-medium', coming && 'opacity-50')}>
+                  <Icon className='size-4' />
+                  {t(titleKey)}
+                </span>
+                <span className='text-xs font-normal text-muted-foreground'>{t(coming ? 'localAgents.getClient.comingSoon' : descKey)}</span>
               </span>
-              <span className='text-xs font-normal text-muted-foreground'>{t(descKey)}</span>
-            </span>
-          </Label>
-        ))}
+            </Label>
+          );
+        })}
       </RadioGroup>
       {!local ? null : getLocalAgents() === null ? (
         <GetClientCard />

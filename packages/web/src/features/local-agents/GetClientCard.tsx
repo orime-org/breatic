@@ -10,7 +10,7 @@ import { DOWNLOAD_URL } from '@web/lib/official-home';
 
 /**
  * What a browser shows where the client would show local Agents: they need the
- * client, and where to get it (inner#2487).
+ * client, and where to get it, or that it is coming (inner#2487).
  * @returns The card.
  */
 export function GetClientCard(): React.JSX.Element {
@@ -22,12 +22,16 @@ export function GetClientCard(): React.JSX.Element {
         {t('localAgents.getClient.title')}
       </span>
       <p className='text-xs text-muted-foreground'>{t('localAgents.getClient.body')}</p>
-      <Button asChild size='sm' className='gap-1.5'>
-        <a href={DOWNLOAD_URL} target='_blank' rel='noopener noreferrer'>
-          <Download className='size-3.5' />
-          {t('localAgents.getClient.action')}
-        </a>
-      </Button>
+      {DOWNLOAD_URL === null ? (
+        <Button size='sm' disabled>{t('localAgents.getClient.comingSoon')}</Button>
+      ) : (
+        <Button asChild size='sm' className='gap-1.5'>
+          <a href={DOWNLOAD_URL} target='_blank' rel='noopener noreferrer'>
+            <Download className='size-3.5' />
+            {t('localAgents.getClient.action')}
+          </a>
+        </Button>
+      )}
     </div>
   );
 }

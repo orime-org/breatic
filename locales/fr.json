@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "Les agents locaux s’utilisent dans l’application de bureau",
       "body": "Ils sont exécutés par des programmes de votre ordinateur, comme Claude Code et Codex. Installez d’abord l’application de bureau Breatic.",
-      "action": "Obtenir l’application de bureau"
+      "action": "Obtenir l’application de bureau",
+      "comingSoon": "Application de bureau bientôt disponible"
     }
   },
   "credits": {

@@ -6318,7 +6318,8 @@
     "getClient": {
       "title": "로컬 에이전트는 데스크톱 앱에서 사용합니다",
       "body": "Claude Code, Codex 등 내 컴퓨터에 있는 프로그램으로 실행됩니다. 먼저 Breatic 데스크톱 앱을 설치하세요.",
-      "action": "데스크톱 앱 받기"
+      "action": "데스크톱 앱 받기",
+      "comingSoon": "데스크톱 앱 출시 예정"
     }
   },
   "credits": {

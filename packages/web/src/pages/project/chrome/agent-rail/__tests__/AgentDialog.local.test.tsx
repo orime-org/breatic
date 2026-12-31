@@ -8,6 +8,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+/** Where the desktop app is downloaded, which nothing is until it is released. */
+const download = vi.hoisted(() => ({ url: null as string | null }));
+vi.mock('@web/lib/official-home', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  get DOWNLOAD_URL() { return download.url; },
+}));
+
 import type { ConversationOnTheWire } from '@web/data/api/chat';
 import { AgentDialog } from '@web/pages/project/chrome/agent-rail/AgentDialog';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
@@ -36,6 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   uninstallLocalAgents();
+  download.url = null;
   useConversationRuntime.setState({ listByProject: {} });
 });
 
@@ -81,10 +89,20 @@ describe('where a new Agent runs', () => {
     await waitFor(() => expect(create()).toBeEnabled());
   });
 
-  it('offers the client in a browser, where a local one cannot be made', async () => {
+  it('is greyed out in a browser until the desktop app can be downloaded, and says so', async () => {
+    open();
+    expect(screen.getByTestId('home-local')).toHaveTextContent('Desktop app coming soon');
+    expect(screen.getByTestId('home-local-radio')).toBeDisabled();
+    await userEvent.click(screen.getByTestId('home-local'));
+    expect(screen.queryByTestId('local-get-client')).toBeNull();
+    expect(create()).toBeEnabled();
+  });
+
+  it('offers the client in a browser once it can be downloaded, where a local one cannot be made', async () => {
+    download.url = 'https://example.test/download/';
     open();
     await userEvent.click(screen.getByTestId('home-local'));
-    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', download.url);
     expect(create()).toBeDisabled();
     await userEvent.click(screen.getByTestId('home-online'));
     expect(create()).toBeEnabled();

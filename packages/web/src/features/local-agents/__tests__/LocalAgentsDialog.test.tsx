@@ -14,8 +14,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast: toastMock }));
 
+/** Where the desktop app is downloaded, which nothing is until it is released. */
+const download = vi.hoisted(() => ({ url: null as string | null }));
+vi.mock('@web/lib/official-home', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  get DOWNLOAD_URL() { return download.url; },
+}));
+
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
-import { DOWNLOAD_URL } from '@web/lib/official-home';
 import { installLocalAgents, uninstallLocalAgents, type FakeLocalAgents } from '@web/test-utils/local-agents-bridge';
 
 /** Open the settings. */
@@ -39,7 +45,10 @@ beforeEach(() => {
   client = installLocalAgents();
   toastMock.error.mockReset();
 });
-afterEach(uninstallLocalAgents);
+afterEach(() => {
+  uninstallLocalAgents();
+  download.url = null;
+});
 
 describe('the programs on this computer', () => {
   it('are listed, saying once of the others that we have not tried them', async () => {
@@ -170,10 +179,18 @@ describe('the program all local Agents here run with', () => {
 });
 
 describe('in a browser', () => {
-  it('offers the client in place of the programs', async () => {
+  it('says the desktop app is coming while it cannot be downloaded', () => {
     uninstallLocalAgents();
     open();
-    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
+    expect(screen.getByRole('button', { name: 'Desktop app coming soon' })).toBeDisabled();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('offers the client in place of the programs once it can be downloaded', () => {
+    download.url = 'https://example.test/download/';
+    uninstallLocalAgents();
+    open();
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', download.url);
     expect(screen.queryByText(/Pick a program installed/)).toBeNull();
     expect(screen.queryByPlaceholderText('Search')).toBeNull();
   });
