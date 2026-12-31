@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Arrêté",
-      "truncated": "Coupé à la limite de longueur",
+      "truncated": "La réponse n’est pas terminée. Envoyez « continuer » pour la suite",
       "waiting": "Réponse en cours",
       "consolidating": "Mise en ordre de la mémoire de cette conversation…",
       "blocked": "En attente de votre réponse",

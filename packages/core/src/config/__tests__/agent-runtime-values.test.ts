@@ -254,16 +254,19 @@ describe("the memory keep line", () => {
 });
 
 describe("the fold trigger line (inner#1879)", () => {
-  it("ships a trigger of 750,000, a keep line of 300,000 and an output ceiling of 16,384", () => {
+  it("ships a trigger of 750,000, a keep line of 300,000 and an output ceiling of 128,000", () => {
     const config = shippedConfig();
 
     expect(config.fold_trigger_tokens).toBe(750_000);
     expect(config.memory_keep_tokens).toBe(300_000);
-    expect(config.max_output_tokens).toBe(16_384);
+    expect(config.max_output_tokens).toBe(128_000);
+    expect(config.length_continuations_per_turn).toBe(3);
   });
 
-  it("defaults the trigger to the shipped figure", () => {
+  it("defaults to the shipped figures", () => {
     expect(defaults().fold_trigger_tokens).toBe(750_000);
+    expect(defaults().max_output_tokens).toBe(128_000);
+    expect(defaults().length_continuations_per_turn).toBe(3);
   });
 
   it("refuses a keep line at or above the trigger, which would fold again on the next call", () => {

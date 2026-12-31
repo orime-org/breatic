@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "已停止",
-      "truncated": "已达长度上限",
+      "truncated": "这次没写完，发送“继续”可以接着写",
       "waiting": "正在回复",
       "consolidating": "正在整理这段对话的记忆…",
       "blocked": "等你回答",

@@ -181,7 +181,7 @@ describe('how a turn ended', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('says a turn was cut off at the length limit', () => {
+  it('says a turn ended with its answer unfinished', () => {
     render(
       <MessageBubble
         message={{ id: 'm', role: 'assistant', content: 'half a sen', truncated: true }}

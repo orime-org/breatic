@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Gestoppt",
-      "truncated": "Am Längenlimit abgeschnitten",
+      "truncated": "Die Antwort ist nicht fertig. Sende „Weiter“, um sie fortzusetzen",
       "waiting": "Antwortet",
       "consolidating": "Das Gedächtnis dieses Chats wird aufgeräumt…",
       "blocked": "Wartet auf deine Antwort",

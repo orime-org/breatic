@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "停止しました",
-      "truncated": "長さの上限に達しました",
+      "truncated": "返信はまだ途中です。「続けて」と送信すると続きを書きます",
       "waiting": "返信中",
       "consolidating": "この会話のメモリを整理しています…",
       "blocked": "回答をお待ちしています",

@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Detenido",
-      "truncated": "Cortado por el límite de longitud",
+      "truncated": "La respuesta no está terminada. Envía «continúa» para seguir",
       "waiting": "Respondiendo",
       "consolidating": "Ordenando la memoria de esta conversación…",
       "blocked": "Esperando tu respuesta",

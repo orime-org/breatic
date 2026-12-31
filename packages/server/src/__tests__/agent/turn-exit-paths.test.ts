@@ -369,8 +369,9 @@ describe("a turn the ceiling cut off", () => {
     ]);
 
     const hit = vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_call_hit_output_limit");
-    expect(hit).toHaveLength(1);
-    expect(hit[0]?.[0]).toMatchObject({
+    // The turn goes on by itself three times, and each call it makes is cut again.
+    expect(hit).toHaveLength(4);
+    for (const [line] of hit) expect(line).toMatchObject({
       userId: "u1",
       conversationId: "c1",
       upstream: TEST_UPSTREAM,

@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "Durduruldu",
-      "truncated": "Uzunluk limitinde kesildi",
+      "truncated": "Yanıt tamamlanmadı. Sürdürmek için “devam et” yazıp gönderin",
       "waiting": "Yanıtlıyor",
       "consolidating": "Bu sohbetin hafızası düzenleniyor…",
       "blocked": "Yanıtınız bekleniyor",

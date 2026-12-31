@@ -462,7 +462,7 @@
     },
     "message": {
       "interrupted": "중지됨",
-      "truncated": "길이 한도에 도달함",
+      "truncated": "답변이 아직 끝나지 않았습니다. “계속”이라고 보내면 이어서 씁니다",
       "waiting": "응답 작성 중",
       "consolidating": "이 대화의 메모리를 정리하는 중…",
       "blocked": "답변을 기다리는 중",
