@@ -73,18 +73,21 @@ const LINK_LINES: Readonly<Record<string, FailureLine>> = {
 };
 
 /**
- * The failure the model and the user are told for one refusal, whichever tool wanted the file stored.
- * @param refused - What the server refused.
+ * The failure the model and the user are told when a file was not stored, whichever tool wanted it stored.
+ * @param err - What the save threw: a refusal, or a fault on our side.
  * @returns The error to throw from `execute`.
  * @throws {never} Never.
  */
-export function saveRefusedFailure(refused: SaveRefused): Error {
-  switch (refused.kind) {
+export function saveFailure(err: unknown): Error {
+  if (!(err instanceof SaveRefused)) {
+    return toolFailed("Storing the file failed on our side. Trying once more may work.", FAILURE_LINES.ourFault, err);
+  }
+  switch (err.kind) {
     case "link":
       return toolFailed(
-        `The file at that address could not be saved (${refused.detail ?? "no reason given"}). ` +
+        `The file at that address could not be saved (${err.detail ?? "no reason given"}). ` +
           "Use another address rather than trying this one again.",
-        LINK_LINES[refused.detail ?? ""] ?? FAILURE_LINES.ourFault,
+        LINK_LINES[err.detail ?? ""] ?? FAILURE_LINES.ourFault,
       );
     case "rate_limited":
       return toolFailed(
@@ -146,12 +149,7 @@ export function makeSaveImageTool(): Tool<z.infer<typeof inputSchema>, SavedMate
         saved = await context.saveToStorage(url, abortSignal, { toolCallId });
       } catch (err) {
         if (isStop(err, abortSignal)) throw stoppedByUser();
-        if (err instanceof SaveRefused) throw saveRefusedFailure(err);
-        throw toolFailed(
-          "Saving the picture failed on our side. Trying once more may work.",
-          FAILURE_LINES.ourFault,
-          err,
-        );
+        throw saveFailure(err);
       } finally {
         running = false;
       }

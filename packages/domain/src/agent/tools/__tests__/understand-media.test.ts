@@ -599,6 +599,23 @@ describe("understand_media — a call that worked", () => {
     expect(forModel).toContain(words);
   });
 
+  it.each([
+    ["storing it", async () => { throw new Error("ft_ errored"); }, async () => null],
+    ["reading what was stored", async () => ({ url: "https://assets.test/long.mp4", mimeType: "video/mp4", width: null, height: null }), async (url: string) => {
+      if (url.startsWith("https://assets.test")) throw new Error("connection lost");
+      return null;
+    }],
+  ])("says a fault of ours as ours when %s fails for a long recording behind a link (inner#1040)", async (_step, saveToStorage, resolveCanonicalMediaSource) => {
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("too-large", { declaredType: "video/mp4", limit: 20_000_000 }));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    const { userKey, forModel } = await failureOf(execute({ items: [{ url: "https://example.com/long.mp4" }], question: "What happens?" }, toolOptions({ context: {
+      usage: usageSpy().recorder, saveToStorage, resolveCanonicalMediaSource,
+    } }) as never) as Promise<unknown>);
+    expect(userKey).toBe(FAILURE_LINES.ourFault);
+    expect(forModel).toBe("Storing the file failed on our side. Trying once more may work.");
+  });
+
   it("keeps the direct path available when the canonical source lookup fails", async () => {
     const resolveCanonicalMediaSource = vi.fn(async () => {
       throw new Error("The asset lookup is temporarily unavailable.");

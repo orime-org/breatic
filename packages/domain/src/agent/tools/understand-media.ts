@@ -22,7 +22,7 @@ import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "
 import { accountKeyFailed, isStop, stoppedByUser, toolFailed, turnedAway, type KeyHolder } from "@domain/agent/tools/failure.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
-import { SaveRefused, saveRefusedFailure, type SaveToStorage } from "@domain/agent/tools/save-image.js";
+import { saveFailure, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 import { nextCheckAt, type CompletionWaits } from "@domain/agent/completion-waits.js";
 import { failureOutcome } from "@domain/node-task/failure-outcome.js";
 import type { RegisteredLongMediaSegment } from "@domain/understand/index.js";
@@ -343,6 +343,8 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
       running = true;
 
       let answer;
+      // Whether a long file behind a link is being stored: what fails then is the save, not the service.
+      let storing = false;
       try {
         const directRequest = {
           items: input.items,
@@ -397,8 +399,10 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
             if (!(err instanceof MediaUnavailable) || err.kind !== "too-large" || !singleUrl ||
               !err.declaredType || (!err.declaredType.startsWith("audio/") && !err.declaredType.startsWith("video/")) ||
               !context.saveToStorage || !context.resolveCanonicalMediaSource) throw err;
+            storing = true;
             const saved = await context.saveToStorage(singleUrl, abortSignal, { toolCallId });
             longSource = await context.resolveCanonicalMediaSource(saved.url);
+            storing = false;
             if (!isLongAudioOrVideo(longSource)) throw err;
             if (!context.projectId || !context.actorUserId) throw new Error("Long-media ownership context is missing.");
             answer = await understandLongMedia({
@@ -432,6 +436,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
           );
         }
         if (isStop(err, abortSignal)) throw stoppedByUser();
+        if (storing) throw saveFailure(err);
         if (err instanceof LongMediaBatchIncompleteError) {
           throw toolFailed(
             "The long media answer stopped before every required batch was complete. " +
@@ -442,7 +447,6 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
         }
         if (err instanceof MediaUnavailable) throw unavailableFailure(err);
         if (err instanceof UnderstandRefused) throw refusedFailure(err);
-        if (err instanceof SaveRefused) throw saveRefusedFailure(err);
         if (err instanceof LongMediaProcessingFailed) throw longMediaFailure(err);
         throw accountKeyFailed(err, options.keyHolder) ?? serviceSilent(err, FAILURE_LINES.noConnection);
       } finally {
