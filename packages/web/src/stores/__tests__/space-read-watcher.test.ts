@@ -976,6 +976,35 @@ describe('an answer that resumes a turn', () => {
     }
   });
 
+  it('tells whoever listens as well when the connection broke before our server answered, without giving up on the call', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(new ApiException({ status: 0, message: 'Network Error', network: true }));
+    const resumed: string[] = [];
+    const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));
+    try {
+      await openPage();
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(resumed).toEqual(['c-1']));
+      expect(told).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
+  it('tells nobody when our server refused the answer because new generation is paused', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(503, { code: 503, message: 'Paused.', reason: 'generation_paused' }));
+    const resumed: string[] = [];
+    const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));
+    try {
+      await openPage();
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(answers()).toHaveLength(1));
+      await settle(10);
+      expect(resumed).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
   it('tells whoever listens which conversation it resumed', async () => {
     const resumed: string[] = [];
     const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));

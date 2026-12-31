@@ -264,27 +264,22 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
       givenUpChanged();
       return;
     }
-    // Busy: the turn was resumed elsewhere. That page may yet fail to take it
-    // and the server hand the turn back still waiting, so the call is this
-    // page's to take up again when it is announced anew. Answered already:
-    // another page of the user's read it first. Neither is anything for the
-    // user to do.
-    if (err instanceof ApiException && err.status === 409 && err.details?.reason === 'turn_busy') {
-      if (call !== null) {
-        calls.delete(call);
-        givenUpChanged();
-      }
-      return;
-    }
+    // Answered already: another page of the user's read it first, nothing for the user to do.
     if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
-    // New generation is paused for a deployment, or the server is restarting or out of reach during one (inner#2522):
-    // the turn stays paused at this read, so the call is this page's to take up again, as for a busy turn, when the
-    // resume announces it anew or at the watcher's next opening.
-    if (deferred(err)) {
+    // Busy: the turn was resumed elsewhere. That page may yet fail to take it
+    // and the server hand the turn back still waiting. Deferred: new generation
+    // is paused for a deployment, or the server is restarting or out of reach
+    // during one (inner#2522), and the turn stays paused at this read. Either
+    // way the call is this page's to take up again when the read is announced
+    // anew or at the watcher's next opening, and nothing for the user to do.
+    const busy = err instanceof ApiException && err.status === 409 && err.details?.reason === 'turn_busy';
+    if (busy || deferred(err)) {
       if (call !== null) {
         calls.delete(call);
         givenUpChanged();
       }
+      // A send that broke off before our server answered may still have resumed the turn there.
+      if (!busy && sending && !(err as ApiException).fromServer) for (const listener of resumedListeners) listener(conversationId);
       return;
     }
     if (call === null) unreadHistories.add(conversationId);
