@@ -103,18 +103,6 @@ describe('the figures of a pose image', () => {
     expect(Math.min(...others.map((x) => Math.abs(x - last!)))).toBeGreaterThan(scene.w * 0.06);
   });
 
-  it('copies a figure larger than the picture beside it, still in sight', () => {
-    for (const kind of ['person', 'horse'] as const) {
-      const base = freshScene();
-      const f = scaleFigure(withPreset(newFigure(kind, 0.5, base, []), posesOf(kind).at(-1)!, base), 4, base);
-      const { scene } = copyOf({ ...base, figures: [f] }, 1)!;
-      const [at, copy] = scene.figures.map((g) => middleOf(g, scene));
-      expect(Math.abs(at! - copy!)).toBeGreaterThan(scene.w * 0.08);
-      expect(copy).toBeGreaterThan(0);
-      expect(copy).toBeLessThan(scene.w);
-    }
-  });
-
   it('holds a large copy by its hips, so it does not jump when it is next touched', () => {
     const base = freshScene();
     const squat = scaleFigure(withPreset(turnFigure(base.figures[0]!, 'left', base), 'squat', base), 4, base);
@@ -126,9 +114,9 @@ describe('the figures of a pose image', () => {
     }
   });
 
-  it('copies one of any height and pose, however large and wherever it is held, to where the copy can be seen', () => {
+  it('copies one of any height and pose, however large and wherever it is held, beside it and in sight', () => {
     const base = freshScene();
-    const near: string[] = [];
+    const wrong: string[] = [];
     for (const [kind, height] of [['person', 130], ['person', 172], ['person', 210], ['dog', 0], ['cat', 0], ['horse', 0]] as const) {
       const f = newFigure(kind, 0.5, base, []);
       const tall = f.kind === 'person' ? withHeight(f, height, base) : f;
@@ -138,13 +126,13 @@ describe('the figures of a pose image', () => {
             for (const out of [-5000, 0, 5000]) {
               const at = moveFigure(scaleFigure(withPreset(turnFigure(tall, facing, base), preset, base), size, base), out, 0, base);
               const [one, other] = copyOf({ ...base, figures: [at] }, 1)!.scene.figures.map((g) => middleOf(g, base));
-              if (Math.abs(one! - other!) < 0.04 * base.w) near.push(`${kind} ${height} ${preset} ${facing} ${size} ${out}`);
+              if (Math.abs(one! - other!) < 0.079 * base.w || other! < -1 || other! > base.w + 1) wrong.push(`${kind} ${height} ${preset} ${facing} ${size} ${out}`);
             }
           }
         }
       }
     }
-    expect(near).toEqual([]);
+    expect(wrong).toEqual([]);
   });
 
   it('copies one held at an edge with the place it was put, so both stand alike in any pose', () => {
