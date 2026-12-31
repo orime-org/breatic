@@ -19,7 +19,7 @@ import { getPersonalByCreator, listTeamStudioIdsAdministeredBy } from "@domain/s
 export interface StorageFull {
   studioId: string;
   adminUserId: string;
-  /** Whether the admin's effective tier is enterprise, which decides what the admin's notice says. */
+  /** Whether the admin's effective tier is enterprise, which decides what the admin's notice says and what the refusal offers to do. */
   enterprise: boolean;
   storageBytes: number;
   usedBytes: number;
