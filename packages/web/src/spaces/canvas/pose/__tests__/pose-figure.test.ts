@@ -244,8 +244,8 @@ describe('turning a figure', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('is the same animal when it is flipped standing, seen from the front or behind', () => {
-    for (const f of EVERY.filter((g) => g.kind !== 'person' && g.preset === 'stand' && !isSide(g.facing))) expect(flipFigure(f, SQUARE)).toBe(f);
+  it('is the same animal when it is flipped standing or rearing, seen from the front or behind', () => {
+    for (const f of EVERY.filter((g) => g.kind !== 'person' && (g.preset === 'stand' || g.preset === 'rear') && !isSide(g.facing))) expect(flipFigure(f, SQUARE)).toBe(f);
   });
 
   it('is no other figure when a flip would draw the same', () => {

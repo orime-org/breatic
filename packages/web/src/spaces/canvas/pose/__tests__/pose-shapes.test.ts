@@ -30,19 +30,21 @@ describe('figureShapes', () => {
     expect(PART_COLORS).toMatchObject({ torso: '#8d99ae', rUA: '#1d6fd1', lUA: '#d1341d', rT: '#157a4a', lT: '#7b2cbf' });
   });
 
-  it('shows the end of a sitting or lying animal\'s tail beside what is drawn over it', () => {
+  it('shows the end of a sitting, lying or rearing animal\'s tail beside what is drawn over it, however heavy', () => {
     for (const kind of ['dog', 'cat', 'horse'] as const) {
-      for (const pose of posesOf(kind).filter((name) => name === 'sit' || name === 'lie')) {
+      for (const pose of posesOf(kind).filter((name) => ['sit', 'lie', 'rear'].includes(name))) {
         for (const facing of ['front', 'back'] as const) {
-          const f = withPreset(turnFigure(newFigure(kind, 0.5, FRAME, []), facing, FRAME), pose, FRAME);
+          const f = { ...withPreset(turnFigure(newFigure(kind, 0.5, FRAME, []), facing, FRAME), pose, FRAME), build: 1.7 };
           const { tail } = jointsOf(f, FRAME);
           const shapes = figureShapes(f, FRAME);
-          const over = shapes.slice(shapes.findIndex((shape) => shape.stroke === PART_COLORS.tail) + 1);
+          const at = shapes.findIndex((shape) => shape.stroke === PART_COLORS.tail);
+          const over = shapes.slice(at + 1);
           for (const { d, width = 0 } of over) {
             const n = d.match(/-?[\d.]+/g)!.map(Number);
             // Along the line between the shape's first two places, which is all of a limb.
             const gaps = Array.from({ length: 21 }, (_, i) => Math.hypot(n[0]! + ((n[2]! - n[0]!) * i) / 20 - tail![0], n[1]! + ((n[3]! - n[1]!) * i) / 20 - tail![1]));
-            expect(Math.min(...gaps)).toBeGreaterThan(width / 2);
+            // The whole of its round end; hanging behind a heavy trunk, at least half of it.
+            expect(Math.min(...gaps) - width / 2).toBeGreaterThan(pose === 'rear' ? 0 : shapes[at]!.width! / 2);
           }
         }
       }

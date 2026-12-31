@@ -70,7 +70,7 @@ const ANIMAL_SIDE: Drawn = { body: 90, neck: 140, head: 86, tail: -122, rF1: 3, 
 const ANIMAL_POSES: Record<Exclude<PoseFigure, PersonFigure>['preset'], [front: Drawn, side: Drawn]> = {
   stand: [ANIMAL_FRONT, ANIMAL_SIDE],
   sit: [
-    { ...ANIMAL_FRONT, body: [180, 0.62], rH1: [-68, 0.75], rH2: [16, 0.45], lH1: [68, 0.75], lH2: [-16, 0.45], tail: [110, 0.75] },
+    { ...ANIMAL_FRONT, body: [180, 0.62], rH1: [-68, 0.75], rH2: [16, 0.45], lH1: [68, 0.75], lH2: [-16, 0.45], tail: 110 },
     { ...ANIMAL_SIDE, body: 142, neck: 152, head: 88, tail: -84, rF1: 4, rF2: 0, lF1: 12, lF2: 6, rH1: 80, rH2: -74, lH1: 72, lH2: -66 },
   ],
   walk: [
@@ -82,11 +82,11 @@ const ANIMAL_POSES: Record<Exclude<PoseFigure, PersonFigure>['preset'], [front: 
     { ...ANIMAL_SIDE, body: 94, neck: 124, head: 84, tail: -98, rF1: 72, rF2: 48, lF1: 52, lF2: 76, rH1: -46, rH2: -70, lH1: -30, lH2: -74 },
   ],
   rear: [
-    { ...ANIMAL_FRONT, body: [180, 0.85], rF1: [-24, 0.6], rF2: [8, 0.5], lF1: [24, 0.6], lF2: [-8, 0.5], tail: [20, 0.7] },
+    { ...ANIMAL_FRONT, body: [180, 0.85], rF1: [-24, 0.6], rF2: [8, 0.5], lF1: [24, 0.6], lF2: [-8, 0.5], tail: [0, 0.7] },
     { ...ANIMAL_SIDE, body: 146, neck: 150, head: 82, tail: -36, rF1: 84, rF2: 14, lF1: 100, lF2: 34, rH1: 14, rH2: -16, lH1: 0, lH2: -24 },
   ],
   lie: [
-    { ...ANIMAL_FRONT, body: [180, 0.08], rF1: [-20, 0.35], rF2: [0, 0.4], lF1: [20, 0.35], lF2: [0, 0.4], rH1: [-74, 0.6], rH2: [0, 0.3], lH1: [74, 0.6], lH2: [0, 0.3], tail: [110, 0.75] },
+    { ...ANIMAL_FRONT, body: [180, 0.08], rF1: [-20, 0.35], rF2: [0, 0.4], lF1: [20, 0.35], lF2: [0, 0.4], rH1: [-74, 0.6], rH2: [0, 0.3], lH1: [74, 0.6], lH2: [0, 0.3], tail: 110 },
     { ...ANIMAL_SIDE, body: 100, neck: 150, head: 88, tail: -78, rF1: -38, rF2: 90, lF1: -30, lF2: 90, rH1: 76, rH2: -80, lH1: 70, lH2: -74 },
   ],
 };
