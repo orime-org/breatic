@@ -880,7 +880,7 @@ export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, su
 export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";
-export { applyForces, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
+export { applyForces, applyForcesInMode, asFilled, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
 export { modesOf, picturesOf } from "@shared/scene-generation.js";
 export type { AppliedForces, ParamViolation, ResolvableModel, ResolvableParam } from "@shared/param-resolution.js";
 export { ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, UNFINISHED_TURN_DATA_PARTS, USER_MESSAGE_DATA_PART } from "@shared/agent/turn-parts.js";

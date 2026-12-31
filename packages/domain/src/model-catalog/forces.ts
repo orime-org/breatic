@@ -28,7 +28,8 @@ export interface ForcingModel {
 const forcesSchema = z.array(
   z.strictObject({
     id: z.string().min(1),
-    when: conditionSchema,
+    // An input being filled is a condition of forced values alone (inner#2512): the panel keeps inputs beside the params.
+    when: conditionSchema.extend({ filled: z.string().optional() }),
     set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     lock: z.boolean(),
   }),
@@ -80,7 +81,9 @@ function faultsOf(model: ForcingModel): string[] {
     }
   }
   if (faults.length > 0) return faults;
+  const waitedOn = new Set(forces.flatMap(({ when }) => (when.filled !== undefined ? [when.filled] : [])));
   const domains = [...touched].map((name) => {
+    if (waitedOn.has(name)) return [name, [null, "filled"]] as const;
     const values = (params[name] as { values?: unknown[] } | undefined)?.values;
     return [name, values ?? []] as const;
   });

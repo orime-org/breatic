@@ -12,7 +12,8 @@
  */
 
 import {
-  applyForces,
+  applyForcesInMode,
+  missingSources,
   paramsForMode,
   RELAXED_MODERATION,
   type GenerationNodeType,
@@ -95,7 +96,7 @@ export function currentGeneration(
     entry.params,
     mode,
   );
-  const running = applyForces(entry.forces ?? [], withGatewayParams(entry, params, keyPlan)).params;
+  const running = applyForcesInMode(entry.forces ?? [], withGatewayParams(entry, params, keyPlan), missingSources(entry, mode, {})).params;
   const forced = Object.entries(running).filter(([key, value]) => value !== params[key]);
   return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}) };
 }
