@@ -1436,12 +1436,12 @@ Login and registration cards (including the signup-code step) show their build i
 
 每个 Agent 在每份文档里有自己的一份撤销记录(`data/yjs/history-beside.ts`)。Agent 撤自己的上一步时,这一步碰过的地方有一处被别人改过就整步不撤,告诉它是哪里(`step-places.ts`)。
 
-**程序只在项目文件夹里干活**。每个 Project 在每台电脑上一个文件夹,这台电脑上的本地 Agent 共用(`folders.ts`)。用户用加号加的文件复制到 `assets/originals`;Agent 用 `upload_file` 把结果放回 Project。网络是开的,系统的临时目录可以读写,其余文件夹外的位置只有系统和工具所在的读得了;放行清单和理由在 `packages/desktop/src/main/local-agents/limits.ts`,用户的 git 设置给一份副本(`git-settings.ts`)。
+**程序只在项目文件夹里干活**。每个 Project 在每台电脑上一个文件夹,这台电脑上的本地 Agent 共用(`folders.ts`)。用户用加号加的文件复制到 `assets/originals`;Agent 用 `upload_file` 把结果放回 Project。网络是开的,系统的临时目录可以读写,其余文件夹外的位置只有系统和工具所在的读得了;放行清单和理由在 `packages/desktop/src/main/local-agents/limits.ts`,用户的 git 设置给一份副本(`git-settings.ts`);Windows 上 git 直接读用户原来的设置,Codex 里的 git 改用 OpenSSL 访问 https,因为系统自带的加密在它的沙盒里用不了。
 
 | 程序 | 怎么启动 | 碰到文件夹外的文件 |
 |---|---|---|
 | Claude Code | `claude -p`,`stream-json`(`claude.ts`) | 直接拒绝。Windows 上它没有沙盒,运行的命令不受限制 |
-| Codex | `codex app-server`(`codex.ts`) | 直接拒绝。Windows 上它运行的命令能读外面的文件 |
+| Codex | `codex app-server`(`codex.ts`) | 直接拒绝。Windows 上它运行的命令能读外面的文件,也能换掉项目的 git 设置和检查脚本 |
 | 其他 ACP 程序 | 清单里的命令(`acp.ts`) | 它来申请时在输入框上方问用户,任何页面都能答;它不申请就拦不住 |
 
 程序和会话 id、选的程序、项目文件夹只存在这台电脑上(`store.ts`)。换了程序、换了电脑或会话找不到时开新会话,带上最多 `local_history_max_chars` 个字符的对话历史。
