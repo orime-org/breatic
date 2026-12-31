@@ -142,10 +142,10 @@ function personHead(f: PersonFigure, pen: HeadPen): { behind: Shape[]; face: Sha
   const [hair, parting] = f.age === 'elder' ? [HAIR.elder, HAIR.elderParting] : [HAIR.young, HAIR.youngParting];
   if (f.facing === 'front') {
     return {
-      behind: male ? [] : [pen.path('M-.5 -.1C-.55 .4 -.55 .75 -.42 .86L.42 .86C.55 .75 .55 .4 .5 -.1Z', hair)],
+      behind: male ? [] : [pen.path('M-.44 -.14C-.52 .3 -.56 .72 -.42 .86L.42 .86C.56 .72 .52 .3 .44 -.14Z', hair)],
       face: [
         pen.oval(0, 0, 0.42, 0.5, PART_COLORS.head),
-        pen.path(male ? 'M-.44 -.06C-.5 -.62 .5 -.62 .44 -.06C.3 -.26 -.3 -.26 -.44 -.06Z' : 'M-.47 .12C-.56 -.68 .56 -.68 .47 .12C.4 -.2 .1 -.3 -.05 -.3C-.25 -.28 -.42 -.1 -.47 .12Z', hair),
+        pen.path(male ? 'M-.44 -.06C-.5 -.69 .5 -.69 .44 -.06C.3 -.26 -.3 -.26 -.44 -.06Z' : 'M-.47 .12C-.56 -.75 .56 -.75 .47 .12C.4 -.2 .1 -.3 -.05 -.3C-.25 -.28 -.42 -.1 -.47 .12Z', hair),
         pen.oval(-0.16, 0.04, 0.045, 0.055, INK),
         pen.oval(0.16, 0.04, 0.045, 0.055, INK),
         pen.line(-0.1, 0.27, 0.1, 0.27, 0.035, INK),
@@ -157,7 +157,7 @@ function personHead(f: PersonFigure, pen: HeadPen): { behind: Shape[]; face: Sha
       behind: [],
       face: [
         pen.oval(0, 0.02, 0.42, 0.5, PART_COLORS.head),
-        pen.path(male ? 'M-.46 .16C-.56 -.68 .56 -.68 .46 .16C.4 .4 .2 .42 0 .42C-.2 .42 -.4 .4 -.46 .16Z' : 'M-.48 0C-.56 -.7 .56 -.7 .48 0C.52 .5 .5 .8 .4 .98L-.4 .98C-.5 .8 -.52 .5 -.48 0Z', hair),
+        pen.path(male ? 'M-.46 .16C-.56 -.78 .56 -.78 .46 .16C.4 .4 .2 .42 0 .42C-.2 .42 -.4 .4 -.46 .16Z' : 'M-.48 0C-.56 -.7 .56 -.7 .48 0C.52 .5 .5 .8 .4 .98L-.4 .98C-.5 .8 -.52 .5 -.48 0Z', hair),
         pen.line(0, -0.46, 0, male ? 0.2 : 0.8, 0.03, parting),
       ],
     };

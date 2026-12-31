@@ -64,6 +64,24 @@ describe('figureShapes', () => {
     }
   });
 
+  it('covers the crown with hair, whoever it is and from every side', () => {
+    /** The highest place a shape reaches near the middle of the head, along its first curve. */
+    const top = (d: string): number => {
+      const [, y0, , y1, , y2, , y3] = d.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number, number, number];
+      return Math.min(...Array.from({ length: 21 }, (_, i) => { const q = i / 20; const p = 1 - q; return p ** 3 * y0 + 3 * p * p * q * y1 + 3 * p * q * q * y2 + q ** 3 * y3; }));
+    };
+    for (const gender of ['female', 'male'] as const) {
+      for (const age of ['child', 'teen', 'adult', 'elder'] as const) {
+        for (const facing of FACINGS) {
+          const f = turnFigure({ ...(person as PersonFigure), gender, age }, facing, FRAME);
+          const j = jointsOf(f, FRAME);
+          const hair = figureShapes(f, FRAME).filter((shape) => ['#5b4636', '#b4b8c0'].includes(shape.fill ?? '')).at(-1)!;
+          expect(top(hair.d), `${gender} ${age} ${facing}`).toBeLessThan(j.crown[1]);
+        }
+      }
+    }
+  });
+
   it('puts the right shoulder on the right of a back view, and the nearer arm of a side view in front', () => {
     const back = jointsOf(turnFigure(person, 'back', FRAME), FRAME);
     expect(back.rSh[0]).toBeGreaterThan(back.lSh[0]);
