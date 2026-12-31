@@ -40,7 +40,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 import type * as DomainModule from "@breatic/domain";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { initCore, loadLocales, getAgentConfig, getStorageAdapter, ObjectTooLarge } from "@breatic/core";
+import { initCore, loadLocales, getAgentConfig, getStorageAdapter, generationAdmissionRepo, ObjectTooLarge } from "@breatic/core";
 import { attachmentSection, SPACE_NAME_MAX_LEN, type ChatAttachedChip } from "@breatic/shared";
 import type { Hono } from "hono";
 import { SECOND_QUESTION_TURNED_AWAY } from "@server/agent/ask-result.js";
@@ -606,4 +606,33 @@ describe("the largest answer a browser can send", () => {
     expect(res.chunks.some((c) => c.type === "text-delta")).toBe(true);
     expect(model.calls).toHaveLength(1);
   }, 120_000);
+});
+
+describe("sharing the Spaces while new generation is paused (inner#2522)", () => {
+  it("answers 503 generation_paused with Retry-After, leaves the turn paused at the read, and takes the same answer after the resume", async () => {
+    const chat = await requestedIn("req-paused");
+    model.calls = [];
+    await generationAdmissionRepo.pause("space-read");
+    try {
+      const refused = await app.request("/api/v1/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: chat.a.cookie },
+        body: JSON.stringify({
+          project_id: chat.projectId, conversation_id: chat.conversationId, spaces: SPACES, spaces_total: SPACES.length,
+          message: "", shared_spaces: shared("req-paused"),
+        }),
+      });
+      expect(refused.status, await refused.clone().text()).toBe(503);
+      expect(((await refused.json()) as { error: Record<string, unknown> }).error).toMatchObject({ code: 503, reason: "generation_paused" });
+      expect(refused.headers.get("Retry-After")).toMatch(/^[1-9]\d*$/);
+      expect(model.calls).toHaveLength(0);
+      expect(partOf(await storedRows(chat.conversationId), "req-paused")).toMatchObject({ status: "awaiting" });
+    } finally {
+      await generationAdmissionRepo.resume("space-read");
+    }
+    const { status } = await post(chat, { message: "", shared_spaces: shared("req-paused") });
+    expect(status).toBe(200);
+    expect(model.calls).toHaveLength(1);
+    expect(partOf(await storedRows(chat.conversationId), "req-paused")).not.toMatchObject({ status: "awaiting" });
+  });
 });

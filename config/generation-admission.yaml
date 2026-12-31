@@ -1,0 +1,4 @@
+# Pausing new generation before a deployment switch (inner#2522). While a pause is open, a new generation request
+# is refused with 503 `generation_paused` and this advisory `Retry-After`. Agent turns paused at a Space read are
+# answered again when the resume announces them.
+retry_after_seconds: 30

@@ -16,6 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 import {
+  generationAdmissionRepo,
   ForbiddenError,
   HoldRefused,
   accountActivityRepo,
@@ -349,7 +350,11 @@ export async function admitGenerationRequest(input: {
   const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route, outputCount: request.output_count, inMainland: requestInMainlandChina() });
   if (isRefusal(judged)) return { outcome: "refused", refusal: judged, failures };
   const taskId = randomUUID();
-  const refused = await withActorAdmission(userId, async () => (judged.credits === null ? null : hold({ projectId, userId, taskId, credits: judged.credits })), input.accessVersion);
+  // A paused request holds nothing; one held before the pause is refused at its row below and its hold released.
+  const refused = await withActorAdmission(userId, async (tx) => {
+    await generationAdmissionRepo.assertOpen(tx);
+    return judged.credits === null ? null : hold({ projectId, userId, taskId, credits: judged.credits });
+  }, input.accessVersion);
   if (refused !== null) return { outcome: "refused", refusal: refused, failures };
   let rows: OpenedTaskRow[] = [];
   try {

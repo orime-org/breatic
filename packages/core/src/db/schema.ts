@@ -3415,7 +3415,7 @@ export const uploadGrants = pgTable(
     scenePart: text("scene_part"),
     sceneStartMap: text("scene_start_map"),
     /**
-     * The figures of a pose image (0170, inner#1827), handed to its node and
+     * The figures of a pose image (0171, inner#1827), handed to its node and
      * kept on its history row once the picture is stored. Null on every other
      * upload.
      */
@@ -3747,6 +3747,24 @@ export const accountActivityEvents = pgTable("account_activity_events", {
   check("account_activity_kind_check", sql`${table.kind} IN ('project_access','generation_started','project_action','agent_started','project_edit')`),
   check("account_activity_project_check", sql`${table.kind} NOT IN ('project_access','project_edit') OR ${table.projectId} IS NOT NULL`),
   check("account_activity_visit_check", sql`(${table.kind} = 'project_access') = (${table.visitId} IS NOT NULL)`),
+]);
+
+/**
+ * A deployment's pause of new generation (inner#2522, 0170): one row per pause, at most one open. Read and written
+ * only by `admission/generation-admission.repo.ts`.
+ */
+export const generationAdmissionPauses = pgTable("generation_admission_pauses", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  pausedAt: timestamp("paused_at", { withTimezone: true }).notNull(),
+  pausedBy: text("paused_by").notNull(),
+  resumedAt: timestamp("resumed_at", { withTimezone: true }),
+  resumedBy: text("resumed_by"),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("generation_admission_pauses_open_idx").on(sql`(true)`).where(sql`${table.resumedAt} IS NULL AND ${table.deletedAt} IS NULL`),
+  check("generation_admission_pauses_resume_check", sql`(${table.resumedAt} IS NULL) = (${table.resumedBy} IS NULL)`),
+  check("generation_admission_pauses_interval_check", sql`${table.resumedAt} IS NULL OR ${table.resumedAt} >= ${table.pausedAt}`),
 ]);
 
 export const accountActivityCoverage = pgTable("account_activity_coverage", {

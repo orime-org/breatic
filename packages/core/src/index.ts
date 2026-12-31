@@ -87,6 +87,7 @@ export { getMiniToolsConfig, reportGraceMs, type MiniToolsConfig } from "@core/c
 export { getUnderstandConfig, type UnderstandConfig } from "@core/config/understand.js";
 export { getSceneConfig, type SceneConfig } from "@core/config/scene.js";
 export { getStudioPageConfig, studioPageConfigSchema, type StudioPageConfig } from "@core/config/studio-page.js";
+export { getGenerationAdmissionConfig, generationAdmissionConfigSchema, type GenerationAdmissionConfig } from "@core/config/generation-admission.js";
 export {
   getUsagePricing,
   parseUsagePricing,
@@ -208,7 +209,7 @@ export { hasLocalRun, holdLocalRun, releaseLocalRun, type LocalRunHold } from "@
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
 export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
 export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
-export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers } from "@core/auth/account-consumers.js";
+export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers, countAccountConsumers, ACCOUNT_CONSUMER_KIND } from "@core/auth/account-consumers.js";
 export type { AccountConsumerInput, AccountConsumer, AccountStopCause, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
@@ -323,6 +324,7 @@ export {
   AppError,
   NotFoundError,
   UnavailableError,
+  GenerationPausedError,
   ForbiddenError,
   ConflictError,
   ValidationError,
@@ -377,6 +379,9 @@ export * from "@core/credit/enterprise-credit-purchase-contract.js";
 
 export * as accountActivityRepo from "@core/activity/account-activity.repo.js";
 export * as accountActivityCoverageRepo from "@core/activity/account-activity-coverage.repo.js";
+export * as generationAdmissionRepo from "@core/admission/generation-admission.repo.js";
+export { chatAwaitingReadKey, listChatAwaitingReads, type ChatAwaitingRead } from "@core/infra/chat-awaiting-read.js";
+export type { GenerationPause, PauseAnswer, ResumeAnswer } from "@core/admission/generation-admission.repo.js";
 export * as accountProviderKeysRepo from "@core/byok/account-provider-keys.repo.js";
 export * as accountModelUpstreamsRepo from "@core/byok/account-model-upstreams.repo.js";
 export type { NewAccountProviderKey, ProviderKeyCheckRecord, SealedProviderKey } from "@core/byok/account-provider-keys.repo.js";
@@ -524,7 +529,7 @@ export {
   type AccountLookupAnswer,
   type ReferralBindingEvent,
 } from "@core/commerce/contract.js";
-export { createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-handler.js";
+export { appErrorBody, createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-handler.js";
 export { createInternalErrorHandler, type InternalErrorHandlerDeps } from "@core/http/internal-errors.js";
 export { createLogRequest, type InternalRequestLine } from "@core/http/log-request.js";
 export { membershipReadingsAt, type MembershipSnapshotRow } from "@core/auth/membership.repo.js";

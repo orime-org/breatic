@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import {
+  generationAdmissionRepo,
   ForbiddenError,
   currentConsent,
   requestInMainlandChina,
@@ -75,6 +76,7 @@ export async function startRun(input: { userId: string; accessVersion: number; r
   const taskOf = new Map(run.steps.map((step) => [step.node_id, randomUUID()] as const));
   const budgetMs = getNodeTaskConfig().default_budget_ms;
   const opened = await withActorAdmission(userId, async (tx, identity) => {
+    await generationAdmissionRepo.assertOpen(tx);
     const rows: Array<{ nodeId: string; counts: NodeTaskCounts }> = [];
     for (const step of run.steps) {
       const { request } = step;

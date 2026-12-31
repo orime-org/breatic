@@ -176,4 +176,26 @@ describe('submitGeneration', () => {
     expect(toast.error).not.toHaveBeenCalledWith('Unprocessable Entity');
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
+
+  it('says the server\'s sentence once and leaves the panel open when new generation is paused (inner#2522)', async () => {
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(canvasApi.createTask).mockClear();
+    const sentence = 'Breatic is about to be updated and is not taking new generations for now.';
+    vi.mocked(canvasApi.createTask).mockRejectedValueOnce(new ApiException({
+      status: 503,
+      message: sentence,
+      fromServer: true,
+      reason: 'generation_paused',
+      details: { code: 503, message: sentence, reason: 'generation_paused' },
+      retryAfterSeconds: 30,
+      idempotencyStatus: 'done',
+    }));
+    canvasSessions.of('s').getState().openGeneratePanel('n', 'image');
+    press();
+    await flush();
+
+    expect(canvasApi.createTask).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls.map(([message]) => message)).toEqual([sentence]);
+    expect(canvasSessions.of('s').getState().panelHostId).toBe('n');
+  });
 });

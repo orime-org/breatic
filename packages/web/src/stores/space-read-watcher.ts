@@ -29,7 +29,11 @@
  * failed while a rerun waits, which tells its own failure. A 409 because the
  * turn is busy (it was resumed elsewhere, and says so again if it pauses
  * again, when the call is taken up anew) or because another page answered
- * first is said to nobody. Any other failure of a conversation's answer is told to a panel
+ * first is said to nobody. So is an answer refused because new generation is
+ * paused or the server is shutting down, or one that never reached our server
+ * (network, a gateway's 502/503/504): the call is taken up again when the read
+ * is announced anew or at the watcher's next opening (inner#2522). Any other
+ * failure of a conversation's answer is told to a panel
  * showing that conversation and is not sent again: the page has given up on
  * that read, and the reply's reading line says so (design 5.5). A list of the
  * waiting conversations that could not be read tells nobody, as no read may
@@ -37,7 +41,7 @@
  * while the page is closed, offline or hidden is made up only by those list
  * reads.
  */
-import { newId, spaceRequestInputSchema, ASK_AWAITING_DATA_PART } from '@breatic/shared';
+import { newId, spaceRequestInputSchema, ASK_AWAITING_DATA_PART, GENERATION_PAUSED_REASON } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { tabVisible } from '@web/lib/tab-visible';
@@ -86,7 +90,8 @@ let opened: Opened | null = null;
  * at most once: a pause is told about from several places (the message, and
  * the list read at every opening, on the tab's return to view and after the
  * back/forward cache), and a
- * refused answer is not sent again (design 5.2). It lives as long as the page,
+ * answer our server refused for any reason other than a busy turn or a pause is
+ * not sent again (design 5.2). It lives as long as the page,
  * past the watcher closing and opening again when the meta connection drops
  * and comes back.
  */
@@ -116,6 +121,28 @@ let listUnread = false;
 
 /** Told whenever what hasGivenUp answers may have changed. */
 const givenUpListeners = new Set<() => void>();
+
+/**
+ * The `error.reason` a refusal carries, read where the busy-turn check reads it.
+ * @param err - The refusal.
+ * @returns The reason, if any.
+ */
+function reasonOf(err: ApiException): unknown {
+  return err.details?.reason ?? err.reason;
+}
+
+/**
+ * Whether an answer failed because new generation is paused, or the server was restarting or out of reach, not
+ * because it refused the answer.
+ * @param err - What the send rejected with.
+ * @returns Whether to take the call up again when it is announced or at the next opening.
+ */
+function deferred(err: unknown): boolean {
+  if (!(err instanceof ApiException)) return false;
+  if (err.network) return true;
+  if (err.status === 503 && (reasonOf(err) === GENERATION_PAUSED_REASON || reasonOf(err) === 'shutting_down')) return true;
+  return !err.fromServer && (err.status === 502 || err.status === 503 || err.status === 504);
+}
 
 /**
  * A read call's key, as the server knows it: by conversation and call id.
@@ -242,19 +269,24 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
       givenUpChanged();
       return;
     }
+    // Answered already: another page of the user's read it first, nothing for the user to do.
+    if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
     // Busy: the turn was resumed elsewhere. That page may yet fail to take it
-    // and the server hand the turn back still waiting, so the call is this
-    // page's to take up again when it is announced anew. Answered already:
-    // another page of the user's read it first. Neither is anything for the
-    // user to do.
-    if (err instanceof ApiException && err.status === 409 && err.details?.reason === 'turn_busy') {
+    // and the server hand the turn back still waiting. Deferred: new generation
+    // is paused for a deployment, or the server is restarting or out of reach
+    // during one (inner#2522), and the turn stays paused at this read. Either
+    // way the call is this page's to take up again when the read is announced
+    // anew or at the watcher's next opening, and nothing for the user to do.
+    const busy = err instanceof ApiException && err.status === 409 && err.details?.reason === 'turn_busy';
+    if (busy || deferred(err)) {
       if (call !== null) {
         calls.delete(call);
         givenUpChanged();
       }
+      // A send that broke off before our server answered may still have resumed the turn there.
+      if (!busy && sending && !(err as ApiException).fromServer) for (const listener of resumedListeners) listener(conversationId);
       return;
     }
-    if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
     if (call === null) unreadHistories.add(conversationId);
     else calls.set(call, 'gave-up');
     givenUpChanged();

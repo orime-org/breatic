@@ -590,7 +590,7 @@ export {
 } from "@shared/sync-receipt.js";
 export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-receipt.js";
 
-export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
+export { GENERATION_PAUSED_REASON, REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
   DOCUMENT_STYLES_MAX,
   DOCUMENT_STYLE_NAME_MAX,

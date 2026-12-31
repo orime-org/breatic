@@ -14,6 +14,7 @@
 
 import { createHash } from "node:crypto";
 import {
+  generationAdmissionRepo,
   AppError,
   ConflictError,
   ForbiddenError,
@@ -272,6 +273,7 @@ export async function accept(userId: string, body: WebAnimationExecutionRequest 
   const deadlineAt = new Date(budgetDeadlineFrom(Date.now()));
   try {
     const row = await withActorAdmission(userId, async (tx, identity) => {
+      await generationAdmissionRepo.assertOpen(tx);
       const input = sourceVersionId === null ? frozen.input : { ...frozen.input, videoKey: await openVideoUpload(projectId, userId, deadlineAt) };
       const inserted = await timelineExecutionRepo.insert(
         { projectId, spaceId, actorUserId: userId, admittedAccessVersion: identity.accessVersion, kind, engine: frozen.engine, actionId, input, inputHash, deadlineAt, origin: "web_animation_space", llmKeyId },

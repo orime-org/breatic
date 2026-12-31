@@ -22,7 +22,27 @@ const sonnerMock = vi.hoisted(() => {
 });
 vi.mock('sonner', () => ({ toast: sonnerMock }));
 
+import { t } from '@breatic/shared';
+
 import { _unmuteToastsForTests, muteToasts, toast } from '@web/lib/toast';
+
+describe('the refusal while new generation is paused (inner#2522)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('stays 8 seconds, whichever entry raised it, and other error toasts keep the default', () => {
+    toast.error(t('server.generation.paused'));
+    expect(sonnerMock.error.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ duration: 8000 }));
+    toast.error('boom');
+    expect(sonnerMock.error.mock.calls[1]?.[1]).not.toHaveProperty('duration');
+  });
+
+  it('keeps a duration the caller set', () => {
+    toast.error(t('server.generation.paused'), { duration: 2000 });
+    expect(sonnerMock.error.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ duration: 2000 }));
+  });
+});
 
 describe('toast wrapper — the app\'s single, typed, content-deduped entry point', () => {
   beforeEach(() => {

@@ -17,7 +17,7 @@
  * shutdown waits for it before closing the pools it needs.
  */
 import { FAILED_DATA_PART } from "@breatic/shared";
-import { AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
@@ -143,7 +143,7 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   let consumer: AccountConsumer | undefined;
   try {
     consumer = await registerAccountConsumer({
-      userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
+      userId: start.userId, accessVersion: start.accessVersion, kind: ACCOUNT_CONSUMER_KIND.agent,
       stop: async (cause) => { stop.abort(cause === "access_ended" ? ACCOUNT_FROZEN_STOP : new ShutdownAbort()); await finished; },
       onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
     });
@@ -242,7 +242,8 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     if (taken.length === 0) {
       // A message sent since the head was read is handed to the next run.
       const next = await withActorAdmission(userId, async () => queue.settle(conversationId, runId, { kind: "done" }), start.accessVersion);
-      if (next !== null) startRun({ ...start, runId: next, entrance: { kind: "head" } });
+      // Waited for, as the after-turn hand-over waits: this run's consumer stays until the next one's registers (inner#2522).
+      if (next !== null) await startRun({ ...start, runId: next, entrance: { kind: "head" } }).opened;
       return;
     }
     opening = takenMessageOf(taken[0]!);

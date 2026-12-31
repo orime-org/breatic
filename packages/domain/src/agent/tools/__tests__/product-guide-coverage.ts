@@ -267,6 +267,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.panorama.saveFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "credits.spendCap.member": { described: /for the person's own limit the message names its amount and the day it resets/ },
   "credits.spendCap.studio": { described: /for the Studio's total only the day it resets/ },
+  "server.generation.operator_invalid": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "server.generation.paused": { excluded: REASONS.SAYS_TRY_AGAIN },
   "server.spend_cap.member": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.spend_cap.studio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "timeline.loading": { excluded: REASONS.PASSING },

@@ -78,6 +78,32 @@ const ackSchema = freezeSchema.extend({
   completedConsumerIds: z.array(z.string().uuid()),
 }).strict();
 type ConsumerRecord = z.infer<typeof recordSchema>;
+
+/** The consumer kinds a deployment drain counts (inner#2522); registering and counting both name them from here. */
+export const ACCOUNT_CONSUMER_KIND = { agent: "agent", agentAdmission: "agent-admission", text: "text" } as const;
+
+const DRAINED = new Set<string>(Object.values(ACCOUNT_CONSUMER_KIND));
+
+/**
+ * The sorted set of one drained kind's live consumers, each scored by its lease expiry on the Redis clock, so one
+ * transaction counts every kind at a single instant.
+ * @param kind - The consumer kind.
+ * @returns Its Redis key.
+ */
+function liveKey(kind: string): string {
+  return `${env.REDIS_KEY_PREFIX}:account-consumer-live:${kind}`;
+}
+
+/**
+ * Read the Redis server's clock, the one clock every instance and the counting process share.
+ * @param redis - The stream Redis connection.
+ * @returns Its time in milliseconds.
+ * @throws {Error} When Redis cannot be read.
+ */
+async function redisNow(redis: ReturnType<typeof getStreamRedis>): Promise<number> {
+  const [seconds, micros] = await redis.time();
+  return Number(seconds) * 1000 + Math.floor(Number(micros) / 1000);
+}
 type FreezeAck = z.infer<typeof ackSchema>;
 
 /** Local state is never made active again after expiry, release or control. */
@@ -137,7 +163,8 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     if (entry.released) return;
     entry.active = false;
     clearInterval(entry.timer);
-    await redis.del(entry.key);
+    if (DRAINED.has(entry.record.kind)) await redis.multi().del(entry.key).zrem(liveKey(entry.record.kind), entry.record.consumerId).exec();
+    else await redis.del(entry.key);
     entry.released = true;
     entries.delete(entry.record.consumerId);
   }
@@ -224,6 +251,28 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
   }
 
   /**
+   * Write the record, and for a drained kind its place in the kind's live set with it, both lasting one lease.
+   * @param entry - The consumer whose lease is written.
+   * @throws {Error} When the registry cannot be written.
+   */
+  async function lease(entry: Entry): Promise<void> {
+    if (!DRAINED.has(entry.record.kind)) {
+      await redis.set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms);
+      return;
+    }
+    const now = await redisNow(redis);
+    const live = liveKey(entry.record.kind);
+    const answers = await redis.multi()
+      .set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms)
+      .zremrangebyscore(live, "-inf", now)
+      .zadd(live, now + config.lease_ms, entry.record.consumerId)
+      .pexpire(live, config.lease_ms * 2)
+      .exec();
+    const failed = answers?.find(([error]) => error !== null)?.[0];
+    if (answers === null || failed) throw failed ?? new Error("Account consumer lease write was aborted");
+  }
+
+  /**
    * One registry heartbeat can keep a pending stop visible but cannot authorize output.
    * @param entry - The consumer whose registry lease is renewed.
    */
@@ -232,7 +281,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
     entry.renewing = true;
     try {
       if (!entry.active) {
-        await redis.set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms);
+        await lease(entry);
         return;
       }
       if (!active(entry)) return;
@@ -240,7 +289,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
         if (!active(entry)) throw new AccountAccessError("session_ended");
         const wallUntil = clocks.wall() + config.lease_ms;
         const monoUntil = clocks.monotonic() + config.lease_ms;
-        await redis.set(entry.key, JSON.stringify(entry.record), "PX", config.lease_ms);
+        await lease(entry);
         if (!active(entry)) return;
         if (clocks.wall() >= wallUntil || clocks.monotonic() >= monoUntil) { invalidate(entry, "interrupted"); return; }
         entry.wallUntil = wallUntil; entry.monoUntil = monoUntil;
@@ -269,7 +318,7 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
         const entry: Entry = { record, key: `${prefix}${input.userId}:${instanceId}:${bootId}:${record.consumerId}`, input, active: false, released: false, wallUntil: clocks.wall() + config.lease_ms, monoUntil: clocks.monotonic() + config.lease_ms, renewing: false, stopWork: null };
         pending = entry;
         entries.set(record.consumerId, entry);
-        await redis.set(entry.key, JSON.stringify(record), "PX", config.lease_ms);
+        await lease(entry);
         if (closed || !listening || clocks.wall() >= entry.wallUntil || clocks.monotonic() >= entry.monoUntil) throw new Error("Account consumer lease could not be established");
         entry.active = true;
         entry.timer = setInterval(() => { void renew(entry); }, config.renew_ms);
@@ -437,6 +486,29 @@ export async function startAccountConsumers(onError: (error: unknown) => void): 
  */
 export async function requestAccountConsumerFreeze(control: AccountFreezeControl): Promise<{ status: "pending" | "completed" }> {
   return runtime().freeze(control);
+}
+
+/**
+ * Count every live consumer of the asked kinds across all users and instances at one instant (inner#2522): all kinds
+ * are read in one transaction, so a hand-over that registers the next consumer before releasing the last is never
+ * seen as zero. A consumer counts until its lease runs out, so one whose instance died stops counting then; a
+ * stopping one still counts, as its work is still finishing.
+ * @param kinds - The kinds to count, from `ACCOUNT_CONSUMER_KIND`; any other kind keeps no live set and counts zero.
+ * @returns How many live consumers each asked kind has, zero for none.
+ * @throws {Error} When the registry cannot be read.
+ */
+export async function countAccountConsumers(kinds: readonly string[]): Promise<Record<string, number>> {
+  const redis = getStreamRedis();
+  const now = await redisNow(redis);
+  const read = redis.multi();
+  for (const kind of kinds) read.zcount(liveKey(kind), `(${now}`, "+inf");
+  const answers = await read.exec();
+  if (answers === null) throw new Error("Account consumer count was aborted");
+  return Object.fromEntries(kinds.map((kind, i) => {
+    const [error, value] = answers[i]!;
+    if (error !== null) throw error;
+    return [kind, Number(value)];
+  }));
 }
 
 /**

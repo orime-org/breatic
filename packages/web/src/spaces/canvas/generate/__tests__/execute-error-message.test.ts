@@ -44,3 +44,34 @@ describe('executeErrorMessage', () => {
     );
   });
 });
+
+/** A refusal while new generation is paused before a deploy, as `request.ts` builds it from the server's answer (inner#2522). */
+function paused(fromServer = true): ApiException {
+  const message = 'Breatic is about to be updated and is not taking new generations for now.';
+  return new ApiException({
+    status: 503,
+    message,
+    fromServer,
+    reason: 'generation_paused',
+    details: { code: 503, message, reason: 'generation_paused' },
+    retryAfterSeconds: 30,
+    idempotencyStatus: 'done',
+  });
+}
+
+describe('a refusal while new generation is paused (inner#2522)', () => {
+  it('says the sentence the server wrote, through both mappers', async () => {
+    const err = paused();
+    expect(await executeErrorMessage(err, echo)).toBe(err.message);
+    expect(await executeFailureMessage(err, echo)).toBe(err.message);
+  });
+
+  it('keeps the outage sentence for a 503 with any other reason, or one our server did not word', async () => {
+    const shuttingDown = new ApiException({ status: 503, message: 'Restarting.', fromServer: true, reason: 'shutting_down', details: { code: 503, reason: 'shutting_down' } });
+    const bare = new ApiException({ status: 503, message: 'Request failed with status code 503' });
+    for (const err of [shuttingDown, bare, paused(false)]) {
+      expect(await executeErrorMessage(err, echo)).toBe('canvas.generatePanel.errorUnavailable');
+      expect(await executeFailureMessage(err, echo)).toBe('canvas.generatePanel.errorUnavailable');
+    }
+  });
+});

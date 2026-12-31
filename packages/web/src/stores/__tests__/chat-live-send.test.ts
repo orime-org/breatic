@@ -186,6 +186,28 @@ describe('a message sent', () => {
   }
 });
 
+describe('a message sent while new generation is paused before a deploy (inner#2522, design 3.4)', () => {
+  it('is not sent again once the server says it is done, leaves the words and items in the box and tells the server\'s sentence', async () => {
+    vi.useFakeTimers();
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(503, {
+      message: 'Not taking new generations for now.',
+      reason: 'generation_paused',
+      details: { code: 503, message: 'Not taking new generations for now.', reason: 'generation_paused' },
+      retryAfterSeconds: 30,
+      idempotencyStatus: 'done',
+    }));
+    const sent = send();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(sent).resolves.toBe('refused');
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(vi.mocked(chatApi.sendMessage)).toHaveBeenCalledTimes(1);
+    expect(conversationRuntime.draftOf('c1')).toBe('make it blue');
+    expect(chatAttachments.removeSent).not.toHaveBeenCalled();
+    expect(told).toContainEqual(expect.objectContaining({ kind: 'server', message: 'Not taking new generations for now.' }));
+  });
+});
+
 describe('text the store cannot hold', () => {
   it('goes out without a NUL, and with a lone surrogate replaced, wherever it is in the message', async () => {
     await send('a\u0000b', [{ ...CHIP, data_snapshot: { text: 'x\ud83dy\u0000' } }]);
