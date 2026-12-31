@@ -27,10 +27,15 @@ if (options.help) {
   core.initLogger("generation-admission");
   try {
     const control = domain.generationAdmissionControl;
-    const answer = options.action === "status" ? await control.status()
-      : options.action === "pause" ? await control.pause(options.operator)
-        : await control.resume(options.operator);
-    console.log(JSON.stringify(answer));
+    if (options.action === "resume") {
+      const { announceError, ...answer } = await control.resume(options.operator);
+      if (announceError !== undefined) {
+        core.logger.error({ err: announceError, ctx: { action: options.action, unannouncedReads: answer.unannouncedReads } }, "generation_admission_announce_failed");
+      }
+      console.log(JSON.stringify(answer));
+    } else {
+      console.log(JSON.stringify(options.action === "status" ? await control.status() : await control.pause(options.operator)));
+    }
   } catch (err) {
     core.logger.error({ err, ctx: { action: options.action } }, "Generation admission operation failed");
     throw err;

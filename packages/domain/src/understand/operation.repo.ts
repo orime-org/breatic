@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import {
   db,
   mediaUnderstandingAttempts,
@@ -12,7 +12,7 @@ import {
 import type { UnderstandAtAnswer } from "@domain/understand/understand-at.js";
 import type { LongMediaBatchStart } from "@domain/understand/understand-segment-batches.js";
 import type { UnderstandOperationEvent, UnderstandOperationStatus } from "@domain/understand/operation-state.js";
-import { reduceUnderstandOperation } from "@domain/understand/operation-state.js";
+import { reduceUnderstandOperation, TERMINAL_UNDERSTAND_STATUSES } from "@domain/understand/operation-state.js";
 
 /** Immutable identity and execution inputs for opening one long-media operation. */
 export interface OpenUnderstandOperationInput {
@@ -682,17 +682,16 @@ export async function applyUnderstandOperationEvent(
  * @returns True when new execution work must be rejected.
  */
 function isTerminalUnderstandOperation(status: UnderstandOperationStatus): boolean {
-  return status === "ready" || status === "partial" || status === "failed" || status === "cancelled" ||
-    status === "expired";
+  return (TERMINAL_UNDERSTAND_STATUSES as readonly UnderstandOperationStatus[]).includes(status);
 }
 
 /**
  * Count the long media operations not yet ended, for a deployment's drain (inner#2522).
- * @returns How many live operations are queued, running or blocked.
+ * @returns How many live operations are in a status that has not ended them.
  * @throws {Error} When the count fails.
  */
 export async function countOpenOperations(): Promise<number> {
   const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(mediaUnderstandingOperations)
-    .where(and(isNull(mediaUnderstandingOperations.deletedAt), inArray(mediaUnderstandingOperations.status, ["queued", "running", "blocked"])));
+    .where(and(isNull(mediaUnderstandingOperations.deletedAt), notInArray(mediaUnderstandingOperations.status, [...TERMINAL_UNDERSTAND_STATUSES])));
   return row?.n ?? 0;
 }

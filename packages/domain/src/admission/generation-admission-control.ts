@@ -6,7 +6,7 @@
  * itself is core's `generationAdmissionRepo`; the counts come from the repositories that own their tables and from
  * the account consumer registry, and carry no ids, users or content.
  */
-import { countAccountConsumers, generationAdmissionRepo, listChatAwaitingReads, publishChatAwaitingRead, type PauseAnswer, type ResumeAnswer } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, countAccountConsumers, generationAdmissionRepo, listChatAwaitingReads, publishChatAwaitingRead, type PauseAnswer, type ResumeAnswer } from "@breatic/core";
 import { countOpenTasks } from "@domain/task/task.repo.js";
 import { countOpen as countOpenTimelineExecutions } from "@domain/timeline/timeline-execution.repo.js";
 import { countOpenOperations } from "@domain/understand/operation.repo.js";
@@ -48,6 +48,8 @@ export interface ResumeWithReads extends ResumeAnswer {
   announcedReads: number;
   /** Waiting reads whose announcement could not be sent, or null when they could not be listed; their pages answer at their next opening. */
   unannouncedReads: number | null;
+  /** The first failure behind `unannouncedReads`, for the caller to log; absent when every announcement went out. */
+  announceError?: unknown;
 }
 
 /**
@@ -62,11 +64,14 @@ export async function resume(operator: string): Promise<ResumeWithReads> {
   const answer = await generationAdmissionRepo.resume(operator);
   if (!answer.wasPaused) return { ...answer, announcedReads: 0, unannouncedReads: 0 };
   // The pause is already lifted: a failure to announce is reported, not thrown, so the resume is not taken for failed.
-  const waiting = await listChatAwaitingReads().catch(() => null);
-  if (waiting === null) return { ...answer, announcedReads: 0, unannouncedReads: null };
+  let waiting: Awaited<ReturnType<typeof listChatAwaitingReads>>;
+  try { waiting = await listChatAwaitingReads(); } catch (announceError) {
+    return { ...answer, announcedReads: 0, unannouncedReads: null, announceError };
+  }
   const sent = await Promise.allSettled(waiting.map((read) => publishChatAwaitingRead(read)));
   const announcedReads = sent.filter((result) => result.status === "fulfilled").length;
-  return { ...answer, announcedReads, unannouncedReads: sent.length - announcedReads };
+  const failed = sent.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  return { ...answer, announcedReads, unannouncedReads: sent.length - announcedReads, ...(failed ? { announceError: failed.reason as unknown } : {}) };
 }
 
 /**
@@ -80,14 +85,14 @@ export async function status(): Promise<GenerationAdmissionStatus> {
     countOpenTasks(),
     countOpenTimelineExecutions(),
     countOpenOperations(),
-    countAccountConsumers(["agent", "agent-admission", "text"]),
+    countAccountConsumers(Object.values(ACCOUNT_CONSUMER_KIND)),
   ]);
   const counts: GenerationAdmissionCounts = {
     openTasks,
     openTimelineExecutions,
     openLongMediaOperations,
-    activeAgentRuns: (consumers.agent ?? 0) + (consumers["agent-admission"] ?? 0),
-    activeTextToolRuns: consumers.text ?? 0,
+    activeAgentRuns: (consumers[ACCOUNT_CONSUMER_KIND.agent] ?? 0) + (consumers[ACCOUNT_CONSUMER_KIND.agentAdmission] ?? 0),
+    activeTextToolRuns: consumers[ACCOUNT_CONSUMER_KIND.text] ?? 0,
   };
   return {
     paused: open !== null,
