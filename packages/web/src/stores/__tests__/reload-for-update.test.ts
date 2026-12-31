@@ -34,6 +34,45 @@ afterEach(() => {
   consoleError.mockRestore();
 });
 
+describe('saving across a payment', () => {
+  let letGo: () => void = () => {};
+  // Each case has its own copy of the store, and every copy hears the page unload.
+  afterEach(() => letGo());
+
+  /**
+   * Press a payment whose answer sends the page away, on a fresh page holding one part.
+   * @returns The run-once store the press lives in.
+   */
+  async function pay(): Promise<typeof import('@web/stores/task-actions-in-flight')> {
+    const { keepAcrossUpdate } = await freshModule();
+    const store = await import('@web/stores/task-actions-in-flight');
+    keepAcrossUpdate('a', () => ({ x: 1 }));
+    await store.runOnce('membership', { scope: 'membership', prepare: () => ({}), send: () => Promise.resolve(null), onDone: () => 'leaving' });
+    letGo = store.resetRunOnceForTests;
+    return store;
+  }
+
+  it('writes what every part holds when the page goes to the payment site', async () => {
+    await pay();
+    unload();
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({ a: { x: 1 } });
+  });
+
+  it('writes nothing once the user stayed on the page', async () => {
+    const store = await pay();
+    store.resetRunOnceForTests();
+    unload();
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('drops what it wrote when the page itself comes back, holding it all still', async () => {
+    await pay();
+    unload();
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
 describe('saving across an update', () => {
   it('writes what every part holds when the page unloads after Update', async () => {
     const { keepAcrossUpdate, reloadForUpdate } = await freshModule();

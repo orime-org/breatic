@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { STORAGE_KEYS } from '@web/lib/storage-keys';
+import { isLeavingForPayment } from '@web/stores/task-actions-in-flight';
 
 /** Reads what one part holds now. */
 type Collect = () => unknown;
@@ -70,8 +71,8 @@ export function useUpdatePending(): boolean {
 }
 
 /**
- * Ask for a part's state to cross an update reload, and get back what the
- * page before carried for it.
+ * Ask for a part's state to cross an update reload or a payment (inner#1040), and get
+ * back what the page before carried for it.
  * @param part - The part's name; one per store.
  * @param collect - What the part holds now, read at unload.
  * @returns What the page before carried for this part, or undefined.
@@ -98,9 +99,9 @@ function readCarried(): Record<string, unknown> | null {
   }
 }
 
-/** Write every part, if this unload is the one Update started. */
+/** Write every part, if this unload is the one Update started or the way to a payment site, which leads back here. */
 function writeCarried(): void {
-  if (!armed) return;
+  if (!armed && !isLeavingForPayment()) return;
   setArmed(false);
   const parts: Record<string, unknown> = {};
   for (const [part, collect] of collectors) parts[part] = collect();
@@ -108,6 +109,20 @@ function writeCarried(): void {
     sessionStorage.setItem(STORAGE_KEYS.reloadDrafts, JSON.stringify(parts));
   } catch {
     // Storage blocked: the reload goes ahead without them.
+  }
+}
+
+/**
+ * Drop what was written when the page itself comes back from the browser's cache: it holds everything still, and a
+ * later reload would bring back words long since sent.
+ * @param event - The `pageshow` event; `persisted` is true only on a restore.
+ */
+function dropCarried(event: PageTransitionEvent): void {
+  if (!event.persisted) return;
+  try {
+    sessionStorage.removeItem(STORAGE_KEYS.reloadDrafts);
+  } catch {
+    // Storage blocked: nothing was written either.
   }
 }
 
@@ -124,3 +139,4 @@ function disarm(): void {
 window.addEventListener('keydown', disarm, true);
 window.addEventListener('pointerdown', disarm, true);
 window.addEventListener('pagehide', writeCarried);
+window.addEventListener('pageshow', dropCarried);
