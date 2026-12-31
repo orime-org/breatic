@@ -8,12 +8,13 @@
  * the OpenAI-compatible endpoint the agent calls takes only an object root.
  */
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asSchema } from "ai";
 
 import { generationModels, renderGenerationModelsForModel, renderPrice, type PricedModelInfo, type PricedModelsForMode } from "@domain/agent/tools/generation-models.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { provider } from "@domain/provider/instance.js";
 
 beforeEach(() => {
   restoreProcessEnv();
@@ -96,6 +97,34 @@ describe("settings a forced value overrides (inner#2496)", () => {
     const model = answer.models.find((one) => one.name === name)!;
     expect(model.price).toEqual(await estimateModelCredits(name, { params }));
     expect(model.rejected ?? []).toEqual([]);
+  });
+
+  describe("held while an input is filled (inner#2512)", () => {
+    const USD: Record<string, number> = { "540p": 0.1, "720p": 0.2, "1080p": 0.3 };
+    beforeEach(() => {
+      // Our gateway prices every resolution; the resellers bound here know 1080p alone.
+      vi.spyOn(provider(), "estimate").mockImplementation((_model, input) => Promise.resolve({ usd: USD[String(input.params?.resolution)] ?? 0.3, bound: "exact", upstream: "orime" }));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const magi = async (mode: string, params?: Record<string, unknown>): Promise<PricedModelInfo> => {
+      const answer = await run({ nodeType: "video", mode, ...(params && { params }) });
+      if (!answer.available) throw new Error("expected models");
+      return answer.models.find((one) => one.name === "magi-2-image-to-video")!;
+    };
+
+    it("prices MAGI-2 between two frames at 1080p whatever resolution is asked, naming none as cheaper", async () => {
+      const held = await magi("first_last", { resolution: "540p" });
+      expect(held.price).toEqual((await magi("first_last")).price);
+      expect(held.price).toEqual((await magi("i2v", { resolution: "1080p" })).price);
+      expect(held.lowestAt ?? {}).not.toHaveProperty("resolution");
+    });
+
+    it("prices it from one frame at the resolution asked, lowest at 540p", async () => {
+      const free = await magi("i2v", { resolution: "540p" });
+      expect(free.price!.credits).toBeLessThan((await magi("i2v")).price!.credits);
+      expect(free.lowestAt).toMatchObject({ resolution: "540p" });
+    });
   });
 });
 
