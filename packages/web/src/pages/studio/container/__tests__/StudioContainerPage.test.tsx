@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type * as UsageApiModule from '@web/data/api/usage';
 import type * as ProjectsApiModule from '@web/data/api/projects';
 
 import * as React from 'react';
@@ -33,8 +32,7 @@ vi.mock('@web/data/api/credits', () => ({
   fetchLedgerFilters: vi.fn().mockResolvedValue({ projects: [], members: [] }),
 }));
 
-vi.mock('@web/data/api/usage', async (importOriginal) => ({
-  ...(await importOriginal<typeof UsageApiModule>()),
+vi.mock('@web/data/api/usage', () => ({
   fetchStudioStorage: vi.fn().mockResolvedValue({ studioBytes: 1024, accountBytes: 1024, limitBytes: null, projects: [], unassignedBytes: 0 }),
   fetchStudioCreditUsage: vi.fn().mockResolvedValue({ consumed: '0.000000', bars: [], projects: [], unassigned: '0.000000', members: [] }),
 }));

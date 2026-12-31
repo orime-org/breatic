@@ -7,9 +7,6 @@ import type { ProjectCreditUsageView, ProjectStorageView, StudioCreditUsageView,
 
 import { apiGet } from '@web/data/api/request';
 
-/** What the Usage tab's answers are cached under; the storage limit among them follows the admin's plan. */
-export const STUDIO_USAGE_QUERY_ROOT = ['studio-usage'] as const;
-
 /**
  * Read what a studio stores, per Project.
  * @param slug - The studio.

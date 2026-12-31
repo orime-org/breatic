@@ -19,7 +19,7 @@ vi.mock('@web/stores/current-user', async (importOriginal) => ({
 }));
 
 import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
-import { STUDIO_USAGE_QUERY_ROOT } from '@web/data/api/usage';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { referralQueryKey } from '@web/features/referral/referral-query';
 import { useCurrentUserStore } from '@web/stores';
 
@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe('returning from a membership checkout (inner#1868 §8)', () => {
-  it('reads again the referral view, since the first-period discount may now be used, and the Usage tab', async () => {
+  it('reads again the referral view, since the first-period discount may now be used, and what follows the plan', async () => {
     confirm.mockResolvedValue({ tier: 'pro', subscription: null, conversion: null });
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -40,8 +40,8 @@ describe('returning from a membership checkout (inner#1868 §8)', () => {
     );
     renderHook(() => useMembershipCheckoutReturn(), { wrapper });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: referralQueryKey('u1') })));
-    // The Usage tab the buyer may have come back to shows the plan's storage (inner#1040).
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: STUDIO_USAGE_QUERY_ROOT });
+    // The page the buyer came back to may show the plan's storage (inner#1040).
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: PLAN_QUERY_ROOT });
   });
 
   it('takes every return parameter out of the address after a cancel on the payment page, and confirms nothing', async () => {

@@ -16,6 +16,7 @@ import { studiosApi } from '@web/data/api/studios';
 import { ApiException } from '@web/data/api/types';
 import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
+import { rereadMembership } from '@web/features/membership/membership-query';
 import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
 import { useMembershipPanel } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores';
@@ -30,12 +31,19 @@ vi.mock('@web/data/api/project-invitations', () => ({
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: { listMembers: vi.fn().mockResolvedValue({ members: [], pendingInvitations: [] }) },
 }));
+vi.mock('@web/stores/current-user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  refreshCurrentUser: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@web/data/tier-limit/tier-room', () => ({ readTierLimits: vi.fn() }));
 
 const FULL: TierLimitReached = { limit: 'project_members', max: 3, remedy: 'upgrade' };
 
-/** Open the popover as the Project's owner, beside something else on the page. */
-function setup(): void {
+/**
+ * Open the popover as the Project's owner, beside something else on the page.
+ * @returns The query client under it.
+ */
+function setup(): QueryClient {
   // The app's own stale time: a seat read on the last opening must not answer this one.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   useUIStore.setState({ shareOpen: true });
@@ -47,6 +55,7 @@ function setup(): void {
       </TooltipProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -88,6 +97,32 @@ describe('ShareDialog and the collaborator ceiling', () => {
     expect(screen.getByTestId('share-popover')).toHaveFocus();
     await act(async () => answer([FULL]));
     expect(await screen.findByTestId('share-full')).toBeInTheDocument();
+  });
+
+  it('gives the form as soon as a plan change under it leaves room', async () => {
+    vi.mocked(readTierLimits).mockResolvedValue([FULL]);
+    const client = setup();
+    await screen.findByTestId('share-full');
+    vi.mocked(readTierLimits).mockResolvedValue([]);
+    await act(() => rereadMembership(client, 'u1'));
+    expect(await screen.findByTestId('share-invite-input')).toBeInTheDocument();
+    expect(screen.queryByTestId('share-full')).toBeNull();
+  });
+
+  it('leaves a form being filled in place while a plan change has the seats read again', async () => {
+    const user = userEvent.setup();
+    const client = setup();
+    const input = await screen.findByTestId('share-invite-input');
+    await user.type(input, 'new@example.test');
+    let answer!: (full: TierLimitReached[]) => void;
+    vi.mocked(readTierLimits).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    await act(() => rereadMembership(client, 'u1'));
+    await waitFor(() => expect(readTierLimits).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('share-invite-input')).toBe(input);
+    await act(async () => answer([]));
+    expect(screen.getByTestId('share-invite-input')).toBe(input);
+    expect(input).toHaveValue('new@example.test');
+    expect(input).toHaveFocus();
   });
 
   it('keeps the form and what is typed while the member list is read again', async () => {

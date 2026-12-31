@@ -71,21 +71,6 @@ test('a full storage is told before the file picker, and the membership opens ov
   }
 });
 
-test('a project with no seat left says so in the Share popover, which stays under the membership', async ({ page }) => {
-  await openSmokeProject(page);
-  await reach(page, 'project_members');
-  await page.getByRole('button', { name: 'Invite', exact: true }).click();
-  const popover = page.getByTestId('share-popover');
-  await expect(popover.getByTestId('share-full')).toContainText('4');
-  await expect(popover.getByTestId('share-invite-input')).toHaveCount(0);
-  await popover.getByTestId('tier-limit-upgrade').click();
-  const panel = page.getByRole('dialog', { name: 'Membership' });
-  await expect(panel).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(popover.getByTestId('share-full')).toBeVisible();
-});
-
 /** The payment site's origin; `.test` resolves nowhere (RFC 6761). */
 const CASHIER = 'https://cashier.test';
 
@@ -179,6 +164,46 @@ async function pay(page: Page, tier: 'pro' | 'team'): Promise<void> {
   await page.getByTestId('membership-pay').click();
 }
 
+/**
+ * Answer as an account on the monthly Pro plan with a saved card, which a change to Team charges at once.
+ * @param page - The page.
+ */
+async function onProWithSavedCard(page: Page): Promise<void> {
+  let tier: 'pro' | 'team' = 'pro';
+  await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership(tier) } }));
+  await page.route('**/api/v1/account/subscription/quote', (route) => route.fulfill({ json: { data: quote(true) } }));
+  await page.route('**/api/v1/account/subscription/change', (route) => {
+    tier = 'team';
+    return route.fulfill({ json: { data: { status: 'applied', payableInvoiceUrl: null } } });
+  });
+}
+
+test('a project with no seat left says so in the Share popover, which gives the form once the plan leaves room', async ({ page }) => {
+  await openSmokeProject(page);
+  await onProWithSavedCard(page);
+  const release = await reach(page, 'project_members');
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
+  const popover = page.getByTestId('share-popover');
+  await expect(popover.getByTestId('share-full')).toContainText('4');
+  await expect(popover.getByTestId('share-invite-input')).toHaveCount(0);
+  await popover.getByTestId('tier-limit-upgrade').click();
+  const panel = page.getByRole('dialog', { name: 'Membership' });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(popover.getByTestId('share-full')).toBeVisible();
+
+  await popover.getByTestId('tier-limit-upgrade').click();
+  await release();
+  await pay(page, 'team');
+  await expect(page.getByTestId('current-tier-name')).toHaveText('Team · Monthly');
+  await expect(page.getByTestId('membership-pay')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(popover.getByTestId('share-invite-input')).toBeVisible();
+  await expect(popover.getByTestId('share-full')).toHaveCount(0);
+});
+
 test('a message being typed goes on after the prompt, after the membership, after a payment and after a reload', async ({ page }) => {
   await openSmokeProject(page);
   const spaceId = await createSpace(page, 'canvas', `limit ${Date.now()}`);
@@ -241,13 +266,7 @@ test('a message being typed goes on after the prompt, after the membership, afte
 
 test('a change charged on the saved card shows the new tier over the page as it was', async ({ page }) => {
   await openSmokeProject(page);
-  let tier: 'pro' | 'team' = 'pro';
-  await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership(tier) } }));
-  await page.route('**/api/v1/account/subscription/quote', (route) => route.fulfill({ json: { data: quote(true) } }));
-  await page.route('**/api/v1/account/subscription/change', (route) => {
-    tier = 'team';
-    return route.fulfill({ json: { data: { status: 'applied', payableInvoiceUrl: null } } });
-  });
+  await onProWithSavedCard(page);
   let loads = 0;
   page.on('load', () => { loads += 1; });
 

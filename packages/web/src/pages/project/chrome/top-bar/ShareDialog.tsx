@@ -31,6 +31,7 @@ import { studiosApi } from '@web/data/api/studios';
 import type { Member } from '@web/data/api/members';
 import { ApiException } from '@web/data/api/types';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
 import { refetchProjectRoster } from '@web/data/use-project-members';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
@@ -113,14 +114,16 @@ export function ShareDialog({
     queryFn: () => studiosApi.listMembers(studioSlug),
     enabled: open && isOwner,
   });
-  // Read once on every opening, since the form gives way to it: its key stays out of the Project's, which is read again
-  // under an open form, and it is read offline too, where it answers at once that nothing is full, instead of waiting
-  // for the connection to come back.
+  const [opening, setOpening] = React.useState({ open, count: 0 });
+  if (opening.open !== open) setOpening({ open, count: opening.count + (open ? 1 : 0) });
+  // Read on every opening, and again when the plan changes under it; the form stays while that read is out. Its key
+  // stays out of the Project's, which is read again under an open form, and it is read offline too, where it answers
+  // at once that nothing is full, instead of waiting for the connection to come back.
   const seats = useQuery({
-    queryKey: ['project-seats', projectId],
+    queryKey: [...PLAN_QUERY_ROOT, 'project-seats', projectId, opening.count],
     queryFn: () => readTierLimits({ limit: 'project_members', projectId }),
     enabled: open && isOwner,
-    staleTime: 0,
+    gcTime: 0,
     networkMode: 'always',
   });
   const noSeat = seats.data?.[0];
@@ -275,7 +278,7 @@ export function ShareDialog({
       >
         <div>
           <SectionTitle>{t('share.inviteSection')}</SectionTitle>
-          {seats.isFetching ? <Loading /> : noSeat !== undefined ? <InviteLimit reached={noSeat} /> : (
+          {seats.isLoading ? <Loading /> : noSeat !== undefined ? <InviteLimit reached={noSeat} /> : (
             <>
               <div className='flex items-center gap-2 px-2 pb-2'>
                 <Input
@@ -314,7 +317,7 @@ export function ShareDialog({
           )}
         </div>
         <ScrollArea scrollbars='vertical' className='min-h-0'>
-          {seats.isFetching || noSeat !== undefined ? null : (
+          {seats.isLoading || noSeat !== undefined ? null : (
             <>
               <StudioMemberList
                 status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}

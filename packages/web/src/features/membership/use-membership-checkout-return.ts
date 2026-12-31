@@ -22,7 +22,7 @@ import { PREPAID_CONFIRM_UNSETTLED_REASON, holdsActionableSubscription } from '@
 
 import { confirmMembershipCheckout } from '@web/data/api/subscription';
 import { ApiException } from '@web/data/api/types';
-import { STUDIO_USAGE_QUERY_ROOT } from '@web/data/api/usage';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { referralQueryKey } from '@web/features/referral/referral-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -92,8 +92,8 @@ export function useMembershipCheckoutReturn(): void {
       queryClient.setQueryData(membershipQueryKey(userId), membership);
       // A paid first period ends the referral discount the panel shows (inner#1868 §8).
       void queryClient.invalidateQueries({ queryKey: referralQueryKey(userId) });
-      // The buyer may have come back to a Usage tab, which shows the plan's storage (inner#1040).
-      void queryClient.invalidateQueries({ queryKey: STUDIO_USAGE_QUERY_ROOT });
+      // The page the buyer came back to may show the plan's storage (inner#1040).
+      void queryClient.invalidateQueries({ queryKey: PLAN_QUERY_ROOT });
       const { conversion } = membership;
       if (conversion) {
         reportConversion('subscription', conversion.transactionId, {

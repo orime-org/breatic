@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { CHANGE_WENT_THROUGH_REASON } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
-import { STUDIO_USAGE_QUERY_ROOT } from '@web/data/api/usage';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { refreshCurrentUser } from '@web/stores/current-user';
 
 /**
@@ -41,14 +41,14 @@ export const MEMBERSHIP_PANEL_PARAM = 'panel';
 /**
  * Reads again what the account holds, for the panel and the account menu. A
  * quote lives under the same root and is left alone: it is asked for once
- * what it is judged against is known. A Usage tab under the panel shows the
- * plan's storage and reads again on its own; nobody waits for it.
+ * what it is judged against is known. What the page under the panel shows of
+ * the plan reads again on its own; nobody waits for it.
  * @param client - The query client.
  * @param userId - The signed-in account.
  * @returns Once both have answered.
  */
 export async function rereadMembership(client: QueryClient, userId: string | null): Promise<void> {
-  void client.invalidateQueries({ queryKey: STUDIO_USAGE_QUERY_ROOT });
+  void client.invalidateQueries({ queryKey: PLAN_QUERY_ROOT });
   await Promise.all([
     client.invalidateQueries({ queryKey: membershipQueryKey(userId), exact: true }),
     refreshCurrentUser(),

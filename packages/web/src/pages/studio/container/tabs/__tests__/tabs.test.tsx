@@ -23,10 +23,6 @@ import type {
   StudioMember,
 } from '@web/pages/studio/container/container-types';
 
-function withRouter(ui: ReactElement) {
-  return render(<MemoryRouter>{ui}</MemoryRouter>);
-}
-
 // ── ProjectsTab ────────────────────────────────────────────────────────────
 const STUDIO_VISIBLE: ContainerProject = {
   id: 'a',
@@ -107,7 +103,7 @@ describe('ProjectsTab', () => {
   });
 
   it('offers create to an admin/maintainer, never to a guest or non-member (spec §7.1)', () => {
-    const admin = withRouter(
+    const admin = withQuery(
       <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='admin' />,
     );
     expect(
@@ -115,7 +111,7 @@ describe('ProjectsTab', () => {
     ).toBeInTheDocument();
     admin.unmount();
 
-    const maintainer = withRouter(
+    const maintainer = withQuery(
       <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='maintainer' />,
     );
     expect(
@@ -125,14 +121,14 @@ describe('ProjectsTab', () => {
 
     // A plain guest cannot create — creating is limited to admin/maintainer
     // (spec §0.2 / §8.2).
-    const guest = withRouter(
+    const guest = withQuery(
       <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='guest' />,
     );
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
     guest.unmount();
 
     // A non-member viewing the public shell never sees the create entry.
-    withRouter(<ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole={null} />);
+    withQuery(<ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole={null} />);
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
   });
 });
@@ -218,7 +214,7 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('gives a first-load placeholder row the name column\'s width, so the headers do not move when the rows arrive', () => {
-    withRouter(
+    withQuery(
       <ProjectsTab studioId='s1' list={listOf([], { isPending: true, total: null })} {...LIST_CONTROLS} view='list' studioRole='guest' />,
     );
     const placeholder = screen.getAllByTestId('project-placeholder')[0]!;
@@ -228,7 +224,7 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows only the loading placeholders while the next page is being asked for again after a failure', () => {
-    withRouter(
+    withQuery(
       <ProjectsTab studioId='s1'
         list={listOf([STUDIO_VISIBLE], { hasNextPage: true, pageFailed: true, isFetchingNextPage: true, total: 2 })}
         {...LIST_CONTROLS}
@@ -250,7 +246,7 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows placeholders and no count while the first page loads', () => {
-    withRouter(
+    withQuery(
       <ProjectsTab studioId='s1'
         list={listOf([], { isPending: true, total: null })}
         {...LIST_CONTROLS}
@@ -263,14 +259,14 @@ describe('ProjectsTab — views and loading', () => {
 
   it('offers to retry a first page that did not arrive', async () => {
     const list = listOf([], { firstPageFailed: true, total: null });
-    withRouter(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
+    withQuery(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(list.retryFirstPage).toHaveBeenCalled();
   });
 
   it('keeps the loaded projects and offers to retry when the next page did not arrive', async () => {
     const list = listOf([STUDIO_VISIBLE], { hasNextPage: true, pageFailed: true, total: 2 });
-    withRouter(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
+    withQuery(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
     expect(screen.getByText('Open Project')).toBeInTheDocument();
     expect(screen.getByText('The rest of the projects did not load')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -278,7 +274,7 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows placeholders at the end while the next page loads', () => {
-    withRouter(
+    withQuery(
       <ProjectsTab studioId='s1'
         list={listOf([STUDIO_VISIBLE], { hasNextPage: true, isFetchingNextPage: true, total: 2 })}
         {...LIST_CONTROLS}
@@ -299,7 +295,7 @@ describe('ProjectsTab — views and loading', () => {
 
 describe('ArchivedTab', () => {
   it('offers the archive sorts and shows the archive time in the list view', () => {
-    withRouter(
+    withQuery(
       <ArchivedTab
         list={listOf([{ ...STUDIO_VISIBLE, archivedAt: '2026-06-02T00:00:00.000Z' }])}
         sort='archived'

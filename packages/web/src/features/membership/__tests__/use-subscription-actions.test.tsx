@@ -37,7 +37,7 @@ vi.mock('@web/lib/toast', () => ({
 import type { SubscriptionSummary } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
-import { STUDIO_USAGE_QUERY_ROOT } from '@web/data/api/usage';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { membershipQueryKey, MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
 import { toast } from '@web/lib/toast';
@@ -148,16 +148,16 @@ describe('useSubscriptionActions — a change that went through (inner#1040)', (
     });
     const derived = [...MEMBERSHIP_QUERY_ROOT, 'referral', null];
     client.setQueryData(derived, {});
-    const usage = [...STUDIO_USAGE_QUERY_ROOT, 'acme', 'storage'];
-    client.setQueryData(usage, {});
+    const planned = [...PLAN_QUERY_ROOT, 'studio-storage', 'acme'];
+    client.setQueryData(planned, {});
 
     act(() => result.current.choose({ tier: 'team', period: 'month' }, { consented: true }));
 
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1));
     expect(close).toHaveBeenCalledTimes(1);
     expect(client.getQueryState(derived)?.isInvalidated).toBe(false);
-    // The Usage tab under the panel shows the plan's storage.
-    expect(client.getQueryState(usage)?.isInvalidated).toBe(true);
+    // What the page under the panel shows of the plan.
+    expect(client.getQueryState(planned)?.isInvalidated).toBe(true);
     // The buttons wait until the panel can show what the account holds now.
     expect(result.current.busy).toBe(true);
     await act(async () => reread());

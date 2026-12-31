@@ -3,12 +3,15 @@
 
 /** Which studios New Project offers, and when it says the ceiling is reached instead (inner#1040 L1, L9, L10). */
 
+import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TierLimitsAnswer } from '@breatic/shared';
 
 import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
+import { rereadMembership } from '@web/features/membership/membership-query';
 import { useNewProjectEntry } from '@web/pages/studio/container/dialogs/use-new-project-entry';
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -16,6 +19,14 @@ vi.mock('@web/data/api/request', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/data/api/request')>()),
   apiGet,
 }));
+
+vi.mock('@web/stores/current-user', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  refreshCurrentUser: vi.fn().mockResolvedValue(undefined),
+}));
+
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }): ReactNode => createElement(QueryClientProvider, { client }, children);
 
 const STUDIOS = [{ id: 'mine', name: 'Mine' }, { id: 'team', name: 'Team' }];
 
@@ -34,7 +45,7 @@ function full(...ids: string[]): void {
  * @returns The entry after the press.
  */
 async function pressed(here?: string): Promise<ReturnType<typeof useNewProjectEntry>> {
-  const { result } = renderHook(() => useNewProjectEntry(STUDIOS, here ?? 'mine', here));
+  const { result } = renderHook(() => useNewProjectEntry(STUDIOS, here ?? 'mine', here), { wrapper });
   await act(async () => { result.current.press(); });
   await waitFor(() => expect(result.current.open || useTierLimitPrompt.getState().prompt !== null).toBe(true));
   return result.current;
@@ -44,6 +55,7 @@ const prompt = (): unknown => useTierLimitPrompt.getState().prompt;
 
 beforeEach(() => {
   apiGet.mockReset();
+  client = new QueryClient();
   useTierLimitPrompt.setState({ prompt: null });
 });
 
@@ -80,10 +92,22 @@ describe('useNewProjectEntry', () => {
 
   it('opens, and says nothing of a ceiling, while the list of studios has not loaded', async () => {
     full('mine');
-    const { result } = renderHook(() => useNewProjectEntry([], undefined));
+    const { result } = renderHook(() => useNewProjectEntry([], undefined), { wrapper });
     await act(async () => { result.current.press(); });
     await waitFor(() => expect(result.current.open).toBe(true));
     expect(prompt()).toBeNull();
+  });
+
+  it('frees a full studio when a plan change under the form leaves room, and stays on the one chosen', async () => {
+    full('mine');
+    const { result } = renderHook(() => useNewProjectEntry(STUDIOS, 'mine'), { wrapper });
+    await act(async () => { result.current.press(); });
+    await waitFor(() => expect(result.current.open).toBe(true));
+    expect(apiGet).toHaveBeenCalledTimes(1);
+    full();
+    await act(() => rereadMembership(client, 'u1'));
+    await waitFor(() => expect(result.current.studios.map((studio) => studio.full)).toEqual([false, false]));
+    expect(result.current.defaultStudioId).toBe('team');
   });
 
   it('opens when the read fails', async () => {
