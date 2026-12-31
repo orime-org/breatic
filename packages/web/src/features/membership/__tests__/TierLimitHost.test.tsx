@@ -112,6 +112,32 @@ describe('what can be done about it', () => {
   });
 });
 
+describe('typing that the prompt interrupted', () => {
+  it('goes on where it was once the prompt closes', async () => {
+    const user = userEvent.setup();
+    draw();
+    await user.type(screen.getByLabelText('page form'), ' te');
+    reach({ limit: 'storage', max: null, remedy: 'none' });
+    await user.click(await screen.findByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.keyboard('xt');
+    expect(screen.getByLabelText('page form')).toHaveValue('kept text');
+  });
+
+  it('goes on where it was once the membership panel opened from the prompt closes', async () => {
+    const user = userEvent.setup();
+    draw();
+    await user.type(screen.getByLabelText('page form'), ' te');
+    reach({ limit: 'storage', max: 1, remedy: 'upgrade' });
+    await user.click(await screen.findByRole('button', { name: '升级' }));
+    await screen.findByRole('dialog', { name: '会员' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.keyboard('xt');
+    expect(screen.getByLabelText('page form')).toHaveValue('kept text');
+  });
+});
+
 describe('the membership panel', () => {
   it('opens from the address on any page and takes the parameter off', async () => {
     draw('/project/p1?panel=membership&x=1');

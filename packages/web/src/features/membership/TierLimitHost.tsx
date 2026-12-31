@@ -12,6 +12,7 @@ import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
 import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useReturnFocus } from '@web/lib/overlay-focus';
 import { useMembershipPanel } from '@web/stores/membership-panel';
 
 /** Close the prompt. */
@@ -32,9 +33,8 @@ function setPanel(open: boolean): void {
  * and what can be done, and the membership panel, both over the page and whatever form is open on it.
  *
  * The panel also opens from `?panel=membership`: where the prepaid expiry reminder and the automatic charge reminder
- * lead, from the bell and the mail, and what a completed membership change loads the page with (inner#2158,
- * inner#1058). The parameter is taken off once read, so a refresh does not reopen it. What a membership checkout came
- * to is reported here too, on whichever page it was started from.
+ * lead, from the bell and the mail (inner#2158, inner#1058). The parameter is taken off once read, so a refresh does
+ * not reopen it. What a membership checkout came to is reported here too, on whichever page it was started from.
  * @returns The prompt and the panel.
  */
 export default function TierLimitHost(): React.JSX.Element {
@@ -44,6 +44,8 @@ export default function TierLimitHost(): React.JSX.Element {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   useMembershipCheckoutReturn();
+  // The prompt can come up while the user types, and the panel after it: the caret goes back to where it was.
+  const returnFocus = useReturnFocus(prompt !== null || panelOpen);
   // Neither outlives the page it stands over: another address, with one host serving them all, or a sign-out from
   // another tab.
   React.useEffect(() => () => {
@@ -72,7 +74,7 @@ export default function TierLimitHost(): React.JSX.Element {
   return (
     <>
       <Dialog open={prompt !== null} onOpenChange={onOpenChange}>
-        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog'>
+        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle>{words?.title}</DialogTitle>
           </DialogHeader>
@@ -87,7 +89,7 @@ export default function TierLimitHost(): React.JSX.Element {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <MembershipPanel open={panelOpen} onOpenChange={setPanel} />
+      <MembershipPanel open={panelOpen} onOpenChange={setPanel} onCloseAutoFocus={returnFocus} />
     </>
   );
 }

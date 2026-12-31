@@ -45,15 +45,23 @@ export function suppressTooltipFocusOpen(event: React.FocusEvent): void {
  * Several things open the same overlay in places -- every square in a row of
  * results, and the button after them -- which is why the element is read at
  * the moment it opens rather than declared by one trigger.
+ *
+ * Overlays that lead from one to the next share one call, `open` while any of them shows: the element is then kept
+ * from the first to the last.
  * @param open - Whether the overlay is showing.
  * @returns The handler to pass as the content's `onCloseAutoFocus`.
  */
 export function useReturnFocus(open: boolean): (event: Event) => void {
   const opener = React.useRef<HTMLElement | null>(null);
+  const showing = React.useRef(open);
+  showing.current = open;
+  // Focus went elsewhere as the last one closed. The opener is still held for one that is closing after it.
+  const leftElsewhere = React.useRef(false);
 
-  if (open && opener.current === null) {
+  if (open && (opener.current === null || leftElsewhere.current)) {
     const active = document.activeElement;
     opener.current = active instanceof HTMLElement ? active : null;
+    leftElsewhere.current = false;
   }
 
   return React.useCallback((event: Event): void => {
@@ -61,9 +69,12 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     // already prevented, so preventing it here is what keeps it from focusing
     // the trigger it does not have.
     event.preventDefault();
+    if (focusMovedOn()) {
+      leftElsewhere.current = !showing.current;
+      return;
+    }
     const target = opener.current;
     opener.current = null;
-    if (focusMovedOn()) return;
     // Gone from the document if the row it sat in re-rendered while the
     // overlay was up; the body is then where focus was headed anyway.
     if (target !== null && document.contains(target)) target.focus();

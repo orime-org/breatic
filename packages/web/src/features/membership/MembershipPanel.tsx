@@ -28,6 +28,8 @@ interface MembershipPanelProps {
   open: boolean;
   /** Called when the panel closes itself (the X, the backdrop, Escape). */
   onOpenChange: (open: boolean) => void;
+  /** Takes focus back to where it was as the panel closes. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -46,11 +48,13 @@ interface MembershipPanelProps {
  * @param props - Whether the panel is open, and how it reports closing.
  * @param props.open - Whether the panel is showing.
  * @param props.onOpenChange - Called when the panel closes itself.
+ * @param props.onCloseAutoFocus - Takes focus back as the panel closes.
  * @returns The panel.
  */
 export function MembershipPanel({
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: MembershipPanelProps): React.JSX.Element {
   const t = useTranslation();
   const userId = useCurrentUserStore((s) => s.user?.id ?? null);
@@ -81,6 +85,7 @@ export function MembershipPanel({
           definite either way (`MembersModal` measured the same trap). */}
       <DialogContent
         className='grid max-h-[calc(100vh-80px)] w-[min(880px,calc(100vw-80px))] max-w-none grid-rows-[auto_minmax(0,1fr)] bg-background p-0'
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         {/* The panel's own heading is the tier itself, which is why there is
             no visible title bar; the accessible name still has to exist, and

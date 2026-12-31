@@ -42,6 +42,50 @@ describe('useReturnFocus', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('remembers the opener while one overlay hands over to the next, and gives focus back after the last', () => {
+    const opener = document.body.appendChild(document.createElement('input'));
+    const inNext = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: true } });
+    inNext.focus();
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    rerender({ open: true });
+    expect(document.activeElement).toBe(inNext);
+    rerender({ open: false });
+    inNext.blur();
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('gives focus back when the last overlay is closed before the first has finished closing', () => {
+    const opener = document.body.appendChild(document.createElement('input'));
+    const inNext = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: true } });
+    inNext.focus();
+    rerender({ open: false });
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(inNext);
+    inNext.blur();
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('remembers a new opener after focus was left elsewhere', () => {
+    const first = document.body.appendChild(document.createElement('button'));
+    const second = document.body.appendChild(document.createElement('button'));
+    first.focus();
+    const { result, rerender } = renderHook(({ open }) => useReturnFocus(open), { initialProps: { open: true } });
+    second.focus();
+    rerender({ open: false });
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    rerender({ open: true });
+    second.blur();
+    rerender({ open: false });
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(second);
+  });
+
   it('leaves focus where another overlay moved it', () => {
     const { elsewhere } = closeWith((target) => target.focus());
     expect(document.activeElement).toBe(elsewhere);
