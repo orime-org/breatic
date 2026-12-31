@@ -69,6 +69,7 @@ const { AUDIO_FORMAT_NAMES, IMAGE_FORMAT_NAMES, MediaUnavailable, UnderstandRefu
   await import("@domain/understand/index.js");
 const { TOOL_MAP, BASELINE_TOOLS, buildToolSet } = await import("@domain/agent/tools/index.js");
 const { UNDERSTAND_PINS } = await import("@domain/understand/index.js");
+const { SaveRefused } = await import("@domain/agent/tools/save-image.js");
 const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation, openLongMediaBatchOperation } =
   await import("@domain/understand/index.js");
 const { toolOptions, usageSpy } = await import("@domain/agent/__tests__/helpers/usage-spy.js");
@@ -580,6 +581,22 @@ describe("understand_media — a call that worked", () => {
     } }) as never);
     await failureOf(call);
     expect(saveToStorage).toHaveBeenCalledExactlyOnceWith(original, signal, { toolCallId: "original-media-call" });
+  });
+
+  it.each([
+    ["storage_full", undefined, FAILURE_LINES.storageFull, "no storage left"],
+    ["rate_limited", undefined, FAILURE_LINES.tooFrequent, "Wait a minute"],
+    ["no_access", undefined, FAILURE_LINES.noPermission, "cannot add material"],
+    ["link", "source_unreachable", FAILURE_LINES.linkUnreachable, "The file at that address could not be saved (source_unreachable)"],
+  ] as const)("says why a long recording behind a link could not be stored (%s), as saving a picture does (inner#1040)", async (kind, detail, line, words) => {
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("too-large", { declaredType: "video/mp4", limit: 20_000_000 }));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    const { userKey, forModel } = await failureOf(execute({ items: [{ url: "https://example.com/long.mp4" }], question: "What happens?" }, toolOptions({ context: {
+      usage: usageSpy().recorder, saveToStorage: async () => { throw new SaveRefused(kind, detail); }, resolveCanonicalMediaSource: async () => null,
+    } }) as never) as Promise<unknown>);
+    expect(userKey).toBe(line);
+    expect(forModel).toContain(words);
   });
 
   it("keeps the direct path available when the canonical source lookup fails", async () => {

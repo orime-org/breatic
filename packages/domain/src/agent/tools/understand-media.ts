@@ -22,7 +22,7 @@ import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "
 import { accountKeyFailed, isStop, stoppedByUser, toolFailed, turnedAway, type KeyHolder } from "@domain/agent/tools/failure.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
-import type { SaveToStorage } from "@domain/agent/tools/save-image.js";
+import { SaveRefused, saveRefusedFailure, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 import { nextCheckAt, type CompletionWaits } from "@domain/agent/completion-waits.js";
 import { failureOutcome } from "@domain/node-task/failure-outcome.js";
 import type { RegisteredLongMediaSegment } from "@domain/understand/index.js";
@@ -442,6 +442,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
         }
         if (err instanceof MediaUnavailable) throw unavailableFailure(err);
         if (err instanceof UnderstandRefused) throw refusedFailure(err);
+        if (err instanceof SaveRefused) throw saveRefusedFailure(err);
         if (err instanceof LongMediaProcessingFailed) throw longMediaFailure(err);
         throw accountKeyFailed(err, options.keyHolder) ?? serviceSilent(err, FAILURE_LINES.noConnection);
       } finally {
