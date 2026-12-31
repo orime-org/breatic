@@ -1121,10 +1121,18 @@ describe("a shutdown during a card's opening", () => {
     "its account lease cannot be registered": {
       ending: { type: "failed" },
       arm: () => {
+        // A drained kind's record is written in one transaction with its live-set entry (inner#2522).
         const redis = getStreamRedis();
-        const real = redis.set.bind(redis) as (...args: unknown[]) => Promise<unknown>;
-        vi.spyOn(redis, "set").mockImplementation(((...args: unknown[]) =>
-          String(args[1]).includes('"kind":"agent"') ? Promise.reject(new Error("redis is away")) : real(...args)) as never);
+        const realMulti = redis.multi.bind(redis) as () => ReturnType<typeof redis.multi>;
+        vi.spyOn(redis, "multi").mockImplementation((() => {
+          const chain = realMulti();
+          const set = chain.set.bind(chain) as (...args: unknown[]) => typeof chain;
+          const exec = chain.exec.bind(chain);
+          let agent = false;
+          chain.set = ((...args: unknown[]) => { if (String(args[1]).includes('"kind":"agent"')) agent = true; return set(...args); });
+          chain.exec = (() => (agent ? Promise.reject(new Error("redis is away")) : exec()));
+          return chain;
+        }));
       },
     },
   };
