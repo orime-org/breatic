@@ -466,7 +466,7 @@
     },
     "message": {
       "interrupted": "Stopped",
-      "truncated": "Cut off at the length limit",
+      "truncated": "The reply isn’t finished. Send “continue” to go on",
       "waiting": "Replying",
       "consolidating": "Tidying up this conversation's memory…",
       "blocked": "Waiting for your answer",
@@ -6322,7 +6322,8 @@
     "getClient": {
       "title": "Local Agents work in the desktop app",
       "body": "They are run by programs on your computer, such as Claude Code and Codex. Install the Breatic desktop app first.",
-      "action": "Get the desktop app"
+      "action": "Get the desktop app",
+      "comingSoon": "Desktop app coming soon"
     }
   },
   "credits": {

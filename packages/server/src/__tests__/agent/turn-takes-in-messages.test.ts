@@ -12,13 +12,16 @@
  * still waiting runs one more stream inside the same reply. Here the model is
  * a double whose calls are scripted, and a case puts a message in the waiting
  * list from inside the model call it wants it to follow.
+ *
+ * A call cut at the output limit runs one more stream the same way
+ * (inner#2166), so its cases are here too.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import { tool } from "ai";
 import type { UIMessageChunk } from "ai";
 import { z } from "zod";
-import { FINISHED, FINISHED_ASKING_FOR_A_TOOL, type ModelStreamPart } from "../helpers/model-double.js";
+import { FINISHED, FINISHED_ASKING_FOR_A_TOOL, finishing, type ModelStreamPart } from "../helpers/model-double.js";
 import type { TakenMessage, TurnEnded } from "@server/agent/taken-message.js";
 
 const addMessage = vi.fn(async (_id: string, _msg: Record<string, unknown>, _forModel?: unknown, _rowId?: string) => 1);
@@ -26,6 +29,7 @@ const script = vi.hoisted(() => ({
   calls: [] as Array<() => unknown[]>,
   prompts: [] as unknown[][],
   onCall: [] as Array<(() => void) | undefined>,
+  maxSteps: 3,
 }));
 
 vi.mock("@server/agent/turn-context.js", () => ({
@@ -43,7 +47,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
     ...base,
     runWithContext: actual.runWithContext,
     getContext: actual.getContext,
-    getAgentConfig: () => ({ ...(base.getAgentConfig as () => Record<string, unknown>)(), max_tool_iterations: 3 }),
+    getAgentConfig: () => ({ ...(base.getAgentConfig as () => Record<string, unknown>)(), max_tool_iterations: script.maxSteps, length_continuations_per_turn: 3 }),
   };
 });
 
@@ -178,6 +182,7 @@ beforeEach(() => {
   script.calls = [];
   script.prompts = [];
   script.onCall = [];
+  script.maxSteps = 3;
   waiting = [];
   domain.__resetCalls();
 });
@@ -361,5 +366,104 @@ describe("a turn stopped right after taking a message in", () => {
       for await (const _ of turn) void _;
     });
     expect(storedReply().parts.filter((p) => p.type === "user-message").map((p) => p.id)).toEqual(["m2"]);
+  });
+});
+
+describe("a call cut at the output limit", () => {
+  /** The end of a step the output limit cut. */
+  const CUT = finishing("length", 16_384);
+  /** A step cut before a word of the answer was written. */
+  const onlyThinks = (thought: string) => (): unknown[] => [
+    { type: "reasoning-start", id: `r-${thought}` },
+    { type: "reasoning-delta", id: `r-${thought}`, delta: thought },
+    { type: "reasoning-end", id: `r-${thought}` },
+    CUT,
+  ];
+  /** A step cut in the middle of what it says. */
+  const breaksOffAfter = (text: string) => (): unknown[] => [...says(text)().slice(0, -1), CUT];
+  const truncated = (chunks: UIMessageChunk[]): number => chunks.filter((c) => c.type === "data-truncated").length;
+
+  beforeEach(() => {
+    script.maxSteps = 10;
+  });
+
+  it("goes on by itself when all of it went into thinking, and the thought is not sent back", async () => {
+    script.calls = [onlyThinks("pondering at length"), says("the answer")];
+    const chunks = await runTurn();
+    expect(script.prompts).toHaveLength(2);
+    expect(JSON.stringify(script.prompts[1])).not.toContain("pondering at length");
+    expect(trailingUserWords(script.prompts[1]!).at(-1)).toContain("not from the user");
+    expect(truncated(chunks)).toBe(0);
+    expect(chunks.filter((c) => c.type === "finish")).toHaveLength(1);
+    expect(storedReply().parts.filter((p) => p.type === "text")).toEqual([{ type: "text", text: "the answer" }]);
+    expect(storedReply().parts.map((p) => p.type)).not.toContain("truncated");
+  });
+
+  it("goes on from the words already written, which stay in the one reply", async () => {
+    script.calls = [breaksOffAfter("Once upon a "), says("time.")];
+    await runTurn();
+    const sent = script.prompts[1] as Array<{ role: string }>;
+    expect(sent.slice(-2).map((m) => m.role)).toEqual(["assistant", "user"]);
+    expect(JSON.stringify(sent.at(-2))).toContain("Once upon a ");
+    expect(storedReply().parts.filter((p) => p.type === "text").map((p) => p.text)).toEqual(["Once upon a ", "time."]);
+    expect(addMessage.mock.calls.filter((c) => (c[1] as { role: string }).role === "assistant")).toHaveLength(1);
+  });
+
+  it("keeps what the model was sent for the next turn to replay, each step counted where it sits", async () => {
+    script.calls = [breaksOffAfter("Once upon a "), onlyThinks("hm"), says("time.")];
+    await runTurn();
+    const kept = storedReply().forModel as unknown as { messages: Array<{ role: string }>; steps: Array<{ messageStart: number; messageEnd: number }> };
+    expect(kept.messages.map((m) => m.role)).toEqual(["assistant", "user", "user", "assistant"]);
+    expect(kept.steps.map((s) => [s.messageStart, s.messageEnd])).toEqual([[0, 1], [2, 2], [3, 4]]);
+  });
+
+  it("says so once it was cut a fourth time", async () => {
+    script.calls = [onlyThinks("a"), onlyThinks("b"), onlyThinks("c"), onlyThinks("d"), says("never asked")];
+    const chunks = await runTurn();
+    expect(script.prompts).toHaveLength(4);
+    expect(truncated(chunks)).toBe(1);
+    expect(storedReply().parts.map((p) => p.type)).toContain("truncated");
+  });
+
+  it("takes no step past the turn's ceiling", async () => {
+    script.maxSteps = 2;
+    script.calls = [onlyThinks("a"), onlyThinks("b"), says("never asked")];
+    const chunks = await runTurn();
+    expect(script.prompts).toHaveLength(2);
+    expect(truncated(chunks)).toBe(1);
+  });
+
+  it("closes a tool call it broke off in, which the page would go on drawing as running", async () => {
+    script.calls = [
+      () => [
+        { type: "tool-input-start", id: "tc-cut", toolName: "look" },
+        { type: "tool-input-delta", id: "tc-cut", delta: '{"a": "half' },
+        CUT,
+      ],
+      says("done"),
+    ];
+    const chunks = await runTurn();
+    const closed = chunks.findIndex((c) => c.type === "tool-output-error" && c.toolCallId === "tc-cut");
+    expect(closed).toBeGreaterThan(-1);
+    expect(closed).toBeLessThan(chunks.map((c) => c.type).lastIndexOf("start-step"));
+    expect(storedReply().parts.find((p) => p.type === "tool")).toMatchObject({ status: "error", failure: { kind: "never_ran" } });
+  });
+
+  it("reads what the user sent meanwhile as it goes on", async () => {
+    script.calls = [breaksOffAfter("Once upon a "), says("time.")];
+    script.onCall[0] = () => waiting.push(taken("m2", "make it blue"));
+    await runTurn();
+    expect(script.prompts).toHaveLength(2);
+    expect(JSON.stringify(script.prompts[1])).toContain("make it blue");
+  });
+
+  it("does not go on once the user stopped it", async () => {
+    const stop = new AbortController();
+    script.calls = [onlyThinks("a"), says("never asked")];
+    script.onCall[0] = () => stop.abort();
+    await runWithContext({ userId: "u1", conversationId: "c1", projectId: "p1" }, async () => {
+      for await (const _ of await new MainAgent().chat("open", stop.signal)) void _;
+    });
+    expect(script.prompts).toHaveLength(1);
   });
 });

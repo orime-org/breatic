@@ -18,7 +18,7 @@ const BAR_DAYS = { "30d": 1, "90d": 7 } as const;
  * @param timeZone - What the browser said, if anything.
  * @returns A zone `Intl` and PostgreSQL agree on, under its canonical name.
  */
-function zoneOf(timeZone: string | undefined): string {
+export function zoneOf(timeZone: string | undefined): string {
   if (!timeZone || /^[+-]/.test(timeZone) || !isKnownTimeZone(timeZone)) return "UTC";
   return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
 }
@@ -47,15 +47,12 @@ function nextMonth(day: string): string {
 /**
  * The days a range covers for a user, ending today.
  * @param range - The range.
- * @param timeZone - The zone the browser reported, if any.
- * @param now - The moment it is asked.
+ * @param timeZone - The user's zone, from {@link zoneOf}.
+ * @param today - Today in that zone, as the database has it.
  * @returns The window.
  */
-export function windowOf(range: UsageRange, timeZone: string | undefined, now = new Date()): creditLotRepo.UsageWindow {
-  const zone = zoneOf(timeZone);
-  // Swedish writes a date as YYYY-MM-DD.
-  const until = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(now);
-  return { from: range === "all" ? null : addDays(until, 1 - RANGE_DAYS[range]), until, timeZone: zone };
+export function windowOf(range: UsageRange, timeZone: string, today: string): creditLotRepo.UsageWindow {
+  return { from: range === "all" ? null : addDays(today, 1 - RANGE_DAYS[range]), until: today, timeZone };
 }
 
 /**

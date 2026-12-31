@@ -170,8 +170,9 @@ async function finishSignIn(
  * (client id and secret both set, inner#2157), and the desktop build this
  * deployment hands browser sign-ins back to: the confirmation page names it
  * and returns the code on its scheme, never on one the address asks for
- * (inner#2041).
- * @returns `200` with `{ emailVerification, referralEnabled, googleSignIn, desktopAppScheme, desktopAppName }`
+ * (inner#2041). Also where that app is downloaded, null while it cannot be:
+ * a browser greys local Agents out by it (inner#2163).
+ * @returns `200` with `{ emailVerification, referralEnabled, googleSignIn, desktopAppScheme, desktopAppName, desktopDownloadUrl }`
  */
 auth.get("/options", (c) => {
   return c.json({
@@ -181,6 +182,7 @@ auth.get("/options", (c) => {
       googleSignIn: googleLoginService.googleSignInAvailable(),
       desktopAppScheme: env.DESKTOP_APP_SCHEME,
       desktopAppName: env.DESKTOP_APP_NAME,
+      desktopDownloadUrl: env.DESKTOP_DOWNLOAD_URL,
     },
   });
 });

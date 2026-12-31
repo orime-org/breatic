@@ -14,9 +14,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast: toastMock }));
 
+import { authApi } from '@web/data/api/auth';
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
-import { DOWNLOAD_URL } from '@web/lib/official-home';
 import { installLocalAgents, uninstallLocalAgents, type FakeLocalAgents } from '@web/test-utils/local-agents-bridge';
+
+const options = vi.spyOn(authApi, 'options');
+
+/** Where a deployment that offers the desktop app has it. */
+const DOWNLOAD_URL = 'https://example.test/download/';
+
+/**
+ * Say where this deployment offers the desktop app.
+ * @param desktopDownloadUrl - The address, or null while it offers none.
+ */
+function offerDownload(desktopDownloadUrl: string | null): void {
+  options.mockResolvedValue({ emailVerification: false, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic', desktopDownloadUrl });
+}
 
 /** Open the settings. */
 function open(): void {
@@ -37,6 +50,7 @@ const row = (id: string): Promise<HTMLElement> => screen.findByTestId(`local-pro
 let client: FakeLocalAgents;
 beforeEach(() => {
   client = installLocalAgents();
+  offerDownload(null);
   toastMock.error.mockReset();
 });
 afterEach(uninstallLocalAgents);
@@ -170,10 +184,18 @@ describe('the program all local Agents here run with', () => {
 });
 
 describe('in a browser', () => {
-  it('offers the client in place of the programs', async () => {
+  it('says the desktop app is coming while the deployment does not offer it', () => {
     uninstallLocalAgents();
     open();
-    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
+    expect(screen.getByRole('button', { name: 'Desktop app coming soon' })).toBeDisabled();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('offers the client in place of the programs once the deployment does', async () => {
+    offerDownload(DOWNLOAD_URL);
+    uninstallLocalAgents();
+    open();
+    expect(await screen.findByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', DOWNLOAD_URL);
     expect(screen.queryByText(/Pick a program installed/)).toBeNull();
     expect(screen.queryByPlaceholderText('Search')).toBeNull();
   });

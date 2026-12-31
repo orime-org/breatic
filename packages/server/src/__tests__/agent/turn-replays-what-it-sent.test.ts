@@ -356,7 +356,7 @@ const ENDINGS: Ending[] = [
   { name: "one step of prose", calls: [[...THINKING, ...saying("the reply")]], carries: "the reply" },
   { name: "a tool call and then prose", calls: [ASKS_FOR_LOOKUP, saying("found three")], carries: "found three" },
   {
-    name: "cut off at the output limit",
+    name: "cut off at the output limit and gone on by itself",
     calls: [
       [
         { type: "text-start", id: "t1" },
@@ -364,8 +364,9 @@ const ENDINGS: Ending[] = [
         { type: "text-end", id: "t1" },
         finishing("length", 1),
       ],
+      saying("goes on"),
     ],
-    carries: "a long answer that",
+    carries: "goes on",
   },
   {
     name: "stopped inside the first step",

@@ -14887,6 +14887,7 @@
       "chat.local.ending.local_program_failed",
       "chat.local.ending.local_quota",
       "chat.local.ending.local_signed_out",
+      "chat.message.truncated",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",
       "consent.banner.gpc",
@@ -18684,7 +18685,6 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.vehicle-speed-cutlist.name",
       "chat.empty.role.storyboard_artist.quick.q4",
-      "chat.message.truncated",
       "spaces.document.table.cut",
       "template-styles:canvas.template.styleSet.film-styles.style.rococo-silhouette.name"
     ],
@@ -22629,7 +22629,6 @@
       "canvas.upload.tooLarge",
       "chat.composer.atLimit",
       "chat.instructions.atLimit",
-      "chat.message.truncated",
       "credits.refusal.spendCap",
       "credits.spendCap.member",
       "credits.spendCap.studio",
@@ -26184,6 +26183,7 @@
     "family": "reply",
     "en": "\\b(reply|replies|replied|replying)\\b",
     "except": [
+      "chat.message.truncated",
       "server.mail.footer"
     ],
     "accepted": {
