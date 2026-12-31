@@ -360,7 +360,7 @@ describe('where a figure stands', () => {
     }
   });
 
-  it('leaves the joint a pulled part turns about where it is drawn, held at an edge or not', () => {
+  it('leaves the joint a pulled part turns about where it is drawn, and the figure where it was put, held at an edge or not', () => {
     const wrong: string[] = [];
     for (const f of EVERY) {
       for (const [dx, dy] of [[0, 0], [5000, 0], [-5000, 0], [0, 5000], [0, -5000]]) {
@@ -369,12 +369,22 @@ describe('where a figure stands', () => {
         // An animal pulled by its shoulders may take its trunk out, and is then held back by it.
         for (const handle of handlesOf(at).filter((name) => name !== 'sh')) {
           const [root, end] = ends(at, handle);
-          const now = jointsOf(pullHandle(at, handle, [joints[end][0] + 30, joints[end][1] - 30], SQUARE), SQUARE);
+          const pulled = pullHandle(at, handle, [joints[end][0] + 30, joints[end][1] - 30], SQUARE);
+          expect([pulled.x, pulled.y]).toEqual([at.x, at.y]);
+          const now = jointsOf(pulled, SQUARE);
           if (Math.hypot(now[root][0] - joints[root][0], now[root][1] - joints[root][1]) > 1e-6) wrong.push(`${f.kind} ${f.facing} ${handle} ${dx} ${dy}`);
         }
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('brings the hand of someone held at the bottom edge to the pointer', () => {
+    const f = withPreset(moveFigure(newFigure('person', 0.5, SQUARE, []), 0, 300, SQUARE), 'lie', SQUARE);
+    const [x, y] = jointsOf(f, SQUARE).rSh;
+    const hand = jointsOf(pullHandle(f, 'rHa', [x + 40, y - 80], SQUARE), SQUARE).rHa;
+    expect(hand[0]).toBeCloseTo(x + 40, 3);
+    expect(hand[1]).toBeCloseTo(y - 80, 3);
   });
 
   it('keeps the hips of an animal held at the bottom edge when its shoulders are pulled up', () => {
