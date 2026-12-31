@@ -134,7 +134,7 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
             })}
             <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}
               className='cursor-nesw-resize fill-status-selected' stroke='white'
-              onPointerDown={(e) => start(e, selected, (to, from, frame) => stretchFigure(selected, corner[1], corner[1] + to[1] - from[1], 20 * px, frame))} />
+              onPointerDown={(e) => start(e, selected, (to, from, frame) => stretchFigure(selected, to[1] - from[1], px, frame))} />
           </g>
         ) : null}
       </svg>

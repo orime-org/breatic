@@ -368,6 +368,22 @@ describe('the chosen figure', () => {
     expect(square()[1]).toBeCloseTo(y - 40, 3);
   });
 
+  it('keeps the corner square under the pointer for someone tiny lying at the bottom edge', () => {
+    open();
+    press('pose-preset-lie');
+    press('pose-facing-right');
+    const middle = jointsOf(figure(), scene()).hip!;
+    drag(el('pose-figure-1'), middle, [middle[0], middle[1] + 2000]);
+    const square = (): [number, number] => { const { x, y, w } = boxOf(figure(), scene()); return [x + w, y]; };
+    drag(el('pose-handle-size'), square(), [square()[0], square()[1] + 2000]);
+    expect(figure().size).toBe(0.15);
+    const [x, y] = square();
+    // Lower than the square, which stays 5 screen pixels inside the picture.
+    expect(y).toBeGreaterThan(1024 - (5 * 1024) / 440);
+    drag(el('pose-handle-size'), [x, y], [x, y - 100]);
+    expect(square()[1]).toBeCloseTo(y - 100, 3);
+  });
+
   it('changes height and build by their sliders and reads them out', () => {
     open();
     const slider = (id: string): HTMLElement => within(el(id)).getByRole('slider');

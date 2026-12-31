@@ -418,39 +418,47 @@ describe('where a figure stands', () => {
     expect(jointsOf(moveFigure(lying, 0, -30, SQUARE), SQUARE).hip[1]).toBeCloseTo(994, 6);
   });
 
-  it('is sized with its top under the pointer in every pose, small or not, cut off below or not', () => {
+  it('is sized with its top under the pointer in every pose, however small or large and wherever it is held', () => {
     const wrong: string[] = [];
-    for (const f of EVERY) {
-      for (const size of [0.3, 1]) {
-        for (const down of [0, 0.5, 1]) {
-          const small = scaleFigure(f, f.size * size, SQUARE);
-          const at = moveFigure(small, 0, (1024 - trunk(small, SQUARE)[1]) * down, SQUARE);
-          const { y } = boxOf(at, SQUARE);
-          // The least height the panel gives, in a picture this size.
-          for (const share of [-0.5, 0, 0.01, 0.3]) {
-            const by = share * (trunk(at, SQUARE)[1] - y);
-            const now = stretchFigure(at, y, y + by, 46.5, SQUARE);
-            if (now.size > 0.15 && Math.abs(boxOf(now, SQUARE).y - y - by) > 1e-6) wrong.push(`${f.kind} ${f.preset} ${f.facing} ${size} ${down} ${share}`);
+    let seen = 0;
+    for (const frame of [SQUARE, { w: 1024, h: 576 }]) {
+      const px = 1024 / 440;
+      for (const f of EVERY) {
+        for (const size of [0.15, 0.3, 1, 4]) {
+          for (const down of [-5000, 0, 5000]) {
+            const at = moveFigure(scaleFigure(reframe(f, SQUARE, frame), size, frame), 0, down, frame);
+            const { y } = boxOf(at, frame);
+            if (y < 0) continue;
+            for (const by of [-150, -20, 0, 20, 400]) {
+              const now = stretchFigure(at, by * px, px, frame);
+              const top = boxOf(now, frame).y;
+              if (now.size === 0.15 || now.size === 4 || trunk(now, frame)[1] < 1e-6) continue;
+              seen += 1;
+              if (Math.abs(top - y - by * px) > 1e-6) wrong.push(`${f.kind} ${f.preset} ${f.facing} ${size} ${down} ${by}`);
+            }
           }
         }
       }
     }
     expect(wrong).toEqual([]);
+    expect(seen).toBeGreaterThan(5000);
   });
 
-  it('is sized with its top under the pointer while it is held at the bottom edge above its own ground', () => {
-    const low = moveFigure(newFigure('person', 0.5, SQUARE, []), 0, 400, SQUARE);
-    const sat = withPreset(low, 'lie', SQUARE);
-    const { y } = boxOf(sat, SQUARE);
-    for (const by of [-300, -40, -1, 0, 20]) expect(boxOf(stretchFigure(sat, y, y + by, 1, SQUARE), SQUARE).y).toBeCloseTo(y + by, 6);
+  it('is sized down to the least there is in one drag, however large', () => {
+    const large = scaleFigure(withPreset(newFigure('person', 0.5, SQUARE, []), 'lie', SQUARE), 4, SQUARE);
+    expect(stretchFigure(large, 5000, 2, SQUARE).size).toBe(0.15);
   });
 
-  it('is sized without a jump from the top edge, and by no less than the height given for a flat one', () => {
+  it('is sized without a jump when its top is above the picture, and slowly when it is flat there', () => {
     const large = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
-    expect(stretchFigure(large, 5, 5, 20, SQUARE).size).toBeCloseTo(3, 6);
-    const flat = moveFigure(withPreset(newFigure('person', 0.5, SQUARE, []), 'lie', SQUARE), 0, -5000, SQUARE);
-    const ground = groundOf(flat, SQUARE);
-    expect(stretchFigure(flat, ground, ground - 10, 20, SQUARE).size).toBeCloseTo(1.5, 6);
+    expect(boxOf(large, SQUARE).y).toBeLessThan(0);
+    expect(stretchFigure(large, 0, 1, SQUARE).size).toBeCloseTo(3, 6);
+    const flat = moveFigure(withPreset(turnFigure(newFigure('person', 0.5, SQUARE, []), 'right', SQUARE), 'lie', SQUARE), 0, -5000, SQUARE);
+    expect(boxOf(flat, SQUARE).y).toBeLessThan(0);
+    // Less than 20 screen pixels are left between the waiting square and the ground.
+    const px = 1024 / 440;
+    expect(groundOf(flat, SQUARE) - 5 * px).toBeLessThan(20 * px);
+    expect(stretchFigure(flat, -10 * px, px, SQUARE).size).toBeCloseTo(1.5, 6);
   });
 
   it('stays on its ground and in its place in a picture of another shape, and comes back as it was', () => {

@@ -508,26 +508,30 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure sized until the top of it is where it was dragged. One whose top is above the picture is held by a place
- * lower down, which it is sized by in proportion, so it starts without a jump and its top catches up.
+ * A figure sized by its corner square, which keeps its top under the pointer. The square of one whose top is above the
+ * picture waits just inside; the figure is then sized in proportion to the height under the square, so it starts
+ * without a jump and its top catches up.
  * @param f - The figure.
- * @param from - The top of it, or the place it is held by, in pixels from the top of the picture.
- * @param to - Where that was dragged.
- * @param least - The least height to size one held lower down by, which may have next to nothing under that place.
+ * @param dy - How far the square was dragged down, in pixels of the picture.
+ * @param px - One screen pixel, in pixels of the picture.
  * @param frame - The picture's size.
  * @returns The figure, on the same ground.
  */
-export function stretchFigure(f: PoseFigure, from: number, to: number, least: number, frame: Frame): PoseFigure {
+export function stretchFigure(f: PoseFigure, dy: number, px: number, frame: Frame): PoseFigure {
   const { y } = boxOf(f, frame);
+  const from = y < 0 ? 5 * px : y;
   const ground = groundOf(f, frame);
   const anchor = anchorOf(held(f, frame), frame)[1] * frame.h;
+  /**
+   * The height to size by: a flat figure at the top edge has next to nothing under the waiting square.
+   * @param foot - The lower end of it.
+   * @returns The height.
+   */
+  const height = (foot: number): number => Math.max(foot - from, Math.min(20 * px, foot - y));
   // One held at the bottom edge is sized about the place it is held by, until it is large enough to stand on its own
   // ground again.
-  const by = Math.min(
-    (Math.max(0, lowest(ownJoints(f, frame)) - ground) + from - to) / Math.max(ground - from, Math.min(least, ground - y)),
-    (frame.h - anchor + from - to) / Math.max(anchor - from, Math.min(least, anchor - y)),
-  );
-  return scaleFigure(f, f.size * Math.max(0.05, 1 + by), frame);
+  const by = Math.min((Math.max(0, lowest(ownJoints(f, frame)) - ground) - dy) / height(ground), (frame.h - anchor - dy) / height(anchor));
+  return scaleFigure(f, f.size * (1 + by), frame);
 }
 
 /**
