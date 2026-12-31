@@ -222,7 +222,8 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
 /**
  * The vendor limits a model's line states: one per field, measure, `per` and bound, the tightest, which holds whatever else
  * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param this mode does
- * not take or the shots fill, whose cap the shots sentence states; none the catalog's own character cap already states.
+ * not take or the shots fill, whose cap the shots sentence states; no maximum of the prompt's characters beside the
+ * catalog's own cap, whose lower one at some settings (MAGI-2's 8,000 below 1080p) the model's description tells.
  * @param model - The model.
  * @returns The limits to state.
  * @throws {never} Never.
@@ -232,7 +233,7 @@ export function listedLimits(model: Pick<PricedModelInfo, "params" | "inputLimit
   for (const limit of model.inputLimits ?? []) {
     const param = model.params[limit.field];
     if (limit.field !== "prompt" && (param === undefined || param.fromStoryboard === true)) continue;
-    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && limit.max === model.maxInputChars) continue;
+    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && model.maxInputChars !== undefined) continue;
     const key = `${limit.field} ${limit.measure} ${limit.per ?? ""} ${limit.max === undefined ? "min" : "max"}`;
     const held = tightest.get(key);
     if (held === undefined || strictness(limit) < strictness(held)) tightest.set(key, limit);
