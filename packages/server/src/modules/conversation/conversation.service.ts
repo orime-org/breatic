@@ -844,6 +844,16 @@ export async function modelForMessage(
 }
 
 /**
+ * How a call no longer waited on was settled, so a replayed answer to it is told as the first later answer is.
+ * @param conversationId - The conversation.
+ * @param toolCallId - The call.
+ * @returns Its status and output, or null when it still waits or no reply holds it.
+ */
+export async function settledCall(conversationId: string, toolCallId: string): Promise<{ status: string; output: unknown } | null> {
+  return messageRepo.settledCall(conversationId, toolCallId);
+}
+
+/**
  * Whether a new message's id names a row it cannot be written under. The
  * page makes a fresh id at each press, so only a request built by hand can
  * carry one; its run could never write its opening row.

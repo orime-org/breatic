@@ -209,6 +209,19 @@ function pausedFinal(c: Context<{ Variables: AuthVariables }>, err: GenerationPa
   );
 }
 
+/**
+ * Tell an answer to a call that no longer waits how the call stands. It rides in the error envelope, where the page's
+ * API client reads it, so the card draws what the store holds.
+ * @param c - The request.
+ * @param call - How the call was settled.
+ * @param call.status - Its status.
+ * @param call.output - Its output.
+ * @returns The 409 answer.
+ */
+function alreadyAnswered(c: Context<{ Variables: AuthVariables }>, call: { status: string; output: unknown }): Response {
+  return c.json({ error: { code: 409, message: t("server.chat.ask_already_answered"), call: { status: call.status, output: call.output } } }, 409);
+}
+
 const chat = new Hono<{ Variables: AuthVariables }>();
 
 chat.use("*", requireAuth);
@@ -294,12 +307,14 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     // waits for the run to write its failed ending before the pools close.
     return heldThroughShutdown(ctx, async () => {
       if (isShuttingDown()) return shuttingDown(c);
+      // A replay of an answer already taken is told how the call stands before anything can refuse it, a paused
+      // deployment included (inner#2522).
+      const settled = await conversationService.settledCall(conversation.id, card.toolCallId);
+      if (settled !== null) return alreadyAnswered(c, settled);
       let admission: AccountConsumer | undefined;
       const openings: Array<Promise<unknown>> = [];
       try {
-      // Refused before anything is registered while a pause is open; otherwise counted from before the pause is read
-      // until every run this answer opens has registered (inner#2522).
-      if (await generationAdmissionRepo.readPause() !== null) throw new GenerationPausedError();
+      // Counted from before the pause is read until every run this answer opens has registered (inner#2522).
       admission = await holdAgentAdmission(identity);
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
@@ -340,14 +355,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         logger.warn({ userId: user.id, conversationId: conversation.id, reason: taken.reason }, "chat_answer_mismatch");
         throw new ValidationError(t("server.chat.answer_mismatch"));
       }
-      if (taken.kind === "settled") {
-        // How the call now stands rides in the error envelope, where the
-        // page's API client reads it, so the card draws what the store holds.
-        return c.json(
-          { error: { code: 409, message: t("server.chat.ask_already_answered"), call: { status: taken.status, output: taken.output } } },
-          409,
-        );
-      }
+      if (taken.kind === "settled") return alreadyAnswered(c, taken);
       const { running } = await startRun({
         conversationId: conversation.id,
         projectId: body.project_id,
@@ -393,10 +401,20 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     acceptLanguage: getActiveLocale(),
     accessVersion: identity.accessVersion,
   };
-  // Refused before anything is registered while a pause is open; otherwise counted from before the pause is read until
-  // the run it opens has registered (inner#2522).
-  if (await generationAdmissionRepo.readPause() !== null) return pausedFinal(c, new GenerationPausedError());
-  const admission = await holdAgentAdmission(identity);
+  // A re-send of a message the queue already took is answered as `enqueue` answers it, before anything can refuse it,
+  // a paused deployment included (inner#2522).
+  if (await chatQueue().seen(conversation.id, item.id)) {
+    const { active } = await chatQueue().peek(conversation.id);
+    return c.json({ data: { status: "duplicate", pending: pendingOf(await chatQueue().pending(conversation.id)), running: active !== null } });
+  }
+  // Counted from before the pause is read until the run it opens has registered (inner#2522).
+  let admission: AccountConsumer;
+  try {
+    admission = await holdAgentAdmission(identity);
+  } catch (err) {
+    if (err instanceof GenerationPausedError) return pausedFinal(c, err);
+    throw err;
+  }
   try {
   let queued: Awaited<ReturnType<ReturnType<typeof chatQueue>["enqueue"]>>;
   try {
@@ -487,8 +505,11 @@ chat.post(
       const identity = c.get("accountIdentity");
       // While new generation is paused no run opens here and nothing is registered: what waits stays queued for a sync
       // after the resume (inner#2522).
-      if (await generationAdmissionRepo.readPause() === null) {
-      const admission = await holdAgentAdmission(identity);
+      const admission = await holdAgentAdmission(identity).catch((err: unknown) => {
+        if (err instanceof GenerationPausedError) return null;
+        throw err;
+      });
+      if (admission !== null) {
       try {
       const claimed = await admitAgentAction(identity, async (tx) => {
         await generationAdmissionRepo.assertOpen(tx);

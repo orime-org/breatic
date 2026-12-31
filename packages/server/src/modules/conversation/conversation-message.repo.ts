@@ -384,13 +384,36 @@ function replyHolding(id: string, toolCallId: string): SQL | undefined {
  * @returns The tool's name, or null when no live reply holds the call or it no longer waits.
  */
 export async function awaitingCallTool(id: string, toolCallId: string): Promise<string | null> {
+  const part = await callPart(id, toolCallId);
+  return part?.status === "awaiting" ? part.toolName : null;
+}
+
+/**
+ * How a call the conversation's turn no longer waits on was settled, as `answerWaitingAsk` reports it to a later
+ * answer, read without taking the conversation.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns Its status and output, or null when no live reply holds the call or it still waits.
+ */
+export async function settledCall(id: string, toolCallId: string): Promise<{ status: string; output: unknown } | null> {
+  const part = await callPart(id, toolCallId);
+  return part === null || part.status === "awaiting" ? null : { status: part.status, output: part.output };
+}
+
+/**
+ * The tool part of a call as the live reply holding it stores it.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns The part, or null when no live reply holds the call.
+ */
+async function callPart(id: string, toolCallId: string): Promise<{ status: string; toolName: string; output?: unknown } | null> {
   const [row] = await db
     .select({ parts: conversationMessages.parts })
     .from(conversationMessages)
     .where(replyHolding(id, toolCallId))
     .limit(1);
   const part = row?.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
-  return part?.type === "tool" && part.status === "awaiting" ? part.toolName : null;
+  return part?.type === "tool" ? part : null;
 }
 
 /** How an answer to a waiting question was taken. */

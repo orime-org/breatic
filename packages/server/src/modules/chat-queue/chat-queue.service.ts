@@ -73,6 +73,8 @@ export interface ChatQueue {
   clear(conversationId: string): Promise<void>;
   /** The messages waiting, in order. */
   pending(conversationId: string): Promise<QueueItem[]>;
+  /** Whether a message of this id was already taken, as `enqueue` answers `duplicate` for it. */
+  seen(conversationId: string, id: string): Promise<boolean>;
   /** Whether a run holds the conversation, a card waits, and whether there is work a claim would start a run for. */
   peek(conversationId: string): Promise<{ active: string | null; awaiting: boolean; work: boolean }>;
   /** Which of these conversations have a card waiting for the user's answer (inner#2250). */
@@ -436,6 +438,9 @@ export function createChatQueue(redis: Redis): ChatQueue {
     },
     async pending(c) {
       return items(await redis.lrange(chatQueueKeys(c).queue, 0, -1));
+    },
+    async seen(c, id) {
+      return (await redis.sismember(chatQueueKeys(c).ids, id)) === 1;
     },
     async peek(c) {
       const k = chatQueueKeys(c);

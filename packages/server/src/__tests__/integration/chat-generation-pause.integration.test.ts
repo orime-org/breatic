@@ -254,7 +254,10 @@ describe("a new message while paused", () => {
   it("is refused as final with nothing queued, no run and no stored message", async () => {
     const who = await seedOwner(sql, app);
     await generationAdmissionRepo.pause("chat-message");
+    const mark = consumers.events.length;
     await expectFinalPausedRefusal(await send(app, who, { message: "make a poster" }));
+    // Refused before it registered anything a deployment's status counts.
+    expect(eventIndex(mark, (e) => e.userId === who.userId && AGENT_KINDS.has(e.kind) && e.op === "register")).toBe(-1);
     const keys = keysOf(who.conversationId);
     expect(await getRedis().llen(keys.queue)).toBe(0);
     expect(await getRedis().exists(keys.active)).toBe(0);
@@ -273,6 +276,19 @@ describe("a new message while paused", () => {
     await untilIdle(who.conversationId);
     expect(script.count).toBe(1);
   });
+
+  it("answers a re-send of a message the queue already took as a duplicate, not as the pause's refusal", async () => {
+    const who = await seedOwner(sql, app);
+    const id = crypto.randomUUID();
+    const first = await send(app, who, { id, message: "make a poster" });
+    expect(first.status, await first.clone().text()).toBe(200);
+    await untilIdle(who.conversationId);
+    await generationAdmissionRepo.pause("chat-message-replay");
+    const again = await send(app, who, { id, message: "make a poster" });
+    expect(again.status, await again.clone().text()).toBe(200);
+    expect(((await again.json()) as { data: { status: string } }).data.status).toBe("duplicate");
+    expect(script.count).toBe(1);
+  });
 });
 
 describe("a card's answer while paused", () => {
@@ -280,7 +296,9 @@ describe("a card's answer while paused", () => {
     const who = await stoppedAtCard("pause-ask-1");
     const awaiting = await getRedis().get(keysOf(who.conversationId).awaiting);
     await generationAdmissionRepo.pause("chat-card");
+    const mark = consumers.events.length;
     await expectFinalPausedRefusal(await answer(who, "pause-ask-1"));
+    expect(eventIndex(mark, (e) => e.userId === who.userId && AGENT_KINDS.has(e.kind) && e.op === "register")).toBe(-1);
     expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe(awaiting);
     expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
     expect(await cardStatus(who.conversationId, "pause-ask-1")).toBe("awaiting");
@@ -290,6 +308,17 @@ describe("a card's answer while paused", () => {
     expect(res.status, await res.clone().text()).toBe(200);
     await untilIdle(who.conversationId);
   });
+
+  it("tells a re-sent answer to a card already answered how the call stands, not the pause's refusal", async () => {
+    const who = await stoppedAtCard("pause-ask-replay");
+    const first = await answer(who, "pause-ask-replay");
+    expect(first.status, await first.clone().text()).toBe(200);
+    await untilIdle(who.conversationId);
+    await generationAdmissionRepo.pause("chat-card-replay");
+    const again = await answer(who, "pause-ask-replay");
+    expect(again.status, await again.clone().text()).toBe(409);
+    expect(((await again.json()) as { error: { call?: { status: string } } }).error.call?.status).toBe(await cardStatus(who.conversationId, "pause-ask-replay"));
+  });
 });
 
 describe("a sync while paused", () => {
@@ -297,6 +326,7 @@ describe("a sync while paused", () => {
     const who = await seedOwner(sql, app);
     const id = await leaveWaiting(who);
     await generationAdmissionRepo.pause("chat-sync");
+    const mark = consumers.events.length;
     const paused = await sync(app, who);
     expect(paused.status, await paused.clone().text()).toBe(200);
     const body = (await paused.json()) as { data: { running: boolean; pending: Array<{ id: string }>; next_sync_ms: number } };
@@ -305,6 +335,7 @@ describe("a sync while paused", () => {
     expect(typeof body.data.next_sync_ms).toBe("number");
     expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
     expect(script.count).toBe(0);
+    expect(eventIndex(mark, (e) => e.userId === who.userId && AGENT_KINDS.has(e.kind) && e.op === "register")).toBe(-1);
 
     await generationAdmissionRepo.resume("chat-sync");
     const resumed = (await (await sync(app, who)).json()) as { data: { running: boolean } };
