@@ -5,7 +5,7 @@
 
 import { POSE_MAX_FIGURES, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { copyFigure, newFigure, placeFigure, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
+import { bonesOf, copyFigure, newFigure, placeFigure, reframe, same, type Frame, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
 
 /** A changed scene and the figure chosen in it. */
 export interface PoseEdit {
@@ -93,8 +93,19 @@ export function replaceFigure(scene: PoseScene, f: PoseFigure): PoseScene {
  * @returns True when they do.
  */
 export function drawnAlike(a: PoseFigure, b: PoseFigure): boolean {
-  const [one, other] = [a, b].map((f) => JSON.stringify(f, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
-  return one === other;
+  const [one, other] = [a, b].map((f) => JSON.stringify({ ...f, bones: null }, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
+  return one === other && Object.entries(bonesOf(a)).every(([name, bone]) => same(bone, bonesOf(b)[name]));
+}
+
+/**
+ * The picture in another size.
+ * @param scene - The picture.
+ * @param size - Its new size, or the side that changes.
+ * @returns The picture, every figure on its ground.
+ */
+export function resizeScene(scene: PoseScene, size: Partial<Frame>): PoseScene {
+  const next = { ...scene, ...size };
+  return { ...next, figures: scene.figures.map((f) => reframe(f, scene, next)) };
 }
 
 /**

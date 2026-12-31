@@ -24,7 +24,7 @@ import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture
 import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { FigureThumb } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
-import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
+import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, resizeScene, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
 import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withPreset, type Age, type PersonFigure } from '@web/spaces/canvas/pose/pose-figure';
 import { buildName, heightText } from '@web/spaces/canvas/pose/pose-words';
 import type { PoseDraft } from '@web/stores/canvas-session';
@@ -228,7 +228,7 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
                 onClick={() => {
                   if (ratio === r.key) return;
                   const { width: w, height: h } = sizeForRatio(r.value);
-                  commit({ ...kept, w, h });
+                  commit(resizeScene(kept, { w, h }));
                 }}
                 className={cn(CHIP, ratio === r.key ? CHIP_ON : CHIP_OFF)}>
                 {r.key}
@@ -236,9 +236,9 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
             ))}
           </div>
           <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-            <SideInput id='pose-width' label={t('canvas.emptyImage.width')} value={scene.w} onChange={(w) => commit({ ...kept, w })} />
+            <SideInput id='pose-width' label={t('canvas.emptyImage.width')} value={scene.w} onChange={(w) => commit(resizeScene(kept, { w }))} />
             <span aria-hidden='true'>×</span>
-            <SideInput id='pose-height-side' label={t('canvas.emptyImage.height')} value={scene.h} onChange={(h) => commit({ ...kept, h })} />
+            <SideInput id='pose-height-side' label={t('canvas.emptyImage.height')} value={scene.h} onChange={(h) => commit(resizeScene(kept, { h }))} />
           </div>
         </div>
         <div className='flex w-[288px] flex-col gap-3'>

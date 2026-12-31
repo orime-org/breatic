@@ -15,12 +15,12 @@ import {
   handlesOf,
   isPreset,
   jointsOf,
-  middleOf,
   movedBones,
   moveFigure,
   newFigure,
   posesOf,
   pullHandle,
+  reframe,
   scaleFigure,
   turnFigure,
   withAge,
@@ -41,6 +41,12 @@ const SEGMENTS = {
 function lengths(f: PoseFigure, frame: Frame): number[] {
   const j = jointsOf(f, frame);
   return SEGMENTS[f.kind === 'person' ? 'person' : 'animal'].map(([a, b]) => Math.hypot(j[a][0] - j[b][0], j[a][1] - j[b][1]));
+}
+
+/** What of a figure stays in the picture: a person's hips, the middle of an animal's trunk. */
+function trunk(f: PoseFigure, frame: Frame): Point {
+  const { hip, sh } = jointsOf(f, frame);
+  return f.kind === 'person' ? hip : [(hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2];
 }
 
 const frames = fc.record({ w: fc.integer({ min: 16, max: 4096 }), h: fc.integer({ min: 16, max: 4096 }) });
@@ -217,7 +223,10 @@ describe('where a figure stands', () => {
         scaleFigure(figure, size, frame),
         ...(figure.kind === 'person' ? [withAge(figure, 'child', frame), withHeight(figure, height, frame)] : []),
       ];
-      for (const f of changed) expect(Math.abs(groundOf(f, frame) - ground)).toBeLessThan(Math.max(frame.w, frame.h) * 1e-6);
+      for (const f of changed) {
+        // One grown past the top edge goes out at its feet.
+        if (Math.abs(trunk(f, frame)[1]) > frame.h * 1e-6) expect(Math.abs(groundOf(f, frame) - ground)).toBeLessThan(Math.max(frame.w, frame.h) * 1e-6);
+      }
     }));
   });
 
@@ -228,15 +237,6 @@ describe('where a figure stands', () => {
     expect(child).toMatchObject({ age: 'child', height: 120 });
     expect(boxOf(child, SQUARE).h).toBeLessThan(boxOf(adult, SQUARE).h);
     expect(boxOf(withHeight(adult, 200, SQUARE), SQUARE).h).toBeGreaterThan(boxOf(adult, SQUARE).h);
-  });
-
-  it('puts a new figure inside the picture, at the far edge too', () => {
-    fc.assert(fc.property(fc.constantFrom(...KINDS), fc.constantFrom(0.5, 0.78, 0.22, 0.64, 0.36), (kind, x) => {
-      const b = boxOf(newFigure(kind, x, SQUARE, []), SQUARE);
-      expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.x + b.w).toBeLessThanOrEqual(SQUARE.w);
-      expect(b.y + b.h).toBeLessThanOrEqual(SQUARE.h);
-    }));
   });
 
   it('keeps the hips inside the picture while it is moved', () => {
@@ -252,34 +252,50 @@ describe('where a figure stands', () => {
     }
   });
 
-  it('moves a figure whose hips are outside by what it is dragged, no more', () => {
-    const tall = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
-    expect(tall.y).toBeLessThan(0);
-    const long = scaleFigure(moveFigure(newFigure('horse', 0.5, SQUARE, []), 5000, 0, SQUARE), 4, SQUARE);
-    expect(long.x).toBeGreaterThan(1);
-    for (const large of [tall, long]) {
-      const moved = moveFigure(large, -2, 4, SQUARE);
-      expect(moved.x).toBeCloseTo(large.x - 2 / 1024, 9);
-      expect(moved.y).toBeCloseTo(large.y + 4 / 1024, 9);
+  it('goes out at its feet once its hips or trunk has grown to the top edge, and is dragged from there', () => {
+    for (const kind of ['person', 'horse'] as const) {
+      const f = newFigure(kind, 0.5, SQUARE, []);
+      const large = scaleFigure(f, 4, SQUARE);
+      expect(trunk(large, SQUARE)[1]).toBeCloseTo(0, 6);
+      expect(groundOf(large, SQUARE)).toBeGreaterThan(groundOf(f, SQUARE));
+      expect(trunk(moveFigure(large, -2, 4, SQUARE), SQUARE)[1]).toBeCloseTo(4, 6);
     }
   });
 
-  it('brings an animal back in sight when it is turned in a picture made narrower', () => {
-    const wide: Frame = { w: 2048, h: 1024 };
-    const dog = moveFigure(turnFigure(newFigure('dog', 0.5, wide, []), 'right', wide), 5000, 0, wide);
-    expect(middleOf(turnFigure(dog, 'front', SQUARE), SQUARE)).toBeCloseTo(SQUARE.w, 6);
+  it('keeps a person by the hips and an animal by its trunk in the picture whatever is done, and never jumps', () => {
+    const steps = fc.array(fc.tuple(fc.nat(6), fc.nat(), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true })), { maxLength: 9 });
+    fc.assert(fc.property(figures, steps, frames, ({ figure, frame }, todo, other) => {
+      let f = figure;
+      let at = frame;
+      for (const [what, pick, a, b] of todo) {
+        if (what === 0) f = moveFigure(f, a * 3 * at.w, b * 3 * at.h, at);
+        if (what === 1) f = scaleFigure(f, 2 + 2 * a, at);
+        if (what === 2) f = turnFigure(f, FACINGS[pick % 4], at);
+        if (what === 3) f = withPreset(f, posesOf(f.kind)[pick % posesOf(f.kind).length], at);
+        if (what === 4) f = flipFigure(f, at);
+        if (what === 5) f = pullHandle(f, handlesOf(f)[pick % handlesOf(f).length], [a * 3 * at.w, b * 3 * at.h], at);
+        if (what === 6) { const next = at === frame ? other : frame; f = reframe(f, at, next); at = next; }
+        const [x, y] = trunk(f, at);
+        expect(x / at.w).toBeGreaterThan(-1e-6);
+        expect(x / at.w).toBeLessThan(1 + 1e-6);
+        expect(y / at.h).toBeGreaterThan(-1e-6);
+        expect(y / at.h).toBeLessThan(1 + 1e-6);
+        for (const g of [scaleFigure(f, f.size / 2, at), withPreset(f, 'lie', at), flipFigure(f, at)]) expect(Math.abs(trunk(g, at)[0] - x) / at.w).toBeLessThan(1e-6);
+      }
+    }));
   });
 
-  it('leaves half of an animal in sight at either side, turned or made smaller there too', () => {
-    for (const kind of ['dog', 'cat', 'horse'] as const) {
-      for (const by of [-5000, 5000]) {
-        for (const facing of FACINGS) {
-          const at = moveFigure(turnFigure(newFigure(kind, 0.5, SQUARE, []), facing, SQUARE), by, 0, SQUARE);
-          for (const f of [at, scaleFigure(at, 0.2, SQUARE), ...FACINGS.map((side) => turnFigure(at, side, SQUARE))]) {
-            const box = boxOf(f, SQUARE);
-            expect(Math.min(box.x + box.w, SQUARE.w) - Math.max(box.x, 0)).toBeGreaterThan(box.w * 0.49);
-          }
-        }
+  it('stays on its ground and in its place in a picture of another shape, and comes back as it was', () => {
+    const TALL: Frame = { w: 576, h: 1024 };
+    for (const other of [SQUARE, { w: 1024, h: 576 }]) {
+      for (const kind of KINDS) {
+        const f = moveFigure(newFigure(kind, 0.5, TALL, []), 60, -100, TALL);
+        const now = reframe(f, TALL, other);
+        expect(groundOf(now, other) / other.h).toBeCloseTo(groundOf(f, TALL) / TALL.h, 6);
+        expect(trunk(now, other)[0] / other.w).toBeCloseTo(trunk(f, TALL)[0] / TALL.w, 6);
+        const back = reframe(now, other, TALL);
+        expect(back.x).toBeCloseTo(f.x, 6);
+        expect(back.y).toBeCloseTo(f.y, 6);
       }
     }
   });

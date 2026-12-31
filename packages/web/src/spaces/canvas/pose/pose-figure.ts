@@ -209,7 +209,7 @@ function presetBones(kind: PoseKind, preset: Preset, facing: Facing): Bones {
  * @param b - The other.
  * @returns True when they are.
  */
-function same(a: Bone, b: Bone): boolean {
+export function same(a: Bone, b: Bone): boolean {
   return Math.abs(wrap(a[0] - b[0])) < 0.01 && Math.abs(a[1] - b[1]) < 1e-9;
 }
 
@@ -245,6 +245,16 @@ function posedBones(f: PoseFigure, facing: Facing = f.facing): Bones {
 export function movedBones(f: PoseFigure): string[] {
   const bones = bonesOf(f);
   return Object.entries(posedBones(f)).filter(([name, bone]) => !same(bone, bones[name])).map(([name]) => name);
+}
+
+/**
+ * How far someone lying seen from the side has raised a bone, toward the ceiling and on toward the feet.
+ * @param f - The person.
+ * @param bone - The bone.
+ * @returns Degrees; below 0 for one lowered.
+ */
+export function raisedBy(f: PersonFigure, bone: 'torso' | 'head'): number {
+  return -sense(f.facing) * wrap(f.bones[bone][0] - posedBones(f)[bone][0]);
 }
 
 /**
@@ -372,30 +382,54 @@ export function groundOf(f: PoseFigure, frame: Frame): number {
 }
 
 /**
- * What of a figure stays inside the picture across it: a person's hips, and the middle of an animal, whose body lies
- * all to one side of its hips.
+ * The place a figure is held by: a person's hips, and for an animal, whose body lies all to one side of its hips, the
+ * middle of its trunk.
  * @param f - The figure.
  * @param frame - The picture's size.
- * @returns A share of the picture's width.
+ * @returns Shares of the picture's width and height.
  */
-function anchorOf(f: PoseFigure, frame: Frame): number {
-  return f.kind === 'person' ? f.x : middleOf(f, frame) / frame.w;
+function anchorOf(f: PoseFigure, frame: Frame): Point {
+  if (f.kind === 'person') return [f.x, f.y];
+  const { hip, sh } = jointsOf(f, frame);
+  return [(hip[0] + sh[0]) / 2 / frame.w, (hip[1] + sh[1]) / 2 / frame.h];
 }
 
 /**
- * A changed figure, moved back to where it stood: on the same ground, with its anchor where it was. Its hips never go
- * below the bottom edge nor its anchor past a side, so a figure cut off there can still be seen.
+ * A figure moved back until its anchor is inside the picture, so there is always something of it to see and to press.
+ * @param f - The figure.
+ * @param frame - The picture's size.
+ * @returns The figure.
+ */
+function held<F extends PoseFigure>(f: F, frame: Frame): F {
+  const [x, y] = anchorOf(f, frame);
+  return { ...f, x: f.x + clamp(x, 0, 1) - x, y: f.y + clamp(y, 0, 1) - y };
+}
+
+/**
+ * A changed figure, moved back to where it stood: on the same ground, with its anchor where it was.
  * @param was - The figure before.
  * @param now - The figure after.
  * @param frame - The picture's size.
+ * @param before - The size the picture had before, when that changed too.
  * @returns The figure after, where it stood.
  */
-function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame): F {
-  return {
+function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame, before: Frame = frame): F {
+  return held({
     ...now,
-    y: Math.min(1, now.y + (groundOf(was, frame) - groundOf(now, frame)) / frame.h),
-    x: now.x + (clamp(anchorOf(was, frame), 0, 1) - anchorOf(now, frame)),
-  };
+    x: now.x + anchorOf(was, before)[0] - anchorOf(now, frame)[0],
+    y: now.y + groundOf(was, before) / before.h - groundOf(now, frame) / frame.h,
+  }, frame);
+}
+
+/**
+ * A figure in a picture that took another size.
+ * @param f - The figure.
+ * @param before - The size the picture had.
+ * @param frame - The size it has now.
+ * @returns The figure, on the same ground.
+ */
+export function reframe(f: PoseFigure, before: Frame, frame: Frame): PoseFigure {
+  return keepGround(f, f, frame, before);
 }
 
 /**
@@ -443,8 +477,7 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure moved across the picture. Its hips stay inside from top to bottom and its anchor from side to side, or no
- * farther outside than they were.
+ * A figure moved across the picture.
  * @param f - The figure.
  * @param dx - Pixels to the right.
  * @param dy - Pixels down.
@@ -452,8 +485,7 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
  * @returns The figure.
  */
 export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame): PoseFigure {
-  const from = anchorOf(f, frame);
-  return { ...f, x: f.x + (clamp(from + dx / frame.w, Math.min(0, from), Math.max(1, from)) - from), y: clamp(f.y + dy / frame.h, Math.min(0, f.y), Math.max(1, f.y)) };
+  return held({ ...f, x: f.x + dx / frame.w, y: f.y + dy / frame.h }, frame);
 }
 
 /**
@@ -479,7 +511,7 @@ export function turnFigure(f: PoseFigure, facing: Facing, frame: Frame): PoseFig
  */
 export function flipFigure(f: PoseFigure, frame: Frame): PoseFigure {
   if (isSide(f.facing)) return turnFigure(f, f.facing === 'left' ? 'right' : 'left', frame);
-  return withBones({ ...f, mirrored: f.mirrored !== true }, swapped(bonesOf(f), f.facing));
+  return keepGround(f, withBones({ ...f, mirrored: f.mirrored !== true }, swapped(bonesOf(f), f.facing)), frame);
 }
 
 /** A limb of two bones that follows its end: the joint it hangs from, its middle joint, and its bones. */
@@ -531,7 +563,7 @@ export function pullHandle(f: PoseFigure, handle: string, to: Point, frame: Fram
     const [root, bone, ...rest] = handle !== 'head' ? TURNS[handle] : f.kind === 'person' ? ['neck', 'head'] : ['sh', 'neck', 'head'];
     const by = angleTo(j[root], to) - bones[bone][0];
     for (const name of [bone, ...rest]) point(name, bones[name][0] + by);
-    return withBones(f, bones);
+    return held(withBones(f, bones), frame);
   }
   const [root, middle, upper, lower] = limb;
   const a = Math.hypot(j[middle][0] - j[root][0], j[middle][1] - j[root][1]);
@@ -565,9 +597,9 @@ function nextId(figures: readonly PoseFigure[]): number {
 }
 
 /**
- * A new figure standing inside the picture: a woman facing the viewer, or an animal facing left.
+ * A new figure standing near the bottom of the picture: a woman facing the viewer, or an animal facing left.
  * @param kind - What it is.
- * @param x - Where it stands, as a share of the picture's width.
+ * @param x - Where its hips are, as a share of the picture's width.
  * @param frame - The picture's size.
  * @param figures - The figures already there.
  * @returns The figure.
@@ -576,11 +608,7 @@ export function newFigure(kind: PoseKind, x: number, frame: Frame, figures: read
   const facing: Facing = kind === 'person' ? 'front' : 'left';
   const own = kind === 'person' ? { gender: 'female', age: 'adult', height: AGE_HEIGHT.adult, size: 1 } : { size: ANIMAL[kind].size };
   const f = { id: nextId(figures), kind, facing, preset: 'stand', build: 1, x, y: 0.5, ...own, bones: presetBones(kind, 'stand', facing) } as PoseFigure;
-  const box = boxOf(f, frame);
-  // An animal is centred on the place, a person's hips are.
-  const left = kind === 'person' ? box.x : x * frame.w - box.w / 2;
-  const inside = Math.max(frame.w * 0.02, Math.min(frame.w * 0.98 - box.w, left));
-  return { ...f, x: x + (inside - box.x) / frame.w, y: f.y + (0.93 * frame.h - groundOf(f, frame)) / frame.h };
+  return { ...f, y: f.y + (0.93 * frame.h - groundOf(f, frame)) / frame.h };
 }
 
 /**
@@ -606,7 +634,7 @@ export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: r
   const room = (x: number): number => Math.min(...taken.map((g) => Math.abs(g - x)));
   const x = wanted.map((place) => clamp(place, inside, 1 - inside)).find((place) => room(place) >= 0.08)
     ?? Array.from({ length: 65 }, (_, i) => edge + ((1 - 2 * edge) * i) / 64).reduce((best, place) => (room(place) > room(best) ? place : best));
-  return { ...f, x: f.x + (x - middleOf(f, frame) / frame.w) };
+  return held({ ...f, x: f.x + (x - middleOf(f, frame) / frame.w) }, frame);
 }
 
 /**
