@@ -1292,7 +1292,7 @@ export function renderProductGuide(): string {
       `put one more in. The list under them holds everyone, the one in front on top, each called by its kind and a number, such as ${quoted(t("canvas.pose.kinds.person"))} and 1; ` +
       `it says ${quoted(t("canvas.pose.empty"))} when there is nobody. A row's buttons name themselves on hover: ${quoted(t("canvas.pose.forward"))}, ${quoted(t("canvas.pose.backward"))}, ` +
       `${quoted(t("spaces.threeD.duplicate"))} and ${quoted(t("spaces.threeD.delete"))}. Past the most one picture holds, adding says ${quoted(t("canvas.pose.full", { max: poseCap }))}.`,
-    `- Below the list are the settings of the chosen one; with none chosen it says ${quoted(t("canvas.pose.choose"))}. ${quoted(t("canvas.pose.pose"))} has ready poses to start ` +
+    `- Below the list are the settings of the chosen one, or ${quoted(t("canvas.pose.choose"))} while none of them is chosen. ${quoted(t("canvas.pose.pose"))} has ready poses to start ` +
       `from: ${quoted(t("spaces.threeD.pose.stand"))}, ${quoted(t("spaces.threeD.pose.sit"))}, ${quoted(t("spaces.threeD.pose.walk"))}, ${quoted(t("canvas.pose.preset.run"))}, ` +
       `${quoted(t("canvas.pose.preset.squat"))}, ${quoted(t("canvas.pose.preset.kneel"))}, ${quoted(t("spaces.threeD.pose.lie"))} and ${quoted(t("spaces.threeD.pose.wave"))} for a person; a dog or a cat has ` +
       `the first four and ${quoted(t("canvas.pose.preset.lieAnimal"))}, and a horse has the same with ${quoted(t("canvas.pose.preset.rear"))} in place of sitting. ` +
