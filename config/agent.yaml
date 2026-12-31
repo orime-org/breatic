@@ -19,6 +19,8 @@ chat_models:
     name: Claude Sonnet 5.6
   - id: anthropic/claude-opus-5.6
     name: Claude Opus 5.6
+  - id: openai/gpt-6.3-astra
+    name: GPT 6.3 Astra
 
 # The model for a conversation and a user with no pick yet. Must be one of
 # chat_models.

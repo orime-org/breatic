@@ -75,9 +75,10 @@ describe("the model this build talks to", () => {
 });
 
 describe("the models the user can pick (inner#2335)", () => {
-  it("lists MiniMax M4 in the shipped config exactly as the schema default does", () => {
+  it("lists MiniMax M4 and GPT 6.3 Astra in the shipped config exactly as the schema default does", () => {
     const shipped = shippedConfig().chat_models;
     expect(shipped).toContainEqual({ id: "minimax/minimax-m4", name: "MiniMax M4" });
+    expect(shipped).toContainEqual({ id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" });
     expect(shipped).toEqual(defaults().chat_models);
   });
 });

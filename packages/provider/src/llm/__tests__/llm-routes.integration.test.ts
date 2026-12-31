@@ -200,6 +200,7 @@ describe("what each route sends for thinking", () => {
     ["deepseek/deepseek-v4.1-flash-1214", "max"],
     ["anthropic/claude-opus-5.6", "high"],
     ["minimax/minimax-m4", "high"],
+    ["openai/gpt-6.3-astra", "high"],
   ])("asks OpenRouter for %s to think at %s", async (model, effort) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: false })).body.reasoning).toEqual({ effort });
   });
