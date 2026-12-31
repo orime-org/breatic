@@ -5,7 +5,7 @@
 
 import { POSE_MAX_FIGURES, type PoseFigure, type PoseScene } from '@breatic/shared';
 
-import { copyFigure, middleOf, newFigure, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
+import { copyFigure, newFigure, placeFigure, type PoseKind } from '@web/spaces/canvas/pose/pose-figure';
 
 /** A changed scene and the figure chosen in it. */
 export interface PoseEdit {
@@ -13,7 +13,7 @@ export interface PoseEdit {
   selectedId: number | null;
 }
 
-/** Where a new figure may stand, as shares of the picture's width. */
+/** Where a new figure stands while there is room, as shares of the picture's width. */
 const PLACES = [0.5, 0.78, 0.22, 0.64, 0.36];
 
 /**
@@ -26,16 +26,14 @@ export function isFull(scene: PoseScene): boolean {
 }
 
 /**
- * A new figure in front of the others, at the first place nobody stands on.
+ * A new figure in front of the others, where they leave room.
  * @param scene - The picture.
  * @param kind - What it is.
  * @returns The picture with it chosen, or null when the picture is full.
  */
 export function addFigure(scene: PoseScene, kind: PoseKind): PoseEdit | null {
   if (isFull(scene)) return null;
-  const taken = scene.figures.map((f) => middleOf(f, scene));
-  const standing = PLACES.map((x) => newFigure(kind, x, scene, scene.figures));
-  const f = standing.find((g) => taken.every((x) => Math.abs(x - middleOf(g, scene)) >= 0.08 * scene.w)) ?? copyFigure(standing[0], scene.figures);
+  const f = placeFigure(newFigure(kind, 0.5, scene, scene.figures), PLACES, scene.figures, scene);
   return { scene: { ...scene, figures: [...scene.figures, f] }, selectedId: f.id };
 }
 
@@ -48,7 +46,7 @@ export function addFigure(scene: PoseScene, kind: PoseKind): PoseEdit | null {
 export function copyOf(scene: PoseScene, id: number): PoseEdit | null {
   const at = scene.figures.findIndex((f) => f.id === id);
   if (at < 0 || isFull(scene)) return null;
-  const copy = copyFigure(scene.figures[at], scene.figures);
+  const copy = copyFigure(scene.figures[at], scene.figures, scene);
   return { scene: { ...scene, figures: scene.figures.toSpliced(at + 1, 0, copy) }, selectedId: copy.id };
 }
 
@@ -86,6 +84,17 @@ export function shiftFigure(scene: PoseScene, id: number, by: 1 | -1): PoseScene
  */
 export function replaceFigure(scene: PoseScene, f: PoseFigure): PoseScene {
   return { ...scene, figures: scene.figures.map((g) => (g.id === f.id ? f : g)) };
+}
+
+/**
+ * Whether two figures look the same, a rounding error apart.
+ * @param a - One figure.
+ * @param b - The other.
+ * @returns True when they do.
+ */
+export function drawnAlike(a: PoseFigure, b: PoseFigure): boolean {
+  const [one, other] = [a, b].map((f) => JSON.stringify(f, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
+  return one === other;
 }
 
 /**

@@ -7,7 +7,7 @@ import { POSE_MAX_FIGURES, type PoseScene } from '@breatic/shared';
 import { describe, expect, it } from 'vitest';
 
 import { addFigure, copyOf, figureNumbers, removeFigure, replaceFigure, shiftFigure } from '@web/spaces/canvas/pose/pose-edit';
-import { freshScene, newFigure } from '@web/spaces/canvas/pose/pose-figure';
+import { boxOf, freshScene, middleOf, newFigure, posesOf, scaleFigure, withPreset } from '@web/spaces/canvas/pose/pose-figure';
 
 const ids = (scene: PoseScene): number[] => scene.figures.map((f) => f.id);
 
@@ -36,10 +36,33 @@ describe('the figures of a pose image', () => {
       copied = copy.scene;
       last = copy.selectedId!;
     }
-    for (const { figures } of [added, copied]) {
-      const spots = figures.map((f) => [f.x, f.y] as const);
+    for (const picture of [added, copied]) {
+      const spots = picture.figures.map((f) => [f.x, f.y] as const);
       spots.forEach(([x, y], i) => spots.slice(i + 1).forEach(([x2, y2]) => expect(Math.max(Math.abs(x - x2), Math.abs(y - y2))).toBeGreaterThan(0.01)));
-      for (const f of figures) expect(f.x).toSatisfy((x: number) => x >= 0 && x <= 1);
+      for (const f of picture.figures) {
+        // What is drawn, not where the hips are: an animal's body lies all to one side of them.
+        const box = boxOf(f, picture);
+        expect(Math.min(box.x + box.w, picture.w) - Math.max(box.x, 0)).toBeGreaterThan(box.w * 0.85);
+      }
+    }
+  });
+
+  it('stands a person added to a full row between two others, as far from both as it can', () => {
+    let scene = freshScene();
+    for (let i = 0; i < 5; i++) scene = addFigure(scene, 'person')!.scene;
+    const [last, ...others] = scene.figures.map((f) => middleOf(f, scene)).reverse();
+    expect(Math.min(...others.map((x) => Math.abs(x - last!)))).toBeGreaterThan(scene.w * 0.06);
+  });
+
+  it('copies a figure larger than the picture beside it, still in sight', () => {
+    for (const kind of ['person', 'horse'] as const) {
+      const base = freshScene();
+      const f = scaleFigure(withPreset(newFigure(kind, 0.5, base, []), posesOf(kind).at(-1)!, base), 4, base);
+      const { scene } = copyOf({ ...base, figures: [f] }, 1)!;
+      const [at, copy] = scene.figures.map((g) => middleOf(g, scene));
+      expect(Math.abs(at! - copy!)).toBeGreaterThan(scene.w * 0.08);
+      expect(copy).toBeGreaterThan(0);
+      expect(copy).toBeLessThan(scene.w);
     }
   });
 

@@ -220,15 +220,10 @@ function same(a: Bone, b: Bone): boolean {
  * @param facing - Where the figure faces.
  * @returns The bones, swapped.
  */
-function swapped(bones: Record<string, Bone>, facing: Facing): Record<string, Bone> {
+function swapped(bones: Bones, facing: Facing): Bones {
   const m = isSide(facing) ? 1 : -1;
-  /**
-   * The same bone on the other side of the body.
-   * @param name - The bone.
-   * @returns Its opposite, itself for one in the middle.
-   */
-  const other = (name: string): string => (/^[rl][A-Z]/.test(name) ? (name.startsWith('r') ? 'l' : 'r') + name.slice(1) : name);
-  return Object.fromEntries(Object.entries(bones).map(([name, [angle, share]]): [string, Bone] => [other(name), [angle * m, share]]));
+  return Object.fromEntries(Object.entries(bones).map(([name, [angle, share]]): [string, Bone] =>
+    [name.replace(/^[rl](?=[A-Z])/, (s) => (s === 'r' ? 'l' : 'r')), [angle * m, share]]));
 }
 
 /**
@@ -237,7 +232,7 @@ function swapped(bones: Record<string, Bone>, facing: Facing): Record<string, Bo
  * @param facing - The side it is seen from, its own when left out.
  * @returns Every bone.
  */
-function posedBones(f: PoseFigure, facing: Facing = f.facing): Record<string, Bone> {
+function posedBones(f: PoseFigure, facing: Facing = f.facing): Bones {
   const seen = presetBones(f.kind, f.preset, facing);
   return f.mirrored === true ? swapped(seen, facing) : seen;
 }
@@ -377,8 +372,19 @@ export function groundOf(f: PoseFigure, frame: Frame): number {
 }
 
 /**
- * A changed figure, moved back onto the ground it stood on. An animal is long, so it also keeps its middle; a person
- * keeps the hips. One whose feet are below the picture leaves its hips on the bottom edge, where it can still be seen.
+ * What of a figure stays inside the picture across it: a person's hips, and the middle of an animal, whose body lies
+ * all to one side of its hips.
+ * @param f - The figure.
+ * @param frame - The picture's size.
+ * @returns A share of the picture's width.
+ */
+function anchorOf(f: PoseFigure, frame: Frame): number {
+  return f.kind === 'person' ? f.x : middleOf(f, frame) / frame.w;
+}
+
+/**
+ * A changed figure, moved back to where it stood: on the same ground, with its anchor where it was. Its hips never go
+ * below the bottom edge nor its anchor past a side, so a figure cut off there can still be seen.
  * @param was - The figure before.
  * @param now - The figure after.
  * @param frame - The picture's size.
@@ -388,7 +394,7 @@ function keepGround<F extends PoseFigure>(was: PoseFigure, now: F, frame: Frame)
   return {
     ...now,
     y: Math.min(1, now.y + (groundOf(was, frame) - groundOf(now, frame)) / frame.h),
-    x: now.kind === 'person' ? now.x : now.x + (middleOf(was, frame) - middleOf(now, frame)) / frame.w,
+    x: now.x + (clamp(anchorOf(was, frame), 0, 1) - anchorOf(now, frame)),
   };
 }
 
@@ -437,7 +443,8 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
 }
 
 /**
- * A figure moved across the picture, its hips staying inside, or no farther outside than they were.
+ * A figure moved across the picture. Its hips stay inside from top to bottom and its anchor from side to side, or no
+ * farther outside than they were.
  * @param f - The figure.
  * @param dx - Pixels to the right.
  * @param dy - Pixels down.
@@ -445,7 +452,8 @@ export function scaleFigure(f: PoseFigure, size: number, frame: Frame): PoseFigu
  * @returns The figure.
  */
 export function moveFigure(f: PoseFigure, dx: number, dy: number, frame: Frame): PoseFigure {
-  return { ...f, x: clamp(f.x + dx / frame.w, Math.min(0, f.x), Math.max(1, f.x)), y: clamp(f.y + dy / frame.h, Math.min(0, f.y), Math.max(1, f.y)) };
+  const from = anchorOf(f, frame);
+  return { ...f, x: f.x + (clamp(from + dx / frame.w, Math.min(0, from), Math.max(1, from)) - from), y: clamp(f.y + dy / frame.h, Math.min(0, f.y), Math.max(1, f.y)) };
 }
 
 /**
@@ -576,17 +584,41 @@ export function newFigure(kind: PoseKind, x: number, frame: Frame, figures: read
 }
 
 /**
- * A copy of a figure beside it, stepped on across the picture and round again until it hides nobody.
+ * A figure stood where the others leave room: whole inside the picture at the first wanted place nobody is at, or else
+ * where the nearest of them is farthest away.
+ * @param f - The figure.
+ * @param wanted - Where its middle may stand, as shares of the picture's width.
+ * @param figures - The figures already there.
+ * @param frame - The picture's size.
+ * @returns The figure, on the same ground.
+ */
+export function placeFigure(f: PoseFigure, wanted: readonly number[], figures: readonly PoseFigure[], frame: Frame): PoseFigure {
+  const half = boxOf(f, frame).w / 2 / frame.w + 0.02;
+  const inside = Math.min(half, 0.5);
+  // One nearly as wide as the picture may stand a little past its edge, or the places would run out.
+  const edge = Math.min(half, 0.3);
+  const taken = figures.map((g) => middleOf(g, frame) / frame.w);
+  /**
+   * How much room a place has.
+   * @param x - The place.
+   * @returns How far the nearest figure is.
+   */
+  const room = (x: number): number => Math.min(...taken.map((g) => Math.abs(g - x)));
+  const x = wanted.map((place) => clamp(place, inside, 1 - inside)).find((place) => room(place) >= 0.08)
+    ?? Array.from({ length: 65 }, (_, i) => edge + ((1 - 2 * edge) * i) / 64).reduce((best, place) => (room(place) > room(best) ? place : best));
+  return { ...f, x: f.x + (x - middleOf(f, frame) / frame.w) };
+}
+
+/**
+ * A copy of a figure beside it.
  * @param f - The figure.
  * @param figures - The figures already there.
+ * @param frame - The picture's size.
  * @returns The copy.
  */
-export function copyFigure(f: PoseFigure, figures: readonly PoseFigure[]): PoseFigure {
-  let { x } = f;
-  // The steps fall on 31 places 0.03 apart, more than a picture holds figures, so one is always free.
-  do x += x + 0.12 > 0.97 ? 0.12 - 0.93 : 0.12;
-  while (figures.some((g) => Math.abs(g.x - x) < 0.015 && Math.abs(g.y - f.y) < 0.015));
-  return { ...f, id: nextId(figures), x };
+export function copyFigure(f: PoseFigure, figures: readonly PoseFigure[], frame: Frame): PoseFigure {
+  const at = middleOf(f, frame) / frame.w;
+  return placeFigure({ ...f, id: nextId(figures) }, [at + 0.12, at - 0.12], figures, frame);
 }
 
 /**

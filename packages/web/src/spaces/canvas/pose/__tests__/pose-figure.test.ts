@@ -15,7 +15,9 @@ import {
   handlesOf,
   isPreset,
   jointsOf,
-  movedBones, moveFigure,
+  middleOf,
+  movedBones,
+  moveFigure,
   newFigure,
   posesOf,
   pullHandle,
@@ -183,6 +185,7 @@ describe('turning a figure', () => {
       const flipped = flipFigure(figure, frame);
       expect(isPreset(flipped)).toBe(true);
       expect(isPreset(turnFigure(flipped, facing, frame))).toBe(true);
+      for (const pose of posesOf(figure.kind)) expect(isPreset(withPreset(flipped, pose, frame))).toBe(true);
     }));
   });
 
@@ -250,11 +253,35 @@ describe('where a figure stands', () => {
   });
 
   it('moves a figure whose hips are outside by what it is dragged, no more', () => {
-    const large = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
-    expect(large.y).toBeLessThan(0);
-    const moved = moveFigure(large, 2, 4, SQUARE);
-    expect(moved.x).toBeCloseTo(large.x + 2 / 1024, 9);
-    expect(moved.y).toBeCloseTo(large.y + 4 / 1024, 9);
+    const tall = scaleFigure(newFigure('person', 0.5, SQUARE, []), 3, SQUARE);
+    expect(tall.y).toBeLessThan(0);
+    const long = scaleFigure(moveFigure(newFigure('horse', 0.5, SQUARE, []), 5000, 0, SQUARE), 4, SQUARE);
+    expect(long.x).toBeGreaterThan(1);
+    for (const large of [tall, long]) {
+      const moved = moveFigure(large, -2, 4, SQUARE);
+      expect(moved.x).toBeCloseTo(large.x - 2 / 1024, 9);
+      expect(moved.y).toBeCloseTo(large.y + 4 / 1024, 9);
+    }
+  });
+
+  it('brings an animal back in sight when it is turned in a picture made narrower', () => {
+    const wide: Frame = { w: 2048, h: 1024 };
+    const dog = moveFigure(turnFigure(newFigure('dog', 0.5, wide, []), 'right', wide), 5000, 0, wide);
+    expect(middleOf(turnFigure(dog, 'front', SQUARE), SQUARE)).toBeCloseTo(SQUARE.w, 6);
+  });
+
+  it('leaves half of an animal in sight at either side, turned or made smaller there too', () => {
+    for (const kind of ['dog', 'cat', 'horse'] as const) {
+      for (const by of [-5000, 5000]) {
+        for (const facing of FACINGS) {
+          const at = moveFigure(turnFigure(newFigure(kind, 0.5, SQUARE, []), facing, SQUARE), by, 0, SQUARE);
+          for (const f of [at, scaleFigure(at, 0.2, SQUARE), ...FACINGS.map((side) => turnFigure(at, side, SQUARE))]) {
+            const box = boxOf(f, SQUARE);
+            expect(Math.min(box.x + box.w, SQUARE.w) - Math.max(box.x, 0)).toBeGreaterThan(box.w * 0.49);
+          }
+        }
+      }
+    }
   });
 });
 
@@ -268,7 +295,7 @@ describe('the figures of a picture', () => {
   it('gives every new figure and copy a number no other has', () => {
     const first = newFigure('person', 0.5, SQUARE, []);
     const second = newFigure('dog', 0.5, SQUARE, [first]);
-    const third = copyFigure(first, [first, second]);
+    const third = copyFigure(first, [first, second], SQUARE);
     expect(new Set([first.id, second.id, third.id]).size).toBe(3);
     expect(third).toMatchObject({ kind: 'person', x: first.x + 0.12 });
   });
@@ -277,5 +304,13 @@ describe('the figures of a picture', () => {
     const f = turnFigure(newFigure('person', 0.5, SQUARE, []), 'back', SQUARE);
     expect(isPreset(f)).toBe(true);
     expect(isPreset(pullHandle(f, 'rHa', [300, 200], SQUARE))).toBe(false);
+  });
+
+  it('takes a bone within a hundredth of a degree of its pose for one nobody moved', () => {
+    const f = newFigure('person', 0.5, SQUARE, []);
+    if (f.kind !== 'person') throw new Error('not a person');
+    const off = (by: number): PoseFigure => ({ ...f, bones: { ...f.bones, rFA: [f.bones.rFA[0] + by, f.bones.rFA[1]] } });
+    expect(isPreset(off(0.009))).toBe(true);
+    expect(isPreset(off(0.02))).toBe(false);
   });
 });
