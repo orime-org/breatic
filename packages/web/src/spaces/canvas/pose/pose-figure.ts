@@ -58,7 +58,7 @@ const STAND_SIDE: Drawn = { torso: 180, head: 180, rUA: -6, rFA: 8, lUA: 8, lFA:
 const PERSON_POSES: Record<PersonFigure['preset'], [front: Drawn, side: Drawn]> = {
   stand: [STAND_FRONT, STAND_SIDE],
   sit: [{ ...STAND_FRONT, rUA: -16, rFA: 12, lUA: 16, lFA: -12, rT: [-16, 0.42], rS: -2, lT: [16, 0.42], lS: 2 }, { ...STAND_SIDE, rUA: 18, rFA: 62, lUA: 26, lFA: 70, rT: 88, rS: 2, lT: 82, lS: 8 }],
-  walk: [{ ...STAND_FRONT, rUA: -14, rFA: [-4, 0.8], lUA: 14, lFA: [8, 0.7], rT: -3, rS: -1, lT: [5, 0.92], lS: [4, 0.7] }, { ...STAND_SIDE, torso: 178, rUA: -30, rFA: -4, lUA: 34, lFA: 58, rT: 30, rS: 4, lT: -18, lS: -44 }],
+  walk: [{ ...STAND_FRONT, rUA: -26, rFA: [-8, 0.7], lUA: 26, lFA: [-30, 0.55], rT: -8, rS: -1, lT: [12, 0.85], lS: [6, 0.5] }, { ...STAND_SIDE, torso: 178, rUA: -30, rFA: -4, lUA: 34, lFA: 58, rT: 30, rS: 4, lT: -18, lS: -44 }],
   run: [{ ...STAND_FRONT, rUA: -28, rFA: [-160, 0.75], lUA: 30, lFA: [18, 0.65], rT: [-6, 0.75], rS: -2, lT: 6, lS: [10, 0.4] }, { ...STAND_SIDE, torso: 167, head: 172, rUA: -58, rFA: 28, lUA: 42, lFA: 128, rT: 66, rS: -12, lT: -24, lS: -96 }],
   squat: [{ ...STAND_FRONT, rUA: -20, rFA: 32, lUA: 20, lFA: -32, rT: [-66, 0.8], rS: [12, 0.8], lT: [66, 0.8], lS: [-12, 0.8] }, { ...STAND_SIDE, torso: 158, head: 172, rUA: 48, rFA: 84, lUA: 56, lFA: 92, rT: 102, rS: -28, lT: 96, lS: -22 }],
   kneel: [{ ...STAND_FRONT, rT: -5, rS: [-4, 0.22], lT: 5, lS: [4, 0.22] }, { ...STAND_SIDE, rT: 3, rS: -88, lT: 10, lS: -84 }],

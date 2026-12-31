@@ -507,3 +507,11 @@ describe('the figures of a picture', () => {
     expect(isPreset(off(0.02))).toBe(false);
   });
 });
+
+it('lifts a foot of someone walking well off the ground, seen from the front or behind', () => {
+  for (const facing of ['front', 'back'] as const) {
+    const f = withPreset(turnFigure(newFigure('person', 0.5, SQUARE, []), facing, SQUARE), 'walk', SQUARE);
+    const j = jointsOf(f, SQUARE);
+    expect(Math.abs(j.rFo[1] - j.lFo[1])).toBeGreaterThan((groundOf(f, SQUARE) - j.crown[1]) * 0.13);
+  }
+});
