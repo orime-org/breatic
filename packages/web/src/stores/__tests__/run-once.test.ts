@@ -24,6 +24,7 @@ import { ApiException, type ApiError } from '@web/data/api/types';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
 import {
   getRunning,
+  isLeavingForPayment,
   resetRunOnceForTests,
   runOnce,
 } from '@web/stores/task-actions-in-flight';
@@ -394,13 +395,56 @@ describe('runOnce', () => {
     expect(getRunning('membership')).toBeUndefined();
   });
 
-  // Only a press leaving the page needs to hear about a restore; a listener
+  /**
+   * Send the page to the payment site, and have the browser ask about leaving first or not.
+   * @param asked - Whether the page asked the browser to.
+   */
+  async function leaveForPayment(asked: boolean): Promise<void> {
+    await runOnce('membership', {
+      scope: 'membership',
+      meta: 'pro',
+      prepare: () => ({}),
+      send: () => Promise.resolve({ url: 'https://checkout.example' }),
+      onDone: () => {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        if (asked) leaving.preventDefault();
+        window.dispatchEvent(leaving);
+        return 'leaving';
+      },
+    });
+  }
+
+  it.each(['pointerdown', 'keydown'])('lets a press go on the next %s when the user was asked about leaving and stayed', async (press) => {
+    await leaveForPayment(true);
+    expect(getRunning('membership')).toBe('pro');
+    expect(isLeavingForPayment()).toBe(true);
+
+    window.dispatchEvent(new Event(press));
+    expect(getRunning('membership')).toBeUndefined();
+    expect(isLeavingForPayment()).toBe(false);
+  });
+
+  it('keeps a press waiting through more presses while the page goes without a question', async () => {
+    await leaveForPayment(false);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(getRunning('membership')).toBe('pro');
+    expect(isLeavingForPayment()).toBe(true);
+  });
+
+  // Only a press leaving the page needs to hear about it staying; a listener
   // left on the window otherwise holds this module for the page's life.
-  it('listens for a page restore only while a press is leaving', async () => {
+  it('listens for the page staying only while a press is leaving', async () => {
+    const types = ['pageshow', 'beforeunload', 'pointerdown', 'keydown'];
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
+    /**
+     * What is still listened for.
+     * @returns The event types added and not removed.
+     */
+    const heard = (): string[] => types.filter((type) =>
+      add.mock.calls.filter(([added]) => added === type).length > remove.mock.calls.filter(([removed]) => removed === type).length);
     await runOnce('generate:s:n', { scope: 'generate', prepare: () => ({}), send: () => Promise.resolve(null) });
-    expect(add.mock.calls.filter(([type]) => type === 'pageshow')).toHaveLength(0);
+    expect(heard()).toEqual([]);
 
     await runOnce('credits:checkout', {
       scope: 'credits-checkout',
@@ -408,10 +452,10 @@ describe('runOnce', () => {
       send: () => Promise.resolve({ url: 'x' }),
       onDone: () => 'leaving',
     });
-    expect(add.mock.calls.filter(([type]) => type === 'pageshow')).toHaveLength(1);
+    expect(heard()).toEqual(types);
 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    expect(remove.mock.calls.filter(([type]) => type === 'pageshow')).toHaveLength(1);
+    expect(heard()).toEqual([]);
   });
 
   it('lets every press go when the signed-in account changes', async () => {
