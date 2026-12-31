@@ -464,6 +464,20 @@ describe("deployment overrides of LLM routes", () => {
       expect((error as ProviderConfigError).problems).toEqual([expect.stringMatching(/^llm\.prices\.google\/gemini-3\.8-flash\.0: .*from/)]);
     });
 
+    it("loads a price above an input size, on the first price and on a dated one", () => {
+      const long_context = { above_input_tokens: 272_000, price: later };
+      expect(problemsOf(load([{ ...now, long_context }, { ...later, from: "2027-01-01T00:00:00Z", long_context }]))).toEqual([]);
+    });
+
+    it.each([
+      ["no size", { price: later }],
+      ["a size of 0", { above_input_tokens: 0, price: later }],
+      ["no price", { above_input_tokens: 272_000 }],
+      ["a price of its own above another size", { above_input_tokens: 272_000, price: { ...later, long_context: { above_input_tokens: 500_000, price: later } } }],
+    ])("refuses a price above an input size with %s, naming the model", (_name, long_context) => {
+      expect((refusal([{ ...now, long_context }]) as ProviderConfigError).problems).toEqual([expect.stringMatching(/^llm\.prices\.google\/gemini-3\.8-flash\.0\.long_context/)]);
+    });
+
     it("refuses a later price without a date, naming where", () => {
       const error = refusal([now, later]);
       expect(error).toBeInstanceOf(ProviderConfigError);
