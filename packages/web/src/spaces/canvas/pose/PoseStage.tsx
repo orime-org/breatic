@@ -67,7 +67,8 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
    */
   const start = (e: React.PointerEvent, f: PoseFigure, change: Change): void => {
     e.stopPropagation();
-    if (e.button !== 0) return;
+    // On a Mac, Control and a click opens the browser's menu, and the release never comes.
+    if (e.button !== 0 || e.ctrlKey) return;
     onSelect(f.id);
     drag.current = { change, pressed: { clientX: e.clientX, clientY: e.clientY }, last: null };
     svg.current!.setPointerCapture(e.pointerId);
@@ -81,6 +82,8 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
   return (
     // The picture has a left and a right whatever the language.
     <DirectionRegion dir='ltr' className='flex items-center justify-center overflow-hidden rounded-content-sm bg-canvas' style={{ width: STAGE, height: STAGE }}
+      // A slider's key still held is let go first, while the figure it moves is the chosen one.
+      onPointerDownCapture={() => (document.activeElement as HTMLElement | null)?.blur()}
       onPointerDown={() => onSelect(null)}>
       <svg
         ref={svg}
@@ -101,7 +104,8 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
           drag.current = null;
           if (last) onCommit(last);
         }}
-        onPointerCancel={() => {
+        // Also what follows a release, which has kept the drag by then, and a release that never came.
+        onLostPointerCapture={() => {
           drag.current = null;
           onPreview(null);
         }}
@@ -116,10 +120,15 @@ export const PoseStage = React.memo(function PoseStage({ scene, selected, onSele
           <g className='stroke-status-selected' strokeWidth={px}>
             <rect x={box.x} y={box.y} width={box.w} height={box.h} fill='none' pointerEvents='none' />
             {handlesOf(selected).map((name) => {
-              const [x, y] = joints[name === 'head' ? 'crown' : name];
+              const joint = name === 'head' ? 'crown' : name;
+              const [x, y] = joints[joint];
               return (
                 <circle key={name} data-testid={`pose-handle-${name}`} cx={x} cy={y} r={5.5 * px} fill='white' strokeWidth={1.5 * px} className='cursor-grab'
-                  onPointerDown={(e) => start(e, selected, (to, _from, frame) => pullHandle(selected, name, to, frame))} />
+                  onPointerDown={(e) => start(e, selected, (to, from, frame) => {
+                    // The joint goes as far as the pointer, wherever on the handle it was pressed.
+                    const [jx, jy] = jointsOf(selected, frame)[joint];
+                    return pullHandle(selected, name, [jx + to[0] - from[0], jy + to[1] - from[1]], frame);
+                  })} />
               );
             })}
             <rect data-testid='pose-handle-size' x={corner[0] - 5 * px} y={corner[1] - 5 * px} width={10 * px} height={10 * px}

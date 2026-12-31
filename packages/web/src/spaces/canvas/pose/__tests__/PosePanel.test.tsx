@@ -197,9 +197,39 @@ describe('the figures on the picture', () => {
     fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
     fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 600, clientY: 500 });
     fireEvent.pointerCancel(el('pose-stage'), { pointerId: 1 });
+    fireEvent.lostPointerCapture(el('pose-stage'), { pointerId: 1 });
     fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 700, clientY: 500 });
     expect(scene()).toEqual(was);
     expect(steps()).toBe(0);
+  });
+
+  it('forgets a drag whose release never comes, and starts none on a Control click', () => {
+    open();
+    const head = (): string | null => el('pose-handle-head').getAttribute('cx');
+    const was = head();
+    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 600, clientY: 500 });
+    expect(head()).not.toBe(was);
+    fireEvent.lostPointerCapture(el('pose-stage'), { pointerId: 1 });
+    expect(head()).toBe(was);
+    fireEvent.pointerDown(el('pose-figure-1'), { button: 0, ctrlKey: true, pointerId: 1, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(el('pose-stage'), { pointerId: 1, clientX: 600, clientY: 500 });
+    expect(head()).toBe(was);
+  });
+
+  it('adds no step and keeps the redo when a drag ends where it began or against a limit', () => {
+    open();
+    press('pose-gender-male');
+    press('pose-undo');
+    const [x, y] = jointsOf(figure(), scene()).rHa!;
+    drag(el('pose-figure-1'), [500, 500], [500, 500]);
+    // Pressed a little beside the middle of the handle, as a hand does.
+    drag(el('pose-handle-rHa'), [x + 3, y - 2], [x + 3, y - 2]);
+    expect(steps()).toBe(0);
+    expect(el('pose-redo')).toBeEnabled();
+    drag(el('pose-figure-1'), [500, 500], [9000, 500]);
+    drag(el('pose-figure-1'), [500, 500], [9000, 500]);
+    expect(steps()).toBe(1);
   });
 });
 
@@ -316,6 +346,53 @@ describe('the chosen figure', () => {
     fireEvent.lostPointerCapture(track, { pointerId: 1 });
     press('pose-undo');
     expect(el('pose-preset-stand')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  /** Hold the right arrow on the chosen person's height until it reads 190 cm; nothing is let go. */
+  function holdHeight(): void {
+    const slider = within(el('pose-height')).getByRole('slider');
+    act(() => slider.focus());
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    for (let i = 0; i < 17; i++) fireEvent.keyDown(slider, { key: 'ArrowRight', repeat: true });
+    expect(slider).toHaveAttribute('aria-valuenow', '190');
+  }
+  const people = (): PoseScene => {
+    const base = freshScene();
+    return { ...base, figures: [...base.figures, newFigure('person', 0.78, base, base.figures)] };
+  };
+  const heights = (): unknown[] => scene().figures.map((f) => f.kind === 'person' && f.height);
+
+  it('keeps a height still held on the person it was held for when another or none is pressed', () => {
+    open(people());
+    act(() => session().selectPoseFigure(1));
+    holdHeight();
+    fireEvent.pointerDown(el('pose-figure-2'), { button: 0, pointerId: 1, clientX: 800, clientY: 500 });
+    fireEvent.pointerUp(el('pose-stage'), { pointerId: 1 });
+    expect(heights()).toEqual([190, 172]);
+    expect(session().pose!.selectedId).toBe(2);
+    holdHeight();
+    fireEvent.pointerDown(el('pose-stage'), { button: 0, pointerId: 1 });
+    expect(heights()).toEqual([190, 190]);
+    press('pose-row-2');
+    press('pose-preset-sit');
+    expect(el('pose-preset-sit')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('drops a height still held when its person is deleted, by the keys or the mouse', () => {
+    open(people());
+    holdHeight();
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    press('pose-undo');
+    press('pose-row-2');
+    expect(el('pose-panel')).toHaveTextContent('173 cm');
+    const track = el('pose-height');
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 130, 10);
+    track.hasPointerCapture = () => true;
+    fireEvent.pointerDown(track, { button: 0, pointerId: 1, clientX: 92, clientY: 5 });
+    fireEvent.pointerMove(track, { pointerId: 1, clientX: 120, clientY: 5 });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    if (track.isConnected) fireEvent.pointerUp(track, { pointerId: 1, clientX: 120, clientY: 5 });
+    expect(heights()).toEqual([172]);
   });
 
   it('offers an animal its own poses and no gender, age or height', () => {
