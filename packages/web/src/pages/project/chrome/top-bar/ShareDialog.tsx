@@ -35,7 +35,7 @@ import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
 import { refetchProjectRoster } from '@web/data/use-project-members';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
-import { stayUnderPlanDialogs } from '@web/stores/membership-panel';
+import { planDialogOpen, stayUnderPlanDialogs } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole, type TierLimitReached } from '@breatic/shared';
@@ -285,8 +285,8 @@ export function ShareDialog({
                 // The box also takes names typed with an input method, which an email field switches off in some browsers.
                   type='text'
                   autoComplete='off'
-                  // eslint-disable-next-line jsx-a11y/no-autofocus -- the popover hands focus out as it opens, before the form is there; the user opened it to type an address
-                  autoFocus
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- the popover hands focus out as it opens, before the form is there; the user opened it to type an address. Under a plan dialog the keyboard is that dialog's, which hands it here as it closes.
+                  autoFocus={!planDialogOpen()}
                   value={invite}
                   onChange={(e) => {
                     setInvite(e.target.value);

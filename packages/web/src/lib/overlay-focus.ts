@@ -29,6 +29,9 @@ export function suppressTooltipFocusOpen(event: React.FocusEvent): void {
   event.stopPropagation();
 }
 
+/** The boxes a user types in. */
+const TEXT_BOX = 'input:is([type="text"], :not([type])):not(:disabled), textarea:not(:disabled), [contenteditable="true"]';
+
 /**
  * Hands focus back to whatever opened an overlay that has no Radix `Trigger`, when focus went down with the overlay to
  * the body; focus that another element already holds (an overlay that took the shared slot, a box opened from it) stays
@@ -48,11 +51,16 @@ export function suppressTooltipFocusOpen(event: React.FocusEvent): void {
  *
  * Overlays that lead from one to the next share one call, `open` while any of them shows: the element is then kept
  * from the first to the last.
+ *
+ * An opener that sat in another overlay may be gone by then (a plan change swaps the Upgrade button for the form it
+ * opens the way to). Focus then goes to that overlay's text box, or to the overlay itself, so the keys stay in it
+ * instead of reaching the page under it.
  * @param open - Whether the overlay is showing.
  * @returns The handler to pass as the content's `onCloseAutoFocus`.
  */
 export function useReturnFocus(open: boolean): (event: Event) => void {
   const opener = React.useRef<HTMLElement | null>(null);
+  const around = React.useRef<HTMLElement | null>(null);
   const showing = React.useRef(open);
   showing.current = open;
   // Focus went elsewhere as the last one closed. The opener is still held for one that is closing after it.
@@ -61,6 +69,7 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
   if (open && (opener.current === null || leftElsewhere.current)) {
     const active = document.activeElement;
     opener.current = active instanceof HTMLElement ? active : null;
+    around.current = opener.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
     leftElsewhere.current = false;
   }
 
@@ -74,10 +83,13 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
       return;
     }
     const target = opener.current;
+    const overlay = around.current;
     opener.current = null;
+    around.current = null;
     // Gone from the document if the row it sat in re-rendered while the
-    // overlay was up; the body is then where focus was headed anyway.
-    if (target !== null && document.contains(target)) target.focus();
+    // overlay was up; on the page itself the body is then where focus was headed anyway.
+    if (target?.isConnected) target.focus();
+    else if (overlay?.isConnected) (overlay.querySelector<HTMLElement>(TEXT_BOX) ?? overlay).focus();
   }, []);
 }
 

@@ -109,6 +109,15 @@ describe('ShareDialog and the collaborator ceiling', () => {
     expect(screen.queryByTestId('share-full')).toBeNull();
   });
 
+  it('leaves the keyboard to the membership panel when the form comes in under it', async () => {
+    vi.mocked(readTierLimits).mockResolvedValue([FULL]);
+    const client = setup();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Upgrade' }));
+    vi.mocked(readTierLimits).mockResolvedValue([]);
+    await act(() => rereadMembership(client, 'u1'));
+    expect(await screen.findByTestId('share-invite-input')).not.toHaveFocus();
+  });
+
   it('leaves a form being filled in place while a plan change has the seats read again', async () => {
     const user = userEvent.setup();
     const client = setup();

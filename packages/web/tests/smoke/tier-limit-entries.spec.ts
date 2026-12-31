@@ -198,9 +198,12 @@ test('a project with no seat left says so in the Share popover, which gives the 
   await pay(page, 'team');
   await expect(page.getByTestId('current-tier-name')).toHaveText('Team · Monthly');
   await expect(page.getByTestId('membership-pay')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  const input = popover.getByTestId('share-invite-input');
+  await expect(input).toBeAttached();
+  await expect(input).not.toBeFocused();
+  await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
-  await expect(popover.getByTestId('share-invite-input')).toBeVisible();
+  await expect(input).toBeFocused();
   await expect(popover.getByTestId('share-full')).toHaveCount(0);
 });
 

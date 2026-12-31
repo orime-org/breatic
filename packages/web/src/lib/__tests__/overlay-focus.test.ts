@@ -86,6 +86,22 @@ describe('useReturnFocus', () => {
     expect(document.activeElement).toBe(second);
   });
 
+  it.each([
+    ['its text box', '<button></button><input type="file"><input id="back">'],
+    ['the overlay itself when it has none', '<button></button>'],
+  ])('goes to %s when the opener inside another overlay is gone', (_where, content) => {
+    const under = document.body.appendChild(document.createElement('div'));
+    under.setAttribute('role', 'dialog');
+    under.tabIndex = -1;
+    under.innerHTML = '<button id="opener"></button>';
+    under.querySelector('button')?.focus();
+    const { result } = renderHook(() => useReturnFocus(true));
+    under.innerHTML = content;
+    expect(document.activeElement).toBe(document.body);
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(under.querySelector('#back') ?? under);
+  });
+
   it('leaves focus where another overlay moved it', () => {
     const { elsewhere } = closeWith((target) => target.focus());
     expect(document.activeElement).toBe(elsewhere);
