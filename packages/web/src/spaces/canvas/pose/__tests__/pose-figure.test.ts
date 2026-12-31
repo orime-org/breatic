@@ -426,7 +426,8 @@ describe('where a figure stands', () => {
       for (const f of EVERY) {
         for (const size of [0.15, 0.3, 1, 4]) {
           for (const down of [-5000, 0, 5000]) {
-            const at = moveFigure(scaleFigure(reframe(f, SQUARE, frame), size, frame), 0, down, frame);
+            // Sized once it is held, which leaves some drawn above the ground they were put on.
+            const at = scaleFigure(moveFigure(reframe(f, SQUARE, frame), 0, down, frame), size, frame);
             const { y } = boxOf(at, frame);
             if (y < 0) continue;
             for (const by of [-150, -20, 0, 20, 400]) {
