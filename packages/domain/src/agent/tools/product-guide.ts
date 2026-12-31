@@ -3337,9 +3337,10 @@ export function renderProductGuide(): string {
       "and generations alike; what is already there keeps working. Deleting nodes or spaces, or archiving projects, frees none of it; the " +
       "admin handing a team studio to someone else does. It opens instead of the file picker when a picture, video or sound " +
       "node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
-      `everywhere else, as when they add a file to the chat box, whose chip then says only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))}. ` +
-      "It does not open in two cases: a proposal's step that waited for another says it on its node, and a picture the Agent " +
-      "saves says it in a red line in the Agent's reply. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
+      `everywhere else, the chat box included, where the dialog says why and the chip says only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))}. ` +
+      "What runs without the user pressing anything opens no dialog and says it where it reports: a proposal's step that waited " +
+      "for another on its node, and whatever the Agent stores itself in the Agent's reply, be it a picture to save, a picture " +
+      "its search found and it wants to look at, or a long video or sound behind a link. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
       "already keeps takes no room, so pasting it again works. For the admin the dialog says how much storage they have; for " +
       `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
       `${quoted(t("canvas.generatePanel.errorStorageFull"))} ${quoted(t("membership.limit.gotIt"))}, or ` +
@@ -3418,7 +3419,8 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
     `Sections: ${renderIndex()} ` +
     "Whatever a section says of something that fails or is refused, what a full storage stops is told in " +
     'a dialog, which "When something is wrong" describes, ' +
-    "except a picture the Agent saves (a red line in its reply) and a proposal's step that waited for another (on its node). " +
+    "except where nobody pressed anything: a proposal's step that waited for another (on its node) and whatever the Agent " +
+    "stores itself (in its reply). " +
     "Read the sections before telling the user how to do something here. " +
     "Describe only what it says. Name a control with words on it by the quoted name it gives, " +
     "which is what the user's screen shows; describe an icon-only control the way it describes it.",
