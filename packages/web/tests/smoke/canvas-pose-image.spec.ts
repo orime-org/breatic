@@ -10,6 +10,7 @@ import type { PoseScene } from '@breatic/shared';
 import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
+import { changeLanguage } from '../helpers/language';
 import { deleteSpace, visibleSpace } from '../helpers/space';
 import { documentNodes, openCanvas, type Canvas } from '../helpers/video-canvas';
 
@@ -193,8 +194,19 @@ test('the panel keeps its size whoever is chosen, and its buttons share their ro
   expect((await box('pose-create')).y).toBeCloseTo(create.y, 0);
   // A setting's name is right above its buttons; the height left over is below them all.
   const facing = await box('pose-facing-front');
-  const name = (await page.getByTestId('pose-panel').getByText('Facing', { exact: true }).boundingBox())!;
+  const name = (await page.getByTestId('pose-panel').getByText('Facing', { exact: true }).filter({ visible: true }).boundingBox())!;
   expect(facing.y - name.y - name.height).toBeLessThan(10);
+
+  // Also in a language whose longer names take a person's settings past the height of the picture.
+  await changeLanguage(page, 'ru');
+  const size = async (): Promise<number[]> => { const [whole, button] = [await box('pose-panel'), await box('pose-create')]; return [whole.width, whole.height, button.y - whole.y].map(Math.round); };
+  const animal = await size();
+  expect(animal[1]).toBeGreaterThan(Math.round(panel.height));
+  await page.getByTestId('pose-row-1').click();
+  await expect(page.getByTestId('pose-age-child')).toBeVisible();
+  expect(await size()).toEqual(animal);
+  for (const row of ['pose-delete-1', 'pose-delete-2']) await page.getByTestId(row).click();
+  expect(await size()).toEqual(animal);
 });
 
 test('a prompt that mentions a pose image says what its figures are doing', async ({ page }) => {

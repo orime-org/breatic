@@ -26,12 +26,20 @@ import { Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { FigureThumb, roomFor } from '@web/spaces/canvas/pose/figure-art';
 import { PoseStage } from '@web/spaces/canvas/pose/PoseStage';
 import { addFigure, copyOf, drawnAlike, figureNumbers, isFull, removeFigure, replaceFigure, resizeScene, shiftFigure, type PoseEdit } from '@web/spaces/canvas/pose/pose-edit';
-import { BODY, FACINGS, flipFigure, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure, type Preset } from '@web/spaces/canvas/pose/pose-figure';
+import { BODY, FACINGS, flipFigure, freshScene, isPreset, newFigure, posesOf, turnFigure, withAge, withHeight, withLook, withPreset, type Age, type PersonFigure, type Preset } from '@web/spaces/canvas/pose/pose-figure';
 import { buildName, heightText } from '@web/spaces/canvas/pose/pose-words';
 import type { PoseDraft } from '@web/stores/canvas-session';
 
 const ANIMALS = ['dog', 'cat', 'horse'] as const;
 const PORTRAITS = ANIMALS.map((kind) => ({ kind, f: newFigure(kind, 0.5, { w: 1000, h: 1000 }, []) }));
+/** An unseen person, whose settings the panel keeps room for. */
+const SOMEWHERE = freshScene();
+const SOMEONE = SOMEWHERE.figures[0]!;
+/**
+ * Takes a change nobody can make.
+ * @returns Nothing.
+ */
+const noop = (): void => undefined;
 const GENDERS = ['female', 'male'] as const;
 const AGES = ['child', 'teen', 'adult', 'elder'] as const satisfies readonly (keyof typeof BODY)[];
 
@@ -110,7 +118,7 @@ const ADD_LABEL = 14;
 /**
  * One of two or four values, all in view and equally wide: four take two rows where a name is long.
  * @param root0 - Component props.
- * @param root0.name - The setting, for test ids.
+ * @param root0.name - What its test ids start with.
  * @param root0.items - The values and their names.
  * @param root0.value - The value held.
  * @param root0.onPick - Called with another value.
@@ -122,7 +130,7 @@ function Pick<T extends string>({ name, items, value, onPick }: {
   return (
     <div className={cn('grid flex-1 gap-1', items.length === 4 && items.every(([, label]) => labelWidth(label) <= QUARTER_LABEL) ? 'grid-cols-4' : 'grid-cols-2')}>
       {items.map(([item, label]) => (
-        <Button key={item} type='button' variant={null} size={null} data-testid={`pose-${name}-${item}`} aria-pressed={item === value}
+        <Button key={item} type='button' variant={null} size={null} data-testid={`${name}-${item}`} aria-pressed={item === value}
           onClick={() => { if (item !== value) onPick(item); }} className={cn(CHIP, 'whitespace-nowrap px-1', item === value ? CHIP_ON : CHIP_OFF)}>
           {label}
         </Button>
@@ -157,6 +165,100 @@ function SideInput({ id, label, value, onChange }: { id: string; label: string; 
         })}
         className='h-auto w-16 rounded-content-sm px-2 text-sm tabular-nums text-popover-foreground' />
     </label>
+  );
+}
+
+/** What the settings of one figure are read from, and where a change goes. */
+interface FigureSettingsProps {
+  /** What the test ids start with. */
+  id: string;
+  /** The figure as it shows, a slider under way included. */
+  selected: PoseFigure;
+  /** The figure as it was before a slider moved it. */
+  base: PoseFigure;
+  /** The kept picture. */
+  kept: PoseScene;
+  /** Keep a changed picture, as one step. */
+  onCommit: (scene: PoseScene) => void;
+  /** Keep a changed figure, as one step, unless it looks the same. */
+  onKeep: (f: PoseFigure) => void;
+  /** Show a changed figure without keeping it; null goes back to the kept one. */
+  onPreview: (f: PoseFigure | null) => void;
+}
+
+/**
+ * How one figure looks: its pose, which way it faces, and its body.
+ * @param root0 - Component props.
+ * @param root0.id - What the test ids start with.
+ * @param root0.selected - The figure as it shows.
+ * @param root0.base - The figure as it was before a slider moved it.
+ * @param root0.kept - The kept picture.
+ * @param root0.onCommit - Keep a changed picture, as one step.
+ * @param root0.onKeep - Keep a changed figure, as one step, unless it looks the same.
+ * @param root0.onPreview - Show a changed figure without keeping it.
+ * @returns The settings.
+ */
+function FigureSettings({ id, selected, base, kept, onCommit, onKeep, onPreview }: FigureSettingsProps): React.JSX.Element {
+  /**
+   * The kept picture with the chosen figure changed.
+   * @param next - The changed figure.
+   * @returns The picture.
+   */
+  const withChosen = (next: PoseFigure): PoseScene => replaceFigure(kept, next);
+  const thumbs = React.useMemo(() => posesOf(base.kind).map((preset) => ({ preset, f: withPreset(base, preset, kept) })), [base, kept]);
+  // A person's poses tell apart by how high they reach. A rearing horse is so much taller that its other poses would be too small to read.
+  const room = React.useMemo(() => (base.kind === 'person' ? roomFor(thumbs.map(({ f }) => f)) : undefined), [base, thumbs]);
+
+  return (
+    <>
+      <Setting label={t('canvas.pose.pose')}>
+        <div className='grid grid-cols-4 gap-1'>
+          {thumbs.map(({ preset, f }) => {
+            const on = selected.preset === preset && isPreset(selected);
+            return (
+              <Button key={preset} type='button' variant={null} size={null} data-testid={`${id}-preset-${preset}`} aria-pressed={on}
+                onClick={() => { if (!on) onCommit(withChosen(f)); }}
+                className={cn('flex min-w-0 flex-col items-center gap-0.5 whitespace-normal rounded-content-sm border py-1 text-center text-xs transition-colors',
+                  on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
+                <FigureThumb f={f} width={50} height={36} room={room} />
+                {t(poseKey(preset, selected.kind))}
+              </Button>
+            );
+          })}
+        </div>
+      </Setting>
+      <Setting label={t('canvas.pose.facing')}>
+        <div className='flex items-center gap-1'>
+          <Pick name={`${id}-facing`} value={selected.facing} items={FACINGS.map((f) => [f, t(`canvas.pose.facings.${f}`)] as const)}
+            onPick={(facing) => onCommit(withChosen(turnFigure(base, facing, kept)))} />
+          <IconButton id={`${id}-flip`} tip={t('canvas.pose.flip')} icon={FlipHorizontal2} onClick={() => onKeep(flipFigure(base, kept))} />
+        </div>
+      </Setting>
+      {selected.kind === 'person' && base.kind === 'person' ? (
+        <>
+          <Setting label={t('canvas.pose.gender')}>
+            <Pick name={`${id}-gender`} value={selected.gender} items={GENDERS.map((g) => [g, t(`canvas.pose.${g}`)] as const)}
+              onPick={(gender) => onCommit(withChosen(withLook(base, { gender }, kept)))} />
+          </Setting>
+          <Setting label={t('canvas.pose.age')}>
+            <Pick<Age> name={`${id}-age`} value={selected.age} items={AGES.map((a) => [a, t(`canvas.pose.ages.${a}`)] as const)}
+              onPick={(age) => onCommit(withChosen(withAge(base, age, kept)))} />
+          </Setting>
+        </>
+      ) : null}
+      <div className='grid auto-cols-fr grid-flow-col gap-3'>
+        {selected.kind === 'person' && base.kind === 'person' ? (
+          <Setting label={t('canvas.pose.height')} value={heightText(selected.height)}>
+            <Measure key={base.id} id={`${id}-height`} label={t('canvas.pose.height')} value={base.height} range={POSE_HEIGHT} step={1}
+              changed={(height) => withHeight(base as PersonFigure, height, kept)} onPreview={onPreview} onCommit={onKeep} />
+          </Setting>
+        ) : null}
+        <Setting label={t('canvas.pose.build')} value={t(`canvas.pose.builds.${buildName(selected.build)}`)}>
+          <Measure key={base.id} id={`${id}-build`} label={t('canvas.pose.build')} value={base.build} range={POSE_BUILD} step={0.02}
+            changed={(build) => withLook(base, { build }, kept)} onPreview={onPreview} onCommit={onKeep} />
+        </Setting>
+      </div>
+    </>
   );
 }
 
@@ -211,17 +313,8 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
     if (edit === null) warnFull();
     else commit(edit.scene, edit.selectedId);
   };
-  /**
-   * The kept picture with the chosen figure changed.
-   * @param next - The changed figure.
-   * @returns The picture.
-   */
-  const withChosen = (next: PoseFigure): PoseScene => replaceFigure(kept, next);
   /** The chosen figure as it was before a slider moved it. */
   const base = kept.figures.find((f) => f.id === pose.selectedId) ?? null;
-  const thumbs = React.useMemo(() => (base === null ? [] : posesOf(base.kind).map((preset) => ({ preset, f: withPreset(base, preset, kept) }))), [base, kept]);
-  // A person's poses tell apart by how high they reach. A rearing horse is so much taller that its other poses would be too small to read.
-  const room = React.useMemo(() => (base?.kind === 'person' ? roomFor(thumbs.map(({ f }) => f)) : undefined), [base, thumbs]);
   const adds = [t('canvas.pose.addPerson'), t('canvas.pose.addAnimal')];
 
   /** Draw the picture and hand it over, once at a time. */
@@ -308,57 +401,17 @@ export const PosePanel = React.memo(function PosePanel({ pose, onCreate, onExit 
               </ScrollArea>
             )}
           </div>
-          {selected === null || base === null ? <div className={cn(EMPTY, 'flex-1')}>{kept.figures.length === 0 ? null : t('canvas.pose.choose')}</div> : (
-            <>
-              <Setting label={t('canvas.pose.pose')}>
-                <div className='grid grid-cols-4 gap-1'>
-                  {thumbs.map(({ preset, f }) => {
-                    const on = selected.preset === preset && isPreset(selected);
-                    return (
-                      <Button key={preset} type='button' variant={null} size={null} data-testid={`pose-preset-${preset}`} aria-pressed={on}
-                        onClick={() => { if (!on) commit(withChosen(f)); }}
-                        className={cn('flex min-w-0 flex-col items-center gap-0.5 whitespace-normal rounded-content-sm border py-1 text-center text-xs transition-colors',
-                          on ? 'border-active-border bg-accent-strong text-accent-foreground' : 'border-border text-muted-foreground hover-enabled:bg-accent hover-enabled:text-accent-foreground')}>
-                        <FigureThumb f={f} width={50} height={36} room={room} />
-                        {t(poseKey(preset, selected.kind))}
-                      </Button>
-                    );
-                  })}
-                </div>
-              </Setting>
-              <Setting label={t('canvas.pose.facing')}>
-                <div className='flex items-center gap-1'>
-                  <Pick name='facing' value={selected.facing} items={FACINGS.map((f) => [f, t(`canvas.pose.facings.${f}`)] as const)}
-                    onPick={(facing) => commit(withChosen(turnFigure(base, facing, kept)))} />
-                  <IconButton id='pose-flip' tip={t('canvas.pose.flip')} icon={FlipHorizontal2} onClick={() => keep(flipFigure(base, kept))} />
-                </div>
-              </Setting>
-              {selected.kind === 'person' && base.kind === 'person' ? (
-                <>
-                  <Setting label={t('canvas.pose.gender')}>
-                    <Pick name='gender' value={selected.gender} items={GENDERS.map((g) => [g, t(`canvas.pose.${g}`)] as const)}
-                      onPick={(gender) => commit(withChosen(withLook(base, { gender }, kept)))} />
-                  </Setting>
-                  <Setting label={t('canvas.pose.age')}>
-                    <Pick<Age> name='age' value={selected.age} items={AGES.map((a) => [a, t(`canvas.pose.ages.${a}`)] as const)}
-                      onPick={(age) => commit(withChosen(withAge(base, age, kept)))} />
-                  </Setting>
-                </>
-              ) : null}
-              <div className='grid auto-cols-fr grid-flow-col gap-3'>
-                {selected.kind === 'person' && base.kind === 'person' ? (
-                  <Setting label={t('canvas.pose.height')} value={heightText(selected.height)}>
-                    <Measure key={base.id} id='pose-height' label={t('canvas.pose.height')} value={base.height} range={POSE_HEIGHT} step={1}
-                      changed={(height) => withHeight(base as PersonFigure, height, kept)} onPreview={setLive} onCommit={keep} />
-                  </Setting>
-                ) : null}
-                <Setting label={t('canvas.pose.build')} value={t(`canvas.pose.builds.${buildName(selected.build)}`)}>
-                  <Measure key={base.id} id='pose-build' label={t('canvas.pose.build')} value={base.build} range={POSE_BUILD} step={0.02}
-                    changed={(build) => withLook(base, { build }, kept)} onPreview={setLive} onCommit={keep} />
-                </Setting>
+          {/* A person has the most to set: the room for that is kept whoever is chosen, so the panel stays as tall. */}
+          <div className='grid flex-1 *:[grid-area:1/1]'>
+            <div inert className='invisible flex flex-col gap-3'>
+              <FigureSettings id='pose-room' selected={SOMEONE} base={SOMEONE} kept={SOMEWHERE} onCommit={noop} onKeep={noop} onPreview={noop} />
+            </div>
+            {selected === null || base === null ? <div className={EMPTY}>{kept.figures.length === 0 ? null : t('canvas.pose.choose')}</div> : (
+              <div className='flex flex-col gap-3'>
+                <FigureSettings id='pose' selected={selected} base={base} kept={kept} onCommit={commit} onKeep={keep} onPreview={setLive} />
               </div>
-            </>
-          )}
+            )}
+          </div>
           <div className='mt-auto flex justify-end'>
             <Tip tip={t('canvas.emptyImage.execute')}>
               <Button type='button' variant={null} size={null} data-testid='pose-create' aria-label={t('canvas.emptyImage.execute')} loading={creating} disabled={kept.figures.length === 0}
